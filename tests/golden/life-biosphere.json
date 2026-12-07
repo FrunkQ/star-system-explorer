@@ -12,7 +12,7 @@
         "consumer.2.land-surface",
         0.0,
         4167276783414874.0,
-        "grazers of the land, some flying"
+        "grazers of the land"
       ],
       [
         "consumer.2.ocean-sunlit",
@@ -36,7 +36,7 @@
         "consumer.4.land-surface",
         0.0,
         41672767834148.74,
-        "top hunters (level 4) of the land"
+        "top hunters (level 4) of the land, some flying"
       ],
       [
         "consumer.4.ocean-sunlit",
@@ -93,7 +93,7 @@
         "symbiotic partners in the sunlit sea"
       ]
     ],
-    "hash": "2c649a994b6d3ed36a45c2c6db9ece950d33e2ffb6b2a00ec801dbaa25006884",
+    "hash": "c1eea37a2c15d71052d85896b11c33d74597945c81f6c4e7da5194e8126d4ff2",
     "relations": 32,
     "traits": {
       "colour_options": [
@@ -111,7 +111,7 @@
       "origin": "its own origin (no transfer between worlds is modelled yet)",
       "pace": 1.5587918659165705,
       "photon_peak_nm": 635.8281358281358,
-      "producer_colour": "yellow-green",
+      "producer_colour": "red-brown",
       "senses": [
         "chemical sensing",
         "vision",
@@ -188,7 +188,7 @@
         "gas-making microbes"
       ]
     ],
-    "hash": "15c6274198e6fb2637b5be025eb0845de99accbe2b0b8877694b01476c81fa46",
+    "hash": "2de8c334375641314cfb40391a37b98b0c548fde0051064d4f1ec3f4f9a2a43b",
     "relations": 21,
     "traits": {
       "colour_options": [
@@ -206,7 +206,7 @@
       "origin": "its own origin (no transfer between worlds is modelled yet)",
       "pace": 1.0955505045779725,
       "photon_peak_nm": 635.8281358281358,
-      "producer_colour": "brown",
+      "producer_colour": "olive green",
       "senses": [
         "chemical sensing"
       ],

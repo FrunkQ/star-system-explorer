@@ -91,27 +91,27 @@
       {
         "address": "u:t/sys:1/star:0/flare:0",
         "at": {
-          "s": 609052,
-          "ns": 836051083
+          "s": 77992,
+          "ns": 223690161
         },
-        "at_s": 609052.836051083,
-        "energy_j": 7.614162069100827e+24,
-        "rise_s": 53.94905923771811,
-        "decay_s": 539.4905923771811,
-        "peak_w": 1.3441537304664016e+22,
+        "at_s": 77992.223690161,
+        "energy_j": 6.17827189488757e+25,
+        "rise_s": 122.06450294378315,
+        "decay_s": 1220.6450294378315,
+        "peak_w": 4.820458306401661e+22,
         "light": {
           "address": "u:t/sys:1/star:0/flare:0",
           "parts": [
             {
               "kind": "thermal",
               "t_k": 10000.0,
-              "area_m2": 23704849647361.555,
+              "area_m2": 85011287618847.8,
               "emissivity": 1.0,
               "cause": "flare"
             },
             {
               "kind": "power-law",
-              "power_w": 1.3441537304664017e+21,
+              "power_w": 4.820458306401661e+21,
               "from_m": 1.2398419843320025e-10,
               "to_m": 1.2398419843320025e-8,
               "alpha": 0.0,
@@ -120,7 +120,7 @@
           ],
           "lines": [],
           "why": [
-            "A flare of 7.6e24 J: a white-hot flash (10000 K over 2.4e13 m²) peaking at 1.3e22 W, rising in 54 s and fading over 539 s, with a burst of X-rays."
+            "A flare of 6.2e25 J: a white-hot flash (10000 K over 8.5e13 m²) peaking at 4.8e22 W, rising in 122 s and fading over 1221 s, with a burst of X-rays."
           ],
           "references": [
             {
@@ -134,12 +134,12 @@
           ]
         },
         "ejection": {
-          "speed_m_s": 951446.5915694713,
-          "mass_kg": 13457775213889.861,
+          "speed_m_s": 1446216.7750139132,
+          "mass_kg": 47262883045216.875,
           "direction": [
-            -0.3376705966407476,
-            -0.0010186193282169826,
-            0.9412637943631667
+            -0.28502456334148324,
+            0.21690863071717403,
+            0.9336549920674111
           ],
           "half_width_rad": 0.5235987755982988,
           "hits": [],
@@ -148,35 +148,35 @@
           ]
         },
         "site": {
-          "region": "u:t/sys:1/star:0/region:-3.9",
-          "lat_deg": 70.26488885529385,
-          "lon_deg": 39.561000447640026
+          "region": "u:t/sys:1/star:0/region:-3.5",
+          "lat_deg": 69.01192475781424,
+          "lon_deg": 216.92175228038445
         }
       },
       {
         "address": "u:t/sys:1/star:0/flare:1",
         "at": {
-          "s": 2438010,
-          "ns": 180311094
+          "s": 340222,
+          "ns": 719596144
         },
-        "at_s": 2438010.180311094,
-        "energy_j": 9.76740430135627e+25,
-        "rise_s": 145.93690267205076,
-        "decay_s": 1459.3690267205075,
-        "peak_w": 6.3741861314677835e+22,
+        "at_s": 340222.719596144,
+        "energy_j": 1.1303378823432165e+25,
+        "rise_s": 62.93648453270305,
+        "decay_s": 629.3648453270305,
+        "peak_w": 1.7104741024086341e+22,
         "light": {
           "address": "u:t/sys:1/star:0/flare:1",
           "parts": [
             {
               "kind": "thermal",
               "t_k": 10000.0,
-              "area_m2": 112412085348535.12,
+              "area_m2": 30165099797947.465,
               "emissivity": 1.0,
               "cause": "flare"
             },
             {
               "kind": "power-law",
-              "power_w": 6.374186131467784e+21,
+              "power_w": 1.7104741024086342e+21,
               "from_m": 1.2398419843320025e-10,
               "to_m": 1.2398419843320025e-8,
               "alpha": 0.0,
@@ -185,7 +185,7 @@
           ],
           "lines": [],
           "why": [
-            "A flare of 9.8e25 J: a white-hot flash (10000 K over 1.1e14 m²) peaking at 6.4e22 W, rising in 146 s and fading over 1459 s, with a burst of X-rays."
+            "A flare of 1.1e25 J: a white-hot flash (10000 K over 3.0e13 m²) peaking at 1.7e22 W, rising in 63 s and fading over 629 s, with a burst of X-rays."
           ],
           "references": [
             {
@@ -199,12 +199,12 @@
           ]
         },
         "ejection": {
-          "speed_m_s": 1584950.941905866,
-          "mass_kg": 62211045336439.3,
+          "speed_m_s": 1029678.5077424861,
+          "mass_kg": 17057876655199.24,
           "direction": [
-            -0.8021296969266533,
-            0.5021407692770303,
-            -0.32317579912213046
+            0.15150045047544927,
+            0.7539879304834054,
+            -0.6391790157624759
           ],
           "half_width_rad": 0.5235987755982988,
           "hits": [],
@@ -213,16 +213,67 @@
           ]
         },
         "site": {
-          "region": "u:t/sys:1/star:0/region:0.3",
-          "lat_deg": -18.855092903052245,
-          "lon_deg": 307.2169150632556
+          "region": "u:t/sys:1/star:0/region:-3.11",
+          "lat_deg": -39.730627980168315,
+          "lon_deg": 42.29047012105622
+        }
+      },
+      {
+        "address": "u:t/sys:1/star:0/flare:2",
+        "at": {
+          "s": 870570,
+          "ns": 995128340
+        },
+        "at_s": 870570.99512834,
+        "energy_j": 3.5413894032248046e+24,
+        "rise_s": 40.02478308406656,
+        "decay_s": 400.2478308406656,
+        "peak_w": 8.426658566796102e+21,
+        "light": {
+          "address": "u:t/sys:1/star:0/flare:2",
+          "parts": [
+            {
+              "kind": "thermal",
+              "t_k": 10000.0,
+              "area_m2": 14860850349776.701,
+              "emissivity": 1.0,
+              "cause": "flare"
+            },
+            {
+              "kind": "power-law",
+              "power_w": 8.426658566796103e+20,
+              "from_m": 1.2398419843320025e-10,
+              "to_m": 1.2398419843320025e-8,
+              "alpha": 0.0,
+              "cause": "flare X-rays"
+            }
+          ],
+          "lines": [],
+          "why": [
+            "A flare of 3.5e24 J: a white-hot flash (10000 K over 1.5e13 m²) peaking at 8.4e21 W, rising in 40 s and fading over 400 s, with a burst of X-rays."
+          ],
+          "references": [
+            {
+              "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1",
+              "doi": "10.1002/9783527618170"
+            },
+            {
+              "text": "Tiesinga, E., Mohr, P. J., Newell, D. B. and Taylor, B. N. 2021, CODATA recommended values of the fundamental physical constants: 2018, Rev. Mod. Phys. 93, 025010",
+              "doi": "10.1103/RevModPhys.93.025010"
+            }
+          ]
+        },
+        "site": {
+          "region": "u:t/sys:1/star:0/region:-2.0",
+          "lat_deg": 40.794956181058076,
+          "lon_deg": 212.81354667803691
         }
       }
     ],
     "summarised_count": 0.0,
     "summarised_energy_j": 0.0,
     "why": [
-      "2 flares above 3.0e24 J in 0.08 years; ten times the energy comes about a tenth as often."
+      "3 flares above 3.0e24 J in 0.08 years; ten times the energy comes about a tenth as often."
     ],
     "stand_ins": [
       "flare durations scale as E^0.39 from 600 s at 10²⁵ J; rise is a tenth of decay",

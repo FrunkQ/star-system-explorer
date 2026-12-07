@@ -90,12 +90,12 @@
     "Ba He"
   ],
   "grown": {
-    "attempt": 2,
-    "belts": 1,
-    "giants": 1,
-    "history": "25c88b86864e940de47bedfc5ef49bbb9286a9990e321a38ef89ca308dda3fe2",
-    "main_world": "u:traveller/sys:0/body:4",
-    "worlds": 11
+    "attempt": 5,
+    "belts": 2,
+    "giants": 3,
+    "history": "10d0642a0bc840c56a6b8c5703a38486a3842e01b06f7522a953da9bd65bde8e",
+    "main_world": "u:traveller/sys:0/body:6",
+    "worlds": 9
   },
   "pack": "c242d5b42c9c01c51a32a457dd08d7e55b44c4a681ec517b84944494dbb3cb15"
 }

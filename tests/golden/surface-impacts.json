@@ -3,58 +3,58 @@
   "worlds": [
     {
       "body": "Venus",
-      "craters": 2,
+      "craters": 1,
       "erased": {
-        "resurfaced by the regime": 1154
+        "resurfaced by the regime": 1159
       },
-      "features": "9dd09a8538fbf5e4ad65367a4287010934a5f7832078e1f186436ceea8f4bf3b",
+      "features": "c8291d4ee5878eda5ab242941e56f312306d22418381d117d00c42f7432d67cd",
       "listed_d_km": 241.84315999999998,
-      "plains": 155,
+      "plains": 135,
       "shields": 12,
       "tiles": [
-        "f2eb6fc6308f3271f29e24a18a52fc4dc75670317f432972dfc3b698543d0c66",
-        "45109898eaed68804feaba3b5fa0db3f7f637dceca700b4845665c962ef50419"
+        "84c0017204f1b9b5215b44caaa02b452433fd484d1d7ba9692f65b816582a447",
+        "5de82b5207f92f341a5cd34650e62aedd2f3ee42b5c53a444d0c14bbee23460e"
       ]
     },
     {
       "body": "Mars",
-      "craters": 1182,
+      "craters": 1137,
       "erased": {},
-      "features": "993e0148c913058c73b54693ec9dc008062a9cd8f660118227b3842d82c72c32",
+      "features": "58ac0e674f668788825882c500b6aca6ddd7664f914c77672cc62fee61652efa",
       "listed_d_km": 135.57488,
-      "plains": 122,
-      "shields": 10,
+      "plains": 110,
+      "shields": 6,
       "tiles": [
-        "02c98893d59ec374aa5fd6ab7db5e6fad7b28a7f3ad9aad2129ec725bceb1f8e",
-        "cd0b5b24cde6033c16b99e3ff80df8f51c00141beaa6a22b5d9cbe44e6f8011e"
+        "6bd7f232108fbd0e3f541a6669a143ab19001cdf2f6b60957e9c98e3b6f8e258",
+        "46614f0ee5aca8b28b2928de9830997ab36ebfe7c5e1230ea3c0af19013e9c55"
       ]
     },
     {
       "body": "Moon",
-      "craters": 1225,
+      "craters": 1188,
       "erased": {},
-      "features": "8606d73d8df8ad6b59df319d4d1f33729e701936b53214ef11c5223b746d3dac",
+      "features": "23684eaa148999dc9f6abec1ef3b6b574aadb98c6e67ba0fee42d759294dbf5d",
       "listed_d_km": 69.57132,
-      "plains": 35,
+      "plains": 32,
       "shields": 0,
       "tiles": [
-        "b44a1311fe6cc13ce56202411cef9d58d0209dcb23f98ac3b99df5f0a45db170",
-        "faa0c47ce547435b22217bdb5072bc70deb90af7eed00aa19f0ad2b37c565af7"
+        "907299d9b95aa6bfdee5dd7125df1c2a6e529bd456113eeab1277551b6a234fd",
+        "e6050b76d73789c97367d4ba020103973bdaaad7c7fe32e8b7f7ca13d18c57a4"
       ]
     },
     {
       "body": "Ganymede",
-      "craters": 18,
+      "craters": 17,
       "erased": {
-        "resurfaced by the regime": 1187
+        "resurfaced by the regime": 1211
       },
-      "features": "0b637cd37c55833f6ba2f56fdc7a2545e397d4c12d2b2f0ada144319d629c55a",
+      "features": "d3addc47bc0a68b9d225e1a2a91dfcd4d75bf369bd7193e1ac2013cf06c76051",
       "listed_d_km": 105.24892,
       "plains": 0,
       "shields": 0,
       "tiles": [
-        "f4c87e4d13e51a8e17f39d77635608a2183558088bf5b0e14135e60dbcb8fe64",
-        "fab42fb240d856577fc105f8e12277a0d809284d7303a185e7de263b9d6dfcd9"
+        "9f6a677198032cebe3ed5b4e3996be5cd33f943b6b99746322b7c58c11169b13",
+        "52a8fcb02a2ab5cf520e076581e0f54bdc96a749de2343386aff4309830f3a5d"
       ]
     }
   ]

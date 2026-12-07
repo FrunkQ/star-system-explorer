@@ -1,115 +1,116 @@
 {
   "cases": [
     {
-      "a_au": 0.5045197777634355,
+      "a_au": 1.1225569392022166,
       "blocking": [],
       "class": "surface/temperate-ocean",
       "fit": 1.0,
-      "hash": "02733a6a61a763e625fb33b236af0376983dfa97b78fe90a275ef138482d0c1b",
+      "hash": "42f307b569ae72569a7f4bddd8b303c942a2af2b52390cec6a587b67bbdbf581",
       "interventions": [],
       "label": "surface/temperate-ocean",
       "outcome": "placed",
       "system": "sun"
     },
     {
-      "a_au": 33.225073737349206,
+      "a_au": 36.52512354562581,
       "blocking": [
         "the class needs an orbit at 0.32 to 12 au, outside the requested 30 to 40 au",
+        "ice cover is 0.707 here; the class needs it in its core (change by -0.207)",
         "surface liquid is none here; the class needs it in its core",
         "surface liquid cover is 0.000 here; the class needs it in its core (change by 0.100)",
-        "mean surface temperature is 37.504 here; the class needs it in its core (change by 222.496)"
+        "mean surface temperature is 49.662 here; the class needs it in its core (change by 210.338)"
       ],
       "class": "surface/temperate-ocean",
       "fit": 0.0,
-      "hash": "32de2af21f23ca21517f7df739748e6a9edb88830a5689f7e976f4ad2d675294",
+      "hash": "31902bb75e409e9270f1a17ba0c414380aaa86aad12c4f051a78497ab3949c68",
       "interventions": [],
-      "label": "surface/cold-desert",
+      "label": "surface/ice-open-equator",
       "outcome": "closest_here",
       "system": "sun"
     },
     {
-      "a_au": 27.823367715886633,
+      "a_au": 53.44631841927543,
       "blocking": [],
       "class": "gas-giant/ammonia-clouds",
       "fit": 1.0,
-      "hash": "17047b2f49f36162f71c6a602ae791e131a3d1ece7b118cccc1968d62837dee3",
+      "hash": "7197b55c4a112813f27dfde143f42e04996dd412d2e23bf98397083488bcd4e8",
       "interventions": [],
       "label": "gas-giant/ammonia-clouds",
       "outcome": "placed",
       "system": "sun"
     },
     {
-      "a_au": 2.2410155723185503,
+      "a_au": 73.84794624598648,
       "blocking": [],
       "class": "surface/cold-desert",
       "fit": 1.0,
-      "hash": "e50f0174419232da85df30295ba2ba5d0549c6ad55c5165006b82a390d079eeb",
+      "hash": "e6805b6f644109633e47f355bccf2695730b5cb0fa6519f4a68ac4066f4d968c",
       "interventions": [],
       "label": "surface/cold-desert",
       "outcome": "placed",
       "system": "k-dwarf"
     },
     {
-      "a_au": 0.04318942354240992,
+      "a_au": 63.901078227383096,
       "blocking": [],
       "class": "water-rich",
       "fit": 1.0,
-      "hash": "0ed4e968995b64d9ae589269ebec84a88caa84069c4a3f63580a3e3a86ea9fe1",
+      "hash": "a5c77a0abb3e2bef3a2baa1b62bca436b1de6f3c3c98b0cf9239fa0c24e08466",
       "interventions": [],
       "label": "water-rich",
       "outcome": "placed",
       "system": "k-dwarf"
     },
     {
-      "a_au": 40.067863507721526,
+      "a_au": 3.4752007086816317,
       "blocking": [],
       "class": "surface/airless",
       "fit": 1.0,
-      "hash": "33352685f11099255847ae45ece3e331d506b698142c5c248ecb1cee2f975b7e",
+      "hash": "efa04a342883767c34fedb4fd5338a36234513a517bae25b63e594f2f0511712",
       "interventions": [],
       "label": "surface/airless",
       "outcome": "placed",
       "system": "m-dwarf"
     },
     {
-      "a_au": 0.941380664590812,
+      "a_au": 1.0421703814151477,
       "blocking": [],
       "class": "habitable/pressure-suit",
       "fit": 1.0,
-      "hash": "78f4615fbe0a6c278b1c6ba86633c31fea57901ba4597fb87d8cf8b26146f57a",
+      "hash": "0b22bcb9cfbd72a8f05ce00e26bb38e763763988f5efa1d0bb112e46215ddfcb",
       "interventions": [],
       "label": "habitable/pressure-suit",
       "outcome": "placed",
       "system": "m-dwarf"
     },
     {
-      "a_au": 4.115189390128171,
+      "a_au": 2.964832284593185,
       "blocking": [],
       "class": "surface/hot-greenhouse",
       "fit": 1.0,
-      "hash": "83b5d2d72bf89909ecbe55903ba93e0b3b9ed69f2dfe5c4d0027eb25f7c08d3d",
+      "hash": "805ccca04e8a91f3b7d77bffe5724beb6ce51cc4b285c6a0655f750e287f8684",
       "interventions": [],
       "label": "surface/hot-greenhouse",
       "outcome": "placed",
       "system": "f-star"
     },
     {
-      "a_au": 2.4278502606995307,
+      "a_au": 13.16871270328428,
       "blocking": [],
       "class": "air/carbon-dioxide",
       "fit": 1.0,
-      "hash": "83b5de5d5090f381d93131bee5c50b4a9b2026da40a515d2d23bff860aa9cdec",
+      "hash": "3b210553a25dcfdb2ddcbf00e8df1fcae9cb8621eead38ea70859e8a24c058c8",
       "interventions": [],
       "label": "air/carbon-dioxide",
       "outcome": "placed",
       "system": "f-star"
     },
     {
-      "a_au": 0.946931595050877,
+      "a_au": 0.5854441066465312,
       "blocking": [],
       "class": "habitable/shirt-sleeve",
       "fit": 1.0,
-      "hash": "78936202b27749740f8cfd53827cfccf738a3d7d58ee1c53a63219ade72cdf26",
+      "hash": "894e6d7ee36939fb13f0031f8410118d80dbd2bcc82b577c919028b20c2c6178",
       "interventions": [
         "seed oxygenic_photosynthesis life (air/nitrogen-oxygen needs it; the life suite says: no life model installed)"
       ],

@@ -1,27 +1,231 @@
 [
   {
-    "digest": "66c06ade54dc905929831a6361c822f500bdc79ec4104b0a5c3bfc435447c92b",
-    "events": 4,
+    "digest": "9918f3d127d443b83727c48a07721ed877bc9ee263363bfa94a865a0b0fe5808",
+    "events": 3,
+    "heat": [
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:0",
+        "power_w": 13461493538.954935,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:1",
+        "power_w": 19921707627.360394,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:2",
+        "power_w": 27051220817.744858,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:3",
+        "power_w": 29351464568.141884,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:4",
+        "power_w": 34631600426.3506,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:5",
+        "power_w": 195945452014.0926,
+        "until_gyr": 0.9784693307889695
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:6",
+        "power_w": 55117809406.472755,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:7",
+        "power_w": 75460017038.21785,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:8",
+        "power_w": 85809046329.74695,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:9",
+        "power_w": 126787291732.91743,
+        "until_gyr": 0.1405377716412525
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:0",
+        "power_w": 13847835951.350016,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:1",
+        "power_w": 17431695941.65352,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:2",
+        "power_w": 23373050156.15624,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:3",
+        "power_w": 29900299282.723606,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:4",
+        "power_w": 140797010145.5007,
+        "until_gyr": 0.7665491866841007
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:5",
+        "power_w": 64299633982.73127,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:6",
+        "power_w": 52769453294.8853,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:7",
+        "power_w": 68446183532.433784,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:8",
+        "power_w": 73582731474.58502,
+        "until_gyr": 0.0
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:9",
+        "power_w": 95859665110.15866,
+        "until_gyr": 0.0
+      }
+    ],
+    "system": "u:g0/patch:9:solar/cohort:0/sys:0",
+    "worlds": [
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:0",
+        "envelope": "none",
+        "mass_earth": 0.003658078562590504
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:1",
+        "envelope": "none",
+        "mass_earth": 0.0054133702875360885
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:2",
+        "envelope": "none",
+        "mass_earth": 0.007349451733013816
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:3",
+        "envelope": "none",
+        "mass_earth": 0.007179982179144828
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:4",
+        "envelope": "none",
+        "mass_earth": 0.008472145909136067
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:5",
+        "envelope": "stripped",
+        "mass_earth": 0.0504116986657314
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:6",
+        "envelope": "none",
+        "mass_earth": 0.01348298438797352
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:7",
+        "envelope": "none",
+        "mass_earth": 0.018459196474664853
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:8",
+        "envelope": "none",
+        "mass_earth": 0.02099191729250648
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/body:9",
+        "envelope": "none",
+        "mass_earth": 0.03101459308841637
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:0",
+        "envelope": "none",
+        "mass_earth": 0.003762623631185518
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:1",
+        "envelope": "none",
+        "mass_earth": 0.004735492072060139
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:2",
+        "envelope": "none",
+        "mass_earth": 0.00622908817943986
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:3",
+        "envelope": "none",
+        "mass_earth": 0.0073124947183194
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:4",
+        "envelope": "stripped",
+        "mass_earth": 0.03662406861608769
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:5",
+        "envelope": "none",
+        "mass_earth": 0.01572404444119976
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:6",
+        "envelope": "none",
+        "mass_earth": 0.012907653564622616
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:7",
+        "envelope": "none",
+        "mass_earth": 0.016741860602648668
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:8",
+        "envelope": "none",
+        "mass_earth": 0.018001395616963758
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:0/sys:0/star:1/body:9",
+        "envelope": "none",
+        "mass_earth": 0.023451389973115935
+      }
+    ]
+  },
+  {
+    "digest": "e27347dc22151137c4571d2a919544db6ff74455ac2936a39b922733ec66454e",
+    "events": 1,
     "heat": [
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:0",
-        "power_w": 212908507331.32974,
-        "until_gyr": 1.7117560200661632
+        "power_w": 93288650211.79369,
+        "until_gyr": 0.36856238389839024
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:1",
-        "power_w": 453970481765.33545,
-        "until_gyr": 2.9334083212289515
+        "power_w": 60683176673.08287,
+        "until_gyr": 0.0
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:2",
-        "power_w": 2088407290280.2153,
-        "until_gyr": 7.365272506203359
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:0/star:1/body:0",
-        "power_w": 175665961520.1667,
-        "until_gyr": 1.4652001556479515
+        "power_w": 96499584049.54936,
+        "until_gyr": 0.0
       }
     ],
     "system": "u:g0/patch:9:solar/cohort:1/sys:0",
@@ -29,167 +233,117 @@
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:0",
         "envelope": "none",
-        "mass_earth": 0.009551224148997341
+        "mass_earth": 0.01964215389096449
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:1",
         "envelope": "none",
-        "mass_earth": 0.020364979827014726
+        "mass_earth": 0.011063465236763435
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:0/body:2",
-        "envelope": "stripped",
-        "mass_earth": 0.091933404094025
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:0/star:1/body:0",
         "envelope": "none",
-        "mass_earth": 0.00787850305147712
+        "mass_earth": 0.017594535509246854
       }
     ]
   },
   {
-    "digest": "448c1e0ba964abbf1f6aa29170e0e9fe74121ae7b71aeaccfd50363f4e0beecb",
-    "events": 11,
+    "digest": "14a18eb9797ea4b5705573df5c4bb9a6cb630b205114cd5a6e171c7ac5bd184b",
+    "events": 3,
     "heat": [
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:0",
-        "power_w": 32845689687310.87,
-        "until_gyr": 10.311442085592748
+        "power_w": 27035680349.765247,
+        "until_gyr": 0.0
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:1",
-        "power_w": 256894848226.16452,
-        "until_gyr": 0.657441645391352
+        "power_w": 25248184681.388958,
+        "until_gyr": 0.0
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:2",
-        "power_w": 660391221462.6132,
-        "until_gyr": 1.6688640324267032
+        "power_w": 268395162417.77133,
+        "until_gyr": 1.0316766409054212
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:3",
-        "power_w": 677427550690.1873,
-        "until_gyr": 1.7003760156653647
+        "power_w": 182726386593.3115,
+        "until_gyr": 0.1879869864159204
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:4",
-        "power_w": 734400946649.75,
-        "until_gyr": 1.8022290631818563
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:5",
-        "power_w": 2346821148613.8896,
-        "until_gyr": 3.3162201509959512
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:6",
-        "power_w": 61718930359383.53,
-        "until_gyr": 13.683001026385888
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:7",
-        "power_w": 40650002386045.016,
-        "until_gyr": 11.518742192877564
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:8",
-        "power_w": 18636695635672.39,
-        "until_gyr": 7.760222455239159
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:9",
-        "power_w": 17953460073836.67,
-        "until_gyr": 7.600982474553867
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:10",
-        "power_w": 6638222191122.406,
-        "until_gyr": 4.301165042208264
+        "power_w": 376758558489.5934,
+        "until_gyr": 0.8835321596878141
       }
     ],
     "system": "u:g0/patch:9:solar/cohort:1/sys:1",
     "worlds": [
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:0",
-        "envelope": "kept",
-        "mass_earth": 2.8159087706557244
+        "envelope": "none",
+        "mass_earth": 0.004253053204562766
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:1",
         "envelope": "none",
-        "mass_earth": 0.026121617521307056
+        "mass_earth": 0.003973711444845514
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:2",
-        "envelope": "stripped",
-        "mass_earth": 0.06715322632230174
+        "envelope": "none",
+        "mass_earth": 0.04018392808557142
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:3",
-        "envelope": "stripped",
-        "mass_earth": 0.06888787539039098
+        "envelope": "none",
+        "mass_earth": 0.024770189389373417
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:4",
-        "envelope": "stripped",
-        "mass_earth": 0.0746798053689861
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:5",
-        "envelope": "kept",
-        "mass_earth": 0.2288721284338902
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:6",
-        "envelope": "kept",
-        "mass_earth": 5.275423069524968
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:7",
-        "envelope": "kept",
-        "mass_earth": 3.465800537625652
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:8",
-        "envelope": "kept",
-        "mass_earth": 1.5889545277815074
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:9",
-        "envelope": "kept",
-        "mass_earth": 1.5307019489711502
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:1/body:10",
-        "envelope": "kept",
-        "mass_earth": 0.5659687125743978
+        "envelope": "none",
+        "mass_earth": 0.05107326252336927
       }
     ]
   },
   {
-    "digest": "8f49d231a469fe14d8a42ef424b9dd710e46b4bccd29eaa8e5aeaca88a9c7ef9",
-    "events": 1,
+    "digest": "50c39d1a59ee60944a9283546f5a83bf8c94e68285d81d3e4bb6ed547c853ad4",
+    "events": 7,
     "heat": [
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:0",
-        "power_w": 25905313498.61522,
-        "until_gyr": 0.0
+        "power_w": 124040099841.46797,
+        "until_gyr": 1.269554375614145
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:1",
-        "power_w": 47281732472.71412,
-        "until_gyr": 0.0
+        "power_w": 1309849572474.2466,
+        "until_gyr": 4.065627501935621
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:2",
-        "power_w": 281826249707.4383,
-        "until_gyr": 0.24842750271531377
+        "power_w": 647540458414.5123,
+        "until_gyr": 2.465035013999199
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:3",
-        "power_w": 83564060733.3106,
-        "until_gyr": 0.0
+        "power_w": 641686547578.4946,
+        "until_gyr": 2.448580688179458
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:4",
+        "power_w": 717465139589.3206,
+        "until_gyr": 2.663633551575704
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:5",
+        "power_w": 1518898320801.6902,
+        "until_gyr": 4.861397130393778
+      },
+      {
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:6",
+        "power_w": 1668235138913.1812,
+        "until_gyr": 5.196130049669203
       }
     ],
     "system": "u:g0/patch:9:solar/cohort:1/sys:2",
@@ -197,121 +351,37 @@
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:0",
         "envelope": "none",
-        "mass_earth": 0.0034087019499227803
+        "mass_earth": 0.0037466422194257706
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:1",
         "envelope": "none",
-        "mass_earth": 0.00622043158140333
+        "mass_earth": 0.03356595888664437
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:2",
         "envelope": "none",
-        "mass_earth": 0.03264436414183228
+        "mass_earth": 0.016592367813479364
       },
       {
         "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:3",
         "envelope": "none",
-        "mass_earth": 0.009680074281310305
-      }
-    ]
-  },
-  {
-    "digest": "318731597b02c576f13a95a40a50730c1690eafa7eb4b6e6ddc49b105b2a7692",
-    "events": 9,
-    "heat": [
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:0",
-        "power_w": 154900756768.6237,
-        "until_gyr": 0.8272806001096775
+        "mass_earth": 0.01644320797038839
       },
       {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:1",
-        "power_w": 384403743600.96173,
-        "until_gyr": 1.7733502610916982
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:2",
-        "power_w": 837829900164.5511,
-        "until_gyr": 2.77872152608436
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:3",
-        "power_w": 1080343289145.479,
-        "until_gyr": 3.165137299204326
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:4",
-        "power_w": 220576471519.21515,
-        "until_gyr": 1.1732925207195766
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:5",
-        "power_w": 25742290531344.266,
-        "until_gyr": 10.194103361009676
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:6",
-        "power_w": 4395394458163.6714,
-        "until_gyr": 4.334276127008087
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:7",
-        "power_w": 18694482472214.297,
-        "until_gyr": 8.422229814723238
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:8",
-        "power_w": 1772965825387.0522,
-        "until_gyr": 2.6592497045157137
-      }
-    ],
-    "system": "u:g0/patch:9:solar/cohort:1/sys:3",
-    "worlds": [
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:0",
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:4",
         "envelope": "none",
-        "mass_earth": 0.02034134065545343
+        "mass_earth": 0.018386281283511004
       },
       {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:1",
-        "envelope": "stripped",
-        "mass_earth": 0.050479619665710324
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:2",
-        "envelope": "stripped",
-        "mass_earth": 0.11002735872076395
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:3",
-        "envelope": "stripped",
-        "mass_earth": 0.14187598173539215
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:4",
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:5",
         "envelope": "none",
-        "mass_earth": 0.02896664176062041
+        "mass_earth": 0.038921729502629704
       },
       {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:5",
+        "address": "u:g0/patch:9:solar/cohort:1/sys:2/body:6",
         "envelope": "none",
-        "mass_earth": 2.9779180017476152
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:6",
-        "envelope": "kept",
-        "mass_earth": 0.5117038289441757
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:7",
-        "envelope": "kept",
-        "mass_earth": 2.1355294642393736
-      },
-      {
-        "address": "u:g0/patch:9:solar/cohort:1/sys:3/body:8",
-        "envelope": "kept",
-        "mass_earth": 0.20296659291741803
+        "mass_earth": 0.04275094234948083
       }
     ]
   }

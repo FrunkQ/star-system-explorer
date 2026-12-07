@@ -1,71 +1,71 @@
 {
   "after": {
-    "black_hole": 48595500.78186234,
-    "bulge_fraction": 0.6596034691466601,
-    "exposure_digest": "0c81109a6d91e0734ce675cc5359f997cfbaafe905604a2078c27cdd0f91ca4a",
-    "galaxy_digest": "a9bef138f397123fe1255c415717cb6479091ab588dab4f208941939bc9406c2",
-    "harmful": 2,
+    "black_hole": 42181815.546306476,
+    "bulge_fraction": 0.4949465922046178,
+    "exposure_digest": "df980de5b57444b0c66aba3374bf7d832987c06c8e464b88aeb47eaf77926687",
+    "galaxy_digest": "ce6b7b476bcb65b2fc6b70022da0025e4414c84ead22377f8cbb2e05d600b58b",
+    "harmful": 3,
     "hits": {
       "active_nucleus": 1,
       "arm_entry": 1,
       "arm_exit": 1,
-      "core_collapse": 230,
-      "encounter": 200,
+      "core_collapse": 234,
+      "encounter": 219,
       "gamma_ray_burst": 1,
       "merger": 1,
-      "type_ia": 17
+      "type_ia": 20
     },
     "morphology": "disc",
-    "sfr": 2.027927656600131,
-    "showers": 67,
-    "stars": 31513335707.100697
+    "sfr": 2.331969737488325,
+    "showers": 65,
+    "stars": 30591015430.317024
   },
   "before": {
-    "black_hole": 38606398.678342216,
-    "bulge_fraction": 0.45627655912156745,
-    "exposure_digest": "31094bd752ef5cfce5f4dc6ac75ed6f167041c254d2899ae7c652a627f905795",
-    "galaxy_digest": "a9e746838a5e10a97c38750f4fa605649181429fc388b28b256148abb8c7a25b",
-    "harmful": 4,
+    "black_hole": 31315684.993900683,
+    "bulge_fraction": 0.18179003695160165,
+    "exposure_digest": "4477c3de04f48db5dff4ffc2f9846eabb47db230bf3bd5f4ddb3f24840718c17",
+    "galaxy_digest": "d29c0d315e57ed31b7f709917bab7607088349adaec1d7e9194e55dc5db41e7c",
+    "harmful": 3,
     "hits": {
       "arm_entry": 1,
       "arm_exit": 1,
-      "core_collapse": 239,
-      "encounter": 201,
+      "core_collapse": 262,
+      "encounter": 219,
       "gamma_ray_burst": 1,
-      "type_ia": 21
+      "type_ia": 23
     },
     "morphology": "barred",
-    "sfr": 2.358170126091952,
-    "showers": 67,
-    "stars": 30921569506.378525
+    "sfr": 2.728842517512415,
+    "showers": 65,
+    "stars": 30004226692.877983
   },
   "changes": [
     {
       "curve": "stars",
-      "max_change": 0.10258331676642553
+      "max_change": 0.10316720690832301
     },
     {
       "curve": "bulge_fraction",
-      "max_change": 1.233582334570785
+      "max_change": 1.8624686111541215
     },
     {
       "curve": "gas",
-      "max_change": 0.2406996959418191
+      "max_change": 0.24091181881304916
     },
     {
       "curve": "sfr",
-      "max_change": 0.240699695941819
+      "max_change": 0.24091181881304927
     },
     {
       "curve": "z_gas",
-      "max_change": 0.030929317420222337
+      "max_change": 0.03033258597970187
     },
     {
       "curve": "black_hole",
-      "max_change": 0.5072389849040231
+      "max_change": 0.533122086863607
     }
   ],
-  "chronicle_head": "bffee02684919158177b5a523a92e0ee93bab9a79303c56cdfd1895ebb2d1a0a",
+  "chronicle_head": "238c63cbc3d7878fcb3832eaf24619362317500ccaf4a036b6c7170f6373c346",
   "edit_from_gyr": 9.0,
   "edits": [
     {

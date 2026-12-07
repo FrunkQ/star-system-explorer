@@ -1,288 +1,627 @@
 [
   {
-    "clouds": [],
-    "digest": "d9bd23124434adc47adcaed2b2320af28ef4bbefd817503f660be20c9fc80229",
-    "moons": [],
+    "clouds": [
+      {
+        "address": "u:f0/sys:0/cloud:0",
+        "first": [
+          {
+            "a_au": 1.7600559289953144,
+            "address": "u:f0/sys:0/cloud:0/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.0858580205591325,
+            "i_deg": 0.458204032922099,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 106.13462988717832,
+            "node_deg": 8.675900705274522,
+            "peri_deg": 313.75589223659506,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 1.7948437363193626,
+            "address": "u:f0/sys:0/cloud:0/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.03536272603705357,
+            "i_deg": 1.8342729778194182,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 310.33835979250244,
+            "node_deg": 45.00861128413648,
+            "peri_deg": 264.90714033920165,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 1.7470351114358507,
+            "address": "u:f0/sys:0/cloud:0/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.05939886351700583,
+            "i_deg": 4.8087769224294785,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 232.01283021667618,
+            "node_deg": 192.46158760738237,
+            "peri_deg": 336.8421309987906,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.023024886046777677
+      },
+      {
+        "address": "u:f0/sys:0/cloud:1",
+        "first": [
+          {
+            "a_au": 2.012613974448655,
+            "address": "u:f0/sys:0/cloud:1/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.04875735000712796,
+            "i_deg": 2.810237215028499,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 15.00215038694134,
+            "node_deg": 229.5338310917271,
+            "peri_deg": 178.94688016404498,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 2.089704934442583,
+            "address": "u:f0/sys:0/cloud:1/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.03016069683385661,
+            "i_deg": 2.360993021171516,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 141.7878594084168,
+            "node_deg": 203.82196015157962,
+            "peri_deg": 331.97727626340435,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 1.8628647119760398,
+            "address": "u:f0/sys:0/cloud:1/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.016363332619525814,
+            "i_deg": 2.995756634292395,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 288.3106950292594,
+            "node_deg": 290.35197093653784,
+            "peri_deg": 12.117271419504036,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.03370279972483721
+      },
+      {
+        "address": "u:f0/sys:0/cloud:2",
+        "first": [
+          {
+            "a_au": 1.638024340113979,
+            "address": "u:f0/sys:0/cloud:2/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.05657947078082687,
+            "i_deg": 5.179235300405992,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 300.9220559653093,
+            "node_deg": 1.5337373630524676,
+            "peri_deg": 209.96790886381564,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 1.590232230174481,
+            "address": "u:f0/sys:0/cloud:2/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.010807633611390444,
+            "i_deg": 5.598936575772326,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 186.55185380575182,
+            "node_deg": 249.7769380162123,
+            "peri_deg": 110.39724030289979,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 1.7699470467783445,
+            "address": "u:f0/sys:0/cloud:2/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.044488588923389735,
+            "i_deg": 2.39368523353358,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 279.2007161235101,
+            "node_deg": 121.35799154282675,
+            "peri_deg": 8.942931313856143,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.05368322683138301
+      },
+      {
+        "address": "u:f0/sys:0/cloud:3",
+        "first": [
+          {
+            "a_au": 9.002814444289038,
+            "address": "u:f0/sys:0/cloud:3/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.09748189982239557,
+            "i_deg": 3.9304720690898804,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 156.2507322261332,
+            "node_deg": 29.777631553717754,
+            "peri_deg": 221.04746181987048,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 9.415106197564818,
+            "address": "u:f0/sys:0/cloud:3/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.10904977035561184,
+            "i_deg": 1.1096960172852715,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 5.857340923892118,
+            "node_deg": 158.7569115336575,
+            "peri_deg": 338.7095830895668,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 10.084432331231087,
+            "address": "u:f0/sys:0/cloud:3/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.012545458569103274,
+            "i_deg": 0.9205383789429527,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 280.681161300439,
+            "node_deg": 141.29156938067197,
+            "peri_deg": 263.43153735266577,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.34805650314691106
+      },
+      {
+        "address": "u:f0/sys:0/cloud:4",
+        "first": [
+          {
+            "a_au": 8.493641846786279,
+            "address": "u:f0/sys:0/cloud:4/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.040412750627348996,
+            "i_deg": 3.2083179746372545,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870882e+21,
+            "mean_anomaly_deg": 129.98903237145498,
+            "node_deg": 67.17220773746824,
+            "peri_deg": 132.87145663122573,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 8.623071068104093,
+            "address": "u:f0/sys:0/cloud:4/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.022935948129536782,
+            "i_deg": 6.838745823310985,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870882e+21,
+            "mean_anomaly_deg": 104.80929314202434,
+            "node_deg": 279.29801467822074,
+            "peri_deg": 220.28593955853376,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 7.799533208967882,
+            "address": "u:f0/sys:0/cloud:4/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.0712988905053226,
+            "i_deg": 1.8403986092401077,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870882e+21,
+            "mean_anomaly_deg": 149.55896101696254,
+            "node_deg": 115.34561217017085,
+            "peri_deg": 54.5821480081257,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.10088399351771851
+      }
+    ],
+    "digest": "f456a2af026e224c9562420ac688646eee13c75c99370828880779b3aa06612b",
+    "moons": [
+      {
+        "address": "u:f0/sys:0/lost_moon:0/impact_moon:0",
+        "diameter_km": 7167.630182129377,
+        "origin": "impact"
+      },
+      {
+        "address": "u:f0/sys:0/body:6/impact_moon:1",
+        "diameter_km": 6086.372360689133,
+        "origin": "impact"
+      },
+      {
+        "address": "u:f0/sys:0/body:7/impact_moon:2",
+        "diameter_km": 8962.621388403422,
+        "origin": "impact"
+      }
+    ],
     "system": 0
+  },
+  {
+    "clouds": [],
+    "digest": "b792b67f8fc90c2f5e9a1486272bea63e2ea21306ad62be65f37021916bffdaa",
+    "moons": [],
+    "system": 1
   },
   {
     "clouds": [
       {
-        "address": "u:f0/sys:1/cloud:0",
+        "address": "u:f0/sys:2/cloud:0",
         "first": [
           {
-            "a_au": 1.282803561129571,
-            "address": "u:f0/sys:1/cloud:0/obj:1",
+            "a_au": 0.951896251323155,
+            "address": "u:f0/sys:2/cloud:0/obj:1",
             "diameter_km": 2400.0,
-            "e": 0.014709421023396738,
-            "i_deg": 3.9621211583573785,
-            "kind": "outer-belt",
-            "mass_kg": 2.4032849627236826e+22,
-            "mean_anomaly_deg": 258.3985084382466,
-            "node_deg": 133.6181025788877,
-            "peri_deg": 60.327953759984524,
-            "rank": 1,
-            "swarm": null
-          },
-          {
-            "a_au": 1.3887859248505736,
-            "address": "u:f0/sys:1/cloud:0/obj:2",
-            "diameter_km": 2400.0,
-            "e": 0.035735065813840464,
-            "i_deg": 0.43346029053782054,
-            "kind": "outer-belt",
-            "mass_kg": 2.4032849627236826e+22,
-            "mean_anomaly_deg": 28.71675580932736,
-            "node_deg": 292.58906705663844,
-            "peri_deg": 220.9687421345031,
-            "rank": 2,
-            "swarm": null
-          },
-          {
-            "a_au": 1.4477122661634387,
-            "address": "u:f0/sys:1/cloud:0/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.04660682236332348,
-            "i_deg": 2.9724829414610774,
-            "kind": "outer-belt",
-            "mass_kg": 2.4032849627236826e+22,
-            "mean_anomaly_deg": 90.69473314640653,
-            "node_deg": 307.14303397409117,
-            "peri_deg": 190.10212278935776,
-            "rank": 3,
-            "swarm": null
-          }
-        ],
-        "kind": "outer-belt",
-        "largest_km": 2400.0,
-        "mass_earth": 0.8561884865627832
-      },
-      {
-        "address": "u:f0/sys:1/cloud:1",
-        "first": [
-          {
-            "a_au": 1.6928546698487348,
-            "address": "u:f0/sys:1/cloud:1/obj:1",
-            "diameter_km": 2400.0,
-            "e": 0.0400065691125688,
-            "i_deg": 3.864383546268969,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 214.85673327884473,
-            "node_deg": 160.0433367913417,
-            "peri_deg": 313.8849571455582,
-            "rank": 1,
-            "swarm": null
-          },
-          {
-            "a_au": 2.1021263198084417,
-            "address": "u:f0/sys:1/cloud:1/obj:2",
-            "diameter_km": 2400.0,
-            "e": 0.04534740466960598,
-            "i_deg": 7.829340873519667,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 98.46396060255951,
-            "node_deg": 106.39759396027199,
-            "peri_deg": 173.78419467644912,
-            "rank": 2,
-            "swarm": null
-          },
-          {
-            "a_au": 1.806826120830599,
-            "address": "u:f0/sys:1/cloud:1/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.027352731143522192,
-            "i_deg": 1.724704209788141,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 250.84146212553995,
-            "node_deg": 310.40940210803404,
-            "peri_deg": 203.8061217052245,
-            "rank": 3,
-            "swarm": null
-          }
-        ],
-        "kind": "debris-belt",
-        "largest_km": 2400.0,
-        "mass_earth": 0.04930265527882059
-      },
-      {
-        "address": "u:f0/sys:1/cloud:2",
-        "first": [
-          {
-            "a_au": 1.8683100316248236,
-            "address": "u:f0/sys:1/cloud:2/obj:1",
-            "diameter_km": 2400.0,
-            "e": 0.06507538014380891,
-            "i_deg": 3.4368985779849437,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 237.546472475135,
-            "node_deg": 47.33018994449405,
-            "peri_deg": 357.77861168004233,
-            "rank": 1,
-            "swarm": null
-          },
-          {
-            "a_au": 1.6992609320999084,
-            "address": "u:f0/sys:1/cloud:2/obj:2",
-            "diameter_km": 2400.0,
-            "e": 0.09460561584579902,
-            "i_deg": 3.593139797986529,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 239.82151460136274,
-            "node_deg": 202.85584121109284,
-            "peri_deg": 28.40256334913188,
-            "rank": 2,
-            "swarm": null
-          },
-          {
-            "a_au": 1.8497798931411573,
-            "address": "u:f0/sys:1/cloud:2/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.0793135627252457,
-            "i_deg": 5.691765347019229,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 354.7970894847482,
-            "node_deg": 197.63909393257455,
-            "peri_deg": 300.4493648811589,
-            "rank": 3,
-            "swarm": null
-          }
-        ],
-        "kind": "debris-belt",
-        "largest_km": 2400.0,
-        "mass_earth": 0.026279433962434557
-      },
-      {
-        "address": "u:f0/sys:1/cloud:3",
-        "first": [
-          {
-            "a_au": 2.0545080458835887,
-            "address": "u:f0/sys:1/cloud:3/obj:1",
-            "diameter_km": 2400.0,
-            "e": 0.06368066681516076,
-            "i_deg": 1.9431543334427133,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 304.4261934516452,
-            "node_deg": 230.46159148451528,
-            "peri_deg": 24.95555549392663,
-            "rank": 1,
-            "swarm": null
-          },
-          {
-            "a_au": 2.270145877246036,
-            "address": "u:f0/sys:1/cloud:3/obj:2",
-            "diameter_km": 2400.0,
-            "e": 0.03974892965354152,
-            "i_deg": 7.413383890957492,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 62.332195587749595,
-            "node_deg": 186.6358180562313,
-            "peri_deg": 46.146815364904306,
-            "rank": 2,
-            "swarm": null
-          },
-          {
-            "a_au": 2.211603721325817,
-            "address": "u:f0/sys:1/cloud:3/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.07951903498129584,
-            "i_deg": 5.2314046237282135,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870882e+21,
-            "mean_anomaly_deg": 270.1223069241381,
-            "node_deg": 48.04290624326634,
-            "peri_deg": 236.34905414894504,
-            "rank": 3,
-            "swarm": null
-          }
-        ],
-        "kind": "debris-belt",
-        "largest_km": 2400.0,
-        "mass_earth": 0.3143896615985333
-      },
-      {
-        "address": "u:f0/sys:1/cloud:4",
-        "first": [
-          {
-            "a_au": 0.4012508183698109,
-            "address": "u:f0/sys:1/cloud:4/obj:1",
-            "diameter_km": 2400.0,
-            "e": 0.13252842365438047,
-            "i_deg": 1.4877634128814334,
+            "e": 0.10122732762837353,
+            "i_deg": 2.9347208038238484,
             "kind": "debris-belt",
             "mass_kg": 1.4476458947741766e+22,
-            "mean_anomaly_deg": 31.651456800083718,
-            "node_deg": 256.9708391451386,
-            "peri_deg": 282.1549386383243,
+            "mean_anomaly_deg": 143.09655105587197,
+            "node_deg": 88.10083317716217,
+            "peri_deg": 351.2507694545935,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 0.4271033354283999,
-            "address": "u:f0/sys:1/cloud:4/obj:2",
-            "diameter_km": 2332.765518533397,
-            "e": 0.1015981925546867,
-            "i_deg": 3.7755360473163218,
+            "a_au": 1.0531332633205253,
+            "address": "u:f0/sys:2/cloud:0/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.05443550450293061,
+            "i_deg": 6.239697648162367,
             "kind": "debris-belt",
-            "mass_kg": 1.3293577739824989e+22,
-            "mean_anomaly_deg": 323.8645464424115,
-            "node_deg": 235.27256299877845,
-            "peri_deg": 158.09486084479346,
+            "mass_kg": 1.4476458947741766e+22,
+            "mean_anomaly_deg": 356.43700367408167,
+            "node_deg": 334.9705716494631,
+            "peri_deg": 105.2063084700012,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 0.4155789982461802,
-            "address": "u:f0/sys:1/cloud:4/obj:3",
-            "diameter_km": 1983.5108643683477,
-            "e": 0.10060101569696203,
-            "i_deg": 3.2799941226237577,
+            "a_au": 1.0517752374454865,
+            "address": "u:f0/sys:2/cloud:0/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.07313815385538866,
+            "i_deg": 5.6593617029563115,
             "kind": "debris-belt",
-            "mass_kg": 8.17207547052667e+21,
-            "mean_anomaly_deg": 46.268634671994114,
-            "node_deg": 89.01000206587878,
-            "peri_deg": 56.250969891268696,
+            "mass_kg": 1.4476458947741766e+22,
+            "mean_anomaly_deg": 99.14679624579826,
+            "node_deg": 139.54688400669036,
+            "peri_deg": 15.98591145934872,
             "rank": 3,
             "swarm": null
           }
         ],
         "kind": "debris-belt",
         "largest_km": 2400.0,
-        "mass_earth": 0.025904536678237153
-      }
-    ],
-    "digest": "94541cf0a07e14fb9f9ce838fa58e1c106991ac664622417304834f605a9c58c",
-    "moons": [
-      {
-        "address": "u:f0/sys:1/body:0/moon:0",
-        "diameter_km": 5606.590116174381,
-        "origin": "regular"
+        "mass_earth": 0.16759639923231387
       },
       {
-        "address": "u:f0/sys:1/body:0/moon:1",
-        "diameter_km": 5990.0799020429295,
-        "origin": "regular"
+        "address": "u:f0/sys:2/cloud:1",
+        "first": [
+          {
+            "a_au": 0.9231074928990312,
+            "address": "u:f0/sys:2/cloud:1/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.1032758191160623,
+            "i_deg": 3.2605043609018916,
+            "kind": "debris-belt",
+            "mass_kg": 1.49226958469821e+22,
+            "mean_anomaly_deg": 41.56736396931214,
+            "node_deg": 102.34829506753736,
+            "peri_deg": 199.79399915349248,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 1.0671682105019673,
+            "address": "u:f0/sys:2/cloud:1/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.02871873813143507,
+            "i_deg": 6.288141019988266,
+            "kind": "debris-belt",
+            "mass_kg": 1.49226958469821e+22,
+            "mean_anomaly_deg": 149.877077557864,
+            "node_deg": 329.36506426792295,
+            "peri_deg": 183.28604604445155,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.918811001654211,
+            "address": "u:f0/sys:2/cloud:1/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.06498200823605614,
+            "i_deg": 3.370158000467068,
+            "kind": "debris-belt",
+            "mass_kg": 1.49226958469821e+22,
+            "mean_anomaly_deg": 158.02332745033848,
+            "node_deg": 165.50342354169038,
+            "peri_deg": 298.43525421704743,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.1142694247047419
+      },
+      {
+        "address": "u:f0/sys:2/cloud:2",
+        "first": [
+          {
+            "a_au": 0.6038255351073785,
+            "address": "u:f0/sys:2/cloud:2/obj:1",
+            "diameter_km": 1499.1574968647594,
+            "e": 0.07488344642011101,
+            "i_deg": 5.236180490619759,
+            "kind": "debris-belt",
+            "mass_kg": 3.528339775834648e+21,
+            "mean_anomaly_deg": 335.16967602631286,
+            "node_deg": 13.555910421144585,
+            "peri_deg": 327.9172354104407,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 0.5649974391009913,
+            "address": "u:f0/sys:2/cloud:2/obj:2",
+            "diameter_km": 1136.1489269030878,
+            "e": 0.07130166185430313,
+            "i_deg": 6.652351103733895,
+            "kind": "debris-belt",
+            "mass_kg": 1.5357990896764867e+21,
+            "mean_anomaly_deg": 83.85428586415588,
+            "node_deg": 359.28030248856135,
+            "peri_deg": 143.52849003595142,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.45095504074901205,
+            "address": "u:f0/sys:2/cloud:2/obj:3",
+            "diameter_km": 966.0481184879328,
+            "e": 0.04274274615081398,
+            "i_deg": 6.5983025515279845,
+            "kind": "debris-belt",
+            "mass_kg": 9.441149940247493e+20,
+            "mean_anomaly_deg": 192.90615077645717,
+            "node_deg": 103.4857148253472,
+            "peri_deg": 188.20949193102518,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 1499.1574968647594,
+        "mass_earth": 0.0033034909891711097
       }
     ],
-    "system": 1
-  },
-  {
-    "clouds": [],
-    "digest": "c9158994f5de38ff49caa8167179ecc64a5b982919e66e937275c23da2d6e249",
-    "moons": [],
+    "digest": "221d6588f95e7497e323a71218636e8fa6304e60344625d4c84004f9f898b8c9",
+    "moons": [
+      {
+        "address": "u:f0/sys:2/body:4/impact_moon:0",
+        "diameter_km": 3572.783664596417,
+        "origin": "impact"
+      }
+    ],
     "system": 2
   },
   {
-    "clouds": [],
-    "digest": "a524d3a28249582b9f98d0855edc77ffdf0ca6530cb48c0f09eb0de57f6fa2c9",
-    "moons": [],
+    "clouds": [
+      {
+        "address": "u:f0/sys:3/cloud:0",
+        "first": [
+          {
+            "a_au": 0.908947346143563,
+            "address": "u:f0/sys:3/cloud:0/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.08434713962113086,
+            "i_deg": 7.445132319857934,
+            "kind": "debris-belt",
+            "mass_kg": 1.4476458947741764e+22,
+            "mean_anomaly_deg": 48.67511254000181,
+            "node_deg": 268.56867039163956,
+            "peri_deg": 127.5019174655508,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 1.2267877516428176,
+            "address": "u:f0/sys:3/cloud:0/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.07487042648570655,
+            "i_deg": 3.1311272984739507,
+            "kind": "debris-belt",
+            "mass_kg": 1.4476458947741764e+22,
+            "mean_anomaly_deg": 106.40359582249785,
+            "node_deg": 69.2673998056626,
+            "peri_deg": 44.032125756529524,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 1.178674912587721,
+            "address": "u:f0/sys:3/cloud:0/obj:3",
+            "diameter_km": 2363.5762730137194,
+            "e": 0.0516217185856251,
+            "i_deg": 2.9298184215882914,
+            "kind": "debris-belt",
+            "mass_kg": 1.382730309956106e+22,
+            "mean_anomaly_deg": 136.2930309552558,
+            "node_deg": 84.24252915233475,
+            "peri_deg": 316.74120664065686,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.0408111984971415
+      },
+      {
+        "address": "u:f0/sys:3/cloud:1",
+        "first": [
+          {
+            "a_au": 1.182239645971221,
+            "address": "u:f0/sys:3/cloud:1/obj:1",
+            "diameter_km": 2300.5023806375357,
+            "e": 0.025780501129201345,
+            "i_deg": 2.971341302024308,
+            "kind": "debris-belt",
+            "mass_kg": 1.2749603505643987e+22,
+            "mean_anomaly_deg": 243.53619092052912,
+            "node_deg": 162.66761230395193,
+            "peri_deg": 306.0212135998866,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 1.0438460870975226,
+            "address": "u:f0/sys:3/cloud:1/obj:2",
+            "diameter_km": 1743.4547848144614,
+            "e": 0.01667278166657873,
+            "i_deg": 4.003726912696708,
+            "kind": "debris-belt",
+            "mass_kg": 5.549587256820305e+21,
+            "mean_anomaly_deg": 14.802676664653118,
+            "node_deg": 49.525671920697945,
+            "peri_deg": 116.38076154652153,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 1.0951128407459876,
+            "address": "u:f0/sys:3/cloud:1/obj:3",
+            "diameter_km": 1482.4299655237533,
+            "e": 0.030399800114325096,
+            "i_deg": 4.161962146405751,
+            "kind": "debris-belt",
+            "mass_kg": 3.411545543314789e+21,
+            "mean_anomaly_deg": 118.59668910492114,
+            "node_deg": 195.43403581186064,
+            "peri_deg": 40.68898526916554,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2300.5023806375357,
+        "mass_earth": 0.01193711574629629
+      },
+      {
+        "address": "u:f0/sys:3/cloud:2",
+        "first": [
+          {
+            "a_au": 6.367393072444544,
+            "address": "u:f0/sys:3/cloud:2/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.05195405528392885,
+            "i_deg": 3.48864455646983,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 6.412465117604471,
+            "node_deg": 79.1682875327904,
+            "peri_deg": 180.12890196427142,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 5.328730381273638,
+            "address": "u:f0/sys:3/cloud:2/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.07177566232976719,
+            "i_deg": 3.2905083634784402,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 189.61378996500144,
+            "node_deg": 215.6150065523857,
+            "peri_deg": 243.05927130042056,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 5.919150725726066,
+            "address": "u:f0/sys:3/cloud:2/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.028314975107754922,
+            "i_deg": 3.028996386475733,
+            "kind": "debris-belt",
+            "mass_kg": 7.238229473870883e+21,
+            "mean_anomaly_deg": 307.09181974504145,
+            "node_deg": 208.9037823859335,
+            "peri_deg": 238.84523614230605,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.9452998396968995
+      }
+    ],
+    "digest": "ff45bc1a45046ab383aad2741415a2a918df8e5c01cd0b29498ab0fd575fc1ab",
+    "moons": [
+      {
+        "address": "u:f0/sys:3/body:0/moon:0",
+        "diameter_km": 4158.673044079786,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:3/body:0/moon:1",
+        "diameter_km": 3634.6205777792757,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:3/body:0/moon:2",
+        "diameter_km": 3406.4152364145607,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:3/body:5/impact_moon:0",
+        "diameter_km": 3748.4271289388985,
+        "origin": "impact"
+      },
+      {
+        "address": "u:f0/sys:3/body:7/impact_moon:1",
+        "diameter_km": 12535.34643808566,
+        "origin": "impact"
+      }
+    ],
     "system": 3
   },
   {
@@ -291,105 +630,571 @@
         "address": "u:f0/sys:4/cloud:0",
         "first": [
           {
-            "a_au": 66.31240436972895,
+            "a_au": 3.346813323581137,
             "address": "u:f0/sys:4/cloud:0/obj:1",
-            "diameter_km": 1703.7053594305787,
-            "e": 0.053259339710322644,
-            "i_deg": 0.25489243153239155,
-            "kind": "debris-belt",
-            "mass_kg": 3.8839474936168144e+21,
-            "mean_anomaly_deg": 96.56035508775078,
-            "node_deg": 84.8167031382516,
-            "peri_deg": 74.26231583538386,
+            "diameter_km": 2399.9999999999995,
+            "e": 0.22689049116479967,
+            "i_deg": 10.662216181354918,
+            "kind": "outer-belt",
+            "mass_kg": 1.2212061943361998e+22,
+            "mean_anomaly_deg": 46.19725403035748,
+            "node_deg": 315.8094578806352,
+            "peri_deg": 307.21112089188455,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 66.30498319356231,
+            "a_au": 3.126744055623223,
             "address": "u:f0/sys:4/cloud:0/obj:2",
-            "diameter_km": 1291.1672188707403,
-            "e": 0.00842343844859251,
-            "i_deg": 3.213404850411588,
-            "kind": "debris-belt",
-            "mass_kg": 1.6905863391903437e+21,
-            "mean_anomaly_deg": 211.4796159723804,
-            "node_deg": 17.05077452412946,
-            "peri_deg": 8.248745531033306,
+            "diameter_km": 2399.9999999999995,
+            "e": 0.15816086064239213,
+            "i_deg": 11.831199375624335,
+            "kind": "outer-belt",
+            "mass_kg": 1.2212061943361998e+22,
+            "mean_anomaly_deg": 92.80754481855324,
+            "node_deg": 324.2271583225326,
+            "peri_deg": 304.3701327157164,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 78.46682266018843,
+            "a_au": 3.4594843286700474,
             "address": "u:f0/sys:4/cloud:0/obj:3",
-            "diameter_km": 1097.857536901737,
-            "e": 0.02726643609004773,
-            "i_deg": 5.278272280524867,
-            "kind": "debris-belt",
-            "mass_kg": 1.039268692273565e+21,
-            "mean_anomaly_deg": 318.0890972608184,
-            "node_deg": 330.88338669055014,
-            "peri_deg": 67.70461358199555,
+            "diameter_km": 2399.9999999999995,
+            "e": 0.30628525124123607,
+            "i_deg": 13.322801351001475,
+            "kind": "outer-belt",
+            "mass_kg": 1.2212061943361998e+22,
+            "mean_anomaly_deg": 265.1454882083763,
+            "node_deg": 199.8402901826626,
+            "peri_deg": 290.2282008750672,
             "rank": 3,
             "swarm": null
           }
         ],
-        "kind": "debris-belt",
-        "largest_km": 1703.7053594305787,
-        "mass_earth": 0.00363643706749918
+        "kind": "outer-belt",
+        "largest_km": 2399.9999999999995,
+        "mass_earth": 0.11825445631625056
       },
       {
         "address": "u:f0/sys:4/cloud:1",
         "first": [
           {
-            "a_au": 14.596804854312326,
+            "a_au": 3.514688603685687,
             "address": "u:f0/sys:4/cloud:1/obj:1",
-            "diameter_km": 2051.9218181448127,
-            "e": 0.10534153581845163,
-            "i_deg": 1.5081270387538857,
-            "kind": "debris-belt",
-            "mass_kg": 5.783959529726926e+21,
-            "mean_anomaly_deg": 29.283964684696716,
-            "node_deg": 263.52653151778884,
-            "peri_deg": 149.89110582186677,
+            "diameter_km": 1308.033600029598,
+            "e": 0.021060203342932512,
+            "i_deg": 7.149399389729246,
+            "kind": "outer-belt",
+            "mass_kg": 1.9771789108688414e+21,
+            "mean_anomaly_deg": 16.735640878311024,
+            "node_deg": 262.6723844923957,
+            "peri_deg": 324.5075377666838,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 13.25229187725549,
+            "a_au": 3.4666077401577864,
             "address": "u:f0/sys:4/cloud:1/obj:2",
-            "diameter_km": 1555.0659464731148,
-            "e": 0.032779790717705135,
-            "i_deg": 3.100064611090403,
-            "kind": "debris-belt",
-            "mass_kg": 2.51761461334288e+21,
-            "mean_anomaly_deg": 103.26559652305636,
-            "node_deg": 214.12562044814217,
-            "peri_deg": 47.4317105491684,
+            "diameter_km": 991.3040985585488,
+            "e": 0.285936301496507,
+            "i_deg": 14.036958682454436,
+            "kind": "outer-belt",
+            "mass_kg": 8.606171072970435e+20,
+            "mean_anomaly_deg": 345.804155614527,
+            "node_deg": 70.83331607417857,
+            "peri_deg": 20.233474242012637,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 12.350099235322729,
+            "a_au": 3.667841483319693,
             "address": "u:f0/sys:4/cloud:1/obj:3",
-            "diameter_km": 1322.2461388137633,
-            "e": 0.11551136266221479,
-            "i_deg": 3.8974577632255203,
-            "kind": "debris-belt",
-            "mass_kg": 1.5476749020169872e+21,
-            "mean_anomaly_deg": 291.24167288014957,
-            "node_deg": 33.50662468458414,
-            "peri_deg": 241.7557777271442,
+            "diameter_km": 842.8890232482246,
+            "e": 0.14460573337206606,
+            "i_deg": 4.9115589096994485,
+            "kind": "outer-belt",
+            "mass_kg": 5.290545622634152e+20,
+            "mean_anomaly_deg": 266.72931184701156,
+            "node_deg": 95.2806495203094,
+            "peri_deg": 118.30475310002707,
             "rank": 3,
             "swarm": null
           }
         ],
-        "kind": "debris-belt",
-        "largest_km": 2051.9218181448127,
-        "mass_earth": 0.005415367964006058
+        "kind": "outer-belt",
+        "largest_km": 1308.033600029598,
+        "mass_earth": 0.001851180195504069
+      },
+      {
+        "address": "u:f0/sys:4/cloud:2",
+        "first": [
+          {
+            "a_au": 3.243181448762297,
+            "address": "u:f0/sys:4/cloud:2/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.20926724085119128,
+            "i_deg": 6.997419664140509,
+            "kind": "outer-belt",
+            "mass_kg": 1.2212068255474553e+22,
+            "mean_anomaly_deg": 55.644976447303,
+            "node_deg": 202.9794111879484,
+            "peri_deg": 317.96556474513767,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 3.6447883738411564,
+            "address": "u:f0/sys:4/cloud:2/obj:2",
+            "diameter_km": 2263.3283514318045,
+            "e": 0.1606214968835479,
+            "i_deg": 8.18379244892889,
+            "kind": "outer-belt",
+            "mass_kg": 1.0242316423945085e+22,
+            "mean_anomaly_deg": 315.1055349917257,
+            "node_deg": 26.57011598938682,
+            "peri_deg": 329.4252961418687,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 3.6100678036474805,
+            "address": "u:f0/sys:4/cloud:2/obj:3",
+            "diameter_km": 1924.469621584736,
+            "e": 0.06565839517618981,
+            "i_deg": 25.257736152303387,
+            "kind": "outer-belt",
+            "mass_kg": 6.296347337612667e+21,
+            "mean_anomaly_deg": 61.44435894613843,
+            "node_deg": 2.336345490513234,
+            "peri_deg": 281.3959486104654,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "outer-belt",
+        "largest_km": 2400.0,
+        "mass_earth": 0.02013591292512501
+      },
+      {
+        "address": "u:f0/sys:4/cloud:3",
+        "first": [
+          {
+            "a_au": 16488.330898029413,
+            "address": "u:f0/sys:4/cloud:3/obj:1",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.5178933962137332,
+            "i_deg": 111.62495503328891,
+            "kind": "oort",
+            "mass_kg": 1.221205156515345e+22,
+            "mean_anomaly_deg": 85.92479094986348,
+            "node_deg": 145.4426308801285,
+            "peri_deg": 221.34693765703074,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 66598.3217582083,
+            "address": "u:f0/sys:4/cloud:3/obj:2",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.8180842994034071,
+            "i_deg": 151.01700288896276,
+            "kind": "oort",
+            "mass_kg": 1.221205156515345e+22,
+            "mean_anomaly_deg": 88.04973319156116,
+            "node_deg": 21.860378903554295,
+            "peri_deg": 87.30486757933525,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 68116.78072485344,
+            "address": "u:f0/sys:4/cloud:3/obj:3",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.6489076613329827,
+            "i_deg": 36.66059045441752,
+            "kind": "oort",
+            "mass_kg": 1.221205156515345e+22,
+            "mean_anomaly_deg": 169.69643186256076,
+            "node_deg": 251.05914082757525,
+            "peri_deg": 59.47351147462075,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "oort",
+        "largest_km": 2399.9999999999995,
+        "mass_earth": 0.4682856626537254
+      },
+      {
+        "address": "u:f0/sys:4/cloud:4",
+        "first": [
+          {
+            "a_au": 19.917048255660863,
+            "address": "u:f0/sys:4/cloud:4/obj:1",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.25521432281661083,
+            "i_deg": 10.43659988211886,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2212036597880438e+22,
+            "mean_anomaly_deg": 73.59673183203842,
+            "node_deg": 202.49489768925608,
+            "peri_deg": 300.2704131142864,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 8.254015545914381,
+            "address": "u:f0/sys:4/cloud:4/obj:2",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.49945032960944047,
+            "i_deg": 35.33159467079308,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2212036597880438e+22,
+            "mean_anomaly_deg": 20.25100689039315,
+            "node_deg": 156.79996525869097,
+            "peri_deg": 200.78131803302037,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 66.82778186591028,
+            "address": "u:f0/sys:4/cloud:4/obj:3",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.38953735428401015,
+            "i_deg": 23.166300678504832,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2212036597880438e+22,
+            "mean_anomaly_deg": 169.58239100575076,
+            "node_deg": 163.82816461601988,
+            "peri_deg": 20.757461506369054,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "scattered-disc",
+        "largest_km": 2399.9999999999995,
+        "mass_earth": 0.1170711659538726
+      },
+      {
+        "address": "u:f0/sys:4/cloud:5",
+        "first": [
+          {
+            "a_au": 0.11256705119010346,
+            "address": "u:f0/sys:4/cloud:5/obj:1",
+            "diameter_km": 96.74690875906289,
+            "e": 0.47655990389789615,
+            "i_deg": 105.60020110868896,
+            "kind": "irregular-moons",
+            "mass_kg": 7.112154355643314e+17,
+            "mean_anomaly_deg": 242.45375964688827,
+            "node_deg": 236.55801022376653,
+            "peri_deg": 357.887613566103,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 0.06507049812755877,
+            "address": "u:f0/sys:4/cloud:5/obj:2",
+            "diameter_km": 73.32044618239078,
+            "e": 0.1508703747701439,
+            "i_deg": 36.231291993462044,
+            "kind": "irregular-moons",
+            "mass_kg": 3.095744990277135e+17,
+            "mean_anomaly_deg": 85.81190278383198,
+            "node_deg": 44.62001242675449,
+            "peri_deg": 139.53210704185992,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.07906297845672389,
+            "address": "u:f0/sys:4/cloud:5/obj:3",
+            "diameter_km": 62.34312897189063,
+            "e": 0.4917258966475574,
+            "i_deg": 100.26043097313317,
+            "kind": "irregular-moons",
+            "mass_kg": 1.903073964976314e+17,
+            "mean_anomaly_deg": 152.2429053215933,
+            "node_deg": 212.85717866671357,
+            "peri_deg": 68.15801773412605,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "irregular-moons",
+        "largest_km": 96.74690875906289,
+        "mass_earth": 6.658921566561399e-7
+      },
+      {
+        "address": "u:f0/sys:4/cloud:6",
+        "first": [
+          {
+            "a_au": 98614.26474819075,
+            "address": "u:f0/sys:4/cloud:6/obj:1",
+            "diameter_km": 2069.225504450594,
+            "e": 0.5115064518725485,
+            "i_deg": 125.91688816376067,
+            "kind": "oort",
+            "mass_kg": 7.826570260667685e+21,
+            "mean_anomaly_deg": 274.0879257930834,
+            "node_deg": 277.12220376079284,
+            "peri_deg": 73.44124944192242,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 12305.157603304462,
+            "address": "u:f0/sys:4/cloud:6/obj:2",
+            "diameter_km": 1568.1796884708003,
+            "e": 0.99,
+            "i_deg": 132.52856317984697,
+            "kind": "oort",
+            "mass_kg": 3.406712574550473e+21,
+            "mean_anomaly_deg": 347.80610513102755,
+            "node_deg": 92.4562780501114,
+            "peri_deg": 268.4787833205832,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 38005.84976617267,
+            "address": "u:f0/sys:4/cloud:6/obj:3",
+            "diameter_km": 1333.3965307062526,
+            "e": 0.26727848815098854,
+            "i_deg": 93.55342791058426,
+            "kind": "oort",
+            "mass_kg": 2.0942377447581847e+21,
+            "mean_anomaly_deg": 36.490480750008366,
+            "node_deg": 45.73618772337751,
+            "peri_deg": 131.8010036075757,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "oort",
+        "largest_km": 2069.225504450594,
+        "mass_earth": 0.007327810237922491
+      },
+      {
+        "address": "u:f0/sys:4/cloud:7",
+        "first": [
+          {
+            "a_au": 23.32566552134615,
+            "address": "u:f0/sys:4/cloud:7/obj:1",
+            "diameter_km": 1303.437286686243,
+            "e": 0.48819561254743205,
+            "i_deg": 13.015512816460914,
+            "kind": "scattered-disc",
+            "mass_kg": 1.9561980555196936e+21,
+            "mean_anomaly_deg": 251.53692767075702,
+            "node_deg": 205.58413647178182,
+            "peri_deg": 307.00436664263503,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 4.8992301886854515,
+            "address": "u:f0/sys:4/cloud:7/obj:2",
+            "diameter_km": 987.8207444188507,
+            "e": 0.6839794011113522,
+            "i_deg": 9.63042086805639,
+            "kind": "scattered-disc",
+            "mass_kg": 8.51484659575726e+20,
+            "mean_anomaly_deg": 111.62778901834962,
+            "node_deg": 53.17082952416177,
+            "peri_deg": 217.58079956038094,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 18.28828171964707,
+            "address": "u:f0/sys:4/cloud:7/obj:3",
+            "diameter_km": 839.9271864388064,
+            "e": 0.7818365295369865,
+            "i_deg": 2.2604704222937793,
+            "kind": "scattered-disc",
+            "mass_kg": 5.234404940667352e+20,
+            "mean_anomaly_deg": 114.10793978530894,
+            "node_deg": 192.77069851246887,
+            "peri_deg": 145.95407735261048,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "scattered-disc",
+        "largest_km": 1303.437286686243,
+        "mass_earth": 0.0018315363768827127
+      },
+      {
+        "address": "u:f0/sys:4/cloud:8",
+        "first": [
+          {
+            "a_au": 87163.24761624516,
+            "address": "u:f0/sys:4/cloud:8/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.5086587486407971,
+            "i_deg": 37.05803056706247,
+            "kind": "oort",
+            "mass_kg": 1.2212059332827104e+22,
+            "mean_anomaly_deg": 88.76633631010807,
+            "node_deg": 47.60952188946783,
+            "peri_deg": 59.886301286678204,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 10201.075609057967,
+            "address": "u:f0/sys:4/cloud:8/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.9690299683000748,
+            "i_deg": 98.50598655841728,
+            "kind": "oort",
+            "mass_kg": 1.2212059332827104e+22,
+            "mean_anomaly_deg": 331.16194695412815,
+            "node_deg": 160.62547858180363,
+            "peri_deg": 162.91067658006753,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 83857.53329319641,
+            "address": "u:f0/sys:4/cloud:8/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.3242461677598209,
+            "i_deg": 111.43386074207037,
+            "kind": "oort",
+            "mass_kg": 1.2212059332827104e+22,
+            "mean_anomaly_deg": 353.7456000958281,
+            "node_deg": 21.36255235808761,
+            "peri_deg": 87.05721554944432,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "oort",
+        "largest_km": 2400.0,
+        "mass_earth": 0.0797365904066328
+      },
+      {
+        "address": "u:f0/sys:4/cloud:9",
+        "first": [
+          {
+            "a_au": 14.679154849792273,
+            "address": "u:f0/sys:4/cloud:9/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.5412680213100612,
+            "i_deg": 17.303592674943584,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2212070444401523e+22,
+            "mean_anomaly_deg": 255.95721097983673,
+            "node_deg": 6.707864613188339,
+            "peri_deg": 205.16164336797695,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 29.024539655604446,
+            "address": "u:f0/sys:4/cloud:9/obj:2",
+            "diameter_km": 2254.8686252127263,
+            "e": 0.5266637981965068,
+            "i_deg": 17.16212998068561,
+            "kind": "scattered-disc",
+            "mass_kg": 1.01278977242742e+22,
+            "mean_anomaly_deg": 158.07833897543077,
+            "node_deg": 140.47862064904868,
+            "peri_deg": 123.95293526896656,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 41.30240833409398,
+            "address": "u:f0/sys:4/cloud:9/obj:3",
+            "diameter_km": 1917.2764601924696,
+            "e": 0.4450968820074197,
+            "i_deg": 27.14251630985551,
+            "kind": "scattered-disc",
+            "mass_kg": 6.22600974548735e+21,
+            "mean_anomaly_deg": 272.57480182558345,
+            "node_deg": 175.69167614672125,
+            "peri_deg": 147.6689132442594,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "scattered-disc",
+        "largest_km": 2400.0,
+        "mass_earth": 0.019933814655579873
+      },
+      {
+        "address": "u:f0/sys:4/cloud:10",
+        "first": [
+          {
+            "a_au": 2.2880167522706647,
+            "address": "u:f0/sys:4/cloud:10/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.07512054692500345,
+            "i_deg": 22.50934404398296,
+            "kind": "trojans",
+            "mass_kg": 1.2211953671937502e+22,
+            "mean_anomaly_deg": 120.28623892578837,
+            "node_deg": 270.3534781233309,
+            "peri_deg": 47.047246974625814,
+            "rank": 1,
+            "swarm": "L4"
+          },
+          {
+            "a_au": 2.408289513030055,
+            "address": "u:f0/sys:4/cloud:10/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.08275964672730222,
+            "i_deg": 12.65562183133443,
+            "kind": "trojans",
+            "mass_kg": 1.2211953671937502e+22,
+            "mean_anomaly_deg": 339.8406159276286,
+            "node_deg": 112.16359282307123,
+            "peri_deg": 104.4432763709651,
+            "rank": 2,
+            "swarm": "L4"
+          },
+          {
+            "a_au": 2.698803611149001,
+            "address": "u:f0/sys:4/cloud:10/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.1545135696930324,
+            "i_deg": 11.084469723662462,
+            "kind": "trojans",
+            "mass_kg": 1.2211953671937502e+22,
+            "mean_anomaly_deg": 30.35717423878068,
+            "node_deg": 72.44154538999688,
+            "peri_deg": 182.79278434203223,
+            "rank": 3,
+            "swarm": "L4"
+          }
+        ],
+        "kind": "trojans",
+        "largest_km": 2400.0,
+        "mass_earth": 0.0522965064151466
       }
     ],
-    "digest": "1055ac879f94783bf5c0d1521be865ef0f53946e0cfebc1b0f99afccc615ea99",
-    "moons": [],
+    "digest": "6a3eda980f87d7e864fb352c56fd68984eb794d89403224fda3f7da3249c534e",
+    "moons": [
+      {
+        "address": "u:f0/sys:4/body:2/moon:0",
+        "diameter_km": 7441.469555360372,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:4/body:2/moon:1",
+        "diameter_km": 7983.694135928803,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:4/body:2/moon:2",
+        "diameter_km": 8814.159989512304,
+        "origin": "regular"
+      }
+    ],
     "system": 4
   },
   {
@@ -398,209 +1203,624 @@
         "address": "u:f0/sys:5/cloud:0",
         "first": [
           {
-            "a_au": 2.38945195616832,
+            "a_au": 7.864134302741338,
             "address": "u:f0/sys:5/cloud:0/obj:1",
             "diameter_km": 2400.0,
-            "e": 0.10217043935375142,
-            "i_deg": 1.1280635556070615,
-            "kind": "asteroid-belt",
-            "mass_kg": 1.2219418135392971e+22,
-            "mean_anomaly_deg": 326.9329116659613,
-            "node_deg": 325.919152828927,
-            "peri_deg": 265.78018764655616,
+            "e": 0.43023992799723604,
+            "i_deg": 10.080703920114283,
+            "kind": "outer-belt",
+            "mass_kg": 1.2219441175861286e+22,
+            "mean_anomaly_deg": 205.97730997873504,
+            "node_deg": 209.95825233061083,
+            "peri_deg": 196.27643182360853,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 2.3435775758637045,
+            "a_au": 6.574099010615857,
             "address": "u:f0/sys:5/cloud:0/obj:2",
             "diameter_km": 2400.0,
-            "e": 0.033102327619920005,
-            "i_deg": 3.5610681089962823,
-            "kind": "asteroid-belt",
-            "mass_kg": 1.2219418135392971e+22,
-            "mean_anomaly_deg": 79.7363000213535,
-            "node_deg": 30.17956971122794,
-            "peri_deg": 262.4559981728975,
+            "e": 0.23811845042785854,
+            "i_deg": 17.05789383341168,
+            "kind": "outer-belt",
+            "mass_kg": 1.2219441175861286e+22,
+            "mean_anomaly_deg": 97.56170932972701,
+            "node_deg": 105.8005275037093,
+            "peri_deg": 241.10501445214408,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 2.36130707010766,
+            "a_au": 8.095507476445986,
             "address": "u:f0/sys:5/cloud:0/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.058651899640501215,
-            "i_deg": 2.9269758169451228,
-            "kind": "asteroid-belt",
-            "mass_kg": 1.2219418135392971e+22,
-            "mean_anomaly_deg": 13.077883414597453,
-            "node_deg": 98.28836956741169,
-            "peri_deg": 84.23860486356845,
+            "diameter_km": 2140.9564560792414,
+            "e": 0.12753897266715086,
+            "i_deg": 4.7074757323258885,
+            "kind": "outer-belt",
+            "mass_kg": 8.674433526661193e+21,
+            "mean_anomaly_deg": 253.66050035722677,
+            "node_deg": 282.9876261434717,
+            "peri_deg": 332.3365501739935,
             "rank": 3,
             "swarm": null
           }
         ],
-        "kind": "asteroid-belt",
+        "kind": "outer-belt",
         "largest_km": 2400.0,
-        "mass_earth": 5.610393127063195
+        "mass_earth": 0.02665333240839698
       },
       {
         "address": "u:f0/sys:5/cloud:1",
         "first": [
           {
-            "a_au": 4.492468332277524,
+            "a_au": 6.301049754918045,
             "address": "u:f0/sys:5/cloud:1/obj:1",
             "diameter_km": 2400.0,
-            "e": 0.07990431037447704,
-            "i_deg": 4.775233315636657,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 167.81917623925852,
-            "node_deg": 276.04691824030857,
-            "peri_deg": 82.96841567313705,
+            "e": 0.3768868683255344,
+            "i_deg": 11.86875851769564,
+            "kind": "outer-belt",
+            "mass_kg": 1.2219446147587544e+22,
+            "mean_anomaly_deg": 107.26057281853393,
+            "node_deg": 13.771609343513976,
+            "peri_deg": 274.1045640303128,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 4.214549108910467,
+            "a_au": 7.328765394933979,
             "address": "u:f0/sys:5/cloud:1/obj:2",
             "diameter_km": 2400.0,
-            "e": 0.029307277326348205,
-            "i_deg": 0.4568239398090772,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 78.39960563642555,
-            "node_deg": 185.67364691090432,
-            "peri_deg": 332.58175988596963,
+            "e": 0.09612275351652627,
+            "i_deg": 10.773003934241535,
+            "kind": "outer-belt",
+            "mass_kg": 1.2219446147587544e+22,
+            "mean_anomaly_deg": 113.9337544022469,
+            "node_deg": 36.637835396447464,
+            "peri_deg": 292.63819602603945,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 3.838611227245481,
+            "a_au": 6.426297905963248,
             "address": "u:f0/sys:5/cloud:1/obj:3",
             "diameter_km": 2400.0,
-            "e": 0.11722594132718465,
-            "i_deg": 1.5798686023122097,
-            "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 130.81297078116785,
-            "node_deg": 87.12540169406589,
-            "peri_deg": 99.49578088121913,
+            "e": 0.07076589021645145,
+            "i_deg": 1.5899770330976726,
+            "kind": "outer-belt",
+            "mass_kg": 1.2219446147587544e+22,
+            "mean_anomaly_deg": 48.486069575111884,
+            "node_deg": 142.10008028836614,
+            "peri_deg": 352.5067739892701,
             "rank": 3,
             "swarm": null
           }
         ],
-        "kind": "debris-belt",
+        "kind": "outer-belt",
         "largest_km": 2400.0,
-        "mass_earth": 0.10747466113822264
+        "mass_earth": 0.06975453403227895
       },
       {
         "address": "u:f0/sys:5/cloud:2",
         "first": [
           {
-            "a_au": 4.689231781528802,
+            "a_au": 17.453578232302966,
             "address": "u:f0/sys:5/cloud:2/obj:1",
             "diameter_km": 2400.0,
-            "e": 0.022690278367954883,
-            "i_deg": 2.846345714149596,
+            "e": 0.0364432284632447,
+            "i_deg": 5.861293278539715,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 191.5265383408437,
-            "node_deg": 17.008036097356694,
-            "peri_deg": 186.58292349627402,
+            "mass_kg": 7.679979848040393e+21,
+            "mean_anomaly_deg": 227.60528820204695,
+            "node_deg": 17.53656260931455,
+            "peri_deg": 172.5516784338987,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 4.256890594142816,
+            "a_au": 19.78934970385569,
             "address": "u:f0/sys:5/cloud:2/obj:2",
             "diameter_km": 2400.0,
-            "e": 0.03744504201700074,
-            "i_deg": 5.144040499814052,
+            "e": 0.06662725914464285,
+            "i_deg": 3.5275249087914307,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 95.99723147260349,
-            "node_deg": 178.05926877144736,
-            "peri_deg": 297.59131410506967,
+            "mass_kg": 7.679979848040393e+21,
+            "mean_anomaly_deg": 126.63739622803031,
+            "node_deg": 147.48086449069186,
+            "peri_deg": 5.651328804366065,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 4.025945066686238,
+            "a_au": 17.143424315199887,
             "address": "u:f0/sys:5/cloud:2/obj:3",
             "diameter_km": 2400.0,
-            "e": 0.06303235049676789,
-            "i_deg": 8.317936198089672,
+            "e": 0.08199253455547756,
+            "i_deg": 2.2757637691291297,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 191.00146990456776,
-            "node_deg": 144.9530319820547,
-            "peri_deg": 272.932771014394,
+            "mass_kg": 7.679979848040393e+21,
+            "mean_anomaly_deg": 258.1884017091652,
+            "node_deg": 304.1215048470098,
+            "peri_deg": 220.87947229234558,
             "rank": 3,
             "swarm": null
           }
         ],
         "kind": "debris-belt",
         "largest_km": 2400.0,
-        "mass_earth": 0.06205182651015905
+        "mass_earth": 0.11204567784758872
       },
       {
         "address": "u:f0/sys:5/cloud:3",
         "first": [
           {
-            "a_au": 3.8943710789945394,
+            "a_au": 0.2728369242119118,
             "address": "u:f0/sys:5/cloud:3/obj:1",
-            "diameter_km": 2400.0,
-            "e": 0.049106658630672546,
-            "i_deg": 4.6385072527261,
+            "diameter_km": 1797.8031505422578,
+            "e": 0.034003085505213075,
+            "i_deg": 6.432477158676988,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 171.1877953351699,
-            "node_deg": 325.38988987087316,
-            "peri_deg": 265.2714736086706,
+            "mass_kg": 9.123827215137025e+21,
+            "mean_anomaly_deg": 106.69230062908674,
+            "node_deg": 78.37572003282986,
+            "peri_deg": 237.52457944533936,
             "rank": 1,
             "swarm": null
           },
           {
-            "a_au": 4.59232393215139,
+            "a_au": 0.3725332830658824,
             "address": "u:f0/sys:5/cloud:3/obj:2",
-            "diameter_km": 2400.0,
-            "e": 0.053087418731718544,
-            "i_deg": 4.3581659107913255,
+            "diameter_km": 1362.4800093007436,
+            "e": 0.06362644352008723,
+            "i_deg": 3.868539773006897,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 264.5763722382281,
-            "node_deg": 125.12500614309765,
-            "peri_deg": 82.41447611534657,
+            "mass_kg": 3.9713764607770226e+21,
+            "mean_anomaly_deg": 65.05906945865067,
+            "node_deg": 257.402581850613,
+            "peri_deg": 192.3309473625149,
             "rank": 2,
             "swarm": null
           },
           {
-            "a_au": 4.469230618612868,
+            "a_au": 0.2829928970221245,
             "address": "u:f0/sys:5/cloud:3/obj:3",
-            "diameter_km": 2400.0,
-            "e": 0.07571221435426712,
-            "i_deg": 1.8382431335329992,
+            "diameter_km": 1158.4935903166827,
+            "e": 0.02444778614916153,
+            "i_deg": 3.07213832868044,
             "kind": "debris-belt",
-            "mass_kg": 7.238229473870883e+21,
-            "mean_anomaly_deg": 325.6515801795033,
-            "node_deg": 261.3538890484817,
-            "peri_deg": 65.73642062354715,
+            "mass_kg": 2.4413584359698643e+21,
+            "mean_anomaly_deg": 8.028148899642211,
+            "node_deg": 54.95008822987332,
+            "peri_deg": 177.14490662405353,
             "rank": 3,
             "swarm": null
           }
         ],
         "kind": "debris-belt",
+        "largest_km": 1797.8031505422578,
+        "mass_earth": 0.00854239753166329
+      },
+      {
+        "address": "u:f0/sys:5/cloud:4",
+        "first": [
+          {
+            "a_au": 0.32581649197843254,
+            "address": "u:f0/sys:5/cloud:4/obj:1",
+            "diameter_km": 1995.3533164712458,
+            "e": 0.05443993935667181,
+            "i_deg": 0.34557978984080284,
+            "kind": "debris-belt",
+            "mass_kg": 1.247898603241176e+22,
+            "mean_anomaly_deg": 224.490691114494,
+            "node_deg": 344.16454359729494,
+            "peri_deg": 13.807341980906038,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 0.31797921416665603,
+            "address": "u:f0/sys:5/cloud:4/obj:2",
+            "diameter_km": 1512.1950389084661,
+            "e": 0.060531107195483505,
+            "i_deg": 8.502184936327653,
+            "kind": "debris-belt",
+            "mass_kg": 5.431794159940262e+21,
+            "mean_anomaly_deg": 70.07169279873168,
+            "node_deg": 107.86270365437092,
+            "peri_deg": 230.54947971452071,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.3608695085868572,
+            "address": "u:f0/sys:5/cloud:4/obj:3",
+            "diameter_km": 1285.7937348990858,
+            "e": 0.044330338368775285,
+            "i_deg": 1.4617365810268717,
+            "kind": "debris-belt",
+            "mass_kg": 3.3391335789474407e+21,
+            "mean_anomaly_deg": 265.03957057599075,
+            "node_deg": 234.66410773037626,
+            "peri_deg": 345.1901593050475,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 1995.3533164712458,
+        "mass_earth": 0.01168374378068863
+      },
+      {
+        "address": "u:f0/sys:5/cloud:5",
+        "first": [
+          {
+            "a_au": 0.2883923080494095,
+            "address": "u:f0/sys:5/cloud:5/obj:1",
+            "diameter_km": 1909.4910933013853,
+            "e": 0.03309630155392212,
+            "i_deg": 3.6313169187769896,
+            "kind": "debris-belt",
+            "mass_kg": 1.0936359752672725e+22,
+            "mean_anomaly_deg": 101.05925514252826,
+            "node_deg": 331.7639686635181,
+            "peri_deg": 59.36586998333947,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 0.3208948894364568,
+            "address": "u:f0/sys:5/cloud:5/obj:2",
+            "diameter_km": 1447.1236418604806,
+            "e": 0.10590604126227804,
+            "i_deg": 0.774859177636943,
+            "kind": "debris-belt",
+            "mass_kg": 4.76032707154915e+21,
+            "mean_anomaly_deg": 316.5978677492345,
+            "node_deg": 208.89590163671045,
+            "peri_deg": 72.87849554911344,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.2972447736566863,
+            "address": "u:f0/sys:5/cloud:5/obj:3",
+            "diameter_km": 1230.4646321757864,
+            "e": 0.015052190159778454,
+            "i_deg": 0.6431677532399139,
+            "kind": "debris-belt",
+            "mass_kg": 2.926356835944078e+21,
+            "mean_anomaly_deg": 278.1852106599415,
+            "node_deg": 1.000716772086121,
+            "peri_deg": 158.5383882334757,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 1909.4910933013853,
+        "mass_earth": 0.010239423692901463
+      },
+      {
+        "address": "u:f0/sys:5/cloud:6",
+        "first": [
+          {
+            "a_au": 0.30487042145569476,
+            "address": "u:f0/sys:5/cloud:6/obj:1",
+            "diameter_km": 1697.861772140321,
+            "e": 0.08015698224910854,
+            "i_deg": 2.2027166750037095,
+            "kind": "debris-belt",
+            "mass_kg": 7.688238858450424e+21,
+            "mean_anomaly_deg": 60.335920246986234,
+            "node_deg": 353.22351050646364,
+            "peri_deg": 149.72147814561964,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 0.36564226733128197,
+            "address": "u:f0/sys:5/cloud:6/obj:2",
+            "diameter_km": 1286.7386078388936,
+            "e": 0.09710389685561112,
+            "i_deg": 7.257362975544568,
+            "kind": "debris-belt",
+            "mass_kg": 3.3465003344895835e+21,
+            "mean_anomaly_deg": 289.92108357709975,
+            "node_deg": 308.78231528299665,
+            "peri_deg": 255.07833331130868,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 0.32937224005401444,
+            "address": "u:f0/sys:5/cloud:6/obj:3",
+            "diameter_km": 1094.0919642258973,
+            "e": 0.11602306816430435,
+            "i_deg": 2.044570731442983,
+            "kind": "debris-belt",
+            "mass_kg": 2.0572229561393957e+21,
+            "mean_anomaly_deg": 29.85437806725556,
+            "node_deg": 60.513614556097565,
+            "peri_deg": 220.35226596947726,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "debris-belt",
+        "largest_km": 1697.861772140321,
+        "mass_earth": 0.007198294213452873
+      },
+      {
+        "address": "u:f0/sys:5/cloud:7",
+        "first": [
+          {
+            "a_au": 26298.87556253125,
+            "address": "u:f0/sys:5/cloud:7/obj:1",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.8003381697490344,
+            "i_deg": 54.847351716368294,
+            "kind": "oort",
+            "mass_kg": 1.2219410243369063e+22,
+            "mean_anomaly_deg": 129.07569792303156,
+            "node_deg": 60.71079258259739,
+            "peri_deg": 160.74309354560967,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 4724.157837927664,
+            "address": "u:f0/sys:5/cloud:7/obj:2",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.7750071542704304,
+            "i_deg": 133.78301220064998,
+            "kind": "oort",
+            "mass_kg": 1.2219410243369063e+22,
+            "mean_anomaly_deg": 43.948010151459094,
+            "node_deg": 8.885344368044175,
+            "peri_deg": 338.57973886199187,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 13521.617399021323,
+            "address": "u:f0/sys:5/cloud:7/obj:3",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.8244668416773153,
+            "i_deg": 92.1620367262335,
+            "kind": "oort",
+            "mass_kg": 1.2219410243369063e+22,
+            "mean_anomaly_deg": 140.67195140327627,
+            "node_deg": 256.74392354371105,
+            "peri_deg": 180.51482541277133,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "oort",
+        "largest_km": 2399.9999999999995,
+        "mass_earth": 0.10554523861431148
+      },
+      {
+        "address": "u:f0/sys:5/cloud:8",
+        "first": [
+          {
+            "a_au": 59.861686595585105,
+            "address": "u:f0/sys:5/cloud:8/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.7716171884007013,
+            "i_deg": 26.185631249325155,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2219359506740625e+22,
+            "mean_anomaly_deg": 192.36444673991684,
+            "node_deg": 341.72922098681283,
+            "peri_deg": 104.5249617920539,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 129.78588928632584,
+            "address": "u:f0/sys:5/cloud:8/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.23339237812422314,
+            "i_deg": 7.540850998200858,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2219359506740625e+22,
+            "mean_anomaly_deg": 203.5968430560222,
+            "node_deg": 154.96018984400067,
+            "peri_deg": 22.638905566996613,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 44.68671045525645,
+            "address": "u:f0/sys:5/cloud:8/obj:3",
+            "diameter_km": 2132.471501469373,
+            "e": 0.7286535450237372,
+            "i_deg": 33.11920346832172,
+            "kind": "scattered-disc",
+            "mass_kg": 8.571649912411981e+21,
+            "mean_anomaly_deg": 299.40677886703213,
+            "node_deg": 295.6224132993175,
+            "peri_deg": 322.6073396678956,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "scattered-disc",
         "largest_km": 2400.0,
-        "mass_earth": 0.04396719437361327
+        "mass_earth": 0.026385976707499544
+      },
+      {
+        "address": "u:f0/sys:5/cloud:9",
+        "first": [
+          {
+            "a_au": 12941.648014202652,
+            "address": "u:f0/sys:5/cloud:9/obj:1",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.47722230385555553,
+            "i_deg": 34.783252950343076,
+            "kind": "oort",
+            "mass_kg": 1.221940092644876e+22,
+            "mean_anomaly_deg": 112.51787434239355,
+            "node_deg": 308.288583961051,
+            "peri_deg": 49.76844558573501,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 11183.713337989631,
+            "address": "u:f0/sys:5/cloud:9/obj:2",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.8863137583909368,
+            "i_deg": 91.6047409922787,
+            "kind": "oort",
+            "mass_kg": 1.221940092644876e+22,
+            "mean_anomaly_deg": 342.5363397531006,
+            "node_deg": 259.75224727647543,
+            "peri_deg": 352.3711554374446,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 24801.059525494475,
+            "address": "u:f0/sys:5/cloud:9/obj:3",
+            "diameter_km": 2399.9999999999995,
+            "e": 0.4271174254282157,
+            "i_deg": 85.6971882119066,
+            "kind": "oort",
+            "mass_kg": 1.221940092644876e+22,
+            "mean_anomaly_deg": 53.79599359382432,
+            "node_deg": 167.03478599387628,
+            "peri_deg": 326.05771125298713,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "oort",
+        "largest_km": 2399.9999999999995,
+        "mass_earth": 0.27622471853194325
+      },
+      {
+        "address": "u:f0/sys:5/cloud:10",
+        "first": [
+          {
+            "a_au": 115.93890357041751,
+            "address": "u:f0/sys:5/cloud:10/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.6932467953452153,
+            "i_deg": 20.635601999149547,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2219415200554453e+22,
+            "mean_anomaly_deg": 237.05369320711745,
+            "node_deg": 277.3952989031908,
+            "peri_deg": 188.94213927686704,
+            "rank": 1,
+            "swarm": null
+          },
+          {
+            "a_au": 34.88264627362311,
+            "address": "u:f0/sys:5/cloud:10/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.7436441242346248,
+            "i_deg": 36.93288239374693,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2219415200554453e+22,
+            "mean_anomaly_deg": 356.16835825767765,
+            "node_deg": 174.25886377211896,
+            "peri_deg": 178.1613084465765,
+            "rank": 2,
+            "swarm": null
+          },
+          {
+            "a_au": 23.90706181476962,
+            "address": "u:f0/sys:5/cloud:10/obj:3",
+            "diameter_km": 2400.0,
+            "e": 0.4345846648904505,
+            "i_deg": 9.50052767062704,
+            "kind": "scattered-disc",
+            "mass_kg": 1.2219415200554453e+22,
+            "mean_anomaly_deg": 152.09087968135964,
+            "node_deg": 254.0920969959103,
+            "peri_deg": 255.2863973488473,
+            "rank": 3,
+            "swarm": null
+          }
+        ],
+        "kind": "scattered-disc",
+        "largest_km": 2400.0,
+        "mass_earth": 0.06905568021386833
+      },
+      {
+        "address": "u:f0/sys:5/cloud:11",
+        "first": [
+          {
+            "a_au": 5.4389540197782384,
+            "address": "u:f0/sys:5/cloud:11/obj:1",
+            "diameter_km": 2400.0,
+            "e": 0.12989084025244224,
+            "i_deg": 11.78775167850318,
+            "kind": "trojans",
+            "mass_kg": 1.2219254790291792e+22,
+            "mean_anomaly_deg": 359.77063476194877,
+            "node_deg": 347.1287205127676,
+            "peri_deg": 159.96567500893127,
+            "rank": 1,
+            "swarm": "L4"
+          },
+          {
+            "a_au": 5.567053200118323,
+            "address": "u:f0/sys:5/cloud:11/obj:2",
+            "diameter_km": 2400.0,
+            "e": 0.07287675666230803,
+            "i_deg": 26.514674205472218,
+            "kind": "trojans",
+            "mass_kg": 1.2219254790291792e+22,
+            "mean_anomaly_deg": 333.34353891469584,
+            "node_deg": 80.47502983266205,
+            "peri_deg": 294.34388644623795,
+            "rank": 2,
+            "swarm": "L4"
+          },
+          {
+            "a_au": 6.1478882961398735,
+            "address": "u:f0/sys:5/cloud:11/obj:3",
+            "diameter_km": 2140.4320631410787,
+            "e": 0.051537815537477376,
+            "i_deg": 11.747907684313768,
+            "kind": "trojans",
+            "mass_kg": 8.667928882073514e+21,
+            "mean_anomaly_deg": 345.6239511133211,
+            "node_deg": 291.4470293283281,
+            "peri_deg": 257.21280212855504,
+            "rank": 3,
+            "swarm": "L4"
+          }
+        ],
+        "kind": "trojans",
+        "largest_km": 2400.0,
+        "mass_earth": 0.02663635215840225
       }
     ],
-    "digest": "6e9806773c2a74f0b65f6fab4ec00ecf66b13cfa4db93c0c2ce471f21ddc7e46",
+    "digest": "d1cfd73daf392ace5296da9db4b2aa1937f7aed90d728513c139faa9ca25f3bc",
     "moons": [
       {
-        "address": "u:f0/sys:5/lost_moon:0/impact_moon:0",
-        "diameter_km": 7645.068419260415,
-        "origin": "impact"
+        "address": "u:f0/sys:5/body:6/moon:0",
+        "diameter_km": 6351.803233558598,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:5/body:6/moon:1",
+        "diameter_km": 5757.166151540318,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:5/body:6/moon:2",
+        "diameter_km": 6743.343011732913,
+        "origin": "regular"
+      },
+      {
+        "address": "u:f0/sys:5/body:6/moon:3",
+        "diameter_km": 5328.830795999324,
+        "origin": "regular"
       }
     ],
     "system": 5

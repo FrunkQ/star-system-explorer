@@ -11,7 +11,7 @@
       ],
       "kind": "solid",
       "regime": "mobile-lid",
-      "sketch": "1eb6f3d7c3abe8fb6bd7ff859e9217c6018ed250e50362e38e3a28b08d9698c4"
+      "sketch": "2b484e8bc19e4fa24ec0cc709b443e1bdb07e1a560b4a01d52e4b43780f6683d"
     },
     {
       "body": "Venus",
@@ -24,7 +24,7 @@
       ],
       "kind": "solid",
       "regime": "episodic-lid",
-      "sketch": "4c7179c7da7f62b1423748393e19717c04d5e6b36668d9bf87539a39a7551466"
+      "sketch": "b37c3b14193528fbd21d0b7074a58c20ebf887deea500decc939b6427a246a93"
     },
     {
       "body": "Mars",
@@ -32,7 +32,7 @@
       "events": [],
       "kind": "solid",
       "regime": "stagnant-lid",
-      "sketch": "e69902fedf85f1c258e49edaa3caaedb5a00a4f064b99d9ad25f4ce899b90baf"
+      "sketch": "9b77dd6360de3ac39686b66939797df821a458713b7989fc973e18cad070a312"
     },
     {
       "body": "Mercury",
@@ -40,7 +40,7 @@
       "events": [],
       "kind": "solid",
       "regime": "stagnant-lid",
-      "sketch": "e5386adaea30959a9932b79dd234f8933bf5841d9224afb1e8a4ea4900cff273"
+      "sketch": "9702ebdb215d37a512caffcabadf841150ab66b5c319b6a0cf9028319cd982c0"
     },
     {
       "body": "Moon",
@@ -48,7 +48,7 @@
       "events": [],
       "kind": "solid",
       "regime": "stagnant-lid",
-      "sketch": "fdcef5f924349e43966cdd4e21b0a8ea7d5b332d9c188198e5e46e5c6b8dacc2"
+      "sketch": "f9b738a934c924d63696cd1921a27f7762096e7929aedba4bc7d1c4f20e31065"
     },
     {
       "body": "Io",
@@ -56,7 +56,7 @@
       "events": [],
       "kind": "solid",
       "regime": "heat-pipe",
-      "sketch": "e06a754b55bb964cc33eed06cf9b37a8b259208109432a0d8fecee7f6126dc63"
+      "sketch": "53e8593d4b142581f911bbe107d29cea001d4da4fea74c8531957593cf29d773"
     },
     {
       "body": "Europa",
@@ -64,7 +64,7 @@
       "events": [],
       "kind": "ice-shell",
       "regime": "ice-shell",
-      "sketch": "6897f8671ba411241f09c2f1f5a0bcec99a272493d2d183bc459cd29db3e7cfb"
+      "sketch": "d11ebc23e7fffed7ab60422fbe50f9a48994ad28faf2f38a8d63c9b7c27ca299"
     },
     {
       "body": "Ganymede",
@@ -81,7 +81,7 @@
       ],
       "kind": "solid",
       "regime": "cold-ice-lid",
-      "sketch": "d45e532487b9f960f056b127556b5c2214bf7f6949fed1501d2a36450cb4f42b"
+      "sketch": "c8c288c8ecd3b24db081054b77df6287b1362e885b8807d54b1188640137df2f"
     },
     {
       "body": "Callisto",
@@ -89,7 +89,7 @@
       "events": [],
       "kind": "solid",
       "regime": "cold-ice-lid",
-      "sketch": "983e390a6ba307add8f5a29b1f88ca3dedb1413d6f6f3987cb2a6da6341e57f4"
+      "sketch": "57e10e2e6462a48e809fd21dc4b513b61d9e8aef0443c603c4a474492ce64948"
     },
     {
       "body": "Enceladus",
@@ -97,7 +97,7 @@
       "events": [],
       "kind": "solid",
       "regime": "cold-ice-lid",
-      "sketch": "bd9d02aba45b8b7121755f53821812bd49cd298db090996611757f4cdd8beb47"
+      "sketch": "b32e25e41240c5ec737772caecdcbe9720dab55fad5b2cea995c6389c5362b2f"
     },
     {
       "body": "Miranda",
@@ -105,7 +105,7 @@
       "events": [],
       "kind": "solid",
       "regime": "cold-ice-lid",
-      "sketch": "b61892d8b71157d26083e318af6d32129337aba7124cf8361d84df247fd6e3c5"
+      "sketch": "47b39629d593334ed95fa5295bc0996b25ea250e36051cb6806493711201d616"
     },
     {
       "body": "Triton",
@@ -113,7 +113,7 @@
       "events": [],
       "kind": "ice-shell",
       "regime": "ice-shell",
-      "sketch": "5c2516855abd23b6c249cf83085353ff653fbec27f4d555d6d1efb9df77692c4"
+      "sketch": "2d688e8fde7ea0ec2b6c69c6b3ee1a87d297f668b28cb3b820a1ec15bad067f3"
     },
     {
       "body": "Titan",
@@ -121,7 +121,7 @@
       "events": [],
       "kind": "solid",
       "regime": "hydrocarbon",
-      "sketch": "cc7f7ba55b00ef74c0697e7807ab1d064c028c3f780e850894fe47600b37ab82"
+      "sketch": "a9acf3d5725f31f882fdb8bdc4a4cc7ebb4a7b22f87310f098066ced760773b1"
     },
     {
       "body": "Vesta",
@@ -129,7 +129,7 @@
       "events": [],
       "kind": "small-body",
       "regime": "small-body",
-      "sketch": "659472d982e0746cdd041799cee5fe19a9397e9060e966150d58d4437ec9d582"
+      "sketch": "9522f7ce07bad20878ee1f3c68fc10322952cb3782bf984c25979288531ac100"
     },
     {
       "body": "Jupiter",
@@ -137,7 +137,7 @@
       "events": [],
       "kind": "cloud-deck",
       "regime": "cloud-deck",
-      "sketch": "cb374eea60f8b2f09358cda4e7d44a83692b1349eaa2718c7169d55ca4d83cc7"
+      "sketch": "be4d181a2568024bdd162d4134a599dea130eb4165172d05d6415a1bcf5fdbd7"
     },
     {
       "body": "55 Cancri e",
@@ -145,7 +145,7 @@
       "events": [],
       "kind": "lava",
       "regime": "lava",
-      "sketch": "9b22cc31230895b50d4d237be5466c7134180d8adc52735615131b85588f3c24"
+      "sketch": "6dac6c69f06ed6146a5e9d55ff37139138139577acaf612a8f33e546fa264193"
     },
     {
       "body": "Deep ocean world",
@@ -153,7 +153,7 @@
       "events": [],
       "kind": "ocean",
       "regime": "ocean-world",
-      "sketch": "30c6885112378750aaeb06553854c18357460a9b57e757a8653295cc73caa32f"
+      "sketch": "9b6eba8c5569727ae5c5c7ca6cc1bb2b88105964300f0619b7f1d26b2c4bac00"
     },
     {
       "body": "Wet super-Earth",
@@ -161,7 +161,7 @@
       "events": [],
       "kind": "solid",
       "regime": "super-earth-uncertain",
-      "sketch": "0155616e9042a609d16f29780bbf66014a86868a979fc3dc89addb2c2d2ccda3"
+      "sketch": "f4a9deb51d0baa81683b9ed0ec99c679b73f8edcf16a26c500e4ea92f0691d4f"
     },
     {
       "body": "Carbon world",
@@ -169,61 +169,68 @@
       "events": [],
       "kind": "solid",
       "regime": "carbon-rich",
-      "sketch": "6194c66a7f161e98a82c2597c52fe8aeebf858a63f915186cdb72cde721475a1"
+      "sketch": "45afad53000eba8cb9e3933bf5bd69598cc1f7bc0bc4c877ade76886c46f8dca"
     }
   ],
   "generated": [
     {
-      "digest": "f4d3b30ed3cc50896abc40fb315cde1cbb332253f691acf3c1936a9649b82343",
+      "digest": "718c6c664fae5c1907d58711772dfac876be58f8ce5a7ca30ecc3e5cf2848261",
       "regimes": [
-        "stagnant-lid",
-        "stagnant-lid",
-        "stagnant-lid",
-        "stagnant-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:1/sys:0"
-    },
-    {
-      "digest": "31dca1fe8b9d479635848fd36a2fdaf4e8b7a4a381933cabeb146168e69a1134",
-      "regimes": [
-        "cloud-deck",
-        "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
         "cold-ice-lid",
-        "cloud-deck",
-        "cloud-deck",
-        "cloud-deck",
-        "cloud-deck",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "stagnant-lid",
+        "stagnant-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid"
+      ],
+      "system": "u:g0/patch:9:solar/cohort:0/sys:0"
+    },
+    {
+      "digest": "7b6beedc1323c3df5d534b68dfb78c296183d8c02121cd7514041aab681ae424",
+      "regimes": [
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid"
+      ],
+      "system": "u:g0/patch:9:solar/cohort:1/sys:0"
+    },
+    {
+      "digest": "a087731a37b83eb7312d38be9aade74e81b5a655bb55a51fd908c67df67d907d",
+      "regimes": [
+        "stagnant-lid",
+        "stagnant-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
         "cold-ice-lid"
       ],
       "system": "u:g0/patch:9:solar/cohort:1/sys:1"
     },
     {
-      "digest": "00de94e38eef514c3f178e6882ea78cb632b542572f9d9c73f0b4e0d877c9ca8",
+      "digest": "3225e39f48029aef870d25ff85bc3d4e76a943b94218a724887b0b8a5cfb8baf",
       "regimes": [
         "stagnant-lid",
-        "stagnant-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
+        "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid"
       ],
       "system": "u:g0/patch:9:solar/cohort:1/sys:2"
-    },
-    {
-      "digest": "4250bc655f06b87c19486012c942b942f510c5358e79d9474877cac8ec71a694",
-      "regimes": [
-        "stagnant-lid",
-        "stagnant-lid",
-        "stagnant-lid",
-        "stagnant-lid",
-        "stagnant-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cloud-deck",
-        "cold-ice-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:1/sys:3"
     }
   ],
   "version": "surface-envelope-v1"

@@ -4,48 +4,30 @@
       [
         "The barren age",
         0.0,
-        220.0,
+        330.0,
         false
       ],
       [
         "The age of rock-eaters",
-        220.0,
-        250.0,
-        false
+        330.0,
+        365.0,
+        true
       ],
       [
         "The age of purple mats",
-        250.0,
-        1505.0,
+        365.0,
+        370.0,
+        false
+      ],
+      [
+        "The age of rock-eaters",
+        370.0,
+        4190.0,
         true
       ],
       [
         "The age of green mats",
-        1505.0,
-        2355.0,
-        true
-      ],
-      [
-        "The age of complex cells",
-        2355.0,
-        2440.0,
-        false
-      ],
-      [
-        "The age of soft bodies",
-        2440.0,
-        2530.0,
-        false
-      ],
-      [
-        "The age of the land",
-        2530.0,
-        3930.0,
-        true
-      ],
-      [
-        "The age of shells and bones",
-        3930.0,
+        4190.0,
         4570.0,
         true
       ]
@@ -58,8 +40,7 @@
       "life.past.traces": [
         "isotopes (rare)",
         "stromatolites (rare)",
-        "banded_iron (rare)",
-        "fossils (abundant)"
+        "banded_iron (abundant)"
       ],
       "life.signature.candidate": false,
       "life.signature.ch4_ppm": 0.01,
@@ -71,7 +52,7 @@
       "life.survey.biomass_gc": 0.0,
       "life.survey.guilds": []
     },
-    "hash": "fa5f78a8cf346aff20b820c58963d834e4503c406d3f12ce722aa8b63fc3af45",
+    "hash": "5ce1b0e5c77f91f9bd9044893f39ef404be2e68e73c4ada6ac1325d2f39682b4",
     "hooks": [
       "dead_world_record"
     ]
@@ -81,48 +62,30 @@
       [
         "The barren age",
         0.0,
-        220.0,
+        330.0,
         false
       ],
       [
         "The age of rock-eaters",
-        220.0,
-        250.0,
-        false
+        330.0,
+        365.0,
+        true
       ],
       [
         "The age of purple mats",
-        250.0,
-        1505.0,
+        365.0,
+        370.0,
+        false
+      ],
+      [
+        "The age of rock-eaters",
+        370.0,
+        4190.0,
         true
       ],
       [
         "The age of green mats",
-        1505.0,
-        2355.0,
-        true
-      ],
-      [
-        "The age of complex cells",
-        2355.0,
-        2440.0,
-        false
-      ],
-      [
-        "The age of soft bodies",
-        2440.0,
-        2530.0,
-        false
-      ],
-      [
-        "The age of the land",
-        2530.0,
-        3930.0,
-        true
-      ],
-      [
-        "The age of shells and bones",
-        3930.0,
+        4190.0,
         4570.0,
         true
       ]
@@ -131,13 +94,12 @@
       "gm.life.alive": true,
       "gm.life.ever_alive": true,
       "life.evidence": "plausible reconstruction",
-      "life.obvious.colour": "yellow-green",
+      "life.obvious.colour": "red-brown",
       "life.obvious.seasonal": true,
       "life.past.traces": [
         "isotopes (rare)",
         "stromatolites (rare)",
-        "banded_iron (rare)",
-        "fossils (abundant)"
+        "banded_iron (abundant)"
       ],
       "life.signature.candidate": true,
       "life.signature.ch4_ppm": 1.8062372762683465,
@@ -154,13 +116,13 @@
         "seaweeds and green scums of the sunlit sea",
         "fungi and soil life",
         "rotters of the sunlit sea",
-        "grazers of the land, some flying",
+        "grazers of the land",
         "grazers of the sunlit sea"
       ],
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "teeming biosphere, 14 guilds, about 911 lineages"
     },
-    "hash": "2aee173bdb904a2f9247e0d14f7a8966aaafa39b7b66e825ca0371531827d67c",
+    "hash": "77f4c9b660d904c6a1a27a5b665618ae2b169ad9917e52f69ee6afa8ae9cb251",
     "hooks": []
   },
   "earth-archean": {
@@ -190,7 +152,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "modest biosphere, 9 guilds, about 5 lineages"
     },
-    "hash": "3878be0085b2ff84382a43d7185f8d0d1dc45dadee6f771fdcf4c63b893afd57",
+    "hash": "610a056b706526814afc6e95d336082647bcd397584f8bb1072a26c53da86ba5",
     "hooks": []
   },
   "europa": {
