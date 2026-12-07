@@ -12,6 +12,9 @@
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
 import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
+import type { Pose } from "../../../ui-contract/src/index.ts";
+import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
+import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
 import type { Gpu, GpuDraw } from "../gpu.ts";
 import type { Device, DeviceAsk } from "./device.ts";
 import type { RecipeDoc } from "../recipe.ts";
@@ -74,6 +77,24 @@ export interface StageStatus {
   quality: TrueStatus | null;
 }
 
+/**
+ * A view's camera on the stage (step E, one view port): the one controller on the host (drag, wheel, keys, look
+ * around, fly) and the port every caller drives it through. The view keeps the camera where it likes (its own state);
+ * the stage reads and writes it here, redraws on each change and says so to the port's listeners.
+ */
+export interface StageCameraSpec extends Omit<CamInput, "height"> {
+  /** The camera as a pose (ui-contract pose.ts), in metres about what it is about; null where it has none to report. */
+  toPose(c: OrbitCam): Pose | null;
+  /** The camera for a pose, or why it cannot be (words a script can show). */
+  fromPose(p: Pose, now: OrbitCam): OrbitCam | string;
+  /** Bring `p.about` into the picture first (a world centred): resolves null when `fromPose` can answer, else why. */
+  place?(p: Pose): Promise<string | null>;
+  /** False: the stage attaches no controller (the view drives the camera only through the port). */
+  controls?: boolean;
+  /** The element the controller listens on (the view's focusable box, for the keys); absent, the host. */
+  target?: HTMLElement;
+}
+
 export interface StageOptions {
   /** The element the stage lives in: its size is the picture's unless `size` says otherwise. */
   host: HTMLElement;
@@ -125,6 +146,10 @@ export interface StageOptions {
   onstatus?(s: StageStatus): void;
   /** Each frame drawn, after it is on the canvas (a level that reads its own picture back, or times itself). */
   ondrawn?(f: StageFrame, ms: number): void;
+  /** The view's camera (step E): the controller and the port. Absent: the port reports no camera and refuses aims. */
+  camera?: StageCameraSpec;
+  /** True while the view still waits on reads it asked for to draw its proper picture (port `settled("proper")`). */
+  busy?(): boolean;
 }
 
 export interface Stage {
@@ -148,8 +173,19 @@ export interface Stage {
    * and disposing the one before; null clears it. The stage disposes the last one with itself.
    */
   setLayer<L extends { dispose(): void }>(make: ((d: StageDevice) => L | null | Promise<L | null>) | null): Promise<L | null>;
+  /** The view's port (ui-contract view-port.ts): pose, set, aim, settled, drawn, still. */
+  readonly port: ViewPort;
+  /** The camera controller on the host (the view's stick and window keys reach it here); null with no camera. */
+  readonly control: CamControl | null;
+  /** The camera changed outside the controller and the port (a framing step, a press that frames): redraw and tell. */
+  moved(): void;
   dispose(): void;
 }
+
+/** A travel's easing: slow out, slow in. */
+const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+/** While anyone waits for the view to settle, how often the stage looks again without a frame, ms. */
+const SETTLE_POLL_MS = 200;
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The largest side of a drawing canvas, px: past it some GPUs draw nothing. */
@@ -182,6 +218,37 @@ export function createStage(o: StageOptions): Stage {
   let layer: RestLayer | null = null;
   const rest = () => (run && !layerMode() ? run.rest : ownRest);
   const doc = o.host.ownerDocument;
+
+  // The camera (step E): the view's, driven by the one controller and the port.
+  const cam = o.camera ?? null;
+  type Travel = { from: OrbitCam; to: OrbitCam; t0: number | null; over_ms: number; done: (r: AimResult) => void };
+  let travel: Travel | null = null;
+  let poseDirty = false;
+  const poseListeners = new Set<(p: Pose | null) => void>();
+  let drawnWaiters: (() => void)[] = [];
+  let settleWaiters: { level: SettleLevel; res: () => void }[] = [];
+  let settlePoll: ReturnType<typeof setTimeout> | null = null;
+  const stopTravel = (why: string) => {
+    const t = travel;
+    travel = null;
+    t?.done(refused(why));
+  };
+  const camMoved = () => {
+    poseDirty = true;
+    invalidate();
+  };
+  const control: CamControl | null =
+    cam && cam.controls !== false
+      ? bindCam(cam.target ?? o.host, {
+          ...cam,
+          set: (c) => {
+            stopTravel("the hand moved the camera");
+            cam.set(c);
+            camMoved();
+          },
+          height: () => cssSize().height,
+        })
+      : null;
 
   // Canvases: the level's, or the stage's own.
   let canvas = o.canvas ?? null;
@@ -235,8 +302,55 @@ export function createStage(o: StageOptions): Stage {
 
   const running = () => {
     const c = o.clock?.();
-    return (!!c && c.rate > 0 && !reducedMotion()) || !!o.animate?.();
+    return (!!c && c.rate > 0 && !reducedMotion()) || !!o.animate?.() || !!travel;
   };
+
+  /** A travel's step for this frame (its time from the frames, so a stepped clock steps it). */
+  function travelStep(now: number) {
+    const t = travel;
+    if (!t || !cam) return;
+    t.t0 ??= now;
+    const u = t.over_ms > 0 ? (now - t.t0) / t.over_ms : 1;
+    cam.set(betweenCams(t.from, t.to, ease(u)));
+    poseDirty = true;
+    if (u >= 1) {
+      travel = null;
+      t.done(AIMED);
+    }
+  }
+
+  /** After a frame is on the canvas: the port's waiters and listeners. */
+  function afterDraw() {
+    const w = drawnWaiters;
+    drawnWaiters = [];
+    for (const res of w) res();
+    if (poseDirty && cam) {
+      poseDirty = false;
+      const p = cam.toPose(cam.get());
+      for (const cb of poseListeners) cb(p);
+    }
+    checkSettled();
+  }
+
+  const isSettled = (level: SettleLevel): boolean => {
+    if (disposed) return true;
+    if (frames === 0) return false;
+    if (level === "rough") return true;
+    if (o.busy?.()) return false;
+    if (level === "proper") return true;
+    if (travel || running()) return false;
+    // At rest: sharpened where the picture sharpens, else drawn and still.
+    const sharpens = scene_has_finish() || layerMode();
+    return !sharpens || restFramesWanted() <= 0 || rest().state === "sharp";
+  };
+  function checkSettled() {
+    if (!settleWaiters.length) return;
+    const left: typeof settleWaiters = [];
+    for (const w of settleWaiters) (isSettled(w.level) ? w.res() : left.push(w));
+    settleWaiters = left;
+    if (settlePoll) (clearTimeout(settlePoll), (settlePoll = null));
+    if (left.length && !disposed) settlePoll = setTimeout(checkSettled, SETTLE_POLL_MS);
+  }
 
   function frameInfo(now: number, atRest: boolean): StageFrame | null {
     const { width: css_w, height: css_h } = cssSize();
@@ -259,6 +373,7 @@ export function createStage(o: StageOptions): Stage {
 
   /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
   function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
+    if (step === null) travelStep(now);
     const k = step?.k ?? null;
     const jitter = step?.jitter;
     const f0 = frameInfo(now, k !== null && k > 0);
@@ -306,6 +421,7 @@ export function createStage(o: StageOptions): Stage {
     workMs = performance.now() - t0;
     frames++;
     o.ondrawn?.(f, workMs);
+    afterDraw();
     return true;
   }
 
@@ -332,6 +448,7 @@ export function createStage(o: StageOptions): Stage {
     workMs = performance.now() - t0;
     frames++;
     o.ondrawn?.(f, workMs);
+    afterDraw();
     return true;
   }
 
@@ -393,6 +510,7 @@ export function createStage(o: StageOptions): Stage {
       if (r.state === "sharp" && layerMode()) layer?.show("sharp");
       markRest();
       tell(true);
+      checkSettled();
       return;
     }
     const t0 = performance.now();
@@ -415,7 +533,7 @@ export function createStage(o: StageOptions): Stage {
     markRest();
     tell();
     if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
-    else tell(true);
+    else (tell(true), checkSettled());
   }
 
   function kick() {
@@ -506,10 +624,70 @@ export function createStage(o: StageOptions): Stage {
       .catch(() => useCanvas("no GPU path on this device"));
   }
 
+  const port: ViewPort = {
+    pose: () => (cam ? cam.toPose(cam.get()) : null),
+    set(p) {
+      if (!cam) return refused("this view has no camera");
+      const c = cam.fromPose(p, cam.get());
+      if (typeof c === "string") return refused(c);
+      stopTravel("a new camera was set");
+      cam.set(c);
+      camMoved();
+      return AIMED;
+    },
+    async aim(p, over_s = 0) {
+      if (!cam) return refused("this view has no camera");
+      if (cam.place) {
+        const why = await cam.place(p);
+        if (why) return refused(why);
+      }
+      if (disposed) return refused("the view has closed");
+      const c = cam.fromPose(p, cam.get());
+      if (typeof c === "string") return refused(c);
+      stopTravel("a new camera was aimed");
+      if (!(over_s > 0) || reducedMotion() || typeof requestAnimationFrame !== "function") {
+        cam.set(c);
+        camMoved();
+        return AIMED;
+      }
+      return new Promise<AimResult>((done) => {
+        travel = { from: cam.get(), to: c, t0: null, over_ms: over_s * 1000, done };
+        camMoved();
+      });
+    },
+    settled(level) {
+      if (isSettled(level)) return Promise.resolve();
+      return new Promise<void>((res) => {
+        settleWaiters.push({ level, res });
+        checkSettled();
+      });
+    },
+    drawn() {
+      return new Promise<void>((res) => {
+        drawnWaiters.push(res);
+        invalidate();
+      });
+    },
+    async still(s) {
+      const scene = lastFrame?.scene;
+      const camera = lastFrame?.camera;
+      if (!scene || !camera) return null;
+      const got = await drawStill(scene, camera, { width: s.width, height: s.height });
+      return got ? { canvas: got.canvas, backend: got.backend } : null;
+    },
+    onpose(cb) {
+      poseListeners.add(cb);
+      return () => poseListeners.delete(cb);
+    },
+  };
+
   return {
     get backend() {
       return backend;
     },
+    port,
+    control,
+    moved: camMoved,
     invalidate,
     project(rel) {
       return lastFrame ? projectPoint(lastFrame.camera, lastFrame.css_w, lastFrame.css_h, rel) : null;
@@ -553,6 +731,14 @@ export function createStage(o: StageOptions): Stage {
     },
     dispose() {
       disposed = true;
+      control?.detach();
+      stopTravel("the view has closed");
+      poseListeners.clear();
+      for (const res of drawnWaiters) res();
+      drawnWaiters = [];
+      for (const w of settleWaiters) w.res();
+      settleWaiters = [];
+      if (settlePoll) clearTimeout(settlePoll);
       if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
       stopRest();
       ro?.disconnect();

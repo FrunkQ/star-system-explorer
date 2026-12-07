@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import type { PlayerContext, PlayerScene, ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type PlayerContext, type PlayerScene, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { BODY_CONTROLS, bodyControlsFor } from "./controls.ts";
 import { cutaway } from "../../cutaway/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
@@ -35,13 +35,17 @@ export const body: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The camera's port (step E): the globe's, once the view is made.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(Body, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };
