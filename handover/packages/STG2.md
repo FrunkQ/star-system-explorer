@@ -46,3 +46,19 @@ Alex 6 Dec: keep a plain 2D fallback; drop the older recipe globe renderer.
 - `npm run build` green; `npm run ui:check` clean; `npm run ui:test` 1,626 pass.
 - Headless Chromium (WebGL2): render, globe, body-pictures, postcards, system3d, compare, galaxy3d, foam, reference, walk, free-camera and p2p e2e pass.
 - `render.e2e.mjs`: the clear-ocean sample is the bluest of its 25 grid squares (same threshold), Alex's choice on 6 Dec, because True now wears the store's clouds.
+
+## Fix, 7 Dec 2026: giants drawn grey in True
+- Fault: the world layer baked True's GPU face pictures from the prepared tiles (`composeFaces(p.globe)`). A giant's
+  tiles are its grey cloud deck; its colour is the face it wears (the kernel's `seen_rgb`, `withFace`), so all four
+  giants drew grey on the Body globe (Uranus and Neptune with only the aurora's pink). Weather and a time lapse were
+  lost from True the same way.
+- Fix: a recoloured surface says so (`Prepared.worn`: "flat" from `withFace` and a past time-lapse frame, "relief" from
+  `withWeather` and today's frame), and `globe-scene.ts` `picture` bakes its faces from the colours shown, with the
+  tiles' heights only where the relief is kept.
+- Checks that would have caught it, each seen red with the fix removed: `renderer/test/globe-worn.test.ts` (a giant's
+  baked picture against its seen colour) and `globe.e2e.mjs` (Jupiter warm, Neptune blue on the Body globe in True;
+  without the fix 102,102,99 grey).
+- Same day, Saturn opened by a place link had no rings and filled its frame (ladder run 4 on AC-ProArt): while a face,
+  weather or a time lapse was worn the runtime dropped the store's whole look, rings and flattening included. Now
+  `globe-scene.ts` `underWorn` keeps the store's shape, rings and air and drops only its ground and clouds. Check:
+  `globe-worn.test.ts` "keeps the store's rings", seen red with the look dropped.
