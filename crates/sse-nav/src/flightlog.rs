@@ -185,6 +185,17 @@ fn is_zero(v: &V3) -> bool {
     *v == [0.0; 3]
 }
 
+/// Where an adrift craft is at `t_s`: its place at `epoch_s` moved on by its
+/// steady drift (km/s), in parsecs of the galaxy frame.
+pub fn adrift_at(at_pc: &[f64; 3], v_km_s: &[f64; 3], epoch_s: i64, t_s: i64) -> V3 {
+    let k = (t_s - epoch_s) as f64 * 1000.0 / sse_core::sheet::PC;
+    [
+        at_pc[0] + v_km_s[0] * k,
+        at_pc[1] + v_km_s[1] * k,
+        at_pc[2] + v_km_s[2] * k,
+    ]
+}
+
 /// What a craft is doing over one piece of its log.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -216,6 +227,22 @@ pub enum State {
     },
     BetweenStars {
         leg: serde_json::Value,
+    },
+    /// Off any system, between the stars (FL2): a craft stranded or cut
+    /// adrift on the way, at a place in the galaxy and drifting at a steady
+    /// velocity from there. `at_pc` is its place at `epoch_s` in the galaxy
+    /// frame the star map uses (parsecs); `v_km_s` its drift (zero: holding
+    /// still against the stars); `from` and `to` the systems it was flying
+    /// between, when it was, for words and for a later rescue.
+    Adrift {
+        at_pc: [f64; 3],
+        #[serde(default, skip_serializing_if = "is_zero")]
+        v_km_s: [f64; 3],
+        epoch_s: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
     },
     /// A recorded path (a Horizons file), the yardstick for error only.
     Track {
@@ -397,6 +424,10 @@ pub struct At {
     /// leg says enough to work it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
+    /// Off any system (adrift between the stars): its place in the galaxy
+    /// frame at this second, parsecs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at_pc: Option<V3>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -500,6 +531,7 @@ impl FlightLog {
                 with: None,
                 mark: None,
                 progress: None,
+                at_pc: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -515,6 +547,7 @@ impl FlightLog {
             mark: Some(p.mark),
             words,
             progress: None,
+            at_pc: None,
         };
         let t = Instant::seconds(t_s);
         match &p.state {
@@ -529,6 +562,7 @@ impl FlightLog {
                         mark: Some(p.mark),
                         words: format!("in orbit around {}", eph.name_of(around)),
                         progress: None,
+                        at_pc: None,
                     }
                 }
                 None => blank(
@@ -562,6 +596,7 @@ impl FlightLog {
                                     mark: Some(p.mark),
                                     words: format!("on its way to {to}, solved to arrive on time"),
                                     progress: None,
+                                    at_pc: None,
                                 }
                             }
                             None => blank(
@@ -611,6 +646,7 @@ impl FlightLog {
                     mark: Some(p.mark),
                     words: format!("on the ground on {body}"),
                     progress: None,
+                    at_pc: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -631,6 +667,24 @@ impl FlightLog {
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());
                 a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a
+            }
+            State::Adrift {
+                at_pc,
+                v_km_s,
+                epoch_s,
+                from,
+                to,
+            } => {
+                let words = match (from, to) {
+                    (Some(f), Some(t)) => {
+                        format!("adrift between the stars, on the way from {f} to {t}")
+                    }
+                    (Some(f), None) => format!("adrift between the stars, out from {f}"),
+                    _ => "adrift between the stars".into(),
+                };
+                let mut a = blank("adrift", None, words);
+                a.at_pc = Some(adrift_at(at_pc, v_km_s, *epoch_s, t_s));
                 a
             }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),
