@@ -21,6 +21,7 @@
 //! `sse-surface` (wear, cover) and `sse-weather` (both blocks) depend on this
 //! crate and compute none of it themselves.
 
+pub mod air_heat;
 pub mod circulation;
 pub mod climate;
 pub mod conditions;
@@ -56,6 +57,8 @@ pub fn base_settings() -> ClimateSettings {
         .clone()
 }
 
+#[cfg(test)]
+mod air_heat_tests;
 #[cfg(test)]
 mod exchange_tests;
 #[cfg(test)]

@@ -13,6 +13,7 @@
 //! with the star's pull checked against the thrust and flagged when it is
 //! not small. Moons and planets' pulls along the way come later.
 
+pub mod build;
 pub mod canfly;
 pub mod computer;
 pub mod courses;
@@ -31,6 +32,7 @@ pub mod power;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
+pub mod sums;
 pub mod voyage;
 
 use kepler::{Elements, V3};
@@ -380,7 +382,8 @@ impl Ship {
             .unwrap_or(self.wet_t - self.dry_t)
             .clamp(0.0, (self.wet_t - self.dry_t).max(0.0))
     }
-    /// Δv with the propellant aboard, m/s (Tsiolkovsky).
+    /// Δv with the propellant aboard, m/s: the one rocket law, the block
+    /// [`sums::STAGE_DV`] (relativistic, Tsiolkovsky's at chemical speeds).
     pub fn dv_m_s(&self) -> f64 {
         // A sail spends no reaction mass: its Δv is limited by time, not tanks.
         if self.is_sail() {
@@ -390,7 +393,7 @@ impl Ship {
         if self.dry_t <= 0.0 || m0 <= self.dry_t {
             return 0.0;
         }
-        self.exhaust_km_s * 1000.0 * m::ln(m0 / self.dry_t)
+        sums::stage_dv(self.exhaust_km_s * 1000.0, m0, self.dry_t)
     }
     pub fn usable_dv_m_s(&self) -> f64 {
         self.dv_m_s() * (1.0 - self.reserve.clamp(0.0, 1.0))
@@ -407,7 +410,9 @@ impl Ship {
             self.accel_m_s2()
         }
     }
-    /// Propellant a burn of `dv` uses, tonnes.
+    /// Propellant a burn of `dv` uses, tonnes: the mass aboard times the
+    /// burned share of the block [`sums::MASS_RATIO`] (the one rocket law
+    /// backwards). A burn to light's speed or past it would spend it all.
     pub fn propellant_for(&self, dv: f64) -> f64 {
         if self.is_sail() {
             return 0.0;
@@ -417,7 +422,7 @@ impl Ship {
         if ve <= 0.0 {
             return f64::INFINITY;
         }
-        m0 * (1.0 - m::exp(-dv / ve))
+        m0 * sums::mass_ratio(dv.max(0.0), ve).1
     }
     pub fn accel_m_s2(&self) -> f64 {
         self.accel_g * G0
