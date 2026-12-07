@@ -18,7 +18,7 @@ import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from
 import { REST_FRAMES, type RestState } from "./still.ts";
 import { createStage, type Stage, type StageFrame, type StageScene } from "./stage/stage.ts";
 import type { StageCamera } from "./stage/project.ts";
-import { globeScene, type GlobeLook } from "./globe-scene.ts";
+import { globeScene, underWorn, type GlobeLook } from "./globe-scene.ts";
 import type { TrueBody } from "./true-body.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
@@ -317,7 +317,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? null : stored, wire: o.wire ?? null });
+    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null });
   }
 
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {

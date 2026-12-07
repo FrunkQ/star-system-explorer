@@ -75,10 +75,8 @@ sheet crates/sse-survey/src/lib.rs 3
 sheet crates/sse-time/src/binary.rs 1
 sheet crates/sse-time/src/epoch.rs 6
 sheet crates/sse-weather/src/aerosols.rs 4
-sheet crates/sse-weather/src/circulation.rs 1
 sheet crates/sse-weather/src/formations.rs 4
 sheet crates/sse-weather/src/giants.rs 4
-sheet crates/sse-weather/src/hooks.rs 1
 settings crates/sse-climate/src/lib.rs 2
 settings crates/sse-climate/src/settings.rs 3
 settings crates/sse-codes/src/plan.rs 1

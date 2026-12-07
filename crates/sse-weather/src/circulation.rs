@@ -14,8 +14,6 @@ pub use sse_climate::circulation::Circulation;
 pub use sse_climate::ebm::{declination_deg, p_sat};
 use sse_core::math as m;
 
-const R_GAS: f64 = sse_core::sheet::R_GAS;
-
 /// The cloud substance and the height it forms at.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Condensation {
@@ -32,45 +30,139 @@ pub fn circulation(s: &WeatherSettings, c: &Conditions) -> Circulation {
 
 /// What condenses first going up from the ground, and where.
 pub fn condensation(s: &WeatherSettings, c: &Conditions) -> Option<Condensation> {
-    let cp = 3.5 * R_GAS / c.mean_molar_kg;
-    let lapse = c.gravity_m_s2 / cp;
-    let h = c.scale_height_m();
-    let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
-    let p0 = c.pressure_bar * 1.0e5;
     let mut best: Option<Condensation> = None;
     for sub in &s.climate.substances {
-        // Mixing ratio: over its own liquid, humid air; otherwise as given.
-        let x = if c.liquid.as_deref() == Some(sub.name.as_str()) {
-            s.climate.supply.humidity_over_liquid * p_sat(sub, c.t_surface_k) / p0
-        } else {
-            c.gases.get(&sub.gas).copied().unwrap_or(0.0)
-        };
-        if x <= 0.0 {
+        let Some(base_m) = base_of(s, c, sub) else {
             continue;
-        }
-        // Walk up in 50 m steps (or 1 % of a scale height) to the tropopause.
-        let dz = (h * 0.01).clamp(20.0, 500.0);
-        let mut z = 0.0;
-        while z < 40.0 * h {
-            let t = c.t_surface_k - lapse * z;
-            if t < t_top {
-                break;
-            }
-            let p_i = x * p0 * m::exp(-z / h);
-            if p_i >= p_sat(sub, t) {
-                if best.as_ref().is_none_or(|b| z < b.base_m) {
-                    best = Some(Condensation {
-                        substance: sub.name.clone(),
-                        base_m: z,
-                        colour: sub.colour,
-                    });
-                }
-                break;
-            }
-            z += dz;
+        };
+        if best.as_ref().is_none_or(|b| base_m < b.base_m) {
+            best = Some(Condensation {
+                substance: sub.name.clone(),
+                base_m,
+                colour: sub.colour,
+            });
         }
     }
     best
+}
+
+/// How much of `sub` the air holds as vapour (mole fraction): over its own liquid, humid
+/// air; else the air's own share; else what the air's chemistry makes of it (VC1).
+pub fn vapour_share(s: &WeatherSettings, c: &Conditions, sub: &crate::settings::Substance) -> f64 {
+    let p0 = c.pressure_bar * 1.0e5;
+    if c.liquid.as_deref() == Some(sub.name.as_str()) {
+        return s.climate.supply.humidity_over_liquid * p_sat(sub, c.t_surface_k) / p0;
+    }
+    let own = c.gases.get(&sub.gas).copied().unwrap_or(0.0);
+    if own > 0.0 {
+        return own;
+    }
+    made_share(s, c, &sub.name)
+}
+
+/// VC1: the share of a vapour the air's chemistry makes, mole fraction: a photochemical
+/// rule that makes `name`, where its light and pressure hold, turns all of its scarcest
+/// ingredient into it (one molecule each: SO2 + H2O + O to sulphuric acid). An upper bound;
+/// fudge row `vc1-made-vapour`. 0 when nothing makes it.
+pub fn made_share(s: &WeatherSettings, c: &Conditions, name: &str) -> f64 {
+    s.photochemical
+        .iter()
+        .filter(|p| {
+            p.makes == name
+                && c.flux_w_m2 >= p.min_flux_w_m2
+                && c.pressure_bar >= p.min_pressure_bar
+                && !p.needs.is_empty()
+        })
+        .map(|p| {
+            let least = p
+                .needs
+                .iter()
+                .map(|(g, need)| {
+                    let x = c.gases.get(g).copied().unwrap_or(0.0);
+                    if x >= *need {
+                        x
+                    } else {
+                        0.0
+                    }
+                })
+                .fold(f64::INFINITY, f64::min);
+            if least.is_finite() {
+                least
+            } else {
+                0.0
+            }
+        })
+        .fold(0.0, f64::max)
+}
+
+/// Height above the surface where `sub` first saturates going up the dry adiabat, m;
+/// None if the air holds none of it or it stays unsaturated to the tropopause. The walk
+/// steps in 1 % of a scale height (20 to 500 m) and cools by the air's own heat capacity
+/// at each step ([`sse_climate::air_heat`]).
+pub fn base_of(
+    s: &WeatherSettings,
+    c: &Conditions,
+    sub: &crate::settings::Substance,
+) -> Option<f64> {
+    let x = vapour_share(s, c, sub);
+    if x <= 0.0 {
+        return None;
+    }
+    let h = c.scale_height_m();
+    let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
+    let p0 = c.pressure_bar * 1.0e5;
+    let dz = (h * 0.01).clamp(20.0, 500.0);
+    let mut z = 0.0;
+    let mut t = c.t_surface_k;
+    while z < 40.0 * h {
+        if t < t_top {
+            return None;
+        }
+        let p_i = x * p0 * m::exp(-z / h);
+        if p_i >= p_sat(sub, t) {
+            return Some(z);
+        }
+        // Midpoint step down the dry adiabat.
+        let half = t - 0.5 * dz * sse_climate::air_heat::dry_lapse(&s.climate, c, t);
+        t -= dz * sse_climate::air_heat::dry_lapse(&s.climate, c, half);
+        z += dz;
+    }
+    None
+}
+
+/// The height where the cloud a photochemical rule makes forms, m (VC1): where its
+/// substance saturates, if it is on the sheet and does; None otherwise.
+pub fn made_base(s: &WeatherSettings, c: &Conditions, makes: &str) -> Option<f64> {
+    let sub = s.climate.substances.iter().find(|x| x.name == makes)?;
+    base_of(s, c, sub)
+}
+
+/// Which of the three height bands a chemical deck sits in, and its base and top, m (VC1):
+/// the band holding the height where its substance saturates, so the deck forms where the
+/// physics says, up to where the dry adiabat meets the tropopause temperature (the deck's
+/// vapour is carried no higher). A deck whose substance is not on the sheet, or never
+/// saturates, keeps the rule's own `layer` and the band's heights.
+pub fn deck_place(
+    s: &WeatherSettings,
+    c: &Conditions,
+    pr: &crate::settings::Photochemical,
+) -> (usize, Option<(f64, f64)>) {
+    let last = crate::contract::LAYERS.len() - 1;
+    match made_base(s, c, &pr.makes) {
+        Some(base) => {
+            let bands = crate::hooks::level_bounds(c, s);
+            let k = bands
+                .iter()
+                .position(|b| base < b.1 * 1000.0)
+                .unwrap_or(last)
+                .min(last);
+            let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
+            let top =
+                sse_climate::air_heat::adiabat_top(&s.climate, c, t_top, 40.0 * c.scale_height_m());
+            (k, Some((base, top.max(base))))
+        }
+        None => (pr.layer.min(last), None),
+    }
 }
 
 /// Gaussian bump, unit height.
