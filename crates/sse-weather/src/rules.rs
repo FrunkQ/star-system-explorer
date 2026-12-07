@@ -537,8 +537,12 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, base) = circulation::deck_place(s, c, pr);
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
+                if let Some((b, t)) = base {
+                    layers[li].base_m = b;
+                    layers[li].top_m = t;
+                }
             }
         }
         if precip > 0.0 {
