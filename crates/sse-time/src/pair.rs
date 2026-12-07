@@ -32,6 +32,11 @@
 //!   orbit; a red or brown dwarf so brought into touch with a white dwarf
 //!   gives just what keeps it at its lobe (a cataclysmic variable), and a
 //!   main-sequence donor onto a compact star has its own critical ratio.
+//! - two remnants drawn together: a white dwarf fills its lobe at its cold
+//!   radius and gives steadily below the critical ratio (an AM CVn star or an
+//!   ultracompact X-ray binary) or is torn apart above it (Hurley, Tout and
+//!   Pols 2002); two neutron stars or black holes merge when they touch, a
+//!   black hole if the sum passes the heaviest neutron star.
 //!
 //! A node is a star or a pair of nodes; a pair inside a pair acts one level
 //! up as one body at its centre of mass, its mass the sum it has at each
@@ -120,6 +125,10 @@ pub struct PairSettings {
     pub neutron_star_radius_km: f64,
     /// BX4: the share of rest energy a black hole's disc gives off.
     pub black_hole_efficiency: f64,
+    /// The heaviest a neutron star can be (the Tolman-Oppenheimer-Volkoff
+    /// mass, solar): 2.16 (Rezzolla, Most and Weih 2018, ApJL 852, L25). Two
+    /// remnants merging into more become a black hole.
+    pub neutron_star_max_msun: f64,
     /// B3d: a neutron star's birth and size, for one a companion spins up.
     /// The kernel passes the base-time pack's `time.neutron_star`.
     #[serde(skip)]
@@ -151,6 +160,7 @@ impl Default for PairSettings {
             type_ia_msun: 1.38,
             neutron_star_radius_km: 12.0,
             black_hole_efficiency: 0.1,
+            neutron_star_max_msun: 2.16,
             neutron_star: crate::neutron_star::NeutronStarSettings::default(),
         }
     }
@@ -387,7 +397,7 @@ impl Star {
             let st = l.state_at(&self.star.fits, self.te(t).max(l.t_end));
             return Now {
                 phase: st.phase,
-                radius_rsun: st.radius,
+                radius_rsun: self.radius_of(st.phase, st.radius),
                 lum: st.luminosity,
                 teff: st.teff,
                 core: self.mass,
@@ -411,11 +421,33 @@ impl Star {
         };
         Now {
             phase: st.phase,
-            radius_rsun: st.radius,
+            radius_rsun: self.radius_of(st.phase, st.radius),
             lum: st.luminosity,
             teff: st.teff,
             core,
         }
+    }
+
+    /// A white dwarf's radius is a cold one's at the mass it has now (it
+    /// swells as it gives gas and shrinks as it gains it), not its line's.
+    fn radius_of(&self, phase: Phase, line_radius: f64) -> f64 {
+        if phase == Phase::WhiteDwarf {
+            white_dwarf_radius_rsun(self.mass)
+        } else {
+            line_radius
+        }
+    }
+
+    /// The star is now a remnant of `phase` and `mass` (two remnants merged).
+    fn become_remnant(&mut self, t: f64, phase: Phase, mass: f64) {
+        let te = self.te(t);
+        let mut l = self.line().clone();
+        l.remnant = phase;
+        l.remnant_mass = mass;
+        l.t_end = l.t_end.min(te);
+        self.bare = Some(l);
+        self.mass = mass;
+        self.collapsed = collapses(phase);
     }
 
     fn remnant(&self, t: f64) -> bool {
@@ -503,9 +535,18 @@ impl Star {
     fn strip(&mut self, t: f64, core: f64) {
         let mut l = self.star.line.clone();
         if !collapses(l.remnant) || l.t_end <= self.te(t) {
+            let te = self.te(t);
             l.remnant = Phase::WhiteDwarf;
             l.remnant_mass = core;
-            l.t_end = self.te(t);
+            // A white dwarf from now, whatever stage it was stripped in:
+            // every earlier stage ends here (before, a main-sequence donor's
+            // bare core read as a main-sequence star of its old size until
+            // its old main sequence would have ended).
+            l.t_zams = l.t_zams.min(te);
+            l.t_tms = l.t_tms.min(te);
+            l.t_bgb = l.t_bgb.min(te);
+            l.t_strip = l.t_strip.min(te);
+            l.t_end = te;
         } else {
             l.t_strip = self.te(t);
             l.remnant_mass = l.remnant_mass.min(core);
@@ -572,11 +613,17 @@ impl Star {
 /// core apart from itself (BX-reach: taking its "envelope" as nothing held it
 /// to 1e-8 solar masses a step, so a period-bounce feed ran out of steps).
 fn givable(mass: f64, n: &Now) -> f64 {
-    if n.phase == Phase::BrownDwarf {
+    if degenerate(n.phase) {
         mass
     } else {
         (mass - n.core).max(0.0)
     }
+}
+
+/// Held up by degeneracy, so it gives from its whole mass and swells as it
+/// shrinks: a brown dwarf or a white dwarf.
+fn degenerate(p: Phase) -> bool {
+    matches!(p, Phase::BrownDwarf | Phase::WhiteDwarf)
 }
 
 /// BX3: a main-sequence star's convective envelope, solar masses: all of it
@@ -644,7 +691,10 @@ fn kepler_days(a_au: f64, m: f64) -> f64 {
 /// Lobe fill of `d` against `acc` at periastron.
 fn fill(d: &Star, acc: &Star, t: f64, peri: f64) -> f64 {
     let n = d.now(t);
-    if n.phase.is_remnant() || d.bare.is_some() {
+    // A white dwarf fills its lobe like any star once the orbit is close
+    // enough (the cold radius it has); other remnants and bare helium
+    // stars do not.
+    if n.phase != Phase::WhiteDwarf && (n.phase.is_remnant() || d.bare.is_some()) {
         return 0.0;
     }
     n.radius_rsun * rsun_au() / bx::roche_lobe(d.mass / acc.mass, peri)
@@ -1129,6 +1179,44 @@ fn age_two(
             } else {
                 None
             };
+            // Two neutron stars or black holes drawn together by gravitational
+            // waves (Peters 1964) merge when they touch; neither ever fills a
+            // lobe. More than the heaviest neutron star becomes a black hole.
+            let hard =
+                |k: usize| matches!(s[k].now(t1).phase, Phase::NeutronStar | Phase::BlackHole);
+            let touch = (s[0].now(t1).radius_rsun + s[1].now(t1).radius_rsun) * rsun_au();
+            if d.is_none() && hard(0) && hard(1) && peri <= touch {
+                let (m0, m1) = (s[0].mass, s[1].mass);
+                let total = m0 + m1;
+                let phase = if s[0].now(t1).phase == Phase::BlackHole
+                    || s[1].now(t1).phase == Phase::BlackHole
+                    || total > set.neutron_star_max_msun
+                {
+                    Phase::BlackHole
+                } else {
+                    Phase::NeutronStar
+                };
+                let keep = if m0 >= m1 { 0 } else { 1 };
+                let mut numbers = BTreeMap::new();
+                numbers.insert("total_mass".into(), total);
+                let (p0, p1) = (s[0].now(t1).phase.label(), s[1].now(t1).phase.label());
+                out.events.push(event(
+                    t1,
+                    "merger",
+                    &s[0].address,
+                    &s[1].address,
+                    format!("Gravitational waves drew the {m0:.2} solar mass {p0} and the {m1:.2} solar mass {p1} together until they touched and merged into a {} of about {total:.2} solar masses, in a last chirp of gravitational waves (the few per cent of the mass those waves carry off is not taken yet).", phase.label()),
+                    numbers,
+                ));
+                s[keep].become_remnant(t1, phase, total);
+                if keep == 1 {
+                    s.swap(0, 1);
+                }
+                merged = true;
+                donor = None;
+                t = t1;
+                continue;
+            }
             match d {
                 None => donor = None,
                 Some(di) => {
@@ -1189,6 +1277,60 @@ fn age_two(
                             t = t1;
                             continue;
                         }
+                        if unstable && nd.phase == Phase::WhiteDwarf {
+                            // A white dwarf has no envelope to throw off: given
+                            // faster than the orbit can widen, it is torn apart
+                            // within a few orbits (Hurley, Tout and Pols 2002,
+                            // section 2.6.1; Bobrick, Davies and Church 2017).
+                            let acc = s[ai].now(t1).phase;
+                            let total = md + ma;
+                            let ratio = if q >= qc {
+                                format!("mass ratio {q:.2}, above the critical {qc:.2}")
+                            } else {
+                                format!("already inside it: mass ratio {q:.2}, under the critical {qc:.2}, too late to matter")
+                            };
+                            numbers.insert("total_mass".into(), total);
+                            if acc == Phase::WhiteDwarf && total >= set.type_ia_msun {
+                                out.events.push(event(
+                                    t1,
+                                    "type_ia",
+                                    &s[di].address,
+                                    &s[ai].address,
+                                    format!("Gravitational waves drew the two white dwarfs together until the {md:.2} solar mass one filled its Roche lobe ({ratio}) and was torn apart onto its {ma:.2} solar mass companion. Together past {:.2} solar masses, the merged white dwarf ignited its carbon and blew itself apart as a type Ia supernova, leaving nothing behind (Webbink 1984; Iben and Tutukov 1984).", set.type_ia_msun),
+                                    numbers,
+                                ));
+                                out.why.push(format!(
+                                    "Nothing is left after {t1:.1} million years: the two white dwarfs merged and exploded."
+                                ));
+                                break;
+                            }
+                            let why = if acc == Phase::WhiteDwarf {
+                                s[ai].become_remnant(t1, Phase::WhiteDwarf, total);
+                                format!("Gravitational waves drew the two white dwarfs together until the {md:.2} solar mass one filled its Roche lobe ({ratio}) and was torn apart onto its companion: they merged into one white dwarf of about {total:.2} solar masses (Webbink 1984).")
+                            } else {
+                                // The torn white dwarf's gas comes in far above the
+                                // Eddington rate: nearly all of it is blown away and
+                                // the compact star keeps its mass (Bobrick et al. 2017).
+                                lost += md;
+                                let what = acc.label();
+                                format!("Gravitational waves drew the {md:.2} solar mass white dwarf in until it filled its Roche lobe ({ratio}) and was torn apart round its {ma:.2} solar mass {what} companion; the gas fell in far faster than the {what} could take it, and nearly all of it was blown away (Bobrick, Davies and Church 2017).")
+                            };
+                            out.events.push(event(
+                                t1,
+                                "merger",
+                                &s[di].address,
+                                &s[ai].address,
+                                why,
+                                numbers,
+                            ));
+                            if ai == 1 {
+                                s.swap(0, 1);
+                            }
+                            merged = true;
+                            donor = None;
+                            t = t1;
+                            continue;
+                        }
                         if unstable {
                             // A common envelope, or a merger inside it.
                             let r_d = nd.radius_rsun * rsun_au();
@@ -1212,6 +1354,9 @@ fn age_two(
                                 ));
                                 lost += menv;
                                 s[di].strip(t1, nd.core);
+                                if episode == Some(di) {
+                                    episode = None;
+                                }
                                 a = a_f;
                                 e = 0.0;
                                 drawn_in = 0.0;
@@ -1265,7 +1410,21 @@ fn age_two(
                             && s[ai].now(t1).phase == Phase::WhiteDwarf
                             && main_seq;
                         numbers.insert("period_days".into(), kepler_days(a, md + ma));
-                        out.events.push(if feeds_dwarf {
+                        out.events.push(if nd.phase == Phase::WhiteDwarf {
+                            let (kind, name) = if s[ai].now(t1).phase == Phase::WhiteDwarf {
+                                ("am-cvn", "an AM CVn star")
+                            } else {
+                                ("ultracompact-x-ray-binary", "an ultracompact X-ray binary")
+                            };
+                            event(
+                                t1,
+                                kind,
+                                &s[di].address,
+                                &s[ai].address,
+                                format!("{how}, and began giving its gas to its {ma:.2} solar mass companion: {name}, with a period of {:.1} minutes. The mass ratio {q:.2} is below the critical {qc:.2}, so the flow is steady, the white dwarf swelling as it shrinks.", kepler_days(a, md + ma) * 1440.0),
+                                numbers,
+                            )
+                        } else if feeds_dwarf {
                             event(
                                 t1,
                                 "cataclysmic-variable",
@@ -1294,7 +1453,7 @@ fn age_two(
                         / msun_kg()
                         * JULIAN_YEAR;
                     let thermal = s[di].thermal_rate(t1, true, set.thermal_share);
-                    let dwarf = nd.phase == Phase::BrownDwarf;
+                    let dwarf = degenerate(nd.phase);
                     let giant =
                         !dwarf && !matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
                     let rate = if giant {
@@ -1314,20 +1473,32 @@ fn age_two(
                         // ends with it at its lobe by the same model the next step
                         // reads. A brown dwarf is held up by degeneracy: it swells
                         // as it shrinks.
-                        let (r0, zeta) = if dwarf {
-                            (nd.radius_rsun, set.degenerate_radius_exponent)
-                        } else {
-                            let r0 = s[di].radius_rebuilt(t1, md)?;
-                            let r1 = s[di].radius_rebuilt(t1, md * DRIVEN_PROBE)?;
-                            let z = if r0 > 0.0 && r1 > 0.0 {
-                                m::ln(r1 / r0) / m::ln(DRIVEN_PROBE)
+                        // The radius the next step will read for the donor at mass
+                        // `mm`: a white dwarf's cold one, anything else its star
+                        // model rebuilt at that mass.
+                        let radius_at = |mm: f64| -> Result<f64, String> {
+                            if nd.phase == Phase::WhiteDwarf {
+                                Ok(white_dwarf_radius_rsun(mm))
+                            } else {
+                                s[di].radius_rebuilt(t1, mm)
+                            }
+                        };
+                        let r0 = radius_at(md)?;
+                        let slope = |mm: f64, r: f64| {
+                            if r0 > 0.0 && r > 0.0 && mm > 0.0 && mm < md {
+                                Some(m::ln(r / r0) / m::ln(mm / md))
+                            } else {
+                                None
+                            }
+                        };
+                        let first = slope(md * DRIVEN_PROBE, radius_at(md * DRIVEN_PROBE)?)
+                            .unwrap_or(if dwarf {
+                                set.degenerate_radius_exponent
                             } else {
                                 set.donor_radius_exponent
-                            };
-                            (r0, z)
-                        };
+                            });
                         let r0 = r0 * rsun_au();
-                        let fill_after = |dm: f64| {
+                        let fill_after = |dm: f64, zeta: f64| {
                             // BX4: the share the fed star keeps stays with it; the
                             // rest leaves from beside it.
                             let kept = if matches!(
@@ -1348,7 +1519,7 @@ fn age_two(
                             let r2 = r0 * m::pow(md2 / md, zeta);
                             r2 / bx::roche_lobe(md2 / ma2, a2)
                         };
-                        // A brown dwarf has no thermal brake on how fast it can give.
+                        // A degenerate dwarf has no thermal brake on how fast it can give.
                         let thermal_cap = if dwarf {
                             f64::INFINITY
                         } else {
@@ -1358,20 +1529,30 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = if fill_after(cap) > 1.0 {
-                            cap
-                        } else {
-                            let (mut lo, mut hi) = (0.0, cap);
-                            for _ in 0..40 {
-                                let mid = 0.5 * (lo + hi);
-                                if fill_after(mid) > 1.0 {
-                                    lo = mid;
-                                } else {
-                                    hi = mid;
+                        let solve = |zeta: f64| {
+                            if fill_after(cap, zeta) > 1.0 {
+                                cap
+                            } else {
+                                let (mut lo, mut hi) = (0.0, cap);
+                                for _ in 0..40 {
+                                    let mid = 0.5 * (lo + hi);
+                                    if fill_after(mid, zeta) > 1.0 {
+                                        lo = mid;
+                                    } else {
+                                        hi = mid;
+                                    }
                                 }
+                                hi
                             }
-                            hi
                         };
+                        dm = solve(first);
+                        // Once more with the radius slope over the mass really
+                        // given, so the step ends at the lobe by the very radius
+                        // the next step reads (a slope probed over a smaller
+                        // change left it a little over its lobe on long steps).
+                        if let Some(z) = slope(md - dm, radius_at(md - dm)?) {
+                            dm = solve(z);
+                        }
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);
@@ -1501,6 +1682,9 @@ fn age_two(
                             BTreeMap::new(),
                         ));
                         donor = None;
+                        // The bare core is a new body: its own contact, if it
+                        // ever fills its lobe, is decided afresh.
+                        episode = None;
                     }
                 }
             }
@@ -1545,11 +1729,21 @@ fn age_two(
                 grow = grow.min(set.radius_step / ch);
             }
         }
-        let ms_step = s[0].star.line.t_tms.min(if merged {
-            f64::INFINITY
-        } else {
-            s[1].star.line.t_tms
-        }) / f64::from(set.main_sequence_steps);
+        // The stars' main sequences pace the steps while either is alive; once
+        // nothing alive is left there is no main sequence to pace them (before,
+        // two remnants stepped at their dead stars' main-sequence pace until
+        // the step limit stopped the line). While one lives, the dead one's
+        // pace still stands: the driven transfer onto it is stepped by it.
+        let dead = s[0].remnant(t1) && (merged || s[1].remnant(t1));
+        let pace = |k: usize| {
+            if dead {
+                f64::INFINITY
+            } else {
+                s[k].star.line.t_tms
+            }
+        };
+        let ms_step = pace(0).min(if merged { f64::INFINITY } else { pace(1) })
+            / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
         if let (Some(d), true) = (donor, rate_now > 0.0) {
             let envelope = givable(s[d].mass, &s[d].now(t1)).max(1e-6);
@@ -1558,6 +1752,7 @@ fn age_two(
         if !merged && !apart && loss_rate > 0.0 {
             dt = dt.min(set.radius_step / loss_rate / 1e6);
         }
+
         dt = dt.max(1e-9);
         last_r = r_now;
         t = t1;
@@ -1619,7 +1814,7 @@ fn stand_ins(set: &PairSettings) -> Vec<String> {
         format!("a core's collapse loses the mass at once and kicks the remnant, each of three directions drawn with a spread of {} km/s for a neutron star (Hobbs et al. 2005) and that times {} solar masses over the remnant's for a black hole (the same momentum; fallback stands in); the blast's push on the companion and planets is left out, and a planet's orbit lies in the pair's plane", set.kick_sigma_kms, set.kick_reference_msun),
         "a massive donor stripped of its envelope is a helium star of its core's mass (Hurley, Pols and Tout 2000 eqs. 77-78) until its line's end, then collapses".into(),
         format!("orbits shrink by gravitational waves (Peters 1964) and, below a {}-day period where tides lock spin to orbit, by magnetic braking of main-sequence stars between {} and {} solar masses (Hurley, Tout and Pols 2002 eq. 50); a star convective through brakes no more", set.lock_period_days, set.braking_mass_msun[0], set.braking_mass_msun[1]),
-        format!("a dwarf feeding a compact star gives just what keeps it at its lobe, its radius going as its mass to the {} (a brown dwarf's to the {:.2}), up to {} times its thermal rate; it never swells out of balance, so it does not detach at the period gap's top", set.donor_radius_exponent, set.degenerate_radius_exponent, set.driven_thermal_factor),
+        format!("a dwarf feeding a compact star gives just what keeps it at its lobe, its radius going as its mass to the {} (a brown or white dwarf's to the {:.2}), up to {} times its thermal rate; it never swells out of balance, so it does not detach at the period gap's top", set.donor_radius_exponent, set.degenerate_radius_exponent, set.driven_thermal_factor),
         "ages in millions of years like F7's events, until the time scales design (TP1) converts both".into(),
     ]
 }

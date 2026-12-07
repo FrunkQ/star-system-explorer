@@ -39,6 +39,11 @@ pub struct BinaryRules {
     /// hole: 1.0 (Claeys et al. 2014, table 2, from memory).
     #[serde(default = "one")]
     pub q_crit_main_sequence_onto_degenerate: f64,
+    /// A white dwarf donor: 0.628 (Hurley, Tout and Pols 2002, section 2.6.1).
+    /// Below it the transfer is steady (an AM CVn star or an ultracompact
+    /// X-ray binary); above it the white dwarf is torn apart.
+    #[serde(default = "white_dwarf_q")]
+    pub q_crit_white_dwarf: f64,
     /// Exponent x in HTP02 eq. 57 for giant donors.
     pub giant_x: f64,
     pub alpha_ce: f64,
@@ -54,12 +59,17 @@ impl Default for BinaryRules {
             q_crit_low_mass_main_sequence: 0.695,
             q_crit_gap: 4.0,
             q_crit_main_sequence_onto_degenerate: 1.0,
+            q_crit_white_dwarf: 0.628,
             giant_x: 0.30,
             alpha_ce: 1.0,
             lambda_ce: 0.5,
             search_steps: 600,
         }
     }
+}
+
+fn white_dwarf_q() -> f64 {
+    0.628
 }
 
 fn one() -> f64 {
@@ -81,6 +91,7 @@ pub fn q_crit(r: &BinaryRules, phase: Phase, mass: f64, core: f64) -> f64 {
         }
         Phase::PreMainSequence | Phase::MainSequence => r.q_crit_main_sequence,
         Phase::HertzsprungGap => r.q_crit_gap,
+        Phase::WhiteDwarf => r.q_crit_white_dwarf,
         _ => (1.67 - r.giant_x + 2.0 * m::pow((core / mass).clamp(0.0, 1.0), 5.0)) / 2.13,
     }
 }
