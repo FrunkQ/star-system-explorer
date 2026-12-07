@@ -10,7 +10,7 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-fn expand(v: &Value, packs: &BTreeMap<String, Value>, branch: &str) -> Value {
+pub fn expand(v: &Value, packs: &BTreeMap<String, Value>, branch: &str) -> Value {
     match v {
         Value::String(s) if s == "$branch" => Value::String(branch.to_string()),
         Value::String(s) if s.starts_with("$pack:") => packs

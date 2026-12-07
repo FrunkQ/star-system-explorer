@@ -749,6 +749,7 @@ dependencies = [
  "sse-nav",
  "sse-nebula",
  "sse-observe",
+ "sse-op-table",
  "sse-pack",
  "sse-physics",
  "sse-record",
@@ -874,6 +875,15 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-record",
+]
+
+[[package]]
+name = "sse-op-table"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
