@@ -977,7 +977,7 @@ impl Kernel {
                             (m, _, _) => {
                                 problems.push(problem(
                                     &at,
-                                    format!("make {m} is not built yet: a number or a table is a letter of a block's form for now"),
+                                    format!("make {m} is not built yet: a Number or a Table made on its own, to feed several blocks, comes with the editing screen (BE2); for now it is a letter of a block's form"),
                                 ));
                                 continue;
                             }

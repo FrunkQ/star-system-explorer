@@ -27,7 +27,7 @@ core golden slot) wait for Alex.
   flow's tests are never re-based (design 6.3). One publisher per kind is checked against the stack.
 - **`try_changes`** (read-only): `sse.changes/1` sets (`said`, `by`, `items`). Items are `make` (a block from a form
   or a box) and `flow` (edits). `departs`, `fill`, `attach` and `set` are reserved and refused in words naming the
-  package each waits for. `campaign.physics` is built from the packs below it (`BasePhysics`, kept at each load) plus
+  package each waits for. `make number` and `make table` are refused too, for now only: the design has a Number or a Table made on its own so one can feed several blocks, and that comes with the screen (BE2); until then each is a letter of a block's form. `campaign.physics` is built from the packs below it (`BasePhysics`, kept at each load) plus
   the sets in order, so a set always applies to the base, never to an earlier build. A set that does not apply (a
   problem, or a check that moves) is reported and left out, never dropped. The answer carries the pack adopting
   would load, and given inputs per flow, each value before any set and after them all.
