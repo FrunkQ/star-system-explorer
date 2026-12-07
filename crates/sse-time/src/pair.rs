@@ -971,6 +971,10 @@ fn age_two(
     let mut last_r = [s[0].now(0.0).radius_rsun, s[1].now(0.0).radius_rsun];
     let mut steps = 0u32;
     let mut rate_now = 0.0;
+    // The rate the donor would give if the step allowed it: it paces the
+    // next step, so a step that was capped is followed by a shorter one
+    // rather than by the same length again.
+    let mut rate_pace: f64;
     let mut last_row: Option<(f64, f64, f64, String, String, bool)> = None;
     // BX3: how far angular momentum loss has drawn the orbit in since the last
     // episode, whether a star is braking, and the share of the orbit lost a year.
@@ -1078,6 +1082,7 @@ fn age_two(
             loss_rate = ((a0 - a) / a0).max(0.0) / (step * 1e6).max(1e-30);
         }
         rate_now = 0.0;
+        rate_pace = 0.0;
         accreting = None;
         if let Some(k) = dying {
             let before = s[k].collapse();
@@ -1565,6 +1570,7 @@ fn age_two(
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);
+                    rate_pace = dm / (step * 1e6);
                     if dm > most {
                         dm = most;
                     }
@@ -1754,9 +1760,14 @@ fn age_two(
         let ms_step = pace(0).min(if merged { f64::INFINITY } else { pace(1) })
             / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
-        if let (Some(d), true) = (donor, rate_now > 0.0) {
+        if let (Some(d), true) = (donor, rate_pace > 0.0) {
+            // Paced by the rate the donor would give, not the rate the capped
+            // step let through: pacing by the capped one held every later
+            // step at the cap, so the rate stayed at its first step's value
+            // whatever the star did (a fed white dwarf read 1.5e-7 M☉/yr
+            // where its subgiant gave 6e-7 at its thermal rate).
             let envelope = givable(s[d].mass, &s[d].now(t1)).max(1e-6);
-            dt = dt.min(set.transfer_step * envelope / rate_now / 1e6);
+            dt = dt.min(set.transfer_step * envelope / rate_pace / 1e6);
         }
         if !merged && !apart && loss_rate > 0.0 {
             dt = dt.min(set.radius_step / loss_rate / 1e6);

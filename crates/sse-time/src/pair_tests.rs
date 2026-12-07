@@ -1037,3 +1037,34 @@ fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
         donor.mass_msun
     );
 }
+
+/// A donor's rate follows the star: each step is paced by what the donor
+/// would give, so a capped step is followed by a shorter one. (Paced by the
+/// rate the capped step let through, the rate froze at its first step's
+/// value: this subgiant gave 1.5e-7 M☉/yr from first touch to its last
+/// envelope, while it swelled to nine times its Roche lobe.)
+#[test]
+fn a_donor_gives_as_fast_as_it_overfills() {
+    let l = two(5.0, 2.2, 5.0, 0.0, 900.0, &[]);
+    let fed: Vec<&PairRow> = l
+        .rows
+        .iter()
+        .filter(|r| {
+            r.donor.as_deref() == Some("u:t/sys:0/star:1") && r.transfer_msun_yr > 0.0
+        })
+        .collect();
+    assert!(fed.len() > 10, "{}", fed.len());
+    let rates: Vec<f64> = fed.iter().map(|r| r.transfer_msun_yr).collect();
+    let hi = rates.iter().copied().fold(0.0, f64::max);
+    let fill = fed
+        .iter()
+        .map(|r| r.b.as_ref().map_or(0.0, |b| b.lobe_fill))
+        .fold(0.0, f64::max);
+    // The 2 M☉ subgiant gives on its thermal timescale, about 1e-6 to 1e-5
+    // M☉/yr at its height, and the flow keeps it within a few times its lobe.
+    assert!(hi > 1e-6 && hi < 1e-4, "{hi}");
+    assert!(fill < 6.0, "fill {fill}");
+    // Its rate rises and falls with it rather than holding one value.
+    let lo_late = fed.last().unwrap().transfer_msun_yr;
+    assert!(hi > 10.0 * lo_late, "{hi} then {lo_late}");
+}
