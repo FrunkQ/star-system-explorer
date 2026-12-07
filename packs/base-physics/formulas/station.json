@@ -1,0 +1,416 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.station",
+ "about": "Station sizing (SS2, one set of station sums): the closed forms the station builder reads through the kernel's station_sums op. Spin radius and rate, the strength a spun hull or a tower needs for its weight, and the solar panel area; room, radiators, mass and escape speed come from the ship and planet blocks.",
+ "atoms": [
+  {
+   "id": "sse.station.spin_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spin_radius",
+     "letter": "R"
+    }
+   ],
+   "checks": [
+    {
+     "port": "gravity",
+     "min": 0,
+     "finite": true,
+     "says": "gravity must be zero or more, got {}"
+    },
+    {
+     "port": "spin_rate",
+     "min": 0,
+     "finite": true,
+     "says": "spin rate must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 4: uniform circular motion, a = omega^2 r. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "R = g / ω², ω = 2π n",
+   "equation": {
+    "name": "The smallest radius a spun hull can give a gravity at a bearable spin",
+    "formula": "w = 2 * pi * n\nR = if w <= 0 then 0 else max(g, 0) / (w * w)",
+    "inputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "gravity wanted at the rim"
+     },
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "fastest spin people bear, turns a second"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "radius from the axis"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 4 (uniform circular motion)"
+    },
+    "explain": {
+     "curious": "Spin a hull faster and it can be smaller for the same weight, but past a few turns a minute people get dizzy; so the comfortable spin sets the smallest ring.",
+     "science": "Centripetal acceleration of uniform circular motion, a = omega^2 R, solved for R at the fastest spin rate allowed."
+    },
+    "examples": [
+     {
+      "g": 10.0,
+      "n": 0.04,
+      "R": 158.31434944115276,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.station.spin_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "spin_radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    }
+   ],
+   "checks": [
+    {
+     "port": "gravity",
+     "min": 0,
+     "finite": true,
+     "says": "gravity must be zero or more, got {}"
+    },
+    {
+     "port": "spin_radius",
+     "min": 0,
+     "finite": true,
+     "says": "radius must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 4: uniform circular motion, a = omega^2 r. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "n = √(g / R) / 2π",
+   "equation": {
+    "name": "How fast a hull of this radius turns to give this gravity",
+    "formula": "n = if R <= 0 then 0 else sqrt(max(g, 0) / R) / (2 * pi)",
+    "inputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "gravity wanted at the rim"
+     },
+     "R": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "radius from the axis"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "turns a second"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 4 (uniform circular motion)"
+    },
+    "explain": {
+     "curious": "A big wheel turns slowly: the Stanford torus, 830 m in radius, needs about one turn a minute for Earth's weight.",
+     "science": "Uniform circular motion, a = omega^2 R, for omega, in turns a minute."
+    },
+    "examples": [
+     {
+      "g": 10.0,
+      "R": 830.0,
+      "n": 0.01746952455218317,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.station.hoop_strength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "spin_radius",
+     "letter": "R"
+    },
+    {
+     "port": "load_share",
+     "letter": "L"
+    },
+    {
+     "port": "safety",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "strength_need",
+     "letter": "s"
+    }
+   ],
+   "references": [
+    "Young, W.C. and Budynas, R.G. 2002, Roark's Formulas for Stress and Strain, 7th edn, McGraw-Hill. chapter 16: a thin ring spinning about its axis carries hoop stress rho omega^2 R^2. https://www.accessengineeringlibrary.com/content/book/9780071742474"
+   ],
+   "shown": "s = g R (1 + L) k",
+   "equation": {
+    "name": "The strength for its weight a spun hull needs",
+    "formula": "s = max(g, 0) * max(R, 0) * (1 + max(L, 0)) * max(k, 0)",
+    "inputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "gravity at the rim"
+     },
+     "R": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "radius from the axis"
+     },
+     "L": {
+      "kind": "station.load_share",
+      "unit": "1",
+      "name": "load the hull carries (air, soil, shielding) over its own mass"
+     },
+     "k": {
+      "kind": "station.safety",
+      "unit": "1",
+      "name": "safety factor"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "station.strength_need",
+      "unit": "J kg-1",
+      "name": "tensile strength over density needed"
+     }
+    },
+    "source": {
+     "text": "Young, W.C. and Budynas, R.G. 2002, Roark's Formulas for Stress and Strain, 7th edn, McGraw-Hill",
+     "url": "https://www.accessengineeringlibrary.com/content/book/9780071742474",
+     "where": "chapter 16 (rotating rings)"
+    },
+    "explain": {
+     "curious": "A spinning ring pulls itself apart: the bigger the ring at the same weight, the stronger its hull must be for its mass, which is why a ring hundreds of kilometres across needs wonder materials.",
+     "science": "Hoop stress over density of a thin spinning ring, sigma / rho = omega^2 R^2 = g R, raised by the load it carries over its own mass and a safety factor."
+    },
+    "examples": [
+     {
+      "g": 10.0,
+      "R": 830.0,
+      "L": 1.0,
+      "k": 2.0,
+      "s": 33200.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.station.tower_strength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "height",
+     "letter": "H"
+    },
+    {
+     "port": "safety",
+     "letter": "k"
+    },
+    {
+     "port": "taper",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "strength_need",
+     "letter": "s"
+    }
+   ],
+   "positive": [
+    {
+     "port": "taper",
+     "says": "taper"
+    }
+   ],
+   "references": [
+    "Gordon, J.E. 1978, Structures: or Why Things Don't Fall Down, Penguin. A column of one material stands until its weight stresses its foot past its strength: height = strength / (density g). https://archive.org/details/structuresorwhyt0000gord"
+   ],
+   "shown": "s = g H k / f",
+   "equation": {
+    "name": "The strength for its weight a tower needs to stand",
+    "formula": "s = if f <= 0 then 0 else max(g, 0) * max(H, 0) * max(k, 0) / f",
+    "inputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "H": {
+      "kind": "station.height",
+      "unit": "m",
+      "name": "height of the structure"
+     },
+     "k": {
+      "kind": "station.safety",
+      "unit": "1",
+      "name": "safety factor"
+     },
+     "f": {
+      "kind": "station.taper",
+      "unit": "1",
+      "name": "how much a taper eases the foot (1 for a straight tower, 3 for a pyramid)"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "station.strength_need",
+      "unit": "J kg-1",
+      "name": "compressive strength over density needed at the foot"
+     }
+    },
+    "source": {
+     "text": "Gordon, J.E. 1978, Structures: or Why Things Don't Fall Down, Penguin",
+     "url": "https://archive.org/details/structuresorwhyt0000gord",
+     "where": "breaking length of a material (strength over density over g)"
+    },
+    "explain": {
+     "curious": "Build a straight tower high enough and its own weight crushes its foot; a pyramid carries a third of that, which is why the tallest old buildings are pyramids.",
+     "science": "The stress at the foot of a prism of one material is rho g H, so it needs strength over density of g H (a pyramid's mean column a third of that), times a safety factor."
+    },
+    "examples": [
+     {
+      "g": 10.0,
+      "H": 1000.0,
+      "k": 2.0,
+      "f": 3.0,
+      "s": 6666.666666666667,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.station.solar_area",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    },
+    {
+     "port": "efficiency",
+     "letter": "e"
+    },
+    {
+     "port": "flux",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "solar_area",
+     "letter": "A"
+    }
+   ],
+   "references": [
+    "Wertz, J.R. and Larson, W.J. (eds) 1999, Space Mission Analysis and Design, 3rd edn, Microcosm. section 11.4: solar array area = power needed / (efficiency x sunlight). https://www.sme.org/smestore/product/space-mission-analysis-and-design/"
+   ],
+   "shown": "A = P / (e F)",
+   "equation": {
+    "name": "How much solar panel a power needs",
+    "formula": "A = if e * F <= 0 then 0 else max(P, 0) / (e * F)",
+    "inputs": {
+     "P": {
+      "kind": "station.power",
+      "unit": "W",
+      "name": "electric power needed"
+     },
+     "e": {
+      "kind": "station.panel_efficiency",
+      "unit": "1",
+      "name": "share of the sunlight the panels turn into power"
+     },
+     "F": {
+      "kind": "station.sunlight",
+      "unit": "W m-2",
+      "name": "sunlight on the panels"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "station.solar_area",
+      "unit": "m2",
+      "name": "panel area"
+     }
+    },
+    "source": {
+     "text": "Wertz, J.R. and Larson, W.J. (eds) 1999, Space Mission Analysis and Design, 3rd edn, Microcosm",
+     "url": "https://www.sme.org/smestore/product/space-mission-analysis-and-design/",
+     "where": "section 11.4 (solar array sizing)"
+    },
+    "explain": {
+     "curious": "At Earth's distance a square metre of good panel makes a few hundred watts, so a town of thousands needs fields kilometres across.",
+     "science": "Array area from the end-of-life power needed, the cell efficiency and the incident solar flux, ignoring pointing losses."
+    },
+    "examples": [
+     {
+      "P": 1000000.0,
+      "e": 0.25,
+      "F": 1000.0,
+      "A": 4000.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  }
+ ]
+}

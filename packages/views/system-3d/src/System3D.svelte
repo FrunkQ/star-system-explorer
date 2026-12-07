@@ -25,6 +25,7 @@
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
@@ -48,6 +49,7 @@
     umbras = new Map(),
     starColour = "",
     trueNote = "",
+    progress = "",
     realScale = false,
     hud = true,
     star = null,
@@ -104,6 +106,8 @@
     starColour?: string;
     /** True look: what is still being read, said under the chart. */
     trueNote?: string;
+    /** Work still running for this picture, said in one short line by "About this picture" until it is done. */
+    progress?: string;
     /** Scale: Real (Alex, 23 Nov 2026): distances in proportion and every body at its true size on that scale. */
     realScale?: boolean;
     /** HUD (True only): orbit lines, names and locator rings over the picture; off, it looks like a photograph. */
@@ -306,10 +310,9 @@
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
-  // On a narrow chart (a phone) the notes fold behind one Notes button: unfolded they ran to most of the chart's height
-  // and covered the worlds under them (3 Dec 2026, a tap meant for Mars on a phone). Wide, they stay a caption.
+  // The notes fold behind "About this picture" on every width (PictureNotes): unfolded they covered the worlds on a
+  // phone (3 Dec 2026, a tap meant for Mars) and buried the picture on a desk (7 Dec 2026, System True on entering Sol).
   const narrow = $derived(w > 0 && w < 700);
-  let notesOpen = $state(false);
   // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
@@ -984,7 +987,8 @@
         touchTurns: () => seen === "free",
         onturned: () => seen !== "free" && onturned?.(),
         onpress: pressAt,
-        ignore: "button, .note, .cam, .cam-menu, .framer, .stick",
+        ignore: "button, .note, [data-picture-notes], .cam, .cam-menu, .framer, .stick",
+        scrolls: "[data-picture-notes]",
         zoom: (_o, f) => void zoomBy(f),
         fly: { on: () => fly, speed: (o, fast) => flySpeedAt(o.held ? o.held.eye : eyeAt, fast), keep: keepOut },
         toPose: (c) => {
@@ -1117,9 +1121,15 @@
     const d = Math.hypot(r[0], r[1], r[2]);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
-    const width = FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!;
-    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     const xray = trueBand === "xray";
+    // While a press flies the camera in, the star keeps the face it has: drawn on the CPU, a fresh face and glare on
+    // each frame of the flight held the page for most of a second after the press (7 Dec 2026, "I click... it is never
+    // selected"). It is drawn afresh at its new size once the camera rests (`tweening` turns false, the scene is built
+    // again).
+    const who = `${b.id}|${starId(s)}|${xray ? 1 : 0}`;
+    const kept = tweening && !!faceBuf && (xray || !!haloBuf) && faceWho === who;
+    const width = kept ? faceBuf!.width : (FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!);
+    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     // In X-rays the corona reaches past the disc: the disc takes less of the square.
     const disc = xray ? XRAY_DISC : FACE_DISC;
     // The glow round the star (star-glow.ts) is an angle on the screen: the disc's angular radius sets its shape.
@@ -1130,15 +1140,16 @@
     const reachDeg = haloReachDeg(discDeg);
     const haloSpan = d * Math.tan((reachDeg * Math.PI) / 180);
     const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
-    const haloWidth = HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!;
+    const haloWidth = kept && haloBuf ? haloBuf.width : (HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!);
     if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
-    if (drawn !== faceDrawn || faceBuf.width !== width) {
+    if (!kept && (drawn !== faceDrawn || faceBuf.width !== width)) {
       starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
+      faceWho = who;
       ++faceVersion;
     }
     const version = faceVersion;
@@ -1146,6 +1157,7 @@
     return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
   let faceDrawn = "";
+  let faceWho = "";
   // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
   // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
   const companions = new Map<string, LiveStar | null>();
@@ -1869,8 +1881,7 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
-  {#if narrow}<button type="button" class="notes-btn" aria-expanded={notesOpen} aria-controls="s3d-notes" onclick={() => (notesOpen = !notesOpen)} data-chart-notes-open>Notes</button>{/if}
-  <p class="note" id="s3d-notes" class:folded={narrow} class:open={narrow && notesOpen}>
+  <PictureNotes id="s3d-notes" busy={progress}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}. Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
@@ -1882,7 +1893,7 @@
     {#if mag}<span data-true-band="mag" data-mag-worlds={magShapes.size}>{magNote}</span>{/if}
     {#if motionNote}<span data-clock-rate={clock?.rate ?? 0} data-clock-fast={fastNames.length}>{motionNote}</span>{/if}
     {#if isTrue && star?.reading && using === "gpu"}<span data-star-reading>{(starNow?.words ?? []).join(" ")}</span>{:else if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star turns on its own spin, its spots go round with it and its cells live their own lives, on the campaign's clock{flaringNow ? "; it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
-  </p>
+  </PictureNotes>
 </div>
 
 <style>
@@ -2002,8 +2013,7 @@
   .pin:focus-visible .name.hover {
     visibility: visible;
   }
-  .true-look .pin .name,
-  .true-look .note span {
+  .true-look .pin .name {
     background: var(--sse-ground);
     padding: 0 4px;
     text-shadow: none;
@@ -2205,7 +2215,7 @@
   .stick {
     position: absolute;
     left: 12px;
-    bottom: 44px;
+    bottom: 52px;
     width: 88px;
     height: 88px;
     border-radius: 50%;
@@ -2286,53 +2296,5 @@
   }
   .zoom button + button {
     border-left: 0;
-  }
-  /* The notes are a caption laid over the chart: their words never take a tap meant for a world. */
-  .note {
-    position: absolute;
-    left: 12px;
-    bottom: 8px;
-    right: 110px;
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    font-size: 11px;
-    color: var(--sse-ink-muted);
-    pointer-events: none;
-  }
-  /* Narrow: folded behind the Notes button; opened, a panel above it that scrolls and can be read and closed. */
-  .note.folded {
-    display: none;
-  }
-  .note.folded.open {
-    display: flex;
-    bottom: 56px;
-    right: 12px;
-    max-height: 50%;
-    overflow-y: auto;
-    padding: 10px 12px;
-    background: var(--sse-panel-ground);
-    border: var(--sse-frame-width) solid var(--sse-frame-line);
-    box-shadow: var(--sse-frame-shadow);
-    z-index: 3;
-    pointer-events: auto;
-  }
-  .notes-btn {
-    position: absolute;
-    left: 12px;
-    bottom: 12px;
-    min-height: 36px;
-    padding: 0 10px;
-    border: var(--sse-line) solid var(--sse-ink);
-    background: var(--sse-ground-raised);
-    color: var(--sse-ink);
-    font-family: var(--sse-font-body);
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .notes-btn[aria-expanded="true"] {
-    background: var(--sse-ink);
-    color: var(--sse-on-ink);
   }
 </style>

@@ -202,7 +202,7 @@ async function walk(browser, vp) {
   await step("cut it open", async () => {
     await tap(rail("cutaway"));
     await page.getByText("Earth: cutaway").waitFor({ timeout: 20000 });
-    await page.getByText(/Inner core/).first().waitFor();
+    await page.getByText(/Liquid (outer )?core/).first().waitFor();
   });
 
   await step("run time", async () => {

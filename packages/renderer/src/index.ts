@@ -126,8 +126,8 @@ export function shipLayer(...a: Parameters<typeof import("./gpu-ship.ts").shipLa
   return async (d: StageDevice) => (await import("./gpu-ship.ts")).shipLayer(...a)(d);
 }
 // Stations and land constructs built from their description (Alex, 24 Nov): a self-contained builder, swappable.
-export { designStation, hoopNeed, narrateStation, pickShape, stationPackData, stationViews } from "./station-design.ts";
-export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationLimits, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView, StrengthMark } from "./station-design.ts";
+export { buildStation, designStation, narrateStation, pickShape, stationAsk, stationPackData, stationViews } from "./station-design.ts";
+export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView } from "./station-design.ts";
 export { stationMesh } from "./station-mesh.ts";
 export type { StationMesh } from "./station-mesh.ts";
 export type { StationSkin, StationView3D } from "./gpu-station.ts";

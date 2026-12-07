@@ -9,6 +9,7 @@
   without a GPU draws the dots turned on a canvas.
 -->
 <script lang="ts">
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
   import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
@@ -149,7 +150,8 @@
         enabled: () => !aim,
         touchTurns: () => seen === "free",
         onturned: () => seen !== "free" && onturned?.(),
-        ignore: "button",
+        ignore: "button, [data-picture-notes]",
+        scrolls: "[data-picture-notes]",
         toPose: (c) => (aim ? null : poseOfOrbit(c, camFrame())),
         fromPose: (p, now) => {
           if (aim) return "a journey is carrying this view's camera";
@@ -341,11 +343,11 @@
       <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
       <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
     </div>{/if}
+    {#if !aim}<PictureNotes id="w3d-notes">
+      <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
+      {#if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
+    </PictureNotes>{/if}
   </div>
-  {#if !aim}<p class="note">
-    <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
-    {#if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
-  </p>{/if}
 </div>
 
 <style>
@@ -397,13 +399,5 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     cursor: pointer;
-  }
-  .note {
-    margin: 6px 0 0;
-    font-size: 12px;
-    color: var(--sse-ink-muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
   }
 </style>

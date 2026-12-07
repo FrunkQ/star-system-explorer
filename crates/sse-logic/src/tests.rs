@@ -1081,7 +1081,7 @@ fn engine_reg(atlas: &sse_sift::classify::Atlas) -> AtomRegistry {
     r.insert(Box::new(Place::new(PlaceEngine {
         atlas: atlas.clone(),
         model: sse_place::scenario::model(),
-        life: Box::new(sse_life::NoLifeModel::default()),
+        life: Box::new(sse_life::NoLifeModel),
         life_rules: sse_life::scenario::base_rules(),
     })));
     r
@@ -1241,7 +1241,7 @@ fn place_in_a_flow_is_reverse_placement() {
         units: &u,
     };
     let model = sse_place::scenario::model();
-    let life = sse_life::NoLifeModel::default();
+    let life = sse_life::NoLifeModel;
     let rules = sse_life::scenario::base_rules();
     let placer = sse_place::Placer {
         atlas: &atlas,

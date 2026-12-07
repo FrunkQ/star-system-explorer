@@ -24,6 +24,8 @@ export { default as FrameSteps } from "./FrameSteps.svelte";
 export { default as LevelPicker } from "./LevelPicker.svelte";
 export { default as Pencilled } from "./Pencilled.svelte";
 export { default as AreaKey } from "./AreaKey.svelte";
+export { default as PictureNotes } from "./PictureNotes.svelte";
+export { pictureNotes, setNotesAlways } from "./picture-notes.svelte.ts";
 export { PEN_WORDS, penOf, penRing, penStyle, type Pen } from "./pencil.ts";
 export { formatYears, ticks, niceStep, fraction, keyStep, labelRows } from "./ruler.ts";
 export type { Tick, RulerEvent } from "./ruler.ts";
