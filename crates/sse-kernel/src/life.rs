@@ -32,7 +32,7 @@ pub(crate) fn life_packs() -> [sse_pack::PackManifest; 1] {
 
 /// The surface settings in force for the same two reads.
 pub(crate) fn surface_settings() -> sse_surface::SurfaceSettings {
-    sse_surface::scenario::settings()
+    (*sse_surface::settings()).clone()
 }
 
 impl crate::Kernel {

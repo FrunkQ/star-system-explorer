@@ -14,6 +14,9 @@ import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
+// Seat ids are minted with random letters (mintSeatId); these tests name theirs.
+const same = (b: string) => b;
+
 const root = new URL("../../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
 const base: PackDoc = json("packs/base-physics/pack.json");
@@ -39,11 +42,12 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   const p = defaultPlan();
   assert.ok(isDefaultPlan(p));
   assert.deepEqual(checkSeats(p, { views: VIEWS }), []);
-  const three = addSeat(addSeat(addSeat(p, { label: "Empire: Vesh", fog }), { label: "Empire: Orun", fog }), { label: "Empire: Kel", fog });
+  const three = addSeat(addSeat(addSeat(p, { label: "Empire: Vesh", fog }, same), { label: "Empire: Orun", fog }, same), { label: "Empire: Kel", fog }, same);
   assert.ok(!isDefaultPlan(three));
   assert.deepEqual(three.seats.map((s) => s.id), ["table", "empire-vesh", "empire-orun", "empire-kel"]);
   assert.deepEqual(checkSeats(three, { views: VIEWS }), []);
-  assert.equal(addSeat(three, { label: "Empire: Vesh" }).seats.at(-1)!.id, "empire-vesh-2", "ids stay unique");
+  assert.equal(addSeat(three, { label: "Empire: Vesh" }, same).seats.at(-1)!.id, "empire-vesh-2", "ids stay unique");
+  assert.match(addSeat(three, { label: "Empire: Vesh" }).seats.at(-1)!.id, /^empire-vesh-[0-9a-f]{6}$/, "a new role's id is its slug and six random letters, never the bare slug");
   const bad: SeatPlan = { ...three, seats: [...three.seats, { ...three.seats[1]!, id: "x", audience: "nobody", lens: "nope", sealed: true }] };
   const errs = checkSeats(bad, { views: VIEWS });
   assert.ok(errs.some((e) => /no audience nobody/.test(e)) && errs.some((e) => /no data view nope/.test(e)) && errs.some((e) => /no audience nobody/.test(e)), errs.join("; "));
@@ -72,7 +76,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     assert.ok(everyoneBefore.ok);
 
     let plan = defaultPlan();
-    for (const label of ["Empire: Vesh", "Empire: Orun", "Empire: Kel"]) plan = addSeat(plan, { label, fog, names: true });
+    for (const label of ["Empire: Vesh", "Empire: Orun", "Empire: Kel"]) plan = addSeat(plan, { label, fog, names: true }, same);
     host.setState({ seats: plan.seats });
     for (const i of startIntents(plan, "u:kestrel", 0)) assert.equal((await gm.send(i)).status, "applied");
     const aud = (id: string) => plan.audiences.find((a) => a.id === id)!;
@@ -145,7 +149,7 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
     const version = await gm.kernelVersion();
     const room = memoryRoom();
-    const plan = addSeat(defaultPlan(), { label: "Survey ship", names: true, autoNames: [TARN] });
+    const plan = addSeat(defaultPlan(), { label: "Survey ship", names: true, autoNames: [TARN] }, same);
     const seat = plan.seats.at(-1)!;
     assert.deepEqual(decide(seat, { kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }), { action: "apply" }, "inside the scope (moons included)");
     assert.equal(decide(seat, { kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }).action, "ask_gm");
@@ -179,7 +183,7 @@ test("a sealed seat's device receives no seed and no unfiltered fact", async () 
     const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
     const version = await gm.kernelVersion();
     const shared = memoryRoom();
-    const plan = addSeat(defaultPlan(), { label: "Empire: Vesh", fog, names: true, sealed: true });
+    const plan = addSeat(defaultPlan(), { label: "Empire: Vesh", fog, names: true, sealed: true }, same);
     const seat = plan.seats.at(-1)!;
     assert.equal(seat.sealed, true);
     assert.deepEqual(checkSeats(plan, { views: VIEWS }), []);
@@ -243,8 +247,8 @@ test("a sealed seat's device receives no seed and no unfiltered fact", async () 
 
 test("the role card (PB7): a role may share another's knowledge; changes keep the seat's id; one layout per role", async () => {
   const { addSeat, defaultPlan, oneLayoutPerRole, updateSeat } = await import("../src/seats.ts");
-  let p = addSeat(defaultPlan(), { label: "Bridge" });
-  p = addSeat(p, { label: "Telescope", audience: "bridge" });
+  let p = addSeat(defaultPlan(), { label: "Bridge" }, same);
+  p = addSeat(p, { label: "Telescope", audience: "bridge" }, same);
   assert.deepEqual(
     p.audiences.map((a) => a.id),
     ["everyone", "bridge"],
@@ -278,7 +282,7 @@ test("the role card (PB7): a role may share another's knowledge; changes keep th
   assert.deepEqual(checkBrand({ name: "Hauler Co", accent: "#c0392b", motto: "Moving cargo since 2240" }), []);
   assert.equal(checkBrand({ name: "Hauler Co", accent: "red", motto: "x".repeat(61) }).length, 2);
   // A seat with two screens becomes two roles sharing its audience.
-  const two = addSeat(defaultPlan(), { label: "Vesh", screens: ["players.screen.json", "players.survey.screen.json"] });
+  const two = addSeat(defaultPlan(), { label: "Vesh", screens: ["players.screen.json", "players.survey.screen.json"] }, same);
   const one = oneLayoutPerRole(two);
   assert.deepEqual(
     one.seats.map((s) => [s.id, s.label, s.audience, s.screens]),
