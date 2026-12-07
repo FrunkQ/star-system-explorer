@@ -695,28 +695,27 @@ impl Kernel {
                     (visited.unwrap_or_default(), surveyed.unwrap_or_default());
                 let known_fuel = known_fuel.unwrap_or_default();
                 let sensed_fuel = sensed_fuel.unwrap_or_default();
-                let voyage =
-                    cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
-                        voyage::plan_voyage(
-                            st,
-                            now + elapsed,
-                            &pins,
-                            voyage::Ask {
-                                from: &from,
-                                to: to.as_deref(),
-                                home: home.as_deref(),
-                                ship: &ship,
-                                minimise: minimise.as_deref(),
-                                visited: &visited,
-                                known_fuel: &known_fuel,
-                                sensed_fuel: &sensed_fuel,
-                                surveyed: &surveyed,
-                                gambles: gambles.unwrap_or(false),
-                                links: &links,
-                                engines: &engines,
-                            },
-                        )
-                    })?;
+                let voyage = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
+                    voyage::plan_voyage(
+                        st,
+                        now + elapsed,
+                        &pins,
+                        voyage::Ask {
+                            from: &from,
+                            to: to.as_deref(),
+                            home: home.as_deref(),
+                            ship: &ship,
+                            minimise: minimise.as_deref(),
+                            visited: &visited,
+                            known_fuel: &known_fuel,
+                            sensed_fuel: &sensed_fuel,
+                            surveyed: &surveyed,
+                            gambles: gambles.unwrap_or(false),
+                            links: &links,
+                            engines: &engines,
+                        },
+                    )
+                })?;
                 Response::VoyagePlanned { voyage }
             }
         })

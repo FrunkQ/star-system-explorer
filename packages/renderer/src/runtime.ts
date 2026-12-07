@@ -18,7 +18,7 @@ import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from
 import { REST_FRAMES, type RestState } from "./still.ts";
 import { createStage, type Stage, type StageFrame, type StageScene } from "./stage/stage.ts";
 import type { StageCamera } from "./stage/project.ts";
-import { globeScene } from "./globe-scene.ts";
+import { globeScene, type GlobeLook } from "./globe-scene.ts";
 import type { TrueBody } from "./true-body.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
@@ -69,6 +69,9 @@ export interface GlobeRunOptions {
   aurora?: { plan: AuroraPlan; radius_m: number; flux_w_m2?: number } | null;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
+  /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
+   * its relief picture. Null or absent: the recipe's picture. */
+  wire?: GlobeLook["wire"];
 }
 
 export interface GlobeStatus {
@@ -314,7 +317,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? null : stored });
+    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? null : stored, wire: o.wire ?? null });
   }
 
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {
@@ -412,7 +415,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       clear: true,
       restLayer: true,
       get rest() {
-        return o.spin ? 0 : REST_FRAMES[current()?.plan.tier ?? "canvas"];
+        // Wireframe is drawn sharp at full size every frame: nothing to sharpen at rest.
+        return o.spin || o.wire ? 0 : REST_FRAMES[current()?.plan.tier ?? "canvas"];
       },
       size: () => ({ width: o.size_px, height: o.size_px }),
       // The GPU tiers draw at the plan's share of the pixels and are enlarged; the canvas painter scales itself.

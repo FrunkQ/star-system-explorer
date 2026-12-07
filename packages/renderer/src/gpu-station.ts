@@ -1,7 +1,8 @@
 // Draw a station in 3D (WebGPU, else WebGL2): the buffers from station-mesh.ts in materials from the base-ships
 // `station_skin`, lit by one star, the camera turned about the station. Built once; later draws only move the camera.
+// A layer of the world stage (step D): the stage makes the canvas's renderer, sizes it and runs the frames.
 import { AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, Vector3 } from "three";
-import { WebGPURenderer } from "three/webgpu";
+import type { StageDevice } from "./stage/stage.ts";
 import { wireGround, wireTwin, type WireLook } from "./wire-look.ts";
 import { panelTexture, type SurfaceLook } from "./ship-mesh.ts";
 import { stationMesh, type StationMesh } from "./station-mesh.ts";
@@ -24,15 +25,12 @@ export interface StationView3D {
   dispose(): void;
 }
 
-export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): Promise<StationView3D | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+/** The station's scene for a layer stage (`stage.setLayer(stationLayer(...))`), built once on the stage's renderer. */
+export function stationLayer(l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): (d: StageDevice) => StationView3D {
+  return (d) => buildStation(d, l, skin, o);
+}
+
+function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): StationView3D {
   const mesh = stationMesh(l, { segments: o.segments, panel_m: skin.panel_m });
   const scene = new Scene();
   const px = 128;
@@ -77,7 +75,6 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
     backend,
     mesh,
     draw(v) {
-      renderer.setSize(v.width, v.height, false);
       camera.aspect = v.width / v.height;
       const { centre, radius } = v.frame === "core" ? core : whole;
       const zoom = v.zoom ?? 1;
@@ -101,7 +98,6 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       tex.dispose();
-      renderer.dispose();
     },
   };
 }

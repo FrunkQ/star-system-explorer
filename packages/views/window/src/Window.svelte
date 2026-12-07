@@ -69,7 +69,8 @@
   // camera, turned from galactic into this system's frame by the kernel's `frame`. Stars to the sensor's limit (capped
   // at 6.5 while the kernel's sky walk is slow); everything fainter is in the glow, so the light all adds up.
   const SKY_CAP = 6.5;
-  let starsBehind = $state(false);
+  // On from the start (always a picture, no click): the window is True, a picture of real light, so it is never the day chart.
+  let starsBehind = $state(true);
   let sky = $state<Sky | null>(null);
   let skyLoading = $state(false);
   let skyError = $state<string | null>(null);
@@ -153,11 +154,11 @@
     if (!cv || !c || !v) return;
     const g = cv.getContext("2d");
     if (!g) return;
-    const dark = starsBehind && !!sky && !!v.frame;
-    // Over the real sky the lights are drawn as light (white), the same in every theme: the picture is not themed.
-    const ink = dark ? "white" : token(cv, "--sse-ink");
-    const ground = token(cv, "--sse-ground");
-    const muted = dark ? "silver" : token(cv, "--sse-ink-muted");
+    // The lights are drawn as light on black space, the same in every theme: the picture is not themed. Until the stars
+    // are read (or with them turned off) the space between the lights is black, never the chart's ground.
+    const ink = "white";
+    const ground = "black";
+    const muted = "silver";
     const behind = starsBehind && sky && v.frame ? sky : null;
     if (behind && v.frame) {
       // The sky first, through the Window's own camera; the system's lights go on top in light ink.
