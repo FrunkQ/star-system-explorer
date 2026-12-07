@@ -217,12 +217,15 @@ try {
       const note = await gm.locator("[data-air-note]").innerText();
       assert.match(note, /^Air from the kernel: 1013 hPa at \d+ K, N2 78%, O2 21%; scale height 8\.\d km; blue light's path straight up scatters 2\d%/, note);
       const px = await pixelsOf(gm, globe(gm));
-      assert.ok(px.upper[2] > px.upper[0] + 20, `${got}: the lit ocean under air is blue: ${px.upper}`);
+      // True wears the shared store's look (world stage step C), clouds included once the store has them, so the
+      // ocean is looked for where it is clear: the bluest square of the grid over the disc (Alex, 6 Dec 2026).
+      const sea = px.grid.reduce((best, c, i) => (c[2] - c[0] > px.grid[best][2] - px.grid[best][0] ? i : best), 0);
+      assert.ok(px.grid[sea][2] > px.grid[sea][0] + 20, `${got}: the lit ocean under air is blue: ${px.grid[sea]}`);
       await shot(gm, `render-true-colour-${got}-${name}`);
       // VP5: still for half a second, the globe sharpens (jittered frames of the still passes averaged over it).
       await gm.waitForSelector('[data-body] canvas[data-rest="sharp"]', { state: "attached", timeout: 20000 });
       const sharp = await pixelsOf(gm, globe(gm));
-      assert.ok(sharp.upper[2] > sharp.upper[0] + 20, `${got}: sharpened at rest, still the same blue ocean: ${sharp.upper}`);
+      assert.ok(sharp.grid[sea][2] > sharp.grid[sea][0] + 20, `${got}: sharpened at rest, still the same blue ocean: ${sharp.grid[sea]}`);
     }
     await drawOn(gm, "auto");
     await useRecipe(gm, "survey-relief");
