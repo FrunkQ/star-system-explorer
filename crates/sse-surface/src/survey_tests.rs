@@ -1,6 +1,6 @@
 use crate::atlas::TileKey;
 use crate::scenario::{fixtures, settings};
-use crate::survey::{survey_world, SurveyOptions};
+use crate::survey::{register_of, survey_world, SurveyOptions};
 use crate::SurveyState;
 use sse_core::draw::Seed;
 
@@ -20,14 +20,15 @@ fn every_fixture_surveys() {
             .unwrap_or_else(|e| panic!("{}: {e:?}", b.label));
         assert!(t.samples > 0, "{}", b.label);
         let giant = sv.envelope.kind == "cloud-deck";
-        assert_eq!(sv.register.is_none(), giant, "{}", b.label);
+        let register = register_of(&sv, &[], &[]).map(|r| r.unwrap());
+        assert_eq!(register.is_none(), giant, "{}", b.label);
         assert_eq!(sv.atlas.layers().is_none(), giant, "{}", b.label);
         eprintln!(
             "{:10} {:12} stages {} features {} band {}",
             b.label,
             sv.envelope.kind,
             sv.stages.len(),
-            sv.register.as_ref().map(|r| r.features.len()).unwrap_or(0),
+            register.as_ref().map(|r| r.features.len()).unwrap_or(0),
             sv.aerostat.is_ok()
         );
     }

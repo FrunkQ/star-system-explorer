@@ -366,7 +366,18 @@ pub fn history(
     seed: &Seed,
     epoch_gyr: f64,
 ) -> PlateHistory {
-    run_history(s, env, seed, epoch_gyr, false)
+    run_history(&s.plates, env, seed, epoch_gyr, false)
+}
+
+/// [`history`] from the plate settings alone (all the run reads): the
+/// record of the kept stage `surface.plates`.
+pub fn history_of(
+    p: &PlateSettings,
+    env: &SurfaceEnvelope,
+    seed: &Seed,
+    epoch_gyr: f64,
+) -> PlateHistory {
+    run_history(p, env, seed, epoch_gyr, false)
 }
 
 /// [`history`], keeping every cell's crust at each snapshot (for frames).
@@ -377,19 +388,19 @@ pub fn history_recorded(
     seed: &Seed,
     epoch_gyr: f64,
 ) -> PlateHistory {
-    run_history(s, env, seed, epoch_gyr, true)
+    run_history(&s.plates, env, seed, epoch_gyr, true)
 }
 
 fn run_history(
-    s: &SurfaceSettings,
+    plates: &PlateSettings,
     env: &SurfaceEnvelope,
     seed: &Seed,
     epoch_gyr: f64,
     record: bool,
 ) -> PlateHistory {
-    let coarse_p = guide_settings(&s.plates);
-    let p = coarse_p.as_ref().unwrap_or(&s.plates);
-    let fine_p = coarse_p.as_ref().map(|_| &s.plates);
+    let coarse_p = guide_settings(plates);
+    let p = coarse_p.as_ref().unwrap_or(plates);
+    let fine_p = coarse_p.as_ref().map(|_| plates);
     let d = Draws::new(
         *seed,
         env.address.clone(),

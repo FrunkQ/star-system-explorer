@@ -1794,8 +1794,9 @@ pub enum Request {
     /// at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours,
     /// obliquity_deg, life, settle, reshape, names, renames, wind_m_s);
     /// `tiles` are S1 tiles of this world with S7's layers; `quick` is the
-    /// Orbit detail level (S16): the coarse plate run a full survey refines,
-    /// so the same continents, and 32-sample tiles (tests, weak devices). `limit`
+    /// Orbit detail level (S16): the world's one ground atlas, the same one its
+    /// globe is drawn from (track GA), the coarse plate run a full survey
+    /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
     /// size; deposits by size. Totals are always given.
@@ -4205,7 +4206,7 @@ pub fn ops() -> Vec<OpInfo> {
         o(
             "survey_surface",
             Cost::Heavy,
-            "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), well under 1 s with quick; plus about 0.2 s per tile, at most 24",
+            "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), about 1 to 2 s with quick, free when the world's globe was drawn first; plus about 0.2 s per tile, at most 24",
         ),
         o("systems", Cost::Light, "linear in the universe's facts"),
         o(
