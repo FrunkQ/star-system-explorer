@@ -25,7 +25,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | Between stars | Voyages | ✓ | —11 | —9 | —10 | Above | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Chart, 3D, True, Wireframe | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sky from a world | Window | —12 | —12 | ✓ | —10 | Above, Tilted, Edge-on, Free | Readable | True | ✓ | ✓ | —2 | —3 | —4 | —5 | —13 |
-| World | Body (globe) | ✓ | —14 | ✓ | —10 | Above, Tilted, Edge-on, Free | Readable, Real | Chart, True | ✓ | —15 | —15 | —15 | —15 | ✓ | ✓ |
+| World | Body (globe) | ✓ | —14 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Chart, True, Wireframe | ✓ | —15 | —15 | —15 | —15 | ✓ | ✓ |
 | On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | 3D, True, Wireframe | ✓ | —16 | —16 | —16 | —16 | —17 | —6 |
 | Inside a world | Cutaway | ✓ | —18 | —9 | —10 | Above | Readable, Real | Chart | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
