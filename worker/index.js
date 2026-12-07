@@ -1,13 +1,15 @@
 // The v4 site's Worker (H9.2): serves the built site from dist/ and relays
 // signalling for player rooms. A room is one Durable Object that forwards
 // messages between the sockets joined to it (the GM and the players' screens)
-// and stores no campaign data: the only thing a room keeps is a hash of its
-// GM's key, cleared a week after the GM claimed it.
+// and stores no campaign data: the only thing a room keeps is a hash of each
+// screen's key, cleared a week after the room's first claim.
 //
-//   GET /signal/<room>?peer=<id>  (WebSocket)  join a room as <id>
-//   GET /signal/<room>?peer=gm&key=<k>          join as the room's GM. The first
-//     GM to join claims the room with its key; any later `gm` must bring the
-//     same key or is refused (403), so a player cannot stand in for the GM.
+//   GET /signal/<room>?peer=<id>&key=<k>  (WebSocket)  join a room as <id>.
+//     Every screen joins with a key of its own. The first to join under an id
+//     claims it; a later join under that id (a reconnect) must bring the same
+//     key or is refused (403). So no screen can take over another's id: not
+//     the GM's (`gm`), and not a player screen's, whose id the room's
+//     messages show to everyone.
 //   Messages are JSON objects; the room adds `from`. One with `to` goes to that
 //   peer only; others go to every other peer. When a peer leaves, the others
 //   hear { t: "left", from }. A message over MAX_BYTES is refused back to its
@@ -105,7 +107,7 @@ export default {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
     const peer = url.searchParams.get("peer") ?? "";
     if (!PEER.test(peer)) return new Response("bad peer id", { status: 400 });
-    if (peer === GM && !KEY.test(url.searchParams.get("key") ?? "")) return new Response("the GM joins with its key", { status: 403 });
+    if (!KEY.test(url.searchParams.get("key") ?? "")) return new Response("a screen joins with its key", { status: 403 });
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
   },
 };
@@ -125,21 +127,19 @@ export class SignalRoom {
     const peer = url.searchParams.get("peer");
     const sockets = this.state.getWebSockets();
     if (sockets.length >= MAX_PEERS) return new Response("room is full", { status: 429 });
-    const tags = [peer];
-    if (peer === GM) {
-      const key = url.searchParams.get("key") ?? "";
-      if (!KEY.test(key)) return new Response("the GM joins with its key", { status: 403 });
-      const hash = await keyHash(key);
-      // The claim: what the room stored, else the key a live GM socket carries.
-      const live = this.state.getWebSockets(GM).map((ws) => this.state.getTags(ws)[1]).find(Boolean);
-      const claim = (await this.state.storage.get("gm")) ?? live;
-      if (claim && claim !== hash) return new Response("this room already has its GM", { status: 403 });
-      if (!claim) {
-        await this.state.storage.put("gm", hash);
-        await this.state.storage.setAlarm(Date.now() + CLAIM_MS);
-      }
-      tags.push(hash);
+    const key = url.searchParams.get("key") ?? "";
+    if (!KEY.test(key)) return new Response("a screen joins with its key", { status: 403 });
+    const hash = await keyHash(key);
+    // The claim on this id: what the room stored, else the key a live socket under it carries.
+    const live = this.state.getWebSockets(peer).map((ws) => this.state.getTags(ws)[1]).find(Boolean);
+    const stored = await this.state.storage.get(`peer:${peer}`);
+    const claim = stored ?? live;
+    if (claim && claim !== hash) return new Response(peer === GM ? "this room already has its GM" : "another screen holds this id", { status: 403 });
+    if (!stored) {
+      await this.state.storage.put(`peer:${peer}`, hash);
+      if ((await this.state.storage.getAlarm?.()) == null) await this.state.storage.setAlarm(Date.now() + CLAIM_MS);
     }
+    const tags = [peer, hash];
     // A peer that reconnects replaces its old socket.
     for (const old of this.state.getWebSockets(peer)) old.close(1000, "replaced");
     const pair = new WebSocketPair();

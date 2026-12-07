@@ -47,6 +47,12 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
   the first GM claims the room and the room keeps only the key's SHA-256 (cleared by an alarm a week on). A later
   `gm` with another key is refused (403), also while a live GM socket holds the claim. The GM's hub makes a fresh key
   per room (`gmRoomKey`, `relayHub(..., { key })`). Rooms are fresh per share, so nothing carries over.
+- **No screen takes over another's place in the room** (a lead from the thread "Design one API to drive the app",
+  tried and found real). A player screen's relay id is seen by everyone, and the relay let a new socket under an id
+  replace the old one, so a screen could reconnect as another and inherit the seat the GM bound to that id. And a
+  hello, which carries the seat's key, went to every screen, so a rival could read the crew's key. Now every screen
+  joins the relay with a key of its own (`relayHub` makes one per hub); the first claims its id and a later join
+  under it must bring the same key (403 otherwise). Hellos, requests and snapshot asks go `to` the GM's machine only.
 - **Screens kept on this computer (Alex 6 Dec: target local screens as well as network ones, the user defining them
   and placing the window).** Opening a window from "On this computer" also keeps it (`sse4.screens.kept`, per
   computer, never with the campaign): the display it sat on, its seat and split. "Open my screens" (on the Switchboard
@@ -85,4 +91,6 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
   the GM-only receive removed, the room test fails.
 - `tests/golden/areas/access.jsonl` holds the door's refusals as absolute lines.
 - `tests/ui/permission-room.test.ts`: with full-control roles barred from joining, the second GM screen joins as the table and the test fails.
-- `tests/ui/worker.test.ts` "the relay room has one GM": with the claim check removed, a second key joins and it fails.
+- `tests/ui/worker.test.ts` "the relay room has one GM, and no screen can take another's id": with the claim check
+  removed (or GM-only), a second key joins under the same id and it fails.
+- `tests/ui/permission-room.test.ts`: with the hello sent to everyone, the rival hears the crew's key and it fails.

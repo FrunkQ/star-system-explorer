@@ -83,16 +83,17 @@ export interface Manifest {
 
 export type Wire =
   /** `screen` (Switchboard, PB1): the screen's own id kept on its device, its name, and the role (seat) it would like. */
-  | { t: "hello"; from: string; protocol: string; seat?: string; screen?: ScreenHello; key?: string }
+  /** A screen's hello goes to the GM's machine only (`to`): it carries the seat's key, which no other screen may read. */
+  | { t: "hello"; from: string; to?: string; protocol: string; seat?: string; screen?: ScreenHello; key?: string }
   | { t: "manifest"; to: string; manifest: Manifest }
   | { t: "event"; run: string; to?: string; entry: LogEntry }
   /** Session state for screens: the clock, the data views granted, and (V10) the seats when the GM changes them. */
   | { t: "state"; run: string; to?: string; clock_yr: number; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
   | { t: "beat"; run: string; seq: number; state_hash: string }
-  | { t: "snapshot"; from: string }
+  | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
   /** V5: a player's request, by seat; it becomes an event only if the GM approves it. */
-  | { t: "request"; run: string; from: string; seat: string; id: string; intent: Intent }
+  | { t: "request"; run: string; from: string; to?: string; seat: string; id: string; intent: Intent }
   | { t: "answer"; run: string; to: string; id: string; status: "approved" | "declined"; reason?: string; event_id?: string }
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
@@ -293,7 +294,10 @@ export function broadcastHub(room: string, id: string): Hub {
  * `opened` settles true on the first connection, false if none within
  * `timeoutMs` (the caller may then use a same-browser room instead).
  */
-/** A fresh GM key for a relay room: the room keeps its hash, and refuses any other screen that joins as the GM. */
+/**
+ * A fresh key for one screen's place in a relay room: the room keeps its hash, and refuses any other screen that
+ * joins under the same id (the GM's `gm`, or a player screen's id, which the room's messages show to all).
+ */
 export function gmRoomKey(): string {
   const b = crypto.getRandomValues(new Uint8Array(24));
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -301,7 +305,8 @@ export function gmRoomKey(): string {
 
 export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number; key?: string } = {}): Hub & { opened: Promise<boolean> } {
   const url = new URL(`signal/${room}?peer=${encodeURIComponent(id)}`, site);
-  if (opts.key) url.searchParams.set("key", opts.key);
+  // Every screen joins with a key of its own, kept for its reconnects (worker/index.js).
+  url.searchParams.set("key", opts.key ?? gmRoomKey());
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const cbs: ((m: Wire) => void)[] = [];
   const waiting: string[] = [];
@@ -757,7 +762,7 @@ export class PlayerReplica {
    * `key`, the seat's join key from its link: without the key the GM's machine joins this screen as the table.
    */
   join(screen?: ScreenHello, key?: string) {
-    this.#hello = { t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}), ...(key ? { key } : {}) };
+    this.#hello = { t: "hello", from: this.#hub.id, to: GM_PEER, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}), ...(key ? { key } : {}) };
     this.#hub.send(this.#hello);
   }
   #hello: Wire | null = null;
@@ -778,7 +783,7 @@ export class PlayerReplica {
     if (d.action === "refuse") return { ok: false, reason: d.reason };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
-    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, seat: this.#session.seat.id, id, intent });
+    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#session.seat.id, id, intent });
     this.onRequests(structuredClone(this.#own));
     return { ok: true, id };
   }
@@ -845,7 +850,7 @@ export class PlayerReplica {
 
   #resync(reason: string) {
     this.#set({ state: "resync", reason });
-    this.#hub.send({ t: "snapshot", from: this.#hub.id });
+    this.#hub.send({ t: "snapshot", from: this.#hub.id, to: GM_PEER });
   }
 
   async #receive(m: Wire) {
@@ -1105,7 +1110,7 @@ export class SealedReplica {
   }
 
   join() {
-    this.#hub.send({ t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, seat: this.#seatId });
+    this.#hub.send({ t: "hello", from: this.#hub.id, to: GM_PEER, protocol: P2P_PROTOCOL, seat: this.#seatId });
   }
 
   async request(intent: Intent): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
@@ -1116,7 +1121,7 @@ export class SealedReplica {
     if (d.action === "refuse") return { ok: false, reason: d.reason };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
-    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, seat: this.#seatId, id, intent });
+    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#seatId, id, intent });
     this.onRequests(structuredClone(this.#own));
     return { ok: true, id };
   }

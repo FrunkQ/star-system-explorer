@@ -85,6 +85,9 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     assert.ok(!all("ship").includes(SECRET) && !all("rival").includes(SECRET), "a GM note in a live event");
     assert.ok(all("ship").includes(CREW_ONLY), "the crew's note reaches the crew");
     assert.ok(!all("rival").includes(CREW_ONLY), "the crew's note never reaches another audience");
+    // A screen's hello carries its seat's key; it goes to the GM's machine only, never to another screen.
+    assert.ok(!all("rival").includes(host.seatKey("crew")), "the rival never hears the crew's key");
+    assert.ok(!all("ship").includes(host.seatKey("vesh")), "nor the crew the rival's");
 
     // A role with full control, joined with its key, is sent everything: GM notes and every audience's.
     const second = join("second", "second", host.seatKey("second"));

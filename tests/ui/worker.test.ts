@@ -54,11 +54,12 @@ test("the Worker serves the site and sends only well-formed room joins to rooms"
   assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=p1"), env)).status, 426);
   const ws = { headers: { Upgrade: "websocket" } };
   assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=BAD!", ws), env)).status, 400);
-  assert.equal(await (await worker.fetch(new Request("https://x/signal/abcd1234?peer=p1", ws), env)).text(), "room");
+  assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=p1", ws), env)).status, 403, "every screen joins with a key");
+  assert.equal(await (await worker.fetch(new Request(`https://x/signal/abcd1234?peer=p1&key=${"k".repeat(24)}`, ws), env)).text(), "room");
   assert.equal(await (await worker.fetch(new Request("https://x/signal/../etc", ws), env)).text(), "site");
 });
 
-test("the relay room has one GM: the first key claims it, any other `gm` is refused", async () => {
+test("the relay room has one GM, and no screen can take another's id: the first key claims an id, any other is refused", async () => {
   const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
   const ws = { headers: { Upgrade: "websocket" } };
   assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=gm", ws), env)).status, 403, "no key, no GM");
@@ -68,6 +69,7 @@ test("the relay room has one GM: the first key claims it, any other `gm` is refu
   const kept = new Map<string, unknown>();
   let alarm = 0;
   st.storage = { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v), setAlarm: async (t) => void (alarm = t), deleteAll: async () => kept.clear() };
+  (st.storage as unknown as { getAlarm(): Promise<number | null> }).getAlarm = async () => (alarm || null);
   const accept = st.acceptWebSocket;
   st.acceptWebSocket = (s: Sock, tags: string[]) => {
     accept(s, tags);
@@ -92,14 +94,20 @@ test("the relay room has one GM: the first key claims it, any other `gm` is refu
     const gmKey = "a".repeat(48);
     assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the first GM claims the room");
     assert.ok(alarm > 0, "the claim is cleared a week on");
-    assert.equal(typeof kept.get("gm"), "string");
-    assert.notEqual(kept.get("gm"), gmKey, "only a hash is kept");
+    assert.equal(typeof kept.get("peer:gm"), "string");
+    assert.notEqual(kept.get("peer:gm"), gmKey, "only a hash is kept");
     assert.equal((await join(`peer=gm&key=${"b".repeat(48)}`)).status, 403, "a player cannot join as the GM");
     assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the GM reconnects with its key");
-    assert.equal((await join("peer=p1")).status, 200, "players join as before");
-    // Even with the stored claim gone, the live GM socket's key still holds the room.
+    assert.equal((await join("peer=p1")).status, 403, "a player screen joins with its key too");
+    const p1Key = "p".repeat(32);
+    assert.equal((await join(`peer=p1&key=${p1Key}`)).status, 200, "a player screen claims its id");
+    // A player screen's id is seen by everyone in the room; taking it over (a reconnect under that id) needs its key.
+    assert.equal((await join(`peer=p1&key=${"x".repeat(32)}`)).status, 403, "no screen takes over another's id");
+    assert.equal((await join(`peer=p1&key=${p1Key}`)).status, 200, "the screen itself reconnects");
+    // Even with the stored claims gone, the live sockets' keys still hold their ids.
     kept.clear();
     assert.equal((await join(`peer=gm&key=${"c".repeat(48)}`)).status, 403);
+    assert.equal((await join(`peer=p1&key=${"x".repeat(32)}`)).status, 403);
     await room.alarm();
   } finally {
     g.Response = RealResponse;
