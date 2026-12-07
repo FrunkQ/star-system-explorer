@@ -17,7 +17,7 @@
   import PlaceSystem from "./PlaceSystem.svelte";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
-  import { LOCAL_REACHES_PC, MAP_GRIDS, MAP_GRID_WORDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
+  import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
@@ -202,8 +202,8 @@
   const root = $derived(all[0]?.system.split("/")[0] ?? "");
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
-  type MapPrefs = { grid: MapGrid; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
-  const DEFAULT_PREFS: MapPrefs = { grid: "squares", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
+  type MapPrefs = { grid: MapGrid; fade: MapFade; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
   let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
   let prefsFor = "";
   $effect(() => {
@@ -225,8 +225,8 @@
     }
   }
   const hexSize = $derived(parsecInUnit(unit ?? (placed.length ? null : "pc")));
-  const gridChoices = $derived(MAP_GRIDS.filter((g) => g !== "traveller" || hexSize !== null));
-  const shownGrid = $derived<MapGrid>(prefs.grid === "traveller" && hexSize === null ? "hex" : prefs.grid);
+  const gridChoices = $derived(MAP_GRIDS.filter((g) => !PARSEC_GRIDS.includes(g) || hexSize !== null));
+  const shownGrid = $derived<MapGrid>(PARSEC_GRIDS.includes(prefs.grid) && hexSize === null ? "hex" : MAP_GRIDS.includes(prefs.grid) ? prefs.grid : "squares");
 
   // The centre system: the GM's "Centre the map here", else the campaign's own, else the first placed.
   // With nothing placed yet (a Solar System campaign, say), the galaxy's stars still show, round the campaign's own
@@ -437,11 +437,18 @@
 
   {#if listed && (placed.length || canPlace || loneCentre)}
     <div class="mapbar" data-map-bar>
-      <label>Grid
+      <label>Overlay
         <select value={shownGrid} onchange={(e) => setPref("grid", (e.currentTarget as HTMLSelectElement).value as MapGrid)} data-map-grid-choice>
           {#each gridChoices as g (g)}<option value={g}>{MAP_GRID_WORDS[g]}</option>{/each}
         </select>
       </label>
+      {#if shownGrid !== "none"}
+        <label>Fade
+          <select value={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"} onchange={(e) => setPref("fade", (e.currentTarget as HTMLSelectElement).value as MapFade)} data-map-fade>
+            {#each MAP_FADES as f (f)}<option value={f}>{MAP_FADE_WORDS[f]}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {#if style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0)}
         <label>Heights
           <select value={String(prefs.stretch)} onchange={(e) => setPref("stretch", Number((e.currentTarget as HTMLSelectElement).value))} data-map-stretch>
@@ -500,6 +507,8 @@
         {turn}
         stretch={prefs.stretch}
         grid={shownGrid}
+        compassCentre={centre?.position ?? null}
+        fade={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"}
         {hexSize}
         names={hudShows(hud, "labels")}
         showGrid={hudShows(hud, "grid") && mapSystems.length + fieldStars.length > 1}
