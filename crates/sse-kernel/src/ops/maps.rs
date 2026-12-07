@@ -712,7 +712,7 @@ impl Kernel {
         let pins = cosmos::star_pins(&state)?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
         let systems = systems.unwrap_or_default();
-        let local = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let local = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             local_stars::local_stars(
                 st,
                 &state,
