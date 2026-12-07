@@ -16,11 +16,14 @@ const DEFAULT_YEAR: f64 = 2026.0;
 /// The built-in base-parts and base-ships (the floor), then each loaded
 /// pack's, bottom first.
 pub(crate) fn parts_in(ms: &[sse_pack::PackManifest]) -> ShipParts {
-    let floor: Vec<sse_pack::PackManifest> =
-        ["packs/base-parts/pack.json", "packs/base-ships/pack.json"]
-            .iter()
-            .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
-            .collect();
+    let floor: Vec<sse_pack::PackManifest> = [
+        "packs/base-parts/pack.json",
+        "packs/base-ships/pack.json",
+        "packs/base-tech/pack.json",
+    ]
+    .iter()
+    .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
+    .collect();
     let layers: Vec<BTreeMap<String, J>> = floor.iter().chain(ms).map(layer).collect();
     ShipParts::from_stack(layers.iter())
 }
@@ -30,7 +33,7 @@ pub(crate) fn parts_in(ms: &[sse_pack::PackManifest]) -> ShipParts {
 fn layer(m: &sse_pack::PackManifest) -> BTreeMap<String, J> {
     let o = &m.provides.other;
     let mut out = BTreeMap::new();
-    for k in ["palette", "ship_design", "builds"] {
+    for k in ["palette", "ship_design", "builds", "station_design", "tech"] {
         if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
             out.insert(k.to_string(), v);
         }
@@ -260,6 +263,60 @@ impl crate::Kernel {
                     engine_n,
                 },
             )?,
+        })
+    }
+}
+
+impl crate::Kernel {
+    pub(crate) fn station_sums(
+        &mut self,
+        crate::protocol::args::StationSums {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port,
+            berths,
+            flux_w_m2,
+            frame,
+        }: crate::protocol::args::StationSums,
+    ) -> Result<Response, Response> {
+        let p = &self.ship_parts;
+        let (Some(rules), Some(limits)) = (&p.station, &p.limits) else {
+            return Err(err(
+                "no_station_rules",
+                "the packs in force give no station_design (base-ships) or spin and strength figures (base-tech)",
+            ));
+        };
+        if !(population.is_finite() && population >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("population must be zero or more, got {population}"),
+            ));
+        }
+        let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+        let ask = sse_nav::station::StationAsk {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port: port.unwrap_or(false),
+            berths,
+            flux_w_m2,
+            frame,
+        };
+        let s = sse_nav::station::station_sums(
+            rules,
+            limits,
+            &p.rules.radiator,
+            &ask,
+            sheet("g0"),
+            sheet("S_sun"),
+        );
+        Ok(Response::StationSumsAre {
+            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
         })
     }
 }

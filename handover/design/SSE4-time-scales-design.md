@@ -49,7 +49,7 @@ The design (sections 4 to 10) is small because it mostly names what the code alr
 | Epoch stepping with detailed windows | `sse-time/src/epoch.rs`: analytic steps, a fourth-order symplectic window on a phase change or a close pair, crossings dated by fixed bisection | The star's own clock sets the step (80 steps through the giant phase), not a fixed dt |
 | Look-ahead as a branch, kept only on a yes; replay rebuilds it | `sse-time/src/branch.rs` | Nothing stepped is written unless accepted; work is counted in steps, never wall time |
 | One campaign clock in the kernel, and "make this system this old, today" | `sse-kernel/src/clock.rs`, `orbits.rs:663` (`campaign.now_s`) | The accepted model of top-level design 12.2 |
-| A coordinator that advances suites to common boundaries | `sse-suite/src/coordinator.rs` (H11) | Proven in its own crate (see 3.9: nothing uses it yet) |
+| A coordinator that advances suites to common boundaries | was `sse-suite/src/coordinator.rs` (H11) | Deleted 6 Dec 2026 unused (see 3.9) |
 | Rule ticks between two boundaries, refused if too many | `sse-trigger/src/lib.rs:902` ("N ticks in one step; step more often") | The one place that already says what to do when the step is too long |
 | Calendars as pack data over the clock | `orbits.rs:702`, `ui-contract/src/calendar.ts` | A date is a view of the clock, not a second clock |
 | Measured motion with an anchor per system, hand-over to a plain orbit outside its span (PR 649, open) | `time.j2000_s`, `at[].motion` | The right shape: a named anchor, and the reply says which model placed the body |
@@ -130,7 +130,7 @@ There is no code for it and no design for it. The words "slow down" appear nowhe
 
 ### 3.9 Coupling
 
-- The coordinator (H11) is used by no kernel code; only `sse-life` implements its socket, as a stub.
+- The coordinator (H11) was used by no kernel code and was deleted on 6 Dec 2026 (three-engines proposal). Coupling over time is the heat and air history's own march with life's fluxes as terms on it; the conserved chain's feeders in and out run on its beats. The ownership rule (below, "Up") stays; the rights check and determinism classes fold into TP8.
 - Orbits widen with the star's mass loss by the slow rule (`a * M` constant, `epoch.rs:334`) whatever the rate. A planetary nebula thrown off inside one step, or a supernova, is treated as a slow wind. (Reported by the binary thread; confirmed here.)
 - Each star of a close pair is aged alone and the rule table is consulted afterwards (`binary.rs`).
 
@@ -328,7 +328,7 @@ Sizes: S under a day, M one to two days, L more. Golden notes are expectations; 
 | **TP5** | Marches made path-free: the epoch stepper's grid from the star alone; full orbit state at each grid point; checkpoints; `aged_event` at the exact date; the dead `orbit.a` fields removed. The two-legs test, seen red first | TP1 | core (look-ahead lines), one slot | M |
 | **TP6** | `happenings`: lines (phase changes, eclipses, periapses), streams (flares, close passes, supernovae), kept look-aheads, voyages and rule ticks behind one op, with ranks from the sifter and the summarised form | TP4 | area `time` | L |
 | **TP7** | Pacing: Free, Catch and Stop at on the ruler and the Run desk clock; natural paces by name; "what you passed" on a jump; the pace ladder strip; the ruler's break and the dated marks after it, with "next change" (ruling 12A.3). Mock-up to Alex first | TP3, TP6; with TM3b; the marks after the break need TP9 | none | M |
-| **TP8** | Follow, jump or window as one kernel rule: mass loss by rate (the supernova and the fast nebula as jumps), the general window over a named set, the coordinator used for windows with a suite | TP5 | core, one slot | L |
+| **TP8** | Follow, jump or window as one kernel rule: mass loss by rate (the supernova and the fast nebula as jumps), the general window over a named set, the rights check and determinism classes (from the deleted coordinator) for windows with an outside suite | TP5 | core, one slot | L |
 | **TP10** | Every scale's future (ruling 12A.4, section 12B): the galaxy's rings and merger trees run forward past the present; the web's horizon; late streams (brown dwarf collisions, white dwarf mergers, stripping, evaporation) at cited rates; black hole ends. A design of its own first | TP9; cosmos and galaxy owners | core (galaxy lines), slots as its design says | L |
 | **TP9** | Time to the end (ruling 12A.2): checked conversions everywhere; deep time past the fine range with one ordering across both; look-aheads and `happenings` that cross the change-over; the far eras of `epochs.rs` as dated marks on the axis; until TP10 lands, the galaxy and web past the present labelled and in the fudge register | TP1; the marks part needs TP6 | core if `UniverseTime`'s stored form changes, one slot | M |
 

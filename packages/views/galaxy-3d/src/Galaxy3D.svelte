@@ -7,6 +7,7 @@
   stage; a device without a GPU draws the face-on picture tilted on a canvas.
 -->
 <script lang="ts">
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, DRAG_SLOP_PX, galaxyFace, glowPicture, heightAt, keyCam, scarsAt, sheetWeights, turnCam, wheelCam, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type WireLook } from "../../../ui-contract/src/index.ts";
@@ -248,7 +249,7 @@
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
   let dragFrom: { x: number; y: number; o: OrbitCam } | null = null;
   function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, [data-picture-notes]")) return;
     if (e.pointerType === "touch" && seen !== "free") return;
     dragFrom = { x: e.clientX, y: e.clientY, o: cam() };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -262,6 +263,7 @@
   }
   const up = () => (dragFrom = null);
   function wheel(e: WheelEvent) {
+    if ((e.target as Element).closest("[data-picture-notes]")) return;
     e.preventDefault();
     setCam(wheelCam(cam(), e.deltaY, limits));
   }
@@ -316,14 +318,14 @@
       <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
       <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
     </div>
+    <PictureNotes id="g3d-notes">
+      <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
+      {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
+      {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
+      {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
+      {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
+    </PictureNotes>
   </div>
-  <p class="note">
-    <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
-    {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
-    {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
-    {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
-    {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
-  </p>
 </div>
 
 <style>
@@ -369,14 +371,5 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     cursor: pointer;
-  }
-  /* Under the picture, so HUD off leaves a photograph. */
-  .note {
-    margin: 6px 0 0;
-    font-size: 12px;
-    color: var(--sse-ink-muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
   }
 </style>
