@@ -4,21 +4,7 @@
 
 use super::*;
 use crate::hooks;
-use crate::scenario::{base_weather_pack, fixture, fixtures};
-use crate::zonal::ZonalBlock;
-
-fn stack() -> Vec<sse_pack::PackManifest> {
-    vec![base_weather_pack()]
-}
-
-fn ids() -> (BlockId, BlockId) {
-    let r = registry();
-    (r[0].clone(), r[1].clone())
-}
-
-fn zonal() -> ZonalBlock {
-    ZonalBlock::from_packs(&stack()).expect("zonal block")
-}
+use crate::scenario::{campaign, fixture, ids, stack, zonal};
 
 fn check_golden(name: &str, got: &serde_json::Value) {
     let path = format!("{}/../../tests/golden/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -39,54 +25,6 @@ fn check_golden(name: &str, got: &serde_json::Value) {
 /// The five worlds the package names, plus the rest of the fixtures.
 const BOTH_APPLY: [&str; 4] = ["Earth", "Mars", "Venus", "Titan"];
 const OUTSIDE: [&str; 1] = ["Locked temperate world"];
-
-/// A saved campaign: a named storm on Earth, a GM order and a triggered
-/// storm, and the locked world's permanent substellar storm recorded.
-fn campaign() -> (WeatherManifest, Vec<Conditions>) {
-    let (rule, _) = ids();
-    let b = crate::scenario::block();
-    let e = fixture("Earth");
-    let l = fixture("Locked temperate world");
-    let mut m = WeatherManifest::new(rule);
-    let s = b
-        .systems(&e, Date { day: 50.0 }, &[])
-        .into_iter()
-        .find(|s| s.kind == "cyclone")
-        .expect("an Earth cyclone");
-    m.pins.push(WorldPin {
-        world: e.address.clone(),
-        pin: Pin {
-            id: s.id.clone(),
-            name: "Storm Ada".into(),
-            system: s,
-        },
-    });
-    let sub = b
-        .systems(&l, Date { day: 3.0 }, &[])
-        .into_iter()
-        .find(|s| s.kind == "substellar-storm")
-        .expect("substellar storm");
-    m.pins.push(WorldPin {
-        world: l.address.clone(),
-        pin: Pin {
-            id: sub.id.clone(),
-            name: "The Eye".into(),
-            system: sub,
-        },
-    });
-    m.authored.push(WorldPin {
-        world: e.address.clone(),
-        pin: hooks::order_clear("gm-clear-1", 51.5, -0.1, 300.0, 60.0, 62.0),
-    });
-    m.authored.push(WorldPin {
-        world: e.address.clone(),
-        pin: hooks::trigger_storm(&b, &e, "gm-storm-1", "cyclone", 45.0, -30.0, 70.0, 4.0),
-    });
-    (
-        m,
-        vec![e, l, fixture("Mars"), fixture("Venus"), fixture("Titan")],
-    )
-}
 
 #[test]
 fn zonal_block_is_a_different_block_with_its_own_physics() {
@@ -302,29 +240,7 @@ fn every_zonal_reference_is_linked_and_the_pack_reads() {
 /// shown difference.
 #[test]
 fn golden_weather_swap() {
-    let z = zonal();
-    let r = crate::scenario::block();
-    let rows: Vec<_> = fixtures()
-        .iter()
-        .map(|f| {
-            let c = &f.conditions;
-            let cl = z.climate(c);
-            let d = compare(&r, &z, c);
-            serde_json::json!({
-                "world": c.label,
-                "cloud": [d.cloud_from, d.cloud_to],
-                "precip_m_yr": [d.precip_from_m_yr, d.precip_to_m_yr],
-                "within": d.within(),
-                "climate": sse_core::ContentHash::of(&serde_json::to_string(&cl).unwrap()).unwrap().hex(),
-            })
-        })
-        .collect();
-    let (m, worlds) = campaign();
-    let rep = swap(&stack(), &m, &worlds, &ids().1).unwrap();
-    check_golden(
-        "weather-swap.json",
-        &serde_json::json!({ "block": z.id(), "worlds": rows, "swap": rep.lines }),
-    );
+    check_golden("weather-swap.json", &crate::scenario::swap_golden());
 }
 
 #[test]

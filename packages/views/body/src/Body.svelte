@@ -32,6 +32,7 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
+  import BodyRing from "./BodyRing.svelte";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
 
@@ -854,6 +855,10 @@
     <div class="cut">
       <Cutaway {ctx} {scene} {params} />
     </div>
+  {/if}
+  {#if subject && subject.kind !== "star"}
+    <!-- A ringed world's ring, edge to edge (RB3b): the editing grammar's Profile part, read-only until RB1. -->
+    <BodyRing session={ctx.session} {scene} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
   {/if}
   {#if params.heat !== false && subject && subject.kind !== "star"}
     <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->
