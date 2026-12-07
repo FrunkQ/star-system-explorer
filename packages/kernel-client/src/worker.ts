@@ -7,6 +7,10 @@ import { provideBuiltin, readBuiltin, type BuiltinGlue } from "./builtin.ts";
 
 interface KernelLike {
   handle(request: string): string;
+  /** OT2: the same answer with byte fields set aside; `lane_count` segments wait for `lane_take`. */
+  handle_lane(request: string): string;
+  lane_count(): number;
+  lane_take(i: number): Uint8Array;
 }
 
 const yieldToEvents = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -18,7 +22,7 @@ async function serve(port: Port) {
   let memory: { buffer: ArrayBuffer } | undefined;
   const mem = () => memory?.buffer.byteLength;
   const cancelled = new Set<number>();
-  const send = (m: FromWorker) => port.postMessage(m);
+  const send = (m: FromWorker, transfer?: Transferable[]) => port.postMessage(m, transfer);
   const call = (req: Request): Response => JSON.parse(kernel!.handle(JSON.stringify(req))) as Response;
 
   port.onMessage(async (raw) => {
@@ -46,6 +50,14 @@ async function serve(port: Port) {
     }
     if (m.kind === "call") {
       const t0 = now();
+      if (m.lane) {
+        // OT2: the byte segments leave the kernel's memory once, as fresh buffers handed over, not copied again.
+        const response = kernel.handle_lane(m.request);
+        const lanes: ArrayBuffer[] = [];
+        for (let i = 0, n = kernel.lane_count(); i < n; i++) lanes.push(kernel.lane_take(i).buffer as ArrayBuffer);
+        send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem(), lanes }, lanes);
+        return;
+      }
       const response = kernel.handle(m.request);
       send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem() });
       return;
@@ -86,9 +98,9 @@ if (isNode) {
   const { parentPort } = await import("node:worker_threads");
   if (parentPort) {
     const p = parentPort;
-    serve({ postMessage: (m) => p.postMessage(m), onMessage: (cb) => p.on("message", cb) });
+    serve({ postMessage: (m, transfer) => p.postMessage(m, transfer as never), onMessage: (cb) => p.on("message", cb) });
   }
 } else {
-  const g = globalThis as unknown as { postMessage(m: unknown): void; addEventListener(t: string, cb: (e: MessageEvent) => void): void };
-  serve({ postMessage: (m) => g.postMessage(m), onMessage: (cb) => g.addEventListener("message", (e) => cb(e.data)) });
+  const g = globalThis as unknown as { postMessage(m: unknown, transfer?: Transferable[]): void; addEventListener(t: string, cb: (e: MessageEvent) => void): void };
+  serve({ postMessage: (m, transfer) => g.postMessage(m, transfer ?? []), onMessage: (cb) => g.addEventListener("message", (e) => cb(e.data)) });
 }

@@ -50,6 +50,7 @@ packs/base-physics/formulas/shield.json
 packs/base-physics/formulas/ship.json
 packs/base-physics/formulas/stability.json
 packs/base-physics/formulas/star.json
+packs/base-physics/formulas/station.json
 packs/base-physics/formulas/surface.json
 packs/base-physics/formulas/tide-orbits.json
 packs/base-physics/formulas/tides.json
@@ -74,6 +75,7 @@ packs/base-sol/pack.json
 packs/base-surface/ground.json
 packs/base-surface/landforms.json
 packs/base-surface/pack.json
+packs/base-tech/pack.json
 packs/base-time/pack.json
 packs/base-weather/pack.json
 packs/sse3-classic/pack.json
