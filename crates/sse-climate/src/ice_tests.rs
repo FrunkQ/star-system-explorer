@@ -86,3 +86,23 @@ fn no_lasting_ice_where_it_cannot_be_ice() {
         assert!(k.lasting_ice.is_empty(), "{w}: {:?}", k.lasting_ice);
     }
 }
+
+/// IC3: a dry world radiates as σT⁴ (grey, its own emissivity), a world
+/// with an evaporating liquid on Budyko's straight line: Mars's outgoing
+/// flux at 250 K is εσT⁴ to the watt, Earth's slope is the line's own.
+#[test]
+fn dry_worlds_radiate_as_sigma_t4() {
+    let cs = base_settings();
+    let mars = world("Mars");
+    let g = ebm::grid(&cs, &mars);
+    let em = ebm::Emission::new(&cs, &mars, &g);
+    assert!(em.grey, "Mars has no evaporating liquid");
+    let t: f64 = 250.0;
+    let want = em.eps * crate::exchange::SIGMA_SB * t * t * t * t;
+    assert!((em.at(t) - want).abs() < 1e-9, "{} against {want}", em.at(t));
+    let earth = world("Earth");
+    let ge = ebm::grid(&cs, &earth);
+    let ee = ebm::Emission::new(&cs, &earth, &ge);
+    assert!(!ee.grey, "Earth's oceans keep the straight line");
+    assert!((ee.line(200.0).0 - ee.line(300.0).0).abs() < 1e-12);
+}
