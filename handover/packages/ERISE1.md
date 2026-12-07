@@ -32,8 +32,9 @@ beside the Moon's limb against the stars; the Sun eclipsed behind the Moon. Scre
 `sse4/handover-screens/EARTHRISE-screens/`.
 
 ## Not done
-- Stars arrive late: the sky read waits until the worlds in view have their first pictures (PR 940's rule); 15 to
-  60 s in the cloud browser. Not changed.
+- Stars arrived late: the sky read waited behind every world in view (PR 940). ERISE2 asks the brightest step
+  (mag 4, about 1.4 s of kernel in headless Chromium) at once; the fainter steps and the dome still wait. Sol in the
+  cloud browser: first stars 62-68 s to 14 s; first world picture 23-30 s to about 31 s (noise-level).
 - The Body screen globe stays a portrait of one world (orthographic, a fixed photographic lamp): neighbours there
   would not be at a true phase. Stars behind it are SpaceBehind's.
 - Composing a low Earthrise needs the camera near the ground looking at Earth; the close-up's grazing view always
