@@ -716,7 +716,7 @@ impl Kernel {
             withdraw,
         };
         let (address, ev) = sse_record::designs::keep_design(
-            &mut u.record,
+            &mut u.chronicle,
             &draft,
             UniverseTime::seconds(at_s),
             &Publisher::new(&writer, "keep_design", "1"),
@@ -725,7 +725,7 @@ impl Kernel {
         Ok(Response::DesignKept {
             address: address.to_string(),
             event_id: ev.hex(),
-            record_hash: record_hash(u),
+            state_hash: latest_hash(&u.chronicle),
         })
     }
 
@@ -736,9 +736,9 @@ impl Kernel {
         let u = self.universe()?;
         let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
         let all = if history.unwrap_or(false) {
-            sse_record::designs::history(u.record.events(), at)
+            sse_record::designs::history(u.chronicle.events(), at)
         } else {
-            sse_record::designs::designs_at(u.record.events(), at)
+            sse_record::designs::designs_at(u.chronicle.events(), at)
         };
         Ok(Response::DesignsListed {
             designs: all

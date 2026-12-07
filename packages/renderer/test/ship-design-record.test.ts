@@ -2,7 +2,7 @@
 // aboard; a craft points at it by `construct.design` `{ design: <id> }`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aboardOf, designRefOf, SHIP_DESIGN_FORMAT, type ShipDesign } from "../../ui-contract/src/index.ts";
+import { aboardOf, designRefOf, publicExport, SHIP_DESIGN_FORMAT, type Json, type ShipDesign } from "../../ui-contract/src/index.ts";
 import { shipKernel } from "./ship-kernel.ts";
 
 const trader: ShipDesign = {
@@ -39,6 +39,23 @@ test("a kept design is listed, flies with its craft's crew and propellant, and i
     assert.ok(after.ok && after.designs.length === 0);
   } finally {
     await k.close();
+  }
+});
+
+test("a published campaign keeps its designs (they are universe facts, not the GM's record)", async () => {
+  const k = await shipKernel();
+  const k2 = await shipKernel();
+  try {
+    assert.ok((await k.session.keepDesign(trader)).ok);
+    const exp = await k.session.exportChronicle();
+    assert.ok(exp.ok);
+    const opened = await k2.session.importChronicle(publicExport(exp.export) as Json);
+    assert.ok(opened.ok, JSON.stringify(opened));
+    const listed = await k2.session.designs();
+    assert.ok(listed.ok && listed.designs.map((d) => d.id).join() === "far-trader", JSON.stringify(listed));
+  } finally {
+    await k.close();
+    await k2.close();
   }
 });
 

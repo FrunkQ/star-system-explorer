@@ -19,7 +19,7 @@ lock-in review gap "no record for a hand-built ship" (V3 import mapping, project
   Unknown keys are refused, never dropped quietly. Nothing rides beside the parts as notes (Alex 7 Dec 15:24, on V3
   ships: abstract them into the new design, ditch the detail that is not needed, make features like sensors real).
 - **Aboard** (`Aboard`): crew, cargo, propellant and fuel shares, kept on the craft, never on the design.
-- **Kept by the campaign** (`crates/sse-record/src/designs.rs`): one `record.design` event at `u:<id>/design:<id>`,
+- **Kept by the campaign** (`crates/sse-record/src/designs.rs`): one `ship.design` event at `u:<id>/design:<id>` in the universe chronicle (not the GM record, which a published or downloaded campaign drops),
   replaced by a later keep, ended by a withdrawal, read by date. Ops `keep_design` (GM shared write, in
   `SHARED_WRITE_OPS`; refused unless the design sums) and `designs` (read).
 - **`ship_sums` reads a design**: `{design, at_s?, aboard?}` in place of `ship` or `build`; the answer adds `design`

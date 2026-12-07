@@ -2676,7 +2676,8 @@ pub enum Request {
     },
     /// SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it
     /// is made from: a build recipe, a ship record or a pack ship id), one
-    /// dated record event at
+    /// dated universe event (a public fact about ships: it travels with a
+    /// published campaign, unlike the GM's record) at
     /// `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw`
     /// (with `id`) ends it. Refused unless the design sums. A craft points
     /// at it by `construct.design` `{design: <id>}`.
@@ -5592,7 +5593,7 @@ pub enum Response {
     DesignKept {
         address: String,
         event_id: String,
-        record_hash: String,
+        state_hash: String,
     },
     /// `designs`: each `{id, name, design, since_s, until_s?, writer, source?, event}`, `design` as an object.
     DesignsListed {

@@ -310,7 +310,7 @@ impl crate::Kernel {
     ) -> Result<sse_nav::design::Design, Response> {
         let u = self.universe()?;
         let at = sse_chronicle::UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-        let r = sse_record::designs::design_at(u.record.events(), at, id).ok_or_else(|| {
+        let r = sse_record::designs::design_at(u.chronicle.events(), at, id).ok_or_else(|| {
             err(
                 "unknown_design",
                 format!("no ship design {id:?} kept by then"),

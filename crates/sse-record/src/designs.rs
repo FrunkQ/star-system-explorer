@@ -1,7 +1,9 @@
 //! Ship designs (SD1, one ship design record; lock-in review "no record for a
 //! hand-built ship"): the campaign's own designs, placed on a craft or not.
-//! A design is one `record.design` event about its own address
-//! (`u:<id>/design:<id>`). The design itself rides as `design`, JSON in
+//! A design is one `ship.design` event about its own address
+//! (`u:<id>/design:<id>`), written to the universe chronicle, not the GM's
+//! record: a design is a public fact about ships, and a published or
+//! downloaded campaign (which drops the record) keeps its crafts' designs. The design itself rides as `design`, JSON in
 //! sse-nav's `Design` shape (`sse.ship.design/1`) that the record stores and
 //! never reads. A later event for the same design replaces it; a withdrawal
 //! ends it. A craft points at one by its id (`construct.design`
@@ -56,7 +58,7 @@ fn text(v: &str) -> Value {
     Value::Text(v.into())
 }
 
-/// Keep a design (or withdraw one): one `record.design` event. Returns its address.
+/// Keep a design (or withdraw one): one `ship.design` event. Returns its address.
 pub fn keep_design(
     ch: &mut Chronicle,
     d: &DesignDraft,
@@ -119,7 +121,7 @@ pub fn keep_design(
     Ok((address, ch.append(e)?))
 }
 
-/// Read one `record.design` event: the design, and whether it withdraws.
+/// Read one `ship.design` event: the design, and whether it withdraws.
 fn design_of(e: &Event) -> Option<(DesignRecord, bool)> {
     if e.body.kind != kinds::DESIGN {
         return None;

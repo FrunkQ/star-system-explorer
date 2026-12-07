@@ -37,8 +37,9 @@ pub mod kinds {
     pub const LINK: &str = "record.link";
     /// An entry of a construct's flight log: see [`crate::flights`].
     pub const FLIGHT: &str = "record.flight";
-    /// A ship design the campaign keeps: see [`crate::designs`].
-    pub const DESIGN: &str = "record.design";
+    /// A ship design the campaign keeps: see [`crate::designs`]. Written to
+    /// the universe chronicle, not the record, so it is published.
+    pub const DESIGN: &str = "ship.design";
 }
 
 /// Fields an actor carries from `add_actor`.
