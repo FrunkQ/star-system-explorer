@@ -165,7 +165,7 @@ fn a_fitted_model_number_goes_on_the_fudge_list() {
         fudges[0]
             .as_str()
             .unwrap()
-            .starts_with("a fudge on the speed is fitted"),
+            .starts_with("a fudge on the speed is a fitted number"),
         "{fudges:?}"
     );
     let n = r["block"]["nodes"]
@@ -351,4 +351,142 @@ fn edits_chain_on_a_draft_and_set_a_value() {
         json!({"op": "edit_flow", "flow": "sse.base.planet-heat", "doc": first["flow"], "edits": []}),
     );
     assert_eq!(r["type"], "error", "{r}");
+}
+
+/// Alex's example (7 Dec): a table of published numbers feeds an Equation
+/// with a factor added; wired into a flow and carried on a pack, it reaches
+/// the values the flow publishes.
+fn table_form() -> Value {
+    json!({
+        "id": "campaign.gravity-fix",
+        "name": "Gravity read from a table, with a correction",
+        "formula": "g2 = k * g",
+        "letters": {
+            "g": {"name": "gravity from the table", "kind": "body.surface_gravity", "unit": "m s-2",
+                  "from": {"is": "table", "table": {
+                      "name": "Gravity of known worlds by mass",
+                      "axes": [{"letter": "M", "kind": "body.mass", "unit": "kg", "scale": "log"}],
+                      "columns": [{"letter": "g", "kind": "body.surface_gravity", "unit": "m s-2", "scale": "log"}],
+                      "rows": [[6.4169e23, 3.727], [5.9722e24, 9.82]],
+                      "grade": "fitted",
+                      "source": {"text": "NASA planetary fact sheet", "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/", "where": "gravity row"},
+                      "examples": [{"M": 2e24, "g": 6.10625, "tolerance": 0.0001}]}}},
+            "k": {"name": "a made-up correction", "kind": "model.number", "unit": "1",
+                  "from": {"is": "model", "value": 1.1, "range": [1, 2], "grade": "assumed",
+                           "source": {"text": "A made-up fit", "url": "https://example.org/fit", "where": "Table 1"}}}
+        },
+        "outputs": {"g2": {"name": "corrected gravity", "kind": "body.surface_gravity", "unit": "m s-2"}},
+        "source": {"text": "A worked example", "url": "https://example.org/def", "where": "eq. 1"},
+        "curious": "Gravity read off a table, nudged by a factor.",
+        "science": "Log-log reading of measured gravities, times an assumed factor.",
+        "examples": [{"g": 9.82, "k": 1.1, "g2": 10.802}]
+    })
+}
+
+#[test]
+fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack() {
+    let mut k = kernel();
+    let r = send(&mut k, json!({"op": "check_block", "form": table_form()}));
+    assert_eq!(r["ok"], true, "{}", says(&r));
+    // The axis comes in from outside; the table and the factor sit inside.
+    let ins: Vec<&str> = r["face"]["inputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(ins, ["M"]);
+    let fudges: Vec<&str> = r["fudges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        fudges,
+        [
+            "Gravity of known worlds by mass is a fitted table, so it goes on the pack's fudge list",
+            "a made-up correction is an assumed number, so it goes on the pack's fudge list"
+        ]
+    );
+    let block = r["block"].clone();
+    let e = send(
+        &mut k,
+        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "boxes": [block.clone()], "inputs": earth(), "edits": [
+            {"do": "add_node", "id": "fix", "box": "campaign.gravity-fix"},
+            {"do": "wire", "from": "in.mass", "to": "fix.M"},
+            {"do": "publish", "kind": "body.surface_gravity", "from": "fix.g2"},
+            {"do": "remove_node", "id": "g"}
+        ]}),
+    );
+    assert_eq!(e["ok"], true, "{}", says(&e));
+    let v = e["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "body.surface_gravity")
+        .unwrap();
+    let (b, a) = (v["before"].as_f64().unwrap(), v["after"].as_f64().unwrap());
+    assert!((b - 9.8203).abs() < 1e-3, "{v}");
+    // Earth's mass is the table's last row: 9.82 exactly, times 1.1.
+    assert!((a - 10.802).abs() < 1e-9, "{v}");
+
+    // Carried on the campaign's pack, as the change request builds it, the
+    // stack loads and derive gives the new value.
+    let mut flow = e["flow"].clone();
+    // The flow's own tests expect the shipped gravity: re-baselined on adopt.
+    flow["tests"] = json!([]);
+    let campaign = json!({
+        "format": "sse.pack/1", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "replaces": [{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}],
+        "provides": {"flows": [flow], "boxes": [block]}
+    });
+    let r = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-reference/pack.json"), campaign]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let d = send(
+        &mut k,
+        json!({"op": "derive", "flow": "sse.base.planet-bulk", "inputs": earth()}),
+    );
+    let g = d["values"]["body.surface_gravity"]["value"]
+        .as_f64()
+        .unwrap();
+    assert!((g - 10.802).abs() < 1e-9, "{d}");
+    // The pack's fudge list names the fitted table and the assumed factor.
+    let rep = send(
+        &mut k,
+        json!({"op": "pack_reports", "pack": "campaign.physics"}),
+    );
+    let from: Vec<&str> = rep["reports"][0]["fudges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["from"].as_str().unwrap())
+        .collect();
+    assert_eq!(from, ["model_table", "model_number"], "{rep}");
+    // "Why?" on the value leads to the table, which shows the rows it read
+    // between and where in its source they are.
+    let x = send(
+        &mut k,
+        json!({"op": "explain", "flow": "sse.base.planet-bulk", "inputs": earth(), "kind": "body.surface_gravity"}),
+    );
+    let up = x["explanation"]["inputs"][0]["explanation_ref"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(up, "fix/tab_g.g");
+    let x = send(
+        &mut k,
+        json!({"op": "explain", "flow": "sse.base.planet-bulk", "inputs": earth(), "kind": up}),
+    );
+    assert_eq!(x["type"], "explanation", "{x}");
+    assert_eq!(x["explanation"]["note"]["rows"], json!([2, 2]), "{x}");
+    let text = x.to_string();
+    assert!(
+        text.contains("read_between") && text.contains("gravity row"),
+        "{text}"
+    );
 }

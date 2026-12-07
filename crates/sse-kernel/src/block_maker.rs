@@ -143,6 +143,18 @@ pub enum LetterFrom {
         grade: String,
         source: FormSource,
     },
+    /// Numbers read off a published table: an `sse.model.table` node (its
+    /// own data, units, reading rule and citation), read at its axis. The
+    /// axis comes in as an input of the box named by the axis letter (shared
+    /// with a letter of that name); `column` picks the column (default: the
+    /// letter itself).
+    Table {
+        #[ts(type = "unknown")]
+        table: J,
+        #[serde(default)]
+        #[ts(optional)]
+        column: Option<String>,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
@@ -164,6 +176,7 @@ pub fn box_from_form(f: &BlockForm) -> J {
     let mut nodes = vec![];
     let mut wires = vec![];
     let mut eq_inputs = serde_json::Map::new();
+    let mut axes: Vec<(String, String, String)> = vec![];
     for (sym, l) in &f.letters {
         let mut port = json!({"kind": l.kind, "unit": l.unit, "name": l.name});
         if let Some((lo, hi)) = l.valid {
@@ -197,7 +210,29 @@ pub fn box_from_form(f: &BlockForm) -> J {
                 nodes.push(json!({"id": id, "atom": "sse.model.number", "config": cfg}));
                 wires.push(json!({"from": format!("{id}.value"), "to": to}));
             }
+            LetterFrom::Table { table, column } => {
+                let id = format!("tab_{sym}");
+                let col = column.clone().unwrap_or_else(|| sym.clone());
+                nodes.push(json!({"id": id, "atom": sse_logic::table::ID, "config": table}));
+                wires.push(json!({"from": format!("{id}.{col}"), "to": to}));
+                if let Some(ax) = table.pointer("/axes/0") {
+                    let letter = ax.get("letter").and_then(|x| x.as_str()).unwrap_or("x");
+                    let kind = ax.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+                    axes.push((
+                        letter.to_string(),
+                        kind.to_string(),
+                        format!("{id}.{letter}"),
+                    ));
+                }
+            }
         }
+    }
+    // Each table's axis comes in from outside, sharing an input of that name.
+    for (letter, kind, to) in axes {
+        if !inputs.iter().any(|i| i["name"] == letter.as_str()) {
+            inputs.push(json!({"name": letter, "kind": kind}));
+        }
+        wires.push(json!({"from": format!("in.{letter}"), "to": to}));
     }
     let eq_outputs: serde_json::Map<String, J> = f
         .outputs
@@ -758,7 +793,8 @@ impl Kernel {
                 }
             }
             for n in &b.nodes {
-                if n.atom.as_deref() != Some(sse_logic::model::ID) {
+                let table = n.atom.as_deref() == Some(sse_logic::table::ID);
+                if n.atom.as_deref() != Some(sse_logic::model::ID) && !table {
                     continue;
                 }
                 let c = n.config.as_ref();
@@ -771,8 +807,10 @@ impl Kernel {
                         .and_then(|c| c.get("name"))
                         .and_then(|g| g.as_str())
                         .unwrap_or(&n.id);
+                    let what = if table { "table" } else { "number" };
+                    let a = if grade == "assumed" { "an" } else { "a" };
                     fudges.push(format!(
-                        "{name} is {grade}, so it goes on the pack's fudge list"
+                        "{name} is {a} {grade} {what}, so it goes on the pack's fudge list"
                     ));
                 }
             }
