@@ -2,6 +2,14 @@
 // scripts/build-site.sh) plus the player-room signalling relay (worker/index.js,
 // one Durable Object per room, nothing stored) and the sector-data fetch
 // for the Traveller importer (/tmap/*, cached a day).
+//
+// Two Workers from this one file (beta and production split, 7 Dec 2026):
+//   production  `star-system-explorer`, https://v4.starsystemx.com, built by Cloudflare from the `release`
+//               branch (moved to a v4.x.y tag by .github/workflows/release.yml), deploy `npx wrangler deploy`
+//   beta        `star-system-explorer-beta`, https://beta.v4.starsystemx.com, built from `main`,
+//               deploy `npx wrangler deploy --env beta`
+// Each Worker has its own rooms (Durable Objects belong to their Worker) and browsers keep storage per
+// hostname, so beta never touches a production save. The hostnames are Custom Domains set in Cloudflare.
 {
   "name": "star-system-explorer",
   "main": "worker/index.js",
@@ -15,5 +23,14 @@
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "SignalRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignalRoom"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignalRoom"] }],
+  "env": {
+    // Bindings are not inherited by an environment, so the room binding is repeated; name, assets and
+    // migrations are, and the name becomes star-system-explorer-beta.
+    "beta": {
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "SignalRoom" }]
+      }
+    }
+  }
 }

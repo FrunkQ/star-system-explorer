@@ -1,0 +1,63 @@
+name: release
+# Cut a production release (beta and production split, Alex 7 Dec 2026). Main deploys to the beta site; production
+# (https://v4.starsystemx.com) is built by Cloudflare from the `release` branch, and only this workflow moves it.
+# A release is a v4.x.y tag (for example v4.0.0-alpha.1), pushed or made with a GitHub release, on Alex's word.
+# It goes out only if the tagged commit is on main and a ci run on main for that very commit passed. Pointing
+# `release` at an older tag rolls production back. This workflow builds and tests nothing itself: ci.yml does that.
+on:
+  push:
+    tags: ['v4.*']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: the tag is a release name on a commit in main
+        id: tag
+        shell: bash
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          if ! [[ "$tag" =~ ^v4\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$tag is not a release name (v4.MAJOR.MINOR or v4.x.y-alpha.N)"; exit 1
+          fi
+          sha=$(git rev-list -n 1 "$tag")
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$tag ($sha) is not on main; only a commit that is on main can be released"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "$tag is $sha, on main"
+      - name: ci passed on main for this very commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          runs=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request") | {id, event, status, conclusion}]')
+          echo "$runs"
+          if [ "$(echo "$runs" | jq '[.[] | select(.conclusion == "success")] | length')" = "0" ]; then
+            echo "::error::no passing ci run on main for $SHA. Release a commit whose main run went green (each main run tests only the newest head)."
+            exit 1
+          fi
+      - name: move the release branch to the tag
+        shell: bash
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          before=$(git rev-parse -q --verify origin/release || echo none)
+          git push --force origin "$SHA:refs/heads/release"
+          echo "release moved from $before to $SHA ($TAG); Cloudflare builds production from it"
+          echo "Production release **$TAG** ($SHA). Cloudflare builds https://v4.starsystemx.com from the release branch." >> "$GITHUB_STEP_SUMMARY"

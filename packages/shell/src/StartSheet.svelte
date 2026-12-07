@@ -11,6 +11,7 @@
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { MADE_LINE, SUPPORT_LINKS, V3_URL } from "./alpha.ts";
+  import { BUILD, RELEASE_SITE, buildLine } from "./site.ts";
   import { opensKey, pickLine, shownLines, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
@@ -122,7 +123,7 @@
 <section class="start" aria-labelledby="start-title" data-start>
   <div class="sheet">
     <header class="head">
-      <p class="mark" id="start-title">Star System Explorer <span class="stage">Alpha</span></p>
+      <p class="mark" id="start-title">Star System Explorer <span class="stage">Alpha</span>{#if BUILD.channel === "beta" || BUILD.channel === "preview"} <span class="stage" data-channel={BUILD.channel}>Beta</span>{/if}</p>
       <div class="line" aria-live="polite" role="group" aria-label="About" onpointerenter={() => (held = true)} onpointerleave={() => (held = false)} onfocusin={() => (held = true)} onfocusout={() => (held = false)}>
         {#if line}
           {#key line.id}
@@ -192,7 +193,7 @@
       <button type="button" class="linkbtn" data-door="chart" onclick={() => open({ door: "chart" })}>Go to the chart ›</button>
     </footer>
     <p class="made" data-made>
-      © 2026 FrunkQ · Apache-2.0 · {MADE_LINE}{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
+      {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}{#if BUILD.channel !== "release"} · <a href={RELEASE_SITE} rel="noopener">stable site ›</a>{/if}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE}{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
     </p>
   </div>
 </section>
