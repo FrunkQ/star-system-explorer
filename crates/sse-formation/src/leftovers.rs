@@ -437,10 +437,20 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         norm: ZETA_1_2,
     };
 
-    // Belts: F3's rings and F4's impact debris. Stirred belts are hot.
+    // Belts: F3's rings, the bands' leftover planetesimals and F4's impact
+    // debris. Stirred belts are hot. With no giant to place them by, a belt
+    // inside the water line (where growth seeded its first ring) is rocky, an
+    // asteroid belt; one beyond it is icy, an outer belt.
+    let water_line = disc.line_at(135.0, 0.2);
     for b in &u.belts {
         let kind = if b.origin.starts_with("impact:") {
             "debris-belt"
+        } else if giants.is_empty() {
+            if b.a_au < water_line {
+                "asteroid-belt"
+            } else {
+                "outer-belt"
+            }
         } else if b.a_au < inner_giant {
             "asteroid-belt"
         } else if b.a_au > outer_giant {

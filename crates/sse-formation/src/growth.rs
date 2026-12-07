@@ -188,6 +188,19 @@ pub struct Ring {
     pub solid: [u64; 6],
 }
 
+/// Solids a band still holds when the gas has gone: planetesimals and dust
+/// no pebble stream or embryo took. They stay in the system (stage 6 sorts
+/// them into belts, planets' feeding zones and scattered reservoirs).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct BandLeftover {
+    /// F1 band key.
+    pub band: String,
+    /// The band's edges at t = 0, AU (the outermost band runs to `f64::MAX`).
+    pub inner_au: f64,
+    pub outer_au: f64,
+    pub solid: [u64; 6],
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum GrowthEvent {
@@ -238,6 +251,9 @@ pub struct Growth {
     /// Sorted by semi-major axis.
     pub bodies: Vec<GrownBody>,
     pub rings: Vec<Ring>,
+    /// What each band still holds at the end (sums to `budget.solid_in_bands`).
+    #[serde(default)]
+    pub leftover: Vec<BandLeftover>,
     pub budget: GrowthBudget,
     pub events: Vec<GrowthEvent>,
     pub inner_edge_au: f64,
@@ -587,7 +603,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     gas: 0,
                 }));
             }
-            if e.body.solid_earth() >= isolation_mass(h, host, disc.params.alpha) {
+            if e.body.mass_earth() >= isolation_mass(h, host, disc.params.alpha) {
                 e.body.isolated = true;
                 events.push(GrowthEvent::PebbleIsolation {
                     t_myr: t,
@@ -603,7 +619,8 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let core = e.body.solid_earth();
             let env = e.body.gas_earth();
-            let target = if e.body.isolated {
+            let crossed = core_gas_fraction(core, t - e.t_form) >= 1.0;
+            let target = if e.body.isolated || crossed {
                 let total = core + env;
                 let dm = total / kh_time(total) * dt_yr;
                 // Supply: a share of the disc's flow, and what reaches the planet
@@ -775,9 +792,18 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             bodies[i].resonance = if ok { Some((i - 1, p, q)) } else { None };
         }
     }
+    let mut leftover = vec![];
     for b in &bands {
         add(&mut budget.solid_in_bands, &b.solid);
         budget.gas_in_bands += b.gas;
+        if b.solid.iter().any(|x| *x > 0) {
+            leftover.push(BandLeftover {
+                band: b.key.clone(),
+                inner_au: b.inner_au,
+                outer_au: b.outer_au,
+                solid: b.solid,
+            });
+        }
     }
     for b in &bodies {
         add(&mut budget.solid_in_bodies, &b.solid);
@@ -786,6 +812,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
     Growth {
         bodies,
         rings,
+        leftover,
         budget,
         events,
         inner_edge_au: inner_edge,

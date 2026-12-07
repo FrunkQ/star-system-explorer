@@ -83,6 +83,7 @@ fn a_resolved_object_is_the_same_whenever_it_is_asked_for() {
 #[test]
 fn population_of_reservoirs() {
     let (mut belt, mut outer, mut oort, mut trojans, mut giants, mut rings) = (0, 0, 0, 0, 0, 0);
+    let mut scatterers = 0;
     let mut moons_per_giant = vec![];
     for n in 0..1000 {
         let l = run(n, 1.0, 0.0);
@@ -91,6 +92,7 @@ fn population_of_reservoirs() {
         outer += has("outer-belt") as u32;
         oort += has("oort") as u32;
         trojans += has("trojans") as u32;
+        scatterers += l.worlds.iter().any(|w| w.safronov(1.0) > 1.0) as u32;
         for w in l.worlds.iter().filter(|w| w.is_giant()) {
             giants += 1;
             let ms: Vec<&Moon> = l
@@ -124,8 +126,33 @@ fn population_of_reservoirs() {
     );
     assert!(moons_per_giant.iter().all(|n| (2..=5).contains(n)));
     assert!(oort > 0 && trojans > 0 && outer > 0);
-    // Every Oort cloud comes from a stirred belt, and only giants stir belts.
-    assert!(oort <= giants);
+    // Every Oort cloud comes from a stirred belt, and only worlds that throw
+    // small bodies about (Safronov number above 1) stir belts.
+    assert!(
+        oort <= scatterers,
+        "{oort} Oort clouds, {scatterers} systems that scatter"
+    );
+}
+
+/// F10: most Sun-like systems keep small bodies (a belt, an outer belt, a
+/// scattered disc or an Oort cloud) from the solids the disc never made into
+/// planets. Before the fix about 40 to 65 percent kept none, because the
+/// bands' leftovers vanished between growth and the violent phase.
+#[test]
+fn most_systems_keep_small_bodies() {
+    let mut none = 0;
+    let n = 1000;
+    for i in 0..n {
+        let l = run(20_000 + i, 1.0, 0.0);
+        if !l.clouds.iter().any(|c| c.around.is_none()) {
+            none += 1;
+        }
+    }
+    eprintln!("F10: {none} of {n} Sun-like systems keep no small-body cloud");
+    assert!(
+        none * 10 <= n,
+        "{none} of {n} Sun-like systems keep no small bodies"
+    );
 }
 
 #[test]

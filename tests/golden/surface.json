@@ -179,7 +179,7 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:0"
     },
     {
-      "digest": "9389ab6fc1f46098594b1365b003c5a6701cc01c435739c042eb4dcfadfbc6ae",
+      "digest": "05ec703454386477f52de2d85a547db9b58425366b46d991390930811b506e3c",
       "regimes": [
         "stagnant-lid",
         "cold-ice-lid",
@@ -197,14 +197,13 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:1"
     },
     {
-      "digest": "3eb36dfef5f31d602d22e01b802b91f6639dff6c5e33dbf6854fe82cdc1decab",
+      "digest": "0c83a70fb554967a48b8c7c784fb7ff19e33efe8c0ab234b61494e1a39841712",
       "regimes": [
         "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
-        "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
