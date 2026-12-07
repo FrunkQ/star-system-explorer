@@ -4,6 +4,7 @@ export { default as SurveyGrid } from "./SurveyGrid.svelte";
 export { default as Ink } from "./Ink.svelte";
 export { default as HatchDefs } from "./HatchDefs.svelte";
 export { default as Hatch } from "./Hatch.svelte";
+export { default as Words } from "./Words.svelte";
 export { default as Mark } from "./Mark.svelte";
 export { default as CompositeStack } from "./CompositeStack.svelte";
 export { default as Stamp } from "./Stamp.svelte";
