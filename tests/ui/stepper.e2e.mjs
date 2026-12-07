@@ -107,8 +107,22 @@ try {
     await page.waitForSelector(".app[data-peek]");
     await page.waitForFunction(() => (document.querySelector("header.bar")?.getBoundingClientRect().top ?? -1) >= 0);
     await shot("5-peek");
+    // What the page saw of the pointer, for the message if the bar does not go (Firefox, once on CI, 7 Dec 2026).
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.__ptr = [];
+      for (const t of ["pointermove", "pointerenter", "pointerleave", "pointerover", "pointerout"])
+        window.addEventListener(t, (e) => w.__ptr.push(`${t} ${Math.round(e.clientX)},${Math.round(e.clientY)} on ${e.target instanceof Element ? e.target.tagName.toLowerCase() + (e.target.getAttribute("class") ? "." + (e.target.getAttribute("class") ?? "").split(" ")[0] : "") : "?"}`), true);
+    });
     await page.mouse.move(700, 400);
-    await page.waitForSelector(".app:not([data-peek])");
+    await page.waitForSelector(".app:not([data-peek])").catch(async (e) => {
+      const said = await page.evaluate(() => {
+        const bar = document.querySelector("header.bar")?.getBoundingClientRect();
+        const at = document.elementFromPoint(700, 400);
+        return { peek: document.querySelector(".app")?.hasAttribute("data-peek"), bar: bar && { top: bar.top, bottom: bar.bottom }, under: at ? at.tagName.toLowerCase() + "." + (at.getAttribute("class") ?? "").split(" ")[0] : null, pointer: /** @type {any} */ (window).__ptr.slice(-8) };
+      });
+      throw new Error(`${e.message}\npeek did not end: ${JSON.stringify(said)}`);
+    });
     await page.locator("body").press("Escape");
     await page.waitForSelector(".app:not([data-filled])");
     assert.ok(await page.locator("[data-campaign-clock]").isVisible(), "the clock is back");

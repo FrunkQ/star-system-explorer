@@ -13,6 +13,7 @@
     address,
     facts,
     results,
+    fresh = true,
     cls,
     depth,
     label,
@@ -23,6 +24,8 @@
     address: string;
     facts: Record<string, Json>;
     results: Record<string, Json>;
+    /** The results were read at the workspace's revision; until then what it offers may be the undone world's. */
+    fresh?: boolean;
     cls: string;
     depth: Depth;
     /** The world's name, for the Curious sentence ("Mars could have a field of its own"). */
@@ -76,7 +79,7 @@
     {#if depth === "curious"}<span class="lead">{label} could</span>{:else}<span class="lead">Could be</span>{/if}
     {#each offered as c, i (c.id)}
       {#if i}<span class="dot" aria-hidden="true">{depth === "curious" ? (i === offered.length - 1 ? "or" : ",") : "·"}</span>{/if}
-      <button type="button" class="opt" class:open={open?.id === c.id} aria-expanded={open?.id === c.id} data-could={c.id} onclick={() => show(c)}>{c.label}</button>
+      <button type="button" class="opt" class:open={open?.id === c.id} aria-expanded={open?.id === c.id} data-could={c.id} disabled={!fresh} onclick={() => show(c)}>{c.label}</button>
     {/each}
   </div>
   {#if open}
