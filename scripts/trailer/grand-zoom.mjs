@@ -95,22 +95,32 @@ async function gpuOf(page) {
   });
 }
 
-/** The view's own canvas: the biggest visible one. */
+/** The view's own picture: the biggest visible canvas, or, where a view draws in the page (galaxies nearby and the
+ * local star map draw SVG), the biggest picture-sized SVG. Inside the window only. */
 async function mainCanvasBox(page) {
   return page.evaluate(() => {
     let best = null;
     let area = 0;
-    document.querySelectorAll("canvas").forEach((c) => {
-      const r = c.getBoundingClientRect();
+    const W = innerWidth;
+    const H = innerHeight;
+    document.querySelectorAll("canvas, svg").forEach((c) => {
+      if (c.tagName.toLowerCase() === "svg" && c.closest("svg") !== c) return;
+      const q = c.getBoundingClientRect();
+      const x = Math.max(0, q.x);
+      const y = Math.max(0, q.y);
+      const r = { x, y, width: Math.min(W, q.x + q.width) - x, height: Math.min(H, q.y + q.height) - y };
       const s = getComputedStyle(c);
       const a = r.width * r.height;
-      if (a > area && s.visibility !== "hidden" && s.display !== "none" && r.width > 50 && r.height > 50) ((area = a), (best = { x: r.x, y: r.y, width: r.width, height: r.height }));
+      const min = c.tagName.toLowerCase() === "svg" ? 150 : 50;
+      if (a > area && s.visibility !== "hidden" && s.display !== "none" && r.width > min && r.height > min) ((area = a), (best = r));
     });
     return best;
   });
 }
 
-/** A 16 by 16 grey thumbnail of the view's canvas region (from a screenshot, so WebGPU canvases read too). */
+/** The view's canvas region, read from a screenshot (so WebGPU canvases read too): a 32 by 32 grey thumbnail `v` for
+ * change, and `ink`, the share of full-size pixels that stand out from the picture's middle grey by over 0.08. A
+ * thumbnail alone averages a sparse sky (a few galaxies, dots of stars) into flat black; `ink` still sees them. */
 async function thumb(page) {
   const box = await mainCanvasBox(page);
   if (!box) return null;
@@ -120,27 +130,42 @@ async function thumb(page) {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
     await img.decode();
+    const big = document.createElement("canvas");
+    big.width = img.width;
+    big.height = img.height;
+    const G = big.getContext("2d");
+    G.drawImage(img, 0, 0);
+    const all = G.getImageData(0, 0, img.width, img.height).data;
+    const grey = [];
+    for (let i = 0; i < all.length; i += 8) grey.push((all[i] + all[i + 1] + all[i + 2]) / 765);
+    const mid = [...grey].sort((x, y) => x - y)[grey.length >> 1] ?? 0;
+    const ink = grey.filter((x) => Math.abs(x - mid) > 0.08).length / Math.max(1, grey.length);
     const t = document.createElement("canvas");
-    t.width = t.height = 16;
+    t.width = t.height = 32;
     const g = t.getContext("2d");
-    g.drawImage(img, 0, 0, 16, 16);
-    const d = g.getImageData(0, 0, 16, 16).data;
+    g.drawImage(img, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data;
     const v = [];
     for (let i = 0; i < d.length; i += 4) v.push((d[i] + d[i + 1] + d[i + 2]) / 765);
-    return v;
+    return { v, ink };
   }, png.toString("base64"));
 }
-const diff = (a, b) => (a && b ? a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length : 1);
+const diff = (a, b) => {
+  const x = a?.v ?? a;
+  const y = b?.v ?? b;
+  return x && y ? x.reduce((s, q, i) => s + Math.abs(q - y[i]), 0) / x.length : 1;
+};
 
 /** Mean and spread of a thumbnail: a blank view (one flat colour, or nothing yet) has almost no spread. */
-const statsOf = (a) => {
+const statsOf = (t) => {
+  const a = t?.v;
   if (!a) return { m: 0, sd: 0 };
   const m = a.reduce((s, x) => s + x, 0) / a.length;
   return { m, sd: Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length) };
 };
 
-/** Wait until the level is drawn: no busy words, and the view's canvas holds a picture (not one flat colour) that has
- * stopped changing. A view that keeps moving on its own (the web's slow turn, a playing clock) never stands still, so
+/** Wait until the level is drawn: no busy words, and the view's canvas holds a picture (not one flat colour: some contrast, or
+ * a sprinkle of bright points on black) that has stopped changing. A view that keeps moving on its own (the web's slow turn, a playing clock) never stands still, so
  * "stopped changing" also passes when its overall brightness and contrast hold steady across half a second, which a
  * turning picture keeps and a picture still filling in does not. `drawn_s` is when the first of those two samples
  * was taken. */
@@ -158,8 +183,9 @@ async function drawn(page, limitMs) {
     const b = statsOf(cur);
     const still = diff(cur, prev) < 0.02;
     const steady = Math.abs(a.m - b.m) < 0.006 && Math.abs(a.sd - b.sd) < 0.006;
-    if (cur && b.sd > 0.012 && (still || steady)) {
+    if (cur && (b.sd > 0.012 || cur.ink > 0.0004) && (still || steady)) {
       seen.contrast = Math.round(b.sd * 1000) / 1000;
+      seen.ink = Math.round(cur.ink * 10000) / 10000;
       seen.moving = !still;
       seen.drawn_s = Math.round(((prevAt - t0) / 1000) * 10) / 10;
       return seen;
