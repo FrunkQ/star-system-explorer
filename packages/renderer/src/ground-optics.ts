@@ -6,7 +6,7 @@
 // Space weathering darkens and reddens soil (nanophase iron, Hapke 2001): blend in log space, so a mature fraction m
 // gives fresh^(1-m) * mature^m, the same as fresh * (mature/fresh)^m.
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { bareColour, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
+import { bareColour, frostAt, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
 import ROWS from "./ground-rows.json" with { type: "json" };
 import { GRAIN_UM, grainAlbedo, indexAt, indexTableOf, layerReflectance } from "./sheet-optics.ts";
 
@@ -170,8 +170,13 @@ export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | nul
  */
 export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics): SurfaceTile[] {
   // Then softened over its neighbours (natural outlines, ui-contract softenGround), so ground colour has no square patches.
+  // The snow is drawn at the kernel's own albedo for it (IC2), so a frosted place is as bright as the kernel says.
   const clean = cleanSnowAlbedo(tiles);
-  return tiles.map((t) => softenGround(withRows(t, o, clean)));
+  const frost = clean === undefined ? undefined : frostAt(clean);
+  return tiles.map((t) => {
+    const g = softenGround(withRows(t, o, clean));
+    return frost && t.snow?.length ? { ...g, frost_rgb: frost } : g;
+  });
 }
 
 /**

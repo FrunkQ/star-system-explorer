@@ -1675,8 +1675,31 @@ pub(crate) struct SampleLayer {
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
+    /// The place's albedo: lying snow or frost mixed over its ground by the
+    /// share it hides (PQ15d).
     pub albedo: f64,
+    /// The ground's own albedo under the snow or frost, before it is mixed
+    /// in, so whatever darkens the ground itself (a top layer, a lag, space
+    /// weathering) darkens it under the frost and not the frost.
+    pub ground_albedo: f64,
+    /// The share of the ground the lying snow or frost hides, as mixed (0
+    /// where none lies); its albedo is `frost_over`'s.
+    pub frost_share: f64,
     pub colour: u32,
+}
+
+/// PQ15d: a place under lying snow or frost hiding `shown` of its ground
+/// reflects that share as the clean snow (never darker than its ground) and
+/// the rest as the ground: areal mixing. `whole` is a sample wholly under ice.
+pub(crate) fn frost_over(ground: f64, shown: f64, ice_albedo: f64, whole: bool) -> f64 {
+    let clean = ground.max(ice_albedo);
+    if shown > 0.0 {
+        ground + (clean - ground) * shown
+    } else if whole {
+        clean
+    } else {
+        ground
+    }
 }
 
 impl Layers {
@@ -2005,14 +2028,12 @@ impl Layers {
         // (areal mixing), at the share the tile carries: the albedo runs
         // smoothly through the edge rather than jumping at half cover.
         let shown = m::round(snow.clamp(0.0, 1.0) * 255.0) / 255.0;
-        let clean = albedo.max(self.ice_albedo);
-        let al = if shown > 0.0 {
-            albedo + (clean - albedo) * shown
-        } else if COVERS[cov as usize] == "ice" {
-            clean
-        } else {
-            albedo
-        };
+        let al = frost_over(
+            albedo,
+            shown,
+            self.ice_albedo,
+            COVERS[cov as usize] == "ice",
+        );
         let name = if COVERS[cov as usize] == "none" {
             MATERIALS[material as usize]
         } else {
@@ -2034,6 +2055,8 @@ impl Layers {
             deposit,
             structure,
             albedo: al,
+            ground_albedo: albedo,
+            frost_share: shown,
             colour,
         }
     }

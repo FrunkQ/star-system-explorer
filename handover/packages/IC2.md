@@ -25,6 +25,24 @@ Built by the thread "Build seasonal ice caps in the climate", 7 Dec 2026, after 
 Earth 282.9 (the Sun's longitude at perihelion), Mars 251.0 (Piqueux et al. 2015: 251), Jupiter 58, Saturn 276,
 Titan 276 (its pole is Saturn's), Neptune 352, Uranus 3, Triton 183, Pluto 4.5 (equinox 1988, perihelion 1989).
 
+## Frost laid last, and drawn at the kernel's own albedo
+
+With its real orbit Pluto now carries thin seasonal frost (8 to 15% of the ground hidden) over most of its open ice,
+and PQ3 (`packages/renderer/test/ground-albedo-sol.test.ts`, unchanged) went red: drawn 0.116 against the kernel's
+0.200. Two causes, both fixed (agreed with the thread "Draw rays, caps and marks on rocky worlds"):
+
+- **Kernel** (`sse-surface` atlas.rs, cover.rs `frost_over`): the frost was mixed into a sample's albedo before the
+  PQ10a top layer, the ice lag and SW1 weathering ran, so they darkened the frost with the ice (Pluto's frosted places
+  0.19 to 0.21). The ground's own darkening now runs first, on frost-hidden ground too (it is the same ground), and the
+  clean frost (`cover.ice_albedo`, never darker than its ground) is laid over it last by the share it hides.
+- **Renderer** (ui-contract `sampleColour`, `frostAt`; renderer `withGround`): lying snow or frost was laid over the
+  ground in sRGB numbers with the fixed `ICE_RGB`. It now mixes in linear light, as the kernel mixes albedo, with the
+  snow at the world's own clean snow albedo (`cleanSnowAlbedo`, laid on as the tile's `frost_rgb`). `stainTiles` no
+  longer bakes the snow into `ground_rgb` (it was laid on twice).
+
+Pluto now drawn 0.302 against the kernel's 0.302 (every frost band within 0.003); Earth 0.282 against 0.283. The
+ui-contract test of the half-hidden sample now asks for halfway in light rather than in sRGB numbers.
+
 ## Found, not built
 
 - Moons with no spin model (Saturn's small moons, Pluto's) take their pole from their orbit facts, whose inclinations are
