@@ -64,7 +64,7 @@ Tracks can run in parallel once their dependencies are met. `needs` lists packag
 | K7 | Envelopes, partitioning, resolve, feasibility queries, generic (H6.1, 6.4) | K3 | order independence; budget closure with pins; "not found within budget" path |
 | K8 | Rules, classification, sifters, significance (H6.6) | K4 | a rule pack produces tags with hysteresis; sifter hits carry evidence |
 | K9 | Disclosure tiers, data views, scene building (H6.7) | K6 | filtered scenes for the mockup's Tarn before and after scan match fixtures |
-| K10 | Suite socket and coordinator at time boundaries (H11) | K3, K7 | a stub suite exchanges fluxes; coupled run replays bit-identically |
+| K10 | Suite socket and coordinator at time boundaries (H11) | K3, K7 | a stub suite exchanges fluxes; coupled run replays bit-identically (removed 6 Dec 2026 (three-engines proposal, Alex yes): nobody used it; the ownership rule stays as words in the time scales design, and a socket returns shaped by the first real outside suite) |
 
 ### P: physics suite
 

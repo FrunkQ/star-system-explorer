@@ -271,7 +271,11 @@ fn lakes_fill_their_basins_to_their_level() {
             let c = grid.cell_at(crate::atlas::direction(key.face, u, v));
             let hm = dm as f64 / 10.0;
             let water = crate::atlas::COVERS[cv as usize] == "water";
-            if water && hm > 0.05 {
+            // Only water by a lake is judged: away from any lake the only
+            // water is the sea's, laid where the coarse ground is below the
+            // datum, whose fine relief can rise a little above it.
+            let by_lake = level_at(c).is_finite();
+            if water && hm > 0.05 && by_lake {
                 inland += 1;
                 assert!(
                     hm < level_at(c) + 0.05,
