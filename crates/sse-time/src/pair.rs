@@ -757,7 +757,8 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
 /// up by it and its field buried (`sse.remnant.field_burial`,
 /// `sse.remnant.magnetosphere`, `sse.remnant.accretion_spin_up`). It starts
 /// from its own birth and spin-down (`neutron_star::birth`) the first time it
-/// is fed. Its slowing between feeds is not yet carried.
+/// is fed; the torque turns over at equilibrium, so a weakening feed spins
+/// it down again. Its dipole braking after the feed ends is not yet carried.
 fn spin_up(
     st: &mut Star,
     t: f64,
@@ -1135,7 +1136,15 @@ fn age_two(
                     let nd = s[di].now(t1);
                     let (md, ma) = (s[di].mass, s[ai].mass);
                     // A new contact (or the other star's turn): the critical ratio decides again.
-                    if donor.is_none() && episode != Some(di) {
+                    let new_contact = donor.is_none() && episode != Some(di);
+                    // Re-roll fault F7: at a new contact, a companion whose orbit,
+                    // once tides round it off, lies inside the donor itself (a kick
+                    // throwing it in) is engulfed whatever the mass ratio says: a
+                    // common envelope, or a merger inside it. Before, stable transfer
+                    // began with the companion inside the star, the orbit ran on to
+                    // its 1e-9 au floor and the step limit stopped the line.
+                    let engulfed = new_contact && a * (1.0 - e * e) < nd.radius_rsun * rsun_au();
+                    if new_contact {
                         let q = md / ma;
                         let main_seq =
                             matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
@@ -1153,7 +1162,8 @@ fn age_two(
                         numbers.insert("critical_ratio".into(), qc);
                         numbers.insert("separation_au".into(), a);
                         let phase = nd.phase.label();
-                        if q >= qc && main_seq && !onto_compact {
+                        let unstable = q >= qc || engulfed;
+                        if unstable && main_seq && !onto_compact {
                             // Two main-sequence stars run away into one.
                             let total = md + ma;
                             let keep = if md >= ma { di } else { ai };
@@ -1162,7 +1172,11 @@ fn age_two(
                                 "merger",
                                 &s[di].address,
                                 &s[ai].address,
-                                format!("The {phase} star filled its Roche lobe with a mass ratio of {q:.2}, above the critical {qc:.2}: the transfer ran away and the two stars merged into one of about {total:.2} solar masses."),
+                                if q >= qc {
+                                    format!("The {phase} star filled its Roche lobe with a mass ratio of {q:.2}, above the critical {qc:.2}: the transfer ran away and the two stars merged into one of about {total:.2} solar masses.")
+                                } else {
+                                    format!("The orbit drew in until the {phase} star's companion lay inside it (mass ratio {q:.2}, under the critical {qc:.2}): the two stars merged into one of about {total:.2} solar masses.")
+                                },
                                 numbers,
                             ));
                             s[keep].mass = total;
@@ -1175,7 +1189,7 @@ fn age_two(
                             t = t1;
                             continue;
                         }
-                        if q >= qc {
+                        if unstable {
                             // A common envelope, or a merger inside it.
                             let r_d = nd.radius_rsun * rsun_au();
                             let a_f = common_envelope_separation(md, nd.core, ma, a, r_d, rules);
@@ -1189,7 +1203,11 @@ fn age_two(
                                     "common-envelope",
                                     &s[di].address,
                                     &s[ai].address,
-                                    format!("The {phase} star overflowed its Roche lobe faster than its {ma:.2} solar mass companion could take the gas (mass ratio {q:.2}, critical {qc:.2}). The companion was engulfed; drag pulled the orbit in from {a:.3} to {a_f:.4} au and the released energy blew the {menv:.2} solar mass envelope away, leaving the bare {:.2} solar mass core.", nd.core),
+                                    format!("{} The companion was engulfed; drag pulled the orbit in from {a:.3} to {a_f:.4} au and the released energy blew the {menv:.2} solar mass envelope away, leaving the bare {:.2} solar mass core.", if q >= qc {
+                                        format!("The {phase} star overflowed its Roche lobe faster than its {ma:.2} solar mass companion could take the gas (mass ratio {q:.2}, critical {qc:.2}).")
+                                    } else {
+                                        format!("The orbit drew in until the {phase} star's {ma:.2} solar mass companion lay inside it (mass ratio {q:.2}, under the critical {qc:.2}).")
+                                    }, nd.core),
                                     numbers,
                                 ));
                                 lost += menv;

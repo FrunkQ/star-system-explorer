@@ -1495,7 +1495,7 @@
   },
   {
    "id": "sse.remnant.accretion_spin_up",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -1548,12 +1548,13 @@
    ],
    "references": [
     "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296. https://doi.org/10.1086/157498",
-    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0"
+    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0",
+    "Tauris, T. M. 2012, Spin-down of radio millisecond pulsars at genesis, Science 335, 561: as the feed fades the disc edge moves out and the pulsar is spun down towards the new equilibrium. https://doi.org/10.1126/science.1216355"
    ],
-   "shown": "J' = 2πI/P + Δm √(G M r_m),  P' = max(P_eq, 2πI / J')",
+   "shown": "dJ/dm = √(G M r_m) (1 − J / J_eq),  J_eq = 2πI / P_eq:  J' = J_eq + (J − J_eq) e^(−Δm √(G M r_m) / J_eq),  P' = 2πI / J'",
    "equation": {
     "name": "How much a neutron star spins up as it swallows gas",
-    "formula": "J = 2 * pi * I / P\nPn = if P < Peq then P else max(Peq, 2 * pi * I / (J + dm * sqrt(G * M * rm)))",
+    "formula": "J = 2 * pi * I / P\nJe = 2 * pi * I / Peq\nl = sqrt(G * M * rm)\nPn = 2 * pi * I / (Je + (J - Je) * exp(-dm * l / Je))",
     "inputs": {
      "P": {
       "kind": "remnant.spin_period",
@@ -1601,11 +1602,11 @@
     "source": {
      "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
      "url": "https://doi.org/10.1086/157498",
-     "where": "the material torque"
+     "where": "the material torque and the fastness"
     },
     "explain": {
      "curious": "Each lump of gas that lands carries the spin it had orbiting at the edge of the field. About a tenth of the Sun's mass is enough to spin a dead pulsar up to hundreds of turns a second.",
-     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), so the star's spin angular momentum 2πI/P grows by that times the mass swallowed, until the period reaches the equilibrium one; a star already faster than equilibrium is not spun up (its slowing by the propeller effect is left to the dipole braking). Values from memory, unverified until the paper search is redone."
+     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), but the field threading the disc beyond r_m pulls back as the star nears co-rotation: the torque falls with the fastness ω/ω_K(r_m) = P_eq/P and turns over at equilibrium (Ghosh and Lamb 1979, with the critical fastness taken at co-rotation, the same edge as P_eq). Integrated over the mass swallowed, the spin relaxes exponentially towards equilibrium with an e-folding mass of J_eq / √(G M r_m), about a tenth of a solar mass for a millisecond pulsar, so it never overshoots; a star faster than equilibrium (when the feed weakens and r_m moves out) is spun down towards it (the Roche-lobe decoupling of Tauris 2012). Values from memory, unverified until the paper search is redone."
     },
     "examples": [
      {
@@ -1615,7 +1616,7 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 1.988409870698051e+27,
-      "Pn": 0.25067910414707323
+      "Pn": 0.25162791572793636
      },
      {
       "P": 5.0,
@@ -1624,7 +1625,7 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 5.965229612094153e+29,
-      "Pn": 0.0019
+      "Pn": 0.002147624701519508
      },
      {
       "P": 0.001,
@@ -1633,7 +1634,7 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 1.988409870698051e+27,
-      "Pn": 0.001
+      "Pn": 0.0010034095866913167
      }
     ]
    }

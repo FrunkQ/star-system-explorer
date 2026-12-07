@@ -762,6 +762,97 @@ fn a_fed_neutron_star_is_recycled_to_milliseconds() {
     assert!(ev.why.contains("spins it up"), "{}", ev.why);
 }
 
+/// Re-roll fault F6: the accretion torque turns over at equilibrium (Ghosh
+/// and Lamb 1979). Spin relaxes towards the equilibrium period with an
+/// e-folding mass of J_eq / sqrt(G M r_m), never jumping to it, and a star
+/// left faster than equilibrium as the feed weakens is spun down (Tauris 2012).
+#[test]
+fn the_accretion_torque_turns_over_at_equilibrium() {
+    let run = |p: f64, peq: f64, dm_msun: f64| {
+        sse_physics::run(
+            "sse.remnant.accretion_spin_up",
+            &[p, 1.8e38, 2.78e30, 25_000.0, peq, dm_msun * 1.989e30],
+        )
+        .unwrap()[0]
+    };
+    // Faster than equilibrium: spun down, not held.
+    let held = run(1.0e-3, 1.9e-3, 1.0e-3);
+    assert!(held > 1.0e-3 && held < 1.9e-3, "{held}");
+    // A tenth of a solar mass from a slow pulsar does not reach equilibrium;
+    // ten times that reaches it to within a part in a thousand.
+    let tenth = run(5.0, 1.9e-3, 0.1);
+    assert!(tenth > 1.2 * 1.9e-3, "{tenth}");
+    let whole = run(5.0, 1.9e-3, 1.0);
+    assert!((whole / 1.9e-3 - 1.0).abs() < 1e-3, "{whole}");
+    // Fed in many small steps or one large one, the same spin.
+    let mut p = 5.0;
+    for _ in 0..1000 {
+        p = run(p, 1.9e-3, 1.0e-4);
+    }
+    assert!((p / tenth - 1.0).abs() < 1e-9, "{p} {tenth}");
+}
+
+/// Re-roll fault F7: a companion drawn inside a living star (a kick or the
+/// orbit's losses bringing its closest approach within the star's radius) is
+/// engulfed, a common envelope or a merger; the orbit never runs on inside
+/// a star until the step limit stops the line. The first 100 Myr hold every
+/// case (the kicked neutron star meets its companion at about 20 Myr).
+#[test]
+fn a_companion_inside_a_star_is_engulfed() {
+    for k in 0..80 {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: 12.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: 1.2,
+            }),
+            separation_au: 3.0,
+            eccentricity: 0.0,
+        };
+        let l = age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            100.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap();
+        assert!(
+            !l.why.iter().any(|w| w.contains("steps were needed")),
+            "sys:{k}: {:?}",
+            l.why
+        );
+        let r_au = |r: &SideRow| r.radius_rsun * 6.957e8 / 1.495_978_707e11;
+        for row in &l.rows {
+            let (a, Some(b)) = (&row.a, &row.b) else {
+                continue;
+            };
+            if row.separation_au <= 0.0 {
+                continue;
+            }
+            let peri = row.separation_au * (1.0 - row.eccentricity);
+            for s in [a, b] {
+                // A star that can fill its lobe (alive, not stripped bare).
+                let living = s.lobe_fill > 0.0;
+                assert!(
+                    !living || peri > r_au(s),
+                    "sys:{k} at {} Myr: a {} star of {} solar radii holds its companion at {} au",
+                    row.age_myr,
+                    s.phase,
+                    s.radius_rsun,
+                    peri
+                );
+            }
+        }
+    }
+}
+
 /// BX-reach: a brown dwarf feeding a neutron star after the period bounce
 /// gives from its whole (degenerate) mass, so the feed runs to the end of
 /// the line instead of creeping at 1e-8 solar masses a step until the step
