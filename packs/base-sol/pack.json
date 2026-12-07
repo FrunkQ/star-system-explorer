@@ -1260,6 +1260,24 @@
         "src": "nssdca-pluto",
         "note": "by volume, trace HCN and C2Hx hydrocarbons left out"
        },
+       "orbit.inclination": {
+        "v": 17.14175,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+       },
+       "orbit.ascending_node": {
+        "v": 110.30347,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+       },
+       "orbit.argument_of_periapsis": {
+        "v": 113.76329,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements (longitude of perihelion less the node)"
+       },
        "spin.model": {
         "v": "iau-wgccre:pluto",
         "unit": "model",

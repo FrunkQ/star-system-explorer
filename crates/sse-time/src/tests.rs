@@ -218,7 +218,8 @@ fn laplace_lagrange_against_integrator() {
 
 #[test]
 fn solar_system_secular_frequencies() {
-    // All eight planets, first-order Laplace-Lagrange. Against Brouwer and
+    // All eight planets, Laplace-Lagrange with relativity and each world's
+    // own rates at its own e and tilt. Against Brouwer and
     // van Woerkom 1950 (their secular theory for the Solar System): the
     // terrestrial and ice-giant modes agree to about 1 percent; g5 and g6 are
     // lower here because Brouwer and van Woerkom add second-order terms of the
@@ -245,7 +246,11 @@ fn solar_system_secular_frequencies() {
     f.sort_by(|a, b| a.total_cmp(b));
     println!("g = {g:.2?}\nf = {f:.2?}");
     let near = |xs: &[f64], v: f64, rel: f64| xs.iter().any(|x| (x - v).abs() < rel * v.abs());
-    for v in [5.46, 7.34, 17.33, 18.00, 2.72, 0.63] {
+    // Brouwer and van Woerkom's theory is Newtonian. General relativity
+    // advances Mercury's perihelion by 42.98 arcsec per century (Einstein
+    // 1915; Clemence 1947), and Mercury's mode is almost all Mercury, so g1
+    // here is theirs plus 0.43.
+    for v in [5.46 + 0.43, 7.34, 17.33, 18.00, 2.72, 0.63] {
         assert!(near(&g, v, 0.02), "g {v}");
     }
     for v in [-5.20, -6.57, -18.74, -17.63, -25.73, -2.90, -0.68] {

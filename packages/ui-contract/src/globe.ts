@@ -39,6 +39,12 @@ export interface SurfaceTile {
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
    */
   ground_rgb?: Float32Array | number[];
+  /**
+   * Presentation only: the world's lying snow or frost where it hides all the ground, sRGB 0..255 as r, g, b, laid on
+   * by the renderer at the kernel's own albedo for it (renderer ground-optics.ts `withGround`). The clean ice hue where
+   * absent.
+   */
+  frost_rgb?: readonly number[];
 }
 
 /**
@@ -374,10 +380,17 @@ const MATERIAL_RGB: Record<string, V3> = {
 };
 
 const ICE_RGB: V3 = [232, 240, 246];
-const toLight = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
-const fromLight = (l: number) => 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
-/** `a` toward `b` by share `f`, both sRGB 0 to 255, mixed as light. */
-const mixLight = (a: number, b: number, f: number) => fromLight(toLight(a) + (toLight(b) - toLight(a)) * f);
+const toLin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
+const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.4) - 0.055);
+
+/**
+ * Lying snow or frost at reflectance `albedo` (550 nm, the green channel), in the clean ice hue, sRGB 0..255: what the
+ * renderer lays on as a tile's `frost_rgb` from the kernel's own albedo for the snow.
+ */
+export function frostAt(albedo: number): V3 {
+  const k = Math.min(1, Math.max(0, albedo)) / toLin(ICE_RGB[1]);
+  return [toSrgb(toLin(ICE_RGB[0]) * k), toSrgb(toLin(ICE_RGB[1]) * k), toSrgb(toLin(ICE_RGB[2]) * k)];
+}
 
 /** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
 export function bareColour(t: SurfaceTile, i: number): V3 {
@@ -408,10 +421,12 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   } else if (cover === "magma") c = [235, 110, 40];
   else if (cover === "hydrocarbon") c = [60, 46, 30];
   else if (snow > 0 && (cover === "ice" || cover === "none")) {
-    // A partial cover is an area share, so light from frost and ground adds in linear light, not in sRGB numbers
-    // (mixing the stored numbers draws thin frost darker than the kernel's albedo for the same share).
+    // Mixed by area in linear light, as the kernel mixes the place's albedo (PQ15d), with the snow at the world's own
+    // albedo for it where the renderer laid one on (`frost_rgb`).
     const g = bareColour(t, i);
-    c = [mixLight(g[0], ICE_RGB[0], snow), mixLight(g[1], ICE_RGB[1], snow), mixLight(g[2], ICE_RGB[2], snow)];
+    const f = t.frost_rgb ?? ICE_RGB;
+    const mix = (k: number) => toSrgb(toLin(g[k]!) + (toLin(f[k]!) - toLin(g[k]!)) * snow);
+    c = [mix(0), mix(1), mix(2)];
   } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
   else c = bareColour(t, i);
   const g = cover === "magma" ? 1 : light;

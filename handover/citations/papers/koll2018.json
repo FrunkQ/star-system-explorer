@@ -1,0 +1,1 @@
+{"key": "koll2018", "citation": "Koll and Cronin 2018", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "verified (docs/citations.md)", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ebm.rs"], "claims": ["///   close to a straight line (Koll and Cronin 2018)."], "tier": 3}
