@@ -289,4 +289,5 @@ export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, Track
 export * from "./framing.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords } from "./ship-sums.ts";
+export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, MassFrom, Gap as ShipGap } from "./ship-sums.ts";

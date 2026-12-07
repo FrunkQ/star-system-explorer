@@ -161,18 +161,43 @@ pub fn provide_builtin(path: &str, text: String) -> String {
 }
 
 /// The kernel behind the worker boundary: JSON request in, JSON response out.
+/// OT2: `handle_lane` answers the same, with byte fields set aside as
+/// segments; the worker takes each with `lane_take` and transfers it.
 #[wasm_bindgen]
-pub struct Kernel(sse_kernel::Kernel);
+pub struct Kernel {
+    kernel: sse_kernel::Kernel,
+    lane: Vec<sse_kernel::lane::Segment>,
+}
 
 #[wasm_bindgen]
 impl Kernel {
     #[wasm_bindgen(constructor)]
     #[allow(clippy::new_without_default)]
     pub fn new() -> Kernel {
-        Kernel(sse_kernel::Kernel::new())
+        Kernel {
+            kernel: sse_kernel::Kernel::new(),
+            lane: vec![],
+        }
     }
     pub fn handle(&mut self, request: &str) -> String {
-        self.0.handle_json(request)
+        self.lane.clear();
+        self.kernel.handle_json(request)
+    }
+    /// The answer on the binary lane; `lane_count` segments wait to be taken.
+    pub fn handle_lane(&mut self, request: &str) -> String {
+        let (text, segs) = self.kernel.handle_lane(request);
+        self.lane = segs;
+        text
+    }
+    pub fn lane_count(&self) -> usize {
+        self.lane.len()
+    }
+    /// Segment `i`'s bytes (empty once taken, or past the end).
+    pub fn lane_take(&mut self, i: usize) -> Vec<u8> {
+        self.lane
+            .get_mut(i)
+            .map(|s| std::mem::take(&mut s.bytes))
+            .unwrap_or_default()
     }
 }
 

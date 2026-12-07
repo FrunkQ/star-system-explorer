@@ -201,3 +201,77 @@ fn ask_for_one_of_ship_or_build() {
     let r = ask(&mut k, json!({"op": "ship_sums"}));
     assert_eq!(r["type"], "error", "{r}");
 }
+
+// --- SS2: one set of station sums ---
+
+#[test]
+fn the_stanford_torus_spins_about_once_a_minute_from_its_blocks() {
+    let mut k = kernel();
+    let first = ask(
+        &mut k,
+        json!({"op": "station_sums", "population": 10000, "living": "home"}),
+    );
+    assert_eq!(first["type"], "station_sums_are", "{first}");
+    let s = &first["sums"];
+    // 6,900 m3 a head for a home (base-ships), all of it pressurised.
+    assert_eq!(s["volume_m3"], 6.9e7);
+    // One gravity at 4 rpm: R = g / (2 pi 4/60)^2, about 56 m.
+    let g = sse_core::sheet::G0;
+    let w = 2.0 * std::f64::consts::PI * 4.0 / 60.0;
+    let r_min = s["spin_min_radius_m"].as_f64().unwrap();
+    assert!((r_min - g / (w * w)).abs() < 1e-9, "{r_min}");
+    assert_eq!(s["blocks"]["spin_min_radius_m"], "sse.station.spin_radius");
+    assert!(s.get("spin").is_none(), "no spin before the frame is drawn");
+
+    let second = ask(
+        &mut k,
+        json!({"op": "station_sums", "population": 10000, "living": "home", "frame": {"spin_radius_m": 830.0, "reach_m": 895.0, "size_m": 2400.0}}),
+    );
+    let s = &second["sums"];
+    let rpm = s["spin"]["rpm"].as_f64().unwrap();
+    // Johnson and Holbrow 1977: the torus turns about once a minute.
+    assert!((rpm - 1.038).abs() < 1e-3, "{rpm}");
+    // Hoop: g R (1 + 1) x 2 = 32.6 kJ/kg, which steel wire carries.
+    assert!(s.get("strength").is_none(), "{s}");
+    assert_eq!(s["self_gravity"], false);
+    assert!(s["berths"].as_f64().unwrap() >= 1.0);
+}
+
+#[test]
+fn a_ring_too_big_for_steel_and_a_tower_too_tall_are_megastructures() {
+    let mut k = kernel();
+    let ring = ask(
+        &mut k,
+        json!({"op": "station_sums", "population": 100, "frame": {"spin_radius_m": 1.0e5, "reach_m": 1.0e5, "size_m": 2.0e5}}),
+    );
+    let st = &ring["sums"]["strength"];
+    assert_eq!(st["what"], "hoop", "{ring}");
+    let need = st["need_j_kg"].as_f64().unwrap();
+    let g = sse_core::sheet::G0;
+    assert!((need - g * 1.0e5 * 2.0 * 2.0).abs() < 1e-6 * need);
+    assert_eq!(st["ordinary"]["what"], "high-strength steel wire");
+    assert!(st["needs"].is_object(), "a fibre carries it: {st}");
+
+    let tower = ask(
+        &mut k,
+        json!({"op": "station_sums", "population": 100, "frame": {"height_m": 1.0e7, "reach_m": 1.0e3, "size_m": 1.0e3}}),
+    );
+    let st = &tower["sums"]["strength"];
+    assert_eq!(st["what"], "tower");
+    assert!(st["needs"].is_null(), "past the carbon bond: {st}");
+}
+
+#[test]
+fn a_station_heavy_enough_holds_a_walker() {
+    let mut k = kernel();
+    let r = ask(
+        &mut k,
+        json!({"op": "station_sums", "population": 10, "mass_kg": 1.0e15, "frame": {"reach_m": 1.0e3, "size_m": 2.0e3}}),
+    );
+    let s = &r["sums"];
+    let v = s["escape_m_s"].as_f64().unwrap();
+    let want = (2.0 * sse_core::sheet::G * 1.0e15 / 1.0e3).sqrt();
+    assert!((v - want).abs() < 1e-9 * want, "{v} {want}");
+    assert_eq!(s["self_gravity"], true);
+    assert_eq!(s["mass_given"], true);
+}

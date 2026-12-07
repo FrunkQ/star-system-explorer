@@ -146,3 +146,65 @@ the other open items").
   `the_condensation_haze_depths_agree_with_the_sheet` (now every haze and its darkened row).
 - sse-weather `chromophore_is_thicker_over_belts_and_decks_carry_their_size` and
   `the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch` now hold Braude's table 5.
+
+# Part 3: Saturn's haze by season and latitude, Uranus and Neptune in green
+
+## Causes found
+
+1. **Saturn had no bands because its upper haze is opaque everywhere and every cell's haze was the same
+   material.** A haze 15 to 60 deep looks only like its particles, so neither its depth changes nor the belts
+   beneath could show. Observations say what changes: Karkoschka and Tomasko 2005 (HST 1991 to 2004) find the
+   upper tropospheric haze's opacity "changes globally with the seasons" and its particles smallest in winter;
+   Pérez-Hoyos et al. 2005 find its blue single-scattering albedo falling as seasonal insolation rises
+   (photochemistry); Fletcher et al. (Saturn book, arXiv 1510.05690) report the yellow-brown absent in the winter
+   hemisphere and the hemispheric contrast reversing with the seasons; Sromovsky et al. 2021 see the haze over the
+   north polar hexagon grow fourfold in three years of spring.
+2. **Uranus came out darker than Neptune in green because Sol's methane records were the 1 bar shares**
+   (NSSDCA: Uranus 2.3%, Neptune 1.5%), used as the deep air under the methane cloud. The ice giants' hazes in the
+   weather pack are Irwin et al. 2022's fit, which was made with deep methane 3 +/- 1% (Uranus) and 7 +/- 1%
+   (Neptune), table 2.
+
+## What changed
+
+- **A colourant made by sunlight follows each place's sunlight** (`colourants.rs`: `sun_shape`, `sun_table`,
+  `Made::local`). A row with a `reference.lat_deg` (and the reference world's `obliquity_deg`) scales its
+  amount by (s / s_ref)^light_power under the same cap, where s is the daily-mean sunlight at the cell's latitude
+  as a share of the world mean, averaged over the year before the date with weights e^(−age / life_years); s_ref
+  is the year's mean at the reference latitude. No `life_years`: the year's mean. No reference latitude: an even
+  layer (the hydrocarbon haze), unchanged. `GiantPrepared.colourant_sun` holds one table per colourant per date
+  (2 degree steps, 72 steps over the year).
+- **Its particles darken with that sunlight**: `darkening_power` gives the aerosol's `absorption` (new contract
+  field, default 1, in steps of 1/32), which multiplies the sheet's imaginary index in the colour column's haze
+  material (`giant_colour.rs` `Key::Haze`).
+- Rows: the phosphorus haze's reference is now Pérez-Hoyos 2005's equator, 28 at 814 nm, `lat_deg` 0,
+  `obliquity_deg` 26.73, `life_years` 2.2 (Sromovsky 2021's fourfold in three years, an estimate),
+  `darkening_power` 1. The chromophore's reference is the NEB's 15 N under Jupiter's 3.13 degrees, no life.
+- Sol's Uranus and Neptune gain deep CH4 (Irwin 2022: 0.03 and 0.07), hydrogen and helium moved in their own
+  ratio so the shares sum to one (`scripts/build-base-sol.py`).
+
+## Result (kernel seen_rgb, Sol, day 0 = northern spring equinox)
+
+- Saturn by latitude: southern side (just past its summer) 0.83/0.75/0.50 near the pole to 0.78/0.68/0.40 at the
+  equator, northern winter side paling to 0.81/0.88/0.84 at 72 N and 0.76/0.87/0.93 at 80 N (haze 2.4 and 1.0 at
+  900 nm, absorption 0.12 and 0.05): the blue northern winter Cassini saw in 2004 to 2009. Disc b/g 0.64.
+- Jupiter: low latitudes as before; the chromophore thins poleward (0.04 to 0.01), so the poles are grey-blue
+  (0.76/0.84/0.88). Disc b/g 0.87 against the observed 0.85.
+- Uranus 0.424/0.631/0.831, Neptune 0.326/0.584/0.861: Uranus now the brighter in green, Neptune the bluer.
+
+## Honest state
+
+- Neptune's red is low (r/g 0.56 against Uranus's 0.67). Irwin 2022 also fit Neptune's methane above the cloud at
+  35% humidity, Uranus's at 100%; `held_shares` holds every condensing gas at saturation. A humidity rule is open.
+- Saturn's narrow zone-belt contrast still barely shows: under a thick haze only its particles show, and the
+  observed fine latitude structure follows the winds (Karkoschka and Tomasko 2005), which the haze rows do not
+  carry yet. The south polar vortex's clearing (Pérez-Hoyos's 4 near 86 S) and the ring shadow are not modelled.
+- Sol's day 0 is taken as each world's northern spring equinox by the weather's year phase; the real calendar's
+  season per world (Saturn's equinox May 2025) is not tied in. A wider question for the weather track.
+- Particle size by season (Karkoschka and Tomasko) is not modelled.
+
+## Checks
+
+- sse-weather `local_sunlight_averages_to_the_world_mean_and_follows_the_season`,
+  `a_haze_made_by_sunlight_thins_and_pales_toward_the_winter_pole` (new).
+- sse-kernel `ice_giants_green_order_and_saturns_seasonal_haze` (new).
+- Goldens: weather.json, weather-giants.json, areas/from-here.jsonl. Core contract.jsonl unchanged.
