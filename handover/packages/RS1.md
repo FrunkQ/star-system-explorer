@@ -1,25 +1,40 @@
-# RS1: Sol today catalogue (track RS)
+# RS1: the rest of the system in True (7 Dec 2026)
 
-Owner: "Build real spaceflight history pack". Design: `handover/design/SSE4-real-spaceflight-feasibility.md` sections 1 to 3.
+Alex, 7 Dec: in True with the Moon selected "i cant see teh earth ... and stars"; "all system can be there (low low
+polys in teh distance)"; "just spots of the right colour".
 
-## Part 1 (23 Nov 2026)
+## Cause
+System 3D draws one frame at a time: its centre and what circles it (`layout`, `layoutReal`). From the Moon there was
+no Earth, from Earth no Sun, from the star no moons. Nothing was dropped from a draw list: those bodies were never in it.
 
-- `scripts/spaceflight/import_gcat.py` reads six GCAT TSV files and writes `store-packs/sol-today/catalogue.json`. The output is sorted and stamped only with GCAT's own update dates, so one GCAT release always gives the same bytes.
-- Counts from the GCAT data update of 23 Nov 2026 replace the design's estimates:
-  - 7,223 orbital launch attempts (estimated about 7,000);
-  - 472 payloads that left Earth orbit, failures included (estimated about 300 craft, before counting failures and every lunar attempt);
-  - 469 landings and impacts on other worlds, 257 of them on the Moon;
-  - 770 records of human spaceflight vehicles;
-  - 16 station cores, in the authored `stations.json` (estimated about 15).
-- GCAT keeps one row per orbit phase for each deep-space craft; Cassini has 324 of them. Each craft's count is kept as `phases`, as a pointer for RS8. Those rows are a ready-made source for big-burn flight logs.
-- Licence: CC BY 4.0, read on GCAT's home page on 23 Nov 2026. The credit is in `pack.json` and `NOTICE`. The pack is `CC-BY-4.0 AND Apache-2.0`.
-- Network: the cloud environment now allows planet4589.org, ssd.jpl.nasa.gov, nssdc.gsfc.nasa.gov and query.wikidata.org (Alex approved, 23 Nov).
-- `store-packs/` is outside `packs/`, so nothing loads it. The pack is published on Explorers, not built in.
+## What changed
+- `views/system-3d/src/bodies.ts` `restOfSystem`: every body the frame does not lay out, at its true place from the
+  centre (down from the nearest shared parent, each step its distance and phase in its parent's plane, as the layout
+  places), in the frame's display units at the scale true round the centre (Real's own; Readable's centre drawn 0.55
+  across its true radius). Readable leaves out what circles a log-placed body; Real leaves nothing out. A body with a
+  display-spread phase is left out.
+- `System3D.svelte` (True only, not Mag): those bodies are drawn through the same `trueItem` as the frame's own, from
+  the shared world-pictures store; past 2000 units each is drawn nearer along its line, radius shrunk in proportion
+  (true angular size, inside the far plane and the sky dome); under 4 px across a world is a plain spot of its
+  picture's mean colour, lit by the star; never under 1.5 px (Real scale's existing point-of-light rule).
+- The light in a frame without the star comes from where the rest of the system has the star (it was the top
+  planet's phase with a made-up 0.15 lift), so the Sun's disc and the day sides agree.
+- A body drawn as a disc can be pressed, opened in the object menu and looked at ("Look at Earth from here") without
+  leaving the frame; choosing it elsewhere keeps the frame.
+- `layoutReal` for a world with no moons drew it ten display units a metre (the Moon 17 million units across, the
+  camera inside it); it now draws the centre at Readable's size.
 
-## Part 2 (23 Nov 2026): Wikidata cross-check
+## Checks
+`tests/ui/system3d-rest-of-system.test.ts` (Earth about 1.9° across from the Moon, opposite the Moon's place; the
+Sun 0.53°; Readable and Real membership; the moonless Real scale, red on the old `layoutReal`). ui:test 1648 pass,
+ui:check clean, free-camera, object-menu and render e2e pass. Headless Chromium (WebGL2): Earth with its picture
+beside the Moon's limb against the stars; the Sun eclipsed behind the Moon. Screens in project files
+`sse4/handover-screens/EARTHRISE-screens/`.
 
-- `scripts/spaceflight/crosscheck_wikidata.py` matches craft by COSPAR id (Wikidata P247), adds each craft's Wikidata id (`wikidata`, CC0) to the catalogue, and writes `handover/packages/RS1-wikidata.md`.
-- 336 of 472 craft found. One launch date differs: Pioneer 10, where Wikidata is wrong. 67 masses differ by more than 10 percent, mostly because the two sources quote different masses (wet against dry, with or without a lander, or GCAT's mass for one orbit phase). GCAT stays the source; RS2's parts settle the masses for the showcase craft from primary sources.
-- NSSDCA is left for RS2, read per craft for its instruments rather than in bulk.
-
-Next: RS2 parts from GCAT's engines.tsv, stages.tsv and lvs.tsv.
+## Not done
+- Stars arrive late: the sky read waits until the worlds in view have their first pictures (PR 940's rule); 15 to
+  60 s in the cloud browser. Not changed.
+- The Body screen globe stays a portrait of one world (orthographic, a fixed photographic lamp): neighbours there
+  would not be at a true phase. Stars behind it are SpaceBehind's.
+- Composing a low Earthrise needs the camera near the ground looking at Earth; the close-up's grazing view always
+  tips toward the frame's north, so "Look at" is the way today. Aiming tools are the free camera design's.
