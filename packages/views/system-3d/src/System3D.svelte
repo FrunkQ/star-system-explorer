@@ -1175,9 +1175,15 @@
     const d = Math.hypot(r[0], r[1], r[2]);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
-    const width = FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!;
-    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     const xray = trueBand === "xray";
+    // While a press flies the camera in, the star keeps the face it has: drawn on the CPU, a fresh face and glare on
+    // each frame of the flight held the page for most of a second after the press (7 Dec 2026, "I click... it is never
+    // selected"). It is drawn afresh at its new size once the camera rests (`tweening` turns false, the scene is built
+    // again).
+    const who = `${b.id}|${starId(s)}|${xray ? 1 : 0}`;
+    const kept = tweening && !!faceBuf && (xray || !!haloBuf) && faceWho === who;
+    const width = kept ? faceBuf!.width : (FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!);
+    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     // In X-rays the corona reaches past the disc: the disc takes less of the square.
     const disc = xray ? XRAY_DISC : FACE_DISC;
     // The glow round the star (star-glow.ts) is an angle on the screen: the disc's angular radius sets its shape.
@@ -1188,15 +1194,16 @@
     const reachDeg = haloReachDeg(discDeg);
     const haloSpan = d * Math.tan((reachDeg * Math.PI) / 180);
     const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
-    const haloWidth = HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!;
+    const haloWidth = kept && haloBuf ? haloBuf.width : (HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!);
     if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
-    if (drawn !== faceDrawn || faceBuf.width !== width) {
+    if (!kept && (drawn !== faceDrawn || faceBuf.width !== width)) {
       starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
+      faceWho = who;
       ++faceVersion;
     }
     const version = faceVersion;
@@ -1204,6 +1211,7 @@
     return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
   let faceDrawn = "";
+  let faceWho = "";
   // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
   // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
   const companions = new Map<string, LiveStar | null>();

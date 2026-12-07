@@ -149,6 +149,14 @@ test("sector data: only named reads pass, answers carry attribution and are cach
   assert.equal((await get("/tmap/sector?sector=<script>")).status, 400);
 });
 
+test("sector data is always served as plain text, whatever the upstream says it is", async () => {
+  const deps = { fetch: async () => new Response("<html><script>1</script></html>", { status: 200, headers: { "content-type": "text/html" } }), cache: undefined };
+  const res = await worker.fetch(new Request("https://v4.example/tmap/metadata?sector=Deneb"), {}, {}, deps);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+});
+
 test("the client asks the Worker by name and keeps the attribution", async () => {
   const { fetchSector, sectorPath } = await import("../../packages/ui-contract/src/sector-fetch.ts");
   assert.equal(sectorPath("Spinward Marches", "C"), "/tmap/sector?sector=Spinward+Marches&subsector=C");

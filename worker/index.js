@@ -87,7 +87,10 @@ async function tmap(request, deps) {
   const out = new Response(await res.text(), {
     status: 200,
     headers: {
-      "content-type": res.headers.get("content-type") ?? "text/plain; charset=utf-8",
+      // Always plain text, never sniffed: whatever the Traveller Map answers (JSON, tab text, XML, or an HTML error
+      // page) is data for the importer, and must never be served as a page or picture on this site's origin.
+      "content-type": "text/plain; charset=utf-8",
+      "x-content-type-options": "nosniff",
       "cache-control": `public, max-age=${DAY_S}`,
       "x-attribution": ATTRIBUTION,
     },

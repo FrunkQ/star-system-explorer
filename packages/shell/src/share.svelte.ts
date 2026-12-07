@@ -4,7 +4,7 @@
 // The GM serves both at once: BroadcastChannel for other windows and screens
 // of this computer, and the site's relay (worker/index.js) for other devices.
 import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, type Bookmark, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, type Board } from "../../ui-contract/src/index.ts";
-import { GmHost, SealedHost, sealedLink, observeOf, addSeat, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
+import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
 export const APP_VERSION: string = typeof __SSE_APP__ === "string" ? __SSE_APP__ : "dev";
@@ -33,6 +33,8 @@ export interface Share {
   removeSeat(id: string): void;
   /** The role card (PB7): change a seat's name, layout, names, brand or tabletops; its screens get it at once. */
   updateSeat(id: string, change: SeatChange): void;
+  /** The seat plan a reopened campaign kept (its grants are already in the chronicle, so nothing is sent to the kernel). */
+  restorePlan(plan: SeatPlan): void;
   /** Quick overrides (V3 gap 25): set a seat's live switches now; they go to its screens at once and are never saved. */
   setLive(id: string, live: Record<string, boolean>): void;
   /** Mark a body (and what orbits it) discovered by an audience, or take it back. */
@@ -220,6 +222,13 @@ export async function createShare(session: Session, opening: { universe: { id: s
       });
       st.plan = { ...plan, seats };
       host.setState({ seats });
+    },
+    restorePlan(plan: SeatPlan) {
+      const bad = checkSeats(plan);
+      if (bad.length) return;
+      st.plan = structuredClone(plan);
+      host.setState({ seats: plan.seats });
+      serveSealed();
     },
     updateSeat(id: string, change: SeatChange) {
       const next = updateSeat($state.snapshot(st.plan) as SeatPlan, id, change);

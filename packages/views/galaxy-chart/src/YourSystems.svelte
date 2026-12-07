@@ -16,6 +16,7 @@
   import HomeCell from "./HomeCell.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
+  import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
   import { LOCAL_REACHES_PC, MAP_GRIDS, MAP_GRID_WORDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
@@ -197,7 +198,7 @@
 
   // ── LG1: the map's own settings, the galaxy's stars, and SSE3's hand tools ──
 
-  // Kept on this device per universe (the campaign's own picture of its map is a later step).
+  // The map's settings, kept on this device per universe. Its picture is the campaign's own (an asset, below).
   const root = $derived(all[0]?.system.split("/")[0] ?? "");
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
@@ -338,9 +339,24 @@
   }
 
   // A picture behind the stars (SSE3's map background, parity F2): a scan of a printed map, a sector sheet, a nebula.
-  // Shrunk to at most 1600 pixels and kept on this device with the map's other settings.
+  // Shrunk to at most 1600 pixels and kept as one of the campaign's assets (ui-contract assets.ts, 7 Dec 2026), with
+  // how it sits on the map as the asset's `place`: it travels in the campaign file and is never another campaign's.
   let pictureOpen = $state(false);
   let pictureProblem = $state<string | null>(null);
+  type Placed = Omit<MapPicture, "url">;
+  let mapPicture = $state<(MapPicture & { asset: string }) | null>(null);
+  const mapSubject = $derived(`map:${root}`);
+  let pictureFor = "";
+  $effect(() => {
+    const subject = mapSubject;
+    if (!root || pictureFor === subject) return;
+    pictureFor = subject;
+    void listAssets({ kind: "map-picture", subject }).then((l) => {
+      const a = l[0];
+      if (!a?.blob || pictureFor !== subject) return;
+      mapPicture = { ...(a.place as unknown as Placed), url: URL.createObjectURL(a.blob), asset: a.id };
+    });
+  });
   async function takePicture(file: File) {
     pictureProblem = null;
     try {
@@ -350,17 +366,28 @@
       c.width = Math.max(1, Math.round(bmp.width * k));
       c.height = Math.max(1, Math.round(bmp.height * k));
       c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-      const url = c.toDataURL("image/jpeg", 0.85);
+      const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("the picture could not be drawn"))), "image/jpeg", 0.85));
       const span = Math.max(MIN_SPAN, laid.unitsPerPx * (S - 112));
       const mid = centre?.position ?? { x: laid.centre[0], y: laid.centre[1], z: 0 };
-      setPref("picture", { url, width: round2(span), aspect: c.height / c.width, cx: round2(mid.x), cy: round2(mid.y), rot_deg: 0, opacity: 0.6 });
-      if (!globalThis.localStorage?.getItem(prefKey)?.includes(url.slice(-32))) pictureProblem = "The picture is too big to keep on this device: it shows until the page is reloaded.";
+      const place: Placed = { width: round2(span), aspect: c.height / c.width, cx: round2(mid.x), cy: round2(mid.y), rot_deg: 0, opacity: 0.6 };
+      if (mapPicture) await removeAsset(mapPicture.asset);
+      const id = assetId("map-picture");
+      const where = await keepAsset({ id, kind: "map-picture", subject: mapSubject, title: file.name, mime: "image/jpeg", sha256: "", bytes: blob.size, created: new Date().toISOString(), width: c.width, height: c.height, place: place as unknown as Json, blob });
+      mapPicture = { ...place, url: URL.createObjectURL(blob), asset: id };
+      if (where === "page") pictureProblem = "This browser would not keep the picture: it shows until the page is reloaded.";
     } catch (e) {
       pictureProblem = `That picture could not be read: ${(e as Error).message}`;
     }
   }
-  function setPicture<K extends keyof MapPicture>(k: K, v: MapPicture[K]) {
-    if (prefs.picture) setPref("picture", { ...prefs.picture, [k]: v });
+  function setPicture<K extends keyof Placed>(k: K, v: Placed[K]) {
+    if (!mapPicture) return;
+    mapPicture = { ...mapPicture, [k]: v };
+    const { url: _u, asset, ...place } = mapPicture;
+    void reviseAsset(asset, { place: place as unknown as Json });
+  }
+  async function dropPicture() {
+    if (mapPicture) await removeAsset(mapPicture.asset);
+    mapPicture = null;
   }
 
   // The list view (SSE3's list): every system with its place and its distance from the centre.
@@ -436,13 +463,13 @@
       {#if pictureOpen}
         <div class="picturebar" data-picture-bar>
           <label>Picture <input type="file" accept="image/*" onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void takePicture(f); }} data-picture-file /></label>
-          {#if prefs.picture}
-            <label>Across ({unitWords}) <input type="number" step="any" value={prefs.picture.width} onchange={(e) => setPicture("width", Math.max(0.001, Number((e.currentTarget as HTMLInputElement).value) || prefs.picture!.width))} data-picture-width /></label>
-            <label>Centre x <input type="number" step="any" value={prefs.picture.cx} onchange={(e) => setPicture("cx", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>y <input type="number" step="any" value={prefs.picture.cy} onchange={(e) => setPicture("cy", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>Turned (°) <input type="number" step="any" value={prefs.picture.rot_deg} onchange={(e) => setPicture("rot_deg", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>Strength <input type="range" min="0.1" max="1" step="0.05" value={prefs.picture.opacity} oninput={(e) => setPicture("opacity", Number((e.currentTarget as HTMLInputElement).value))} /></label>
-            <button type="button" class="door" onclick={() => setPref("picture", null)} data-picture-remove>Take it away</button>
+          {#if mapPicture}
+            <label>Across ({unitWords}) <input type="number" step="any" value={mapPicture.width} onchange={(e) => setPicture("width", Math.max(0.001, Number((e.currentTarget as HTMLInputElement).value) || mapPicture!.width))} data-picture-width /></label>
+            <label>Centre x <input type="number" step="any" value={mapPicture.cx} onchange={(e) => setPicture("cx", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>y <input type="number" step="any" value={mapPicture.cy} onchange={(e) => setPicture("cy", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Turned (°) <input type="number" step="any" value={mapPicture.rot_deg} onchange={(e) => setPicture("rot_deg", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Strength <input type="range" min="0.1" max="1" step="0.05" value={mapPicture.opacity} oninput={(e) => setPicture("opacity", Number((e.currentTarget as HTMLInputElement).value))} /></label>
+            <button type="button" class="door" onclick={() => void dropPicture()} data-picture-remove>Take it away</button>
           {/if}
           {#if pictureProblem}<span class="hint">{pictureProblem}</span>{/if}
         </div>
@@ -480,7 +507,7 @@
         unitWords={unitWords}
         armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}
         flatDistances={prefs.flatDistances}
-        picture={prefs.picture}
+        picture={mapPicture}
         chosen={star?.address ?? null}
         onpoint={(p) => void drop(p)}
         onsystem={linkTo}

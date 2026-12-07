@@ -67,10 +67,18 @@ export function grantField(audience: string): string {
  * from its own room; `autoNames` applies those names without asking, inside
  * `scope`.
  */
-export function addSeat(p: SeatPlan, o: { label: string; fog?: { starts_with: string; discovered_view: string }; names?: boolean; autoNames?: string[]; screens?: string[]; sealed?: boolean; embedOrigins?: string[]; brand?: SeatBrand; audience?: string }): SeatPlan {
-  let id = slug(o.label);
+/**
+ * A new seat's id (launch review 3.6, 7 Dec 2026): its label's slug for reading, then six random letters, so two
+ * campaigns' roles never share an id when files meet and renaming a role never changes it. The seat's own audience
+ * takes the same id. Tests pass `(base) => base` for ids they can name.
+ */
+export const mintSeatId = (base: string): string => `${base}-${Array.from(crypto.getRandomValues(new Uint8Array(3)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+
+export function addSeat(p: SeatPlan, o: { label: string; fog?: { starts_with: string; discovered_view: string }; names?: boolean; autoNames?: string[]; screens?: string[]; sealed?: boolean; embedOrigins?: string[]; brand?: SeatBrand; audience?: string }, mint: (base: string) => string = mintSeatId): SeatPlan {
+  const base = mint(slug(o.label));
+  let id = base;
   const taken = new Set([...p.seats.map((s) => s.id), ...p.audiences.map((a) => a.id), ...RESERVED]);
-  for (let n = 2; taken.has(id); n++) id = `${slug(o.label)}-${n}`;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
   // Sharing knowledge (PB7): a role may know what another role's audience knows, so a seat with two screens becomes
   // two roles with one audience between them.
   const shared = o.audience && p.audiences.some((a) => a.id === o.audience) ? o.audience : null;
