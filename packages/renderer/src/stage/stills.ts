@@ -24,7 +24,7 @@ function layer() {
   if (!shared) {
     const canvas = document.createElement("canvas");
     // three.js stays a lazily loaded chunk: gpu.ts is fetched only when a still is drawn.
-    shared = { canvas, gpu: import("../gpu.ts").then(({ createGpu }) => createGpu(canvas)) };
+    shared = { canvas, gpu: import("../gpu.ts").then(({ createGpu }) => createGpu(canvas, { alpha: true })) };
   }
   return shared;
 }
@@ -54,6 +54,8 @@ export interface StillOptions {
   warm_ms?: number;
   /** Let the page draw between averaged frames (default true); a strip of many stills breathes on its own schedule. */
   breathe?: boolean;
+  /** Told after each averaged frame: frames done of the most asked. */
+  onProgress?(done: number, of: number): void;
   /** Where in `into` to put it (a strip of stills); default a new canvas of the still's size at 0, 0. */
   into?: { canvas: HTMLCanvasElement; x: number; y: number };
 }
@@ -122,9 +124,12 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       ...(scene.finish ? { finish: { ...scene.finish, accumulate: k } } : {}),
       ...(k > 0 ? { jitter: restJitter(k) } : {}),
     });
-    // Kept in the same task as the draw, while the canvas still holds it: the finish's mean so far.
-    g.clearRect(at.x, at.y, w, h);
+    // Kept in the same task as the draw, while the canvas still holds it: the finish's mean so far. Without the
+    // finish (a chart's look) the mean is kept here instead: each jittered frame laid on at its share.
+    if (scene.finish || k === 0) g.clearRect(at.x, at.y, w, h);
+    g.globalAlpha = scene.finish ? 1 : 1 / (k + 1);
     g.drawImage(gl, 0, 0, gl.width, gl.height, at.x, at.y, w, h);
+    g.globalAlpha = 1;
   };
   let lit = true;
   if (o.shows) {
@@ -137,13 +142,13 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
     }
     if (!lit) return { canvas: out, backend: gpu.backend, frames: 1, ms: performance.now() - t0, lit };
   }
-  // Without the finish there is no running mean: one frame is the still.
-  const frames = scene.finish ? most : 1;
+  const frames = most;
   const t1 = performance.now();
   let n = 0;
   for (let k = 0; k < frames; k++) {
     one(k);
     n = k + 1;
+    o.onProgress?.(n, frames);
     if (k + 1 < frames && o.breathe !== false) await nextFrame();
     if (performance.now() - t1 > (o.budget_ms ?? 3000)) break;
   }
