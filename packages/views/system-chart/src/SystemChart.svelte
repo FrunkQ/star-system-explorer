@@ -490,7 +490,7 @@
   // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
-  const dims = $derived(shownView.style === "3d" || shownView.style === "true" ? "3d" : "2d");
+  const dims = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe" ? "3d" : "2d");
   // True (V10a): each world's surface is read from its level-0 tiles (the Body globe's own, about 3 s a world in the
   // kernel), one at a time, the selected world first, and kept for this page. Only on the GM's seat, which reads tiles.
   const looksTrue = $derived(shownView.style === "true");
@@ -869,8 +869,14 @@
   let stackLive = $state<string | null>(null);
   let stackLaid = $state<string | null>(null);
   let stackFloor = $state<number | null>(null);
+  /** DN2: while moving faster than the kernel can follow, the finest ground drawn, m (the note says so). */
+  let stackCapped = $state<number | null>(null);
   let stacker: { body: string; key: string; r: ReturnType<typeof nearStack> } | null = null;
+  /** The last point under the eye and when, for its motion (DN2 aims ahead along it). */
+  let lastBelow: { toward: readonly number[]; t: number; body: string } | null = null;
+  let stillTimer: ReturnType<typeof setTimeout> | null = null;
   function layStack(sysKey: string, body: string, rep: StackReport) {
+    stackCapped = rep.capped_m;
     stackLive = rep.live.join(",");
     stackLaid = rep.laid.join(",");
     stackFloor = rep.floor;
@@ -906,10 +912,21 @@
         const body = below.body;
         stacker = { body, key, r: nearStack(ctx.session, sys, body, radius_m, faces.tiles[0]?.samples ?? TILE_SAMPLES, { stains: faces.stains, got: (rep) => layStack(key, body, rep) }) };
       }
-      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px });
+      // The point's motion from the last view (views come at most five times a second); none after a pause.
+      const now = performance.now();
+      const was = lastBelow && lastBelow.body === below.body && now - lastBelow.t < 1000 ? lastBelow : null;
+      const dt = was ? Math.max(0.05, (now - was.t) / 1000) : 0;
+      const velocity = was ? below.toward.map((x, i) => (x - was.toward[i]!) / dt) : null;
+      const v_m_s = velocity ? Math.hypot(...velocity) * radius_m : 0;
+      lastBelow = { toward: below.toward, t: now, body: below.body };
+      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px, velocity, v_m_s });
+      // Come to rest: the same view, standing still, so the cap lifts and the stack finishes to the floor.
+      if (stillTimer) clearTimeout(stillTimer);
+      const r = stacker.r;
+      stillTimer = setTimeout(() => r.aim({ toward: below.toward, m_per_px: below.m_per_px }), 500);
     });
   });
-  $effect(() => () => stacker?.r.stop());
+  $effect(() => () => (stacker?.r.stop(), stillTimer && clearTimeout(stillTimer)));
   // The living star (V10c): read once a star from the kernel (its facts and activity), on the GM's seat.
   let liveStar = $state.raw<LiveStar | null>(null); // raw: a deep proxy made every read of its prominences cost on each picture
   let liveStarWhy = $state("");
@@ -994,7 +1011,9 @@
     if (!names.length) return "";
     return `Focussing on ${names.length > 2 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(" and ")}: the finer ground is being read.`;
   });
-  const trueNote = $derived([surfaceNote, focusNote, airNote, liveStarWhy ? `The star is drawn plain: ${liveStarWhy}` : "", skyNote].filter(Boolean).join(" "));
+  // DN2 (design 3.3): the speed cap said in one line while it holds.
+  const stackNote = $derived(stackCapped && looksTrue ? `Ground drawn to ${stackCapped >= 1000 ? `${sayNumber(stackCapped / 1000, 1)} km` : `${sayNumber(stackCapped, 0)} m`} while moving; it sharpens when you slow.` : "");
+  const trueNote = $derived([surfaceNote, focusNote, stackNote, airNote, liveStarWhy ? `The star is drawn plain: ${liveStarWhy}` : "", skyNote].filter(Boolean).join(" "));
   // Belt members in True (render audit item 3): a few members of each belt round the star resolved by the kernel
   // (system-3d small-sample.ts), read once per system after the worlds' surfaces (they share the kernel), GM seat only.
   let smalls = $state<{ key: string; list: SmallSample[] } | null>(null);
@@ -1192,14 +1211,14 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-floor={stackFloor ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
+<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-floor={stackFloor ?? undefined} data-stack-capped={stackCapped ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
+      <System3D wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

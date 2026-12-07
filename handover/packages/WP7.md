@@ -16,7 +16,7 @@ rows are the WP owner's (`status/world-pictures.md`); this package adds row WP7.
   `loadSurface` (ground, stains, air), in any view, not only True. One world at a time, so a world chosen meanwhile
   waits at most for the half-world read under way (the session's picture queue already puts clicks and edits first).
 - **Most used first.** The order (`warmOrder`): the chosen world, then the worlds this browser has chosen most (a count
-  kept in local storage, `sse.world-use`, counted when a world stays chosen a second; a private window starts from
+  kept in local storage, `sse4.world-use`, counted when a world stays chosen a second; a private window starts from
   nothing), then planets before moons, nearest the star first, a moon by its planet's place. The system view's True
   reader uses the same order for worlds off screen.
 - **How many, by device** (`warmCount`, from `navigator.deviceMemory`): 4 worlds at 2 GB or unknown, 6 at 4 GB, 12 at

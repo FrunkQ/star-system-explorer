@@ -9,9 +9,9 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { sayNumber, type Depth } from "../../../ui-contract/src/index.ts";
-  import { cellsAcross, granulesShow, limbLumps, narrateLumps, startGpu, type Gpu } from "../../../renderer/src/index.ts";
+  import { cellsAcross, createStage, granulesShow, limbLumps, narrateLumps } from "../../../renderer/src/index.ts";
   import { readGalleryStar, radiiOnPage, shareWords, span, type GalleryStar, type SizeMode, type StarTile } from "./star-gallery.ts";
-  import { drawStage, type StageStar } from "./star-stage.ts";
+  import { starScene, type StageStar } from "./star-stage.ts";
   import StarLife from "./StarLife.svelte";
 
   let {
@@ -42,7 +42,7 @@
   }
 
   // Sizes, remembered on this device (aids are per device).
-  const SIZE_KEY = "sse.star-gallery.size";
+  const SIZE_KEY = "sse4.star-gallery.size";
   let size = $state<SizeMode>(
     (() => {
       try {
@@ -102,68 +102,53 @@
   const radii = $derived(radiiOnPage(paged.map((t) => starOf(t.id)?.desc.now.radius_m ?? 0), FULL_R, size));
   const biggest = $derived(Math.max(0, ...paged.map((t) => starOf(t.id)?.desc.now.radius_rsun ?? 0)));
 
-  // ---- The stage: one GPU canvas over the page ----
+  // ---- The stage: one canvas over the page ----
   let host: HTMLElement | null = $state(null);
   let canvas: HTMLCanvasElement | null = $state(null);
-  let gpu: Gpu | null = null;
   let gpuState = $state<"starting" | "ready" | "none">("starting");
-  $effect(() => {
-    const c = canvas;
-    if (!c) return;
-    let gone = false;
-    void startGpu(c).then((g) => {
-      if (gone) return g?.dispose();
-      if (!g) return void (gpuState = "none");
-      gpu = g;
-      gpuState = "ready";
-    });
-    return () => {
-      gone = true;
-      gpu?.dispose();
-      gpu = null;
-      gpuState = "starting";
-    };
-  });
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let box = $state({ w: 0, h: 0 });
   let drawnCount = $state(0);
+  // The stage follows the page's size and runs a frame every refresh; a frame is drawn only when something shows a change.
   $effect(() => {
-    if (gpuState !== "ready" || !host || !canvas) return;
     const h = host;
     const cv = canvas;
-    const ro = new ResizeObserver(() => (box = { w: h.clientWidth, h: h.clientHeight }));
-    ro.observe(h);
-    let raf = 0;
+    if (!h || !cv) return;
     const t0 = performance.now();
     let drawn = "";
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      if (!gpu || document.hidden) return;
-      const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
-      const at = h.getBoundingClientRect();
-      const stars: StageStar[] = [];
-      for (const slot of h.querySelectorAll<HTMLElement>("[data-sky]")) {
-        const id = slot.dataset.sky!;
-        const g = starOf(id);
-        const r = Number(slot.dataset.r);
-        if (!g?.live || !(r > 0)) continue;
-        const s = slot.getBoundingClientRect();
-        stars.push({ key: id, live: g.live, x: s.left - at.left + s.width / 2, y: s.top - at.top + s.height / 2, r, clock: g.clock });
-      }
-      const w = Math.max(1, Math.round(at.width));
-      const hh = Math.max(1, Math.round(at.height));
-      // Drawn again only when something shows a change: the faces move on ten times a second, or the page moved. A
-      // frame of the whole page drawn every refresh starves the page on a device that draws in software.
-      const t_s = (now - t0) / 1000;
-      const sig = `${calm ? 0 : Math.floor(t_s * 10)}|${w}x${hh}@${dpr}|${stars.map((s) => `${s.key}:${Math.round(s.x)},${Math.round(s.y)},${s.r}`).join(";")}`;
-      if (sig === drawn) return;
-      drawn = sig;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(hh * dpr)) ((cv.width = Math.round(w * dpr)), (cv.height = Math.round(hh * dpr)));
-      drawStage(gpu, { width: w, height: hh, dpr, ground: "black", t_s, calm, stars });
-      if (stars.length !== drawnCount) drawnCount = stars.length;
+    const st = createStage({
+      host: h,
+      canvas: cv,
+      animate: () => true,
+      rest: 0,
+      fallback: "none",
+      onnogpu: () => (gpuState = "none"),
+      onstatus: (s) => s.backend !== "starting" && s.backend !== "none" && (gpuState = "ready"),
+      frame: (fr) => {
+        if (document.hidden) return null;
+        const at = h.getBoundingClientRect();
+        const stars: StageStar[] = [];
+        for (const slot of h.querySelectorAll<HTMLElement>("[data-sky]")) {
+          const id = slot.dataset.sky!;
+          const g = starOf(id);
+          const r = Number(slot.dataset.r);
+          if (!g?.live || !(r > 0)) continue;
+          const s = slot.getBoundingClientRect();
+          stars.push({ key: id, live: g.live, x: s.left - at.left + s.width / 2, y: s.top - at.top + s.height / 2, r, clock: g.clock });
+        }
+        // Drawn again only when something shows a change: the faces move on ten times a second, or the page moved. A
+        // frame of the whole page drawn every refresh starves the page on a device that draws in software.
+        const t_s = (fr.now - t0) / 1000;
+        const sig = `${calm ? 0 : Math.floor(t_s * 10)}|${fr.css_w}x${fr.css_h}@${fr.dpr}|${stars.map((s) => `${s.key}:${Math.round(s.x)},${Math.round(s.y)},${s.r}`).join(";")}`;
+        if (sig === drawn) return null;
+        drawn = sig;
+        if (stars.length !== drawnCount) drawnCount = stars.length;
+        return starScene({ width: fr.css_w, height: fr.css_h, dpr: fr.dpr, ground: "black", t_s, calm, stars });
+      },
+    });
+    return () => {
+      st.dispose();
+      gpuState = "starting";
     };
-    raf = requestAnimationFrame(frame);
-    return () => (cancelAnimationFrame(raf), ro.disconnect());
   });
 
   // ---- The card: one star large ----
@@ -199,31 +184,23 @@
     const c = bigCanvas;
     const g = openStar;
     const z = zoom;
-    if (!c || !g?.live) return;
-    void z;
-    let gone = false;
-    let raf = 0;
-    let big: Gpu | null = null;
-    void startGpu(c).then((x) => {
-      if (gone) return x?.dispose();
-      big = x;
-      const t0 = performance.now();
-      const frame = (now: number) => {
-        raf = requestAnimationFrame(frame);
-        if (!big || document.hidden) return;
-        const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
-        if (c.width !== BIG * dpr) c.width = c.height = BIG * dpr;
-        const r = BIG * 0.46 * zoom;
-        const off = zoom > 1 ? r * 0.62 : 0;
-        drawStage(big, { width: BIG, height: BIG, dpr, ground: "black", t_s: (now - t0) / 1000, calm, stars: [{ key: `${g.tile.id}|big`, live: g.live!, x: BIG / 2 - off, y: BIG / 2 + off, r, clock: g.clock }] });
-      };
-      raf = requestAnimationFrame(frame);
+    if (!c?.parentElement || !g?.live) return;
+    const t0 = performance.now();
+    const st = createStage({
+      host: c.parentElement,
+      canvas: c,
+      size: () => ({ width: BIG, height: BIG }),
+      animate: () => true,
+      rest: 0,
+      fallback: "none",
+      frame: (fr) => {
+        if (document.hidden) return null;
+        const r = BIG * 0.46 * z;
+        const off = z > 1 ? r * 0.62 : 0;
+        return starScene({ width: BIG, height: BIG, dpr: fr.dpr, ground: "black", t_s: (fr.now - t0) / 1000, calm, stars: [{ key: `${g.tile.id}|big`, live: g.live!, x: BIG / 2 - off, y: BIG / 2 + off, r, clock: g.clock }] });
+      },
     });
-    return () => {
-      gone = true;
-      cancelAnimationFrame(raf);
-      big?.dispose();
-    };
+    return () => st.dispose();
   });
 
   /** The cells in words: how many, how big, how long they live, and whether a disc this many pixels across shows them. */
@@ -302,7 +279,7 @@
           </li>
         {/each}
       </ul>
-      <canvas bind:this={canvas} class="overlay" style:width="{box.w}px" style:height="{box.h}px" aria-hidden="true"></canvas>
+      <canvas bind:this={canvas} class="overlay" aria-hidden="true"></canvas>
     </div>
 
     {#if shown.length > PAGE_SIZES[0]}

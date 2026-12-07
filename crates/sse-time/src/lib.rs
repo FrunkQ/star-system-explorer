@@ -33,6 +33,8 @@ mod neutron_star_tests;
 #[cfg(test)]
 mod pair_tests;
 #[cfg(test)]
+mod secular_tests;
+#[cfg(test)]
 mod series_tests;
 #[cfg(test)]
 mod spin_tests;

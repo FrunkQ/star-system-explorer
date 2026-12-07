@@ -178,7 +178,7 @@ pub(crate) fn read(
         BASE.get_or_init(sse_reference::Reference::base)
     };
     let mut said = vec![];
-    let prep = prepare(c, sheet, light_t_k, &mut said)?;
+    let prep = prepare(&block.giants, c, sheet, light_t_k, &mut said)?;
     let wl = &prep.wl;
     let nw = wl.len();
     let k_b = konst(sheet, "k_B")?;
@@ -403,7 +403,7 @@ pub(crate) fn read(
                 let t_i = d.tau * share * mat.extinction[i] * d.cover;
                 tau[i] += t_i;
                 scat[i] += t_i * mat.omega[i];
-                gsum[i] += t_i * mat.omega[i] * mat.asymmetry;
+                gsum[i] += t_i * mat.omega[i] * mat.asymmetry[i];
             }
         }
         let particles = (cover > 0.0).then(|| Particles {
@@ -553,7 +553,7 @@ pub(crate) fn read(
             optical_depth: d.tau,
             per_m: ch.map(|w| d.tau * mat.extinction[w] / thick),
             albedo: ch.map(|w| mat.omega[w]),
-            asymmetry: mat.asymmetry,
+            asymmetry: ch.map(|w| mat.asymmetry[w]).iter().sum::<f64>() / 3.0,
             haze: *haze,
         });
     }

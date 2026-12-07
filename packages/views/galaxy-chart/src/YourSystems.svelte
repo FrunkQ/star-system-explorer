@@ -4,6 +4,10 @@
   the mouse on a system says what it holds (GM only: stars, planets, moons, minor bodies, ships and stations, life,
   anything remarkable) without opening it; a press opens it. A system with no place yet is listed beside the map,
   never put somewhere made up. Presentation only: the kernel's facts, read back once per system.
+  LG1 (the Local galaxy, parity F1, F1a, F2): the map is drawn by LocalMap in every view style (Chart, 3D, True,
+  Wireframe), with a depth stretch, square, hex or Traveller grids, the galaxy's own stars round a centre system (the
+  kernel's `local_stars`), and on the GM's Edit desk SSE3's hand tools: move a system, set its depth, link two systems
+  (the record's `set_link`), take a link away, and centre the map on a system.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -11,6 +15,8 @@
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
+  import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
+  import { LOCAL_REACHES_PC, MAP_GRIDS, MAP_GRID_WORDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
@@ -38,7 +44,11 @@
   // Routes between the campaign's systems: the record's links (HW1) between places in two of them.
   let links = $state<RecordLink[]>([]);
   // HUD (rule 12): the grid and the names are the overlay; routes and systems always show.
-  const hud = $derived(viewOptions(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown.hud);
+  const shown = $derived(viewOptions(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
+  const hud = $derived(shown.hud);
+  const style = $derived(shown.style as ViewStyle);
+  const turn = $derived(MAP_TURNS[shown.seen]);
+  const wireLook = $derived(((shown as { wire?: string }).wire ?? "lines") as "lines" | "vector" | "flat" | "flat-lit");
   // Bodies the shell has shown this session, by system: a system whose read-back holds no bodies (the campaign's
   // own, which lives in the shipped fixture, not the universe) still says what it holds once the chart has drawn it.
   let seen = $state<Record<string, SystemScene["subjects"]>>({});
@@ -83,33 +93,27 @@
   // new one added at a bearing and distance from one already there. The kernel makes it; its place is one change.
   const canPlace = $derived(ctx.session.seat.authority === "gm" && ctx.workspace.mode === "edit");
   let placing = $state<{ what: "new" } | { what: "move"; system: string; title: string } | null>(null);
-  let ghost = $state<[number, number] | null>(null);
   let form = $state<{ at: MapPoint; near: { title: string; position: MapPoint } | null } | null>(null);
   let placedNote = $state<{ text: string; system: string | null } | null>(null);
   const round2 = (v: number) => Math.round(v * 100) / 100;
   function arm(p: typeof placing) {
     placing = p;
-    ghost = null;
     form = null;
     placedNote = null;
   }
-  async function drop(e: PointerEvent): Promise<boolean> {
+  async function drop(at: MapPoint): Promise<void> {
     const p = placing;
-    if (!p) return false;
-    e.preventDefault();
-    const [mx, my] = toMap(e);
-    const at = mapPointAt(laid, S, mx, my);
+    if (!p) return;
     placing = null;
-    ghost = null;
     if (p.what === "new") {
       const n = nearestPlaced(placed, at);
       form = { at, near: n && n.system.position ? { title: n.system.title, position: n.system.position } : null };
-      return true;
+      return;
     }
     const before = all.find((x) => x.system === p.system)?.position ?? null;
-    const r = await commitFields(ctx.session, ctx.workspace, { address: p.system, edits: positionEdits(at, unit, before), display: `${p.title} at ${round2(at.x)}, ${round2(at.y)}`, before_display: before ? `${p.title} where it was` : "not on the map" });
-    placedNote = { text: r.status === "applied" ? `${p.title} placed on the map. Undo takes it back.` : `Could not place ${p.title}: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`, system: null };
-    return true;
+    const to = before ? { ...at, z: before.z } : at;
+    const r = await commitFields(ctx.session, ctx.workspace, { address: p.system, edits: positionEdits(to, unit, before), display: `${p.title} at ${round2(to.x)}, ${round2(to.y)}`, before_display: before ? `${p.title} where it was` : "not on the map" });
+    placedNote = { text: r.status === "applied" ? `${p.title} ${before ? "moved" : "placed on the map"}. Undo takes it back.` : `Could not place ${p.title}: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`, system: null };
   }
   function nearHere(x: CampaignSystem) {
     if (!x.position) return;
@@ -123,19 +127,19 @@
     else ctx.workspace.revision++;
   }
   function onkey(e: KeyboardEvent) {
-    if (e.key === "Escape" && placing) arm(null);
+    if (e.key === "Escape" && (placing || linking)) (arm(null), (linking = null));
   }
   const routes = $derived(systemRoutes(links, all.map((x) => x.system)));
-  let zoom = $state(1);
-  let pan = $state<[number, number]>([0, 0]);
   // A lone system (or an empty map the GM is about to place on) is drawn in a frame at least this many units across.
   const laid = $derived(layoutSystems(all, S, 56, MIN_SPAN));
   const at = $derived(new Map(laid.marks.map((m) => [m.system, m])));
   const placed = $derived(all.filter((x) => at.has(x.system)));
   const unplaced = $derived(all.filter((x) => !at.has(x.system)));
   const unit = $derived(placed.find((x) => x.unit)?.unit ?? null);
-  const ghostPoint = $derived(ghost ? mapPointAt(laid, S, ghost[0], ghost[1]) : null);
-  const ghostNear = $derived(ghostPoint ? nearestPlaced(placed, ghostPoint) : null);
+  const ghostSay = (p: MapPoint) => {
+    const n = nearestPlaced(placed, p);
+    return n ? `${round2(n.distance)} ${unitWords} from ${n.system.title}, bearing ${Math.round(n.bearing_deg)}°` : `${round2(p.x)}, ${round2(p.y)} ${unitWords}`;
+  };
   // Map layers (territory OV3 and OV4): a stacked pack's area layer, its holdings coloured out from each held system to
   // the layer's reach on this map, nearest held system winning where reaches meet. Shown when a pack declares one.
   const packs = $derived.by(() => {
@@ -162,7 +166,6 @@
   });
   const unitDerived = $derived(placed.find((x) => x.unit)?.unit ?? null);
   const reachMap = $derived(reachInMapUnits(layerReach, unitDerived));
-  const mapAt = (p: readonly number[]) => ({ x: S / 2 + (p[0]! - laid.centre[0]) * (1 / laid.unitsPerPx), y: S / 2 - (p[1]! - laid.centre[1]) * (1 / laid.unitsPerPx) });
   const areaItems = $derived.by<AreaItem[]>(() => {
     if (!holdings.length || !placed.length) return [];
     const reach = reachMap ?? layerReach.value;
@@ -180,64 +183,190 @@
   const unitWords = $derived(unit === "ly" ? "light years" : unit === "pc" ? "parsecs" : unit ? unit : "map units");
   // One of them: "1 light year", "1 map unit".
   const unitOne = $derived(unitWords.endsWith("s") ? unitWords.slice(0, -1) : unitWords);
-  const bar = $derived(mapScaleBar(laid.unitsPerPx / zoom, 110));
-  // The grid under HUD: one line every scale-bar length, through the map's middle.
-  const grid = $derived(gridLines(S, mapScaleBar(laid.unitsPerPx, 110).px));
-
-  // Zoom and slide (interface rule 11: a flat chart zooms and slides): the wheel or a pinch zooms about the pointer,
-  // a drag slides. Double-click puts it back.
-  const view = $derived(`${S / 2 - S / 2 / zoom - pan[0]} ${S / 2 - S / 2 / zoom - pan[1]} ${S / zoom} ${S / zoom}`);
-  let svg = $state<SVGSVGElement | null>(null);
-  function toMap(e: { clientX: number; clientY: number }): [number, number] {
-    const r = svg?.getBoundingClientRect();
-    if (!r || !r.width) return [S / 2, S / 2];
-    const [vx, vy, vw] = view.split(" ").map(Number) as [number, number, number];
-    return [vx + ((e.clientX - r.left) / r.width) * vw, vy + ((e.clientY - r.top) / r.height) * vw];
-  }
-  function onwheel(e: WheelEvent) {
-    e.preventDefault();
-    const [mx, my] = toMap(e);
-    const z = Math.min(40, Math.max(1, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
-    // Keep the point under the pointer where it is.
-    const cx = S / 2 - pan[0];
-    const cy = S / 2 - pan[1];
-    const nx = mx - ((mx - cx) * zoom) / z;
-    const ny = my - ((my - cy) * zoom) / z;
-    zoom = z;
-    pan = z === 1 ? [0, 0] : [S / 2 - nx, S / 2 - ny];
-  }
-  let drag: { x: number; y: number; pan: [number, number]; moved: boolean } | null = null;
-  function ondown(e: PointerEvent) {
-    if (e.button !== 0) return;
-    if (placing) return void drop(e);
-    drag = { x: e.clientX, y: e.clientY, pan, moved: false };
-  }
-  function onmove(e: PointerEvent) {
-    if (placing) ghost = toMap(e);
-    if (!drag || !svg) return;
-    const r = svg.getBoundingClientRect();
-    const k = S / zoom / (r.width || 1);
-    const dx = (e.clientX - drag.x) * k;
-    const dy = (e.clientY - drag.y) * k;
-    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-    if (drag.moved) pan = [drag.pan[0] + dx, drag.pan[1] + dy];
-  }
-  function onup() {
-    drag = null;
-  }
-
   // The hover peek (dynamic minimalism): with a mouse, resting on a system says what it holds.
   let peek = $state<{ system: string; x: number; y: number } | null>(null);
   const peeked = $derived(peek ? all.find((x) => x.system === peek!.system) : undefined);
   function rest(e: PointerEvent, x: CampaignSystem) {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" && e.pointerType !== "") return;
     const host = (e.currentTarget as Element).closest(".ys")?.getBoundingClientRect();
     const r = (e.currentTarget as Element).getBoundingClientRect();
     if (!host) return;
     peek = { system: x.system, x: r.left + r.width / 2 - host.left, y: r.bottom - host.top };
   }
   const leave = (x: CampaignSystem) => peek?.system === x.system && (peek = null);
-  const size = (x: CampaignSystem) => 5 + Math.min(4, x.summary.stars) * 1.5;
+
+  // ── LG1: the map's own settings, the galaxy's stars, and SSE3's hand tools ──
+
+  // Kept on this device per universe (the campaign's own picture of its map is a later step).
+  const root = $derived(all[0]?.system.split("/")[0] ?? "");
+  const prefKey = $derived(`sse4.local-map.${root}`);
+  type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
+  type MapPrefs = { grid: MapGrid; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
+  let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
+  let prefsFor = "";
+  $effect(() => {
+    if (!root || prefsFor === root) return;
+    prefsFor = root;
+    try {
+      const raw = globalThis.localStorage?.getItem(prefKey);
+      prefs = raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<MapPrefs>) } : { ...DEFAULT_PREFS };
+    } catch {
+      prefs = { ...DEFAULT_PREFS };
+    }
+  });
+  function setPref<K extends keyof MapPrefs>(k: K, v: MapPrefs[K]) {
+    prefs = { ...prefs, [k]: v };
+    try {
+      globalThis.localStorage?.setItem(prefKey, JSON.stringify(prefs));
+    } catch {
+      /* a full or blocked store only loses the setting */
+    }
+  }
+  const hexSize = $derived(parsecInUnit(unit ?? (placed.length ? null : "pc")));
+  const gridChoices = $derived(MAP_GRIDS.filter((g) => g !== "traveller" || hexSize !== null));
+  const shownGrid = $derived<MapGrid>(prefs.grid === "traveller" && hexSize === null ? "hex" : prefs.grid);
+
+  // The centre system: the GM's "Centre the map here", else the campaign's own, else the first placed.
+  // With nothing placed yet (a Solar System campaign, say), the galaxy's stars still show, round the campaign's own
+  // system (or its first), which then stands at the map's middle.
+  const loneCentre = $derived(placed.length ? null : (all.find((x) => x.system === ownSystem) ?? all[0] ?? null));
+  const centre = $derived(
+    placed.find((x) => x.system === prefs.centre) ?? placed.find((x) => x.system === ownSystem) ?? placed[0] ?? (loneCentre ? { ...loneCentre, position: { x: 0, y: 0, z: 0 } } : null),
+  );
+  let local = $state<LocalStars | null>(null);
+  let localProblem = $state<string | null>(null);
+  let lgen = 0;
+  $effect(() => {
+    const reach = prefs.reach;
+    const c = centre?.system;
+    const systems = all.map((x) => x.system);
+    void ctx.workspace.revision;
+    const g = ++lgen;
+    if (!reach || !c || !ctx.session.localStars) return void ((local = null), (localProblem = null));
+    localProblem = null;
+    const ask = { radius_pc: reach, systems, limit: 4000 };
+    void ctx.session.localStars({ centre: c, ...ask }).then(async (r) => {
+      if (g !== lgen) return;
+      if (!r.ok && r.code === "bad_address" && ctx.session.localStars) {
+        // Not adopted, so no star of its own: show the stars at the Sun's distance from the galaxy's centre, and say so.
+        const sun = await ctx.session.localStars(ask);
+        if (g !== lgen) return;
+        if (sun.ok) {
+          local = readLocalStars(sun.local);
+          localProblem = `${centre?.title ?? "This system"} has no star of its own among the galaxy's yet (it is given one when it is adopted), so these are the stars at the Sun's distance from the galaxy's centre.`;
+          return;
+        }
+      }
+      if (!r.ok) return void ((local = null), (localProblem = r.message));
+      local = readLocalStars(r.local);
+    });
+  });
+  // Laid round the centre on the map; a campaign system's own slot star is the system itself, so it is not drawn twice.
+  const fieldStars = $derived.by<MapStar[]>(() => {
+    if (!local || !centre?.position) return [];
+    const out: MapStar[] = [];
+    for (const s of local.stars) {
+      if (s.system || s.centre) continue;
+      const at = starOnMap(s, centre.position, unit);
+      if (at) out.push({ at, star: s });
+    }
+    return out;
+  });
+  const mapSystems = $derived<MapSystem[]>(
+    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })),
+  );
+
+  // A field star pressed: it says what it is, and on the GM's seat it can be grown into a system (the home cell's way).
+  let star = $state<LocalStar | null>(null);
+  let growNote = $state<string | null>(null);
+  async function growStar(s: LocalStar) {
+    growNote = "Growing…";
+    const r = await ctx.session.adopt({ formation: { seed: s.address, from_star: s.address } });
+    if (!r.ok) return void (growNote = r.code === "already_adopted" ? "This star is already a system in the campaign." : r.message);
+    const sys = r.result.systems[0] ?? s.address;
+    const note = `${systemShort(s.address)} is now a system in the campaign, grown from its own birth.`;
+    growNote = note;
+    if (ctx.adopted) ctx.adopted([{ system: sys, title: systemShort(s.address) }], note, r.result.state_hash);
+    else ctx.workspace.revision++;
+  }
+
+  // Link two systems (SSE3's "Link"): press Link on one, then the other on the map or in the list.
+  let linking = $state<{ from: string; title: string } | null>(null);
+  let linkForm = $state<{ a: string; b: string; name: string; kind: string; one_way: boolean } | null>(null);
+  let linkNote = $state<string | null>(null);
+  function linkTo(b: string) {
+    const l = linking;
+    if (!l || b === l.from) return;
+    linking = null;
+    linkForm = { a: l.from, b, name: "", kind: "", one_way: false };
+  }
+  async function saveLink() {
+    const f = linkForm;
+    if (!f || !ctx.session.setLink) return;
+    const id = `map-${links.length + 1}-${f.a.split("/").pop()}-${f.b.split("/").pop()}`.replace(/[^A-Za-z0-9_.@-]/g, "_");
+    const r = await ctx.session.setLink({ id, a: f.a, b: f.b, ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.kind.trim() ? { kind: f.kind.trim() } : {}), ...(f.one_way ? { one_way: true } : {}) });
+    linkForm = null;
+    linkNote = r.ok ? "Linked." : `Could not link them: ${r.message}`;
+    ctx.workspace.revision++;
+  }
+  async function unlink(r: (typeof routes)[number]) {
+    if (!ctx.session.setLink) return;
+    for (const id of r.links) {
+      const l = links.find((x) => x.id === id);
+      if (l) await ctx.session.setLink({ id: l.id, a: l.a, b: l.b, withdraw: true });
+    }
+    linkNote = "Link taken away.";
+    ctx.workspace.revision++;
+  }
+  const titleOf = (sys: string) => all.find((x) => x.system === sys)?.title ?? sys;
+  const routeLength = (r: { a: string; b: string }) => {
+    const p = all.find((x) => x.system === r.a)?.position;
+    const q = all.find((x) => x.system === r.b)?.position;
+    return p && q ? mapDistance(p, q, prefs.flatDistances) : null;
+  };
+
+  // Set depth (SSE3's "Set Depth…"): its height above or below the plane, one change, one Undo.
+  let depthOf = $state<{ system: string; title: string; z: number } | null>(null);
+  async function saveDepth() {
+    const d = depthOf;
+    const before = d ? all.find((x) => x.system === d.system)?.position : null;
+    if (!d || !before) return;
+    depthOf = null;
+    const r = await commitFields(ctx.session, ctx.workspace, { address: d.system, edits: positionEdits({ ...before, z: Number(d.z) || 0 }, unit, before), display: `${d.title} at height ${round2(Number(d.z) || 0)} ${unitWords}`, before_display: `${d.title} at height ${round2(before.z)}` });
+    placedNote = { text: r.status === "applied" ? `${d.title} is now ${round2(Number(d.z) || 0)} ${unitWords} ${Number(d.z) >= 0 ? "above" : "below"} the plane. Undo takes it back.` : `Could not set its depth: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`, system: null };
+  }
+
+  // A picture behind the stars (SSE3's map background, parity F2): a scan of a printed map, a sector sheet, a nebula.
+  // Shrunk to at most 1600 pixels and kept on this device with the map's other settings.
+  let pictureOpen = $state(false);
+  let pictureProblem = $state<string | null>(null);
+  async function takePicture(file: File) {
+    pictureProblem = null;
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(bmp.width * k));
+      c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+      const url = c.toDataURL("image/jpeg", 0.85);
+      const span = Math.max(MIN_SPAN, laid.unitsPerPx * (S - 112));
+      const mid = centre?.position ?? { x: laid.centre[0], y: laid.centre[1], z: 0 };
+      setPref("picture", { url, width: round2(span), aspect: c.height / c.width, cx: round2(mid.x), cy: round2(mid.y), rot_deg: 0, opacity: 0.6 });
+      if (!globalThis.localStorage?.getItem(prefKey)?.includes(url.slice(-32))) pictureProblem = "The picture is too big to keep on this device: it shows until the page is reloaded.";
+    } catch (e) {
+      pictureProblem = `That picture could not be read: ${(e as Error).message}`;
+    }
+  }
+  function setPicture<K extends keyof MapPicture>(k: K, v: MapPicture[K]) {
+    if (prefs.picture) setPref("picture", { ...prefs.picture, [k]: v });
+  }
+
+  // The list view (SSE3's list): every system with its place and its distance from the centre.
+  let listView = $state(false);
+  const fromCentre = (x: CampaignSystem) => (centre?.position && x.position ? mapDistance(centre.position, x.position, prefs.flatDistances) : null);
+  const bearingFromCentre = (x: CampaignSystem) => (centre?.position && x.position && x !== centre ? bearingTo(centre.position, x.position).bearing_deg : null);
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -253,72 +382,116 @@
     <div class="placebar">
       <button type="button" class="go" aria-pressed={placing?.what === "new"} onclick={() => arm(placing?.what === "new" ? null : { what: "new" })} data-place-system>Place a system…</button>
       {#if placing}<span class="hint" role="status" data-place-armed>Press on the map where {placing.what === "new" ? "the new system" : placing.title} should go. Esc puts it away.</span>{/if}
+      {#if linking}<span class="hint" role="status" data-link-armed>Press the system to link {linking.title} to, on the map or in the list. Esc puts it away.</span>{/if}
       {#if placedNote}<span class="hint" role="status" data-placed-note>{placedNote.text}{#if placedNote.system} <a href={placeHash({ scale: "system", system: placedNote.system })} data-placed-open>Open it ›</a>{/if}</span>{/if}
+      {#if linkNote}<span class="hint" role="status" data-link-note>{linkNote}</span>{/if}
     </div>
     {#if form}
       {#key form}<PlaceSystem session={ctx.session} workspace={ctx.workspace} at={form.at} near={form.near} {unit} onplaced={placedOne} oncancel={() => (form = null)} />{/key}
     {/if}
+    {#if linkForm}
+      <form class="linkform" data-link-form onsubmit={(e) => (e.preventDefault(), void saveLink())}>
+        <b>Link {titleOf(linkForm.a)} to {titleOf(linkForm.b)}</b>
+        <label>Name <input bind:value={linkForm.name} placeholder="the Spinward Gate" data-link-name /></label>
+        <label>Kind <input bind:value={linkForm.kind} placeholder="jump-2 lane" data-link-kind /></label>
+        <label><input type="checkbox" bind:checked={linkForm.one_way} data-link-one-way /> One way, from {titleOf(linkForm.a)}</label>
+        <button type="submit" class="go" data-link-save>Link them</button>
+        <button type="button" onclick={() => (linkForm = null)}>Cancel</button>
+      </form>
+    {/if}
+    {#if depthOf}
+      <form class="linkform" data-depth-form onsubmit={(e) => (e.preventDefault(), void saveDepth())}>
+        <label>{depthOf.title}'s height above the plane ({unitWords}, below is negative) <input type="number" step="any" bind:value={depthOf.z} data-depth-z /></label>
+        <button type="submit" class="go" data-depth-save>Set depth</button>
+        <button type="button" onclick={() => (depthOf = null)}>Cancel</button>
+      </form>
+    {/if}
+  {/if}
+
+  {#if listed && (placed.length || canPlace || loneCentre)}
+    <div class="mapbar" data-map-bar>
+      <label>Grid
+        <select value={shownGrid} onchange={(e) => setPref("grid", (e.currentTarget as HTMLSelectElement).value as MapGrid)} data-map-grid-choice>
+          {#each gridChoices as g (g)}<option value={g}>{MAP_GRID_WORDS[g]}</option>{/each}
+        </select>
+      </label>
+      {#if style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0)}
+        <label>Heights
+          <select value={String(prefs.stretch)} onchange={(e) => setPref("stretch", Number((e.currentTarget as HTMLSelectElement).value))} data-map-stretch>
+            {#each [1, 2, 5, 10] as k (k)}<option value={String(k)}>{k === 1 ? "as they are" : `stretched ${k}×`}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if ctx.session.seat.authority === "gm" && ctx.session.localStars && centre}
+        <label>The galaxy's stars
+          <select value={String(prefs.reach)} onchange={(e) => setPref("reach", Number((e.currentTarget as HTMLSelectElement).value))} data-map-reach>
+            <option value="0">hidden</option>
+            {#each LOCAL_REACHES_PC as r (r)}<option value={String(r)}>within {r} pc of {centre.title}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <label><input type="checkbox" checked={prefs.flatDistances} onchange={(e) => setPref("flatDistances", (e.currentTarget as HTMLInputElement).checked)} data-map-flat /> Distances leave height out</label>
+      <button type="button" class="door" aria-pressed={listView} onclick={() => (listView = !listView)} data-map-list>{listView ? "Map" : "List"}</button>
+      {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" aria-expanded={pictureOpen} onclick={() => (pictureOpen = !pictureOpen)} data-map-picture-door>Picture behind {pictureOpen ? "‹" : "›"}</button>{/if}
+      {#if pictureOpen}
+        <div class="picturebar" data-picture-bar>
+          <label>Picture <input type="file" accept="image/*" onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void takePicture(f); }} data-picture-file /></label>
+          {#if prefs.picture}
+            <label>Across ({unitWords}) <input type="number" step="any" value={prefs.picture.width} onchange={(e) => setPicture("width", Math.max(0.001, Number((e.currentTarget as HTMLInputElement).value) || prefs.picture!.width))} data-picture-width /></label>
+            <label>Centre x <input type="number" step="any" value={prefs.picture.cx} onchange={(e) => setPicture("cx", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>y <input type="number" step="any" value={prefs.picture.cy} onchange={(e) => setPicture("cy", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Turned (°) <input type="number" step="any" value={prefs.picture.rot_deg} onchange={(e) => setPicture("rot_deg", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Strength <input type="range" min="0.1" max="1" step="0.05" value={prefs.picture.opacity} oninput={(e) => setPicture("opacity", Number((e.currentTarget as HTMLInputElement).value))} /></label>
+            <button type="button" class="door" onclick={() => setPref("picture", null)} data-picture-remove>Take it away</button>
+          {/if}
+          {#if pictureProblem}<span class="hint">{pictureProblem}</span>{/if}
+        </div>
+      {/if}
+      {#if prefs.reach && local}<span class="hint" data-local-said={fieldStars.length}>{local.total} stars within {local.radius_pc} pc of {centre?.title}{local.total > local.stars.length ? `, the nearest ${local.stars.length} drawn` : ""}.</span>{/if}
+      {#if localProblem}<span class="hint" data-local-problem>{localProblem}</span>{/if}
+    </div>
   {/if}
 
   <div class="split">
-    {#if placed.length || canPlace}
-      <figure class="map" class:placing={!!placing}>
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <svg
-          bind:this={svg}
-          viewBox={view}
-          role="img"
-          aria-label="The campaign's systems seen from above"
-          {onwheel}
-          onpointerdown={ondown}
-          onpointermove={onmove}
-          onpointerup={onup}
-          onpointerleave={onup}
-          ondblclick={() => ((zoom = 1), (pan = [0, 0]))}
-          data-zoom={zoom}
-          data-placing={placing ? placing.what : undefined}
-        >
-          <rect class="box" x="8" y="8" width={S - 16} height={S - 16} />
-          {#if hudShows(hud, "grid") && placed.length > 1}
-            <g class="grid" data-grid>{#each grid as v (v)}<line x1={v} y1="8" x2={v} y2={S - 8} /><line x1="8" y1={v} x2={S - 8} y2={v} />{/each}</g>
-          {/if}
-          {#if areaOverlays.length}<Overlays overlays={areaOverlays} at={mapAt} scale={1 / laid.unitsPerPx} {lift} />{/if}
-          {#each routes as r (r.a + "|" + r.b)}
-            {@const p = at.get(r.a)}
-            {@const q = at.get(r.b)}
-            {#if p && q}
-              <line class="route" class:one-way={r.one_way} x1={p.px} y1={p.py - p.pz} x2={q.px} y2={q.py - q.pz} marker-end={r.one_way ? "url(#ys-arrow)" : undefined} data-route={r.links.join(" ")}><title>{r.words.length ? r.words.join(", ") : "A route the record holds"}</title></line>
-            {/if}
+    {#if listView && placed.length}
+      <table class="list" data-system-list>
+        <thead><tr><th>System</th><th>Holds</th><th>Place ({unitWords})</th><th>From {centre?.title ?? "the centre"}</th></tr></thead>
+        <tbody>
+          {#each [...placed].sort((a, b) => (fromCentre(a) ?? 0) - (fromCentre(b) ?? 0)) as x (x.system)}
+            {@const d = fromCentre(x)}
+            {@const br = bearingFromCentre(x)}
+            <tr><td><a href={link(x)} data-system={x.system}>{x.title}</a></td><td>{summaryWords(x.summary)}</td><td>{[x.position!.x, x.position!.y, x.position!.z].map((v) => round2(v)).join(", ")}</td><td>{d === null ? "" : `${sayNumber(d, 3)} ${unitWords}${br === null ? "" : `, bearing ${Math.round(br)}°`}`}</td></tr>
           {/each}
-          <defs><marker id="ys-arrow" viewBox="0 0 8 8" refX="14" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrow" /></marker></defs>
-          {#each placed as x (x.system)}
-            {@const m = at.get(x.system)!}
-            <a href={link(x)} class="sys" data-system={x.system} aria-label="{x.title}: {summaryWords(x.summary)}" onpointerenter={(e) => rest(e, x)} onpointerleave={() => leave(x)} onclick={(e) => drag?.moved && e.preventDefault()}>
-              {#if Math.abs(m.pz) > 1}<line class="stalk" x1={m.px} y1={m.py} x2={m.px} y2={m.py - m.pz} />{/if}
-              <Pencilled pen={penFor(x)} cx={m.px} cy={m.py - m.pz} r={(size(x) + (x.summary.stars > 1 ? 4 : 0)) / Math.sqrt(zoom)}>
-                <circle class="star" class:life={x.summary.life.length > 0} cx={m.px} cy={m.py - m.pz} r={size(x) / Math.sqrt(zoom)} />
-                {#if x.summary.stars > 1}<circle class="ring" cx={m.px} cy={m.py - m.pz} r={(size(x) + 4) / Math.sqrt(zoom)} />{/if}
-              </Pencilled>
-              {#if hudShows(hud, "labels")}<text class="name" x={m.px + (size(x) + 6) / Math.sqrt(zoom)} y={m.py - m.pz + 4 / Math.sqrt(zoom)} style="font-size: {18 / Math.sqrt(zoom)}px; {penStyle(penFor(x), 'name')}">{x.title}</text>{/if}
-            </a>
-          {/each}
-          {#if placing && ghost && ghostPoint}
-            <g class="ghost" data-place-ghost aria-hidden="true">
-              {#if ghostNear && ghostNear.system.position}
-                {@const f = drawAt(laid, S, ghostNear.system.position)}
-                <line class="reach" x1={f.px} y1={f.py - f.pz} x2={ghost[0]} y2={ghost[1]} />
-              {/if}
-              <circle cx={ghost[0]} cy={ghost[1]} r={7 / Math.sqrt(zoom)} />
-              <text x={ghost[0] + 12 / Math.sqrt(zoom)} y={ghost[1] - 8 / Math.sqrt(zoom)} style="font-size: {14 / Math.sqrt(zoom)}px" data-place-readout>{ghostNear ? `${round2(ghostNear.distance)} ${unitWords} from ${ghostNear.system.title}, bearing ${Math.round(ghostNear.bearing_deg)}°` : `${round2(ghostPoint.x)}, ${round2(ghostPoint.y)} ${unitWords}`}</text>
-            </g>
-          {/if}
-          {#if !placed.length && !placing}<text class="empty" x={S / 2} y={S / 2} text-anchor="middle">No system has a place yet. Place a system, or place one from the list.</text>{/if}
-        </svg>
-        <figcaption class="hint">
-          {#if placed.length > 1}<span class="bar" style="width: {(bar.px / S) * 100}%" data-scale-bar></span>
-          {bar.units} {bar.units === 1 ? unitOne : unitWords}{" · "}{/if}seen from above, x across, y up; a stalk drops to the map from a system above or below it. A ringed dot holds more than one star; a coloured one holds life. Wheel to zoom, drag to slide, double-click to put it back.
-        </figcaption>
-      </figure>
+        </tbody>
+      </table>
+    {:else if placed.length || canPlace || fieldStars.length}
+      <LocalMap
+        systems={mapSystems}
+        {routes}
+        stars={fieldStars}
+        {style}
+        {turn}
+        stretch={prefs.stretch}
+        grid={shownGrid}
+        {hexSize}
+        names={hudShows(hud, "labels")}
+        showGrid={hudShows(hud, "grid") && mapSystems.length + fieldStars.length > 1}
+        wire={wireLook}
+        unitWords={unitWords}
+        armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}
+        flatDistances={prefs.flatDistances}
+        picture={prefs.picture}
+        chosen={star?.address ?? null}
+        onpoint={(p) => void drop(p)}
+        onsystem={linkTo}
+        onstar={(s) => ((star = s), (growNote = null))}
+        onrest={(e, sys) => { const x = all.find((y) => y.system === sys); if (x) rest(e, x); }}
+        onleave={(sys) => { const x = all.find((y) => y.system === sys); if (x) leave(x); }}
+      >
+        {#snippet under(at: (p: readonly number[]) => { x: number; y: number }, scale: number)}
+          {#if areaOverlays.length}<Overlays overlays={areaOverlays} {at} {scale} {lift} />{/if}
+        {/snippet}
+      </LocalMap>
     {/if}
 
     <aside class="unplaced">
@@ -331,7 +504,16 @@
           <button type="button" class="door" aria-expanded={naming === x.system} onclick={() => (naming = naming === x.system ? null : x.system)} data-names-door={x.system}>Names here {naming === x.system ? "‹" : "›"}</button>
           {#if canPlace && x.system !== ownSystem && x.source !== "campaign"}
             {#if x.position}<button type="button" class="door" onclick={() => nearHere(x)} data-add-near={x.system}>Add near here ›</button>
+              <button type="button" class="door" aria-pressed={placing?.what === "move" && placing.system === x.system} onclick={() => arm({ what: "move", system: x.system, title: x.title })} data-move={x.system}>Move</button>
+              <button type="button" class="door" onclick={() => ((depthOf = { system: x.system, title: x.title, z: round2(x.position!.z) }), (linkForm = null))} data-set-depth={x.system}>Set depth…</button>
             {:else}<button type="button" class="door" aria-pressed={placing?.what === "move" && placing.system === x.system} onclick={() => arm({ what: "move", system: x.system, title: x.title })} data-place-on-map={x.system}>Place on the map</button>{/if}
+          {/if}
+          {#if canPlace && ctx.session.setLink}
+            {#if linking && linking.from !== x.system}<button type="button" class="door" onclick={() => linkTo(x.system)} data-link-here={x.system}>Link here</button>
+            {:else}<button type="button" class="door" aria-pressed={linking?.from === x.system} onclick={() => ((linking = linking?.from === x.system ? null : { from: x.system, title: x.title }), arm(null), (linkNote = null))} data-link-from={x.system}>Link…</button>{/if}
+          {/if}
+          {#if x.position && placed.length > 1}
+            <button type="button" class="door" aria-pressed={centre?.system === x.system} onclick={() => setPref("centre", x.system)} data-centre={x.system}>{centre?.system === x.system ? "The map's centre" : "Centre here"}</button>
           {/if}
           {#if naming === x.system}
             <div class="names" data-names-open={x.system}><NamesHere session={ctx.session} workspace={ctx.workspace} address={x.system} label={x.title} depth={ctx.workspace.depth ?? "science"} /></div>
@@ -359,6 +541,28 @@
             <p class="hint" data-layer-said={areaItems.length}>{holdings.length ? `${new Set(holdings.map((h) => h.key)).size} holders here, coloured out ${reachMap !== null ? `${Math.round(reachMap * 100) / 100} ${unitWords}` : `${layerReach.value} map units (the map gives no unit; the layer says ${layerReach.value} ${layerReach.unit})`} from each held system.` : "Nothing held on this layer yet."}</p>
             {#if areaItems.length}<AreaKey items={areaItems} bind:lift compact title="Key for {layerSpec?.label ?? layer}" />{/if}
           {/if}
+        </div>
+      {/if}
+      {#if routes.length}
+        <h3>Links</h3>
+        <ul class="links" data-links={routes.length}>
+          {#each routes as r (r.a + "|" + r.b)}
+            {@const d = routeLength(r)}
+            <li data-link-row={r.links.join(" ")}>
+              <span>{titleOf(r.a)} {r.one_way ? "→" : "–"} {titleOf(r.b)}{r.words.length ? ` · ${r.words.join(", ")}` : ""}{d !== null ? ` · ${sayNumber(d, 3)} ${unitWords}` : ""}</span>
+              {#if canPlace && ctx.session.setLink}<button type="button" class="door" onclick={() => void unlink(r)} data-unlink={r.links.join(" ")}>Take away</button>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if star}
+        <div class="starcard" data-field-card={star.address}>
+          <b>{systemShort(star.address)}</b>
+          <span>{sayNumber(star.distance_pc, 3)} pc from {centre?.title ?? "the centre"} · {star.phase || "a star"}, {sayNumber(star.mass_msun, 2)} M☉{star.companions ? ` with ${star.companions} companion${star.companions > 1 ? "s" : ""}` : ""}{star.teff_k ? ` · ${Math.round(star.teff_k)} K` : ""}</span>
+          <span>Moving at {sayNumber(Math.hypot(...star.v_kms), 2)} km/s against {centre?.title ?? "the centre"}, {star.radial_kms < 0 ? "closing" : "opening"} at {sayNumber(Math.abs(star.radial_kms), 2)} km/s.</span>
+          {#if ctx.session.seat.authority === "gm"}<button type="button" class="door" onclick={() => star && void growStar(star)} data-grow-field={star.address}>Grow a system here</button>{/if}
+          <button type="button" class="door" onclick={() => (star = null)}>Put it away</button>
+          {#if growNote}<span class="hint" data-grow-note>{growNote}</span>{/if}
         </div>
       {/if}
       <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => (ctx.adopted ? ctx.adopted([{ system, title }], note, hash) : ctx.workspace.revision++)} />
@@ -405,84 +609,55 @@
     gap: 16px;
     align-items: flex-start;
   }
-  .map {
-    margin: 0;
-    flex: 1 1 420px;
-    max-width: min(640px, 72vh);
-  }
-  svg {
-    width: 100%;
-    aspect-ratio: 1;
-    display: block;
-    touch-action: none;
-    cursor: grab;
-  }
-  .box {
-    fill: none;
-    stroke: var(--sse-rule);
-    vector-effect: non-scaling-stroke;
-  }
-  .grid line {
-    stroke: var(--sse-rule);
-    stroke-width: 0.5;
-    vector-effect: non-scaling-stroke;
-  }
-  .route {
-    stroke: var(--sse-accent);
-    stroke-width: 1.5;
-    vector-effect: non-scaling-stroke;
-  }
-  .route.one-way {
-    stroke-dasharray: 6 4;
-  }
-  .arrow {
-    fill: var(--sse-accent);
-  }
-  .star {
-    fill: var(--sse-ink);
-    stroke: var(--sse-ground);
-    stroke-width: 1.5;
-    vector-effect: non-scaling-stroke;
-  }
-  .star.life {
-    fill: var(--sse-accent);
-  }
-  .ring {
-    fill: none;
-    stroke: var(--sse-ink);
-    vector-effect: non-scaling-stroke;
-  }
-  .stalk {
-    stroke: var(--sse-ink-muted);
-    stroke-dasharray: 2 3;
-    vector-effect: non-scaling-stroke;
-  }
-  .sys:hover .star,
-  .sys:focus-visible .star {
-    stroke: var(--sse-accent);
-    stroke-width: 3;
-  }
-  .name {
-    fill: var(--sse-ink);
-    font-family: var(--sse-font-display);
-    font-style: italic;
-    paint-order: stroke;
-    stroke: var(--sse-ground);
-    stroke-width: 4px;
-  }
   .hint {
     color: var(--sse-ink-muted);
     font-size: 12px;
   }
-  .bar {
-    display: block;
-    height: 0;
-    border-top: 2px solid var(--sse-ink);
-    margin-bottom: 4px;
-  }
   .unplaced {
     flex: 1 1 260px;
     max-width: 420px;
+  }
+  .mapbar,
+  .picturebar,
+  .linkform {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .linkform {
+    border-left: 2px solid var(--sse-accent);
+    padding: 6px 10px;
+  }
+  .list {
+    flex: 1 1 420px;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .list th,
+  .list td {
+    text-align: left;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--sse-rule);
+  }
+  .links {
+    margin-bottom: 10px !important;
+  }
+  .links li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 8px;
+  }
+  .starcard {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 10px 0;
+    padding: 6px 10px;
+    border-left: 2px solid var(--sse-accent);
   }
   .layers {
     margin-top: 12px;
@@ -576,7 +751,6 @@
     font-style: italic;
   }
   @media (max-width: 600px) {
-    .map,
     .unplaced {
       flex-basis: 100%;
       max-width: none;
@@ -590,27 +764,5 @@
   }
   .placebar .go[aria-pressed="true"] {
     border-color: var(--sse-accent);
-  }
-  .map.placing svg {
-    cursor: crosshair;
-  }
-  .ghost circle {
-    fill: none;
-    stroke: var(--sse-accent);
-    stroke-width: 1.5;
-    stroke-dasharray: 3 2;
-  }
-  .ghost .reach {
-    stroke: var(--sse-accent);
-    stroke-width: 0.8;
-    stroke-dasharray: 4 4;
-    opacity: 0.7;
-  }
-  .ghost text {
-    fill: var(--sse-accent);
-  }
-  .empty {
-    fill: var(--sse-ink-muted);
-    font-size: 14px;
   }
 </style>

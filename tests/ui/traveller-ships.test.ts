@@ -3,26 +3,22 @@
 // Checks: the list is whole and each template points at its ship; the designer draws every one in every style, with a
 // hold of exactly the ship's cargo tonnage in displacement tons and a jump tank of a tenth of the hull per parsec; the
 // pack carries Mongoose's notice word for word and the Packs screen lists it.
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { packShips } from "../../packages/ui-contract/src/route.ts";
 import { packSummary } from "../../packages/ui-contract/src/packs-edit.ts";
 import type { PackDoc } from "../../packages/ui-contract/src/physics.ts";
-import { designShip, needsOf, type DesignRules, type DesignShip, type ShipStyle } from "../../packages/renderer/src/ship-design.ts";
-import type { Propellants } from "../../packages/renderer/src/ship.ts";
+import { designShip, needsFrom, type DesignShip, type ShipStyle } from "../../packages/renderer/src/ship-design.ts";
+import { shipKernel, type ShipKernel } from "../../packages/renderer/test/ship-kernel.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const TRAVELLER = json("../../packs/traveller/pack.json");
 const SHIPS_PACK = json("../../packs/base-ships/pack.json").provides.other;
-const RULES = SHIPS_PACK.ship_design as DesignRules;
 const STYLES = SHIPS_PACK.ship_styles as Record<string, ShipStyle>;
-const SHEET = json("../../packs/base-reference/pack.json").provides.reference.substances as { id: string; phases: { density_liquid?: { v: number; src: string } } }[];
-const liquid = (id: string, name: string) => {
-  const d = SHEET.find((s) => s.id === id)!.phases.density_liquid!;
-  return [{ name, share: 1, kg_m3: d.v, src: d.src }];
-};
-const STORE: Propellants = { hydrogen: liquid("h2", "liquid hydrogen"), deuterium: liquid("d2", "liquid deuterium") };
+let k: ShipKernel;
+before(async () => (k = await shipKernel()));
+after(async () => await k.close());
 const DTON_M3 = (TRAVELLER.provides.units as { id: string; scale: number }[]).find((u) => u.id === "dton")!.scale;
 const TEMPLATES = TRAVELLER.provides.other.templates.templates as { id: string; tags: string[]; facts: Record<string, unknown> }[];
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a} against ${b}`);
@@ -51,20 +47,20 @@ test("the standard list is whole, and each template points at a ship the planner
   assert.equal(both.find((x) => x.id === "traveller.trader")!.ship.name, "Our trader");
 });
 
-test("the designer draws every standard ship from its parts, in every style", () => {
+test("the designer draws every standard ship from its parts, in every style", async () => {
   for (const { id, ship } of packShips([TRAVELLER])) {
     const t = TEMPLATES.find((x) => x.facts["construct.nav_ship"] === id)!;
     const hull = t.facts["traveller.hull_dt"] as number;
     const jump = t.facts["traveller.jump"] as number;
     const s = ship as DesignShip & { jump?: { tank_t: number } };
-    const n = needsOf(s, STORE, RULES);
+    const n = needsFrom(await k.needs(s));
     // The hold is the ship's cargo in displacement tons, exactly.
     near(n.cargo_m3, (t.facts["traveller.cargo_dt"] as number) * DTON_M3, `${id} hold`);
     // The jump tank: a tenth of the hull per parsec, in liquid hydrogen.
     const jt = n.tanks.filter((k) => k.name.startsWith("jump fuel")).reduce((a, k) => a + k.volume_m3, 0);
     near(jt, 0.1 * hull * jump * DTON_M3, `${id} jump tank`);
     for (const [styleId, style] of Object.entries(STYLES)) {
-      const l = designShip(s, STORE, RULES, styleId, style, 1);
+      const l = designShip(s, n, styleId, style, 1);
       assert.ok(l.length_m > 0 && Number.isFinite(l.length_m), `${id} in ${styleId}`);
       assert.ok(l.pieces.length > 0, `${id} in ${styleId}`);
     }

@@ -101,10 +101,11 @@ fn keep_on_equals_keep_off() {
             _ => {
                 for stage in [
                     "surface.envelope",
-                    "surface.orbit_atlas",
-                    "surface.survey",
+                    "surface.atlas",
+                    "surface.register",
                     "climate.orbit",
                     "climate.land",
+                    "surface.tile",
                 ] {
                     let c = counts.get(stage).cloned().unwrap_or_default();
                     assert!(c.hits > 0, "{mode:?}: {stage} was never reused: {counts:?}");
@@ -118,6 +119,74 @@ fn keep_on_equals_keep_off() {
             assert!(a == b, "ask {i} answers differently kept ({mode:?})");
         }
     }
+}
+
+/// Track GA, one ground atlas per world: the globe's tiles, the quick
+/// survey, the ground character and the caves read one atlas, worked out
+/// once. Before, the globe drew an Orbit atlas without the orbit's wobble or
+/// the small features, the survey worked the same chain out again on 32
+/// samples a tile, and the same tile key gave two different grounds.
+#[test]
+fn every_reader_reads_one_atlas_per_world() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.misses);
+    let drawn = tile_of(&mut k, &mars);
+    assert_eq!(misses(&k, "surface.atlas"), 1, "{:?}", k.kept().counts());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,"limit":5,
+            "tiles":[{"face":2,"level":0,"x":0,"y":0}]}),
+    );
+    assert_eq!(r["type"], "surface_surveyed", "{r}");
+    let g = send(
+        &mut k,
+        serde_json::json!({"op":"read_ground_character","system":SOL,"body":mars,"quick":true,
+            "tiles":[{"face":2,"level":0,"x":0,"y":0}]}),
+    );
+    assert_eq!(g["type"], "ground_read", "{g}");
+    let c = send(
+        &mut k,
+        serde_json::json!({"op":"survey_caves","system":SOL,"body":mars,"quick":true,
+            "lat_deg":0.0,"lon_deg":0.0}),
+    );
+    assert!(c["type"] != "error", "{c}");
+    assert_eq!(
+        misses(&k, "surface.atlas"),
+        1,
+        "every reader reads the globe's atlas: {:?}",
+        k.kept().counts()
+    );
+    // The same tile, drawn and surveyed, is one tile.
+    let surveyed = &r["survey"]["tiles"][0];
+    assert!(surveyed.is_object(), "{}", r["survey"]["refused"]);
+    assert_eq!(surveyed["samples"], drawn["samples"]);
+    assert_eq!(surveyed["hash"], drawn["hash"]);
+    // The register names only what the atlas holds, and the atlas now holds
+    // the small craters the Orbit level used to drop.
+    assert!(r["survey"]["register"]["features_total"].as_u64().unwrap() > 0);
+    // A wet world's weather reads its land and coasts off the atlas's own
+    // plate run (stage `surface.plates`), never a second run.
+    let earth = address_of(&mut k, "Earth");
+    tile_of(&mut k, &earth);
+    let hits = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.hits);
+    let (plates, reused) = (misses(&k, "surface.plates"), hits(&k, "surface.plates"));
+    let w = send(
+        &mut k,
+        serde_json::json!({"op":"weather","system":SOL,"body":earth,"want":"climate"}),
+    );
+    assert!(w["type"] != "error", "{w}");
+    assert_eq!(
+        misses(&k, "surface.plates"),
+        plates,
+        "{:?}",
+        k.kept().counts()
+    );
+    assert!(
+        hits(&k, "surface.plates") > reused,
+        "{:?}",
+        k.kept().counts()
+    );
 }
 
 /// The surface record's stains (TRUE4) were given whenever the world's atlas
@@ -139,4 +208,34 @@ fn stains_do_not_hang_on_what_was_asked_before() {
         .unwrap()
         .iter()
         .all(|s| s.get("stains").is_none()));
+}
+
+/// Speed audit item 5 (6 Dec 2026): the envelope was kept under the whole
+/// surface settings, and the quick (Orbit level) survey changes two settings
+/// the envelope never reads (the plates and the atlas's samples), so a full
+/// survey after a quick one worked the envelope out again (1.5 s). Now the
+/// envelope's record is the part of the settings it reads.
+#[test]
+fn a_quick_survey_and_a_full_one_share_the_envelope() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.misses);
+    let hits = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.hits);
+    // The system read above worked out every world's envelope once.
+    let worked = misses(&k, "surface.envelope");
+    assert!(worked > 0);
+    for quick in [true, false] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":quick,"limit":1}),
+        );
+        assert_eq!(r["type"], "surface_surveyed", "{r}");
+        assert_eq!(
+            misses(&k, "surface.envelope"),
+            worked,
+            "quick {quick}: a survey works no envelope out again"
+        );
+    }
+    // The full survey also reuses the quick one's ice ages (same climate).
+    assert!(hits(&k, "climate.ice_ages") > 0);
 }

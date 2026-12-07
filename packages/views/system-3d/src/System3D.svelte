@@ -16,9 +16,10 @@
   looks like a photograph. Scale Real: distances and sizes in proportion.
 -->
 <script lang="ts">
-  import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { tick, untrack } from "svelte";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, tree, type Camera, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
+  import type { WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
@@ -28,6 +29,7 @@
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
+    wire = null,
     bodies,
     selection,
     onselect,
@@ -86,6 +88,8 @@
     seen?: SeenFrom;
     onturned?: () => void;
     /** The True view style (V10a); the GPU tier draws it, the canvas tier keeps the plain look. */
+    /** Wireframe (WF2): the 3D frame drawn in this look (wire-look.ts) on the GPU tier; null draws plain 3D. */
+    wire?: WireLook | null;
     trueLook?: boolean;
     /** True look: each world's surface by body id, as far as it has been read. */
     surfaces?: ReadonlyMap<string, TrueTexture>;
@@ -198,22 +202,21 @@
   const STAR_PICTURES_PER_S = 10;
   let pictureT = $state(0);
   let starClockT = $state(0);
+  // The stage's frame loop runs on while the clock runs (its `clock`); each frame moves the picture's time on at most
+  // PICTURES_PER_S times a second and the star's face STAR_PICTURES_PER_S, and a stopped clock sits at the time in view.
+  let pictureAt = 0;
+  let starAt = 0;
+  function followClock(now: number, clock_s: number | null) {
+    if (clock_s === null) return;
+    const runs = !!clock && clock.rate > 0;
+    if (!runs || now - pictureAt >= 1000 / PICTURES_PER_S - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
+    if (!runs || now - starAt >= 1000 / STAR_PICTURES_PER_S - 1) ((starAt = now), starClockT !== clock_s && (starClockT = clock_s));
+  }
   $effect(() => {
     const c = clock;
     if (!c) return;
-    const at = (now: number) => clockAt(c, now);
-    pictureT = starClockT = at(performance.now());
-    if (!(c.rate > 0)) return;
-    let raf = 0;
-    let last = 0;
-    let lastStar = 0;
-    const step = (now: number) => {
-      if (now - last >= 1000 / PICTURES_PER_S - 1) ((last = now), (pictureT = at(now)));
-      if (now - lastStar >= 1000 / STAR_PICTURES_PER_S - 1) ((lastStar = now), (starClockT = at(now)));
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    // A new clock (a step, a drag of the ruler, play or stop) sets the picture's time at once.
+    untrack(() => followClock(performance.now(), clockAt(c, performance.now())));
   });
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
   const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
@@ -1030,68 +1033,53 @@
   const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
 
   let canvas: HTMLCanvasElement | undefined = $state();
-  let gpu = $state<Gpu | null>(null);
+  let canvas2d: HTMLCanvasElement | undefined = $state();
+  let stage = $state.raw<Stage | null>(null);
   let using = $state<"gpu" | "canvas" | "">("");
   let reason = $state("");
-  $effect(() => {
-    if (!canvas || using) return;
-    const want = tier;
-    if (want === "canvas") {
-      using = "canvas";
-      reason = "canvas tier chosen";
-      return;
-    }
-    void startGpu(canvas, { timing: true }).then((g) => {
-      if (g) {
-        gpu = g;
-        using = "gpu";
-        reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
-      } else {
-        using = "canvas";
-        reason = "no GPU path on this device";
-      }
-    });
-  });
-  onDestroy(() => gpu?.dispose());
-
-  // Quality in True (VP4 part 2b, VP5): one controller places the view by the device's measured speed, steps it down
-  // on slow frames by the system-true recipe, and sharpens the picture once the view holds still (the finish keeps the
-  // running mean of jittered frames). `qv` redraws when its settings change; `restTick` draws the next sharpening frame.
-  let run: TrueRun | null = null;
-  let qv = $state(0);
-  let restTick = $state(0);
-  let drawnRestTick = 0;
-  let restTimer: ReturnType<typeof setTimeout> | undefined;
+  // Quality in True (VP4 part 2b, VP5): the stage's one controller places the view by the device's measured speed,
+  // steps it down on slow frames by the system-true recipe, and sharpens the picture once the view holds still.
   let quality = $state("");
-  const viewPixels = () => {
-    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-    return Math.max(1, Math.round(w * h * dpr * dpr));
-  };
+  // The one world stage (renderer stage/stage.ts): canvas, GPU or the chart's 2D picture, the frame loop on the
+  // picture clock, quality and rest. The view builds its scene (below) and the stage draws it.
   $effect(() => {
-    if (!isTrue || using !== "gpu" || !gpu) return;
-    const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: untrack(viewPixels), backend: gpu.backend, source: "render.system", onChange: () => qv++ });
-    run = r;
-    void r.place();
+    const el = canvas?.parentElement;
+    if (!canvas || !canvas2d || !el) return;
+    const st = createStage({
+      host: el,
+      canvas,
+      canvas2d,
+      size: () => ({ width: w, height: h }),
+      pixelRatio: () => 1,
+      backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
+      timing: true,
+      clock: () => clock,
+      frame: stageFrame,
+      paint2d,
+      onstatus: (s) => {
+        using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
+        reason = s.reason;
+        quality = s.quality ? `${s.quality.tier}|${s.quality.level}|${s.quality.rest}|${s.quality.rest_frames}` : "";
+      },
+      ondrawn: (f) => {
+        // PC2: each True frame is offered to a still being taken (photograph-view.ts), in the same task as the draw so
+        // the canvas still holds it; how sharp it is goes with it.
+        if (built?.scene.look !== "true" || f.backend === "canvas2d") return;
+        host?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, rest: quality ? quality.split("|")[2] : "sharp", backend: f.backend } }));
+      },
+    });
+    stage = st;
     return () => {
-      clearTimeout(restTimer);
-      r.dispose();
-      run = null;
-      quality = "";
+      st.dispose();
+      stage = null;
     };
   });
+  // The controller runs only in True.
   $effect(() => {
-    const px = viewPixels();
-    untrack(() => run?.update({ pixels: px }));
+    const st = stage;
+    const on = isTrue;
+    untrack(() => st?.setQuality(on ? { recipe: SYSTEM_TRUE, source: "render.system" } : null));
   });
-  /** Ask for the next sharpening frame when it falls due (none while moving, or once sharp). */
-  function restLater(now: number) {
-    clearTimeout(restTimer);
-    const r = run;
-    if (!r) return;
-    const due = r.rest.dueIn(now);
-    if (Number.isFinite(due)) restTimer = setTimeout(() => restTick++, due);
-  }
-  onDestroy(() => clearTimeout(restTimer));
 
   // The star's light: from the star itself when it is in the frame, else from where it lies as seen from this frame's
   // centre (opposite the centre's own place on its orbit round the star).
@@ -1351,9 +1339,17 @@
       : "",
   );
 
-  let canvas2d: HTMLCanvasElement | undefined = $state();
+  // The scene, built whenever anything it reads changes (Svelte follows every value read here), then drawn by the
+  // stage: on the next frame, and again each frame while the clock runs. The stage adds the controller's settings and
+  // the jitter and running mean of a sharpening frame.
+  let built: { scene: StageScene; camera: StageCamera } | null = null;
   $effect(() => {
-    if (!lay || w === 0 || h === 0) return;
+    built = buildScene();
+    untrack(() => stage?.invalidate());
+  });
+
+  function buildScene(): { scene: StageScene; camera: StageCamera } | null {
+    if (!lay || w === 0 || h === 0) return null;
     const ink = token("--sse-ink");
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
     const accent = token("--sse-accent");
@@ -1363,78 +1359,59 @@
     const fieldOut = token("--sse-field-out", "--sse-accent");
     const fieldIn = token("--sse-field-in", "--sse-ink");
     const colour = (b: Body3D) => b.mark?.colour ?? ink;
-    if (using === "gpu" && gpu) {
-      const { f, u } = basis(cam.eye, cam.look, cam.roll);
-      if (isTrue) {
-        // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
-        const tex = (b: Body3D) => surfaces.get(b.id);
-        halo = null;
-        // Shadows and eclipses (renderer eclipse.ts): every body where it really is, each world's casters turned onto
-        // the way the drawing lights it. Visible light only; a star casts none on itself.
-        const placed = trueBand === "visible" && !mag ? placedBodies(bodies) : null;
-        const starP = placed ? [...placed.values()].find((p) => byId(p.id)?.parent === null) : undefined;
-        const shadeOf = (b: Body3D) => {
-          const me = placed?.get(b.id);
-          if (!placed || !starP || !me || b.parent === null) return null;
-          const others = [...placed.values()].filter((p) => p.id !== b.id && p.id !== starP.id).map((p) => {
-            const u = umbras.get(umbraKey(p.id, b.id));
-            return u ? { ...p, umbra: u } : p;
-          });
-          return shadeFor(me, others, starP, lightOf(b));
-        };
-        const items = shown.map((b) => {
-            // A companion star is a star too: its own face, never a lit world with a world's picture or heat glow.
-            const isStar = b.parent === null || !!b.star;
-            const t = isStar ? undefined : tex(b);
-            const drawnR = sizeOf(b, b === lay!.centre);
-            // The star's face is a flat picture facing the camera: up close it is drawn at the sphere's outline.
-            const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
-            // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
-            // the worlds dark (they give off almost none).
-            const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
-            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
-            // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
-            const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
-            // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-            const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
-            // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
-            // whatever looks other builders hook in there.
-            // Its own heat in Visible (hot-glow.ts) and its plumes (plumes.ts), visible light only.
-            const visible = emit === undefined && !isStar;
-            const pf = visible ? plumes.get(b.id) : undefined;
-            const toLight = lightOf(b);
-            const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
-            const shade = emit === undefined && !isStar ? shadeOf(b) : null;
-            return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
-          });
-        // The controller's settings: moving, the placed tier's; on a sharpening frame, the still passes at full size.
-        void qv;
-        const tick = restTick;
-        const now = performance.now();
-        const r = run;
-        const resting = r !== null && tick !== drawnRestTick;
-        drawnRestTick = tick;
-        const step = resting ? r!.rest.next(now) : null;
-        // Sharp (or out of time): the mean on screen stays as it is. Still waiting (a timer fired a hair early): ask again.
-        if (resting && !step) return void untrack(() => restLater(performance.now()));
-        const q = r?.settings(step !== null) ?? null;
-        const fin = q?.params["finish"] ?? {};
-        const bodiesQ = q?.params["bodies"] ?? {};
-        const t0 = performance.now();
-        gpu.draw({
-          ...(typeof bodiesQ["sphere_detail"] === "number" ? { sphere_detail: bodiesQ["sphere_detail"] } : {}),
-          ...(step ? { jitter: step.jitter } : {}),
+    const { f, u } = basis(cam.eye, cam.look, cam.roll);
+    const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane };
+    if (isTrue) {
+      // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
+      const tex = (b: Body3D) => surfaces.get(b.id);
+      halo = null;
+      // Shadows and eclipses (renderer eclipse.ts): every body where it really is, each world's casters turned onto
+      // the way the drawing lights it. Visible light only; a star casts none on itself.
+      const placed = trueBand === "visible" && !mag ? placedBodies(bodies) : null;
+      const starP = placed ? [...placed.values()].find((p) => byId(p.id)?.parent === null) : undefined;
+      const shadeOf = (b: Body3D) => {
+        const me = placed?.get(b.id);
+        if (!placed || !starP || !me || b.parent === null) return null;
+        const others = [...placed.values()].filter((p) => p.id !== b.id && p.id !== starP.id).map((p) => {
+          const u = umbras.get(umbraKey(p.id, b.id));
+          return u ? { ...p, umbra: u } : p;
+        });
+        return shadeFor(me, others, starP, lightOf(b));
+      };
+      const items = shown.map((b) => {
+          // A companion star is a star too: its own face, never a lit world with a world's picture or heat glow.
+          const isStar = b.parent === null || !!b.star;
+          const t = isStar ? undefined : tex(b);
+          const drawnR = sizeOf(b, b === lay!.centre);
+          // The star's face is a flat picture facing the camera: up close it is drawn at the sphere's outline.
+          const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
+          // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
+          // the worlds dark (they give off almost none).
+          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
+          // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
+          // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
+          const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
+          // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
+          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
+          // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
+          // whatever looks other builders hook in there.
+          // Its own heat in Visible (hot-glow.ts) and its plumes (plumes.ts), visible light only.
+          const visible = emit === undefined && !isStar;
+          const pf = visible ? plumes.get(b.id) : undefined;
+          const toLight = lightOf(b);
+          const a = airs.get(b.id);
+          const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+          const shade = emit === undefined && !isStar ? shadeOf(b) : null;
+          return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
+        });
+      return {
+        scene: {
+          look: "true",
           items,
           rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
-          forward: f,
-          up: u,
-          fovY: cam.fovY,
-          width: w,
-          height: h,
           ground,
           light: lightFor(),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
@@ -1442,129 +1419,147 @@
           finish: {
             glare: halo === null,
             ...(ev ? { exposure: 2 ** ev } : {}),
-            ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
-            ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
-            ...(q ? { render_scale: q.render_scale } : {}),
-            ...(step ? { accumulate: step.k } : {}),
           },
-          near: nearPlane,
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, long ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
-        });
-        // The GPU's own time where the device has timestamps (a frame late), else the work of asking for the frame.
-        const ms = Math.max(performance.now() - t0, gpu.gpuMs ?? 0);
-        if (r) {
-          // A sharpening frame adds to the mean; any other frame is the view moving (the governor's signal).
-          if (step) r.rest.done(performance.now(), ms);
-          else if (!resting) r.frame(ms, now);
-          const st = r.status();
-          quality = `${st.tier}|${st.level}|${st.rest}|${st.rest_frames}`;
-          untrack(() => restLater(performance.now()));
-        }
-        // PC2: each True frame is offered to a still being taken (photograph-view.ts), in the same task as the draw so
-        // the canvas still holds it; how sharp it is goes with it.
-        untrack(() => host)?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, rest: r ? r.status().rest : "sharp", backend: gpu.backend } }));
-        return;
-      }
-      gpu.draw({
-        items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection })),
-        rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
-          ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
-          ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
-          ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
-          ...lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
-        ])],
-        dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
-        forward: f,
-        up: u,
-        fovY: cam.fovY,
-        width: w,
-        height: h,
-        ground,
-      });
-    } else if (using === "canvas" && canvas2d) {
-      const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-      canvas2d.width = Math.round(w * dpr);
-      canvas2d.height = Math.round(h * dpr);
-      const g = canvas2d.getContext("2d")!;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, w, h);
-      // Belts and the Oort cloud first, dotted and faint, under the orbits (all HUD).
-      g.setLineDash([2, 4]);
-      for (const { b, pts } of hud ? bandLocal : []) {
-        g.beginPath();
-        let started = false;
-        for (const q of pts) {
-          const p = project(t, cam, lay.centre.id, q);
-          if (!p) continue;
-          if (started) g.lineTo(p.x, p.y);
-          else (g.moveTo(p.x, p.y), (started = true));
-        }
-        g.strokeStyle = b.id === selection ? accent : faint;
-        g.lineWidth = 1;
-        g.stroke();
-      }
-      g.setLineDash([]);
-      for (const { b, pts } of hud ? shellLocal : []) {
-        g.fillStyle = b.id === selection ? accent : haze;
-        for (const q of pts) {
-          const p = project(t, cam, lay.centre.id, q);
-          if (p) g.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
-        }
-      }
-      // Ships' tracks (TV5) with the HUD, as projected lines; the ships themselves are the buttons over the picture.
-      for (const l of hud && tracks ? shipsLocal.lines : []) {
-        g.beginPath();
-        let started = false;
-        for (const q of l.points) {
-          const p = project(t, cam, lay.centre.id, q);
-          if (!p) continue;
-          if (started) g.lineTo(p.x, p.y);
-          else (g.moveTo(p.x, p.y), (started = true));
-        }
-        g.strokeStyle = l.strong ? accent : faint;
-        g.lineWidth = 1;
-        g.stroke();
-      }
-      // Range rings (RK12) with the HUD, as projected loops.
-      for (const l of hud ? rangeLocal : []) {
-        g.beginPath();
-        let started = false;
-        for (const q of l.points) {
-          const p = project(t, cam, lay.centre.id, q as [number, number, number]);
-          if (!p) continue;
-          if (started) g.lineTo(p.x, p.y);
-          else (g.moveTo(p.x, p.y), (started = true));
-        }
-        g.strokeStyle = l.kind === "even odds" ? faint : accent;
-        g.lineWidth = 1;
-        g.stroke();
-      }
-      // Orbits as projected polylines, in the same camera-relative arithmetic.
-      for (const b of hud ? lay.placed : []) {
-        const r = lay.ring.get(b.id)!;
-        g.beginPath();
-        let started = false;
-        for (let i = 0; i <= SEG; i++) {
-          const a = (i / SEG) * 2 * Math.PI;
-          const p = project(t, cam, lay.centre.id, [r * Math.cos(a), r * Math.sin(a), 0]);
-          if (!p) continue;
-          if (started) g.lineTo(p.x, p.y);
-          else (g.moveTo(p.x, p.y), (started = true));
-        }
-        g.strokeStyle = b.id === selection ? accent : faint;
-        g.lineWidth = b.id === selection ? 2 : 1;
-        g.stroke();
-      }
-      const k = h / 2 / Math.tan(cam.fovY / 2);
-      for (const { b, p } of [...pins].sort((x, y) => (y.p?.depth ?? 0) - (x.p?.depth ?? 0))) {
+        },
+        camera,
+      };
+    }
+    return {
+      scene: {
+        look: wire ? "lines" : "shaded",
+          // Wireframe turns each globe to its own pole, so its grid shows the world's tilt.
+          items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection, ...(wire ? { pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad) } : {}) })),
+          rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
+            ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
+            ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
+            ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
+            ...lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
+          ])],
+          dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
+          ground,
+          ...(wire ? { wire: { look: wire, line: token("--sse-ink") } } : {}),
+      },
+      camera: { forward: f, up: u, fovY: cam.fovY },
+    };
+  }
+
+  /** One frame for the stage: the clock moved on, the built scene with the controller's settings for this frame. */
+  function stageFrame(fr: StageFrame): { scene: StageScene; camera: StageCamera } | null {
+    // The clock moving the picture's time on rebuilds the scene (the effect above), drawn on the next frame.
+    followClock(fr.now, fr.clock_s);
+    const b = built;
+    if (!b) return null;
+    const q = fr.quality;
+    if (b.scene.look !== "true" || !q) return b;
+    const fin = q.params["finish"] ?? {};
+    const bodiesQ = q.params["bodies"] ?? {};
+    return {
+      camera: b.camera,
+      scene: {
+        ...b.scene,
+        ...(typeof bodiesQ["sphere_detail"] === "number" ? { sphere_detail: bodiesQ["sphere_detail"] } : {}),
+        finish: {
+          ...b.scene.finish,
+          ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
+          ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
+          render_scale: q.render_scale,
+        },
+      },
+    };
+  }
+
+  /** No GPU (or the canvas tier chosen): the chart's look projected on a 2D canvas, in the same camera-relative sums. */
+  function paint2d(g: CanvasRenderingContext2D) {
+    if (!lay || w === 0 || h === 0) return;
+    const ink = token("--sse-ink");
+    const faint = token("--sse-ink-faint", "--sse-ink-muted");
+    const accent = token("--sse-accent");
+    const haze = token("--sse-ink-faint", "--sse-ink-muted");
+    const colour = (b: Body3D) => b.mark?.colour ?? ink;
+    const c2 = g.canvas;
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    c2.width = Math.round(w * dpr);
+    c2.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    // Belts and the Oort cloud first, dotted and faint, under the orbits (all HUD).
+    g.setLineDash([2, 4]);
+    for (const { b, pts } of hud ? bandLocal : []) {
+      g.beginPath();
+      let started = false;
+      for (const q of pts) {
+        const p = project(t, cam, lay.centre.id, q);
         if (!p) continue;
-        g.beginPath();
-        g.arc(p.x, p.y, Math.max(2, (sizeOf(b, b === lay.centre) * k) / p.depth), 0, 2 * Math.PI);
-        g.fillStyle = colour(b);
-        g.fill();
+        if (started) g.lineTo(p.x, p.y);
+        else (g.moveTo(p.x, p.y), (started = true));
+      }
+      g.strokeStyle = b.id === selection ? accent : faint;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    g.setLineDash([]);
+    for (const { b, pts } of hud ? shellLocal : []) {
+      g.fillStyle = b.id === selection ? accent : haze;
+      for (const q of pts) {
+        const p = project(t, cam, lay.centre.id, q);
+        if (p) g.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
       }
     }
-  });
+    // Ships' tracks (TV5) with the HUD, as projected lines; the ships themselves are the buttons over the picture.
+    for (const l of hud && tracks ? shipsLocal.lines : []) {
+      g.beginPath();
+      let started = false;
+      for (const q of l.points) {
+        const p = project(t, cam, lay.centre.id, q);
+        if (!p) continue;
+        if (started) g.lineTo(p.x, p.y);
+        else (g.moveTo(p.x, p.y), (started = true));
+      }
+      g.strokeStyle = l.strong ? accent : faint;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    // Range rings (RK12) with the HUD, as projected loops.
+    for (const l of hud ? rangeLocal : []) {
+      g.beginPath();
+      let started = false;
+      for (const q of l.points) {
+        const p = project(t, cam, lay.centre.id, q as [number, number, number]);
+        if (!p) continue;
+        if (started) g.lineTo(p.x, p.y);
+        else (g.moveTo(p.x, p.y), (started = true));
+      }
+      g.strokeStyle = l.kind === "even odds" ? faint : accent;
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    // Orbits as projected polylines, in the same camera-relative arithmetic.
+    for (const b of hud ? lay.placed : []) {
+      const r = lay.ring.get(b.id)!;
+      g.beginPath();
+      let started = false;
+      for (let i = 0; i <= SEG; i++) {
+        const a = (i / SEG) * 2 * Math.PI;
+        const p = project(t, cam, lay.centre.id, [r * Math.cos(a), r * Math.sin(a), 0]);
+        if (!p) continue;
+        if (started) g.lineTo(p.x, p.y);
+        else (g.moveTo(p.x, p.y), (started = true));
+      }
+      g.strokeStyle = b.id === selection ? accent : faint;
+      g.lineWidth = b.id === selection ? 2 : 1;
+      g.stroke();
+    }
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    for (const { b, p } of [...pins].sort((x, y) => (y.p?.depth ?? 0) - (x.p?.depth ?? 0))) {
+      if (!p) continue;
+      g.beginPath();
+      g.arc(p.x, p.y, Math.max(2, (sizeOf(b, b === lay.centre) * k) / p.depth), 0, 2 * Math.PI);
+      g.fillStyle = colour(b);
+      g.fill();
+    }
+
+  }
 
   // Dragging turns the camera about the centre.
   // With a mouse, dragging turns it and says so (the choice becomes Free); Shift-drag slides. On touch, one finger
@@ -1792,6 +1787,7 @@
   data-tier={using}
   data-frame={centreId}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
+  data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}

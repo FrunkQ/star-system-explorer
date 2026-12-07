@@ -27,6 +27,8 @@ const SECONDS = Number(arg("seconds", "8"));
 const WORLDS = arg("worlds", "europa,moon,mercury,mars,earth,venus").split(",");
 const HEIGHTS = arg("heights", "500000,50000,5000").split(",").map(Number);
 const RATES = arg("rates", "0.05,0.2,1,5").split(",").map(Number);
+/** With --cap the eye's motion is given to the reader, so DN2's aim ahead and speed cap act. */
+const CAP = process.argv.includes("--cap");
 /** Metres a screen pixel straight down: a 45° lens over 1,000 pixels. */
 const M_PER_PX = (h: number) => (h * 2 * Math.tan(Math.PI / 8)) / 1000;
 
@@ -72,9 +74,14 @@ try {
       for (const rate of RATES) {
         resetNear();
         const reads: Record<number, number[]> = {};
+        let capNow = 30;
+        let cappedSeen: number | null = null;
         const lays: Record<number, number[]> = {};
         const r = nearStack(s, sys, body, R, S, {
-          got: () => {},
+          got: (rep) => {
+            if (rep.capped_m) cappedSeen = rep.capped_m;
+            capNow = rep.live.at(-1) ?? 30;
+          },
           measured: (m) => (m.kind === "read" ? (reads[m.level] ??= []).push(m.ms / m.tiles) : (lays[m.level] ??= []).push(m.ms)),
         });
         const view = (p: V3) => ({ toward: p, m_per_px: M_PER_PX(h) });
@@ -93,8 +100,10 @@ try {
           const t = (performance.now() - m0) / 1000;
           const p = along(start, east, (v * t) / R);
           const vw = view(p);
-          r.aim(vw);
-          for (const l of stackPlan(vw, R, S, floor)) {
+          const vel = along(start, east, (v * t + v * 0.01) / R).map((x, i) => (x - p[i]!) / 0.01);
+          r.aim(CAP ? { ...vw, velocity: vel, v_m_s: v } : vw);
+          // Ready: the finest level the reader means to draw (capped, when capping) covers the eye, and every coarser.
+          for (const l of stackPlan(vw, R, S, Math.min(floor, CAP ? capNow : 30))) {
             const c = (ready[l.level] ??= [0, 0]);
             c[1]++;
             if (r.covers(l.level, p)) c[0]++;
@@ -119,6 +128,7 @@ try {
           lay_ms: Object.fromEntries(Object.entries(lays).map(([l, a]) => [l, Math.round(mean(a)!)])),
           ready_share: Object.fromEntries(Object.entries(ready).map(([l, [y, n]]) => [l, Math.round((100 * y) / n) / 100])),
           ticks,
+          ...(CAP ? { capped_m: cappedSeen } : {}),
         };
         rows.push(row);
         console.log(JSON.stringify(row));

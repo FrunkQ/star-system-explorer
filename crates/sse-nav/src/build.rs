@@ -1,0 +1,746 @@
+//! A ship built from parts, summed (SS1): the parts palette (base-parts
+//! `palette`, with the parts packs hold) and a build recipe
+//! (`sse.build/1`, the builder's) give the ship's masses, room, thrust and
+//! exhaust, and the ship record every other sum and every flight reads.
+//!
+//! Nothing here is a law of its own. A part's mass is its own cited figure,
+//! the thin-wall block for a tank's wall, its kind's cited row, or the truss
+//! rule; a tank's load is its room times the sheet's density
+//! (`sse.ship.load_mass`); a shield is its areal mass over the crew rooms'
+//! shell (`sse.ship.shield_mass`); engines firing together blend by mass
+//! flow (`sse.ship.blended_exhaust`). Stretching a part rescales the figures
+//! its scale law names by its shape's volume or area, which is geometry.
+//! Where a part sits (placing, drawing) is the builder's; this reads only
+//! which parts are in and what each holds.
+
+use crate::sums;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+/// A figure on a part, with where it comes from.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Figure {
+    pub v: f64,
+    #[serde(default)]
+    pub unit: String,
+    #[serde(default)]
+    pub src: String,
+    #[serde(default)]
+    pub mark: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Shape {
+    pub hint: String,
+    pub length_m: f64,
+    pub radius_m: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<Vec<[f64; 2]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span_m: Option<f64>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Scale {
+    pub law: String,
+    #[serde(default)]
+    pub stretch: bool,
+    #[serde(default)]
+    pub widen: bool,
+    #[serde(default)]
+    pub with_volume: Vec<String>,
+    #[serde(default)]
+    pub with_area: Vec<String>,
+    #[serde(default)]
+    pub src: String,
+}
+
+/// One part of the palette, as much of it as the sums read.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Part {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    #[serde(default)]
+    pub figures: BTreeMap<String, Figure>,
+    pub shape: Shape,
+    pub scale: Scale,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advance: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_material: Option<String>,
+}
+
+/// What a part of a kind weighs per unit of one of its own figures.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct KindMass {
+    pub kind: String,
+    pub per: String,
+    pub v: f64,
+    #[serde(default)]
+    pub unit: String,
+    #[serde(default)]
+    pub src: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    #[serde(default)]
+    pub why: String,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct StructureAlloy {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    #[serde(default)]
+    pub why: String,
+}
+
+/// How a truss weighs: a share of its cylinder in the strongest structural
+/// alloy flown by the build's year.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct StructureRule {
+    pub kinds: Vec<String>,
+    pub fill: Figure,
+    pub ref_alloy: String,
+    pub alloys: Vec<StructureAlloy>,
+}
+
+/// The palette as the sums read it: parts by id, kind rows, truss rule.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Palette {
+    pub parts: BTreeMap<String, Part>,
+    pub mass_by_kind: Vec<KindMass>,
+    pub structure: Option<StructureRule>,
+}
+
+/// The parts and ship rules in a stack: the built-in base-parts and
+/// base-ships first, each pack above adding parts by id (a later pack's
+/// part of the same id wins) and replacing `ship_design` whole. Layered
+/// bottom first over whatever stack it is given, so the settings door can
+/// take it over as it stands.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct ShipParts {
+    pub palette: Palette,
+    pub rules: sums::DesignRules,
+    /// SS2: base-ships `station_design` and base-tech's spin and strength
+    /// figures, for the station sums (None until a pack gives them).
+    pub station: Option<crate::station::StationRules>,
+    pub limits: Option<crate::station::StationLimits>,
+}
+
+impl ShipParts {
+    /// `stack` is each pack's `provides.other`, bottom first.
+    pub fn from_stack<'a>(stack: impl IntoIterator<Item = &'a BTreeMap<String, Value>>) -> Self {
+        let mut out = ShipParts::default();
+        for other in stack {
+            if let Some(p) = other.get("palette") {
+                for x in p["parts"].as_array().into_iter().flatten() {
+                    if let Ok(part) = serde_json::from_value::<Part>(x.clone()) {
+                        out.palette.parts.insert(part.id.clone(), part);
+                    }
+                }
+                if let Ok(k) = serde_json::from_value::<Vec<KindMass>>(p["mass_by_kind"].clone()) {
+                    out.palette.mass_by_kind = k;
+                }
+                if let Ok(s) = serde_json::from_value::<StructureRule>(p["structure"].clone()) {
+                    out.palette.structure = Some(s);
+                }
+            }
+            // Parts a pack holds as files (`builds.parts`, Sol today's).
+            if let Some(b) = other.get("builds") {
+                let files: Vec<&str> = match &b["parts"] {
+                    Value::String(s) => vec![s.as_str()],
+                    Value::Array(a) => a.iter().filter_map(Value::as_str).collect(),
+                    _ => vec![],
+                };
+                for f in files {
+                    let held = other.get("contents").and_then(|c| c.get(f));
+                    for x in held
+                        .and_then(|h| h["parts"].as_array())
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let Ok(part) = serde_json::from_value::<Part>(x.clone()) {
+                            out.palette.parts.insert(part.id.clone(), part);
+                        }
+                    }
+                }
+            }
+            if let Some(r) = other.get("ship_design") {
+                if let Ok(r) = serde_json::from_value::<sums::DesignRules>(r.clone()) {
+                    out.rules = r;
+                }
+            }
+            if let Some(r) = other.get("station_design") {
+                if let Ok(r) = serde_json::from_value::<crate::station::StationRules>(r.clone()) {
+                    out.station = Some(r);
+                }
+            }
+            if let Some(l) = other
+                .get("tech")
+                .and_then(crate::station::StationLimits::from_tech)
+            {
+                out.limits = Some(l);
+            }
+        }
+        out
+    }
+}
+
+/// A drive stated by the record a part came from, until its own is read.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct StatedDrive {
+    pub thrust_n: f64,
+    pub exhaust_km_s: f64,
+    #[serde(default)]
+    pub src: String,
+}
+
+/// One part of a build, as much of it as the sums read.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct BuiltPart {
+    pub key: String,
+    pub part: String,
+    #[serde(default)]
+    pub length_m: Option<f64>,
+    #[serde(default)]
+    pub radius_m: Option<f64>,
+    #[serde(default)]
+    pub on: Option<String>,
+    #[serde(default)]
+    pub mass_in: Option<String>,
+    #[serde(default)]
+    pub fuel: Option<String>,
+    #[serde(default)]
+    pub drive: Option<StatedDrive>,
+}
+
+/// A build recipe (`sse.build/1`), as much of it as the sums read.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Recipe {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub parts: Vec<BuiltPart>,
+    #[serde(default)]
+    pub fuels: Vec<String>,
+    #[serde(default)]
+    pub crew: Option<u32>,
+    #[serde(default)]
+    pub cargo_t: Option<f64>,
+    #[serde(default)]
+    pub structure_t: Option<f64>,
+    #[serde(default)]
+    pub shield_g_cm2: Option<f64>,
+}
+
+/// A structural alloy as the sheet gives it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Alloy {
+    pub name: String,
+    pub density: f64,
+    #[serde(default)]
+    pub tensile: Option<f64>,
+    #[serde(default)]
+    pub yield_strength: Option<f64>,
+}
+
+/// What the sums read from the master data sheet.
+pub struct Sheet<'a> {
+    pub stores: &'a sums::Stores,
+    pub alloys: &'a dyn Fn(&str) -> Option<Alloy>,
+}
+
+/// Shape factor of the tank wall: a long cylinder (the thin-wall block's
+/// upper end; a sphere is 1.5). The palette's tanks are cylinders about two
+/// widths long with domed ends, weighed as long cylinders: heavier than
+/// their real shape, never lighter. Fudge register F-CM14c-wall-shape.
+pub const TANK_SHAPE_FACTOR: f64 = 2.0;
+
+/// The shape's volume: a lathe frustum by frustum, a box or panel as length
+/// times span times twice its radius, a dish or truss none.
+pub fn shape_volume(s: &Shape) -> f64 {
+    match s.hint.as_str() {
+        "lathe" => {
+            let prof = profile(s);
+            let mut v = 0.0;
+            for w in prof.windows(2) {
+                let (r0, r1) = (w[0][1] * s.radius_m, w[1][1] * s.radius_m);
+                v += core::f64::consts::PI / 3.0
+                    * (w[1][0] - w[0][0])
+                    * s.length_m
+                    * (r0 * r0 + r0 * r1 + r1 * r1);
+            }
+            v
+        }
+        "box" | "panel" => s.length_m * s.span_m.unwrap_or(2.0 * s.radius_m) * 2.0 * s.radius_m,
+        _ => 0.0,
+    }
+}
+
+/// The shape's outer area: a lathe's side and ends, a panel's or dish's two
+/// faces, a box's six.
+pub fn shape_area(s: &Shape) -> f64 {
+    let span = s.span_m.unwrap_or(2.0 * s.radius_m);
+    match s.hint.as_str() {
+        "lathe" => {
+            let prof = profile(s);
+            let mut a = 0.0;
+            for w in prof.windows(2) {
+                let (r0, r1) = (w[0][1] * s.radius_m, w[1][1] * s.radius_m);
+                let h = (w[1][0] - w[0][0]) * s.length_m;
+                a += core::f64::consts::PI * (r0 + r1) * sse_core::math::hypot(h, r1 - r0);
+            }
+            let first = prof[0][1];
+            let last = prof[prof.len() - 1][1];
+            a + core::f64::consts::PI * s.radius_m * s.radius_m * (first * first + last * last)
+        }
+        "panel" | "dish" => 2.0 * s.length_m * span,
+        _ => 2.0 * (s.length_m * span + s.length_m * 2.0 * s.radius_m + span * 2.0 * s.radius_m),
+    }
+}
+
+fn profile(s: &Shape) -> Vec<[f64; 2]> {
+    match &s.profile {
+        Some(p) if p.len() >= 2 => p.clone(),
+        _ => vec![[0.0, 1.0], [1.0, 1.0]],
+    }
+}
+
+/// A part stretched and widened to the build's size: the figures its scale
+/// law names follow the shape's volume or area. A measure the part does not
+/// allow is left as it is (the builder says so).
+pub fn as_built(p: &Part, b: &BuiltPart) -> Part {
+    let length = if p.scale.stretch {
+        b.length_m.unwrap_or(p.shape.length_m)
+    } else {
+        p.shape.length_m
+    };
+    let radius = if p.scale.widen {
+        b.radius_m.unwrap_or(p.shape.radius_m)
+    } else {
+        p.shape.radius_m
+    };
+    if length == p.shape.length_m && radius == p.shape.radius_m {
+        return p.clone();
+    }
+    let mut shape = p.shape.clone();
+    shape.length_m = length;
+    shape.radius_m = radius;
+    if let Some(sp) = p.shape.span_m {
+        shape.span_m = Some(sp * radius / p.shape.radius_m);
+    }
+    let kv = shape_volume(&shape) / shape_volume(&p.shape).max(1e-12);
+    let ka = shape_area(&shape) / shape_area(&p.shape).max(1e-12);
+    let mut q = p.clone();
+    for (list, k) in [(&p.scale.with_volume, kv), (&p.scale.with_area, ka)] {
+        for id in list {
+            if let Some(f) = q.figures.get_mut(id) {
+                f.v *= k;
+                f.mark = "derived".into();
+                f.src = p.scale.src.clone();
+            }
+        }
+    }
+    q.shape = shape;
+    q
+}
+
+/// Where a part's mass came from, for the builder to say in words.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "how", rename_all = "snake_case")]
+pub enum MassFrom {
+    /// Its own figure.
+    Own { kg: f64, figure: Figure },
+    /// Inside another placed part's own figure.
+    Inside { within: String },
+    /// A tank's wall by the thin-wall block.
+    Wall {
+        kg: f64,
+        pressure_pa: f64,
+        material: String,
+        stress_pa: f64,
+        block: String,
+        counted: bool,
+    },
+    /// Its kind's row times one of its figures.
+    Kind {
+        kg: f64,
+        row: KindMass,
+        counted: bool,
+    },
+    /// The truss rule.
+    Truss {
+        kg: f64,
+        kg_m3: f64,
+        share: f64,
+        alloy: String,
+        alloy_why: String,
+        fill_why: String,
+        counted: bool,
+    },
+    /// Nothing gives it a mass yet.
+    None,
+}
+
+/// A thing the sum could not count, for the builder to say in words.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
+pub enum Gap {
+    /// A part not on the palette (a pack not loaded).
+    NotOnPalette { key: String, part: String },
+    /// Clipped to a part not before it in the build.
+    NoCarrier { key: String, on: String },
+    /// A tank of a fuel the sheet cannot size.
+    UnsizedFuel { part: String, fuel: String },
+    /// An engine whose push the record it came from states.
+    StatedDrive { part: String, src: String },
+    /// An engine whose record gives no thrust.
+    NoThrust { part: String },
+    /// Structure carried over from a catalogue record.
+    CarriedStructure { t: f64 },
+    /// Parts with no mass yet.
+    NoMass { parts: Vec<String> },
+    /// Tech drives whose figures are the setting's advance.
+    Advances { advances: Vec<String> },
+}
+
+/// A build's sums.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Totals {
+    pub dry_t: f64,
+    pub propellant_t: f64,
+    pub tank_m3: BTreeMap<String, f64>,
+    pub habitat_m3: f64,
+    pub cargo_m3: f64,
+    pub radiator_m2: f64,
+    pub solar_m2: f64,
+    pub electric_w: f64,
+    pub thrust_n: f64,
+    pub exhaust_km_s: f64,
+    pub crew_area_m2: f64,
+    pub shield_t: f64,
+    pub unmassed: Vec<String>,
+    pub mass_from: BTreeMap<String, MassFrom>,
+    pub gaps: Vec<Gap>,
+    /// The truss's mass per cubic metre in the build's year, when the sheet
+    /// has the alloys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truss_kg_m3: Option<f64>,
+}
+
+fn own_kg(p: &Part) -> Option<(f64, Figure)> {
+    let f = &p.figures;
+    if let Some(x) = f.get("dry_t") {
+        return Some((x.v * 1000.0, x.clone()));
+    }
+    if let Some(x) = f.get("mass_t") {
+        return Some((x.v * 1000.0, x.clone()));
+    }
+    f.get("mass_kg").map(|x| (x.v, x.clone()))
+}
+
+/// Density of a fuel as stored, from its parts by mass.
+pub fn fuel_density(stores: &sums::Stores, fuel: &str) -> Option<f64> {
+    let parts = stores.get(fuel).filter(|p| !p.is_empty())?;
+    let specific: f64 = parts.iter().map(|x| x.share / x.kg_m3).sum();
+    (specific > 0.0).then(|| 1.0 / specific)
+}
+
+/// The truss rule in a year: (kg per m³ of cylinder, share, alloy name, why).
+fn truss_in(rule: &StructureRule, sheet: &Sheet, year: f64) -> Option<(f64, f64, String, String)> {
+    let r = (sheet.alloys)(&rule.ref_alloy)?;
+    let ry = r.yield_strength?;
+    let mut best: Option<(&StructureAlloy, Alloy)> = None;
+    for a in &rule.alloys {
+        if a.from.is_some_and(|f| f > year) {
+            continue;
+        }
+        let Some(al) = (sheet.alloys)(&a.id) else {
+            continue;
+        };
+        let Some(y) = al.yield_strength else { continue };
+        let worse = best.as_ref().is_some_and(|(_, b)| {
+            b.density / b.yield_strength.unwrap_or(f64::INFINITY) <= al.density / y
+        });
+        if !worse {
+            best = Some((a, al));
+        }
+    }
+    let (a, al) = best?;
+    let share = rule.fill.v * (ry / al.yield_strength?);
+    Some((share * al.density, share, al.name.clone(), a.why.clone()))
+}
+
+/// The allowed wall stress: the lower of strength over the ultimate factor
+/// and yield over the yield factor.
+fn allowed_stress(a: &Alloy, ultimate: f64, yield_f: f64) -> Option<f64> {
+    let u = a.tensile.map(|u| u / ultimate).unwrap_or(f64::INFINITY);
+    let y = a
+        .yield_strength
+        .map(|y| y / yield_f)
+        .unwrap_or(f64::INFINITY);
+    let m = u.min(y);
+    (m.is_finite() && m > 0.0).then_some(m)
+}
+
+/// Sum a build: each part in recipe order whose palette part exists and
+/// whose carrier is in before it.
+pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals {
+    let mut t = Totals {
+        dry_t: 0.0,
+        propellant_t: 0.0,
+        tank_m3: BTreeMap::new(),
+        habitat_m3: 0.0,
+        cargo_m3: 0.0,
+        radiator_m2: 0.0,
+        solar_m2: 0.0,
+        electric_w: 0.0,
+        thrust_n: 0.0,
+        exhaust_km_s: 0.0,
+        crew_area_m2: 0.0,
+        shield_t: 0.0,
+        unmassed: vec![],
+        mass_from: BTreeMap::new(),
+        gaps: vec![],
+        truss_kg_m3: None,
+    };
+    let fuel0 = r
+        .fuels
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "propellant".into());
+    let carried = r.structure_t.is_some_and(|s| s > 0.0);
+    let truss = palette
+        .structure
+        .as_ref()
+        .and_then(|rule| truss_in(rule, sheet, year).map(|x| (rule, x)));
+    t.truss_kg_m3 = truss.as_ref().map(|(_, x)| x.0);
+    // Placed parts in order, as the builder places them.
+    let mut placed: Vec<(&BuiltPart, Part)> = vec![];
+    for b in &r.parts {
+        let Some(p) = palette.parts.get(&b.part) else {
+            t.gaps.push(Gap::NotOnPalette {
+                key: b.key.clone(),
+                part: b.part.clone(),
+            });
+            continue;
+        };
+        if let Some(on) = &b.on {
+            if !placed.iter().any(|(x, _)| &x.key == on) {
+                t.gaps.push(Gap::NoCarrier {
+                    key: b.key.clone(),
+                    on: on.clone(),
+                });
+                continue;
+            }
+        }
+        placed.push((b, as_built(p, b)));
+    }
+    let mut engines: Vec<(f64, f64)> = vec![];
+    let mut no_mass: Vec<String> = vec![];
+    let mut advances: Vec<String> = vec![];
+    for (b, p) in &placed {
+        let f = &p.figures;
+        let within = b
+            .mass_in
+            .as_ref()
+            .and_then(|k| placed.iter().find(|(x, _)| &x.key == k))
+            .filter(|(_, q)| own_kg(q).is_some());
+        let from = if let Some((w, _)) = within {
+            MassFrom::Inside {
+                within: w.key.clone(),
+            }
+        } else if let Some((kg, fig)) = own_kg(p) {
+            t.dry_t += kg / 1000.0;
+            MassFrom::Own { kg, figure: fig }
+        } else if let Some(w) = wall(p, sheet) {
+            if !carried {
+                t.dry_t += w.0 / 1000.0;
+            }
+            MassFrom::Wall {
+                kg: w.0,
+                pressure_pa: w.1,
+                material: w.2,
+                stress_pa: w.3,
+                block: sums::TANK_WALL.into(),
+                counted: !carried,
+            }
+        } else if let Some((row, per)) = palette.mass_by_kind.iter().find_map(|row| {
+            (row.kind == p.kind)
+                .then(|| f.get(&row.per).map(|x| x.v))
+                .flatten()
+                .filter(|v| *v > 0.0)
+                .map(|v| (row, v))
+        }) {
+            let kg = row.v * per;
+            if !carried {
+                t.dry_t += kg / 1000.0;
+            }
+            MassFrom::Kind {
+                kg,
+                row: row.clone(),
+                counted: !carried,
+            }
+        } else if let Some((rule, (kg_m3, share, alloy, why))) = truss
+            .as_ref()
+            .filter(|(rule, _)| rule.kinds.contains(&p.kind))
+        {
+            let kg = kg_m3
+                * core::f64::consts::PI
+                * p.shape.radius_m
+                * p.shape.radius_m
+                * p.shape.length_m;
+            if !carried {
+                t.dry_t += kg / 1000.0;
+            }
+            MassFrom::Truss {
+                kg,
+                kg_m3: *kg_m3,
+                share: *share,
+                alloy: alloy.clone(),
+                alloy_why: why.clone(),
+                fill_why: rule.fill.why.clone().unwrap_or_default(),
+                counted: !carried,
+            }
+        } else {
+            no_mass.push(p.name.clone());
+            MassFrom::None
+        };
+        t.mass_from.insert(b.key.clone(), from);
+        if let Some(x) = f.get("propellant_t") {
+            t.propellant_t += x.v;
+        }
+        let vol = f.get("volume_m3").map(|x| x.v).unwrap_or(0.0);
+        match p.kind.as_str() {
+            "tank" => {
+                let fuel = b.fuel.clone().unwrap_or_else(|| fuel0.clone());
+                *t.tank_m3.entry(fuel.clone()).or_insert(0.0) += vol;
+                match fuel_density(sheet.stores, &fuel) {
+                    Some(rho) => t.propellant_t += sums::load_mass(rho, vol) / 1000.0,
+                    None => t.gaps.push(Gap::UnsizedFuel {
+                        part: p.name.clone(),
+                        fuel,
+                    }),
+                }
+            }
+            "habitat" => {
+                t.habitat_m3 += vol;
+                t.crew_area_m2 += shape_area(&p.shape);
+            }
+            "pod" => t.cargo_m3 += vol,
+            "radiator" => t.radiator_m2 += f.get("area_m2").map(|x| x.v).unwrap_or(0.0),
+            "solar" => t.solar_m2 += f.get("area_m2").map(|x| x.v).unwrap_or(0.0),
+            _ => {}
+        }
+        t.electric_w += f
+            .get("electric_w")
+            .or(f.get("electric_w_at_1_au"))
+            .map(|x| x.v)
+            .unwrap_or(0.0);
+        if p.kind == "engine" {
+            if let Some(d) = &b.drive {
+                engines.push((d.thrust_n, d.exhaust_km_s * 1000.0));
+                t.gaps.push(Gap::StatedDrive {
+                    part: p.name.clone(),
+                    src: d.src.clone(),
+                });
+            } else if let Some(a) = &p.advance {
+                advances.push(a.clone());
+            } else if let (Some(th), Some(ve)) = (f.get("thrust_n"), f.get("exhaust_km_s")) {
+                engines.push((th.v, ve.v * 1000.0));
+            } else {
+                t.gaps.push(Gap::NoThrust {
+                    part: p.name.clone(),
+                });
+            }
+        }
+    }
+    let (thrust, ve) = sums::blend(engines);
+    t.thrust_n = thrust;
+    t.exhaust_km_s = ve / 1000.0;
+    if let Some(s) = r.structure_t.filter(|s| *s > 0.0) {
+        t.dry_t += s;
+        t.gaps.push(Gap::CarriedStructure { t: s });
+    }
+    if let Some(g) = r.shield_g_cm2.filter(|g| *g > 0.0) {
+        t.shield_t = sums::shield_mass(g * 10.0, t.crew_area_m2) / 1000.0;
+        t.dry_t += t.shield_t;
+    }
+    if !no_mass.is_empty() && !carried {
+        let mut seen = vec![];
+        for n in no_mass {
+            if !seen.contains(&n) {
+                seen.push(n);
+            }
+        }
+        t.unmassed = seen.clone();
+        t.gaps.push(Gap::NoMass { parts: seen });
+    }
+    if !advances.is_empty() {
+        let mut seen: Vec<String> = vec![];
+        for a in advances {
+            if !seen.contains(&a) {
+                seen.push(a);
+            }
+        }
+        t.gaps.push(Gap::Advances { advances: seen });
+    }
+    t
+}
+
+/// A tank's wall by the thin-wall block: (kg, pressure, material, stress).
+fn wall(p: &Part, sheet: &Sheet) -> Option<(f64, f64, String, f64)> {
+    if p.kind != "tank" {
+        return None;
+    }
+    let mat = p.wall_material.as_ref()?;
+    let f = &p.figures;
+    let (v, pr, u, y) = (
+        f.get("volume_m3")?.v,
+        f.get("design_pressure_pa")?.v,
+        f.get("ultimate_factor")?.v,
+        f.get("yield_factor")?.v,
+    );
+    if v <= 0.0 || pr <= 0.0 || u <= 0.0 || y <= 0.0 {
+        return None;
+    }
+    let a = (sheet.alloys)(mat)?;
+    let s = allowed_stress(&a, u, y)?;
+    if a.density <= 0.0 {
+        return None;
+    }
+    let kg = sums::tank_wall(pr, v, a.density, s, TANK_SHAPE_FACTOR);
+    (kg.is_finite() && kg >= 0.0).then_some((kg, pr, a.name, s))
+}
+
+/// The build as the ship record every flight and sum reads: masses from
+/// the totals, push from the thrust over the whole mass.
+pub fn record(r: &Recipe, t: &Totals) -> crate::Ship {
+    let dry = (t.dry_t + r.cargo_t.unwrap_or(0.0)).max(1e-3);
+    let wet = (dry + t.propellant_t).max(dry);
+    let accel = sums::thrust_to_weight(t.thrust_n, wet * 1000.0);
+    let mut v = serde_json::json!({
+        "name": r.name, "accel_g": accel, "sustained": false,
+        "exhaust_km_s": t.exhaust_km_s, "wet_t": wet, "dry_t": dry,
+    });
+    if !r.fuels.is_empty() {
+        v["fuels"] = r.fuels.clone().into();
+    }
+    if let Some(c) = r.crew {
+        v["crew"] = c.into();
+    }
+    if let Some(c) = r.cargo_t {
+        v["cargo_t"] = c.into();
+    }
+    if let Some(g) = r.shield_g_cm2.filter(|g| *g > 0.0) {
+        v["shield_g_cm2"] = g.into();
+    }
+    serde_json::from_value(v).expect("a ship record")
+}

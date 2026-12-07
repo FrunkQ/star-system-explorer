@@ -155,7 +155,38 @@ pub struct SurfaceSettings {
     pub climate: sse_climate::ClimateSettings,
 }
 
+/// The surface settings a world's envelope may read, and only those (KR2,
+/// speed audit item 5): the envelope's record in the kept-results store is
+/// this view and the body, so a run that changes only the atlas or the
+/// plates (the quick Orbit survey) shares the full survey's envelope. The
+/// envelope's sums take this view, never the whole settings, so the compiler
+/// keeps the record honest: a new read must be added here, and so to the key.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct EnvelopeSettings<'a> {
+    pub epoch_step_gyr: f64,
+    pub bisect_steps: u32,
+    pub q_crit_w_m2: f64,
+    pub albedo_default: f64,
+    pub tide: &'a Tide,
+    pub core: &'a core::CoreSettings,
+    pub rules: &'a [Rule],
+    pub regimes: &'a BTreeMap<String, RegimeDef>,
+}
+
 impl SurfaceSettings {
+    /// The part of these settings a world's envelope reads.
+    pub fn envelope_settings(&self) -> EnvelopeSettings<'_> {
+        EnvelopeSettings {
+            epoch_step_gyr: self.epoch_step_gyr,
+            bisect_steps: self.bisect_steps,
+            q_crit_w_m2: self.q_crit_w_m2,
+            albedo_default: self.albedo_default,
+            tide: &self.tide,
+            core: &self.core,
+            rules: &self.rules,
+            regimes: &self.regimes,
+        }
+    }
     /// The last pack in the stack that provides `surface` wins.
     pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
         let v = stack
@@ -384,6 +415,12 @@ pub struct Body {
     /// the star.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub star_e: Option<f64>,
+    /// IC2: where the closest approach to its star falls in its seasons, the
+    /// solar longitude at perihelion (degrees from its northern spring
+    /// equinox), from the orbit that makes its year and its own spin axis as
+    /// the kernel places them. None when no orbit places it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perihelion_ls_deg: Option<f64>,
     /// CS1: the world's own Bond albedo, measured or typed (a catalogue's
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -412,6 +449,21 @@ pub struct Body {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
 }
+
+/// The one test for a gas envelope deep enough that there is no reachable
+/// solid surface (`Body::deep_envelope`). The envelope's share of the mass
+/// decides when it is known (formation's `atmosphere.h2_envelope_fraction`);
+/// without it, a world over 10 Earth masses lighter than 2,500 kg/m3 must be
+/// mostly gas. One rule for grown and recorded worlds alike.
+pub fn deep_envelope(envelope_share: Option<f64>, mass_earth: f64, density_kg_m3: f64) -> bool {
+    match envelope_share.filter(|f| f.is_finite() && *f >= 0.0) {
+        Some(f) => f > DEEP_ENVELOPE_SHARE,
+        None => mass_earth > 10.0 && density_kg_m3 < 2500.0,
+    }
+}
+
+/// Envelope mass share above which the gas hides the ground (`deep_envelope`).
+const DEEP_ENVELOPE_SHARE: f64 = 1e-3;
 
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
 /// The host's tide pushes the moon outward (block `sse.tides.host_torque`, or
@@ -615,7 +667,7 @@ fn start_of(b: &Body) -> WorldStart {
 }
 
 struct Ctx<'a> {
-    s: &'a SurfaceSettings,
+    s: EnvelopeSettings<'a>,
     b: &'a Body,
     start: WorldStart,
     fits: Option<Fits>,
@@ -908,28 +960,28 @@ pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
 /// read. A measured temperature is carried by its star's life line from the
 /// date it was measured (TP11, time scales design section 6).
 pub fn t_surface_at(s: &SurfaceSettings, b: &Body, t_gyr: f64) -> f64 {
-    ctx_of(s, b).t_surface(t_gyr)
+    ctx_of(s.envelope_settings(), b).t_surface(t_gyr)
 }
 
-fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
+fn ctx_of<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> Ctx<'a> {
     let fits = match &b.climate {
         Climate::Star { z, .. } => Some(Fits::new(*z)),
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
         Climate::Fixed { then: None, .. } => None,
     };
     let rounding = match (&b.tidal_w_m2, &b.orbit, b.tidal_rounding_gyr) {
-        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, &s.tide), tau)),
+        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, s.tide), tau)),
         _ => None,
     };
     let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
         (Some(x), _, _) => *x,
         (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
-        (None, Some(o), None) => tidal_flux(b, o, &s.tide),
+        (None, Some(o), None) => tidal_flux(b, o, s.tide),
         _ => 0.0,
     };
     let locked = match (&b.locked, &b.orbit) {
         (Some(x), _) => *x,
-        (None, Some(o)) => lock_time_gyr(b, o, &s.tide) < b.age_gyr,
+        (None, Some(o)) => lock_time_gyr(b, o, s.tide) < b.age_gyr,
         _ => false,
     };
     Ctx {
@@ -950,7 +1002,7 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
 /// work a world out twice). The same world under the same settings and
 /// physics is the kept answer; outside a kernel call it is worked out fresh.
 pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
-    (*sse_kept::get::<kept::Envelope>(&(s, b))).clone()
+    (*sse_kept::get::<kept::Envelope>(&(s.envelope_settings(), b))).clone()
 }
 
 /// A world's envelope worked out now, never from the kept ones.
@@ -958,7 +1010,7 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
 /// bisected at each crossing: its spans, the events between them and the
 /// regime now.
 fn classify(
-    s: &SurfaceSettings,
+    s: EnvelopeSettings<'_>,
     b: &Body,
     cx: &Ctx,
 ) -> (Vec<RegimeSpan>, Vec<RegimeEvent>, String) {
@@ -1023,7 +1075,7 @@ fn classify(
     (timeline, events, s.rules[cur].regime.clone())
 }
 
-pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
     let mut cx = ctx_of(s, b);
     let age = b.age_gyr.max(0.0);
     let (timeline, events, regime) = classify(s, b, &cx);
@@ -1062,7 +1114,7 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         omega: mean_motion(b, o),
         given: b.tidal_w_m2.is_some(),
     });
-    let core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    let core = core::core_history(s.core, b, &env, &heat, tide.as_ref());
     env.core = core;
     // The regimes again with the history's own tidal heat (HF4c.1 closing
     // the classifier's shared copy): what the timeline's heat flow, plumes
@@ -1228,8 +1280,12 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 core_mass_fraction: w.core_mass_fraction,
                 water_fraction: w.water_fraction,
                 oceans: w.surface_water_oceans,
-                deep_envelope: w.envelope == Envelope::Giant
-                    || (w.envelope == Envelope::Kept && w.envelope_fraction > 1e-3),
+                // Stripped and envelope-less worlds carry a share of 0.
+                deep_envelope: deep_envelope(
+                    Some(w.envelope_fraction),
+                    w.mass_earth,
+                    f64::INFINITY,
+                ),
                 // Outgassed CO2 is not yet an atmosphere (it freezes out on cold
                 // worlds, is drawn down on wet ones); 0 until an atmosphere stage.
                 pressure_bar: 0.0,
@@ -1282,6 +1338,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 water_from_density: false,
                 star_au: None,
                 star_e: None,
+                perihelion_ls_deg: None,
                 shade: Default::default(),
                 bond_albedo: None,
                 // TC1: what it collected that is not gas, over everything it collected.

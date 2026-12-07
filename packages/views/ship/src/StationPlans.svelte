@@ -1,12 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   // A station or land construct built from its description (renderer station-design.ts): plans from above and from the
-  // side with call-outs, or the 3D model; a shape switch and a remix. Sizes come from the record and the base-ships
-  // rules; the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
+  // side with call-outs, or the 3D model; a shape switch and a remix. Every figure is the kernel's station sums (SS2,
+  // asked twice: what the shape is sized from, then the frame it drew); the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { designStation, narrateStation, pickShape, startStation, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { buildStation, createStage, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type StationSums, type StationSumsAsk, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
@@ -15,7 +15,7 @@
     station,
     rules,
     shapes,
-    limits,
+    sums,
     skin,
     recipe,
     locked = false,
@@ -25,7 +25,8 @@
     station: StationRecord;
     rules: StationRules;
     shapes: Record<string, StationShape>;
-    limits: StationLimits;
+    /** The kernel's station sums (`session.stationSums`). */
+    sums: (a: StationSumsAsk) => Promise<{ ok: true; sums: StationSums } | { ok: false; message: string }>;
     skin?: StationSkin;
     /** Where the plans start; left out, the shape the description fits best. */
     recipe?: StationRecipe;
@@ -51,12 +52,31 @@
   }
   const W = 560;
   const H = 240;
-  const layout = $derived<StationLayout>(designStation(station, rules, shapes, limits, { shape: shapeId, seed, ...(overrides ? { overrides } : {}) }));
-  const views = $derived(stationViews(layout, [W, H], framing));
-  const words = $derived(narrateStation(layout, shapes[layout.shape]!));
-  const canClose = $derived(layout.parts.some((p) => p.surface === "solar" || p.surface === "radiators"));
+  // The kernel's sums, two asks per design; only the latest design's answer lands.
+  let layout = $state.raw<StationLayout | null>(null);
+  let sumsFailed = $state<string | null>(null);
+  let asked = 0;
+  $effect(() => {
+    const recipeNow: StationRecipe = { shape: shapeId, seed, ...(overrides ? { overrides } : {}) };
+    const rec = $state.snapshot(station) as StationRecord;
+    const id = ++asked;
+    const ask = async (a: StationSumsAsk) => {
+      const r = await sums(a);
+      if (!r.ok) throw new Error(r.message);
+      return r.sums;
+    };
+    void buildStation(rec, rules, shapes, recipeNow, ask)
+      .then((l) => id === asked && ((layout = l), (sumsFailed = null)))
+      .catch((e) => id === asked && (sumsFailed = e instanceof Error ? e.message : String(e)));
+  });
+  const views = $derived(layout ? stationViews(layout, [W, H], framing) : null);
+  const words = $derived(layout ? narrateStation(layout, shapes[layout.shape]!) : "");
+  const canClose = $derived(layout?.parts.some((p) => p.surface === "solar" || p.surface === "radiators") ?? false);
 
   let canvas = $state<HTMLCanvasElement | null>(null);
+  // The 3D model: a layer on the world stage (step D), built once per design and redrawn as the camera turns.
+  let host = $state<HTMLDivElement | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   let model: StationView3D | null = null;
   let yaw = $state(35);
   let freePitch = $state(30);
@@ -70,29 +90,39 @@
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (!modelShown || !canvas || !skin) return;
+    if (!modelShown || !host || !canvas) return;
     const c = canvas;
-    const l = layout;
-    const k = skin;
-    let gone = false;
-    void startStation(c, l, k, { segments, seed }).then((m) => {
-      if (gone) return m?.dispose();
-      model = m;
-      failed = !m;
-      redraw();
+    const s = createStage({
+      host,
+      canvas: c,
+      layer: SHIP_DEVICE,
+      fallback: "none",
+      onnogpu: () => (failed = true),
+      drawLayer: (f) => {
+        if (!model) return false;
+        const cs = getComputedStyle(c);
+        model.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: f.width, height: f.height, ground: cs.getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: cs.getPropertyValue("--sse-ink").trim() || cs.color } : null });
+        return true;
+      },
     });
+    stage = s;
     return () => {
-      gone = true;
-      model?.dispose();
+      s.dispose();
+      stage = null;
       model = null;
     };
   });
-  function redraw() {
-    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: getComputedStyle(canvas!).getPropertyValue("--sse-ink").trim() || getComputedStyle(canvas!).color } : null });
-  }
+  $effect(() => {
+    const s = stage;
+    const l = layout;
+    if (!s || !skin || !l) return;
+    void s.setLayer(stationLayer(l, skin, { segments, seed })).then((m) => {
+      if (stage === s) model = m;
+    });
+  });
   $effect(() => {
     void [yaw, pitch, zoom, pan, framing, wireNow];
-    redraw();
+    stage?.invalidate();
   });
   let drag: { x: number; y: number; slide: boolean } | null = null;
   const touches = new Map<number, [number, number]>();
@@ -150,7 +180,7 @@
   </figure>
 {/snippet}
 
-<section class="plans" data-station-plans data-shape={layout.shape} data-mega={layout.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
+<section class="plans" data-station-plans data-shape={layout?.shape} data-mega={layout?.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
   <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
     {#if !locked}
@@ -168,9 +198,14 @@
   {#if modelShown && skin}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
-      <canvas bind:this={canvas} width={W * 2} height={H * 2} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas>
+      <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas></div>
     </figure>
   {/if}
+  {#if sumsFailed}
+    <p class="notes" data-station-sums-failed>The station's sums could not be worked out: {sumsFailed}</p>
+  {:else if !layout || !views}
+    <p class="words" data-station-sums-waiting>Working out the station's sums…</p>
+  {:else}
   {#if !modelShown || failed || !skin}
     {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
     {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
@@ -187,6 +222,7 @@
       {#each layout.notes as n, i (i)}<li>{n}</li>{/each}
     </ul>
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -195,7 +231,8 @@
   figure { margin: 0; }
   figcaption { color: var(--sse-ink-muted); font-size: 0.8em; }
   svg { display: block; height: auto; background: var(--sse-chart-ground); }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 560 / 240; background: var(--sse-chart-ground); touch-action: none; }
+  .model { width: 100%; aspect-ratio: 560 / 240; }
+  canvas { display: block; background: var(--sse-chart-ground); touch-action: none; }
   path { stroke: var(--sse-ink); stroke-width: 1; fill: var(--sse-ground-raised); stroke-linejoin: round; }
   .truss { fill: var(--sse-ink-faint); }
   .radiators { fill: var(--sse-zone); fill-opacity: 0.35; stroke: var(--sse-zone-ink); }

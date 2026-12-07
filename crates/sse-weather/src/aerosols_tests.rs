@@ -66,7 +66,7 @@ fn mastin_formula_and_earth_plume_height() {
     assert!((mastin_height_mer_km(&a, 2.5e7) / mass - 1.0).abs() < 0.002);
     // On Earth the scaling is (nearly) one, so the plume is Mastin's height.
     let e = fixture("Earth");
-    let f = atmosphere_factor(&a, &e);
+    let f = atmosphere_factor(&a, &settings(), &e);
     assert!((f - 1.0).abs() < 0.02, "{f}");
     let src = Sources {
         eruptions: vec![eruption("v", 45.0, 10.0, 1.0e4, 0.0)],
@@ -89,9 +89,9 @@ fn mastin_formula_and_earth_plume_height() {
 #[test]
 fn plumes_are_taller_in_thin_air_and_squat_in_thick() {
     let a = aset();
-    let e = atmosphere_factor(&a, &fixture("Earth"));
-    let mars = atmosphere_factor(&a, &fixture("Mars"));
-    let venus = atmosphere_factor(&a, &fixture("Venus"));
+    let e = atmosphere_factor(&a, &settings(), &fixture("Earth"));
+    let mars = atmosphere_factor(&a, &settings(), &fixture("Mars"));
+    let venus = atmosphere_factor(&a, &settings(), &fixture("Venus"));
     assert!(mars > 2.0 * e, "Mars {mars}");
     assert!(venus < 0.6 * e, "Venus {venus}");
 }
@@ -397,43 +397,11 @@ fn vog_spray_and_sulphur_haze() {
     assert_eq!(z.aerosols.len(), before);
 }
 
-fn golden_value() -> serde_json::Value {
-    let a = aset();
-    let w = settings();
-    let e = fixture("Earth");
-    let f = fx();
-    let d = Date { day: 101.0 };
-    let earth = plumes(&a, &w, &e, d, &f.earth_sources);
-    let io = plumes(&a, &w, &f.io, Date { day: 15.0 }, &f.io_sources);
-    let cells: Vec<_> = [
-        (15.1, 120.3),
-        (15.1, 125.0),
-        (45.0, 14.0),
-        (34.0, -118.2),
-        (19.4, -157.0),
-    ]
-    .iter()
-    .map(|(lat, lon)| {
-        let (c, o) = at(&e, &f.earth_sources, d.day, *lat, *lon);
-        serde_json::json!({ "lat": lat, "lon": lon, "aerosols": c.aerosols, "out": o })
-    })
-    .collect();
-    let cooling: Vec<_> = (0..8)
-        .map(|q| {
-            let day = 100.0 + 0.5 * 365.25 * q as f64;
-            serde_json::json!([
-                day,
-                veil_cooling_k(&a, &w, &e, Date { day }, &f.earth_sources, 0.0)
-            ])
-        })
-        .collect();
-    serde_json::json!({ "earth_plumes": earth, "io_plumes": io, "cells": cells, "cooling_k": cooling })
-}
-
 #[test]
 fn deterministic_and_golden() {
-    let g = golden_value();
-    assert_eq!(g, golden_value());
+    let fixture = include_str!("../../../tests/fixtures/weather/aerosols.json");
+    let g = crate::scenario::aerosols_golden(fixture);
+    assert_eq!(g, crate::scenario::aerosols_golden(fixture));
     let path = format!(
         "{}/../../tests/golden/weather-aerosols.json",
         env!("CARGO_MANIFEST_DIR")

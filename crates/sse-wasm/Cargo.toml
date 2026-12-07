@@ -21,12 +21,18 @@ sse-life = { path = "../sse-life" }
 sse-place = { path = "../sse-place" }
 sse-time = { path = "../sse-time" }
 sse-observe = { path = "../sse-observe" }
-sse-suite = { path = "../sse-suite" }
 sse-formation = { path = "../sse-formation" }
 sse-cosmos = { path = "../sse-cosmos" }
 sse-surface = { path = "../sse-surface" }
 sse-nav = { path = "../sse-nav" }
 # XO1: the bend table, checked the same bits in the browser.
 sse-gravity = { path = "../sse-gravity" }
+# The engine goldens that used to run only natively (6 Dec 2026).
+sse-activity = { path = "../sse-activity" }
+sse-light = { path = "../sse-light" }
+sse-nebula = { path = "../sse-nebula" }
+sse-survey = { path = "../sse-survey" }
+sse-codes = { path = "../sse-codes" }
+sse-weather.workspace = true
 serde_json.workspace = true
 wasm-bindgen = "=0.2.130"

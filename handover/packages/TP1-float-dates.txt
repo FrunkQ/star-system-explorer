@@ -21,7 +21,6 @@
 1 crates/sse-logic/src/blocks.rs
 2 crates/sse-sense/src/fog.rs
 1 crates/sse-sift/src/sifter.rs
-1 crates/sse-suite/src/scenario.rs
 1 packages/agents/src/orac-atlas.ts
 2 packages/agents/src/orac-known.ts
 1 packages/agents/test/orac-atlas.test.ts
@@ -82,8 +81,6 @@
 2 packages/views/manifest/src/Picture.svelte
 2 packages/views/pictures/src/Pictures.svelte
 1 packages/views/reference/src/NamesHere.svelte
-4 packages/views/route/src/Route.svelte
 5 packages/views/surface/src/Surface.svelte
 6 packages/views/time-ruler/src/RulerView.svelte
-4 packages/views/voyage/src/Stars.svelte
 2 packages/views/window/src/Window.svelte

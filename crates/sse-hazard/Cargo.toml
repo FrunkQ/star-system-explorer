@@ -7,6 +7,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+sse-builtin.workspace = true
 sse-core.workspace = true
 sse-light-door.workspace = true
 sse-atoms.workspace = true

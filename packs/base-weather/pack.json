@@ -173,7 +173,8 @@
      "regional_per_year": 6.0,
      "optical_depth": 3.0,
      "particle_radius_um": 1.5,
-     "source": "Planet-encircling dust storms come in some years, in the southern spring and summer near perihelion (Zurek and Martin 1993); chance and depth are stand-ins (docs/fudges.md). Dust radius 1.5 um inside Lemmon et al. 2015 (Icarus 251, 96)'s 1 to 2 um for Mars"
+     "background_optical_depth": 0.5,
+     "source": "Planet-encircling dust storms come in some years, in the southern spring and summer near perihelion (Zurek and Martin 1993); chance and depth are stand-ins (docs/fudges.md). Dust radius 1.5 um inside Lemmon et al. 2015 (Icarus 251, 96)'s 1 to 2 um for Mars. Everyday dust between storms 0.5, a typical depth inside Lemmon et al. 2015's MER record (880 nm: below 0.3 to 0.5 in the aphelion season, higher near perihelion); held all year, a stand-in (docs/fudges.md)"
     },
     "orography": {
      "rain_per_m_s": 20.0,
@@ -491,23 +492,25 @@
        "gravity_power": 0.0,
        "reference": {
         "world": "Jupiter",
-        "tau": 0.6,
-        "at_nm": 1000.0,
+        "tau": 0.060,
+        "at_nm": 890.0,
         "parent_share": 1.97e-05,
         "other_shares": [
          0.003
         ],
         "flux_w_m2": 50.3,
-        "gravity_m_s2": 24.79
+        "gravity_m_s2": 24.79,
+        "lat_deg": 15.0,
+        "obliquity_deg": 3.13
        },
-       "zone_share": 0.1,
-       "radius_belt_um": 0.29,
-       "radius_zone_um": 0.15,
+       "zone_share": 0.45,
+       "radius_belt_um": 0.05,
+       "radius_zone_um": 0.05,
        "spread": [
         0.5,
         2.0
        ],
-       "held_tau": 1.8,
+       "held_tau": 0.088,
        "held_fill_years": 3.7,
        "colour": [
         0.55,
@@ -515,7 +518,7 @@
         0.13
        ],
        "estimate": true,
-       "source": "Made where ammonia and methane's photolysis products meet in sunlight (Carlson et al. 2016, Icarus 274, 106, doi 10.1016/j.icarus.2016.03.008: photolysed ammonia reacting with acetylene), so it forms only where ammonia vapour reaches the upper cloud, about 0.5 bar here (Braude et al. 2020 find it no deeper than 0.7 bar outside the Great Red Spot): the amount follows the ammonia left there on the profile. Jupiter's reference share, 1.97e-5 at 0.5 bar, is this model's own for catalogued Jupiter (its ammonia held to the vapour curve above the ammonia deck, 134.6 K there). Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 4 and 6). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md). Held over long-lived anticyclones: the Great Red Spot's chromophore column is about 25 ug/cm2 with optical depth 2.15 at 900 nm (Anguiano-Arteaga et al. 2021, as used by Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008), here 1.8 at 1 um with the renderer's Angstrom exponent 1.5 (a stand-in); the 2026 microphysical model builds that layer up in no less than about 7 years, its reference run settling after about 11, so the fill's e-folding time is 11/3 = 3.7 years (Oval BA reddened about five years after it formed in 2000). TC1 estimates (fudge register, giant colourants): the making level 0.5 bar; half_share 2e-5, Jupiter's own share there (production about linear in the ammonia below it, saturating as the ammonia column turns thick to ultraviolet); light_power 1 and light_cap 10 (photon-limited, at most ten times Jupiter's); the spread 0.5 to 2 spans Sromovsky's belt fits (0.5 to 0.76) and the darker and paler belts seen through Jupiter's history. Methane, the second parent, limits it in proportion below Jupiter's own 0.3% (other_shares), as its photolysis products (acetylene) are what the ammonia's react with."
+       "source": "Made where ammonia and methane's photolysis products meet in sunlight (Carlson et al. 2016, Icarus 274, 106, doi 10.1016/j.icarus.2016.03.008: photolysed ammonia reacting with acetylene), so it forms only where ammonia vapour reaches the upper cloud, about 0.5 bar here (Braude et al. 2020 find it no deeper than 0.7 bar outside the Great Red Spot): the amount follows the ammonia left there on the profile. Jupiter's reference share, 1.97e-5 at 0.5 bar, is this model's own for catalogued Jupiter (its ammonia held to the vapour curve above the ammonia deck, 134.6 K there). Amounts from the same fit as its index (L4, 6 Dec 2026): Braude et al. 2020 (Icarus 338, 113589) table 5 give the chromophore as a Gaussian in ln p, tau(p) = tau0 exp(-(ln(p/pc)/0.25)^2), with tau0 its optical depth per bar at 890 nm: North Equatorial Belt 0.22 at 0.61 bar, Equatorial Zone 0.20 at 0.30 bar, Great Red Spot (2018) 1.03 at 0.19 bar. Integrated over pressure (tau0 pc 0.25 sqrt(pi) e^(1/64)) that is 0.060 over the belt (reference.tau at at_nm 890), 0.027 over the zone (zone_share 0.45) and 0.088 over the Great Red Spot (held_tau), all with their universal 0.05 um particles (radius_belt_um, radius_zone_um). Before this the amounts were Sromovsky et al. 2017's (Icarus 291, 232, tables 4 and 6: 1 um optical depth 0.06 to 0.76, radius 0.12 to 0.29 um), fitted with Carlson et al. 2016's index, so index and amount came from two fits. Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md). Held over long-lived anticyclones (held_tau, Braude's Great Red Spot above; Anguiano-Arteaga et al. 2021 retrieve about 25 ug/cm2 there, optical depth 2.15 at 900 nm, with larger particles and Carlson's index, as used by Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008); their 2026 microphysical model builds that layer up in no less than about 7 years, its reference run settling after about 11, so the fill's e-folding time is 11/3 = 3.7 years (Oval BA reddened about five years after it formed in 2000). TC1 estimates (fudge register, giant colourants): the making level 0.5 bar; half_share 2e-5, Jupiter's own share there (production about linear in the ammonia below it, saturating as the ammonia column turns thick to ultraviolet); light_power 1 and light_cap 10 (photon-limited, at most ten times Jupiter's); the spread 0.5 to 2 spans the darker and paler belts seen through Jupiter's history (Sromovsky's belt fits span 0.5 to 0.76 of one another's). Methane, the second parent, limits it in proportion below Jupiter's own 0.3% (other_shares), as its photolysis products (acetylene) are what the ammonia's react with. L4: made by sunlight, it follows each place's year-mean daily sunlight against the reference's, set at the NEB's 15 N under Jupiter's 3.13 degree tilt (Braude et al. 2020's fit is of the EZ and NEB), so it thins toward the poles; no life_years, so the year's mean."
       },
       {
        "id": "hydrocarbon_haze",
@@ -606,14 +609,18 @@
        "half_share": 5e-06,
        "light_power": 1.0,
        "light_cap": 10.0,
+       "life_years": 2.2,
+       "darkening_power": 1.0,
        "gravity_power": 2.0,
        "reference": {
         "world": "Saturn",
         "tau": 28.0,
-        "at_nm": 900.0,
+        "at_nm": 814.0,
         "parent_share": 5e-06,
         "flux_w_m2": 14.8,
-        "gravity_m_s2": 10.44
+        "gravity_m_s2": 10.44,
+        "lat_deg": 0.0,
+        "obliquity_deg": 26.73
        },
        "zone_share": 0.6,
        "radius_belt_um": 0.15,
@@ -628,7 +635,7 @@
         0.55
        ],
        "estimate": true,
-       "source": "Saturn's upper tropospheric haze, the layer that hides its ammonia cloud almost everywhere: no near-infrared ice signature, absorbing at short visible wavelengths, from about 400 mbar up to 50 to 100 mbar, optical depth 20 to 40 at the equator and about 4 near 86 S at 814 nm (Perez-Hoyos et al. 2005 as quoted by Sromovsky et al. 2019, Icarus 344, 113398, doi 10.1016/j.icarus.2019.113398, section 1; 4 to 6 at 2 um in Storm Alley). Its leading candidate is diphosphine, P2H4, from phosphine photolysed above the main cloud (Fouchet et al. 2009; Ferris and Khwaja 1985, Icarus 62, 415, find P2H4 particles condense at Jovian and Saturnian temperatures), and Cassini finds phosphine falling off with height just where the haze sits, the haze shielding it below (Sromovsky et al. 2021, Icarus 362, 114409, doi 10.1016/j.icarus.2021.114409: deep PH3 about 5 ppm, its break-point at the main cloud top near 300 mbar). So the haze forms from the air's phosphine and sunlight, at about 0.3 bar. The reference optical depth 28 at 900 nm and radius 0.15 um are Sanz-Requena et al. 2019's retrieval at 60 N (Icarus 333, 22, doi 10.1016/j.icarus.2019.05.037, table 3, region 1), whose imaginary index is the sheet's p2h4 k. TC1 estimates (fudge register, giant colourants): half_share 5e-6, Saturn's own phosphine; light_power 1 with cap 10 (photon-limited, as the chromophore); gravity_power 2, a falling particle's column going as production over fall speed (Stokes, as g) and the layer's depth (scale height, as 1/g); zone_share 0.6, as the haze is banded far less than Jupiter's chromophore; the colour stand-in not read from a fit; the spread 0.5 to 2 spans the seasonal and latitudinal changes Sromovsky et al. 2019 and 2021 report (a factor of four over the north polar hexagon in three years)."
+       "source": "Saturn's upper tropospheric haze, the layer that hides its ammonia cloud almost everywhere: no near-infrared ice signature, absorbing at short visible wavelengths, from about 400 mbar up to 50 to 100 mbar, optical depth 20 to 40 at the equator and about 4 near 86 S at 814 nm (Perez-Hoyos et al. 2005 as quoted by Sromovsky et al. 2019, Icarus 344, 113398, doi 10.1016/j.icarus.2019.113398, section 1; 4 to 6 at 2 um in Storm Alley). Its leading candidate is diphosphine, P2H4, from phosphine photolysed above the main cloud (Fouchet et al. 2009; Ferris and Khwaja 1985, Icarus 62, 415, find P2H4 particles condense at Jovian and Saturnian temperatures), and Cassini finds phosphine falling off with height just where the haze sits, the haze shielding it below (Sromovsky et al. 2021, Icarus 362, 114409, doi 10.1016/j.icarus.2021.114409: deep PH3 about 5 ppm, its break-point at the main cloud top near 300 mbar). So the haze forms from the air's phosphine and sunlight, at about 0.3 bar. The reference is the equator's 20 to 40 at 814 nm taken as 28 (Perez-Hoyos et al. 2005, Icarus 176, 155); the radius 0.15 um is Sanz-Requena et al. 2019's retrieval at 60 N (Icarus 333, 22, doi 10.1016/j.icarus.2019.05.037, table 3, region 1), whose imaginary index is the sheet's p2h4 k (their own depth there, 28 at 900 nm, was seen just after the northern winter). L4: made by sunlight, the haze follows each place's daily-mean sunlight over its particles' life (life_years 2.2, an e-folding estimate from Sromovsky et al. 2021's fourfold growth over the north polar hexagon in three years), and its particles darken with that sunlight (darkening_power 1: Perez-Hoyos et al. 2005 find its blue single-scattering albedo falling with seasonal insolation; Karkoschka and Tomasko 2005, Icarus 179, 195, find its opacity changing globally with the seasons and the yellow-brown gone in winter), so a winter pole is thin, pale and bluish and the summer side gold. TC1 estimates (fudge register, giant colourants): half_share 5e-6, Saturn's own phosphine; light_power 1 with cap 10 (photon-limited, as the chromophore); gravity_power 2, a falling particle's column going as production over fall speed (Stokes, as g) and the layer's depth (scale height, as 1/g); zone_share 0.6, as the haze is banded far less than Jupiter's chromophore; the colour stand-in not read from a fit; the spread 0.5 to 2 spans the seasonal and latitudinal changes Sromovsky et al. 2019 and 2021 report (a factor of four over the north polar hexagon in three years)."
       }
      ],
      "metal_poor_share": 0.00015,
@@ -636,6 +643,53 @@
       "f_sed": 3.0,
       "source": "P1, decks from the air's own mix: every substance on the data sheet that can condense (a vapour curve, or two gases reacting into a solid such as NH4SH, Lewis 1969) is tested on the giant's temperature profile, the deepest base forming first. The cloud held, its particles and its thickness follow Ackerman and Marley 2001 (ApJ 556, 872): mixing from free convection carrying the internal heat, a log-normal of particles 2 wide, and f_sed 3, their baseline (Table 1) and inside the 1 to 3 that matched Carlson et al. 1994's Jovian ammonia cloud. Belts hold the share of the column the belt_tau / zone_tau ratio gives (stand-in, docs/fudges.md). The chemistry table below is the cited fallback for an air in which nothing on the sheet condenses."
      },
+     "condensation_hazes": [
+      {
+       "condenses": "ch4",
+       "material": "ice giant haze",
+       "particle_um": 0.6,
+       "anchors": [
+        {
+         "world": "Uranus",
+         "heat_w_m2": 0.0412,
+         "tau": 3.1,
+         "at_nm": 800.0,
+         "tau_550": 3.202
+        },
+        {
+         "world": "Neptune",
+         "heat_w_m2": 0.4338,
+         "tau": 1.8,
+         "at_nm": 800.0,
+         "tau_550": 1.859
+        }
+       ],
+       "source": "L4, the haze held where methane condenses, an observed stand-in (fudge row L4-condensation-haze). Irwin et al. 2022 (J. Geophys. Res. Planets 127, e2022JE007189, doi 10.1029/2022JE007189) fit Uranus's and Neptune's spectra from 0.3 to 2.5 um with one aerosol model: a deep layer below 5 to 7 bar, a layer of haze or ice at the methane condensation level (Aerosol-2: 1.5 bar on Uranus, 2.1 bar on Neptune, particles 0.3 to 0.8 um) and a thin extended haze above. Aerosol-2 is the layer that makes the worlds' colours differ: its opacity on Neptune is about half Uranus's, so Uranus is paler; they explain it by Neptune's more active atmosphere sweeping the haze out with methane snow more efficiently. Depths are their representative fits at 0.8 um (table 2: Uranus 3.1 inside 2.0 to 3.5, Neptune 1.8 inside 1 to 2); heats are the Sol pack's Voyager values. tau_550 is the same layer at 550 nm through the sheet's index (row ice-giant-haze, Mie over the gamma size spread they fit it with, variance 0.3), held equal by the kernel test the_condensation_haze_depths_agree_with_the_sheet. Between the two worlds the depth follows the heat from inside on a log scale, beyond them it holds the nearer one: two retrieved worlds and the direction their own explanation gives, not a model. It is what is drawn at the methane deck's level, since the retrieval fits the whole level as this one layer; the deck itself stays for what its condensation drives (renewal, stirring, the heat limit). Closing the loop: a haze model, made by sunlight in the stratosphere and swept out by methane snow at a rate the convection sets."
+      },
+      {
+       "condenses": "h2s",
+       "material": "ice giant deep haze",
+       "particle_um": 0.05,
+       "anchors": [
+        {
+         "world": "Uranus",
+         "heat_w_m2": 0.0412,
+         "tau": 0.81,
+         "at_nm": 800.0,
+         "tau_550": 3.18
+        },
+        {
+         "world": "Neptune",
+         "heat_w_m2": 0.4338,
+         "tau": 0.81,
+         "at_nm": 800.0,
+         "tau_550": 3.18
+        }
+       ],
+       "darkened": "darkened deep haze",
+       "source": "L4, the deep haze where hydrogen sulphide condenses, an observed stand-in (fudge row L4-condensation-haze). Irwin et al. 2022 (JGR Planets 127, e2022JE007189, doi 10.1029/2022JE007189; tables 2 to 4) fit Uranus and Neptune with one model whose deepest layer, Aerosol-1, is a mixture of H2S ice and photochemical haze with its base below 5 to 7 bar: particles 0.05 um (gamma spread of variance 0.05), real index 1.4, integrated opacity to 5 bar at 0.8 um of 0.81 in their example fits for both worlds (retrieved 0.8 to 1.1 Uranus, 0.5 to 0.8 Neptune). It is drawn at the hydrogen sulphide deck's level (the deck itself is kept for what its condensation drives), the same over zones and belts, with the sheet's ice-giant-deep-haze index (the mean of their two worlds' Mean 1 retrievals). tau_550 is that depth at 550 nm through the sheet's index by Mie over the spread, held equal by the kernel test the_condensation_haze_depths_agree_with_the_sheet. Dark spots: they find a spot is best fitted by darkening this layer's particles (imaginary index 0.001 at every wavelength) rather than clearing it, the spot showing at 467 and 547 nm but not at longer wavelengths; darkened names the sheet's row for that, drawn for a share of the layer that follows the spot's own Gaussian. Sol's Uranus and Neptune carry deep H2S and NH3 from the microwave (Molter et al. 2021; Tollefson et al. 2019) so the deck forms from the mix; a giant whose air holds no H2S has no such layer."
+      }
+     ],
      "main_layer": {
       "reach": "state",
       "condensate": "main cloud",
@@ -644,11 +698,15 @@
       "fade_k": 20.0,
       "base_k": 183.0,
       "depth_h": 1.0,
-      "cloud_kg_m3": 1.7e-6,
+      "per_bar": 10.6,
+      "at_nm": 890.0,
+      "per_bar_550": 8.6,
+      "extinction_550": 2.37,
+      "width_ln_p": 0.75,
       "particle_um": 1.0,
       "particle_kg_m3": 870.0,
-      "belt_share": 0.65,
-      "source": "P3, the main cloud as retrieved, an observed stand-in that no condensation model here makes (fudge row P3-main-cloud). Braude et al. 2020 (Icarus 338, 113589) retrieve a thick, global cloud at 1.4 +/- 0.3 bar under the ammonia ice; Alexander et al. 2026 (MNRAS, doi 10.1093/mnras/stag1936) fix the main cloud at 1.4 bar and find the colouring material in it; Irwin et al. 2025 (JGR Planets 130, doi 10.1029/2024je008622) find the main reflecting level at 2 to 3 bar on Jupiter and Saturn, below the ammonia ice; Irwin et al. 2026 (arXiv 2607.25542, preprint) fit it with particles of about 10 um, possibly water ice; Braude et al.'s own solution is used here, whole, so mass and size agree. base_k 183 K is Jupiter's temperature at 1.4 bar near the dry adiabat from the Galileo probe's 166 K at 1 bar (Seiff et al. 1998), so the layer sits at that temperature on any giant it reaches. Braude et al.'s chosen solution (section 4.2, read in full 1 Dec 2026): cloud mass density (1.7 +/- 0.1)e-6 g/l (kg/m3) for particles of effective radius 1 um and density 0.87 g/cm3 (ammonia ice, Satorre et al. 2013), so particle_um 1 and particle_kg_m3 870; at full strength that is optical depth about 60. They retrieve it as a continuous profile under 0.15 bar; depth_h 1 is a stand-in. The cloud covers the whole world (their section 5.2: base invariant across zones and belts) with zones thicker than belts. Where it forms (Alex, 1 Dec: any giant whose air is in Jupiter's or Saturn's range, real or generated): the state the retrievals cover is a 1 bar temperature from Saturn's 134 K to Jupiter's 166 K, with deep ammonia at least Saturn's 5e-4 (Briggs and Sackett 1989; Jupiter 6e-4, Wong et al. 2004) and hydrogen sulphide at least Jupiter's 8e-5 (Wong et al. 2004; Saturn about 3e-4). Less of either gas draws the layer thinner in proportion; beyond the temperature range it fades to nothing over fade_k 20 K (a stand-in: nothing was observed there), so it never switches on or off at an edge. reach: state (the choice) draws it on any giant in that state; catalogued limits it to giants whose air comes from their own record. Closing the loop: a cloud model that makes this layer (Irwin et al. 2026 suggest water ice mixed in; a microphysics or moist-convection model of the 1 to 3 bar region) replaces the table. Belt share 0.65: Sromovsky et al. 2017 (Icarus 291, 232) table 4, the main layer's optical depth at low phase, South and North Equatorial Belts 11.4 and 15.1 against the Equatorial Zone's 20.5 (mean 0.65), zones thicker as Braude et al. 2020 section 5.2 find; their medium-phase fit (table 6) has the belts thicker (zone 13.7 against belts 25.2 and 16.1), so the share is uncertain within about 0.6 to 1.5."
+      "belt_share": 0.44,
+      "source": "P3, the main cloud as retrieved, an observed stand-in that no condensation model here makes (fudge row P3-main-cloud). Braude et al. 2020 (Icarus 338, 113589) retrieve a thick, global cloud at 1.4 +/- 0.3 bar under the ammonia ice; Alexander et al. 2026 (MNRAS, doi 10.1093/mnras/stag1936) fix the main cloud at 1.4 bar and find the colouring material in it; Irwin et al. 2025 (JGR Planets 130, doi 10.1029/2024je008622) find the main reflecting level at 2 to 3 bar on Jupiter and Saturn, below the ammonia ice; Irwin et al. 2026 (arXiv 2607.25542, preprint) fit it with particles of about 10 um, possibly water ice. One fit, whole (L4, 6 Dec 2026): Braude et al.'s table 5 gives the cloud as optical depth per bar at 890 nm at the profile's peak, from the same retrieval and chromophore index the colour uses: Equatorial Zone 10.6 peaking at 1.4 bar, North Equatorial Belt 6.1 at 1.07 bar. per_bar 10.6 at_nm 890 is the zone; belt_share 0.44 is the belt's 6.1 x 1.07 over the zone's 10.6 x 1.4 (zones thicker, their section 5.2). Particles as their chosen universal solution (table 4): effective radius 1 um, index 1.42 (the sheet's main-cloud row), gamma spread of variance 0.05; per_bar_550 8.6 and extinction_550 2.37 follow from that index by Mie over the spread (a kernel test holds them to the sheet). The profile's width is not in their tables: width_ln_p 0.75 (a Gaussian in ln p, the shape they give the chromophore) is half their profile correlation length of 1.5, the narrowest peak their retrieval resolves, an estimate; it gives the zone optical depth 22.7 at 890 nm, against Sromovsky et al. 2017's independent 20.5 at 1 um for the same zone (Icarus 291, 232, table 4). Why not the mass density: their (1.7 +/- 0.1)e-6 g/l (section 4.2) is the Great Red Spot's, retrieved with 6.6 um particles (table 5); with 1 um particles the same mass is six times the optical depth, which buried the belts. base_k 183 K is Jupiter's temperature at 1.4 bar near the dry adiabat from the Galileo probe's 166 K at 1 bar (Seiff et al. 1998), so the layer peaks at that temperature on any giant it reaches; depth_h 1 places the deck. Where it forms (Alex, 1 Dec: any giant whose air is in Jupiter's or Saturn's range, real or generated): the state the retrievals cover is a 1 bar temperature from Saturn's 134 K to Jupiter's 166 K, with deep ammonia at least Saturn's 5e-4 (Briggs and Sackett 1989; Jupiter 6e-4, Wong et al. 2004) and hydrogen sulphide at least Jupiter's 8e-5 (Wong et al. 2004; Saturn about 3e-4). Less of either gas draws the layer thinner in proportion; beyond the temperature range it fades to nothing over fade_k 20 K (a stand-in: nothing was observed there), so it never switches on or off at an edge. reach: state (the choice) draws it on any giant in that state; catalogued limits it to giants whose air comes from their own record. Closing the loop: a cloud model that makes this layer (Irwin et al. 2026 suggest water ice mixed in; a microphysics or moist-convection model of the 1 to 3 bar region) replaces the table."
      },
      "chemistry": [
       {

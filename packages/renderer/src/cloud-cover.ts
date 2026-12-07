@@ -14,6 +14,7 @@
 // with no shared cause). Presentation only: no fact is changed, the picture is the same for the same world and day.
 // Fudge register: "Where in a cell its cloud lies".
 import { simplex, NUM, type Ops, type V3 } from "./ladder-noise.ts";
+import type { FlowTable } from "./stirred-carry.ts";
 
 /** Octaves summed: each half the size of the last, so the smallest is a sixteenth of a weather cell. */
 export const COVER_OCTAVES = 5;
@@ -96,10 +97,13 @@ export interface CloudDecks {
   freq: number;
   offsets: V3<number>[];
   /**
-   * PQ-CL2: each deck's mean eastward wind along each row, m/s, RGBA rows (R the low deck, G the middle, B the high),
-   * row 0 at the south: the zonal jets the GPU rolls the decks by between kernel pictures.
+   * PQ-CL2: each deck's eastward wind along each row, m/s, RGBA rows (R the low deck, G the middle, B the high), row 0
+   * at the south: the zonal jets the GPU carries the decks along between kernel pictures. RC3: the kernel's flow's own
+   * wind by latitude (`flow`), rising with height; zero (no carrying) for a picture read without its flow.
    */
   zonal: Float32Array;
+  /** RC3: what carries this picture's cloud from its date (the weather op's `want: "carry"`): its rows and its storms. */
+  flow?: FlowTable;
   /** The picture's clock time this picture is the kernel's for, seconds since the campaign's epoch (absent: the open's). */
   at_s?: number;
 }

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   // A ship designed from its parts: side and top views with call-outs, a style switch and a remix button. Sizes come
-  // from the ship record and the base-ships rules; the style only arranges. The design is kept as a recipe
+  // from the kernel's `ship_sums` of the ship record (SS1, the ship blocks and the base-ships rules); the style only arranges. The design is kept as a recipe
   // ({ style, seed, overrides }), reported through `onchange` so the owner can save it with the ship.
-  import { designShip, fittedChecks, narrateDesign, shipViews, startShip, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type Propellants, type ShipStyle, type ShipView, type ShipView3D } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { createStage, designShip, fittedChecks, narrateDesign, shipLayer, shipViews, SHIP_DEVICE, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type ShipStyle, type ShipView, type ShipView3D, type Stage, needsFrom } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec, type ShipNeeds } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   // Chart is the plans (flat: side and top); any other "Seen from" turns it into the 3D model.
@@ -12,8 +12,7 @@
 
   let {
     ship,
-    fuels = {},
-    rules,
+    needs,
     styles,
     recipe = { style: Object.keys(styles)[0] ?? "spine", seed: 1 },
     fit = "all",
@@ -26,8 +25,8 @@
     onchange,
   }: {
     ship: DesignShip;
-    fuels?: Propellants;
-    rules: DesignRules;
+    /** The kernel's `ship_sums` needs for the ship (session.shipSums). */
+    needs: ShipNeeds;
     styles: Record<string, ShipStyle>;
     recipe?: DesignRecipe;
     fit?: "all" | "hull";
@@ -58,7 +57,7 @@
   const W = 560;
   const H = 220;
   const style = $derived(styles[styleId] ?? Object.values(styles)[0]!);
-  const layout = $derived(designShip(ship, fuels, rules, styleId, style, seed, overrides, abilities?.fit));
+  const layout = $derived(designShip(ship, needsFrom(needs, overrides), styleId, style, seed, abilities?.fit));
   // One line per world and act the ship was fitted for: the kernel's verdict in words.
   const verdicts = $derived(abilities ? fittedChecks(abilities).map(({ world, check: c }) => ({ key: `${world}:${c.id}`, text: `${world}, ${c.words.toLowerCase()}: ${verdictWords(c.verdict)}`, verdict: c.verdict })) : []);
   const views = $derived(shipViews(layout, [W, H], framing));
@@ -66,8 +65,11 @@
   // Worth closing in when radiators or a long spine dwarf the modules.
   const canClose = $derived(shipViews(layout, [W, H], "hull").clipped);
 
-  // The 3D model: built once per design, redrawn as the camera turns. Free: drag to turn, wheel to zoom.
+  // The 3D model: a layer on the world stage (step D), built once per design and redrawn as the camera turns. Free:
+  // drag to turn, wheel to zoom.
+  let host = $state<HTMLDivElement | null>(null);
   let canvas = $state<HTMLCanvasElement | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   let model: ShipView3D | null = null;
   let yaw = $state(35);
   let freePitch = $state(30);
@@ -81,29 +83,39 @@
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (!modelShown || !canvas || !style.skin) return;
+    if (!modelShown || !host || !canvas) return;
     const c = canvas;
-    const l = layout;
-    let gone = false;
-    const p = pass;
-    void startShip(c, l, style.skin, { segments, seed, ...(p ? { pass: p } : {}) }).then((m) => {
-      if (gone) return m?.dispose();
-      model = m;
-      failed = !m;
-      redraw();
+    const s = createStage({
+      host,
+      canvas: c,
+      layer: SHIP_DEVICE,
+      fallback: "none",
+      onnogpu: () => (failed = true),
+      drawLayer: (f) => {
+        if (!model) return false;
+        const cs = getComputedStyle(c);
+        model.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: pass && framing === "hull" ? "front" : framing, width: f.width, height: f.height, ground: cs.getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: cs.getPropertyValue("--sse-ink").trim() || cs.color } : null });
+        return true;
+      },
     });
+    stage = s;
     return () => {
-      gone = true;
-      model?.dispose();
+      s.dispose();
+      stage = null;
       model = null;
     };
   });
-  function redraw() {
-    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: pass && framing === "hull" ? "front" : framing, width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: getComputedStyle(canvas!).getPropertyValue("--sse-ink").trim() || getComputedStyle(canvas!).color } : null });
-  }
+  $effect(() => {
+    const s = stage;
+    if (!s || !style.skin) return;
+    const p = pass;
+    void s.setLayer(shipLayer(layout, style.skin, { segments, seed, ...(p ? { pass: p } : {}) })).then((m) => {
+      if (stage === s) model = m;
+    });
+  });
   $effect(() => {
     void [yaw, pitch, zoom, pan, framing, wireNow];
-    redraw();
+    stage?.invalidate();
   });
   let drag: { x: number; y: number; slide: boolean } | null = null;
   const touches = new Map<number, [number, number]>();
@@ -180,7 +192,7 @@
   {#if modelShown}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
-      <canvas bind:this={canvas} width={W * 2} height={H * 2} data-ship-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas>
+      <div class="model" bind:this={host}><canvas bind:this={canvas} data-ship-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas></div>
     </figure>
   {/if}
   {#if !modelShown || failed}
@@ -201,7 +213,8 @@
   figure { margin: 0; }
   figcaption { color: var(--sse-ink-muted); font-size: 0.8em; }
   svg { display: block; height: auto; background: var(--sse-chart-ground); }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 560 / 220; background: var(--sse-chart-ground); touch-action: none; }
+  .model { width: 100%; aspect-ratio: 560 / 220; }
+  canvas { display: block; background: var(--sse-chart-ground); touch-action: none; }
   path { stroke: var(--sse-ink); stroke-width: 1; fill: var(--sse-ground-raised); stroke-linejoin: round; }
   .plume { fill: var(--sse-accent); fill-opacity: 0.2; stroke: var(--sse-accent); }
   .spine { fill: var(--sse-ink-faint); }

@@ -279,7 +279,7 @@ fn energy_is_conserved_over_a_life() {
     for f in fixtures() {
         let mut core = None;
         let kept = crate::core::energy_ledger::kept(|| {
-            core = crate::envelope_fresh(&settings(), &f.body).core;
+            core = crate::envelope_fresh(settings().envelope_settings(), &f.body).core;
         });
         if core.is_none() {
             continue;

@@ -199,16 +199,21 @@ export interface LandingShow {
   decl_deg?: number;
   /** The sea at the site, when it has one. */
   sea?: LandingSea | null;
+  /**
+   * GU1: the dust and haze in the air over the site today (renderer ground-air.ts `hazeAt`, from the GM's weather
+   * read): depth, albedo per colour, grey asymmetry and the grains' two-lobe phase. Absent: clear air.
+   */
+  haze?: { tau: number; albedo: [number, number, number]; g: number; phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number } } | null;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   world: LandingWorld;
   /**
-   * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, how its fuels are stored
-   * (renderer ship.ts `Propellants`, read by the GM, since a seat does not read the data sheet) and the
-   * design kept with the construct (`construct.design`: its base-ships style, remix seed and overrides). A seat designs
-   * and draws the same ship from these.
+   * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
+   * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the
+   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build). A seat draws the
+   * same ship from these.
    */
-  ship_model?: { ship: Json; store: Json; style: string; seed?: number; overrides?: Json };
+  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json };
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);

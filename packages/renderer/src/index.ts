@@ -7,16 +7,18 @@ export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, GpuSheet, WireD
 export * from "./wire-look.ts";
 export { armField, cloudNoise, GALAXY_BANDS, GALAXY_LIGHT, GALAXY_LIGHT_REFS, galaxyFace, glowPicture, sheetWeights, surfaceAt } from "./galaxy-true.ts";
 export type { GalaxyBand, GalaxyPicture } from "./galaxy-true.ts";
-export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW } from "./web-cube.ts";
+export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
 // R1 to R3, R6: air in True (clouds, hazes, giants from their cloud decks), true-air.ts.
-export { flowAtWidth, flowFace, gasAbove, gasTint, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
+export { flowAtWidth, flowFace, gasAbove, gasTint, readAirTiles, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
 export type { CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
+// GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
+export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
@@ -42,13 +44,19 @@ export { air, airFactsOf, gasMixOf, surfacePressureOf, airFromOptics, airRequest
 export type { Air, AirFacts } from "./atmosphere.ts";
 export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 
-/** Start the GPU path (WebGPU, else WebGL2), or null when this device has neither. */
-export async function startGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean } = {}) {
-  const { createGpu } = await import("./gpu.ts");
-  return createGpu(canvas, opts);
-}
+// The one world stage (architecture review row 1): every view of worlds, stars, galaxies and the web hands it a scene
+// and a camera each frame; it owns the canvas, the GPU or plain 2D picture, the frame loop, quality, rest, picking and
+// stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
+export { createStage, type RestStep, type Stage, type StageBackend, type StageDevice, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+import type { StageDevice } from "./stage/stage.ts";
+export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
+export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
+export { paintScene } from "./stage/paint2d.ts";
+export { bindCam, DRAG_SLOP_PX, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, slideCam, turnCam, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, type CamInput, type CamLimits, type OrbitCam } from "./stage/control.ts";
+export type { GpuDraw } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
-export { photograph, halton, stillSide } from "./photograph.ts";
+export { photograph, stillSide } from "./photograph.ts";
+export { halton } from "./still.ts";
 export type { Photo, PhotoOptions } from "./photograph.ts";
 export { keepPhoto, listPhotos, removePhoto } from "./media.ts";
 export type { MediaItem } from "./media.ts";
@@ -84,19 +92,17 @@ export { MAG_SYSTEM_LINES, magExtent, magShape, placeMag } from "./mag-true.ts";
 export type { MagRun, MagShape } from "./mag-true.ts";
 export type { Bubble, ChartCut, FieldCamera, FieldLine, FieldModel, FieldReadJson, FieldTrace, Pen, Run, TraceOptions } from "./field.ts";
 // V3 gap item 14, part 1: ship hulls and drive plumes built from the ship record's own physics.
-export { bandOf, driveFacts, HULL_SHAPE, hullFromShip, hullProfile, narrateShip, plumeShape, SHIP_REFS, shipPaths, readPropellants, tanksOf } from "./ship.ts";
-export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, PropellantPart, Propellants, ShipRecord, TankNeed } from "./ship.ts";
+export { bandOf, drawnTanks, HULL_SHAPE, hullFromShip, hullProfile, hullShell, narrateShip, plumeShape, SHIP_REFS, shipPaths } from "./ship.ts";
+export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, ShipRecord, TankNeed } from "./ship.ts";
 // V3 gap item 14, stage 2: ships designed from their parts, in styles from the base-ships pack.
-export { designShip, narrateDesign, needsOf, remixes, shipViews } from "./ship-design.ts";
+export { designShip, narrateDesign, needsFrom, remixes, shipViews } from "./ship-design.ts";
 export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, DesignShip, Needs, Piece, ShipLayout, ShipStyle, ShipView, SystemKind, ViewPath } from "./ship-design.ts";
 // V3 gap item 14, stage 3: the 3D model from the same layout, with panel textures from the style's skin.
 export { compoundMesh, panelTexture, PANEL_UNIT, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
-export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
-export { allowedStress, readAlloys, readTankWalls, TANK_SHAPE_FACTOR, TANK_WALL_FLOW, trussMass, wallKey } from "./ship-walls.ts";
-export type { SheetAlloy, TankWall, TrussMass, WallReader } from "./ship-walls.ts";
-export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesFor, enginesThatFit, jobLegs, jobRoom, legsPropellant, readFuelRecipes, waysOut } from "./ship-broker.ts";
+export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
+export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
 export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";
@@ -112,21 +118,21 @@ export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilitie
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
 
-/** Draw a designed ship in 3D (WebGPU, else WebGL2), or null when this device has neither. three.js loads only here. */
-export async function startShip(...a: Parameters<typeof import("./gpu-ship.ts").mountShip>) {
-  const { mountShip } = await import("./gpu-ship.ts");
-  return mountShip(...a);
+/** What a ship's or station's stage asks of its renderer: kilometre radiators and arrays beside metre-scale modules sort cleanly only with a logarithmic depth buffer. */
+export const SHIP_DEVICE = { logDepth: true } as const;
+/** A designed ship's 3D scene for a layer stage (`stage.setLayer(shipLayer(...))`, world stage step D). three.js loads only when it is drawn. */
+export function shipLayer(...a: Parameters<typeof import("./gpu-ship.ts").shipLayer>) {
+  return async (d: StageDevice) => (await import("./gpu-ship.ts")).shipLayer(...a)(d);
 }
 // Stations and land constructs built from their description (Alex, 24 Nov): a self-contained builder, swappable.
-export { designStation, hoopNeed, narrateStation, pickShape, stationPackData, stationViews } from "./station-design.ts";
-export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationLimits, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView, StrengthMark } from "./station-design.ts";
+export { buildStation, designStation, narrateStation, pickShape, stationAsk, stationPackData, stationViews } from "./station-design.ts";
+export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView } from "./station-design.ts";
 export { stationMesh } from "./station-mesh.ts";
 export type { StationMesh } from "./station-mesh.ts";
 export type { StationSkin, StationView3D } from "./gpu-station.ts";
-/** The station's 3D model, loaded only when asked (three.js is heavy). */
-export async function startStation(...a: Parameters<typeof import("./gpu-station.ts").mountStation>) {
-  const { mountStation } = await import("./gpu-station.ts");
-  return mountStation(...a);
+/** The station's 3D scene for a layer stage (asks `SHIP_DEVICE`), loaded only when drawn (three.js is heavy). */
+export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").stationLayer>) {
+  return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
 export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot, wetOnly } from "./surface-patch.ts";
@@ -149,10 +155,11 @@ export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords,
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 
-/** Draw the ground round a site on the GPU (WebGPU, else WebGL2), or null when this device has neither. three.js loads only here. */
-export async function startSurface(canvas: HTMLCanvasElement) {
-  const { createSurfaceGpu } = await import("./gpu-surface.ts");
-  return createSurfaceGpu(canvas);
+/** What the ground's stage asks of its renderer: a pebble at 5 cm and the far ring 300 km off need a logarithmic depth buffer. */
+export const SURFACE_DEVICE = { logDepth: true } as const;
+/** The ground round a site as a layer stage's scene (`stage.setLayer(surfaceLayer)`, world stage step D). three.js loads only when it is drawn. */
+export async function surfaceLayer(d: StageDevice) {
+  return (await import("./gpu-surface.ts")).surfaceLayer(d);
 }
 // The size comparison's turning globes (3D, True, Wireframe).
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
@@ -212,10 +219,9 @@ export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";
 // The ship builder's working view (CM14b): the build part by part over its fixed blueprint room, with connection points.
 export type { BuilderCamera, BuilderMarker, BuilderScene, BuilderShow } from "./builder-scene.ts";
-/** The builder's 3D view, loaded only when asked (three.js is heavy). */
-export async function startBuilder(...a: Parameters<typeof import("./builder-scene.ts").mountBuilder>) {
-  const { mountBuilder } = await import("./builder-scene.ts");
-  return mountBuilder(...a);
+/** The builder's 3D view for a layer stage made `clear` (asks `SHIP_DEVICE`), loaded only when drawn (three.js is heavy). */
+export function builderLayer(...a: Parameters<typeof import("./builder-scene.ts").builderLayer>) {
+  return async (d: StageDevice) => (await import("./builder-scene.ts")).builderLayer(...a)(d);
 }
 // The settle kit (FL2): its wind table and processor twins. The GPU pieces (settle-kit.ts) pull in three/webgpu, so a
 // view imports them directly, as stirred-runner.ts does stirred-gpu.ts.

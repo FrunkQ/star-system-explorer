@@ -395,6 +395,10 @@ pub struct Band {
 /// A world's ground, ready for samples to be read against it.
 pub struct GroundWorld<'a> {
     pub atlas: &'a Atlas,
+    /// The key the store keeps the atlas under (stage `surface.atlas`), so
+    /// the floor tiles a reader cuts are the store's (stage `surface.tile`);
+    /// none outside a kernel call, where tiles are cut fresh.
+    pub from: Option<sse_kept::Key>,
     pub gs: &'a GroundSettings,
     pub surf: &'a SurfaceSettings,
     pub gravity: f64,
@@ -414,6 +418,18 @@ impl<'a> GroundWorld<'a> {
     /// The ground of a surveyed world; None where it has no ground.
     pub fn of(sv: &'a Survey, gs: &'a GroundSettings) -> Option<Self> {
         Self::new(&sv.atlas, &sv.settings, sv.envelope.gravity_m_s2, gs)
+    }
+
+    /// The ground of a world's kept atlas (stage `surface.atlas`): its floor
+    /// tiles are read from the store under the atlas's key.
+    pub fn of_kept(
+        sv: &'a sse_kept::Keyed<Result<Survey, String>>,
+        gs: &'a GroundSettings,
+    ) -> Option<Self> {
+        let s = sv.as_ref().ok()?;
+        let mut w = Self::of(s, gs)?;
+        w.from = sv.key();
+        Some(w)
     }
 
     /// The ground of an atlas surveyed under `surf`; None where it has no ground.
@@ -441,6 +457,7 @@ impl<'a> GroundWorld<'a> {
             .unwrap_or_default();
         Some(GroundWorld {
             atlas,
+            from: None,
             gs,
             gravity,
             pressure_bar,
@@ -456,6 +473,18 @@ impl<'a> GroundWorld<'a> {
     }
 
     /// The climate at a latitude.
+    /// The largest a band field can be anywhere on this world, where the
+    /// climate bounds it (precipitation: the wettest band's); `None` for a
+    /// field nothing here bounds. Read by the stamps' early test (audit
+    /// `slow-work-2026-12-06` item 11).
+    pub fn field_most(&self, field: &str) -> Option<f64> {
+        match field {
+            "precip_m_yr" => Some(self.climate.map(|c| c.precip_peak()).unwrap_or(0.0)),
+            "abs_lat_deg" => Some(90.0),
+            _ => None,
+        }
+    }
+
     pub fn band(&self, lat_deg: f64) -> Band {
         let mut b = Band {
             lat_deg,

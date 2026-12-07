@@ -90,6 +90,43 @@ export function webParcelLevels(v: WebCubeData, shrink = 1, margin = 0.02): { ki
   return [...groups.values()].filter((g) => g.points.length);
 }
 
+/**
+ * Wireframe's web (WF2): the starting grid of parcels as the step has bent it, kept only where both neighbours along
+ * an axis now lie in a filament or a knot, so what is drawn is the threads matter has fallen into, joined at the
+ * knots. Each piece is two points, display units like `webParcelLevels` (the parcels' own places, no scatter).
+ * `knots`: the same where both ends are knots. Empty when the parcels are not a whole grid.
+ */
+export function webThreads(v: WebCubeData, shrink = 1, margin = 0.02): { threads: Vec3[][]; knots: Vec3[][] } {
+  const n = v.environment.length;
+  const side = Math.max(1, Math.round(Math.cbrt(n)));
+  const out = { threads: [] as Vec3[][], knots: [] as Vec3[][] };
+  if (side * side * side !== n || side < 2) return out;
+  const lim = (v.extent / 2) * (1 + 2 * margin);
+  const P = v.position;
+  const at = (i: number): Vec3 | null => {
+    const x = P[3 * i]! - v.centre[0];
+    const y = P[3 * i + 1]! - v.centre[1];
+    const z = P[3 * i + 2]! - v.centre[2];
+    return Math.abs(x) > lim || Math.abs(y) > lim || Math.abs(z) > lim ? null : [x * shrink, y * shrink, z * shrink];
+  };
+  const dense = (i: number) => v.environment[i] === "filament" || v.environment[i] === "knot";
+  const stride = [1, side, side * side];
+  for (let i = 0; i < n; i++) {
+    if (!dense(i)) continue;
+    const a = at(i);
+    if (!a) continue;
+    for (let d = 0; d < 3; d++) {
+      if (Math.floor(i / stride[d]!) % side === side - 1) continue;
+      const j = i + stride[d]!;
+      if (!dense(j)) continue;
+      const b = at(j);
+      if (!b) continue;
+      (v.environment[i] === "knot" && v.environment[j] === "knot" ? out.knots : out.threads).push([a, b]);
+    }
+  }
+  return out;
+}
+
 /** One CSS colour (`#rrggbb`, `#rgb` or `rgb(r, g, b)`) a share `t` of the way from `a` to `b`, as `rgb(...)`. */
 export function mixCss(a: string, b: string, t: number): string {
   const p = (c: string): [number, number, number] => {

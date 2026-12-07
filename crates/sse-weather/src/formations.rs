@@ -46,6 +46,9 @@ pub struct Tropical {
     pub source: String,
 }
 
+/// The colour of lofted dust, linear sRGB (the dust storms' own, now shared with the everyday dust).
+const DUST_COLOUR: [f64; 3] = [0.75, 0.5, 0.3];
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Dust {
     /// Chance per year of a planet-encircling storm on a dry thin-air world.
@@ -57,6 +60,10 @@ pub struct Dust {
     /// Typical radius of lofted dust, µm (K-c).
     #[serde(default)]
     pub particle_radius_um: f64,
+    /// GU1: the dust always in the air of a dry thin-air world between storms (vertical optical depth at 550 nm;
+    /// the 1 to 2 um grains scatter alike from 550 to 880 nm). 0 or absent: none.
+    #[serde(default)]
+    pub background_optical_depth: f64,
     pub source: String,
 }
 
@@ -249,15 +256,65 @@ fn track(
     out
 }
 
-/// Where a system is on a date (nearest track point at or before it).
+/// Where a system is on a date: between the two track points either side of it, so a storm moves smoothly rather
+/// than jumping every six hours (RC2); before its track starts, where it was recorded; past its end, its last point.
 pub fn position_at(sys: &WeatherSystem, day: f64) -> (f64, f64) {
-    let mut p = (sys.lat_deg, sys.lon_deg);
-    for q in &sys.track {
-        if q[0] <= day + 1e-9 {
-            p = (q[1], q[2]);
-        }
+    let t = &sys.track;
+    let Some(first) = t.first() else {
+        return (sys.lat_deg, sys.lon_deg);
+    };
+    if day < first[0] - 1e-9 {
+        return (sys.lat_deg, sys.lon_deg);
     }
-    p
+    // The first point after the day (the track is in time order).
+    let i = t.partition_point(|q| q[0] <= day);
+    if i == 0 {
+        return (first[1], first[2]);
+    }
+    if i >= t.len() {
+        let last = t[t.len() - 1];
+        return (last[1], last[2]);
+    }
+    let (a, b) = (t[i - 1], t[i]);
+    let f = ((day - a[0]) / (b[0] - a[0]).max(1e-12)).clamp(0.0, 1.0);
+    (a[1] + (b[1] - a[1]) * f, wrap(a[2] + wrap(b[2] - a[2]) * f))
+}
+
+/// Where a system's core lies, as a share of its size: the radius of its peak wind, and of its imprint below.
+const CORE: f64 = 0.45;
+
+/// The vortex a system spins, if it turns cloud (RC2, `folds.rs`): the systems whose strength is a peak wind (the
+/// contract's "peak wind m/s for storms"), cyclonic, so anticlockwise in the north on a forward spin and the other way
+/// in the south or on a backward spin, with their peak wind at their core's radius. A polar vortex is the zonal
+/// wind's own turning about the pole, which the rows already carry; dust storms, the locked world's standing storm
+/// and gyres carry no stated wind.
+pub fn turner(sys: &WeatherSystem, spin_sign: f64) -> Option<crate::folds::SystemTurner<'_>> {
+    match sys.kind.as_str() {
+        "cyclone" | "tropical-cyclone" if sys.strength > 0.0 && sys.size_km > 0.0 => {
+            let h = if sys.lat_deg >= 0.0 { 1.0 } else { -1.0 };
+            Some(crate::folds::SystemTurner {
+                sys,
+                r_m: CORE * sys.size_km * KM,
+                v_m_s: h * spin_sign * sys.strength,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Every system that turns cloud, latest born first (ties by id): the order the folds undo them in.
+pub fn turners(systems: &[WeatherSystem], spin_sign: f64) -> Vec<crate::folds::SystemTurner<'_>> {
+    let mut v: Vec<_> = systems
+        .iter()
+        .filter_map(|s| turner(s, spin_sign))
+        .collect();
+    v.sort_by(|a, b| {
+        b.sys
+            .born
+            .total_cmp(&a.sys.born)
+            .then(a.sys.id.cmp(&b.sys.id))
+    });
+    v
 }
 
 fn steering(s: &crate::WeatherSettings, p: &Prepared, lat: f64) -> f64 {
@@ -316,7 +373,11 @@ pub fn systems(
                         let strength = cy.peak_wind_m_s
                             * (1.0 + cy.winter_boost * winter.clamp(-1.0, 1.0))
                             * (0.7 + 0.6 * d.unit(ij + 4));
-                        let u = steering(s, p, lat0).max(3.0);
+                        // East with the westerlies, at least 3 m/s, and west on a backward spin, whose
+                        // westerlies blow the other way (RC2: a storm always travelled east before).
+                        let ss = p.circ.spin_sign;
+                        let u = steering(s, p, lat0);
+                        let u = if u * ss < 3.0 { 3.0 * ss } else { u };
                         let tr = track(c, born, ends, lat0, lon0, |_, _| (u, hemi * 1.5));
                         let (la, lo) = (tr[0][1], tr[0][2]);
                         out.push(WeatherSystem {
@@ -379,12 +440,14 @@ pub fn systems(
                 }
                 let lon0 = d.uniform(i + 4, -180.0, 180.0);
                 let edge = p.circ.hadley_edge_deg * 0.7;
+                let ss = p.circ.spin_sign;
                 let tr = track(c, born, ends, lat0, lon0, |la, _| {
-                    // West in the trades, then recurving east past the subtropics.
+                    // West in the trades, then recurving east past the subtropics (the other way round on a
+                    // backward spin, whose trades blow from the west).
                     if la.abs() < edge {
-                        (-5.0, hemi * 1.5)
+                        (-5.0 * ss, hemi * 1.5)
                     } else {
-                        (6.0, hemi * 3.0)
+                        (6.0 * ss, hemi * 3.0)
                     }
                 });
                 out.push(WeatherSystem {
@@ -538,6 +601,23 @@ pub fn imprint(
 ) {
     let (lat, lon) = (cell.lat_deg, cell.lon_deg);
     let regime = p.circ.regime.as_str();
+    // GU1: the everyday dust of a dry thin-air world, lifted by dust devils and gusts and held up between storms,
+    // the same where the dust storms can rise. A cited typical depth (the pack's row, docs/fudges.md) until lifting
+    // against settling is worked out from the near-ground wind.
+    if regime == "thin-air"
+        && c.liquid.is_none()
+        && c.solid_surface
+        && fs.dust.background_optical_depth > 0.0
+    {
+        cell.aerosols.push(Aerosol {
+            kind: "dust".into(),
+            optical_depth: fs.dust.background_optical_depth,
+            colour: DUST_COLOUR,
+            particle_radius_um: fs.dust.particle_radius_um,
+            at_nm: 0.0,
+            absorption: 1.0,
+        });
+    }
     let Some(cond) = p.cond.as_ref() else {
         return;
     };
@@ -660,11 +740,11 @@ pub fn imprint(
             continue;
         }
         let x = dkm / r;
-        let core = bump(x, 0.45);
+        let core = bump(x, CORE);
         match sys.kind.as_str() {
             "cyclone" => {
                 // The comma: a cloud shield east and poleward of the low.
-                let bearing = m::atan2(lat - sl, wrap(lon - so));
+                let bearing = m::atan2(lat - sl, wrap(lon - so) * m::cos(rad(lat)));
                 let comma = 0.5 + 0.5 * m::cos(bearing - 0.6 * sl.signum());
                 let k = core * (0.4 + 0.6 * comma);
                 // Its cloud is drawn by its fronts (synoptic.rs); here, the thick deck where they are.
@@ -675,7 +755,15 @@ pub fn imprint(
                     l.optical_depth = l.optical_depth.max(10.0 * k);
                 }
                 cell.precip_mm_day += 8.0 * k * l.cloud_cover * (mean_rain / 2.77).max(0.05);
-                spin(cell, lat, sl, so, lon, sys.strength * core, c);
+                spin(
+                    cell,
+                    lat,
+                    sl,
+                    so,
+                    lon,
+                    sys.strength * core,
+                    p.circ.spin_sign,
+                );
             }
             "tropical-cyclone" => {
                 let over_land = terrain.is_some() && !wet_ground;
@@ -689,15 +777,16 @@ pub fn imprint(
                 cell.layers[1].optical_depth = 40.0 * k;
                 cell.precip_mm_day += 60.0 * k;
                 cell.lightning_km2_yr += 20.0 * k;
-                spin(cell, lat, sl, so, lon, sys.strength * k, c);
+                spin(cell, lat, sl, so, lon, sys.strength * k, p.circ.spin_sign);
             }
             "dust-storm" => {
                 cell.aerosols.push(Aerosol {
                     kind: "dust".into(),
                     optical_depth: sys.strength * bump(x, 0.6),
-                    colour: [0.75, 0.5, 0.3],
+                    colour: DUST_COLOUR,
                     particle_radius_um: fs.dust.particle_radius_um,
                     at_nm: 0.0,
+                    absorption: 1.0,
                 });
                 cell.layers[0].turbulence = cell.layers[0].turbulence.max(0.5 * core);
             }
@@ -808,13 +897,13 @@ pub fn lifted_saturates(
         >= sse_climate::ebm::p_sat(sub, t)
 }
 
-/// Cyclonic wind round a low: anticlockwise in the north, clockwise in the south.
-fn spin(cell: &mut Cell, lat: f64, sl: f64, so: f64, lon: f64, v: f64, c: &Conditions) {
+/// Cyclonic wind round a low: anticlockwise in the north, clockwise in the south, and the other way round on a
+/// backward spin (`spin_sign` −1), as the folds turn its cloud (RC2).
+fn spin(cell: &mut Cell, lat: f64, sl: f64, so: f64, lon: f64, v: f64, spin_sign: f64) {
     let east = wrap(lon - so) * m::cos(rad(lat));
     let north = lat - sl;
     let r = m::sqrt(east * east + north * north).max(1e-6);
-    let h = if sl >= 0.0 { 1.0 } else { -1.0 };
-    let _ = c;
+    let h = if sl >= 0.0 { spin_sign } else { -spin_sign };
     for l in cell.layers.iter_mut() {
         l.wind_m_s[0] += -h * v * north / r;
         l.wind_m_s[1] += h * v * east / r;

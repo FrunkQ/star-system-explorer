@@ -101,7 +101,7 @@ test("through a real kernel worker: ops are named, the kernel's own time and mem
 test("PF2: every engine scenario has one bench chunk, and the bench's sums and comparisons hold", async () => {
   const bench = await import("../../../tests/harness/bench.js");
   const lib = readFileSync(new URL("crates/sse-wasm/src/lib.rs", root), "utf8");
-  const names = [...lib.matchAll(/^\s+"([a-z-]+)" => [a-z_:]+\(\),$/gm)].map((m) => m[1]!);
+  const names = [...lib.matchAll(/^\s+"([a-z-]+)" => \|/gm)].map((m) => m[1]!);
   assert.ok(names.length >= 38, `found ${names.length} scenarios`);
   const listed = PERF_CHUNKS.chunks.flatMap((c) => c.bench ?? []);
   assert.deepEqual([...listed].sort(), [...new Set(listed)].sort(), "no scenario in two chunks");
@@ -109,7 +109,7 @@ test("PF2: every engine scenario has one bench chunk, and the bench's sums and c
   const xs = [5, 1, 9, 3, 7, 2];
   assert.deepEqual(bench.stats(xs), stats(xs), "the bench's stats are the readout's");
   let t = 0;
-  const fake = { engine_names: () => JSON.stringify(["resolve", "nav"]), engine_run: (n: string) => ((t += n === "resolve" ? 10 : 4), "{}") };
+  const fake = { engine_names: () => JSON.stringify(["resolve", "nav"]), engine_run: (n: string, _inputs?: string) => ((t += n === "resolve" ? 10 : 4), "{}") };
   const results = await bench.runBench(fake, PERF_CHUNKS, { runs: 3, now: () => t });
   assert.deepEqual(results.map((r: { chunk: string; runs_ms: number[] }) => [r.chunk, r.runs_ms]), [["resolve", [10, 10, 10]], ["voyages", [4, 4, 4]]]);
   const before = bench.benchReport(results, PERF_CHUNKS, { today: "2026-11-22" });

@@ -171,7 +171,7 @@ pub fn conditions(
         obliquity_deg,
         year_days,
         eccentricity: place.map(|p| p.e).unwrap_or(0.0),
-        perihelion_lon_deg: x.perihelion_lon_deg.unwrap_or(0.0),
+        perihelion_lon_deg: x.perihelion_lon_deg.or(b.perihelion_ls_deg).unwrap_or(0.0),
         flux_w_m2: flux,
         albedo,
         t_surface_k: t,
@@ -444,8 +444,10 @@ pub fn land_extra(
     let h = match orbit_run {
         Some(h) => h,
         None => {
-            own = crate::plates::history(&os, env, seed, epoch_gyr);
-            &own
+            // The Orbit atlas's own plate run, from the store (stage
+            // `surface.plates`): never run a second time for the weather.
+            own = crate::kept::plates(&os.plates, env, seed, epoch_gyr);
+            &*own
         }
     };
     let raw = crate::wear::base_heights(&os, env, seed, h);
@@ -525,25 +527,21 @@ pub fn ice_ages(
     moons: &[sse_climate::forcing::MoonPull],
     epoch_myr: f64,
 ) -> sse_climate::forcing::IceAgeModel {
-    use sse_climate::forcing as fc;
-    let cs = &s.climate;
-    let c = &w.climate.conditions;
-    let (a_au, host) = b
+    let (a_au, host_msun) = b
         .orbit
         .as_ref()
         .map(|o| (o.a_au, o.host_msun))
         .unwrap_or((1.0, 1.0));
-    let kb = fc::precession_parts(cs, c, fc::star_kg(host), a_au, moons);
-    let f = &cs.forcing;
-    let spin = fc::spin_history(
+    // Kept in the store (stage `climate.ice_ages`, speed audit item 5).
+    sse_climate::forcing::ice_ages(&sse_climate::forcing::IceAgeAsk {
+        settings: &s.climate,
+        climate: &w.climate,
+        a_au,
+        host_msun,
         track,
-        c.obliquity_deg,
-        c.perihelion_lon_deg,
-        kb,
-        f.step_yr,
-        f.sample_yr,
-    );
-    fc::ice_age_model(cs, &w.climate, epoch_myr, spin, &track.source)
+        moons,
+        epoch_myr,
+    })
 }
 
 /// The sea's liquid picked by phase: of the air's gases other than water,
