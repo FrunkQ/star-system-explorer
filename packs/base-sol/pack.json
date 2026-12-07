@@ -1019,22 +1019,23 @@
         "note": "temperature at the 1 bar level (no surface)"
        },
        "atmosphere.composition.h2": {
-        "v": 0.825,
+        "v": 0.818365,
         "unit": "1",
         "src": "nssdca-uranus",
-        "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
+        "note": "by volume, the deep air: the 1 bar share times 0.9920, making room for the deep methane"
        },
        "atmosphere.composition.he": {
-        "v": 0.152,
+        "v": 0.150777,
         "unit": "1",
         "src": "nssdca-uranus",
-        "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
+        "note": "by volume, the deep air: the 1 bar share times 0.9920, making room for the deep methane"
        },
        "atmosphere.composition.ch4": {
-        "v": 0.023,
+        "v": 0.03,
         "unit": "1",
-        "src": "nssdca-uranus",
-        "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
+        "src": "irwin2022",
+        "note": "by volume, the deep air below the methane cloud (3 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with); about 2.3 percent at 1 bar",
+        "check": "unverified"
        },
        "atmosphere.composition.h2s": {
         "v": 0.00071775,
@@ -1128,22 +1129,23 @@
         "note": "temperature at the 1 bar level (no surface)"
        },
        "atmosphere.composition.h2": {
-        "v": 0.8,
+        "v": 0.750859,
         "unit": "1",
         "src": "nssdca-neptune",
-        "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+        "note": "by volume, the deep air: the 1 bar share times 0.9386, making room for the deep methane"
        },
        "atmosphere.composition.he": {
-        "v": 0.19,
+        "v": 0.178329,
         "unit": "1",
         "src": "nssdca-neptune",
-        "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+        "note": "by volume, the deep air: the 1 bar share times 0.9386, making room for the deep methane"
        },
        "atmosphere.composition.ch4": {
-        "v": 0.015,
+        "v": 0.07,
         "unit": "1",
-        "src": "nssdca-neptune",
-        "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+        "src": "irwin2022",
+        "note": "by volume, the deep air below the methane cloud (7 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with; they call it not robust); about 1.5 percent at 1 bar",
+        "check": "unverified"
        },
        "atmosphere.composition.h2s": {
         "v": 0.0006936,
@@ -2994,6 +2996,12 @@
       "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)",
       "status": "unverified",
       "doi": "10.1073/pnas.2217090120"
+     },
+     {
+      "id": "irwin2022",
+      "text": "Irwin, P. G. J. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy blue worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (table 2: deep methane Uranus 3 +/- 1 percent, Neptune 7 +/- 1 percent)",
+      "status": "verified",
+      "doi": "10.1029/2022JE007189"
      },
      {
       "id": "kaib-volk2022",

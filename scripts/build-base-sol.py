@@ -593,6 +593,8 @@ DEEP_SOURCES = [
      "status": "verified", "doi": "10.1029/98JE01050"},
     {"id": "molter2021", "text": "Molter, E. M. et al. 2021, Planet. Sci. J. 2, 3: Tropospheric composition and circulation of Uranus with ALMA and the VLA (abstract: deep H2S/H2 8.7 +3.1/-1.5 e-4, 37 times solar; deep NH3/H2 1.7 +0.7/-0.4 e-4, 1.4 times solar)",
      "status": "verified", "doi": "10.3847/PSJ/abc48a"},
+    {"id": "irwin2022", "text": "Irwin, P. G. J. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy blue worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (table 2: deep methane Uranus 3 +/- 1 percent, Neptune 7 +/- 1 percent)",
+     "status": "verified", "doi": "10.1029/2022JE007189"},
     {"id": "tollefson2019", "text": "Tollefson, J. et al. 2019, Astron. J. 157, 251: Neptune's latitudinal variations as viewed with ALMA (nominal deep air: H2S 30 times protosolar, NH3 1 times, protosolar S/H2 2.89e-5 and N/H2 1.48e-4)",
      "status": "unverified", "doi": "10.3847/1538-3881/ab1fdf"},
 ]
@@ -604,9 +606,11 @@ DEEP = {
                        "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
                "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
     "uranus": {"h2s": (8.7e-4 * 0.825, "molter2021", "by volume, the deep air below the NH4SH cloud near 35 bar (H2S/H2 8.7e-4 times H2)"),
-               "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar")},
+               "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar"),
+               "ch4": (0.03, "irwin2022", "by volume, the deep air below the methane cloud (3 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with); about 2.3 percent at 1 bar")},
     "neptune": {"h2s": (30 * 2.89e-5 * 0.80, "tollefson2019", "by volume, the nominal deep air: 30 times protosolar H2S/H2 (2.89e-5) times H2"),
-                "nh3": (1.48e-4 * 0.80, "tollefson2019", "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2")},
+                "nh3": (1.48e-4 * 0.80, "tollefson2019", "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2"),
+                "ch4": (0.07, "irwin2022", "by volume, the deep air below the methane cloud (7 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with; they call it not robust); about 1.5 percent at 1 bar")},
 }
 
 
@@ -616,8 +620,17 @@ def composition_facts(pid, src):
     mix, where = COMPOSITION[pid]
     out = {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
            for g, x in mix.items()}
-    for g, (x, s, note) in DEEP.get(pid, {}).items():
+    deep = DEEP.get(pid, {})
+    for g, (x, s, note) in deep.items():
         out["atmosphere.composition." + g] = val(float(f"{x:.6g}"), "1", s, note=note, check="unverified")
+    # A deep methane share far from the 1 bar one (the ice giants, whose methane condenses above 1 bar) moves
+    # hydrogen and helium with it, in their own ratio, so the shares still sum to one.
+    if "ch4" in deep:
+        total = sum(deep.get(g, (x,))[0] for g, x in mix.items()) + sum(x for g, (x, _, _) in deep.items() if g not in mix)
+        k = 1.0 + (1.0 - total) / (mix["h2"] + mix["he"])
+        for g in ("h2", "he"):
+            out["atmosphere.composition." + g] = val(float(f"{mix[g] * k:.6g}"), "1", src,
+                                                     note="by volume, the deep air: " + where.split(";")[0].replace("at the 1 bar level", "the 1 bar share") + f" times {k:.4f}, making room for the deep methane")
     return out
 
 
