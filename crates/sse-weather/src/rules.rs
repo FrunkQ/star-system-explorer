@@ -16,6 +16,7 @@ use sse_surface::atlas::{direction, TileKey};
 pub const BLOCK_ID: &str = "sse.weather.rules";
 pub const BLOCK_VERSION: &str = "1";
 
+#[derive(Clone)]
 pub struct RuleBlock {
     pub settings: WeatherSettings,
     pub formations: FormationSettings,
@@ -96,6 +97,12 @@ pub struct Prepared {
     pub cond: Option<circulation::Condensation>,
     pub itcz_deg: f64,
     pub phase: f64,
+    /// The aerosols' and a giant's own working-out for the same world and
+    /// date, made by the first cell that needs them and read by every other
+    /// cell of the call (audit `slow-work-2026-12-06` item 1: each cell made
+    /// them again, two fifths of a ground world's field).
+    aerosols: std::cell::OnceCell<aerosols::Prepared>,
+    giant: std::cell::OnceCell<giants::GiantPrepared>,
 }
 
 impl RuleBlock {
@@ -185,8 +192,10 @@ impl RuleBlock {
         lon: f64,
     ) -> Cell {
         if Self::is_giant(p) {
-            let gp = giants::prepare(&self.giants, c, date);
-            let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
+            let gp = p
+                .giant
+                .get_or_init(|| giants::prepare(&self.giants, c, date));
+            let mut cell = giants::giant_cell(&self.giants, c, gp, lat, lon);
             giants::set_heights(&self.giants, c, &gp.layout, &mut cell);
             return cell;
         }
@@ -211,15 +220,10 @@ impl RuleBlock {
             &mut cell,
         );
         let sea = terrain.map(|t| t.ground(formations::dir(lat, lon)).1);
-        aerosols::imprint_aerosols(
-            &self.aerosols,
-            &self.settings,
-            c,
-            date,
-            &self.sources,
-            sea,
-            &mut cell,
-        );
+        let ap = p.aerosols.get_or_init(|| {
+            aerosols::prepare(&self.aerosols, &self.settings, c, date, &self.sources)
+        });
+        aerosols::imprint(ap, &self.aerosols, c, sea, &mut cell);
         cell
     }
 
@@ -446,6 +450,8 @@ impl RuleBlock {
             cond,
             itcz_deg: itcz,
             phase,
+            aerosols: Default::default(),
+            giant: Default::default(),
         }
     }
 

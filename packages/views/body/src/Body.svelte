@@ -502,17 +502,19 @@
     if (!k) return;
     return onTrue(k, () => trueVersion++);
   });
+  // This world as the system view and the card's globe read it from the scene: its rings and its radius, which the
+  // rings are drawn in units of (the card's globe takes the same, so the two are one picture).
+  const seenBody = $derived(subject ? fromSystemScene(scene, () => null as never).find((b) => b.id === subject!.address) : undefined);
   $effect(() => {
     void trueVersion;
     const r = globeRun;
     const k = trueKey;
+    const ringed = seenBody;
+    const radius_m = ringed?.radius_m ?? radiusM ?? undefined;
     if (!r) return;
     untrack(() => {
       const t = trueSurfaces.get(k);
       const a = trueAirs.get(k);
-      const radius_m = radiusM ?? undefined;
-      // Its rings, as the system view and the card's globe have them (the scene's own reading).
-      const ringed = fromSystemScene(scene, () => null as never).find((b) => b.id === subject?.address);
       const stored = t && typeof t !== "string" ? t : null;
       r.setTrueLook(
         stored || ringed?.rings
