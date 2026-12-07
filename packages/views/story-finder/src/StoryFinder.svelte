@@ -13,7 +13,7 @@
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const minScore = untrack(() => Number(params.min_score ?? 0));
   const STARTERS = starters.sifters as SifterDoc[];
-  const OFF_KEY = "sse.story.off";
+  const OFF_KEY = "sse4.story.off";
   function loadOff(): string[] {
     try {
       const v = JSON.parse(localStorage.getItem(OFF_KEY) ?? "[]");

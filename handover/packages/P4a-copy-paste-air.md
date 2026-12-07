@@ -10,7 +10,7 @@ as a need, and the same clip works for any world's air.
 
 - **Copy air** on the Air box (under the Air handle) keeps the world's air as a clip: its mix by volume, its surface
   pressure (none for a world with no ground, whose mix is its 1 bar level's), and its temperatures at the ground and at
-  emission. The clip is kept in the browser (`localStorage` `sse.air-clip`, format `sse.air/1`) and offered to the
+  emission. The clip is kept in the browser (`localStorage` `sse4.air-clip`, format `sse.air/1`) and offered to the
   system clipboard as text, so it crosses worlds, systems and universes. Copying writes nothing to the universe.
 - **Paste air from <world>** appears on any other world's Air box where editing is on (Edit, or Explore as a try). It is
   the same one change as "Start from" and a gas-by-gas edit (`commitMix`): every gas of the clip, every gas the world

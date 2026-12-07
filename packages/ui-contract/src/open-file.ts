@@ -2,6 +2,7 @@
 // open it. V3 named a wrong file ("this is a campaign, open it as one?"); SSE4 never asks which door to use.
 import { CAMPAIGN_SCHEMA, type CampaignSave } from "./campaign.ts";
 import { CLIP_VERSION } from "./clip.ts";
+import { exportEvents } from "./chronicle-pack.ts";
 import { POSTCARD_SCHEMA } from "./postcard.ts";
 
 export type FileKind =
@@ -43,7 +44,7 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
   if (!isObj(doc)) return { kind: "unknown", what: "A JSON file, but not one SSE4 recognises.", doc };
   if (doc.schema === CAMPAIGN_SCHEMA) {
     const s = doc as unknown as CampaignSave;
-    const ev = isObj(s.export) && Array.isArray((s.export as { events?: unknown[] }).events) ? (s.export as { events: unknown[] }).events.length : null;
+    const ev = exportEvents(s.export);
     return { kind: "v4-campaign", what: `A campaign saved from SSE4${s.title ? `: ${s.title}` : ""}${s.saved_at ? `, kept ${new Date(s.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}${ev !== null ? `, ${ev} ${ev === 1 ? "event" : "events"}` : ""}. Opening it replaces the campaign open now.`, doc };
   }
   if (doc.sseClip === CLIP_VERSION) {

@@ -105,6 +105,7 @@ fn keep_on_equals_keep_off() {
                     "surface.survey",
                     "climate.orbit",
                     "climate.land",
+                    "surface.tile",
                 ] {
                     let c = counts.get(stage).cloned().unwrap_or_default();
                     assert!(c.hits > 0, "{mode:?}: {stage} was never reused: {counts:?}");
@@ -139,4 +140,34 @@ fn stains_do_not_hang_on_what_was_asked_before() {
         .unwrap()
         .iter()
         .all(|s| s.get("stains").is_none()));
+}
+
+/// Speed audit item 5 (6 Dec 2026): the envelope was kept under the whole
+/// surface settings, and the quick (Orbit level) survey changes two settings
+/// the envelope never reads (the plates and the atlas's samples), so a full
+/// survey after a quick one worked the envelope out again (1.5 s). Now the
+/// envelope's record is the part of the settings it reads.
+#[test]
+fn a_quick_survey_and_a_full_one_share_the_envelope() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.misses);
+    let hits = |k: &crate::Kernel, s: &str| k.kept().counts().get(s).map_or(0, |x| x.hits);
+    // The system read above worked out every world's envelope once.
+    let worked = misses(&k, "surface.envelope");
+    assert!(worked > 0);
+    for quick in [true, false] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":quick,"limit":1}),
+        );
+        assert_eq!(r["type"], "surface_surveyed", "{r}");
+        assert_eq!(
+            misses(&k, "surface.envelope"),
+            worked,
+            "quick {quick}: a survey works no envelope out again"
+        );
+    }
+    // The full survey also reuses the quick one's ice ages (same climate).
+    assert!(hits(&k, "climate.ice_ages") > 0);
 }
