@@ -254,6 +254,29 @@ J2 = {"saturn": 16298.0}
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
+# Which way the orbit lies, for a world no motion series places (IC2: the
+# seasons' timing reads the orbit's perihelion against the spin axis). The
+# NSSDCA sheet's mean orbital elements (J2000 ecliptic, read 6 Dec 2026):
+# inclination, longitude of the ascending node, longitude of perihelion.
+# The argument of periapsis is the last less the node.
+ORIENT = {
+    "pluto": (17.14175, 110.30347, 224.06676),
+}
+
+
+def orient_facts(pid, src):
+    if pid not in ORIENT:
+        return {}
+    inc, node, varpi = ORIENT[pid]
+    note = "J2000 ecliptic, from the sheet's mean orbital elements"
+    return {
+        "orbit.inclination": val(inc, "deg", src, note=note),
+        "orbit.ascending_node": val(node, "deg", src, note=note),
+        "orbit.argument_of_periapsis": val(round(varpi - node, 5), "deg", src,
+                                           note=note + " (longitude of perihelion less the node)"),
+    }
+
+
 def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     src = "nssdca-" + pid
     values = {
@@ -275,6 +298,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     values.update(interior_facts(pid))
     values.update(tide_facts(pid))
     values.update(motion_facts(pid))
+    values.update(orient_facts(pid, src))
     if pid in NOTES:
         row["note"] = NOTES[pid]
     return row

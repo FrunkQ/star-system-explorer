@@ -9,11 +9,11 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+pub(crate) fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
 }
 
-const SOL: &str = "u:home/sys:sol";
+pub(crate) const SOL: &str = "u:home/sys:sol";
 
 /// The base-sol bodies at the start sheet's addresses (Sun star:0, bodies
 /// body:N in sheet order, moons under their host), values as the pack has
@@ -67,7 +67,7 @@ fn open_sol_with(
     k
 }
 
-fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
+pub(crate) fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
     let addr = r["facts"]

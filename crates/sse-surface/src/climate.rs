@@ -171,7 +171,7 @@ pub fn conditions(
         obliquity_deg,
         year_days,
         eccentricity: place.map(|p| p.e).unwrap_or(0.0),
-        perihelion_lon_deg: x.perihelion_lon_deg.unwrap_or(0.0),
+        perihelion_lon_deg: x.perihelion_lon_deg.or(b.perihelion_ls_deg).unwrap_or(0.0),
         flux_w_m2: flux,
         albedo,
         t_surface_k: t,
