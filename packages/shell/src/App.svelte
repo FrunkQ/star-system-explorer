@@ -2033,7 +2033,7 @@
     };
     // ED4: round a star on the flat chart, the ghost comes first (editing design section 5): it follows the pointer
     // with the distance, and a press opens Add here at that orbit. Round a planet, or in 3D, Add here opens at once.
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (h.kind === "star" && flat && h === primaryOf(scene)) ws.adding = { host: h.address, label: h.label, a_au: null };
     else showAdd();
   }
@@ -2069,7 +2069,7 @@
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
   }
@@ -3162,8 +3162,14 @@
     :global(html) {
       scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
     }
+    /* Rows sit at the top and keep their own heights. With the grid's default stretch, a page shorter than the screen
+       (a screen whose content is still on its way, such as Look up before its lists arrive) shared the spare height out
+       among every row, so the rail, the view controls and the status line each grew by tens of pixels and shrank
+       back the moment the content came, moving everything below them under a finger mid-tap (the walk on CI, 6 Dec
+       2026: "look up an element" took 3 presses as the search box jumped 44 px up). */
     .app {
       grid-template-rows: 56px auto auto auto auto;
+      align-content: start;
       height: auto;
       min-height: 100dvh;
       overflow: visible;

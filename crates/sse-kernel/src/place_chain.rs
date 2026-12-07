@@ -88,7 +88,7 @@ impl Kernel {
     /// `place_chain`: every rung from the cosmic web down to `address` (a
     /// system, a body in it, or with `lat_deg` and `lon_deg` a site on a
     /// body), at campaign time `at_s` (default the campaign's now).
-    pub(crate) fn place_chain(
+    pub(crate) fn chain_at(
         &mut self,
         address: &str,
         at_s: Option<i64>,

@@ -34,6 +34,11 @@ pub struct IndexTable {
     /// and the size were found together, so the haze is drawn at this size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retrieved_radius_um: Option<f64>,
+    /// The effective variance of the particle sizes the index was retrieved
+    /// with (Hansen and Travis's gamma distribution): a retrieved index is
+    /// drawn with its own spread. None: `column::SIZE_VARIANCE`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_variance: Option<f64>,
 }
 
 impl IndexTable {
@@ -74,6 +79,9 @@ impl IndexTable {
             || self.n.iter().any(|n| !(n.is_finite() && *n > 0.0))
         {
             return Err("n must be more than zero and k zero or more".into());
+        }
+        if self.size_variance.is_some_and(|v| !(0.0..0.5).contains(&v)) {
+            return Err("a size variance must be from 0 to below 0.5".into());
         }
         Ok(())
     }

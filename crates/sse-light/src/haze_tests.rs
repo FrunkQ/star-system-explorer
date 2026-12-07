@@ -37,6 +37,7 @@ fn browning() -> IndexTable {
         k: vec![0.08, 0.03, 0.012, 0.006],
         src: "test".into(),
         retrieved_radius_um: None,
+        size_variance: None,
     }
 }
 
