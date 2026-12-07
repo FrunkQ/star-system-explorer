@@ -10,8 +10,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { basis, createStage, cubeEdges, DRAG_SLOP_PX, keyCam, mixCss, SPACE_CSS, starCss, turnCam, webGlow, webLights, webMarks, webParcelLevels, wheelCam, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, type SeenFrom, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { basis, createStage, cubeEdges, DRAG_SLOP_PX, keyCam, mixCss, SPACE_CSS, starCss, turnCam, webThreads, webGlow, webLights, webMarks, webParcelLevels, wheelCam, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
+  import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, type SeenFrom, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -25,6 +25,7 @@
     reframe = 0,
     aim = null,
     inner = null,
+    wire = null,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -50,10 +51,14 @@
      * the web past the level below stays behind it as a backdrop. Absent: every galaxy at full light.
      */
     inner?: { radius_mpc: number; alpha: number } | null;
+    /** Wireframe (WF2): the web in this look (wire-look.ts), its threads drawn as the bent grid; null draws 3D. */
+    wire?: WireLook | null;
   } = $props();
 
   const isTrue = $derived(look === "true");
   const levels = $derived(webParcelLevels(cube.volume, shrink));
+  // Wireframe's threads: built once per cube and scale, only while Wireframe is shown.
+  const threads = $derived(wire ? webThreads(cube.volume, shrink) : null);
   const marks = $derived(!isTrue && galaxies ? webMarks(galaxies.galaxies, cube.volume, shrink) : []);
   const marked = $derived(marks.reduce((a, m) => a + m.points.length, 0));
   const half = $derived(cube.volume.extent / 2);
@@ -142,7 +147,7 @@
   });
   // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
   $effect(() => {
-    void [stage, w, h, eye, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning];
+    void [stage, w, h, eye, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads];
     untrack(() => stage?.invalidate());
   });
 
@@ -198,9 +203,27 @@
     } else lastTurn = 0;
     const { layers, ground, edgeColour, hs } = layersNow();
     const { f: fw, u } = basis(eye, lookAt);
+    const rings = hud ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [];
+    if (wire && threads) {
+      // Wireframe: the threads matter has fallen into (the bent grid between filament and knot parcels), the knots'
+      // own joins in the knot ink, the galaxies marked where they are read; the cube's edges with the HUD.
+      const ink = token("--sse-ink");
+      const knot = token("--sse-accent");
+      return {
+        scene: {
+          look: "lines",
+          items: [],
+          rings,
+          dots: marks.map((m) => ({ points: m.points.map(rel), colour: m.name === "galaxy" ? ink : knot, size: m.size })),
+          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot }] },
+          ground,
+        },
+        camera: { forward: fw, up: u, fovY: FOV },
+      };
+    }
     const dots: GpuDots[] = layers.map((l) => ({ points: l.points.map(rel), colour: l.colour, size: l.size, ...(l.glow !== undefined ? { glow: l.glow } : {}) }));
     return {
-      scene: { look: isTrue ? "true" : "shaded", items: [], rings: hud ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [], dots, space: isTrue, ground },
+      scene: { look: isTrue ? "true" : "shaded", items: [], rings, dots, space: isTrue, ground },
       camera: { forward: fw, up: u, fovY: FOV },
     };
   }
@@ -294,7 +317,7 @@
   bind:this={host}
   role="application"
   aria-roledescription="3D cosmic web"
-  aria-label={`The cosmic web in ${isTrue ? "True" : "3D"}, a cube ${cube.volume.extent} megaparsecs across`}
+  aria-label={`The cosmic web in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, a cube ${cube.volume.extent} megaparsecs across`}
   tabindex="0"
   onpointerdown={down}
   onpointermove={move}
@@ -305,7 +328,8 @@
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-web-3d
   data-tier={using}
-  data-look={isTrue ? "true" : "3d"}
+  data-look={isTrue ? "true" : wire ? "wireframe" : "3d"}
+  data-wire={wire ?? undefined}
   data-parcels={total}
   data-galaxies={lit}
   data-marks={marked}
