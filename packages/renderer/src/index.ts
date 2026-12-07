@@ -22,7 +22,7 @@ export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, h
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
-export { flattenScale, readTrueShape, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
+export { flattenScale, readTrueShape, towardBasis, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
 // V10f: rings and belts in True, from the universe's ring and belt data.
 export { BELT_DUST, beltAt, beltHaze, beltParticles, kernelProfile, poleOf, RING_FALLBACK, RING_LOOK_SCALE, ringLook, ringProfile } from "./rings.ts";
 export type { BeltParticle } from "./rings.ts";
@@ -126,8 +126,8 @@ export function shipLayer(...a: Parameters<typeof import("./gpu-ship.ts").shipLa
   return async (d: StageDevice) => (await import("./gpu-ship.ts")).shipLayer(...a)(d);
 }
 // Stations and land constructs built from their description (Alex, 24 Nov): a self-contained builder, swappable.
-export { designStation, hoopNeed, narrateStation, pickShape, stationPackData, stationViews } from "./station-design.ts";
-export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationLimits, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView, StrengthMark } from "./station-design.ts";
+export { buildStation, designStation, narrateStation, pickShape, stationAsk, stationPackData, stationViews } from "./station-design.ts";
+export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView } from "./station-design.ts";
 export { stationMesh } from "./station-mesh.ts";
 export type { StationMesh } from "./station-mesh.ts";
 export type { StationSkin, StationView3D } from "./gpu-station.ts";
@@ -199,7 +199,7 @@ export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.
-export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
+export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
 // The shared finish (VP1) and the sky's stars behind True (VP2).
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";

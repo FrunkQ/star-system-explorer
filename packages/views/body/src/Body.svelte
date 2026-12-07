@@ -287,12 +287,17 @@
     untrack(() => void port.aim(a).then((r) => r.ok && ws.aim === a && (ws.aim = null)));
   });
   $effect(() => {
-    void [subject?.address, lon, lat, radiusM, gs, has, facing];
+    void [subject?.address, lon, lat, radiusM];
     untrack(() => {
       port.changed();
       ws.camera = port.pose();
     });
     return () => untrack(() => (ws.camera = null));
+  });
+  // The globe read or a storm faced: a wait on "proper" may be over (changed() checks the waits too).
+  $effect(() => {
+    void [has, facing];
+    untrack(() => port.changed());
   });
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;

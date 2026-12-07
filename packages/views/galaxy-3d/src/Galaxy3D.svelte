@@ -7,6 +7,7 @@
   stage; a device without a GPU draws the face-on picture tilted on a canvas.
 -->
 <script lang="ts">
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
@@ -165,7 +166,8 @@
         fovY: () => FOV,
         touchTurns: () => seen === "free",
         onturned: () => seen !== "free" && onturned?.(),
-        ignore: "button",
+        ignore: "button, [data-picture-notes]",
+        scrolls: "[data-picture-notes]",
         toPose: (c) => poseOfOrbit(c, camFrame()),
         fromPose: (p, now) => {
           const c = orbitOfPose(p, camFrame(), limits, { placeOf: (a) => (place && a === place.address ? place.kpc : null), slide: true });
@@ -329,15 +331,15 @@
         <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
         <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
       </div>
+      <PictureNotes id="g3d-notes">
+        <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
+        {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
+        {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
+        {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
+        {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
+      </PictureNotes>
     {/if}
   </div>
-  {#if !journey}<p class="note">
-    <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
-    {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
-    {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
-    {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
-    {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
-  </p>{/if}
 </div>
 
 <style>
@@ -387,14 +389,5 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     cursor: pointer;
-  }
-  /* Under the picture, so HUD off leaves a photograph. */
-  .note {
-    margin: 6px 0 0;
-    font-size: 12px;
-    color: var(--sse-ink-muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
   }
 </style>

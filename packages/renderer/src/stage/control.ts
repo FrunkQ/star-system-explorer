@@ -228,6 +228,8 @@ export interface CamInput {
   onpress?(e: PointerEvent): void;
   /** Elements a drag never starts on (buttons, notes, menus over the picture). */
   ignore?: string;
+  /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
+  scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
   enabled?(): boolean;
   /**
@@ -333,7 +335,8 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     if (f && !f.moved && e.type === "pointerup") io.onpress?.(e);
   };
   const wheel = (e: WheelEvent) => {
-    if (off()) return;
+    // A notes panel over the picture scrolls itself.
+    if (off() || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
     e.preventDefault();
     zoom(io.get(), e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
   };

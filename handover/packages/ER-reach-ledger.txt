@@ -4,6 +4,7 @@
 # untested <op>: no area contract case runs it yet.
 still atmosphere_advice
 quiet branch # opens a story branch of the record
+quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
 still class_sample
 still describe_star
 still elements_in
@@ -104,7 +105,6 @@ untested read_nebulae
 untested read_photometry
 untested read_reach
 untested read_spectrum
-untested read_world_stack
 untested record
 untested rename
 untested resolved_system

@@ -128,6 +128,10 @@ pub struct Palette {
 pub struct ShipParts {
     pub palette: Palette,
     pub rules: sums::DesignRules,
+    /// SS2: base-ships `station_design` and base-tech's spin and strength
+    /// figures, for the station sums (None until a pack gives them).
+    pub station: Option<crate::station::StationRules>,
+    pub limits: Option<crate::station::StationLimits>,
 }
 
 impl ShipParts {
@@ -173,9 +177,111 @@ impl ShipParts {
                     out.rules = r;
                 }
             }
+            if let Some(r) = other.get("station_design") {
+                if let Ok(r) = serde_json::from_value::<crate::station::StationRules>(r.clone()) {
+                    out.station = Some(r);
+                }
+            }
+            if let Some(l) = other
+                .get("tech")
+                .and_then(crate::station::StationLimits::from_tech)
+            {
+                out.limits = Some(l);
+            }
         }
         out
     }
+}
+
+/// The ship parts in force (the settings door, SD2): base-parts' palette
+/// and base-ships' rules as the floor, each loaded pack layered above. A
+/// part, a held part file or the ship rules that do not read refuse the
+/// pack that carries them, by name, instead of dropping out unseen.
+impl sse_physics::Settings for ShipParts {
+    const KEY: &'static str = "palette";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let layers: Vec<BTreeMap<String, Value>> = stack.iter().map(layer_of).collect();
+        for (m, l) in stack.iter().zip(&layers) {
+            check(l).map_err(|e| format!("{}: {e}", m.id))?;
+        }
+        Ok(ShipParts::from_stack(layers.iter()))
+    }
+}
+
+/// The keys of a pack's `provides.other` the ship sums read, as JSON: the
+/// palette, the ship and station rules, the setting's technology (station
+/// spin and strength limits), and the held part files `builds.parts` names.
+pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
+    let o = &m.provides.other;
+    let mut out = BTreeMap::new();
+    for k in ["palette", "ship_design", "builds", "station_design", "tech"] {
+        if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
+            out.insert(k.to_string(), v);
+        }
+    }
+    let files = held_files(&out);
+    if let Some(sse_core::cbor::Value::Map(held)) = o.get("contents") {
+        let mut c = serde_json::Map::new();
+        for (name, v) in held {
+            if files.iter().any(|f| f == name) {
+                if let Ok(j) = serde_json::to_value(v) {
+                    c.insert(name.clone(), j);
+                }
+            }
+        }
+        out.insert("contents".into(), Value::Object(c));
+    }
+    out
+}
+
+fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
+    match other.get("builds").map(|b| &b["parts"]) {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::Array(a)) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
+        _ => vec![],
+    }
+}
+
+/// Every part, held part file, ship and station rule block in one pack's
+/// layer reads.
+fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
+    let part = |x: &Value, at: &str| {
+        serde_json::from_value::<Part>(x.clone())
+            .map(|_| ())
+            .map_err(|e| {
+                let id = x["id"].as_str().unwrap_or("a part");
+                format!("{at} {id}: {e}")
+            })
+    };
+    if let Some(p) = other.get("palette") {
+        for x in p["parts"].as_array().into_iter().flatten() {
+            part(x, "palette part")?;
+        }
+    }
+    for f in held_files(other) {
+        // A pack read unbundled (its pack.json alone) holds no files: there
+        // is nothing to read, as before; only what it does hold must read.
+        let held = other.get("contents").and_then(|c| c.get(&f));
+        for x in held
+            .and_then(|h| h["parts"].as_array())
+            .into_iter()
+            .flatten()
+        {
+            part(x, &format!("{f} part"))?;
+        }
+    }
+    if let Some(r) = other.get("station_design") {
+        serde_json::from_value::<crate::station::StationRules>(r.clone())
+            .map_err(|e| format!("station_design: {e}"))?;
+    }
+    if let Some(r) = other.get("ship_design") {
+        serde_json::from_value::<sums::DesignRules>(r.clone())
+            .map_err(|e| format!("ship_design: {e}"))?;
+    }
+    Ok(())
 }
 
 /// A drive stated by the record a part came from, until its own is read.

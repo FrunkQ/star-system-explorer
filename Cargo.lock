@@ -722,6 +722,7 @@ dependencies = [
 name = "sse-kernel"
 version = "0.1.0"
 dependencies = [
+ "semver",
  "serde",
  "serde_json",
  "sse-activity",
@@ -783,7 +784,6 @@ dependencies = [
  "sse-pack",
  "sse-physics",
  "sse-reference",
- "sse-suite",
  "sse-world",
 ]
 
@@ -905,6 +905,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-formula",
@@ -1035,17 +1036,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sse-suite"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sse-chronicle",
- "sse-core",
- "sse-flow",
-]
-
-[[package]]
 name = "sse-surface"
 version = "0.1.0"
 dependencies = [
@@ -1123,7 +1113,6 @@ dependencies = [
  "sse-place",
  "sse-resolve",
  "sse-sift",
- "sse-suite",
  "sse-surface",
  "sse-survey",
  "sse-time",
@@ -1153,7 +1142,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
- "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-physics",

@@ -166,6 +166,76 @@ pub(crate) struct Grid {
     pub(crate) b: f64,
 }
 
+/// What a band radiates to space, linearised about a temperature so each
+/// step stays one tridiagonal solve (IC1).
+///
+/// - **Linear** (Budyko 1969): A + B T, where a surface liquid evaporates
+///   into the air. Its vapour's greenhouse grows with temperature and
+///   cancels the curvature of σT⁴, which is why Earth's outgoing longwave is
+///   close to a straight line (Koll and Cronin 2018).
+/// - **Grey**: ε σ T⁴ with the world's own effective emissivity ε (its
+///   outgoing flux over σT⁴ at the mean), on every world with no evaporating
+///   liquid. With no vapour feedback the Planck curve's curvature stands: a
+///   dry summer pole radiates as σT⁴, not on Earth's straight line.
+///
+/// Either way the level (A, or ε) is refitted each year so the global mean
+/// temperature is the world's own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Emission {
+    pub(crate) grey: bool,
+    pub(crate) b: f64,
+    pub(crate) a: f64,
+    pub(crate) eps: f64,
+}
+
+impl Emission {
+    pub(crate) fn new(cs: &ClimateSettings, c: &Conditions, g: &Grid) -> Self {
+        let grey = c.solid_surface && liquid(cs, c).is_none();
+        let t = c.t_surface_k.max(1.0);
+        let olr = (c.absorbed_w_m2() + c.internal_flux_w_m2).max(1e-6);
+        Emission {
+            grey,
+            b: g.b,
+            a: olr - g.b * t,
+            eps: olr / (SIGMA_SB * t * t * t * t),
+        }
+    }
+    /// Slope and intercept of the outgoing flux about `t`, W m⁻² K⁻¹ and W m⁻².
+    pub(crate) fn line(&self, t: f64) -> (f64, f64) {
+        if self.grey {
+            let t3 = self.eps * SIGMA_SB * t * t * t;
+            (4.0 * t3, -3.0 * t3 * t)
+        } else {
+            (self.b, self.a)
+        }
+    }
+    /// The outgoing flux at `t`, W/m².
+    pub(crate) fn at(&self, t: f64) -> f64 {
+        let (b, a) = self.line(t);
+        a + b * t
+    }
+    /// Refit the level so that, with `t`'s pattern shifted to the mean
+    /// `t_bar`, the world radiates `out` (its mean absorbed plus internal
+    /// flux, W/m²).
+    pub(crate) fn refit(&mut self, w: &[f64], t: &[f64], t_bar: f64, out: f64) {
+        if self.grey {
+            let shift = t_bar - weighted_mean(w, t);
+            let t4: Vec<f64> = t
+                .iter()
+                .map(|x| {
+                    let y = (x + shift).max(1.0);
+                    y * y * y * y
+                })
+                .collect();
+            self.eps = out / (SIGMA_SB * weighted_mean(w, &t4)).max(1e-30);
+        } else {
+            self.a = out - self.b * t_bar;
+        }
+    }
+}
+
+use crate::exchange::SIGMA_SB;
+
 pub(crate) fn grid(cs: &ClimateSettings, c: &Conditions) -> Grid {
     let lat = lats(cs);
     let n = lat.len();
@@ -229,19 +299,27 @@ pub(crate) fn albedo(
 pub(crate) fn steady(cs: &ClimateSettings, c: &Conditions, q: &[f64]) -> (Vec<f64>, Vec<f64>) {
     let g = grid(cs, c);
     let n = q.len();
-    let di: Vec<f64> = (0..n).map(|j| g.b + g.lo[j] + g.up[j]).collect();
     let t_bar = c.t_surface_k;
+    let mut em = Emission::new(cs, c, &g);
     let mut t = vec![t_bar; n];
     let mut alb = vec![c.albedo; n];
     for _ in 0..cs.iterations {
         alb = albedo(cs, c, &g, q, &t);
         let absorbed: Vec<f64> = q.iter().zip(&alb).map(|(a, al)| a * (1.0 - al)).collect();
-        // A so the global mean temperature is the world's own.
-        let a_olr = weighted_mean(&g.w, &absorbed) + c.internal_flux_w_m2;
-        let r: Vec<f64> = absorbed
-            .iter()
-            .map(|x| x + c.internal_flux_w_m2 - a_olr + g.b * t_bar)
-            .collect();
+        // The level so the global mean temperature is the world's own.
+        em.refit(
+            &g.w,
+            &t,
+            t_bar,
+            weighted_mean(&g.w, &absorbed) + c.internal_flux_w_m2,
+        );
+        let mut di = vec![0.0; n];
+        let mut r = vec![0.0; n];
+        for j in 0..n {
+            let (b, a) = em.line(t[j]);
+            di[j] = b + g.lo[j] + g.up[j];
+            r[j] = absorbed[j] + c.internal_flux_w_m2 - a;
+        }
         let tn = thomas(&g.lo, &di, &g.up, &r);
         for j in 0..n {
             t[j] += cs.relax * (tn[j] - t[j]);
@@ -256,7 +334,7 @@ pub(crate) fn steady(cs: &ClimateSettings, c: &Conditions, q: &[f64]) -> (Vec<f6
 pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let h = &cs.heat_capacity;
     let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     if !c.solid_surface {
         return air;
@@ -266,7 +344,7 @@ pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     } else {
         0.0
     };
-    let skin = h.ground_inertia_si * m::sqrt(year_s / m::PI);
+    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
     sea * h.water_j_m3_k * h.mixed_layer_m + (1.0 - sea) * skin + air
 }
 
@@ -323,12 +401,32 @@ pub fn two_columns(cs: &ClimateSettings, c: &Conditions) -> bool {
 
 /// Heat capacity of a square metre of land and of sea, J m⁻² K⁻¹, each
 /// with the air column above it.
+/// IC3: the thermal inertia of the ground the year's heat wave reaches,
+/// J m⁻² K⁻¹ s⁻½. Where a surface liquid wets it, wet soil and rock
+/// (`heat_capacity.ground_inertia_si`); on a dry rocky world it is the same loose
+/// grains the day's heat reaches, their conductivity set by the gas in their
+/// pores (`wind::diurnal_inertia`, Presley and Christensen 1997): about 250
+/// on Mars, as its thermal maps show (Mellon et al. 2000's widespread unit
+/// peaks at 180 to 250), far below wet rock's.
+pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
+    // Icy ground keeps the dense value too: below its loose frost the
+    // year's wave reaches compact ice (Pluto's seasonal inertia is hundreds
+    // to a thousand or more against its day's few tens).
+    let icy = crate::saltation::grain_for(&cs.saltation, c.t_surface_k)
+        .below_k
+        .is_some();
+    if !c.solid_surface || liquid(cs, c).is_some() || icy {
+        return cs.heat_capacity.ground_inertia_si;
+    }
+    crate::wind::diurnal_inertia(cs, c, c.t_surface_k)
+}
+
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let h = &cs.heat_capacity;
     let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
-    let skin = h.ground_inertia_si * m::sqrt(year_s / m::PI);
+    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
     (skin + air, h.water_j_m3_k * h.mixed_layer_m + air)
 }
 
@@ -353,7 +451,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions, wind: &[f64]) -> 
         c.radius_m * m::sqrt(d / damp.max(1e-12))
     };
     let (rl, rs) = (reach(cap_l), reach(cap_s));
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * c.t_surface_k.max(1.0));
     let lam = rho * cp_air * cs.moisture.exchange_m_s + b;
@@ -627,29 +725,43 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let cap = heat_capacity(cs, c);
     let dt = (c.year_days * sse_core::sheet::DAY).max(1.0) / steps as f64;
     let k = cap / dt;
-    let di: Vec<f64> = (0..n).map(|j| k + g.b + g.lo[j] + g.up[j]).collect();
-    // A from the steady start, then from each year's own mean absorbed light.
+    // The level from the steady start, then from each year's own mean
+    // absorbed light and temperature pattern.
+    let mut em = Emission::new(cs, c, &g);
     let alb0 = albedo(cs, c, &g, &q_year, &t);
     let abs0: Vec<f64> = q_year
         .iter()
         .zip(&alb0)
         .map(|(a, al)| a * (1.0 - al))
         .collect();
-    let mut a_olr = weighted_mean(&g.w, &abs0) + c.internal_flux_w_m2 - g.b * t_bar;
+    em.refit(
+        &g.w,
+        &t,
+        t_bar,
+        weighted_mean(&g.w, &abs0) + c.internal_flux_w_m2,
+    );
     let mut out: Vec<(Vec<f64>, Vec<f64>, Vec<f64>)> = vec![];
     let years = hc.spin_up_years.max(1);
+    let mut di = vec![0.0; n];
+    let mut r = vec![0.0; n];
     for y in 0..years {
         let mut year_abs = 0.0;
+        let mut year_t = vec![0.0; n];
         let last = y + 1 == years;
         let mut acc = vec![(vec![0.0; n], vec![0.0; n], vec![0.0; n]); ns];
         for (s, q) in qs.iter().enumerate() {
             let alb = albedo(cs, c, &g, q, &t);
             let absorbed: Vec<f64> = q.iter().zip(&alb).map(|(a, al)| a * (1.0 - al)).collect();
             year_abs += weighted_mean(&g.w, &absorbed);
-            let r: Vec<f64> = (0..n)
-                .map(|j| k * t[j] + absorbed[j] + c.internal_flux_w_m2 - a_olr)
-                .collect();
+            for j in 0..n {
+                let (b, a) = em.line(t[j]);
+                di[j] = k + b + g.lo[j] + g.up[j];
+                r[j] = k * t[j] + absorbed[j] + c.internal_flux_w_m2 - a;
+            }
             t = thomas(&g.lo, &di, &g.up, &r);
+            for j in 0..n {
+                year_t[j] += t[j] / steps as f64;
+            }
             if last {
                 let e = &mut acc[s / sub];
                 for j in 0..n {
@@ -659,7 +771,12 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
                 }
             }
         }
-        a_olr = year_abs / steps as f64 + c.internal_flux_w_m2 - g.b * t_bar;
+        em.refit(
+            &g.w,
+            &year_t,
+            t_bar,
+            year_abs / steps as f64 + c.internal_flux_w_m2,
+        );
         if last {
             out = acc;
         }
@@ -851,7 +968,7 @@ fn moisture(
             })
             .collect();
         // Moisture as a temperature (L q / c_p) diffuses down its gradient.
-        let cp = 3.5 * R_GAS / c.mean_molar_kg;
+        let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
         let hq: Vec<f64> = qsat
             .iter()
             .enumerate()

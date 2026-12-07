@@ -13,50 +13,6 @@ use std::collections::BTreeMap;
 /// The year a build's truss alloy is read in when the ask gives none.
 const DEFAULT_YEAR: f64 = 2026.0;
 
-/// The built-in base-parts and base-ships (the floor), then each loaded
-/// pack's, bottom first.
-pub(crate) fn parts_in(ms: &[sse_pack::PackManifest]) -> ShipParts {
-    let floor: Vec<sse_pack::PackManifest> =
-        ["packs/base-parts/pack.json", "packs/base-ships/pack.json"]
-            .iter()
-            .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
-            .collect();
-    let layers: Vec<BTreeMap<String, J>> = floor.iter().chain(ms).map(layer).collect();
-    ShipParts::from_stack(layers.iter())
-}
-
-/// The keys of a pack's `provides.other` the ship sums read, as JSON: the
-/// palette, the ship rules, and the held part files `builds.parts` names.
-fn layer(m: &sse_pack::PackManifest) -> BTreeMap<String, J> {
-    let o = &m.provides.other;
-    let mut out = BTreeMap::new();
-    for k in ["palette", "ship_design", "builds"] {
-        if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
-            out.insert(k.to_string(), v);
-        }
-    }
-    let files: Vec<String> = match out.get("builds").map(|b| &b["parts"]) {
-        Some(J::String(s)) => vec![s.clone()],
-        Some(J::Array(a)) => a
-            .iter()
-            .filter_map(|x| x.as_str().map(String::from))
-            .collect(),
-        _ => vec![],
-    };
-    if let Some(sse_core::cbor::Value::Map(held)) = o.get("contents") {
-        let mut c = Map::new();
-        for (name, v) in held {
-            if files.contains(name) {
-                if let Ok(j) = serde_json::to_value(v) {
-                    c.insert(name.clone(), j);
-                }
-            }
-        }
-        out.insert("contents".into(), J::Object(c));
-    }
-    out
-}
-
 fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a Map<String, J>> {
     r.row(table, id)
 }
@@ -246,7 +202,7 @@ impl crate::Kernel {
     ) -> Result<Response, Response> {
         Ok(Response::ShipSumsAre {
             sums: answer(
-                &self.ship_parts,
+                &sse_physics::read::<ShipParts>(),
                 &self.observe.reference,
                 Ask {
                     ship: ship.as_ref(),
@@ -260,6 +216,60 @@ impl crate::Kernel {
                     engine_n,
                 },
             )?,
+        })
+    }
+}
+
+impl crate::Kernel {
+    pub(crate) fn station_sums(
+        &mut self,
+        crate::protocol::args::StationSums {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port,
+            berths,
+            flux_w_m2,
+            frame,
+        }: crate::protocol::args::StationSums,
+    ) -> Result<Response, Response> {
+        let p = sse_physics::read::<ShipParts>();
+        let (Some(rules), Some(limits)) = (&p.station, &p.limits) else {
+            return Err(err(
+                "no_station_rules",
+                "the packs in force give no station_design (base-ships) or spin and strength figures (base-tech)",
+            ));
+        };
+        if !(population.is_finite() && population >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("population must be zero or more, got {population}"),
+            ));
+        }
+        let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+        let ask = sse_nav::station::StationAsk {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port: port.unwrap_or(false),
+            berths,
+            flux_w_m2,
+            frame,
+        };
+        let s = sse_nav::station::station_sums(
+            rules,
+            limits,
+            &p.rules.radiator,
+            &ask,
+            sheet("g0"),
+            sheet("S_sun"),
+        );
+        Ok(Response::StationSumsAre {
+            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
         })
     }
 }

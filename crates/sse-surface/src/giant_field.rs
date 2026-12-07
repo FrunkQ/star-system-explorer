@@ -306,7 +306,7 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
 
 /// The giant's field facts, as `core::field_facts` gives a rocky world's.
 pub fn field_facts(b: &Body) -> Option<Vec<(&'static str, f64)>> {
-    let s = crate::scenario::settings();
+    let s = crate::settings();
     let gf = giant_field(b, &s, &GiantDynamo::default())?;
     let r = b.radius_earth * sse_core::sheet::R_EARTH_EQUATORIAL;
     let (b_eq, moment) = if gf.field_t > 0.0 && r > 0.0 {
