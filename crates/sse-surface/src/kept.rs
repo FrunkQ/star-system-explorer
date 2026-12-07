@@ -7,13 +7,17 @@
 //! its survey list.
 
 use crate::atlas::{Atlas, Refusal, Tile, TileKey};
+use crate::detail::Level;
+use crate::named::{AuthoredName, Register, Rename};
+use crate::plates::{PlateHistory, PlateSettings};
 use crate::sketch::SurveyState;
 use crate::survey::{Survey, SurveyOptions};
 use crate::{Body, EnvelopeSettings, SurfaceEnvelope, SurfaceSettings};
 use sse_core::Seed;
 use sse_kept::{Key, Keyed, Stage, Weigh};
+use std::borrow::Cow;
 
-sse_kept::weigh_by_serde!(SurfaceEnvelope);
+sse_kept::weigh_by_serde!(SurfaceEnvelope, Register, PlateHistory);
 
 impl Weigh for Atlas {
     fn bytes(&self) -> usize {
@@ -32,7 +36,7 @@ impl Survey {
         let rest = format!(
             "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
             self.envelope,
-            self.register,
+            self.level,
             self.aerostat,
             self.tubes,
             self.seed,
@@ -69,36 +73,51 @@ impl Stage for Envelope {
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(s, b)| crate::envelope_fresh(*s, b);
 }
 
-/// The record of an Orbit-level atlas (S16): the world, its seed, the date
-/// already snapped to the atlas's grain ([`crate::detail::orbit_epoch_gyr`],
-/// the thousand years KR1 chose with Alex on 3 Dec 2026), and the survey
-/// options read from the world's system (its measured air, distance from the
-/// star, fresh ice, belt and plasma).
+/// The record of a world's one ground atlas (track GA): the stack's
+/// settings, the detail level (Orbit, the one every screen reads; Survey,
+/// the refined run asked for by name), the world, its seed, the date already
+/// snapped to the atlas's grain ([`crate::detail::orbit_epoch_gyr`], the
+/// thousand years KR1 chose with Alex on 3 Dec 2026), and the options read
+/// from the world's system (its measured air, distance from the star, fresh
+/// ice, belt, plasma, orbit track and moons). The GM's names and renames are
+/// not in it: they change the register, never the ground ([`RegisterAsk`]).
 #[derive(serde::Serialize)]
-pub struct OrbitAsk<'a> {
+pub struct AtlasAsk<'a> {
     pub settings: &'a SurfaceSettings,
+    pub level: Level,
     pub body: &'a Body,
     pub seed: &'a Seed,
-    /// Gyr on the world's own axis, already snapped: build it with
-    /// [`OrbitAsk::new`], which snaps.
+    /// Gyr on the world's own axis, already snapped: build the record with
+    /// [`AtlasAsk::new`], which snaps.
     epoch_gyr: f64,
-    pub opts: &'a SurveyOptions,
+    opts: Cow<'a, SurveyOptions>,
 }
 
-impl<'a> OrbitAsk<'a> {
+impl<'a> AtlasAsk<'a> {
     /// The record at `epoch_gyr`, snapped to the atlas's grain before the
     /// record is made, so the atlas is built at the date it is filed under
-    /// (fault F1 of the design: it was filed at the rounded date and built at
-    /// the asked one, so the first asker won).
+    /// (fault F1 of the kept-results design), with the options' names and
+    /// renames left out.
     pub fn new(
         settings: &'a SurfaceSettings,
+        level: Level,
         body: &'a Body,
         seed: &'a Seed,
         epoch_gyr: f64,
         opts: &'a SurveyOptions,
     ) -> Self {
-        OrbitAsk {
+        let opts = if opts.names.is_empty() && opts.renames.is_empty() {
+            Cow::Borrowed(opts)
+        } else {
+            Cow::Owned(SurveyOptions {
+                names: vec![],
+                renames: vec![],
+                ..opts.clone()
+            })
+        };
+        AtlasAsk {
             settings,
+            level,
             body,
             seed,
             epoch_gyr: crate::detail::orbit_epoch_gyr(epoch_gyr),
@@ -111,42 +130,111 @@ impl<'a> OrbitAsk<'a> {
     }
 }
 
-/// A world's Orbit-level atlas: the coarse plate run every tile reads, the
-/// run a survey later refines.
-pub struct OrbitAtlas;
+/// A world's one ground atlas (stage `surface.atlas`, track GA): every
+/// surface stage in order (`survey::ground`). It replaces the Orbit atlas
+/// the globe drew and the survey the landing read, which ran the same chain
+/// twice with different options, dates and features.
+pub struct GroundAtlas;
 
-impl Stage for OrbitAtlas {
-    const ID: &'static str = "surface.orbit_atlas";
+impl Stage for GroundAtlas {
+    const ID: &'static str = "surface.atlas";
     const VERSION: u32 = 1;
-    type Ask<'a> = OrbitAsk<'a>;
-    type Out = Result<Atlas, String>;
-    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
-        |a| crate::detail::orbit_atlas_with(a.settings, a.body, a.seed, a.epoch_gyr, a.opts);
-}
-
-/// The record of a survey: the settings (the Orbit level's when quick), the
-/// world, its seed, the date on its own axis and the survey options. The
-/// date is not snapped yet (a survey keeps the exact date it was asked at,
-/// so a new date is a new survey: safe, rarely reused).
-#[derive(serde::Serialize)]
-pub struct SurveyAsk<'a> {
-    pub settings: &'a SurfaceSettings,
-    pub body: &'a Body,
-    pub seed: &'a Seed,
-    pub epoch_gyr: f64,
-    pub opts: &'a SurveyOptions,
-}
-
-/// One world surveyed: every surface stage in order (`survey_world`).
-pub struct SurveyWorld;
-
-impl Stage for SurveyWorld {
-    const ID: &'static str = "surface.survey";
-    const VERSION: u32 = 1;
-    type Ask<'a> = SurveyAsk<'a>;
+    type Ask<'a> = AtlasAsk<'a>;
     type Out = Result<Survey, String>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
-        |a| crate::survey::survey_world(a.settings, a.body, a.seed, a.epoch_gyr, a.opts);
+        |a| crate::survey::ground(a.settings, a.level, a.body, a.seed, a.epoch_gyr, &a.opts);
+}
+
+/// A world's ground atlas, from the store.
+pub fn atlas(ask: &AtlasAsk<'_>) -> Keyed<Result<Survey, String>> {
+    sse_kept::get_keyed::<GroundAtlas>(ask)
+}
+
+/// The record of a world's feature register: the atlas it is read from,
+/// named by the key the store keeps it under, and the GM's names and
+/// renames. The atlas rides beside the record, never in its hash. Build it
+/// with [`RegisterAsk::of`], so the key always names the atlas carried.
+#[derive(serde::Serialize)]
+pub struct RegisterAsk<'a> {
+    from: Option<Key>,
+    #[serde(skip)]
+    ground: &'a Survey,
+    names: &'a [AuthoredName],
+    renames: &'a [Rename],
+}
+
+impl<'a> RegisterAsk<'a> {
+    pub fn of(
+        ground: &'a Keyed<Result<Survey, String>>,
+        names: &'a [AuthoredName],
+        renames: &'a [Rename],
+    ) -> Result<Self, String> {
+        let g = ground.as_ref().map_err(Clone::clone)?;
+        Ok(RegisterAsk {
+            from: ground.key(),
+            ground: g,
+            names,
+            renames,
+        })
+    }
+}
+
+/// A world's feature register (stage `surface.register`): a reading of its
+/// one atlas (`survey::register_of`); None for a giant.
+pub struct FeatureRegister;
+
+impl Stage for FeatureRegister {
+    const ID: &'static str = "surface.register";
+    const VERSION: u32 = 1;
+    type Ask<'a> = RegisterAsk<'a>;
+    type Out = Option<Result<Register, String>>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
+        |a| crate::survey::register_of(a.ground, a.names, a.renames);
+}
+
+/// A register, from the store.
+pub fn register(ask: &RegisterAsk<'_>) -> std::sync::Arc<Option<Result<Register, String>>> {
+    sse_kept::get::<FeatureRegister>(ask)
+}
+
+/// The record of a plate run (S2): the plate settings (a Survey level's
+/// carry its Orbit guide), the world's envelope, its seed and the date. The
+/// run reads nothing else of the surface settings.
+#[derive(serde::Serialize)]
+pub struct PlatesAsk<'a> {
+    pub plates: &'a PlateSettings,
+    pub envelope: &'a SurfaceEnvelope,
+    pub seed: &'a Seed,
+    pub epoch_gyr: f64,
+}
+
+/// A world's plate run (stage `surface.plates`): the first stage of its
+/// atlas, and what the weather's land and coasts are read from, so the
+/// weather never runs the plates a second time.
+pub struct Plates;
+
+impl Stage for Plates {
+    const ID: &'static str = "surface.plates";
+    const VERSION: u32 = 1;
+    type Ask<'a> = PlatesAsk<'a>;
+    type Out = PlateHistory;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
+        |a| crate::plates::history_of(a.plates, a.envelope, a.seed, a.epoch_gyr);
+}
+
+/// A plate run, from the store.
+pub fn plates(
+    plates: &PlateSettings,
+    envelope: &SurfaceEnvelope,
+    seed: &Seed,
+    epoch_gyr: f64,
+) -> std::sync::Arc<PlateHistory> {
+    sse_kept::get::<Plates>(&PlatesAsk {
+        plates,
+        envelope,
+        seed,
+        epoch_gyr,
+    })
 }
 
 /// The record of a world's land and coasts by latitude, read off its
@@ -237,8 +325,8 @@ impl Weigh for Tile {
 /// place, the survey state, and the season (PQ15: the mean anomaly of the
 /// orbit that makes the world's year, none for the year's mean). The atlas
 /// itself rides beside the record, never in its hash. Build it from a kept
-/// atlas or survey with [`TileAsk::of_atlas`] or [`TileAsk::of_survey`], so
-/// the key always names the atlas it carries.
+/// ground atlas with [`TileAsk::of_survey`], so the key always names the
+/// atlas it carries.
 ///
 /// The season is exact, not snapped: the same date's tiles are kept, a new
 /// date is a new tile (snapping it to a grain is a ground golden move, left
@@ -254,24 +342,7 @@ pub struct TileAsk<'a> {
 }
 
 impl<'a> TileAsk<'a> {
-    /// A tile of a kept Orbit-level atlas ([`OrbitAtlas`]).
-    pub fn of_atlas(
-        atlas: &'a Keyed<Result<Atlas, String>>,
-        key: TileKey,
-        state: SurveyState,
-        season: Option<f64>,
-    ) -> Result<Self, String> {
-        let a = atlas.as_ref().map_err(Clone::clone)?;
-        Ok(TileAsk {
-            from: atlas.key(),
-            atlas: a,
-            key,
-            state,
-            season,
-        })
-    }
-
-    /// A tile of a kept survey's atlas ([`SurveyWorld`]).
+    /// A tile of a world's kept ground atlas ([`GroundAtlas`]).
     pub fn of_survey(
         survey: &'a Keyed<Result<Survey, String>>,
         key: TileKey,
@@ -286,6 +357,24 @@ impl<'a> TileAsk<'a> {
             state,
             season,
         })
+    }
+
+    /// A tile of an atlas kept under `from` (a reader inside this crate
+    /// that holds the atlas and its key: the landform reader).
+    pub(crate) fn cut(
+        from: Key,
+        atlas: &'a Atlas,
+        key: TileKey,
+        state: SurveyState,
+        season: Option<f64>,
+    ) -> Self {
+        TileAsk {
+            from: Some(from),
+            atlas,
+            key,
+            state,
+            season,
+        }
     }
 }
 

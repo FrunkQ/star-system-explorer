@@ -23,7 +23,7 @@ use std::fmt;
 
 pub const FORMAT: &str = "sse.world-stack/1";
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Shell {
     pub key: String,
     pub kind: String,
@@ -35,6 +35,9 @@ pub struct Shell {
     pub within: Option<String>,
     #[serde(default)]
     pub properties: BTreeMap<String, f64>,
+    /// Text-valued properties (`main_gas`, `condensate`), beside the numbers.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
     #[serde(default)]
     pub provides: Vec<String>,
 }
@@ -74,7 +77,7 @@ pub struct Region {
     pub provides: Vec<String>,
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Feature {
     pub key: String,
     pub kind: String,
@@ -91,17 +94,30 @@ pub struct Feature {
     pub lon_deg: Option<f64>,
     #[serde(default)]
     pub properties: BTreeMap<String, f64>,
+    /// Text-valued properties, as on a shell.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
     #[serde(default)]
     pub provides: Vec<String>,
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct WorldStack {
     pub format: String,
-    /// Address of the body, e.g. `u:demo/sys:@1/body:@3`.
+    /// Address of the body, e.g. `u:demo/sys:@1/body:@3`. Shells, regions
+    /// and features are addressed as children of it (`address_of`); a
+    /// feature's address never names its shell, so it does not move when the
+    /// shell under it changes (one collapse engine, 6 Dec 2026).
     pub body: String,
     pub name: String,
     pub radius_m: f64,
+    /// The world's age the stack describes, Myr since it formed (a stack the
+    /// kernel builds from the world's own results; none for a given one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age_myr: Option<f64>,
+    /// What altitude 0 is: `ground`, or a giant's `1 bar level`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datum: Option<String>,
     #[serde(default)]
     pub shells: Vec<Shell>,
     #[serde(default)]
@@ -121,31 +137,6 @@ impl fmt::Display for Issue {
     }
 }
 
-/// The P4 fixture stacks shipped with the build, by name: what the kernel's
-/// `read_world_stack` serves until surface stacks are built from history.
-pub fn fixtures() -> [(&'static str, &'static str); 6] {
-    [
-        (
-            "earth",
-            sse_builtin::text("tests/fixtures/worlds/earth.json"),
-        ),
-        (
-            "europa",
-            sse_builtin::text("tests/fixtures/worlds/europa.json"),
-        ),
-        ("mars", sse_builtin::text("tests/fixtures/worlds/mars.json")),
-        ("tarn", sse_builtin::text("tests/fixtures/worlds/tarn.json")),
-        (
-            "titan",
-            sse_builtin::text("tests/fixtures/worlds/titan.json"),
-        ),
-        (
-            "venus",
-            sse_builtin::text("tests/fixtures/worlds/venus.json"),
-        ),
-    ]
-}
-
 /// Readable phrase for a kind ("lava_tube_city" reads "lava-tube city").
 pub fn kind_phrase(kind: &str) -> String {
     match kind {
@@ -155,6 +146,8 @@ pub fn kind_phrase(kind: &str) -> String {
         "sub_ice_ocean" => "sub-ice ocean".into(),
         "aerostat_band" => "aerostat band".into(),
         "polar_cap" => "polar cap".into(),
+        "cloud_deck" => "cloud deck".into(),
+        "inner_core" => "inner core".into(),
         k => k.replace('_', " "),
     }
 }
@@ -541,9 +534,17 @@ impl WorldStack {
             for e in extras {
                 text = format!("{text}, {e}");
             }
-            // Millimetre buckets: lines at the same depth collide; the deeper shell (later) wins.
+            // Millimetre buckets: lines at the same depth collide; the deeper
+            // shell (later) wins, keeping what the shallower line added (a
+            // liquid outer core's "dynamo on" above a solid inner core).
+            let bucket = (at * 1000.0) as i64;
+            if let Some((_, prev)) = boundary.get(&bucket) {
+                if let Some((_, kept)) = prev.text.split_once(", ") {
+                    text = format!("{text}, {kept}");
+                }
+            }
             boundary.insert(
-                (at * 1000.0) as i64,
+                bucket,
                 (
                     at,
                     LadderLine {
@@ -561,6 +562,105 @@ impl WorldStack {
         below.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
         lines.extend(below.into_iter().map(|(_, _, l)| l));
         lines
+    }
+
+    /// The global shell that holds an altitude (the innermost when two touch).
+    pub fn shell_at(&self, alt_m: f64) -> Option<&Shell> {
+        self.shells
+            .iter()
+            .filter(|s| s.within.is_none() && alt_m <= s.top_m + 1e-6 && alt_m >= s.bottom_m - 1e-6)
+            .min_by(|a, b| a.top_m.total_cmp(&b.top_m))
+    }
+
+    /// Set the world's metal core under its mantle, from the interior's own
+    /// results: the core's radius and, when it has frozen one, the inner
+    /// core's. The innermost global shell above (the mantle, or the rock a
+    /// builder laid down to a guessed depth) now ends at the core's top. A
+    /// liquid shell that stirs a field `provides` the dynamo. Nothing happens
+    /// for a world with no core radius or no rock above it.
+    pub fn set_core(&mut self, core_radius_m: f64, inner_core_radius_m: f64, dynamo: bool) {
+        let r = self.radius_m;
+        if !(core_radius_m > 0.0 && core_radius_m < r) {
+            return;
+        }
+        let top = core_radius_m - r;
+        let Some(above) = self
+            .shells
+            .iter_mut()
+            .filter(|s| s.within.is_none() && s.bottom_m < 0.0)
+            .min_by(|a, b| a.top_m.total_cmp(&b.top_m))
+        else {
+            return;
+        };
+        if above.top_m <= top {
+            return;
+        }
+        above.bottom_m = top;
+        let inner = inner_core_radius_m.clamp(0.0, core_radius_m);
+        let liquid_bottom = if inner > 0.0 { inner - r } else { -r };
+        if liquid_bottom < top {
+            self.shells.push(Shell {
+                key: "core".into(),
+                kind: "core".into(),
+                name: if inner > 0.0 {
+                    "Liquid outer core"
+                } else {
+                    "Liquid core"
+                }
+                .into(),
+                top_m: top,
+                bottom_m: liquid_bottom,
+                properties: [("radius_m".to_string(), core_radius_m)].into(),
+                provides: if dynamo {
+                    vec!["dynamo".into()]
+                } else {
+                    vec![]
+                },
+                ..Default::default()
+            });
+        }
+        if inner > 0.0 {
+            self.shells.push(Shell {
+                key: "inner-core".into(),
+                kind: "inner_core".into(),
+                name: "Solid inner core".into(),
+                top_m: inner - r,
+                bottom_m: -r,
+                properties: [("radius_m".to_string(), inner)].into(),
+                ..Default::default()
+            });
+        }
+    }
+
+    /// A cloud deck at its base and top (m above the datum), in whatever
+    /// global shell holds its base; `false`, and nothing added, when no shell
+    /// does (the deck lies above the air the stack describes).
+    pub fn add_cloud_deck(
+        &mut self,
+        key: &str,
+        condensate: &str,
+        base_m: f64,
+        top_m: f64,
+        optical_depth: Option<f64>,
+    ) -> bool {
+        let Some(shell) = self.shell_at(base_m).map(|s| s.key.clone()) else {
+            return false;
+        };
+        let mut properties: BTreeMap<String, f64> = [("top_m".to_string(), top_m)].into();
+        if let Some(t) = optical_depth.filter(|t| t.is_finite()) {
+            properties.insert("optical_depth".into(), t);
+        }
+        self.features.push(Feature {
+            key: key.into(),
+            kind: "cloud_deck".into(),
+            name: Some(capitalised(condensate)),
+            container: Some(shell),
+            altitude_m: base_m,
+            properties,
+            labels: [("condensate".to_string(), condensate.to_string())].into(),
+            ..Default::default()
+        });
+        true
     }
 
     /// Check the stack's physics with the atoms. Returns notes (what was
