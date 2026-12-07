@@ -157,6 +157,8 @@ export interface Workspace {
   aim?: import("./pose.ts").Pose | null;
   /** The Playbook (PB3): the GM's presets in chapters, pages and sections, kept with the campaign. */
   playbook?: import("./playbook.ts").Playbook;
+  /** Whose work is in the campaign (credits.ts), saved with it. */
+  credits?: import("./credits.ts").Credit[];
   /**
    * True while nothing on the stage can be seen or should compete with a door (the start sheet covers it, or a door is
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
@@ -167,7 +169,7 @@ export interface Workspace {
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
-  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string } | null;
+  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive } | null;
   /** Values applied by intents in this session, keyed "address#field", shown until scenes come from the kernel. */
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
@@ -233,6 +235,8 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
+  goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
   showSystem?(system: string): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */

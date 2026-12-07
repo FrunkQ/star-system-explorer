@@ -12,7 +12,7 @@
   import { fade } from "svelte/transition";
   import { MADE_LINE, SUPPORT_LINKS, V3_URL } from "./alpha.ts";
   import { BUILD, buildLine } from "./site.ts";
-  import { opensKey, pickLine, shownLines, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
+  import { opensKey, pickLine, safeHref, shownLines, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
@@ -132,7 +132,7 @@
               <p>
                 {line.sentence}
                 {#if showable(line.opens)}<button type="button" class="show" disabled={!ready} onclick={() => open(line!.opens)}>Show me ›</button>
-                {:else if "link" in line.opens}<a class="show" href={line.opens.link} target="_blank" rel="noopener">Show me ›</a>{/if}
+                {:else if "link" in line.opens && safeHref(line.opens.link)}<a class="show" href={safeHref(line.opens.link)} target="_blank" rel="noopener">Show me ›</a>{/if}
               </p>
             </div>
           {/key}
