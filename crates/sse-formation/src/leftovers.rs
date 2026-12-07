@@ -460,8 +460,17 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         };
         let (sig_e, sig_i) = if b.stirred { (0.15, 8.0) } else { (0.05, 3.0) };
         let mut c = blank(kind, &b.id, b.solid, b.water_from.clone());
-        c.a_min_au = b.a_au * 0.85;
-        c.a_max_au = b.a_au * 1.2;
+        match b.span_au {
+            Some((lo, hi)) => {
+                c.a_min_au = lo;
+                c.a_max_au = hi;
+                c.a_log = hi > 2.0 * lo;
+            }
+            None => {
+                c.a_min_au = b.a_au * 0.85;
+                c.a_max_au = b.a_au * 1.2;
+            }
+        }
         c.e = Spread::Rayleigh { sigma: sig_e };
         c.i = Tilt::Rayleigh { sigma_deg: sig_i };
         push(&mut clouds, c);

@@ -28,12 +28,18 @@ about 1). `population_of_10000_systems` now asks for at least 1.15 times (red wi
 Growth left 10 to 70 percent of a disc's solids in its bands (planetesimals and dust no pebble
 stream or embryo took) and nothing carried them on: the violent phase started its budget from
 worlds and pebble rings only. Now growth hands the leftovers over per band (`Growth::leftover`)
-and `upheave` places them by the disc's own profile. In a world's feeding zone (2 sqrt 3 Hill
-radii, Gladman 1993) they are swept up if its Safronov number is below 1, or scattered by it like
-any stirred belt above 1 (Oort cloud, scattered disc, bombardment, ejection). Between feeding
-zones they become belts. The books close end to end (`the_bands_leftover_solids_carry_into_the_violent_phase`, absolute).
+and `upheave` places them by the disc's own profile. In a world's feeding zone (5 Hill radii each
+side: protoplanets clear zones about 10 Hill radii wide, Kokubo and Ida 1998, 2000; for Jupiter the
+edge falls near 3.4 AU, where the asteroid belt ends) they are swept up if its Safronov number is
+below 1, or scattered by it like any stirred belt above 1 (Oort cloud, scattered disc,
+bombardment, ejection). The rest is belts: one belt across each stretch of disc between worlds
+that scatter (small worlds that sweep up sit inside it), split at the water line into a rocky
+asteroid belt and an icy outer belt. A belt carries its span (`Belt::span_au`), which becomes the
+cloud's range. A first cut that made a belt in every gap between planets gave 10 to 14 belts a
+system; this gives one to four. The books close end to end
+(`the_bands_leftover_solids_carry_into_the_violent_phase`, absolute).
 
-Result: 0 of 600 Sun-like systems keep no small-body cloud (was 472 of 1,000 at this keying);
+Result: 1 of 1,000 Sun-like systems keeps no small-body cloud (was 472 of 1,000 at this keying);
 primordial belt mass median about 18 Earth masses before the belts grind down (sse-small).
 Oort clouds now come from any world that scatters (Uranus- and Neptune-like worlds too), so the
 F5 population check counts scattering worlds, not giants. With no giant, a belt is named by the
@@ -42,13 +48,13 @@ water line: asteroid belt inside it, outer belt beyond.
 Goldens moved on purpose: `formation-growth`, `formation-upheaval`, `formation-leftovers`,
 `formation-pipeline`, and everything downstream of formation.
 
-## Knock-on handed on (not fixed here)
+## Latent fault seen on the way (not fixed here)
 
-`sse-time` `secular_change_keeps_worlds_in_range` now fails on generated Sun-like system 10: a flat
-system (every tilt under 5 degrees) whose 0.008 Earth-mass inner world at 0.156 AU is pumped to
-e 0.69 and tilt 180 (the `asin` clamp in `secular.rs` `advance`). It passes on the base branch only
-because its twelve systems happen to avoid such a world. A time pipeline fault (T1b's
-self-detuning does not hold a very light world near a secular resonance), reported to the
-coordinator. Kernel `contract*`, `pair_flow_tests::a_white_dwarf_is_fed_through_a_hot_disc`,
+With the first F10 cut, `sse-time` `secular_change_keeps_worlds_in_range` failed on generated
+Sun-like system 10: a flat system (every tilt under 5 degrees) whose 0.008 Earth-mass inner world
+at 0.156 AU was pumped to e 0.69 and tilt 180 (the `asin` clamp in `secular.rs` `advance`). With
+the final cut that system changed and the test passes, but the cause stands: T1b's self-detuning
+does not hold a very light world near a secular resonance. Reported to the coordinator. Kernel
+`contract*`, `pair_flow_tests::a_white_dwarf_is_fed_through_a_hot_disc`,
 `slot_tests::an_imported_system_is_given_a_drawn_star_of_home_at_adoption` and the sse-cosmos
 failures already fail on the base branch; not blessed here.
