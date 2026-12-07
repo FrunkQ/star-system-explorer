@@ -41,9 +41,10 @@ pub(crate) struct Request<'a> {
     pub reference: &'a sse_reference::Reference,
 }
 
-/// A world surveyed (from the kernel's store, stage `surface.survey`, or
-/// worked out and kept): where it came from, the body, the time read, the
-/// survey, and the moons raising tides and steering the spin axis.
+/// A world's ground read (its one atlas from the kernel's store, stage
+/// `surface.atlas`, or worked out and kept): where it came from, the body,
+/// the time read, the ground, and the moons raising tides and steering the
+/// spin axis.
 pub(crate) type Surveyed = (
     String,
     Body,
@@ -52,14 +53,17 @@ pub(crate) type Surveyed = (
     Vec<sse_climate::forcing::MoonPull>,
 );
 
-/// A kept survey, and the season of the date it was asked for: the survey
-/// is shared and never changed (KR2), so the season goes with each tile
-/// read ([`Kept::tile`]) instead of being set on the atlas.
+/// A world's kept ground atlas, the season of the date it was asked for, and
+/// the GM's names and renames its register is read with. The atlas is
+/// shared and never changed (KR2), so the season goes with each tile read
+/// ([`Kept::tile`]) and the names with the register read ([`Kept::register`]).
 pub(crate) struct Kept {
     survey: sse_kept::Keyed<Result<Survey, String>>,
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read (none without a date: the year's mean).
     season: Option<f64>,
+    names: Vec<sse_surface::named::AuthoredName>,
+    renames: Vec<sse_surface::named::Rename>,
 }
 
 impl std::ops::Deref for Kept {
@@ -72,9 +76,8 @@ impl std::ops::Deref for Kept {
 }
 
 impl Kept {
-    /// One tile of the survey's atlas at the asked date's season.
-    /// The tile is kept in the store (stage `surface.tile`), named by the
-    /// survey it is cut from.
+    /// One tile of the world's atlas at the asked date's season, kept in
+    /// the store (stage `surface.tile`), named by the atlas it is cut from.
     pub fn tile(
         &self,
         key: TileKey,
@@ -84,6 +87,20 @@ impl Kept {
             .expect("a refused survey is answered before a Kept is made");
         sse_surface::kept::tile(&ask)
     }
+
+    /// The world's feature register: a reading of its atlas with the GM's
+    /// names and renames (stage `surface.register`); None for a giant.
+    pub fn register(&self) -> std::sync::Arc<Option<Result<sse_surface::named::Register, String>>> {
+        let ask = sse_surface::kept::RegisterAsk::of(&self.survey, &self.names, &self.renames)
+            .expect("a refused survey is answered before a Kept is made");
+        sse_surface::kept::register(&ask)
+    }
+
+    /// The kept atlas itself, with its key (for readers that cut their own
+    /// floor tiles from the store: the ground character's landforms).
+    pub fn keyed(&self) -> &sse_kept::Keyed<Result<Survey, String>> {
+        &self.survey
+    }
 }
 
 pub(crate) fn surveyed(
@@ -92,38 +109,25 @@ pub(crate) fn surveyed(
     quick: bool,
 ) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
-    let (source, body, seed, epoch_gyr, at_s, opts, s) = (
-        w.source,
-        w.body,
-        w.seed,
-        w.epoch_gyr,
-        w.at_s,
-        w.opts,
-        w.settings,
-    );
-    let moons = opts.moons.clone();
-    // Quick is in the record through its settings (the Orbit level's).
+    let moons = w.opts.moons.clone();
     let survey =
-        sse_kept::get_keyed::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
-            settings: &s,
-            body: &body,
-            seed: &seed,
-            epoch_gyr,
-            opts: &opts,
-        });
+        crate::adopt::ground_of(&w.settings, w.level, &w.body, &w.seed, w.epoch_gyr, &w.opts);
     if let Err(e) = survey.as_ref() {
         return Err(err("survey_refused", e.clone()));
     }
     let sv = Kept {
         survey,
-        // PQ15: the season is the date's, never the kept survey's.
+        // PQ15: the season is the date's, never the kept atlas's.
         season: w.year_mean_anomaly,
+        names: w.opts.names,
+        renames: w.opts.renames,
     };
-    Ok((source, body, at_s, sv, moons))
+    Ok((w.source, w.body, w.at_s, sv, moons))
 }
 
 /// A world to read: where it came from, the body, its seed and epoch, the
-/// time read, the survey options and the settings (Orbit level if quick).
+/// time read, the survey options, the stack's settings and the detail level
+/// (Orbit, the one atlas every screen reads, when quick).
 pub(crate) struct Resolved {
     pub source: String,
     pub body: Body,
@@ -132,6 +136,7 @@ pub(crate) struct Resolved {
     pub at_s: Option<i64>,
     pub opts: SurveyOptions,
     pub settings: sse_surface::SurfaceSettings,
+    pub level: sse_surface::detail::Level,
     /// SF1: the orbit track over the window that ends at the epoch (the
     /// survey's own track starts there), for dating past ice ages.
     pub track_before: Option<sse_climate::forcing::OrbitTrack>,
@@ -150,12 +155,14 @@ pub(crate) fn resolve(
             .map_err(|e| err("bad_request", format!("options: {e}")))?,
         None => SurveyOptions::default(),
     };
-    let mut s = sse_surface::scenario::settings();
-    if quick {
-        // Quick is the Orbit level (S16): the coarse run a full survey refines.
-        s = sse_surface::detail::orbit_settings(&s);
-        s.atlas.tile_samples = 32;
-    }
+    let s = sse_surface::scenario::settings();
+    // Quick is the Orbit level (S16): the world's one ground atlas, the same
+    // one its globe is drawn from (track GA). Without it, the refined run.
+    let level = if quick {
+        sse_surface::detail::Level::Orbit
+    } else {
+        sse_surface::detail::Level::Survey
+    };
     let mut track_before = None;
     let mut year_mean_anomaly = None;
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
@@ -202,47 +209,16 @@ pub(crate) fn resolve(
                     )
                 })?;
             let age = (b.age_gyr + w.shift_gyr).max(0.0);
-            // SOL5: the record's measured air, unless the caller gave a mix.
-            if opts.gases.is_none() {
-                opts.gases = crate::adopt::catalogued_gases(w.facts.get(&b.address));
-            }
-            if opts.star_distance_au.is_none() {
-                opts.star_distance_au = crate::adopt::star_distance_au(&w.bodies, &b);
-            }
-            // PQ12: fresh ice from its own and its siblings' plumes.
-            if opts.fresh_ice_kg_m2_s.is_none() {
-                let envs: Vec<sse_surface::SurfaceEnvelope> = w
-                    .bodies
-                    .iter()
-                    .map(|x| sse_surface::envelope(&s, x))
-                    .collect();
-                opts.fresh_ice_kg_m2_s =
-                    crate::adopt::fresh_ice_of(&w.bodies, &envs, &b, seed).map(|x| x.kg_m2_s);
-            }
-            // PQ10a and PQ10c: the field's particles into its top layer, by face.
-            if opts.belt_w_m2.is_none() || opts.plasma.is_none() {
-                let envs: Vec<sse_surface::SurfaceEnvelope> = w
-                    .bodies
-                    .iter()
-                    .map(|x| sse_surface::envelope(&s, x))
-                    .collect();
-                let belt = crate::adopt::belt_of(&w.facts, &w.bodies, &envs, &b);
-                if opts.belt_w_m2.is_none() {
-                    opts.belt_w_m2 = belt.as_ref().map(|x| x.layer_w_m2);
-                }
-                if opts.plasma.is_none() {
-                    opts.plasma = belt.as_ref().map(|x| x.plasma());
-                }
-            }
-            // W9 part 2: the orbit's wobble from its siblings (T1), unless
-            // the caller gave one.
-            if opts.orbit_track.is_none() {
-                let (track, moons) = crate::ice_ages::orbit_inputs(&s.climate, seed, &w.bodies, &b);
-                opts.orbit_track = track;
-                if opts.moons.is_empty() {
-                    opts.moons = moons;
-                }
-            }
+            // The options the world's system gives (its measured air, its
+            // distance from the star, fresh ice, belt, plasma, orbit track
+            // and moons), unless the caller gave them: the same function the
+            // globe's tiles build theirs with, so both read one atlas.
+            let envs: Vec<sse_surface::SurfaceEnvelope> = w
+                .bodies
+                .iter()
+                .map(|x| sse_surface::envelope(&s, x))
+                .collect();
+            crate::adopt::ground_opts(&mut opts, &s, &w.facts, &w.bodies, &envs, &b, seed);
             track_before = crate::ice_ages::orbit_inputs_from(
                 &s.climate,
                 seed,
@@ -274,6 +250,7 @@ pub(crate) fn resolve(
         at_s,
         opts,
         settings: s,
+        level,
         track_before,
         year_mean_anomaly,
     })
@@ -291,6 +268,18 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         From::Fixture(_) => None,
     };
     let (source, body, at_s, sv, moons) = surveyed(r.from, r.options, r.quick)?;
+    // The register is a reading of the atlas (stage `surface.register`); a
+    // refused one refuses the survey, as it always did.
+    let register = sv.register();
+    let register = match register.as_ref() {
+        Some(Err(e)) => return Err(err("survey_refused", e.clone())),
+        Some(Ok(reg)) => Some(reg),
+        None => None,
+    };
+    let mut stages = sv.stages.clone();
+    if register.is_some() {
+        stages.push("register".into());
+    }
     let mut tiles = vec![];
     let mut refused = vec![];
     for t in r.tiles {
@@ -321,7 +310,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         "source": source,
         "version": sse_surface::survey::SURVEY_VERSION,
         "epoch_myr": sv.atlas.epoch_myr,
-        "stages": sv.stages,
+        "stages": stages,
         "envelope": v(&sv.envelope),
         "deposit_kinds": sse_surface::cover::DEPOSITS,
         "tubes": v(&sv.tubes),
@@ -449,7 +438,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         o.insert("built_kinds".into(), v(&l.built_kinds));
         o.insert("applied".into(), v(&l.applied));
     }
-    if let Some(reg) = &sv.register {
+    if let Some(reg) = register.as_ref() {
         // The remarkable first, then the named landscape, then craters by size.
         let f = &reg.features;
         let rank = |i: usize| -> (u8, f64) {

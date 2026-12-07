@@ -6,7 +6,8 @@
 //! - [`LifeEnvelope`]: the cloud of possibilities for a habitat, region or
 //!   world at an epoch.
 //! - [`LifeSuite::resolve`]: an envelope to aggregate guilds and relations.
-//! - `advance`: the K10 [`sse_suite::SuiteAdapter`] socket.
+//! - Coupling over time is not a socket here: life's fluxes are terms on
+//!   the heat and air history's own march (time scales design, section 3.9).
 //! - [`LifeSuite::query_feasible`] and [`LifeSuite::explain`].
 //!
 //! Habitat graphs ([`habitat`]) are derived from P4 world stacks by
