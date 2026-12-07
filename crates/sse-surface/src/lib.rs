@@ -223,6 +223,23 @@ impl SurfaceSettings {
     }
 }
 
+/// SD3: surface settings through the settings door (key `surface`, floor
+/// base-surface; the climate inside from `climate`, floor base-climate).
+impl sse_physics::Settings for SurfaceSettings {
+    const KEY: &'static str = "surface";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        SurfaceSettings::from_packs(stack)
+    }
+}
+
+/// The surface settings in force (the settings door): the stack's
+/// `surface` block, base-surface's where it carries none; the built-in
+/// settings outside a call. Parsed once per physics. Compiled code reads
+/// these; `scenario::settings()` is the built-in pack's, for tests and goldens.
+pub fn settings() -> std::sync::Arc<SurfaceSettings> {
+    sse_physics::read::<SurfaceSettings>()
+}
+
 /// The quantities a rule may test, all evaluated at one date.
 pub const QUANTITIES: [&str; 17] = [
     "deep_envelope",

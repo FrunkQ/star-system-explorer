@@ -2147,14 +2147,6 @@ fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
     })
 }
 
-/// The surface settings a system read (`resolved_system`, `body_result`)
-/// works with: the base-surface pack's as shipped. The one place this file
-/// reads them (the ER side-door ledger's one site here): converted to the
-/// physics in force, both reads follow.
-fn surface_settings() -> sse_surface::SurfaceSettings {
-    sse_surface::scenario::settings()
-}
-
 /// One world's result from a system read (`body_result`): the value at
 /// `key` (dotted, as `core.dynamo_now`) in the world's surface record, the
 /// same as `resolved_system` gives, working out only what the key needs. A
@@ -2172,7 +2164,7 @@ pub(crate) fn body_result(
 ) -> Result<serde_json::Value, Response> {
     let head = key.split('.').next().unwrap_or("");
     let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
-        let s = surface_settings();
+        let s = sse_surface::settings();
         let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
         let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
             return Ok(serde_json::Value::Null);
@@ -2234,7 +2226,7 @@ pub(crate) fn resolved_system(
             format!("at most {MAX_TILES} tiles per request"),
         ));
     }
-    let s = surface_settings();
+    let s = sse_surface::settings();
     let Worlds {
         source,
         spec,

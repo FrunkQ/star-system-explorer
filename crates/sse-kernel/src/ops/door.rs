@@ -172,6 +172,15 @@ impl Kernel {
                     blocks,
                 ));
                 let _in_force = sse_physics::Scope::new(&physics);
+                // SD1: every block the door reads parses, and no by-id
+                // thing is redefined without `replaces`.
+                let refused = crate::settings_door::refusals(&physics, &ms);
+                if !refused.is_empty() {
+                    return Ok(Response::StackRejected {
+                        report: sse_pack::report(&refused),
+                        issues: refused.iter().map(|i| i.to_string()).collect(),
+                    });
+                }
                 let codes = match sse_codes::Codes::load(&ms) {
                     Ok(c) => c,
                     Err(problems) => {
@@ -203,10 +212,18 @@ impl Kernel {
                 self.atoms = atoms;
                 self.stack = Some((stack, flows));
                 self.reports = reports;
-                self.ship_parts = std::sync::Arc::new(crate::ship_sums::parts_in(&ms));
                 self.observe = observe;
                 self.codes = codes;
-                self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                // Read through the door; a block that does not read
+                // was refused above, so only an absent one is none.
+                self.time = if ms.iter().any(|p| p.provides.other.contains_key("time")) {
+                    self.physics
+                        .read::<sse_time::epoch::TimeSettings>()
+                        .ok()
+                        .map(|t| (*t).clone())
+                } else {
+                    None
+                };
                 self.water_zone = zones::from_packs(&ms);
                 r
             }
