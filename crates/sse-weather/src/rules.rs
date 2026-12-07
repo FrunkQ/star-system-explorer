@@ -283,6 +283,42 @@ impl RuleBlock {
         crate::stirred::carry_table(&self.giants, &self.settings.climate, c, &l, date.day)
     }
 
+    /// What carries a rocky world's cloud on a date (RC1, `want: "carry"` for a world that is not a giant): the low
+    /// layer's prevailing wind by latitude, how it rises with height, the pattern's renewal time and every spinning
+    /// storm, the same sums `cell_at` carries the day's cloud by (folds.rs); `None` for a giant (its own table),
+    /// an airless world, or air with nothing that condenses.
+    pub fn flow_table(
+        &self,
+        c: &Conditions,
+        date: Date,
+        pins: &[Pin],
+    ) -> Option<crate::folds::FlowTable> {
+        let p = self.prepare(c, date);
+        let omega = c.spin_rate();
+        if Self::is_giant(&p)
+            || p.circ.regime == "airless"
+            || p.cond.is_none()
+            || omega.is_nan()
+            || omega <= 0.0
+        {
+            return None;
+        }
+        let systems = self.systems_at(c, &p, date, pins);
+        let turners = formations::turners(&systems, p.circ.spin_sign);
+        let (_, renew_s) =
+            crate::synoptic::eddy_scales(&self.formations, &self.settings, c, &p, omega);
+        let u = |lat: f64| circulation::zonal_wind(&self.settings, &p.circ, lat);
+        Some(crate::folds::FlowTable::new(
+            date.day,
+            c.radius_m,
+            p.circ.spin_sign,
+            renew_s / sse_core::sheet::DAY,
+            self.settings.clouds.wind_rise_per_layer,
+            &u,
+            &turners,
+        ))
+    }
+
     /// How a giant's old cloud is mixed and how far back its picture follows its cloud (JB3, `want: "mixing"`):
     /// the spreading rate by latitude, the stir horizon, the read ages and their shares; `None` for a world that is
     /// not a giant, or whose deck has no renewal time.
