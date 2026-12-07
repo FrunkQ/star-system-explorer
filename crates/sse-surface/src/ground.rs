@@ -693,8 +693,11 @@ impl<'a> GroundWorld<'a> {
     fn annual_skin_m(&self) -> f64 {
         let cs = &self.surf.climate;
         let rc = cs.wind10.regolith.heat_j_m3_k.max(1e-9);
-        let kappa =
-            cs.heat_capacity.ground_inertia_si * cs.heat_capacity.ground_inertia_si / (rc * rc);
+        let inertia = self
+            .climate
+            .map(|cl| sse_climate::ebm::seasonal_inertia(cs, &cl.conditions))
+            .unwrap_or(cs.heat_capacity.ground_inertia_si);
+        let kappa = inertia * inertia / (rc * rc);
         let year_s = self
             .climate
             .map(|cl| cl.conditions.year_days * sse_core::sheet::DAY)

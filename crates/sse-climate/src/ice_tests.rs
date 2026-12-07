@@ -99,7 +99,11 @@ fn dry_worlds_radiate_as_sigma_t4() {
     assert!(em.grey, "Mars has no evaporating liquid");
     let t: f64 = 250.0;
     let want = em.eps * crate::exchange::SIGMA_SB * t * t * t * t;
-    assert!((em.at(t) - want).abs() < 1e-9, "{} against {want}", em.at(t));
+    assert!(
+        (em.at(t) - want).abs() < 1e-9,
+        "{} against {want}",
+        em.at(t)
+    );
     let earth = world("Earth");
     let ge = ebm::grid(&cs, &earth);
     let ee = ebm::Emission::new(&cs, &earth, &ge);

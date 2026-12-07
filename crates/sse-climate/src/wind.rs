@@ -178,8 +178,8 @@ pub fn mean_speed(u: f64, sigma: f64) -> f64 {
 /// k = C P^0.6 d^(−0.11 log₁₀(P / K)) (P in torr, d in µm), held to the
 /// pressures they measured, with the ground's grain (`saltation::grain_for`)
 /// and a volumetric heat capacity; I = √(k ρc). Mars's 6 mbar over 250 µm
-/// sand gives about 250, as its thermal maps show. The seasonal skin, metres
-/// down into denser ground, keeps `heat_capacity.ground_inertia_si`.
+/// sand gives about 250, as its thermal maps show. On a dry world the
+/// year's wave reads the same ground (`ebm::seasonal_inertia`, IC3).
 pub fn diurnal_inertia(cs: &ClimateSettings, c: &crate::conditions::Conditions, t_k: f64) -> f64 {
     let r = &cs.wind10.regolith;
     let grain = crate::saltation::grain_for(&cs.saltation, t_k);

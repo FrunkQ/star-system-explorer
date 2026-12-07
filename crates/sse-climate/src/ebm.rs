@@ -344,7 +344,7 @@ pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     } else {
         0.0
     };
-    let skin = h.ground_inertia_si * m::sqrt(year_s / m::PI);
+    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
     sea * h.water_j_m3_k * h.mixed_layer_m + (1.0 - sea) * skin + air
 }
 
@@ -401,12 +401,32 @@ pub fn two_columns(cs: &ClimateSettings, c: &Conditions) -> bool {
 
 /// Heat capacity of a square metre of land and of sea, J m⁻² K⁻¹, each
 /// with the air column above it.
+/// IC3: the thermal inertia of the ground the year's heat wave reaches,
+/// J m⁻² K⁻¹ s⁻½. Where a surface liquid wets it, wet soil and rock
+/// (`heat_capacity.ground_inertia_si`); on a dry rocky world it is the same loose
+/// grains the day's heat reaches, their conductivity set by the gas in their
+/// pores (`wind::diurnal_inertia`, Presley and Christensen 1997): about 250
+/// on Mars, as its thermal maps show (Mellon et al. 2000's widespread unit
+/// peaks at 180 to 250), far below wet rock's.
+pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
+    // Icy ground keeps the dense value too: below its loose frost the
+    // year's wave reaches compact ice (Pluto's seasonal inertia is hundreds
+    // to a thousand or more against its day's few tens).
+    let icy = crate::saltation::grain_for(&cs.saltation, c.t_surface_k)
+        .below_k
+        .is_some();
+    if !c.solid_surface || liquid(cs, c).is_some() || icy {
+        return cs.heat_capacity.ground_inertia_si;
+    }
+    crate::wind::diurnal_inertia(cs, c, c.t_surface_k)
+}
+
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let h = &cs.heat_capacity;
     let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
     let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
     let air = cp_air * c.column_kg_m2().max(0.0);
-    let skin = h.ground_inertia_si * m::sqrt(year_s / m::PI);
+    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
     (skin + air, h.water_j_m3_k * h.mixed_layer_m + air)
 }
 
