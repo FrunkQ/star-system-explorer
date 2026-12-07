@@ -5,13 +5,13 @@
   shines: the galaxies in the cube (the kernel's haloes moved by the same step, each lit by its own stars and star
   formation), so the web is traced by its galaxies as a survey sees it; until they arrive, the parcels glow as
   stand-in light. HUD on in True adds the dark matter as a faint guide. It turns slowly on its own (the depth
-  reads from the motion) until it is dragged. HUD on adds the cube's edges. A device without a GPU draws the dots
-  turned on a canvas.
+  reads from the motion) until it is dragged. HUD on adds the cube's edges. Drawn on the one world stage; a device
+  without a GPU draws the dots turned on a canvas.
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { basis, cubeEdges, mixCss, SPACE_CSS, starCss, startGpu, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, type Gpu, type GpuDots, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, type SeenFrom, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { untrack } from "svelte";
+  import { basis, createStage, cubeEdges, DRAG_SLOP_PX, keyCam, mixCss, SPACE_CSS, starCss, turnCam, webThreads, webGlow, webLights, webMarks, webParcelLevels, wheelCam, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
+  import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, type SeenFrom, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -25,6 +25,7 @@
     reframe = 0,
     aim = null,
     inner = null,
+    wire = null,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -50,10 +51,14 @@
      * the web past the level below stays behind it as a backdrop. Absent: every galaxy at full light.
      */
     inner?: { radius_mpc: number; alpha: number } | null;
+    /** Wireframe (WF2): the web in this look (wire-look.ts), its threads drawn as the bent grid; null draws 3D. */
+    wire?: WireLook | null;
   } = $props();
 
   const isTrue = $derived(look === "true");
   const levels = $derived(webParcelLevels(cube.volume, shrink));
+  // Wireframe's threads: built once per cube and scale, only while Wireframe is shown.
+  const threads = $derived(wire ? webThreads(cube.volume, shrink) : null);
   const marks = $derived(!isTrue && galaxies ? webMarks(galaxies.galaxies, cube.volume, shrink) : []);
   const marked = $derived(marks.reduce((a, m) => a + m.points.length, 0));
   const half = $derived(cube.volume.extent / 2);
@@ -85,7 +90,7 @@
   });
   const MIN = $derived(half * 0.3);
   const MAX = $derived(half * 10);
-  const zoomBy = (f: number) => (dist = Math.min(MAX, Math.max(MIN, dist * f)));
+  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan: [0, 0] }, f, { near: MIN, far: MAX }).dist);
   // Without a journey the camera orbits the cube's middle; on one it is wherever the journey puts it, about home.
   const centre = $derived<Vec3>([cube.volume.centre[0], cube.volume.centre[1], cube.volume.centre[2]]);
   const lookAt = $derived<Vec3>(aim ? [aim.target[0] - centre[0], aim.target[1] - centre[1], aim.target[2] - centre[2]] : [0, 0, 0]);
@@ -93,21 +98,12 @@
   const FOV = WEB_CUBE_FOV;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
 
-  // A slow turn so the depth reads, until the viewer takes hold (or asks for less motion).
+  // A slow turn so the depth reads, until the viewer takes hold (or asks for less motion): the stage runs on while it
+  // turns, and each frame moves the turn on by the time since the last.
   let spinning = $state(true);
-  let raf = 0;
-  $effect(() => {
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!spinning || still || aim) return;
-    let last = 0;
-    const step = (t: number) => {
-      if (last) yaw += ((t - last) / 1000) * 0.12;
-      last = t;
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  });
+  const stillMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const turning = () => spinning && !stillMotion && !aim;
+  let lastTurn = 0;
 
   let host: HTMLDivElement | undefined = $state();
   let w = $state(0);
@@ -120,20 +116,39 @@
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let canvas2d: HTMLCanvasElement | undefined = $state();
-  let gpu = $state<Gpu | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   let using = $state<"gpu" | "canvas" | "">("");
   let reason = $state("");
+  // The one world stage (renderer stage/stage.ts): its GPU, or the same layers projected by hand on the 2D canvas.
   $effect(() => {
-    if (!canvas || using) return;
-    if (tier === "canvas") return void ((using = "canvas"), (reason = "canvas tier chosen"));
-    void startGpu(canvas).then((g) => {
-      if (g) ((gpu = g), (using = "gpu"), (reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)"));
-      else ((using = "canvas"), (reason = "no GPU path on this device"));
+    const el = canvas?.parentElement;
+    if (!canvas || !canvas2d || !el) return;
+    const st = createStage({
+      host: el,
+      canvas,
+      canvas2d,
+      size: () => ({ width: w, height: h }),
+      pixelRatio: () => 1,
+      backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
+      animate: turning,
+      rest: 0,
+      frame,
+      paint2d,
+      onstatus: (s) => {
+        using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
+        reason = s.reason;
+      },
     });
+    stage = st;
+    return () => {
+      st.dispose();
+      stage = null;
+    };
   });
-  onDestroy(() => {
-    cancelAnimationFrame(raf);
-    gpu?.dispose();
+  // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
+  $effect(() => {
+    void [stage, w, h, eye, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads];
+    untrack(() => stage?.invalidate());
   });
 
   const LIGHT = starCss(WEB_LIGHT_K);
@@ -142,8 +157,7 @@
 
   // What is drawn, as layers of alike dots in display units: the GPU and the canvas draw the same list.
   type Layer = { points: Vec3[]; colour: string; glow?: number; size: number };
-  $effect(() => {
-    if (w === 0 || h === 0) return;
+  function layersNow(): { layers: Layer[]; ground: string; edgeColour: string; hs: number } {
     const colours: Record<WebKind, string> = {
       void: token("--sse-ink-faint", "--sse-ink-muted"),
       sheet: token("--sse-ink-muted"),
@@ -177,99 +191,119 @@
         layers.push({ points: g.points, colour: mixCss(ground, colours[g.kind], WEB_LEVEL_INK[g.level]!), size: (g.level >= 2 ? 1.5 : 1) + (g.kind === "knot" ? 1 : 0) });
       for (const m of marks) layers.push({ points: m.points, colour: m.name === "galaxy" ? colours.filament : colours.knot, size: m.size });
     }
-    if (using === "gpu" && gpu) {
-      const { f, u } = basis(eye, lookAt);
-      const dots: GpuDots[] = layers.map((l) => ({ points: l.points.map(rel), colour: l.colour, size: l.size, ...(l.glow !== undefined ? { glow: l.glow } : {}) }));
-      gpu.draw({
-        items: [],
-        rings: hud ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [],
-        dots,
-        space: isTrue,
-        forward: f,
-        up: u,
-        fovY: FOV,
-        width: w,
-        height: h,
-        ground,
-      });
-    } else if (using === "canvas" && canvas2d) {
-      // No GPU: the same layers projected by hand.
-      const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-      canvas2d.width = Math.round(w * dpr);
-      canvas2d.height = Math.round(h * dpr);
-      const g = canvas2d.getContext("2d")!;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = isTrue ? SPACE_CSS : ground;
-      g.fillRect(0, 0, w, h);
-      const { f, u } = basis(eye, lookAt);
-      const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
-      const k = Math.min(w, h) / 2 / Math.tan(FOV / 2);
-      const put = (p: Vec3) => {
-        const q = rel(p);
-        const d = q[0] * f[0] + q[1] * f[1] + q[2] * f[2];
-        if (d <= 0) return null;
-        return [w / 2 + (k * (q[0] * r[0] + q[1] * r[1] + q[2] * r[2])) / d, h / 2 - (k * (q[0] * u[0] + q[1] * u[1] + q[2] * u[2])) / d] as const;
+    return { layers, ground, edgeColour, hs };
+  }
+
+  /** The scene for one frame: the layers as dots, the cube's edges with HUD on. */
+  function frame(f: StageFrame): { scene: StageScene; camera: StageCamera } | null {
+    if (w === 0 || h === 0) return null;
+    if (turning()) {
+      if (lastTurn) yaw += ((f.now - lastTurn) / 1000) * 0.12;
+      lastTurn = f.now;
+    } else lastTurn = 0;
+    const { layers, ground, edgeColour, hs } = layersNow();
+    const { f: fw, u } = basis(eye, lookAt);
+    const rings = hud ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [];
+    if (wire && threads) {
+      // Wireframe: the threads matter has fallen into (the bent grid between filament and knot parcels), the knots'
+      // own joins in the knot ink, the galaxies marked where they are read; the cube's edges with the HUD.
+      const ink = token("--sse-ink");
+      const knot = token("--sse-accent");
+      return {
+        scene: {
+          look: "lines",
+          items: [],
+          rings,
+          dots: marks.map((m) => ({ points: m.points.map(rel), colour: m.name === "galaxy" ? ink : knot, size: m.size })),
+          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot }] },
+          ground,
+        },
+        camera: { forward: fw, up: u, fovY: FOV },
       };
-      for (const l of layers) {
-        g.globalCompositeOperation = l.glow !== undefined ? "lighter" : "source-over";
-        g.globalAlpha = l.glow ?? 1;
-        g.fillStyle = l.colour;
-        for (const p of l.points) {
-          const xy = put(p);
-          if (xy) g.fillRect(xy[0] - l.size / 2, xy[1] - l.size / 2, l.size, l.size);
-        }
-      }
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = "source-over";
-      if (hud) {
-        g.strokeStyle = edgeColour;
-        for (const e of cubeEdges(hs)) {
-          g.beginPath();
-          e.forEach((p, i) => {
-            const xy = put(p);
-            if (xy) (i ? g.lineTo(xy[0], xy[1]) : g.moveTo(xy[0], xy[1]));
-          });
-          g.stroke();
-        }
+    }
+    const dots: GpuDots[] = layers.map((l) => ({ points: l.points.map(rel), colour: l.colour, size: l.size, ...(l.glow !== undefined ? { glow: l.glow } : {}) }));
+    return {
+      scene: { look: isTrue ? "true" : "shaded", items: [], rings, dots, space: isTrue, ground },
+      camera: { forward: fw, up: u, fovY: FOV },
+    };
+  }
+
+  /** No GPU: the same layers projected by hand, added as light where they glow. */
+  function paint2d(g: CanvasRenderingContext2D) {
+    const c = g.canvas;
+    const { layers, ground, edgeColour, hs } = layersNow();
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = isTrue ? SPACE_CSS : ground;
+    g.fillRect(0, 0, w, h);
+    const { f, u } = basis(eye, lookAt);
+    const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+    const k = Math.min(w, h) / 2 / Math.tan(FOV / 2);
+    const put = (p: Vec3) => {
+      const q = rel(p);
+      const d = q[0] * f[0] + q[1] * f[1] + q[2] * f[2];
+      if (d <= 0) return null;
+      return [w / 2 + (k * (q[0] * r[0] + q[1] * r[1] + q[2] * r[2])) / d, h / 2 - (k * (q[0] * u[0] + q[1] * u[1] + q[2] * u[2])) / d] as const;
+    };
+    for (const l of layers) {
+      g.globalCompositeOperation = l.glow !== undefined ? "lighter" : "source-over";
+      g.globalAlpha = l.glow ?? 1;
+      g.fillStyle = l.colour;
+      for (const p of l.points) {
+        const xy = put(p);
+        if (xy) g.fillRect(xy[0] - l.size / 2, xy[1] - l.size / 2, l.size, l.size);
       }
     }
-  });
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+    if (hud) {
+      g.strokeStyle = edgeColour;
+      for (const e of cubeEdges(hs)) {
+        g.beginPath();
+        e.forEach((p, i) => {
+          const xy = put(p);
+          if (xy) (i ? g.lineTo(xy[0], xy[1]) : g.moveTo(xy[0], xy[1]));
+        });
+        g.stroke();
+      }
+    }
+  }
 
-  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom.
-  let dragFrom: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom; the one camera
+  // controller's steps (renderer stage/control.ts).
+  const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
+  let dragFrom: { x: number; y: number; o: OrbitCam } | null = null;
   function down(e: PointerEvent) {
     if (aim) return;
     if ((e.target as HTMLElement).closest("button")) return;
     if (e.pointerType === "touch" && seen !== "free") return;
     spinning = false;
-    dragFrom = { x: e.clientX, y: e.clientY, yaw, pitch };
+    dragFrom = { x: e.clientX, y: e.clientY, o: cam() };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
     if (!dragFrom) return;
     const dx = e.clientX - dragFrom.x;
     const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3 && seen !== "free") onturned?.();
-    yaw = dragFrom.yaw - dx * 0.008;
-    pitch = Math.min(1.5, Math.max(-1.5, dragFrom.pitch + dy * 0.008));
+    if (Math.abs(dx) + Math.abs(dy) > DRAG_SLOP_PX && seen !== "free") onturned?.();
+    setCam(turnCam(dragFrom.o, dx, dy, limits));
   }
   const up = () => (dragFrom = null);
   function wheel(e: WheelEvent) {
     if (aim) return;
     e.preventDefault();
-    zoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12);
+    setCam(wheelCam(cam(), e.deltaY, limits));
   }
   function key(e: KeyboardEvent) {
     if (aim) return;
-    const k = e.key;
-    if (k.startsWith("Arrow") && seen !== "free") onturned?.();
-    if (k === "ArrowLeft") yaw -= 0.12;
-    else if (k === "ArrowRight") yaw += 0.12;
-    else if (k === "ArrowUp") pitch = Math.min(1.5, pitch + 0.1);
-    else if (k === "ArrowDown") pitch = Math.max(-1.5, pitch - 0.1);
-    else if (k === "+" || k === "=") zoomBy(1 / 1.25);
-    else if (k === "-") zoomBy(1.25);
-    else return;
+    const next = keyCam(cam(), e.key, limits);
+    if (!next) return;
+    if (e.key.startsWith("Arrow") && seen !== "free") onturned?.();
+    setCam(next);
     spinning = false;
     e.preventDefault();
   }
@@ -283,7 +317,7 @@
   bind:this={host}
   role="application"
   aria-roledescription="3D cosmic web"
-  aria-label={`The cosmic web in ${isTrue ? "True" : "3D"}, a cube ${cube.volume.extent} megaparsecs across`}
+  aria-label={`The cosmic web in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, a cube ${cube.volume.extent} megaparsecs across`}
   tabindex="0"
   onpointerdown={down}
   onpointermove={move}
@@ -294,7 +328,8 @@
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-web-3d
   data-tier={using}
-  data-look={isTrue ? "true" : "3d"}
+  data-look={isTrue ? "true" : wire ? "wireframe" : "3d"}
+  data-wire={wire ?? undefined}
   data-parcels={total}
   data-galaxies={lit}
   data-marks={marked}

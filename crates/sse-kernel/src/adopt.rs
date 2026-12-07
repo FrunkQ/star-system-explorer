@@ -1249,7 +1249,11 @@ fn bodies_from_facts(
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
-            deep_envelope: mass_earth > 10.0 && density < 2500.0,
+            deep_envelope: sse_surface::deep_envelope(
+                r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
+                mass_earth,
+                density,
+            ),
             pressure_bar: pressure_pa / 1e5,
             c_o: 0.55,
             k40_rel: 1.0,
@@ -1832,9 +1836,9 @@ fn orbit_atlas(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
-) -> std::sync::Arc<Result<sse_surface::atlas::Atlas, String>> {
+) -> sse_kept::Keyed<Result<sse_surface::atlas::Atlas, String>> {
     let ask = sse_surface::kept::OrbitAsk::new(s, body, seed, epoch_gyr, opts);
-    sse_kept::get::<sse_surface::kept::OrbitAtlas>(&ask)
+    sse_kept::get_keyed::<sse_surface::kept::OrbitAtlas>(&ask)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1893,6 +1897,11 @@ pub(crate) struct TileAsk {
     pub only: bool,
     /// KR5: channels as packed numbers.
     pub packed: bool,
+    /// Each surface record's core history step by step (`core.steps`). Left
+    /// out unless asked: it was 93% of Sol's answer and no system reader
+    /// draws it (the Energy flow card reads it from `survey_surface`; audit
+    /// `slow-work-2026-12-06` item 2).
+    pub core_steps: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2021,12 +2030,18 @@ impl TileAt<'_> {
             (b.age_gyr + self.shift_gyr).max(0.0),
             &opts,
         );
-        let atlas = atlas.as_ref().as_ref().map_err(Clone::clone)?;
         // PQ15: the season is the date's, asked of the kept atlas.
         let season = self.year_ma.get(&b.address).copied();
-        match atlas.tile_in(key, sse_surface::SurveyState::Surveyed, season) {
-            Ok(tile) if self.packed => Ok(packed_tile(tile)),
-            Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
+        let ask = sse_surface::kept::TileAsk::of_atlas(
+            &atlas,
+            key,
+            sse_surface::SurveyState::Surveyed,
+            season,
+        )?;
+        // The tile is kept as raw numbers; JSON and base64 only for the reply.
+        match sse_surface::kept::tile(&ask).as_ref() {
+            Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
+            Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
             Err(r) => Err(format!("{r:?}")),
         }
     }
@@ -2246,7 +2261,19 @@ pub(crate) fn resolved_system(
             .iter()
             .zip(&envelopes)
             .map(|(b, e)| {
-                let mut v = serde_json::to_value(e).expect("plain data");
+                let mut v = if ask.core_steps || e.core.is_none() {
+                    serde_json::to_value(e).expect("plain data")
+                } else {
+                    let mut lean = e.clone();
+                    if let Some(c) = lean.core.as_mut() {
+                        c.steps = vec![];
+                    }
+                    let mut v = serde_json::to_value(&lean).expect("plain data");
+                    if let Some(c) = v.get_mut("core").and_then(|c| c.as_object_mut()) {
+                        c.remove("steps");
+                    }
+                    v
+                };
                 if let Some(p) = sse_surface::plumes::plumes(b, e, seed) {
                     v["plumes"] = serde_json::to_value(p).expect("plain data");
                 }

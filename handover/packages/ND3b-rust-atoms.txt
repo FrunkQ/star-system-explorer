@@ -18,5 +18,6 @@ sse.star.ms_luminosity	a piecewise fit over a table of mass ranges, with the hom
 sse.star.ms_luminosity_at_age	has a parameter and refuses ages outside the main sequence in its own words
 sse.star.ms_radius	a piecewise fit over mass ranges, with the homology factor for changed constants
 sse.light.mie_scattering	the Mie series is a sum of hundreds to thousands of terms with complex recurrences (K-e), which a formula cannot write
+sse.light.mie_size_spread	the Mie series averaged over a gamma spread of sizes (L4), a sum of Mie sums that a formula cannot write
 sse.formation.mantle_water	sums: the magma ocean freezes in fixed steps, each balanced by halving (mantle water design 8B)
 sse.melt.zone	sums: a fixed number of depths down the adiabat (melt design 8.2 names it a Rust block)

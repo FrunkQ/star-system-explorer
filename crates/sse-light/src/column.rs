@@ -24,9 +24,21 @@
 
 use crate::colour::{response, run};
 use crate::haze::IndexTable;
+use sse_flow::Atom;
+use std::sync::Arc;
 
 /// The Mie series block: extinction, scattering, asymmetry of one sphere.
 const MIE: &str = "sse.light.mie_scattering";
+/// The same over a gamma spread of sizes (Hansen and Travis 1974).
+const MIE_SPREAD: &str = "sse.light.mie_size_spread";
+
+/// How widely a cloud's or haze's particle sizes spread where the sheet's
+/// index gives no spread of its own (`size_variance`, the spread a retrieved
+/// index was fitted with): effective variance 0.05, the gamma distribution
+/// Braude et al. 2020 (Icarus 338, 113589, section 3.3) fit Jupiter's
+/// clouds with. One sphere's Mie ripples (a 1 µm sphere's extinction dips
+/// by a quarter in the red) are not in any real cloud.
+pub const SIZE_VARIANCE: f64 = 0.05;
 use crate::table::Eye;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -69,8 +81,25 @@ pub struct GasLight {
     /// Rayleigh cross-section per molecule of the mix, m².
     pub rayleigh_m2: Vec<f64>,
     /// Absorption per molecule of the mix (each gas's mole fraction times
-    /// its cross-section, summed), m².
+    /// its cross-section, summed), m², with every gas at its deep share.
     pub absorb_m2: Vec<f64>,
+    /// Gases held to their vapour curve above their own deck: counted at
+    /// their share there, not at the deep share `absorb_m2` assumes.
+    #[serde(default)]
+    pub held: Vec<HeldGas>,
+}
+
+/// A gas whose share falls above a height (it condenses there, L4).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HeldGas {
+    /// Absorption per molecule of this gas, m², at each wavelength.
+    pub absorb_m2: Vec<f64>,
+    /// Its share of the air below `heights_m[0]`, as `absorb_m2` of the mix counts it.
+    pub deep_share: f64,
+    /// Heights, rising, m, and its share of the air at each; above the last
+    /// it keeps the last share.
+    pub heights_m: Vec<f64>,
+    pub shares: Vec<f64>,
 }
 
 /// What a material's particles are, for the slab block.
@@ -88,7 +117,9 @@ pub enum Optics {
 pub struct Material {
     pub omega: Vec<f64>,
     pub extinction: Vec<f64>,
-    pub asymmetry: f64,
+    /// Asymmetry at each wavelength: the Mie series' over the size spread
+    /// for a measured index, the given number for a colour-only material.
+    pub asymmetry: Vec<f64>,
 }
 
 /// One cloud deck of one cell.
@@ -160,27 +191,32 @@ impl Material {
         wavelengths_m: &[f64],
     ) -> Result<(Self, bool), String> {
         let mut stretched = false;
-        let (omega, extinction) = match optics {
+        let (omega, extinction, asym) = match optics {
             Optics::Index { table, radius_m } => {
-                // The Mie series, exact for a sphere of any size: anomalous
-                // diffraction overstates the scattering of particles smaller
-                // than the wavelength (a 0.05 µm haze about fourfold).
+                // The Mie series over the size spread, exact for spheres of
+                // any size: anomalous diffraction overstates the scattering
+                // of particles smaller than the wavelength (a 0.05 µm haze
+                // about fourfold), and the asymmetry is the particles' own,
+                // not a stand-in.
+                let v = table.size_variance.unwrap_or(SIZE_VARIANCE);
                 let (n0, k0, _) = table.at(at_nm);
-                let q0 = run(MIE, &[*radius_m, at_nm * 1e-9, n0, k0])?[0];
+                let q0 = run(MIE_SPREAD, &[*radius_m, v, at_nm * 1e-9, n0, k0])?[0];
                 let mut om = vec![];
                 let mut ex = vec![];
+                let mut gs = vec![];
                 for l in wavelengths_m {
                     let (n, k, s) = table.at(l * 1e9);
                     stretched |= s;
-                    let a = run(MIE, &[*radius_m, *l, n, k])?;
+                    let a = run(MIE_SPREAD, &[*radius_m, v, *l, n, k])?;
                     om.push(if a[0] > 0.0 {
                         (a[1] / a[0]).clamp(0.0, 1.0)
                     } else {
                         1.0
                     });
                     ex.push(if q0 > 0.0 { a[0] / q0 } else { 1.0 });
+                    gs.push(a[2].clamp(-1.0, 1.0));
                 }
-                (om, ex)
+                (om, ex, gs)
             }
             Optics::Colour(c) => {
                 let w = [
@@ -202,14 +238,14 @@ impl Material {
                         }
                     })
                     .collect();
-                (om, ex)
+                (om, ex, vec![asymmetry; wavelengths_m.len()])
             }
         };
         Ok((
             Material {
                 omega,
                 extinction,
-                asymmetry,
+                asymmetry: asym,
             },
             stretched,
         ))
@@ -220,13 +256,25 @@ impl Material {
 /// below it (Rb), light bouncing between them. A layer and a floor that
 /// both send everything back send everything back.
 pub fn add(r: f64, t: f64, rb: f64) -> Result<f64, String> {
+    add_with(&*crate::colour::block(ADD_LAYER), r, t, rb)
+}
+
+const ADD_LAYER: &str = "sse.light.add_layer";
+const SLAB: &str = "sse.light.slab_reflectance";
+
+/// [`add`] through a block already looked up: the painter looks its two
+/// blocks up once, not once per wavelength per layer per cell (audit
+/// `slow-work-2026-12-06` item 1: the lookups were near half its time).
+fn add_with(block: &dyn Atom, r: f64, t: f64, rb: f64) -> Result<f64, String> {
     if r * rb >= 1.0 {
         return Ok(1.0);
     }
-    Ok(run(
-        "sse.light.add_layer",
-        &[r.clamp(0.0, 1.0), t.clamp(0.0, 1.0), rb.clamp(0.0, 1.0)],
-    )?[0])
+    Ok(block
+        .eval(
+            &[r.clamp(0.0, 1.0), t.clamp(0.0, 1.0), rb.clamp(0.0, 1.0)],
+            &[],
+        )
+        .map_err(|e| format!("{ADD_LAYER}: {e}"))?[0])
 }
 
 /// Works out cells' colours for one world: what is the same for every cell
@@ -243,21 +291,25 @@ pub struct Painter {
     deep: Vec<f64>,
     slabs: BTreeMap<(usize, i64), Vec<(f64, f64)>>,
     gaps: BTreeMap<(i64, i64), Vec<(f64, f64)>>,
+    /// `sse.light.add_layer` and `sse.light.slab_reflectance` in force,
+    /// looked up once.
+    add_block: Arc<dyn Atom>,
+    slab_block: Arc<dyn Atom>,
 }
 
 /// One layer's (R, T) at each wavelength from the slab block.
 fn slab(
+    block: &dyn Atom,
     tau: impl Fn(usize) -> f64,
     omega: impl Fn(usize) -> f64,
-    g: f64,
+    g: impl Fn(usize) -> f64,
     n: usize,
 ) -> Result<Vec<(f64, f64)>, String> {
     (0..n)
         .map(|i| {
-            let s = run(
-                "sse.light.slab_reflectance",
-                &[tau(i), omega(i).clamp(0.0, 1.0), g],
-            )?;
+            let s = block
+                .eval(&[tau(i), omega(i).clamp(0.0, 1.0), g(i)], &[])
+                .map_err(|e| format!("{SLAB}: {e}"))?;
             Ok((s[0], s[1]))
         })
         .collect()
@@ -331,6 +383,8 @@ impl Painter {
             deep,
             slabs: BTreeMap::new(),
             gaps: BTreeMap::new(),
+            add_block: crate::colour::block(ADD_LAYER),
+            slab_block: crate::colour::block(SLAB),
         })
     }
 
@@ -357,22 +411,60 @@ impl Painter {
         } else {
             z1.max(0.0) + 1000.0 * h
         };
-        let a = &self.air;
-        let col = run(
-            "sse.light.gas_column_between",
-            &[a.p0_pa, z1, top, h, a.molecule_kg, a.gravity_m_s2],
-        )?[0];
-        let (s, ab) = (&self.gas.rayleigh_m2, &self.gas.absorb_m2);
+        let a = self.air.clone();
+        let column = |lo: f64, hi: f64| -> Result<f64, String> {
+            if hi <= lo {
+                return Ok(0.0);
+            }
+            Ok(run(
+                "sse.light.gas_column_between",
+                &[a.p0_pa, lo, hi, h, a.molecule_kg, a.gravity_m_s2],
+            )?[0])
+        };
+        let col = column(z1, top)?;
+        // Held gases: their molecules over the gap at the share they really
+        // have there, less what the deep share counted (L4).
+        let mut ab: Vec<f64> = self.gas.absorb_m2.iter().map(|x| x * col).collect();
+        for g in &self.gas.held {
+            let n = g.heights_m.len().min(g.shares.len());
+            if n == 0 {
+                continue;
+            }
+            let mut extra = 0.0;
+            for j in 0..n {
+                let lo = g.heights_m[j].max(z1);
+                let (hi, x) = if j + 1 < n {
+                    let (xa, xb) = (g.shares[j], g.shares[j + 1]);
+                    (
+                        g.heights_m[j + 1].min(top),
+                        if xa > 0.0 && xb > 0.0 {
+                            m::sqrt(xa * xb)
+                        } else {
+                            0.5 * (xa + xb)
+                        },
+                    )
+                } else {
+                    (top, g.shares[j])
+                };
+                extra += (x - g.deep_share) * column(lo, hi)?;
+            }
+            for (i, v) in ab.iter_mut().enumerate() {
+                *v = (*v + extra * g.absorb_m2.get(i).copied().unwrap_or(0.0)).max(0.0);
+            }
+        }
+        let s = &self.gas.rayleigh_m2;
         let v = slab(
-            |i| (s[i] + ab[i]) * col,
+            &*self.slab_block,
+            |i| s[i] * col + ab[i],
             |i| {
-                if s[i] + ab[i] > 0.0 {
-                    s[i] / (s[i] + ab[i])
+                let t = s[i] * col + ab[i];
+                if t > 0.0 {
+                    s[i] * col / t
                 } else {
                     1.0
                 }
             },
-            0.0,
+            |_| 0.0,
             self.n(),
         )?;
         self.gaps.insert(key, v.clone());
@@ -392,9 +484,10 @@ impl Painter {
             .ok_or("no such material")?
             .clone();
         let v = slab(
+            &*self.slab_block,
             |i| t * mat.extinction[i],
             |i| mat.omega[i],
-            mat.asymmetry,
+            |i| mat.asymmetry[i],
             self.n(),
         )?;
         self.slabs.insert((material, q), v.clone());
@@ -416,7 +509,7 @@ impl Painter {
             if d.height_m > z {
                 let g = self.gap(z, d.height_m)?;
                 for i in 0..n {
-                    r[i] = add(g[i].0, g[i].1, r[i])?;
+                    r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
                 }
                 z = d.height_m;
             }
@@ -425,17 +518,17 @@ impl Painter {
             for i in 0..n {
                 // Partly covered: the cloud's share of the cell sends back,
                 // the rest lets the light through.
-                r[i] = add(c * s[i].0, c * s[i].1 + (1.0 - c), r[i])?;
+                r[i] = add_with(&*self.add_block, c * s[i].0, c * s[i].1 + (1.0 - c), r[i])?;
             }
         }
         let g = self.gap(z, f64::INFINITY)?;
         for i in 0..n {
-            r[i] = add(g[i].0, g[i].1, r[i])?;
+            r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
         }
         for h in hazes.iter().filter(|h| h.optical_depth > LEAST_TAU) {
             let s = self.layer(h.material, h.optical_depth)?;
             for i in 0..n {
-                r[i] = add(s[i].0, s[i].1, r[i])?;
+                r[i] = add_with(&*self.add_block, s[i].0, s[i].1, r[i])?;
             }
         }
         Ok(r)
@@ -524,12 +617,22 @@ pub fn haze_optics(
     if radius_m <= 0.0 {
         return Ok(None);
     }
+    Ok(haze_table(sheet, kind)?.map(|table| Optics::Index { table, radius_m }))
+}
+
+/// The index table a haze's kind names on the sheet (a substance's or a
+/// mixture's), whatever its particles' size: [`haze_optics`] less the size,
+/// so a caller with many cells of one kind searches the sheet once.
+pub fn haze_table(
+    sheet: &sse_reference::Reference,
+    kind: &str,
+) -> Result<Option<IndexTable>, String> {
     let Some(id) =
         named_in(sheet, "substances", kind).or_else(|| named_in(sheet, "mixtures", kind))
     else {
         return Ok(None);
     };
-    Ok(IndexTable::from_sheet(sheet, &id)?.map(|table| Optics::Index { table, radius_m }))
+    IndexTable::from_sheet(sheet, &id)
 }
 
 /// A haze moved to the particle size its index was retrieved for, holding
@@ -543,15 +646,45 @@ pub fn at_retrieved_size(
     optical_depth: f64,
     at_nm: f64,
 ) -> Result<(Optics, f64), String> {
+    let (optics, rule) = retrieved_size_rule(optics, at_nm)?;
+    Ok((optics, rule.depth(optical_depth)))
+}
+
+/// How [`at_retrieved_size`] carries a haze's optical depth to the size its
+/// index was retrieved for: as given, or times the two ratios (extinction
+/// efficiency, then radius). It does not depend on the depth itself, so a
+/// world's colours can work it out once per haze and apply it to every cell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DepthRule {
+    AsGiven,
+    Scaled { q_ratio: f64, radius_ratio: f64 },
+}
+
+impl DepthRule {
+    /// The depth at the retrieved size: `tau * (q_to / q_from) * (r / r_to)`.
+    pub fn depth(self, optical_depth: f64) -> f64 {
+        match self {
+            DepthRule::AsGiven => optical_depth,
+            DepthRule::Scaled {
+                q_ratio,
+                radius_ratio,
+            } => optical_depth * q_ratio * radius_ratio,
+        }
+    }
+}
+
+/// The optics at the retrieved size and the rule that carries a depth there
+/// ([`at_retrieved_size`] without the depth).
+pub fn retrieved_size_rule(optics: Optics, at_nm: f64) -> Result<(Optics, DepthRule), String> {
     let Optics::Index { table, radius_m } = optics else {
-        return Ok((optics, optical_depth));
+        return Ok((optics, DepthRule::AsGiven));
     };
     let Some(r_um) = table.retrieved_radius_um.filter(|r| *r > 0.0) else {
-        return Ok((Optics::Index { table, radius_m }, optical_depth));
+        return Ok((Optics::Index { table, radius_m }, DepthRule::AsGiven));
     };
     let to_m = r_um * 1e-6;
     if radius_m <= 0.0 || to_m == radius_m {
-        return Ok((Optics::Index { table, radius_m }, optical_depth));
+        return Ok((Optics::Index { table, radius_m }, DepthRule::AsGiven));
     }
     let (n, k, _) = table.at(at_nm);
     let q = |r: f64| -> Result<f64, String> { Ok(run(MIE, &[r, at_nm * 1e-9, n, k])?[0]) };
@@ -559,13 +692,15 @@ pub fn at_retrieved_size(
     if q_from <= 0.0 {
         return Err("a haze's particles have no extinction where its depth is given".into());
     }
-    let tau = optical_depth * (q_to / q_from) * (radius_m / to_m);
     Ok((
         Optics::Index {
             table,
             radius_m: to_m,
         },
-        tau,
+        DepthRule::Scaled {
+            q_ratio: q_to / q_from,
+            radius_ratio: radius_m / to_m,
+        },
     ))
 }
 

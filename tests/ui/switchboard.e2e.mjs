@@ -180,6 +180,9 @@ try {
   assert.ok(Math.abs(size[0] / size[1] - 16 / 9) < 0.01, `16:9, got ${size}`);
   assert.equal(await out.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)", "clear ground");
   // Every part on the output is a picture (AT13 rule 6): inert, so not one control is reached by keyboard either.
+  // The live link (the footer's state hash) comes before the screen's scene does, so the parts are counted once the
+  // table's screen is drawn: counted on arrival, a slow runner saw none and failed (CI, 4 to 6 Dec 2026, six times).
+  await out.locator('[data-clean] [data-screen-id="sse.screen.players.bridge"] section.area').first().waitFor({ timeout: 15000 });
   const parts = await out.locator("[data-clean] section.area").count();
   assert.ok(parts > 0 && (await out.locator("[data-clean] section.area[data-picture][inert]").count()) === parts, "every part a picture");
   for (let i = 0; i < 6; i++) await out.keyboard.press("Tab");

@@ -55,7 +55,9 @@ for a data thing may now leave `pack` and `range` out. The entry then means
 "this thing, in whichever lower pack has it, if any". Flows and boxes still
 name their pack. Traveller's pack now names those two views. The gate is
 `sse-pack` keys_tests `traveller_over_the_kestrel_campaign_has_no_silent_redefinition`,
-which was seen red without the two lines.
+which was seen red without the two lines. The two lines move the Traveller
+pack's content hash, so `tests/golden/traveller-codes.json` was re-blessed. Only
+its `pack` line moved; every code is unchanged.
 
 ## Goldens
 

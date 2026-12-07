@@ -12,12 +12,12 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { clearStored, download, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, mergeMade, onMade, readMade, writeMade } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -565,7 +565,7 @@
   });
   async function saveFile() {
     const save = await currentSave();
-    if (save) download(save, saveFileName(save.title, save.saved_at));
+    if (save) await download(save, saveFileName(save.title, save.saved_at));
   }
   async function diagnosticState(): Promise<DiagnosticState> {
     const save = session ? await currentSave() : null;
@@ -589,7 +589,7 @@
   let offered = $state<{ save: CampaignSave | null; problems: string[]; name: string } | null>(null);
   let confirmFresh = $state(false);
   // The one Open door (V3 gap 28): any file, named by what is inside it, with the one way to open it.
-  let given = $state<{ name: string; sniffed: Sniffed; text: string; bytes: Uint8Array; from?: ExplorersListing } | null>(null);
+  let given = $state<{ name: string; sniffed: Sniffed; text: string; bytes: Uint8Array; from?: ExplorersListing; link?: string } | null>(null);
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
@@ -610,14 +610,23 @@
       return;
     }
     const docs = r.packs.map((x) => x.doc);
+    // Each fetched pack is named in saves by the link it came from (save size, 6 Dec 2026).
+    for (const p of needSheet.plan.packs) packCameFrom(p, p.metaUrl);
     needSheet = { ...needSheet, busy: false, docs, why: null };
     packCheck = null;
     packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
   }
-  async function offerFile(name: string, bytes: Uint8Array, from?: ExplorersListing) {
-    const text = new TextDecoder().decode(bytes);
+  async function offerFile(name: string, given_bytes: Uint8Array, from?: ExplorersListing, link?: string) {
+    // A downloaded campaign (and any gzipped file) is unzipped first (save size, 6 Dec 2026).
+    let opened: { text: string; bytes: Uint8Array };
+    try {
+      opened = await fileText(given_bytes);
+    } catch {
+      opened = { text: "", bytes: given_bytes };
+    }
+    const { text, bytes } = opened;
     const sniffed = sniffFile(name, text, bytes);
-    given = { name, sniffed, text, bytes, ...(from ? { from } : {}) };
+    given = { name, sniffed, text, bytes, ...(from ? { from } : {}), ...(link ? { link } : {}) };
     offered = null;
     packCheck = null;
     packNote = null;
@@ -672,6 +681,7 @@
       return openMake("import");
     }
     if (k === "pack" && session && packCheck?.ok) {
+      if (o.link) packCameFrom(o.sniffed.doc as PackDoc, o.link);
       const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
@@ -694,12 +704,15 @@
     const r = await fetchExplorers(raw, timedFetch);
     if (!r.ok) return void (explorersNote = r.why);
     const name = r.listing.pack ? `${r.listing.pack.id}-${r.listing.pack.version}.json` : `${r.listing.source.title || "campaign"}.json`;
-    await offerFile(name, r.bytes, r.listing);
+    await offerFile(name, r.bytes, r.listing, raw);
     openCampaign();
   }
   async function reopenOffered() {
     if (!offered?.save) return;
-    const bad = writeStored(await slimSave(offered.save));
+    // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
+    const got = await fullSave(offered.save, timedFetch);
+    if (!got.save) return void (offered = { ...offered, problems: [got.problem ?? "a pack it uses is missing"], save: null });
+    const bad = writeStored(await slimSave(got.save));
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
@@ -2028,7 +2041,7 @@
     };
     // ED4: round a star on the flat chart, the ghost comes first (editing design section 5): it follows the pointer
     // with the distance, and a press opens Add here at that orbit. Round a planet, or in 3D, Add here opens at once.
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (h.kind === "star" && flat && h === primaryOf(scene)) ws.adding = { host: h.address, label: h.label, a_au: null };
     else showAdd();
   }
@@ -2064,7 +2077,7 @@
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
   }
@@ -3157,8 +3170,14 @@
     :global(html) {
       scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
     }
+    /* Rows sit at the top and keep their own heights. With the grid's default stretch, a page shorter than the screen
+       (a screen whose content is still on its way, such as Look up before its lists arrive) shared the spare height out
+       among every row, so the rail, the view controls and the status line each grew by tens of pixels and shrank
+       back the moment the content came, moving everything below them under a finger mid-tap (the walk on CI, 6 Dec
+       2026: "look up an element" took 3 presses as the search box jumped 44 px up). */
     .app {
       grid-template-rows: 56px auto auto auto auto;
+      align-content: start;
       height: auto;
       min-height: 100dvh;
       overflow: visible;

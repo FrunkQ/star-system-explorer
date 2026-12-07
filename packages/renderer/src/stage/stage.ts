@@ -1,0 +1,569 @@
+// The one world stage (architecture review row 1; design `handover/design/SSE4-world-stage-design.md`). Every view
+// that draws worlds, stars, galaxies or the web hands the stage, each frame, only its scene and its camera; the stage
+// owns everything else that each view used to write for itself: the canvas and its size at the device's pixel ratio,
+// one try of the GPU (WebGPU, else WebGL2) and the plain 2D picture when there is none, one frame loop that draws on
+// demand and runs on while the picture clock runs (CLK1), quality placement and the governor (TrueRun), sharpening at
+// rest through the shared finish, projecting points for labels, picking what a press lands on, and stills.
+//
+// It draws through the world layer (gpu.ts), the one world renderer, so a look added there shows in every view.
+// Scenes with a three.js graph of their own (a ship, a station, the builder, the ground at eye height, the light path
+// round a black hole) are layer stages (step D): the stage makes the canvas's renderer (stage/device.ts) and hands it
+// to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
+// picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
+// the kernel.
+import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
+import type { Gpu, GpuDraw } from "../gpu.ts";
+import type { Device, DeviceAsk } from "./device.ts";
+import type { RecipeDoc } from "../recipe.ts";
+import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
+import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
+import { LIBRARY } from "../passes.ts";
+import { paintScene } from "./paint2d.ts";
+import { pickItem, projectPoint, type StageCamera } from "./project.ts";
+import { drawStill, type Still, type StillOptions } from "./stills.ts";
+
+export type { StageCamera } from "./project.ts";
+
+/**
+ * What a level hands the stage each frame: the world layer's scene (gpu.ts `GpuDraw` without camera, size and
+ * jitter) and its look. True draws through the finish; "shaded" is the chart's 3D style and "lines" Wireframe.
+ */
+export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter"> & {
+  look: "true" | "shaded" | "lines";
+};
+
+export type StageBackend = "webgpu" | "webgl2" | "canvas2d";
+
+/** A frame sharpening at rest: its index in the running mean and its sub-pixel shift (still.ts `restJitter`). */
+export interface RestStep {
+  k: number;
+  jitter: [number, number];
+}
+
+/** What a layer stage hands its scene: the canvas's renderer, sized by the stage before each `drawLayer`. */
+export type StageDevice = Device;
+
+/** What the level's `frame` is told. */
+export interface StageFrame {
+  /** performance.now() at this frame. */
+  now: number;
+  /** The picture clock's seconds since the campaign's epoch (CLK1), null with no clock. */
+  clock_s: number | null;
+  /** The picture in drawing pixels, and in CSS pixels with the ratio between. */
+  width: number;
+  height: number;
+  css_w: number;
+  css_h: number;
+  dpr: number;
+  backend: StageBackend;
+  /** The quality controller's settings for this frame (its tier, render scale and pass parameters), when the stage has one. */
+  quality: TrueSettings | null;
+  /** True for a frame drawn to sharpen the picture at rest (the controller's still passes). */
+  atRest: boolean;
+}
+
+export interface StageStatus {
+  backend: StageBackend | "starting" | "none";
+  /** Why this backend: "WebGPU", "WebGL2 (no WebGPU here)", "no GPU path on this device", "canvas tier chosen". */
+  reason: string;
+  frames: number;
+  rest: RestState;
+  rest_frames: number;
+  /** The last frame's own drawing time, ms. */
+  work_ms: number;
+  quality: TrueStatus | null;
+}
+
+export interface StageOptions {
+  /** The element the stage lives in: its size is the picture's unless `size` says otherwise. */
+  host: HTMLElement;
+  /** The level's own GPU canvas (classes and data attributes kept); absent, the stage makes one in `host`. */
+  canvas?: HTMLCanvasElement;
+  /** The level's own 2D canvas for the no-GPU picture; absent, the stage makes one beside the GPU canvas. */
+  canvas2d?: HTMLCanvasElement;
+  /** The scene and camera for this frame; null draws nothing (the level has nothing to show yet). Absent: a layer stage. */
+  frame?(f: StageFrame): { scene: StageScene; camera: StageCamera } | null;
+  /**
+   * A layer stage (step D): what its renderer must be made with (stage/device.ts; `clear` gives it alpha). The scene
+   * arrives through `setLayer`, and `drawLayer` draws each frame on the renderer the stage has sized.
+   */
+  layer?: Omit<DeviceAsk, "alpha" | "timing">;
+  /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing drawn. */
+  drawLayer?(f: StageFrame, rest: RestStep | null): boolean;
+  /** A layer stage with no GPU: the plain picture (the ground's lines). Absent, `fallback` "paint" draws nothing. */
+  paintPlain?(g: CanvasRenderingContext2D, f: StageFrame): void;
+  /** A layer stage: this picture sharpens at rest through its own finish (`drawLayer` gets each rest step). */
+  sharpens?(): boolean;
+  /** The picture's size in CSS pixels; absent, the host's, followed as it resizes. */
+  size?: () => { width: number; height: number };
+  /** Drawing pixels per CSS pixel; absent, the device's ratio up to 2 (and within the GPU's largest picture). */
+  pixelRatio?: (css_w: number, css_h: number) => number;
+  /** The picture clock: frames run on while its rate is above zero. */
+  clock?: () => PictureClock | null | undefined;
+  /** Other continuous motion (a spin, a fly-in): frames run on while it says so. */
+  animate?: () => boolean;
+  /** Place the view by the device's speed and walk the recipe's degrade order (TrueRun); absent, drawn plain. */
+  quality?: { recipe: RecipeDoc; source: string; tier?: TrueSettings["tier"] };
+  /** Frames averaged at rest through the finish; absent, the tier's (16 on the GPU), 0 for none. */
+  rest?: number;
+  /** "canvas2d" forces the plain picture (the person's tier choice); "auto" tries the GPU first. */
+  backend?: "auto" | "canvas2d";
+  /** With no GPU: "paint" draws the plain picture (the level's `paint2d`, else the generic one); "none" tells `onnogpu` and stops. */
+  fallback?: "paint" | "none";
+  paint2d?(g: CanvasRenderingContext2D, f: StageFrame, scene: StageScene, camera: StageCamera): void;
+  onnogpu?(): void;
+  /**
+   * Also sharpen at rest what is drawn without the finish (a chart's look, the 2D picture): jittered frames averaged
+   * on a layer over the live canvas (still.ts `RestLayer`, its `data-rest` the state), the 2D picture once at twice
+   * the size. Absent: only a scene with the finish sharpens (in the finish's own running mean).
+   */
+  restLayer?: boolean;
+  /** The canvas can be clear where nothing is drawn, for scenes that ask (`clear`): a globe over its card. */
+  clear?: boolean;
+  /** Ask the GPU for frame timing (the governor's signal, where the device has timestamp queries). */
+  timing?: boolean;
+  onstatus?(s: StageStatus): void;
+  /** Each frame drawn, after it is on the canvas (a level that reads its own picture back, or times itself). */
+  ondrawn?(f: StageFrame, ms: number): void;
+}
+
+export interface Stage {
+  readonly backend: StageStatus["backend"];
+  /** Something the scene reads changed: draw again, and wait for rest again. */
+  invalidate(): void;
+  /** A camera-relative point on the picture in CSS pixels, from the last frame's camera; null behind it or before a frame. */
+  project(rel: readonly [number, number, number]): { x: number; y: number; depth: number } | null;
+  /** The item a press lands on, in CSS pixels from the picture's top left: its drawn disc, or `reach_px` round it. */
+  pick(x: number, y: number, reach_px?: number): string | null;
+  /** The last frame's scene and camera (for a postcard of exactly what is shown). */
+  last(): { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null;
+  /** This stage's picture drawn off screen at another size (a postcard): its last scene, or the one given. */
+  still(o: StillOptions & { scene?: StageScene; camera?: StageCamera }): Promise<Still | null>;
+  /** Turn the quality controller on (a recipe) or off (null): a view that switches into and out of True. */
+  setQuality(q: StageOptions["quality"] | null): void;
+  /** Hold drawing (a still being drawn has the device to itself); released, it draws again. */
+  hold(on: boolean): void;
+  /**
+   * A layer stage's scene: made on the stage's renderer once the GPU is known (null where there is none), replacing
+   * and disposing the one before; null clears it. The stage disposes the last one with itself.
+   */
+  setLayer<L extends { dispose(): void }>(make: ((d: StageDevice) => L | null | Promise<L | null>) | null): Promise<L | null>;
+  dispose(): void;
+}
+
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The largest side of a drawing canvas, px: past it some GPUs draw nothing. */
+const MOST_PX = 8192;
+
+/** Start a stage. It draws its first frame as soon as its backend is ready and its level has a scene. */
+export function createStage(o: StageOptions): Stage {
+  let disposed = false;
+  let held = false;
+  let gpu: Gpu | null = null;
+  // A layer stage's renderer and its scene (step D).
+  const layered = !o.frame;
+  let device: Device | null = null;
+  let scene: { dispose(): void } | null = null;
+  let sceneGen = 0;
+  let drawnW = 0;
+  let drawnH = 0;
+  let deviceReady: (d: Device | null) => void = () => undefined;
+  const deviceKnown = new Promise<Device | null>((res) => (deviceReady = res));
+  let backend: StageStatus["backend"] = "starting";
+  let reason = "";
+  let raf = 0;
+  let restTimer: ReturnType<typeof setTimeout> | null = null;
+  let frames = 0;
+  let workMs = 0;
+  let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
+  let run: TrueRun | null = null;
+  let runPixels = 0;
+  const ownRest = new RestClock({ frames: 0 });
+  let layer: RestLayer | null = null;
+  const rest = () => (run && !layerMode() ? run.rest : ownRest);
+  const doc = o.host.ownerDocument;
+
+  // Canvases: the level's, or the stage's own.
+  let canvas = o.canvas ?? null;
+  let canvas2d = o.canvas2d ?? null;
+  const made: HTMLCanvasElement[] = [];
+  const makeCanvas = (role: "gpu" | "2d") => {
+    const c = doc.createElement("canvas");
+    c.setAttribute("aria-hidden", "true");
+    c.dataset.stage = role;
+    c.style.display = "block";
+    o.host.appendChild(c);
+    made.push(c);
+    return c;
+  };
+
+  // Size: the host's, followed, unless the level says.
+  let hostW = o.host.clientWidth;
+  let hostH = o.host.clientHeight;
+  const ro =
+    !o.size && typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => {
+          if (o.host.clientWidth === hostW && o.host.clientHeight === hostH) return;
+          hostW = o.host.clientWidth;
+          hostH = o.host.clientHeight;
+          invalidate();
+        })
+      : null;
+  ro?.observe(o.host);
+  const cssSize = () => (o.size ? o.size() : { width: hostW, height: hostH });
+  const ratio = (w: number, h: number) => {
+    if (o.pixelRatio) return o.pixelRatio(w, h);
+    const screen = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+    return Math.min(2, screen, MOST_PX / Math.max(1, w), MOST_PX / Math.max(1, h));
+  };
+
+  let lastStatus = "";
+  let lastEmit = -1e9;
+  const tell = (force = false) => {
+    if (!o.onstatus) return;
+    const r = rest();
+    const q = run?.status() ?? null;
+    const s: StageStatus = { backend, reason, frames, rest: r.state, rest_frames: r.frames, work_ms: workMs, quality: q };
+    const sig = `${backend}|${r.state}|${r.frames}|${q?.tier}|${q?.level}|${q?.badge.short ?? ""}`;
+    const now = performance.now();
+    // At most four times a second while frames run on, at once when anything but the frame count changed.
+    if (!force && sig === lastStatus && now - lastEmit < 250) return;
+    lastStatus = sig;
+    lastEmit = now;
+    o.onstatus(s);
+  };
+
+  const running = () => {
+    const c = o.clock?.();
+    return (!!c && c.rate > 0 && !reducedMotion()) || !!o.animate?.();
+  };
+
+  function frameInfo(now: number, atRest: boolean): StageFrame | null {
+    const { width: css_w, height: css_h } = cssSize();
+    if (!(css_w > 0) || !(css_h > 0)) return null;
+    const dpr = ratio(css_w, css_h);
+    const c = o.clock?.();
+    return {
+      now,
+      clock_s: c ? clockAt(c, now) : null,
+      width: Math.max(1, Math.round(css_w * dpr)),
+      height: Math.max(1, Math.round(css_h * dpr)),
+      css_w,
+      css_h,
+      dpr,
+      backend: backend === "webgpu" || backend === "webgl2" ? backend : "canvas2d",
+      quality: run ? run.settings(atRest) : null,
+      atRest,
+    };
+  }
+
+  /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
+  function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
+    const k = step?.k ?? null;
+    const jitter = step?.jitter;
+    const f0 = frameInfo(now, k !== null && k > 0);
+    if (!f0) return false;
+    // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
+    const f = big2d ? { ...f0, width: f0.width * 2, height: f0.height * 2, dpr: f0.dpr * 2 } : f0;
+    // The controller places by the view's pixels: a resize places it again.
+    if (run && f.width * f.height !== runPixels) run.update({ pixels: (runPixels = f.width * f.height) });
+    if (layered) return drawLayer(f, step);
+    const got = o.frame!(f);
+    if (!got) return false;
+    const { scene, camera } = got;
+    lastFrame = { scene, camera, css_w: f.css_w, css_h: f.css_h };
+    const t0 = performance.now();
+    if (gpu && canvas) {
+      if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
+      if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
+      const finish = scene.finish ? { ...scene.finish, ...(!layerMode() ? { accumulate: k ?? 0 } : {}) } : undefined;
+      gpu.draw({
+        ...scene,
+        forward: camera.forward,
+        up: camera.up,
+        fovY: camera.fovY,
+        width: f.width,
+        height: f.height,
+        ...(camera.ortho ? { ortho: camera.ortho } : {}),
+        ...(camera.near !== undefined ? { near: camera.near } : {}),
+        ...(camera.far !== undefined ? { far: camera.far } : {}),
+        ...(finish ? { finish } : {}),
+        ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
+      });
+    } else if (backend === "canvas2d" && (canvas2d || big2d)) {
+      const into = big2d ?? canvas2d!;
+      if (into.width !== f.width) into.width = f.width;
+      if (into.height !== f.height) into.height = f.height;
+      if (!big2d) {
+        into.style.width = `${f.css_w}px`;
+        into.style.height = `${f.css_h}px`;
+      }
+      const g = into.getContext("2d");
+      if (!g) return false;
+      if (o.paint2d) o.paint2d(g, f, scene, camera);
+      else paintScene(g, scene, camera, f.width, f.height);
+    } else return false;
+    workMs = performance.now() - t0;
+    frames++;
+    o.ondrawn?.(f, workMs);
+    return true;
+  }
+
+  /** A layer stage's frame: the renderer sized (only when it changes) and the canvas laid out, then the scene's own draw. */
+  function drawLayer(f: StageFrame, step: RestStep | null): boolean {
+    const t0 = performance.now();
+    if (device && canvas) {
+      if (f.width !== drawnW || f.height !== drawnH) {
+        device.renderer.setPixelRatio(1);
+        device.renderer.setSize((drawnW = f.width), (drawnH = f.height), false);
+      }
+      if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
+      if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
+      if (!scene || !o.drawLayer?.(f, step)) return false;
+    } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
+      if (canvas2d.width !== f.width) canvas2d.width = f.width;
+      if (canvas2d.height !== f.height) canvas2d.height = f.height;
+      canvas2d.style.width = `${f.css_w}px`;
+      canvas2d.style.height = `${f.css_h}px`;
+      const g = canvas2d.getContext("2d");
+      if (!g) return false;
+      o.paintPlain(g, f);
+    } else return false;
+    workMs = performance.now() - t0;
+    frames++;
+    o.ondrawn?.(f, workMs);
+    return true;
+  }
+
+  function tick(now: number) {
+    raf = 0;
+    if (disposed || held) return;
+    const moving = running();
+    const drew = drawOne(now, null);
+    if (drew) {
+      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
+      if (run) run.frame(gpu?.gpuMs ?? workMs, now);
+      ownRest.moved(now);
+      stopRest();
+      layer?.hide();
+      markRest();
+      if (!moving) scheduleRest();
+    }
+    tell();
+    if (moving) kick();
+  }
+
+  const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
+  /** This picture sharpens on the rest layer (no finish on it, or the 2D picture), not in the finish's mean. */
+  const layerMode = () => !layered && !!o.restLayer && (backend === "canvas2d" || !scene_has_finish());
+  const restFramesWanted = () =>
+    backend === "canvas2d" ? (o.restLayer ? (o.rest ?? REST_FRAMES.canvas) : 0) : (o.rest ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]);
+  /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
+  const markRest = () => {
+    const live = backend === "canvas2d" ? canvas2d : canvas;
+    if (live) live.dataset.rest = rest().state;
+  };
+
+  function stopRest() {
+    if (restTimer) (clearTimeout(restTimer), (restTimer = null));
+  }
+
+  function scheduleRest() {
+    stopRest();
+    if (disposed || held || !(scene_has_finish() || layerMode())) return;
+    const r = rest();
+    if (!run || layerMode()) {
+      const want = restFramesWanted();
+      if (want <= 0) return;
+      // The stage's own clock aims at the level's count; TrueRun's aims at its tier's.
+      if (r.state === "moving" || r.frames === 0) ownRest.aim(want, performance.now());
+    }
+    const due = r.dueIn(performance.now());
+    if (Number.isFinite(due)) restTimer = setTimeout(restStep, Math.max(1, due));
+  }
+
+  function restStep() {
+    restTimer = null;
+    if (disposed || held || running()) return;
+    const r = rest();
+    const now = performance.now();
+    const step = r.next(now);
+    if (!step) {
+      if (r.state === "waiting") return void (restTimer = setTimeout(restStep, Math.max(1, r.dueIn(performance.now()))));
+      if (r.state === "sharp" && layerMode()) layer?.show("sharp");
+      markRest();
+      tell(true);
+      return;
+    }
+    const t0 = performance.now();
+    if (layerMode()) {
+      // On the rest layer: a jittered frame on the GPU, or the 2D picture at twice the size, averaged over the live one.
+      const live = backend === "canvas2d" ? canvas2d : canvas;
+      if (!live) return;
+      const big = backend === "canvas2d" ? doc.createElement("canvas") : undefined;
+      if (!drawOne(now, backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
+      const host = live.parentElement ?? o.host;
+      if (!layer) {
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        layer = new RestLayer(host, { reduced: reducedMotion() });
+      }
+      layer.cover(live);
+      layer.add(big ?? live, step.k, live.width, live.height);
+    } else if (!drawOne(now, step)) return;
+    r.done(performance.now(), performance.now() - t0);
+    if (r.state === "sharp" && layerMode()) layer?.show("sharp");
+    markRest();
+    tell();
+    if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
+    else tell(true);
+  }
+
+  function kick() {
+    if (!raf && !disposed && !held && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(tick);
+  }
+
+  function invalidate() {
+    if (disposed) return;
+    stopRest();
+    kick();
+  }
+
+  // The quality controller (TrueRun): placed by the device once the GPU is known, dropped when the view leaves True.
+  let quality = o.quality ?? null;
+  let qualityGen = 0;
+  async function startQuality() {
+    const gen = ++qualityGen;
+    run?.dispose();
+    run = null;
+    const g = gpu ?? device;
+    if (!quality || !g) return;
+    const q = quality;
+    if (disposed || gen !== qualityGen) return;
+    const { width, height } = cssSize();
+    const dpr = ratio(width, height);
+    runPixels = Math.max(1, Math.round(width * dpr) * Math.round(height * dpr));
+    run = new TrueRun({ recipe: q.recipe, library: LIBRARY, pixels: runPixels, backend: g.backend, source: q.source, ...(q.tier ? { tier: q.tier } : {}), onChange: () => invalidate() });
+    void run.place();
+  }
+
+  // The backend: the GPU unless the person chose the plain picture or the device has none.
+  const useCanvas = (why: string, chosen = false) => {
+    // `fallback: "none"` is for a device with no GPU; the plain picture the person chose is always painted.
+    if (o.fallback === "none" && !chosen) {
+      backend = "none";
+      reason = why;
+      tell(true);
+      deviceReady(null);
+      o.onnogpu?.();
+      return;
+    }
+    backend = "canvas2d";
+    reason = why;
+    deviceReady(null);
+    canvas2d ??= makeCanvas("2d");
+    canvas2d.style.display = "";
+    if (canvas) canvas.style.display = "none";
+    tell(true);
+    invalidate();
+  };
+  if (o.backend === "canvas2d") useCanvas("canvas tier chosen", true);
+  else if (layered) {
+    canvas ??= makeCanvas("gpu");
+    if (canvas2d) canvas2d.style.display = "none";
+    const c = canvas;
+    void import("./device.ts")
+      .then(({ openDevice }) => openDevice(c, { ...o.layer, alpha: !!o.clear, timing: !!o.timing }))
+      .then(async (d) => {
+        if (disposed) return void d?.renderer.dispose();
+        if (!d) return useCanvas("no GPU path on this device");
+        device = d;
+        backend = d.backend;
+        reason = d.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
+        deviceReady(d);
+        await startQuality();
+        if (disposed) return;
+        tell(true);
+        invalidate();
+      })
+      .catch(() => useCanvas("no GPU path on this device"));
+  } else {
+    canvas ??= makeCanvas("gpu");
+    if (canvas2d) canvas2d.style.display = "none";
+    const c = canvas;
+    void import("../gpu.ts")
+      .then(({ createGpu }) => createGpu(c, { timing: !!o.timing, alpha: !!o.clear }))
+      .then(async (g) => {
+        if (disposed) return void g?.dispose();
+        if (!g) return useCanvas("no GPU path on this device");
+        gpu = g;
+        backend = g.backend;
+        reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
+        await startQuality();
+        if (disposed) return;
+        tell(true);
+        invalidate();
+      })
+      .catch(() => useCanvas("no GPU path on this device"));
+  }
+
+  return {
+    get backend() {
+      return backend;
+    },
+    invalidate,
+    project(rel) {
+      return lastFrame ? projectPoint(lastFrame.camera, lastFrame.css_w, lastFrame.css_h, rel) : null;
+    },
+    pick(x, y, reach_px) {
+      return lastFrame ? pickItem(lastFrame.camera, lastFrame.css_w, lastFrame.css_h, lastFrame.scene.items, x, y, reach_px) : null;
+    },
+    last: () => lastFrame,
+    still(s) {
+      const scene = s.scene ?? lastFrame?.scene;
+      const camera = s.camera ?? lastFrame?.camera;
+      if (!scene || !camera) return Promise.resolve(null);
+      return drawStill(scene, camera, s);
+    },
+    setQuality(q) {
+      if (q === quality || (q && quality && q.recipe === quality.recipe && q.source === quality.source && q.tier === quality.tier)) return;
+      quality = q ?? null;
+      void startQuality().then(() => (tell(true), invalidate()));
+    },
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      if (on) return void stopRest();
+      invalidate();
+    },
+    async setLayer(make) {
+      const gen = ++sceneGen;
+      scene?.dispose();
+      scene = null;
+      if (!layered || !make) return null;
+      const d = await deviceKnown;
+      if (!d || disposed || gen !== sceneGen) return null;
+      const made = await make(d);
+      if (disposed || gen !== sceneGen) {
+        made?.dispose();
+        return null;
+      }
+      scene = made;
+      invalidate();
+      return made;
+    },
+    dispose() {
+      disposed = true;
+      if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      stopRest();
+      ro?.disconnect();
+      run?.dispose();
+      gpu?.dispose();
+      sceneGen++;
+      scene?.dispose();
+      scene = null;
+      device?.renderer.dispose();
+      layer?.dispose();
+      for (const c of made) c.remove();
+    },
+  };
+}

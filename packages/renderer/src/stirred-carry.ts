@@ -25,6 +25,30 @@ export interface CarryStorm {
   ends: number;
   day_ref: number;
   drift_deg_d: number;
+  /** RC1: strength rising and dying as sin² over its life (a rocky world's storms); absent, standing (a giant's). */
+  rises_and_falls?: boolean;
+  /** RC1: its drift north, degrees a day (a rocky world's storms head poleward); absent, none. */
+  drift_lat_deg_d?: number;
+}
+
+/**
+ * RC1: what carries any world's cloud (kernel `folds::FlowTable`, the weather op's `want: "carry"` for a world that is
+ * not a giant): the giants' carry table's common part, under the same names, so one reader carries either.
+ */
+export interface FlowCommon {
+  day: number;
+  radius_m: number;
+  /** +1 for a forward spin, −1 backward. */
+  turn: number;
+  renewal_days: number;
+  u_step_deg: number;
+  u_m_s: number[];
+  storms: CarryStorm[];
+}
+
+/** A rocky world's flow (kernel `FlowTable`): the common part, and how each higher layer's wind rises over the low one's. */
+export interface FlowTable extends FlowCommon {
+  layer_rise: number;
 }
 
 /** One eddy (kernel `Eddy`). */
@@ -39,16 +63,12 @@ export interface CarryEddy {
   drift_m_s: number;
 }
 
-/** The weather op's `want: "carry"` (kernel `CarryTable`). */
-export interface CarryTable {
-  day: number;
+/** The weather op's `want: "carry"` for a giant (kernel `CarryTable`): the common flow and the giant's own tables. */
+export interface CarryTable extends FlowCommon {
   day0: number;
   /** The span's end (its bins run to here). */
   day1: number;
-  radius_m: number;
-  turn: number;
   jets: number;
-  renewal_days: number;
   generation_offset_days: number[];
   dt_s: number;
   dt_poly_s: number;
@@ -57,12 +77,9 @@ export interface CarryTable {
   psi_north: number[];
   psi_south_table: number[];
   psi_south: number;
-  u_step_deg: number;
-  u_m_s: number[];
   polar_jet_lat_deg: number;
   jet_deformation_km: number;
   poles: { north: boolean; polygon_sides: number; orient_lon_deg: number }[];
-  storms: CarryStorm[];
   eddies: CarryEddy[];
   /** The jet cores, south to north (kernel `JetCore`, JB1). */
   cores: CarryCore[];

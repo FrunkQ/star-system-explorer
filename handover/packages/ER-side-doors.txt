@@ -131,7 +131,7 @@ built-in crates/sse-kernel/src/glow.rs 1
 built-in crates/sse-kernel/src/radiation.rs 2
 built-in crates/sse-kernel/src/sea.rs 1
 built-in crates/sse-kernel/src/sky.rs 1
-built-in crates/sse-kernel/src/small.rs 2
+built-in crates/sse-kernel/src/small.rs 1
 built-in crates/sse-kernel/src/systems.rs 16
 built-in crates/sse-life/src/cover.rs 1
 built-in crates/sse-life/src/disequilibrium.rs 1
@@ -149,6 +149,7 @@ built-in crates/sse-nav/src/voyage.rs 1
 built-in crates/sse-nebula/src/lib.rs 2
 built-in crates/sse-nebula/src/sky.rs 1
 built-in crates/sse-sky/src/glow.rs 1
+built-in crates/sse-small/src/ring.rs 1
 built-in crates/sse-small/src/settings.rs 2
 built-in crates/sse-surface/src/caves.rs 1
 built-in crates/sse-surface/src/composition.rs 1

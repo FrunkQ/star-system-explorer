@@ -32,8 +32,11 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
+  import BodyRing from "./BodyRing.svelte";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
+  import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -488,6 +491,48 @@
     untrack(() => run)?.setFace(faceOf(d));
   });
 
+  // True wears the shared store's look when the store has this world (the system view and the card's globe fill it):
+  // its stained and finer ground, clouds, air and rings, so the main globe and the card's are one picture (world stage
+  // step C; Alex 2 Dec, "should be identical"). Until then True is worn from this view's own tiles.
+  const trueKey = $derived(subject ? `${scene.system}|${subject.address}` : "");
+  let trueVersion = $state(0);
+  let globeRun = $state.raw<GlobeRun | null>(null);
+  $effect(() => {
+    const k = trueKey;
+    if (!k) return;
+    return onTrue(k, () => trueVersion++);
+  });
+  // This world as the system view and the card's globe read it from the scene: its rings and its radius, which the
+  // rings are drawn in units of (the card's globe takes the same, so the two are one picture).
+  const seenBody = $derived(subject ? fromSystemScene(scene, () => null as never).find((b) => b.id === subject!.address) : undefined);
+  $effect(() => {
+    void trueVersion;
+    const r = globeRun;
+    const k = trueKey;
+    const ringed = seenBody;
+    const radius_m = ringed?.radius_m ?? radiusM ?? undefined;
+    if (!r) return;
+    untrack(() => {
+      const t = trueSurfaces.get(k);
+      const a = trueAirs.get(k);
+      const stored = t && typeof t !== "string" ? t : null;
+      r.setTrueLook(
+        stored || ringed?.rings
+          ? {
+              key: k,
+              star: false,
+              // Seen only where no face covers it: the theme's faint ink, as the main view's.
+              colour: (host && (getComputedStyle(host).getPropertyValue("--sse-ink-faint").trim() || getComputedStyle(host).getPropertyValue("--sse-ink-muted").trim())) || "grey",
+              ...(radius_m ? { radius_m } : {}),
+              ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: 0 } : stored ? { surface: stored } : {}),
+              ...(a?.air ? { air: a.air } : {}),
+              ...(a?.flatten ? { flatten: a.flatten } : {}),
+              ...(ringed?.rings ? { rings: ringed.rings, ...(ringed.ring_kernel ? { ring_kernel: ringed.ring_kernel } : {}) } : {}),
+            }
+          : null,
+      );
+    });
+  });
   // One runtime per globe element; settings and turns are passed to it.
   $effect(() => {
     const h = host;
@@ -504,6 +549,7 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    globeRun = r;
     // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
     // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
     // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
@@ -520,6 +566,7 @@
     return () => {
       r.dispose();
       run = null;
+      globeRun = null;
       gs = null;
     };
   });
@@ -854,6 +901,10 @@
     <div class="cut">
       <Cutaway {ctx} {scene} {params} />
     </div>
+  {/if}
+  {#if subject && subject.kind !== "star"}
+    <!-- A ringed world's ring, edge to edge (RB3b): the editing grammar's Profile part, read-only until RB1. -->
+    <BodyRing session={ctx.session} {scene} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
   {/if}
   {#if params.heat !== false && subject && subject.kind !== "star"}
     <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->

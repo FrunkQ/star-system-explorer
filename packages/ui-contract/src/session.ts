@@ -59,9 +59,11 @@ export interface PackCalendar {
   format: string;
 }
 import type { KernelClient } from "../../kernel-client/src/index.ts";
+import { readsOnly } from "../../contracts/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
+import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, decide, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
@@ -272,6 +274,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
+  setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
+  localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
   /** One map layer's holdings under a place (kernel `holdings_in`, OV3): answers as `who_holds` gives them. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
@@ -634,8 +640,6 @@ export const GROUND_KEEP = 8;
  * the Solar System; on 2 Dec 2026 Play asked for the same one five times a second and a five-minute visit asked 67 times.
  */
 export const SYSTEMS_KEEP = 6;
-/** Kernel ops that only read: any other op the session sends may write, so the kept system reads are let go. */
-const READ_ONLY_OPS = new Set(["atoms", "bake", "branch_state_hash", "calendar", "campaign_now", "class_sample", "classify_preview", "codes", "derive", "describe_star", "effect_at_range", "expects", "explain", "export_chronicle", "export_sector", "flight_figures", "flight_log", "flight_track", "formation_record", "galaxy_chart", "halo_cell", "hazard_map", "history", "holdings_in", "home_galaxy", "known_to", "lab_giants", "life_view", "light_through_gas", "links_in", "orbit_stability", "orbits_at", "phase_at", "place_chain", "plan_descent", "plan_route", "plan_voyage", "read_activity", "read_air_optics", "read_field", "read_ground_character", "read_light", "read_light_paths", "read_matter", "read_names", "read_shadow_light", "read_world_stack", "record", "reference_tiles", "resolved_system", "ring_structure", "roll_profile", "scene", "sector_map", "ship_at_world", "ship_power", "ships_at", "sift", "site_history", "sky_from_here", "sky_glow", "small_body", "small_shape", "star_cell", "star_slot", "star_zones", "state_hash", "surface_frames", "survey_caves", "survey_surface", "systems", "templates", "weather", "web_slice", "window_view"]);
 
 export class Session implements ViewSession {
   readonly #client: KernelClient;
@@ -669,7 +673,7 @@ export class Session implements ViewSession {
    */
   readonly #systems = new Map<string, { era: string; hash: Promise<string>; answer: Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> }>();
   /**
-   * Bumped by every request that may write (any op outside READ_ONLY_OPS, every intent): the campaign's now and the
+   * Bumped by every request that may write (any op the op table does not mark `reads`, every intent): the campaign's now and the
    * record can change what a system read says without moving the state hash, so a kept read never outlives a write.
    */
   #era = 0;
@@ -746,7 +750,7 @@ export class Session implements ViewSession {
     const op = (request as { op?: unknown } | null)?.op;
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
-    if (typeof op !== "string" || way !== "read" || !READ_ONLY_OPS.has(op)) this.#era++;
+    if (typeof op !== "string" || way !== "read" || !readsOnly(op)) this.#era++;
     return this.#serial(() => call(this.#client, request));
   }
 
@@ -1176,7 +1180,8 @@ export class Session implements ViewSession {
   async exportChronicle(): Promise<{ ok: true; export: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master saves the campaign" };
     const r = await this.#call({ op: "export_chronicle" });
-    return r.type === "chronicle_exported" ? { ok: true, export: (r as unknown as { export: Json }).export } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    // Packed (chronicle-pack.ts): every save, file and handover to players carries the events once, as bytes.
+    return r.type === "chronicle_exported" ? { ok: true, export: packExport((r as unknown as { export: Json }).export) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /**
@@ -1186,7 +1191,13 @@ export class Session implements ViewSession {
    * the GM's reopened campaign.
    */
   async importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "import_chronicle", export: doc });
+    let kernelForm: Json;
+    try {
+      kernelForm = unpackExport(doc);
+    } catch (e) {
+      return { ok: false, code: "bad_export", message: (e as Error).message };
+    }
+    const r = await this.#call({ op: "import_chronicle", export: kernelForm });
     if (r.type !== "chronicle_imported") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { state_hash: string; events: number | unknown[]; stack_matches: boolean };
     // A new universe in place of the old: whoever follows this one (the GM host) starts again from it.
@@ -1716,6 +1727,18 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_link", { ...ask, at_s: 0 });
+    return w.ok ? { ok: true } : w;
+  }
+
+  async localStars(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
+    const r = await this.#call({ op: "local_stars", ...ask } as unknown as Json);
+    return r.type === "local_stars_read" ? { ok: true, local: (r as unknown as { local: Json }).local } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {

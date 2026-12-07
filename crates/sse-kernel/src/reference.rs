@@ -7,6 +7,7 @@
 //! reference universe is kept, so its worlds' orbit runs are reused, until
 //! the stack is loaded again.
 
+use crate::protocol::args;
 use crate::protocol::{Request, Response};
 use crate::{err, Kernel, Universe};
 use sse_core::math as m;
@@ -154,9 +155,10 @@ impl Kernel {
     /// `reference_tiles`: tiles of one base-sol body, by its sheet id.
     pub(crate) fn reference_tiles(
         &mut self,
-        body: &str,
-        tiles: &[crate::protocol::ReferenceTile],
+        args::ReferenceTiles { body, tiles }: args::ReferenceTiles,
     ) -> Result<Response, Response> {
+        let body: &str = &body;
+        let tiles: &[crate::protocol::ReferenceTile] = &tiles;
         let sheet = sol_sheet();
         let (addr, _) = sol_batch(&sheet, SYSTEM);
         let Some(address) = addr.iter().find(|(id, _)| id == body).map(|x| x.1.clone()) else {
@@ -179,6 +181,7 @@ impl Kernel {
             branch: None,
             tiles_only: None,
             packed: None,
+            core_steps: None,
             tiles: Some(
                 tiles
                     .iter()

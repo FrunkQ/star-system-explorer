@@ -1,7 +1,7 @@
 <!--
   The size comparison stood up as globes (Alex, 24 Nov): the same lineup, the same places and sizes, each body a globe
   turning on its own axis, leaning by its own tilt, its own way round. 3D: shaded in its chart colour with a graticule
-  to read the turn by. Wireframe: the graticule alone. True: lit from the side against black space, with the world's
+  to read the turn by. Wireframe: each globe or lump through the shared Wireframe looks (wire-look.ts, WF1). True: lit from the side against black space, with the world's
   own surface where the kernel can read it (GM seat, this system's worlds) and its rings. Drawn straight on, so sizes
   are the lineup's whatever the distance. The labels, the limb and the picking stay with the lineup's own drawing.
 -->
@@ -14,8 +14,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { readTrueWorld, trueAirs, trueSurfaces } from "../../body/src/true-store.ts";
-  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, ringEdge, spinAt, startGpu, trueLook, flowAtWidth, type AirFlow, type Gpu, type GpuItem, type GpuRing, type LineupView, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
-  import { canvasScale, clockAt, cycleAt, reachKm, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, ringEdge, spinAt, createStage, trueLook, flowAtWidth, type AirFlow, type GpuItem, type GpuRing, type LineupView, type Stage, type StageCamera, type StageScene, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
+  import { canvasScale, cycleAt, reachKm, type WireLook, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -25,6 +25,7 @@
     height,
     base,
     look,
+    wire = "lines",
     view,
     pace,
     colour,
@@ -43,6 +44,8 @@
     /** The baseline's height from the top, px: each globe sits on it. */
     base: number;
     look: "3d" | "true" | "wireframe";
+    /** Wireframe's look (WF1, wire-look.ts): each globe through the shared looks. */
+    wire?: WireLook;
     view: LineupView;
     /** "same": each globe one turn in SECONDS_PER_TURN of watching (a labelled aid for comparing). "clock": each turns at
      * its own real spin on the picture's clock (CLK1), so a stopped clock stands them still. */
@@ -63,22 +66,31 @@
   } = $props();
 
   let canvas = $state<HTMLCanvasElement | null>(null);
-  let gpu: Gpu | null = null;
+  // The one world stage draws the globes (renderer stage/stage.ts): its canvas, its loop on the picture clock and while
+  // the "same" pace turns them, its GPU. A device with none hands back to the lineup's own drawing.
+  let stage = $state.raw<Stage | null>(null);
   let ready = $state(false);
   $effect(() => {
     const c = canvas;
-    if (!c) return;
-    let gone = false;
-    void startGpu(c).then((g) => {
-      if (gone) return g?.dispose();
-      if (!g) return onfail();
-      gpu = g;
-      ready = true;
+    if (!c?.parentElement) return;
+    const st = createStage({
+      host: c.parentElement,
+      canvas: c,
+      size: () => ({ width, height }),
+      // Never past the GPU's largest picture: past it the grid is drawn a little softer instead of blank.
+      pixelRatio: (w, h) => canvasScale(w, h, typeof devicePixelRatio === "number" ? devicePixelRatio : 1),
+      clock: () => clock,
+      animate: () => !still && !held && pace === "same",
+      rest: 0,
+      fallback: "none",
+      onnogpu: () => onfail(),
+      onstatus: (s) => (ready = s.backend === "webgpu" || s.backend === "webgl2"),
+      frame,
     });
+    stage = st;
     return () => {
-      gone = true;
-      gpu?.dispose();
-      gpu = null;
+      st.dispose();
+      stage = null;
       ready = false;
     };
   });
@@ -177,50 +189,40 @@
 
   // Two times. `t`: seconds watched since the globes appeared, the "same" pace's aid (presentation only, still under
   // reduced motion). `clockT`: the picture's clock (CLK1), seconds since the campaign's epoch, for the "clock" pace and
-  // every True star's face: it runs only while the campaign's clock runs.
-  let t = $state(0);
+  // every True star's face: it runs only while the campaign's clock runs. Both are read from the stage's frame.
+  let t = 0;
+  let tAt: number | null = null;
   const clock = $derived(ctx.workspace.clock ?? null);
-  let clockT = $state(0);
+  let clockT = 0;
   // Where the clock stood when the faces were read: a giant's winds carry its face on from there.
   let readAt: number | null = null;
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  $effect(() => {
-    if (!ready || still || held || pace !== "same") return;
-    let raf = 0;
-    const t0 = performance.now() - untrack(() => t) * 1000;
-    const tick = (now: number) => {
-      t = (now - t0) / 1000;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  });
-  $effect(() => {
-    const c = clock;
-    if (!ready || !c) return;
-    clockT = clockAt(c, performance.now());
-    if (readAt === null) readAt = clockT;
-    if (!(c.rate > 0)) return;
-    let raf = 0;
-    const tick = (now: number) => {
-      clockT = clockAt(c, now);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  });
   // Each globe's turn: on the clock its own day (hours, the sign its way round) at the clock's time; at the same pace
   // one turn in SECONDS_PER_TURN of watching.
   const turnAngle = (day_h: number | undefined) => (pace === "clock" ? (day_h && Number.isFinite(day_h) ? Math.sign(day_h) * 2 * Math.PI * cycleAt(Math.abs(day_h) * 3600, clockT) : 0) : spinAt(day_h, t, "same", 24));
   const bodyDt = (day_h: number | undefined) => (pace === "clock" ? clockT - (readAt ?? clockT) : bodySeconds(day_h, t, "same", 24));
   const starRate = $derived(clock?.rate ?? 0);
-  // A star's face ten pictures a second.
-  const starT = $derived(starRate > 0 ? Math.floor(clockT / (starRate / 10)) * (starRate / 10) : clockT);
 
+  // Anything the globes are built from changed: the stage draws again.
   $effect(() => {
-    if (!ready || !gpu || !canvas) return;
-    // Never past the GPU's largest picture: past it the grid is drawn a little softer instead of blank.
-    const dpr = canvasScale(width, height, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+    void [stage, placed, look, wire, view, pace, width, height, base, surfaces, stars, lumps, clock, colour, held];
+    untrack(() => stage?.invalidate());
+  });
+
+  /** The globes for one frame, straight on: each centre on the lineup's place, pushed back past the deepest reach. */
+  function frame(fr: { now: number; clock_s: number | null; dpr: number }): { scene: StageScene; camera: StageCamera } | null {
+    if (!canvas) return null;
+    if (!still && !held && pace === "same") {
+      if (tAt !== null) t += (fr.now - tAt) / 1000;
+      tAt = fr.now;
+    } else tAt = null;
+    if (fr.clock_s !== null) {
+      clockT = fr.clock_s;
+      if (readAt === null) readAt = clockT;
+    }
+    // A star's face ten pictures a second.
+    const starT = starRate > 0 ? Math.floor(clockT / (starRate / 10)) * (starRate / 10) : clockT;
+    const dpr = fr.dpr;
     const ink = token("--sse-ink-muted", "--sse-ink");
     const mark = token("--sse-accent", "--sse-ink");
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
@@ -233,7 +235,12 @@
       deepest = Math.max(deepest, reach + 10);
       const c: Vec3 = [p.x - width / 2, height / 2 - (p.cy ?? base - p.r), 0];
       const f = globeFrame(i.tilt_rad, view, turnAngle(i.day_h));
-      if (look !== "wireframe") {
+      if (look === "wireframe") {
+        // Wireframe (WF1): the globe or lump itself through the shared looks, turned by its own frame, in the view's ink
+        // (the lineup's pale fills vanish on the chart's ground).
+        const lump = lumps.get(i.key);
+        items.push({ id: i.key, rel: c, radius: p.r, frame: f, colour: rgb(ink), ...(lump ? { mesh: smallBodyMesh(lump, i.key) } : {}) });
+      } else {
         // True: the body's face from the one door every True view uses (true-body.ts), so each new look shows here too.
         // A world not read is the plain grey of the system's True; 3D keeps the chart's colour.
         // A live star's face on the picture's clock (CLK1): its age at the campaign's epoch plus the clock's seconds,
@@ -248,37 +255,35 @@
         const lump = lumps.get(i.key);
         items.push({ id: i.key, rel: c, radius: p.r, frame: f, ...face, ...(lump ? { mesh: smallBodyMesh(lump, i.key) } : {}) });
       }
-      // Wireframe: every line, see-through. 3D: the near side only, drawn over the shaded globe; a lump turns by its own
-      // shape, and a sphere's lines would float off it.
-      if (look !== "true" && p.r >= 6 && !(look === "3d" && lumps.has(i.key)))
+      // 3D: the graticule's near side only, drawn over the shaded globe; a lump turns by its own shape, and a sphere's
+      // lines would float off it.
+      if (look === "3d" && p.r >= 6 && !lumps.has(i.key))
         for (const g of graticule(f, c, p.r)) {
           const colour = g.kind === "line" ? ink : mark;
-          if (look === "wireframe") lines.push({ points: g.points, colour });
-          else for (const run of nearSide(g.points, c)) lines.push({ points: run, colour, over: true });
+          for (const run of nearSide(g.points, c)) lines.push({ points: run, colour, over: true });
         }
       if (look !== "true") for (const r of i.rings ?? []) for (const e of [r.inner_km, r.outer_km]) lines.push({ points: ringEdge(f, c, (e / i.radius_km) * p.r), colour: faint });
     }
     // Every centre pushed back past the deepest reach, so nothing crosses the near plane; straight on, depth leaves sizes alone.
     for (const it of items) it.rel = [it.rel[0], it.rel[1], -deepest];
     for (const l of lines) l.points = l.points.map((q) => [q[0], q[1], q[2] - deepest]);
-    gpu.draw({
-      items,
-      rings: lines,
-      forward: [0, 0, -1],
-      up: [0, 1, 0],
-      fovY: 0.5,
-      width: Math.round(width * dpr),
-      height: Math.round(height * dpr),
-      ground: token("--sse-chart-ground", "--sse-ground"),
-      ...(look === "true" ? { light: { from: [-0.75, 0.45, 0.6] } } : look === "3d" ? { light: { from: [-0.6, 0.5, 0.9], ambient: 0.35, ground: true } } : {}),
-      ortho: { width, height, near: 1, far: 2 * deepest + 10 },
-      // True through the shared finish (VP1): high range, AgX and dither as every True view; no glare straight on.
-      ...(look === "true" ? { finish: { glare: false } } : {}),
-    });
-  });
+    return {
+      scene: {
+        look: look === "true" ? "true" : look === "3d" ? "shaded" : "lines",
+        items,
+        rings: lines,
+        ground: token("--sse-chart-ground", "--sse-ground"),
+        ...(look === "true" ? { light: { from: [-0.75, 0.45, 0.6] } } : look === "3d" ? { light: { from: [-0.6, 0.5, 0.9], ambient: 0.35, ground: true } } : {}),
+        ...(look === "wireframe" ? { wire: { look: wire, line: ink, light: [-0.6, 0.5, 0.9] as Vec3 } } : {}),
+        // True through the shared finish (VP1): high range, AgX and dither as every True view; no glare straight on.
+        ...(look === "true" ? { finish: { glare: false } } : {}),
+      },
+      camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width, height, near: 1, far: 2 * deepest + 10 } },
+    };
+  }
 </script>
 
-<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
+<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-wire={look === "wireframe" ? wire : undefined} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
 
 <style>
   .globes {

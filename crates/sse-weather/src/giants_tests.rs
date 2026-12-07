@@ -21,11 +21,6 @@ fn check_golden(name: &str, got: &serde_json::Value) {
     );
 }
 
-fn digest<T: serde::Serialize>(t: &T) -> String {
-    let text = serde_json::to_string(t).expect("serialisable");
-    sse_core::ContentHash::of(&text).expect("hash").hex()
-}
-
 /// ~200 made-up giants from keyed draws on radius, mass, spin, temperature,
 /// internal heat and molar mass.
 fn random_giants(n: u64) -> Vec<Conditions> {
@@ -385,8 +380,8 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let c = fixture("Jupiter");
     let p = prepare(&gs, &c, Date { day: 0.0 });
     let l = &p.layout;
-    // Sromovsky et al. 2017: 0.05 to 0.76 at 1 µm, radius 0.12 to 0.29 µm, before the world's own draw inside the
-    // row's spread (TC1).
+    // Braude et al. 2020 table 5 (L4): 0.027 over the Equatorial Zone to 0.060 over the North Equatorial Belt at
+    // 890 nm, radius 0.05 µm, before the world's own draw inside the row's spread (TC1).
     let row = gs
         .clouds
         .colourants
@@ -411,11 +406,11 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     assert!(b.optical_depth > z.optical_depth);
     for a in [&z, &b] {
         assert!(
-            (0.05..=0.76).contains(&(a.optical_depth / drawn)),
+            (0.025..=0.065).contains(&(a.optical_depth / drawn)),
             "{} drawn {drawn}",
             a.optical_depth
         );
-        assert!((0.12..=0.29).contains(&a.particle_radius_um));
+        assert!((a.particle_radius_um - 0.05).abs() < 1e-9);
     }
     assert_eq!(l.layers.last().map(String::as_str), Some("ammonia ice"));
     assert_eq!(rz, 1.0, "ammonia ice deck radius");
@@ -524,47 +519,9 @@ fn tiles_are_deterministic() {
     }
 }
 
-/// Golden: each fixture's layout numbers, polar regimes, systems on two
-/// dates and one field tile, by digest.
-fn golden() -> serde_json::Value {
-    let gs = base_settings();
-    let key = TileKey::new(0, 1, 0, 0).unwrap();
-    let rows: Vec<_> = fixtures()
-        .iter()
-        .map(|f| {
-            let c = &f.conditions;
-            let l = layout(&gs, c);
-            let s1 = giant_systems(&gs, c, Date { day: 1000.0 });
-            let s2 = giant_systems(&gs, c, Date { day: 9000.0 });
-            let t = giant_tile(&gs, c, Date { day: 1000.0 }, key, 8);
-            let flow = crate::eddies::flow_table(&gs, &crate::scenario::settings().climate, c, 1000.0, 5.0);
-            serde_json::json!({
-                "world": c.label,
-                "jets": l.jets,
-                "burger": l.burger,
-                "a_over_ld": l.a_over_ld,
-                "polar_jet_lat_deg": l.polar_jet_lat_deg,
-                "polygon_waves": l.polygon_waves,
-                "poles": l.poles.iter().map(|p| serde_json::json!({
-                    "north": p.north, "regime": p.regime, "ring": p.ring_count, "polygon": p.polygon_sides,
-                })).collect::<Vec<_>>(),
-                "systems_day_1000": s1.len(),
-                "systems_day_9000": s2.len(),
-                "layout": digest(&l),
-                "systems": digest(&(s1, s2)),
-                "field": digest(&t),
-                "flow": digest(&flow),
-                "eddies_day_1000_span_5": flow.eddies.len(),
-                "eddy_power_w_kg": flow.facts.eddy_power_w_kg,
-            })
-        })
-        .collect();
-    serde_json::json!({ "version": crate::WEATHER_VERSION, "giants": rows })
-}
-
 #[test]
 fn golden_weather_giants() {
-    check_golden("weather-giants.json", &golden());
+    check_golden("weather-giants.json", &crate::scenario::giants_golden());
 }
 
 #[test]
@@ -1134,9 +1091,10 @@ fn the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch() {
     jup.gases.insert("nh3".into(), 6.0e-4);
     let j = seen(&gs, &jup).expect("Jupiter's main cloud");
     assert!((1.1..1.7).contains(&j.base_bar), "base {}", j.base_bar);
-    // Braude et al.'s solution, 1.7e-6 kg/m³ of 1 µm particles: optically thick, tens.
+    // Braude et al.'s table 5 (L4): 10.6 per bar at 890 nm over a zone, a profile 0.75 wide in ln p, about 18 at
+    // 550 nm: optically thick, but not so thick that a belt cannot look darker.
     assert!(
-        (20.0..200.0).contains(&j.optical_depth),
+        (12.0..30.0).contains(&j.optical_depth),
         "tau {}",
         j.optical_depth
     );
