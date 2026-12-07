@@ -1,0 +1,11 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics", "$pack:imperial-calendar"]},
+ {"op": "open_universe", "id": "cal", "seed": "cal"},
+ {"op": "calendar"},
+ {"op": "set_calendars", "calendars": [
+  {"name": "Stardate", "epoch_s": 0, "epoch_year": 41000, "day_s": 86400.0, "year_days": 365.25, "ratio": {"units_per_year": 1000.0, "digits": 1}, "format": "Stardate {value}"}
+ ]},
+ {"op": "calendar"},
+ {"op": "set_calendars", "calendars": []},
+ {"op": "calendar"}
+]

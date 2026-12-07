@@ -101,7 +101,7 @@ marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: 
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.
  */
-gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, set?: boolean, event_id?: string, state_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, set?: boolean, event_id?: string, state_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).
