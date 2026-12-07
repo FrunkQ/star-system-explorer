@@ -679,6 +679,30 @@ pub fn reach_of(_kind: &str) -> String {
     "Does not reach yet: the kernel's own working does not read this flow; the value shown by derive and explain follows".into()
 }
 
+/// Whether a new working for `block` reaches the kernel's own working of
+/// it: Follows where the kernel runs the block through the door, or Does
+/// not reach yet where a built-in copy also works it out (the block copies
+/// ledger, which only shrinks), naming where.
+pub fn block_reach(block: &str) -> String {
+    const LEDGER: &str = include_str!("../../../handover/packages/block-copies.txt");
+    let copies: Vec<&str> = LEDGER
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            (w.next() == Some(block)).then(|| w.next()).flatten()
+        })
+        .collect();
+    if copies.is_empty() {
+        "Follows: the kernel runs this block wherever it works it out".into()
+    } else {
+        format!(
+            "Does not reach yet: a built-in copy also works this out in {}",
+            copies.join(", ")
+        )
+    }
+}
+
 /// The stack's boxes with drafted ones laid over them.
 struct Overlay<'a> {
     stack: &'a BTreeMap<String, BoxDoc>,
@@ -912,7 +936,7 @@ impl Kernel {
         };
         let mut values = vec![];
         if let (Some(after), Some(spec)) = (&compiled, &inputs) {
-            values = self.before_after(Some(in_force), after, spec, &cx)?;
+            values = self.before_after(Some(in_force), &cx, after, &cx, spec, &reach_of)?;
         }
         Ok(Response::FlowEdited {
             ok: problems.is_empty() && checks.is_empty(),
@@ -948,10 +972,15 @@ impl Kernel {
         // The campaign's flows and boxes as the sets that apply leave them.
         let mut flows: BTreeMap<String, FlowDoc> = BTreeMap::new();
         let mut made: BTreeMap<String, BoxDoc> = BTreeMap::new();
+        let mut filled: BTreeMap<String, String> = BTreeMap::new();
+        // What the draft would make, whether or not it applies: the values
+        // preview it.
+        let mut preview = None;
         let mut sets = vec![];
         let has_draft = draft.is_some();
         for set in adopted.iter().chain(draft.iter()) {
-            let (mut f2, mut b2) = (flows.clone(), made.clone());
+            let (mut f2, mut b2, mut w2) = (flows.clone(), made.clone(), filled.clone());
+            let mut reach = vec![];
             let (mut lines, mut problems, mut fudges) = (vec![], vec![], vec![]);
             if set.format.as_deref().is_some_and(|f| f != "sse.changes/1") {
                 problems.push(problem(
@@ -1033,10 +1062,46 @@ impl Kernel {
                         &at,
                         format!("confirming that {departs} departs comes with the editing screen (BE2); until then a check that moves keeps the set out"),
                     )),
-                    ChangeItem::Fill { fill, .. } => problems.push(problem(
-                        &at,
-                        format!("replacing the working of {fill} needs the kernel to run blocks from the stack (BE3), which is not built yet"),
-                    )),
+                    ChangeItem::Fill { fill, with, .. } => {
+                        let box_id = match with {
+                            Some(J::String(id)) => Some(id.clone()),
+                            Some(J::Object(o)) if o.contains_key("format") => {
+                                match serde_json::from_value::<BoxDoc>(J::Object(o.clone())) {
+                                    Ok(b) => {
+                                        let id = b.id.clone();
+                                        touched_boxes.insert(id.clone());
+                                        b2.insert(id.clone(), b);
+                                        Some(id)
+                                    }
+                                    Err(e) => {
+                                        problems.push(problem(
+                                            &at,
+                                            format!("the box document does not read: {e}"),
+                                        ));
+                                        None
+                                    }
+                                }
+                            }
+                            Some(J::Object(o)) => o.get("box").and_then(J::as_str).map(str::to_string),
+                            _ => None,
+                        };
+                        let Some(box_id) = box_id else {
+                            if with.is_none() || !problems.iter().any(|p| p.at == at) {
+                                problems.push(problem(
+                                    &at,
+                                    format!("fill {fill} needs with: a box made in this set, as {{\"box\": id}}, or a box document"),
+                                ));
+                            }
+                            continue;
+                        };
+                        if self.physics.blocks().get(fill).is_none() {
+                            problems.push(problem(&at, format!("there is no block {fill} to give a new working")));
+                            continue;
+                        }
+                        lines.push(format!("Gave block {fill} the working of {box_id}."));
+                        reach.push(format!("{fill}: {}", block_reach(fill)));
+                        w2.insert(fill.clone(), box_id);
+                    }
                     ChangeItem::Attach { attach, .. } => problems.push(problem(
                         &at,
                         format!("attaching {attach}'s outputs to a kind of thing is not built yet (BE5)"),
@@ -1063,23 +1128,47 @@ impl Kernel {
                 fudges.extend(f);
             }
             problems.extend(publisher_problems(&f2, stack));
+            // A new working reaches every flow that runs the block, so with
+            // one, every flow is compiled and checked against the library
+            // as the set leaves it; without, only the flows it edits.
+            let library = match self.library_with(&base, &w2, &others) {
+                Ok(l) => l,
+                Err(ms) => {
+                    problems.extend(ms.into_iter().map(|m| problem("fill", m)));
+                    None
+                }
+            };
+            let cx_set = Context {
+                atoms: library.as_ref().unwrap_or(&self.atoms),
+                kinds: &stack.kinds,
+                units: &stack.units,
+            };
+            let mut to_check: BTreeMap<&String, &FlowDoc> = f2.iter().collect();
+            if !w2.is_empty() {
+                for (id, (_, _, d)) in &base.flows {
+                    to_check.entry(id).or_insert(d);
+                }
+            }
             let mut checks = vec![];
-            for (id, d) in &f2 {
-                match Flow::compile_with(d.clone(), &cx, &others) {
+            for (id, d) in to_check {
+                match Flow::compile_with(d.clone(), &cx_set, &others) {
                     Err(es) => problems.extend(flow_problems(es).into_iter().map(|p| Problem {
                         at: format!("{id} {}", p.at),
                         says: p.says,
                     })),
                     Ok(f) => {
-                        let (c, p) = check_moves(&f, &cx);
+                        let (c, p) = check_moves(&f, &cx_set);
                         checks.extend(c);
                         problems.extend(p);
                     }
                 }
             }
             let applies = problems.is_empty() && checks.is_empty();
+            if has_draft && sets.len() == adopted.len() {
+                preview = Some((f2.clone(), b2.clone(), w2.clone()));
+            }
             if applies {
-                (flows, made) = (f2, b2);
+                (flows, made, filled) = (f2, b2, w2);
             }
             sets.push(SetReport {
                 said: set.said.clone(),
@@ -1089,6 +1178,7 @@ impl Kernel {
                 problems,
                 checks,
                 fudges,
+                reach,
             });
         }
         let ok = if has_draft {
@@ -1096,7 +1186,7 @@ impl Kernel {
         } else {
             sets.iter().all(|s| s.applies)
         };
-        let pack = (!flows.is_empty() || !made.is_empty()).then(|| {
+        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty()).then(|| {
             let replaces: Vec<J> = flows
                 .keys()
                 .map(|id| {
@@ -1107,6 +1197,21 @@ impl Kernel {
             let mut provides = json!({"flows": flows.values().collect::<Vec<_>>()});
             if !made.is_empty() {
                 provides["boxes"] = json!(made.values().collect::<Vec<_>>());
+            }
+            if !filled.is_empty() {
+                let range = base
+                    .packs
+                    .get(sse_physics::SHIPPED_BY)
+                    .map(|v| format!("^{v}"))
+                    .unwrap_or_else(|| "*".into());
+                provides["blocks"] = json!(filled
+                    .iter()
+                    .map(|(block, b)| json!({
+                        "id": block,
+                        "working": {"box": b},
+                        "replaces": {"pack": sse_physics::SHIPPED_BY, "range": range},
+                    }))
+                    .collect::<Vec<_>>());
             }
             json!({
                 "format": "sse.pack/1",
@@ -1120,8 +1225,15 @@ impl Kernel {
             })
         });
         let mut values = vec![];
+        let (flows, made, filled) = preview.unwrap_or((flows, made, filled));
         let mut all = base_boxes.clone();
         all.extend(made.iter().map(|(k, v)| (k.clone(), v.clone())));
+        let library = self.library_with(&base, &filled, &all).ok().flatten();
+        let cx_after = Context {
+            atoms: library.as_ref().unwrap_or(&self.atoms),
+            kinds: &stack.kinds,
+            units: &stack.units,
+        };
         for (flow, spec) in inputs.unwrap_or_default() {
             let Some((_, _, b)) = base.flows.get(&flow) else {
                 return Err(err(
@@ -1129,8 +1241,8 @@ impl Kernel {
                     format!("no flow {flow:?} below the campaign's pack"),
                 ));
             };
-            let compile = |d: &FlowDoc, bx: &BTreeMap<String, BoxDoc>| {
-                Flow::compile_with(d.clone(), &cx, bx).map_err(|es| {
+            let compile = |d: &FlowDoc, bx: &BTreeMap<String, BoxDoc>, cx: &Context| {
+                Flow::compile_with(d.clone(), cx, bx).map_err(|es| {
                     err(
                         "bad_flow",
                         format!(
@@ -1143,10 +1255,25 @@ impl Kernel {
                     )
                 })
             };
-            let before = compile(b, &base_boxes)?;
-            let after = compile(flows.get(&flow).unwrap_or(b), &all)?;
+            let before = compile(b, &base_boxes, &cx)?;
+            let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
+            // A flow the sets edit is read by derive and explain only; one
+            // they leave alone moves only through a new working, which the
+            // kernel runs wherever it runs the block.
+            let edited = flows.contains_key(&flow);
+            let through: Vec<String> = filled
+                .keys()
+                .map(|b| format!("{b}: {}", block_reach(b)))
+                .collect();
+            let reach = |k: &str| {
+                if edited || through.is_empty() {
+                    reach_of(k)
+                } else {
+                    through.join("; ")
+                }
+            };
             values.push(FlowValues {
-                values: self.before_after(Some(&before), &after, &spec, &cx)?,
+                values: self.before_after(Some(&before), &cx, &after, &cx_after, &spec, &reach)?,
                 flow,
             });
         }
@@ -1158,16 +1285,47 @@ impl Kernel {
         })
     }
 
-    /// Each kind either flow publishes, worked out from the same inputs.
+    /// The kernel's blocks with `fills` (block to box id) given new
+    /// workings from `boxes`, on the library below the campaign's pack;
+    /// None when there are no fills (the library in force serves).
+    fn library_with(
+        &self,
+        base: &BasePhysics,
+        fills: &BTreeMap<String, String>,
+        boxes: &BTreeMap<String, BoxDoc>,
+    ) -> Result<Option<sse_flow::AtomRegistry>, Vec<String>> {
+        if fills.is_empty() {
+            return Ok(None);
+        }
+        let (stack, _) = self.stack.as_ref().expect("checked");
+        let below = base
+            .blocks
+            .clone()
+            .unwrap_or_else(|| self.physics.blocks().clone());
+        let wanted: Vec<(String, String)> =
+            fills.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let b = below.with_workings(&wanted, &stack.kinds, &stack.units, boxes, &|r| {
+            sse_logic::register(r)
+        })?;
+        Ok(Some(crate::kernel_atoms_in_force(&b)))
+    }
+
+    /// Each kind either flow publishes, worked out from the same inputs:
+    /// `before` under `cx_b`, `after` under `cx_a` (a library with new
+    /// workings, say). `reach` says, per kind, whether the world's own fact
+    /// follows.
+    #[allow(clippy::too_many_arguments)]
     fn before_after(
         &self,
         before: Option<&Flow>,
+        cx_b: &Context,
         after: &Flow,
+        cx_a: &Context,
         spec: &BTreeMap<String, InputSpec>,
-        cx: &Context,
+        reach: &dyn Fn(&str) -> String,
     ) -> Result<Vec<ValueChange>, Response> {
         let units = &self.stack.as_ref().expect("checked").0.units;
-        let run = |f: &Flow| -> Result<BTreeMap<String, (f64, String)>, Response> {
+        let run = |f: &Flow, cx: &Context| -> Result<BTreeMap<String, (f64, String)>, Response> {
             let ins = self.flow_inputs(f, spec, units)?;
             let ev = f.eval(cx, &ins).map_err(|e| err("eval", e.to_string()))?;
             Ok(f.published_kinds()
@@ -1178,10 +1336,10 @@ impl Kernel {
                 .collect())
         };
         let b = match before {
-            Some(f) => run(f)?,
+            Some(f) => run(f, cx_b)?,
             None => BTreeMap::new(),
         };
-        let a = run(after)?;
+        let a = run(after, cx_a)?;
         let kinds: BTreeSet<&String> = b.keys().chain(a.keys()).collect();
         Ok(kinds
             .into_iter()
@@ -1192,7 +1350,7 @@ impl Kernel {
                     .or_else(|| b.get(k))
                     .map(|x| x.1.clone())
                     .unwrap_or_default(),
-                reach: reach_of(k),
+                reach: reach(k),
                 before: b.get(k).map(|x| x.0),
                 after: a.get(k).map(|x| x.0),
             })
@@ -1215,6 +1373,11 @@ pub struct BasePhysics {
     pub boxes: BTreeMap<String, (String, BoxDoc)>,
     /// The kernel range of the top pack below, for the built pack.
     pub kernel_range: String,
+    /// Each pack below and its version, for a block edit's `replaces`.
+    pub packs: BTreeMap<String, String>,
+    /// The block library of the packs below (the library in force when the
+    /// campaign's pack gives no block a new working), set by the loader.
+    pub blocks: Option<std::sync::Arc<sse_physics::Blocks>>,
 }
 
 impl BasePhysics {
@@ -1229,6 +1392,7 @@ impl BasePhysics {
                 b.boxes.insert(x.id.clone(), (m.id.clone(), x.clone()));
             }
             b.kernel_range = m.kernel_range.clone();
+            b.packs.insert(m.id.clone(), m.version.clone());
         }
         b
     }
@@ -1299,13 +1463,18 @@ pub enum ChangeItem {
     /// Reserved: the GM confirms one inherited check departs (`test` id,
     /// was, now). Built with the screen (BE2).
     Departs { departs: String, was: f64, now: f64 },
-    /// Reserved: replace a kernel-run block's working, keeping its
-    /// contract (needs ER3a, BE3).
+    /// Give a block a new working, keeping its contract (ER3c): `with` is
+    /// `{"box": id}` for a box made in this set or an earlier one, or a box
+    /// document. It runs wherever the kernel runs the block. `from` is the
+    /// fingerprint of the working it was written against.
     Fill {
         fill: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         with: Option<J>,
+        #[serde(default)]
+        #[ts(optional)]
+        from: Option<String>,
     },
     /// Reserved: a flow's outputs become facts of a kind of thing (BE5).
     Attach {
@@ -1332,6 +1501,9 @@ pub struct SetReport {
     pub checks: Vec<CheckMove>,
     /// Its fitted and assumed numbers and tables, for the fudge list.
     pub fudges: Vec<String>,
+    /// Each block it gives a new working: "Follows" or "Does not reach
+    /// yet: " and the reason, for the kernel's own working of it.
+    pub reach: Vec<String>,
 }
 
 /// One flow's published values before any set and after them all.

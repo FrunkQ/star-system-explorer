@@ -5,4 +5,4 @@ import type { FlowEdit } from "./FlowEdit";
 /**
  * One item of a change set, told apart by its first field.
  */
-export type ChangeItem = { make: string, form?: BlockForm, doc?: unknown, } | { flow: string, edits: Array<FlowEdit>, } | { departs: string, was: number, now: number, } | { fill: string, with?: unknown, } | { attach: string, to?: string, } | { set: string, value: number, };
+export type ChangeItem = { make: string, form?: BlockForm, doc?: unknown, } | { flow: string, edits: Array<FlowEdit>, } | { departs: string, was: number, now: number, } | { fill: string, with?: unknown, from?: string, } | { attach: string, to?: string, } | { set: string, value: number, };

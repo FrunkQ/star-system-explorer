@@ -4668,8 +4668,11 @@ pub enum Request {
     /// words. A set that does not apply (a problem, or one of the flow's
     /// own checks no longer holding) is reported and left out of the pack,
     /// never dropped from the list. `inputs` (by flow) give each
-    /// published value before any set and after them all, with whether the
-    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// published value before any set and after them all (the draft
+    /// counted, applying or not, so the values preview it), with whether
+    /// the world's own fact follows. A `fill` item gives a block a new
+    /// working (a box keeping its contract): every flow is then checked
+    /// against the library as the set leaves it. Read-only: the pack in the answer is what
     /// adopting would load.
     #[op(
         light,

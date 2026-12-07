@@ -199,6 +199,8 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+#[cfg(test)]
+mod working_tests;
 mod world_stack;
 #[cfg(test)]
 mod world_stack_tests;
@@ -1351,7 +1353,7 @@ fn kernel_atoms() -> sse_flow::AtomRegistry {
 
 /// The same with the block library in force (ER2): each block with the
 /// settings the stack gives it, so a flow compiled against it follows them.
-fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
+pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
     let mut r = sse_flow::toy::registry();
     blocks.insert_into(&mut r);
     // J2: the logic set (`logic.*`, `world.*`, `chance.*`).

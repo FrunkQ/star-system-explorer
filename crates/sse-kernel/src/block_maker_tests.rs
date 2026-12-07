@@ -698,7 +698,7 @@ fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for
     assert_eq!(says.len(), 5, "{says:?}");
     assert!(says[0].starts_with("item 3: confirming that sse.base.planet-bulk/test/earth departs comes with the editing screen (BE2)"), "{says:?}");
     assert!(
-        says[1].contains("needs the kernel to run blocks from the stack (BE3)"),
+        says[1].contains("fill sse.planet.surface_gravity needs with:"),
         "{says:?}"
     );
     assert!(says[2].contains("(BE5)"), "{says:?}");
@@ -712,4 +712,90 @@ fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for
     );
     // Nothing applied, so there is no pack to load.
     assert!(r.get("pack").is_none(), "{r}");
+}
+
+/// Surface gravity as built, times an assumed correction, as a box with the
+/// block's own inputs and output (its contract).
+fn gravity_box(output: &str) -> Value {
+    json!({
+        "format": "sse.box/1", "id": "local.gravity-corrected", "version": "1.0.0",
+        "inputs": [{"name": "mass", "kind": "body.mass"}, {"name": "radius", "kind": "body.radius"}],
+        "nodes": [
+            {"id": "base", "atom": "sse.planet.surface_gravity"},
+            {"id": "k", "atom": "sse.model.number", "config": {
+                "name": "a made-up correction", "value": 1.1, "unit": "1", "range": [1, 2], "grade": "assumed",
+                "source": {"text": "A made-up fit", "url": "https://example.org/fit", "where": "Table 1"}}},
+            {"id": "eq", "atom": "sse.math.equation", "config": {
+                "name": "Gravity with a correction", "formula": "g2 = k * g0",
+                "inputs": {"k": {"kind": "model.number", "unit": "1", "name": "the correction"},
+                           "g0": {"kind": "body.surface_gravity", "unit": "m s-2", "name": "gravity as built"}},
+                "outputs": {"g2": {"kind": "body.surface_gravity", "unit": "m s-2", "name": "corrected gravity"}},
+                "source": {"text": "A worked example", "url": "https://example.org/def", "where": "eq. 1"},
+                "explain": {"curious": "Gravity, nudged by a factor.", "science": "Newtonian gravity times an assumed factor."},
+                "examples": [{"k": 1.1, "g0": 10.0, "g2": 11.0}]}}
+        ],
+        "wires": [
+            {"from": "in.mass", "to": "base.mass"}, {"from": "in.radius", "to": "base.radius"},
+            {"from": "base.g", "to": "eq.g0"}, {"from": "k.value", "to": "eq.k"}
+        ],
+        "outputs": [{"name": output, "from": "eq.g2"}]
+    })
+}
+
+#[test]
+fn a_fill_reaches_every_flow_that_runs_the_block_and_its_checks_are_listed() {
+    let mut k = kernel();
+    let set = json!({"said": "Correct gravity everywhere", "by": "gm", "items": [
+        {"make": "box", "doc": gravity_box("g")},
+        {"fill": "sse.planet.surface_gravity", "with": {"box": "local.gravity-corrected"}}
+    ]});
+    let r = send(
+        &mut k,
+        json!({"op": "try_changes", "draft": set, "inputs": {"sse.base.planet-bulk": earth()}}),
+    );
+    assert_eq!(r["type"], "changes_tried", "{r}");
+    let s = &r["sets"][0];
+    assert_eq!(s["problems"], json!([]), "{s}");
+    assert_eq!(
+        s["lines"][1],
+        "Gave block sse.planet.surface_gravity the working of local.gravity-corrected."
+    );
+    assert_eq!(
+        s["reach"][0],
+        "sse.planet.surface_gravity: Follows: the kernel runs this block wherever it works it out"
+    );
+    // The base flow of bulk was not edited, but it runs the block, so its
+    // checks of gravity move and the set waits for them to be confirmed.
+    assert_eq!(s["applies"], false);
+    let moved: Vec<&str> = s["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["flow"].as_str().unwrap())
+        .collect();
+    assert_eq!(moved, ["sse.base.planet-bulk"; 3], "{s}");
+    // The values preview the draft: gravity moves by the factor, and the
+    // world's own fact follows, since the kernel runs the block.
+    let g = r["values"][0]["values"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "body.surface_gravity")
+        .unwrap();
+    let (b, a) = (g["before"].as_f64().unwrap(), g["after"].as_f64().unwrap());
+    assert!((a - 1.1 * b).abs() < 1e-9, "{g}");
+    assert!(g["reach"].as_str().unwrap().contains("Follows"), "{g}");
+    // Nothing applied, so there is no pack to load yet: confirming the
+    // three departures comes with the screen (BE2).
+    assert!(r.get("pack").is_none(), "{r}");
+    // A box that keeps the contract but gives another output is refused.
+    let bad = json!({"said": "Wrong face", "by": "orac", "items": [
+        {"fill": "sse.planet.surface_gravity", "with": gravity_box("gee")}
+    ]});
+    let r = send(&mut k, json!({"op": "try_changes", "draft": bad}));
+    let text = r["sets"][0]["problems"].to_string();
+    assert!(
+        text.contains("breaks its contract: it gives no g"),
+        "{text}"
+    );
 }
