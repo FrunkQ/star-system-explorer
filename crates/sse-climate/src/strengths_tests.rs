@@ -184,19 +184,20 @@ fn a_steep_tilt_moves_the_warmth_and_the_rain() {
 }
 
 /// An eccentric orbit: Mars is nearest the Sun in southern summer (solar
-/// longitude 251°), so its south has the hotter summers.
+/// longitude 251°), so its south has the hotter summers. Compared by each
+/// hemisphere's warmest summer: since IC1 the south pole's own band keeps
+/// its big seasonal CO2 cap, bright, into the summer (as Mars's does), so the
+/// heat peaks off the pole.
 #[test]
 fn an_eccentric_orbit_makes_unequal_summers() {
     let cs = base_settings();
     let m = world("Mars");
     let k = orbit(&cs, &m, 0.0);
     let n = k.lat_deg.len();
-    assert!(
-        k.t_max_k[0] > k.t_max_k[n - 1] + 10.0,
-        "south {} north {}",
-        k.t_max_k[0],
-        k.t_max_k[n - 1]
-    );
+    let hottest =
+        |r: std::ops::Range<usize>| r.map(|j| k.t_max_k[j]).fold(f64::NEG_INFINITY, f64::max);
+    let (south, north) = (hottest(0..n / 2), hottest(n / 2..n));
+    assert!(south > north + 10.0, "south {south} north {north}");
     // A circular orbit gives the old seasons exactly.
     let mut c = world("Earth");
     c.eccentricity = 0.0;

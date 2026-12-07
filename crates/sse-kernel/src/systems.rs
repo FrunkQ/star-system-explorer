@@ -932,12 +932,19 @@ pub(crate) fn read_field(
             let mp = sheet
                 .constant("m_p")
                 .ok_or_else(|| err("bad_field", "the data sheet has no proton mass"))?;
-            let all = sse_field::solar_system(&set, mp).map_err(|e| err("bad_field", e))?;
+            // Kept (stage `field.solar_system`): the same answer every time
+            // the screens ask (audit `slow-work-2026-12-06` item 13).
+            let kept = sse_kept::get::<sse_field::SolarSystem>(&(&set, mp));
+            let all = kept
+                .as_ref()
+                .as_ref()
+                .map_err(|e| err("bad_field", e.clone()))?;
             let out = all
-                .into_iter()
+                .0
+                .iter()
                 .map(|b| {
                     let mut v = serde_json::to_value(&b.read).expect("serialisable");
-                    v["name"] = serde_json::Value::String(b.name);
+                    v["name"] = serde_json::Value::String(b.name.clone());
                     v["field"] = serde_json::to_value(&b.field).expect("serialisable");
                     v["wind_field"] = serde_json::to_value(&b.wind_field).expect("serialisable");
                     v
@@ -958,7 +965,11 @@ pub(crate) fn read_field(
     for (n, v) in bodies.into_iter().enumerate() {
         let b: sse_field::Body =
             serde_json::from_value(v).map_err(|e| err("bad_field", format!("body {n}: {e}")))?;
-        let f = sse_field::read(&b, &set).map_err(|e| err("bad_field", e))?;
+        let f = sse_kept::get::<sse_field::Read>(&(&b, &set));
+        let f = f
+            .as_ref()
+            .as_ref()
+            .map_err(|e| err("bad_field", e.clone()))?;
         out.push(serde_json::to_value(f).expect("serialisable"));
     }
     Ok(Response::FieldRead { bodies: out })

@@ -58,7 +58,7 @@ pub(crate) fn as_f64(v: &Value) -> Option<f64> {
         _ => None,
     }
 }
-fn as_text(v: &Value) -> Option<&str> {
+pub(crate) fn as_text(v: &Value) -> Option<&str> {
     match v {
         Value::Text(s) => Some(s),
         _ => None,
@@ -1229,6 +1229,8 @@ fn bodies_from_facts(
             // A moon's sunlight is its planet's distance from the star (HV2c).
             star_au: (!around_star).then_some(a_star / AU),
             star_e: e_star,
+            // IC2: filled once every world of the system is read (`worlds_at`).
+            perihelion_ls_deg: None,
             shade: shade_of(a, &host, around_star, facts),
             bond_albedo: measured_albedo,
             // TC1: a typed makeup's share that is not gas; the star's metals from its record.
@@ -1607,6 +1609,15 @@ pub(crate) fn worlds_at(
             (source, spec, bodies)
         }
     };
+    // IC2: where each world's perihelion falls in its seasons, from the
+    // orbits and spin axes the kernel places at this date.
+    let mut bodies = bodies;
+    if let Some(t) = season_date(at_s, spec.as_ref()) {
+        let ls = crate::orbits::perihelion_seasons(&facts, system, t);
+        for b in &mut bodies {
+            b.perihelion_ls_deg = ls.get(&b.address).copied();
+        }
+    }
     let mut shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
             let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
@@ -1897,6 +1908,11 @@ pub(crate) struct TileAsk {
     pub only: bool,
     /// KR5: channels as packed numbers.
     pub packed: bool,
+    /// Each surface record's core history step by step (`core.steps`). Left
+    /// out unless asked: it was 93% of Sol's answer and no system reader
+    /// draws it (the Energy flow card reads it from `survey_surface`; audit
+    /// `slow-work-2026-12-06` item 2).
+    pub core_steps: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2256,7 +2272,19 @@ pub(crate) fn resolved_system(
             .iter()
             .zip(&envelopes)
             .map(|(b, e)| {
-                let mut v = serde_json::to_value(e).expect("plain data");
+                let mut v = if ask.core_steps || e.core.is_none() {
+                    serde_json::to_value(e).expect("plain data")
+                } else {
+                    let mut lean = e.clone();
+                    if let Some(c) = lean.core.as_mut() {
+                        c.steps = vec![];
+                    }
+                    let mut v = serde_json::to_value(&lean).expect("plain data");
+                    if let Some(c) = v.get_mut("core").and_then(|c| c.as_object_mut()) {
+                        c.remove("steps");
+                    }
+                    v
+                };
                 if let Some(p) = sse_surface::plumes::plumes(b, e, seed) {
                     v["plumes"] = serde_json::to_value(p).expect("plain data");
                 }

@@ -494,6 +494,42 @@ fn km(x: f64) -> String {
 }
 
 /// The ring, whole, from its ask. `rho` are the grain densities of metal, rock, carbon and ice (the sheet's).
+/// A ring's structure as a stage of the one kept-results store
+/// (`small.ring_structure`): the ask, the settings, the grain densities and
+/// the seed are its record, and the sheet is the one in force (its physics
+/// is in every key), or the shipped sheet where `base_sheet` says the stack
+/// has none. The screens ask the same ring many times; the hashed lattice was
+/// most of each answer (audit `slow-work-2026-12-06` item 13).
+pub struct Structure;
+
+/// [`Structure`]'s record.
+#[derive(Serialize)]
+pub struct StructureAsk<'a> {
+    pub ask: &'a RingAsk,
+    pub settings: &'a RingSettings,
+    pub grain_density_kg_m3: &'a [f64; 4],
+    pub seed: &'a Seed,
+    /// Read the shipped sheet, not the one in force.
+    pub base_sheet: bool,
+}
+
+impl sse_kept::Stage for Structure {
+    const ID: &'static str = "small.ring_structure";
+    const VERSION: u32 = 1;
+    type Ask<'a> = StructureAsk<'a>;
+    type Out = Result<RingSystem, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        let sheet = if a.base_sheet {
+            std::sync::Arc::new(Reference::base())
+        } else {
+            sse_physics::in_force().sheet().clone()
+        };
+        structure(a.ask, a.settings, a.grain_density_kg_m3, a.seed, &sheet)
+    };
+}
+
+sse_kept::weigh_by_serde!(RingSystem);
+
 pub fn structure(
     ask: &RingAsk,
     s: &RingSettings,

@@ -8,8 +8,8 @@
   dragging the picture.
 -->
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
-  import { readFromHere, skyTable, drawInside, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type SkyTable } from "../../../renderer/src/index.ts";
+  import { untrack } from "svelte";
+  import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type SkyTable } from "../../../renderer/src/index.ts";
   import { say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let { session, system, body, label, day, first, sunRadius = 0.001 }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number } = $props();
@@ -51,7 +51,6 @@
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Sped up: about a second and a half for every tenfold change of pressure. */
   const DECADE_S = 1.5;
-  let raf = 0;
   let lastT = 0;
   function flyTo(p: number) {
     if (!fh) return;
@@ -65,9 +64,9 @@
     if (!flying) {
       flying = true;
       lastT = performance.now();
-      raf = requestAnimationFrame(step);
     }
   }
+  /** The flown descent, a frame's worth: the stage runs frames on while it flies (`animate`). */
   function step(now: number) {
     if (station === null || target === null) return void (flying = false);
     const dt = Math.min(0.1, (now - lastT) / 1000);
@@ -80,11 +79,8 @@
     if (next === lt) {
       flying = false;
       target = null;
-      return;
     }
-    raf = requestAnimationFrame(step);
   }
-  onDestroy(() => cancelAnimationFrame(raf));
 
   const named = $derived(fh ? fh.named.filter((n) => n.id !== "top") : []);
   function stepLevel(dir: 1 | -1) {
@@ -105,34 +101,33 @@
   const mu0 = $derived(Math.max(0, sun[2]));
 
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────
+  // The picture is the world stage's plain picture (step D): a per-pixel march on the processor, at 640 by 360 (320
+  // by 180 while flying, so the flight keeps pace), drawn by the stage when something changes and every frame while
+  // flying; the stage owns the canvas, its size and the frames.
   let canvas = $state<HTMLCanvasElement | undefined>();
+  let viewEl = $state<HTMLDivElement | undefined>();
   let table: SkyTable | null = null;
-  let drawQueued = false;
+  let stage = $state.raw<Stage | null>(null);
+  function paint(g: CanvasRenderingContext2D, f: StageFrame) {
+    if (flying) step(f.now);
+    if (!fh || station === null) return;
+    if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
+    const img = g.createImageData(f.width, f.height);
+    drawInside(fh, table, { yaw, pitch, fov: 1.15, sun, sun_radius: sunRadius, exposure }, f.width, f.height, img.data);
+    g.putImageData(img, 0, 0);
+  }
   $effect(() => {
-    const f = fh;
-    const p = station;
-    const m = mu0;
-    void [yaw, pitch, exposure, sun, flying];
-    if (!f || p === null || !canvas) return;
-    if (drawQueued) return;
-    drawQueued = true;
-    requestAnimationFrame(() => {
-      drawQueued = false;
-      const c = canvas;
-      if (!c || !fh || station === null) return;
-      const moving = flying;
-      const w = moving ? 320 : 640;
-      const h = moving ? 180 : 360;
-      if (!table || table.p_bar !== station || table.mu0 !== m) table = skyTable(fh, station, m);
-      c.width = w;
-      c.height = h;
-      const ctx2 = c.getContext("2d");
-      if (!ctx2) return;
-      const img = ctx2.createImageData(w, h);
-      drawInside(fh, table, { yaw, pitch, fov: 1.15, sun, sun_radius: sunRadius, exposure }, w, h, img.data);
-      ctx2.putImageData(img, 0, 0);
-      void p;
-    });
+    if (!canvas || !viewEl) return;
+    const s = createStage({ host: viewEl, canvas2d: canvas, backend: "canvas2d", pixelRatio: (w) => (flying ? 320 : 640) / Math.max(1, w), animate: () => flying, paintPlain: paint });
+    stage = s;
+    return () => {
+      s.dispose();
+      stage = null;
+    };
+  });
+  $effect(() => {
+    void [fh, station, mu0, yaw, pitch, exposure, sun, flying];
+    untrack(() => stage)?.invalidate();
   });
   let dragging: { x: number; y: number; yaw: number; pitch: number } | null = null;
   function down(e: PointerEvent) {
@@ -200,7 +195,7 @@
     <p class="quiet">Reading the air of {label} from top to bottom…</p>
   {:else}
     <div class="stage">
-      <div class="view">
+      <div class="view" bind:this={viewEl}>
         <canvas bind:this={canvas} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
           <p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>
@@ -272,10 +267,11 @@
   .view {
     position: relative;
     line-height: 0;
-  }
-  .view canvas {
     width: 100%;
     aspect-ratio: 16 / 9;
+  }
+  .view canvas {
+    display: block;
     cursor: grab;
     touch-action: none;
     background: var(--sse-ink);

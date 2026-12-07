@@ -1698,6 +1698,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         packed: Option<bool>,
+        /// Each surface record's core history step by step (`core.steps`),
+        /// left out unless this is true: it was 93% of a system's answer and
+        /// the Energy flow card reads it from `survey_surface` instead.
+        #[serde(default)]
+        #[ts(optional)]
+        core_steps: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
