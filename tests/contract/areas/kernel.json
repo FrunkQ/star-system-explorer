@@ -15,6 +15,8 @@
  {"op": "hold", "place": "u:k13/sys:0/body:3", "layer": "misc.claims", "key": "u:k13", "status": "holds", "audience": "everyone", "at_s": 0},
  {"op": "who_holds", "place": "u:k13/sys:0/body:3", "layer": "misc.claims"},
  {"op": "holdings_in", "bounds": "u:k13/sys:0", "layer": "misc.claims"},
+ {"op": "set_link", "id": "k13-lane", "a": "u:k13/sys:0/body:3", "b": "u:k13/sys:0/body:4", "name": "Inner lane", "at_s": 0},
+ {"op": "links_in", "bounds": "u:k13/sys:0"},
  {"op": "set_tech", "holder": "u:k13", "level": 4, "at_s": 0},
  {"op": "tech_of", "holder": "u:k13"},
  {"op": "tech_reading", "holder": "u:k13", "parts": [{"part": "structure", "needs": {}}]},
