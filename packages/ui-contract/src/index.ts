@@ -47,6 +47,7 @@ export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";
+export { escapeHtml, safeHref, wordsText, type Words, type WordPart } from "./safe-text.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
 export * from "./scout.ts";
