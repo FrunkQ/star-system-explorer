@@ -3,9 +3,9 @@
 // nothing else, so the flow editor and the change-request panel cannot
 // diverge, and Orac's requests (A2) go through the same path as the GM's.
 import type { Workspace } from "./view.ts";
-import type { DeriveRef, Derived, IntentResult, Probe, ViewSession } from "./session.ts";
+import type { BlockChecked, DeriveRef, Derived, FlowEdited, IntentResult, Probe, ViewSession } from "./session.ts";
 import type { SystemScene } from "./scene.ts";
-import { checkRequest, packFor, type ChangeRequest, type PackDoc } from "./physics.ts";
+import { checkRequest, packFor, type BoxDoc, type ChangeRequest, type FlowDoc, type PackDoc } from "./physics.ts";
 import { constant } from "./sheet.ts";
 
 /** The id of the GM's open draft for a flow. */
@@ -22,11 +22,12 @@ export function adopted(ws: Workspace): ChangeRequest[] {
  * to the value in force removes it from the draft.
  */
 export function draftParam(session: ViewSession, ws: Workspace, flow: string, node: string, param: string, value: number): ChangeRequest | null {
-  const doc = session.flowDoc(flow)?.doc;
-  const before = doc?.nodes.find((n) => n.id === node)?.params?.[param];
-  if (before === undefined) return null;
   const id = draftId(flow);
   const cur = ws.requests.find((r) => r.id === id && r.status === "draft");
+  // A node the draft rewired or added reads its value from the draft's flow.
+  const doc = cur?.doc ?? session.flowDoc(flow)?.doc;
+  const before = doc?.nodes.find((n) => n.id === node)?.params?.[param];
+  if (before === undefined) return null;
   const edits = (cur?.edits ?? []).filter((e) => !(e.node === node && e.param === param));
   if (value !== before) edits.push({ node, param, before, after: value });
   const r: ChangeRequest = cur
@@ -34,6 +35,80 @@ export function draftParam(session: ViewSession, ws: Workspace, flow: string, no
     : { id, title: `Change ${flow.replace(/^sse\.base\./, "").replace(/-/g, " ")}`, author: "gm", rationale: "", flow, edits, status: "draft" };
   ws.fileRequest(r);
   return r;
+}
+
+/** Blocks drafted and not yet adopted, newest last: a flow edit may use them before they are in the stack. */
+export function draftBoxes(ws: Workspace): BoxDoc[] {
+  const out = new Map<string, BoxDoc>();
+  for (const r of ws.requests) if (r.status === "draft") for (const b of r.boxes ?? []) out.set(b.id, b);
+  return [...out.values()];
+}
+
+/** The id of the GM's draft for a new block. */
+export const blockId = (box: string) => `gm-block.${box}`;
+
+/** One change to a flow's structure, as the kernel's `edit_flow` takes it. */
+export type FlowEdit = Parameters<NonNullable<ViewSession["editFlow"]>>[0]["edits"][number];
+
+/**
+ * Change a flow's structure in the GM's draft for it (making the draft if
+ * there is none): add, remove or rewire nodes, publish a kind (kernel
+ * `edit_flow`). The edits lay over the draft so far, so a node can be added
+ * now and wired next. The draft keeps the flow even while it does not pass
+ * (a node half wired), and carries every drafted block its nodes use, so
+ * adopting it brings them along; the answer says what is wrong in words, and
+ * a draft with problems never passes the preview to reach Adopt.
+ */
+export async function draftStructure(
+  session: ViewSession,
+  ws: Workspace,
+  flow: string,
+  edits: FlowEdit[],
+  inputs?: DeriveRef["inputs"],
+): Promise<{ ok: true; result: FlowEdited; request: ChangeRequest } | { ok: false; message: string }> {
+  if (!session.editFlow) return { ok: false, message: "this session cannot edit flows" };
+  const id = draftId(flow);
+  const cur = ws.requests.find((r) => r.id === id && r.status === "draft");
+  const boxes = draftBoxes(ws);
+  const a = await session.editFlow({
+    flow,
+    edits,
+    ...(cur?.doc ? { doc: cur.doc as never } : {}),
+    ...(boxes.length ? { boxes: boxes as never } : {}),
+    ...(inputs ? { inputs: inputs as never } : {}),
+  });
+  if (!a.ok) return a;
+  const doc = a.result.flow as unknown as FlowDoc;
+  const uses = new Set(doc.nodes.map((n) => n.box?.split("@")[0]).filter((x): x is string => !!x));
+  const carried = boxes.filter((b) => uses.has(b.id));
+  const r: ChangeRequest = {
+    ...(cur ?? { id, title: `Change ${flow.replace(/^sse\.base\./, "").replace(/-/g, " ")}`, author: "gm" as const, rationale: "", flow, edits: [], status: "draft" as const }),
+    doc,
+    boxes: carried,
+    said: [...(cur?.said ?? []), ...a.result.said],
+  };
+  ws.fileRequest(r);
+  return { ok: true, result: a.result, request: r };
+}
+
+/**
+ * Check a block form (kernel `check_block`) and, when it passes and `file`
+ * is set, file it as the GM's draft for that block. Checking alone (as the
+ * form is typed) files nothing.
+ */
+export async function draftBlock(
+  session: ViewSession,
+  ws: Workspace,
+  form: NonNullable<Parameters<NonNullable<ViewSession["checkBlock"]>>[0]["form"]>,
+  file = false,
+): Promise<{ ok: true; result: BlockChecked; request?: ChangeRequest } | { ok: false; message: string }> {
+  if (!session.checkBlock) return { ok: false, message: "this session cannot check blocks" };
+  const a = await session.checkBlock({ form });
+  if (!a.ok || !file || !a.result.ok) return a;
+  const box = a.result.block as unknown as BoxDoc;
+  const r: ChangeRequest = { id: blockId(box.id), title: `New block: ${form.name}`, author: "gm", rationale: "", flow: "", edits: [], boxes: [box], said: [`New block ${box.id}: ${form.name}.`, ...a.result.fudges.map((f) => `${f[0]!.toUpperCase()}${f.slice(1)}.`)], status: "draft" };
+  ws.fileRequest(r);
+  return { ok: true, result: a.result, request: r };
 }
 
 /** The campaign pack the stack would carry with `r` adopted on top of what is adopted now. */
@@ -152,7 +227,7 @@ export async function adoptRequest(session: ViewSession, ws: Workspace, id: stri
   const res = await adoptSet(session, ws, [...adopted(ws).filter((x) => x.id !== id), r]);
   if (res.status === "applied") {
     // An adopted GM draft gets its own id, so the next edit starts a new draft.
-    const keepId = r.id === draftId(r.flow) ? `${r.id}.${ws.requests.length}` : r.id;
+    const keepId = r.id === draftId(r.flow) || (r.boxes?.length && r.id.startsWith("gm-block.")) ? `${r.id}.${ws.requests.length}` : r.id;
     ws.requests = ws.requests.filter((x) => x.id !== r.id);
     ws.fileRequest({ ...r, id: keepId, status: "adopted" });
     for (const o of ws.requests) if (o.status === "draft" && o.flow === r.flow && o.author === "orac" && overlaps(o, r)) ws.fileRequest({ ...o, status: "superseded" });

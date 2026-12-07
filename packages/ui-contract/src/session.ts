@@ -59,7 +59,7 @@ export interface PackCalendar {
   format: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
-import { readsOnly } from "../../contracts/src/index.ts";
+import { readsOnly, type Answer, type Ask } from "../../contracts/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
@@ -480,6 +480,10 @@ export interface ViewSession {
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
   flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
+  checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
+  /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
+  editFlow?(ask: Omit<Ask<"edit_flow">, "op">): Promise<{ ok: true; result: FlowEdited } | { ok: false; message: string }>;
   /**
    * Try a candidate stack without adopting it: the kernel validates the stack
    * it would make, `probe` derives under it, then the stack in force is
@@ -616,6 +620,11 @@ export type Probe = Pick<ViewSession, "derive" | "stack" | "nameSample"> & {
 export type TrialResult<T> = { ok: true; stack_hash: string; result: T } | { ok: false; report: string; issues: string[] };
 
 type Raw = { type: string; [k: string]: unknown };
+
+/** The kernel's answer to `check_block`: the drafted box, whether it passes, and why not, in words. */
+export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
+/** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
+export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
 
 /**
  * Peer-to-peer hooks (V4), for p2p.ts only: not exported from the package
@@ -832,6 +841,18 @@ export class Session implements ViewSession {
   async derive(ref: DeriveRef) {
     const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs });
     if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async checkBlock(ask: Omit<Ask<"check_block">, "op">) {
+    const r = await this.#call({ op: "check_block", ...ask });
+    if (r.type === "block_checked") return { ok: true as const, result: r as unknown as BlockChecked };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async editFlow(ask: Omit<Ask<"edit_flow">, "op">) {
+    const r = await this.#call({ op: "edit_flow", ...ask });
+    if (r.type === "flow_edited") return { ok: true as const, result: r as unknown as FlowEdited };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 

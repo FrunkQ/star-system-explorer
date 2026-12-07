@@ -14,7 +14,7 @@ export interface FlowDoc {
   version: string;
   hook?: string;
   inputs: { name: string; kind: string }[];
-  nodes: { id: string; atom: string; params?: Record<string, number> }[];
+  nodes: { id: string; atom?: string; box?: string; params?: Record<string, number>; config?: unknown }[];
   wires: { from: string; to: string }[];
   publishes: { from: string; kind: string }[];
   [other: string]: unknown;
@@ -30,7 +30,15 @@ export interface PackDoc {
   licence: string;
   fictional?: boolean;
   replaces?: { flow: string; pack: string; range: string }[];
-  provides?: { flows?: FlowDoc[]; [other: string]: unknown };
+  provides?: { flows?: FlowDoc[]; boxes?: BoxDoc[]; [other: string]: unknown };
+  [other: string]: unknown;
+}
+
+/** A box (`sse.box/1`): blocks wired together and used as one block. The kernel's `check_block` drafts and checks one. */
+export interface BoxDoc {
+  format: "sse.box/1";
+  id: string;
+  version: string;
   [other: string]: unknown;
 }
 
@@ -54,8 +62,18 @@ export interface ChangeRequest {
   title: string;
   author: "gm" | "orac";
   rationale: string;
+  /** The flow it changes; empty for a request that only drafts blocks. */
   flow: string;
   edits: ParamEdit[];
+  /**
+   * The flow as rewired (nodes added, removed or rewired; kernel `edit_flow`),
+   * laid down before `edits`. Absent for a request that only changes values.
+   */
+  doc?: FlowDoc;
+  /** Blocks drafted for the campaign (kernel `check_block`), carried on its physics pack. */
+  boxes?: BoxDoc[];
+  /** Each structural change in words, as the kernel said it. */
+  said?: string[];
   status: RequestStatus;
   /** True while the request comes from a fixture document standing in for Orac. */
   fixture?: boolean;
@@ -93,7 +111,7 @@ export function diffFlow(a: FlowDoc, b: FlowDoc): { params: ParamEdit[]; structu
     before.delete(key(x.node, x.param));
   }
   for (const k of before.keys()) structure.push(`parameter ${k.replace("\u0000", ".")} removed`);
-  const ids = (f: FlowDoc) => f.nodes.map((n) => `${n.id}:${n.atom}`).join(",");
+  const ids = (f: FlowDoc) => f.nodes.map((n) => `${n.id}:${n.atom ?? n.box}`).join(",");
   if (ids(a) !== ids(b)) structure.push("nodes changed");
   const ws = (f: FlowDoc) => f.wires.map((w) => `${w.from}>${w.to}`).join(",");
   if (ws(a) !== ws(b)) structure.push("wires changed");
@@ -114,8 +132,8 @@ export function providerOf(packs: readonly PackDoc[], flow: string): { pack: Pac
  * flow replaces the base pack's flow of the same id, explicitly. Returns null
  * when there is nothing to carry (the base physics as shipped).
  */
-export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[], version = "0.1.0"): PackDoc | null {
-  if (!flows.length) return null;
+export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[], version = "0.1.0", boxes: readonly BoxDoc[] = []): PackDoc | null {
+  if (!flows.length && !boxes.length) return null;
   const top = base[base.length - 1];
   const replaces = flows.map((f) => {
     const p = providerOf(base, f.id);
@@ -130,7 +148,7 @@ export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[]
     kernel_range: top?.kernel_range ?? "*",
     licence: "Apache-2.0",
     replaces,
-    provides: { flows: [...flows] },
+    provides: { flows: [...flows], ...(boxes.length ? { boxes: [...boxes] } : {}) },
   };
 }
 
@@ -138,25 +156,31 @@ export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[]
  * The campaign pack that results from adopting `requests` (in order) over the
  * base stack: each flow edited by every adopted request that touches it.
  */
-export function packFor(base: readonly PackDoc[], requests: readonly Pick<ChangeRequest, "flow" | "edits">[]): PackDoc | null {
+export function packFor(base: readonly PackDoc[], requests: readonly Pick<ChangeRequest, "flow" | "edits" | "doc" | "boxes">[]): PackDoc | null {
   const flows = new Map<string, FlowDoc>();
+  const boxes = new Map<string, BoxDoc>();
   for (const r of requests) {
-    const cur = flows.get(r.flow) ?? providerOf(base, r.flow)?.doc;
+    for (const b of r.boxes ?? []) boxes.set(b.id, b);
+    if (!r.flow) continue;
+    const cur = r.doc ?? flows.get(r.flow) ?? providerOf(base, r.flow)?.doc;
     if (!cur) throw new Error(`no base pack provides ${r.flow}`);
     flows.set(r.flow, editFlow(cur, r.edits));
   }
-  return campaignPack(base, [...flows.values()]);
+  return campaignPack(base, [...flows.values()], "0.1.0", [...boxes.values()]);
 }
 
 /** Why a request cannot be shown for acceptance, or null. Schema checks only; the kernel validates the rest. */
 export function checkRequest(r: ChangeRequest, base: readonly PackDoc[]): string | null {
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(r.id)) return "request id must be lower-case text";
   if (!r.title.trim()) return "request needs a title";
+  if (!r.flow) return r.boxes?.length ? null : "request changes nothing";
   const p = providerOf(base, r.flow);
   if (!p) return `no pack in the stack provides ${r.flow}`;
-  if (!r.edits.length) return "request changes nothing";
+  if (!r.edits.length && !r.doc && !r.boxes?.length) return "request changes nothing";
+  if (r.doc && r.doc.id !== r.flow) return `the rewired flow is ${r.doc.id}, not ${r.flow}`;
+  const nodes = (r.doc ?? p.doc).nodes;
   for (const e of r.edits) {
-    const n = p.doc.nodes.find((x) => x.id === e.node);
+    const n = nodes.find((x) => x.id === e.node);
     if (!n) return `flow ${r.flow} has no node ${e.node}`;
     if (!Number.isFinite(e.after)) return `${e.node}.${e.param} must be a number`;
   }

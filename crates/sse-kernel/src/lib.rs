@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+pub mod block_maker;
+#[cfg(test)]
+mod block_maker_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;

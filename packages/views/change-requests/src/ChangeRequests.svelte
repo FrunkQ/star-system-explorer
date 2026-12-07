@@ -26,7 +26,7 @@
   const ws = $derived(ctx.workspace);
   const session = $derived(ctx.session);
 
-  const open = $derived(ws.requests.filter((r) => r.status === "draft" && r.edits.length));
+  const open = $derived(ws.requests.filter((r) => r.status === "draft" && (r.edits.length || r.doc || r.boxes?.length)));
   const inForce = $derived(ws.requests.filter((r) => r.status === "adopted"));
   const closed = $derived(ws.requests.filter((r) => r.status === "declined" || r.status === "superseded"));
 
@@ -34,7 +34,7 @@
   // The GM's own draft for the flow on the bench comes first, and comes back to the front whenever it changes.
   const gmDraft = $derived(open.find((r) => r.author === "gm" && (!ws.bench || r.flow === ws.bench.flow)));
   $effect(() => {
-    void JSON.stringify(gmDraft?.edits);
+    void JSON.stringify([gmDraft?.edits, gmDraft?.said]);
     chosen = null;
   });
   const current = $derived(
@@ -47,7 +47,7 @@
   $effect(() => {
     void ws.revision;
     const r = current;
-    const edits = JSON.stringify(r?.edits ?? []);
+    const edits = JSON.stringify([r?.edits ?? [], r?.said ?? [], r?.boxes?.map((b) => b.id) ?? []]);
     const ref = bench?.ref ?? null;
     const g = ++gen;
     preview = null;
@@ -101,6 +101,10 @@
       <div class="detail" role="region" aria-label="Request {current.title}">
         {#if current.rationale}<p class="why">{current.rationale}</p>{/if}
         {#if current.fixture}<p class="muted">This request is a sample document in the shape Orac files. Ask Orac under Agents for real ones.</p>{/if}
+        {#if current.said?.length}
+          <ul class="said" aria-label="What it changes">{#each current.said as line, i (i)}<li>{line}</li>{/each}</ul>
+        {/if}
+        {#if current.edits.length}
         <table class="diff">
           <caption>Diff · {current.flow}</caption>
           <thead><tr><th scope="col">Parameter</th><th scope="col" class="n">In force</th><th scope="col" class="n">Proposed</th></tr></thead>
@@ -110,6 +114,7 @@
             {/each}
           </tbody>
         </table>
+        {/if}
 
         {#if !preview}
           <p class="muted" aria-live="polite">Checking the stack with the kernel…</p>
@@ -155,7 +160,7 @@
         {#each inForce as r (r.id)}
           <li class="held">
             <span class="t">{r.title}</span>
-            <span class="edits">{r.edits.map((e) => `${e.node}.${e.param} ${paramText(e.before)} → ${paramText(e.after)}`).join("; ")}</span>
+            <span class="edits">{[...(r.said ?? []), ...r.edits.map((e) => `${e.node}.${e.param} ${paramText(e.before)} → ${paramText(e.after)}`)].join("; ")}</span>
             {#if editable}<button type="button" class="link" disabled={busy} onclick={() => withdraw(r)}>Withdraw</button>{/if}
           </li>
         {/each}
@@ -339,6 +344,11 @@
     align-items: center;
     padding: 8px 18px;
     border-top: var(--sse-line) solid var(--sse-rule);
+  }
+  .said {
+    margin: 4px 0 8px;
+    padding-left: 18px;
+    font-size: 13px;
   }
   .edits {
     grid-column: 1;
