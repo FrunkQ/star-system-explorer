@@ -148,7 +148,8 @@ fn packed_tiles_carry_the_same_numbers() {
         {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
         {"body":of("Earth"),"face":4,"level":1,"x":0,"y":1},
         {"body":of("Mars"),"face":0,"level":0,"x":0,"y":0},
-        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0}
+        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0},
+        {"body":of("Europa"),"face":0,"level":0,"x":0,"y":0}
     ]);
     let plain = send(
         &mut k,
@@ -179,7 +180,7 @@ fn packed_tiles_carry_the_same_numbers() {
         plain["tiles"].as_array().unwrap(),
         packed["tiles"].as_array().unwrap(),
     );
-    assert_eq!(pt.len(), 4);
+    assert_eq!(pt.len(), 5);
     assert_eq!(pt.len(), kt.len());
     let mut channels = std::collections::BTreeSet::new();
     for (p, q) in pt.iter().zip(kt) {
@@ -231,6 +232,7 @@ fn packed_tiles_carry_the_same_numbers() {
         "wetness",
         "maturity",
         "flow",
+        "top_rgb",
     ] {
         assert!(channels.contains(c), "{c} never seen: {channels:?}");
     }
@@ -238,6 +240,58 @@ fn packed_tiles_carry_the_same_numbers() {
     // the work: a few strings to decode instead of a million numbers to parse).
     let (a, b) = (plain.to_string().len(), packed.to_string().len());
     assert!(b * 5 < a * 4, "packed {b} against plain {a}");
+}
+
+/// OT2: on the binary lane a packed answer is the text answer key for key,
+/// with each base64 channel replaced by a segment reference whose bytes are
+/// the same bytes; nothing else moves, and the next plain call is plain.
+#[test]
+fn the_lane_carries_the_same_bytes() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let of = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let ask = serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,"packed":true,"tiles":[
+        {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
+        {"body":of("Europa"),"face":0,"level":0,"x":0,"y":0}
+    ]})
+    .to_string();
+    let text: serde_json::Value = serde_json::from_str(&k.handle_json(&ask)).unwrap();
+    let (laned, segs) = k.handle_lane(&ask);
+    let mut laned: serde_json::Value = serde_json::from_str(&laned).unwrap();
+    let (mut seen, mut used) = (0, std::collections::BTreeSet::new());
+    for t in laned["tiles"].as_array_mut().unwrap() {
+        for (key, v) in t["packed"].as_object_mut().unwrap() {
+            let i = v["$lane"]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{key} not on the lane")) as usize;
+            let (_, width, signed) = crate::adopt::PACKED_CHANNELS
+                .iter()
+                .find(|c| c.0 == key)
+                .unwrap();
+            assert_eq!(v["type"], crate::lane::dtype(*width, *signed), "{key}");
+            assert_eq!(segs[i].dtype, crate::lane::dtype(*width, *signed));
+            assert!(used.insert(i), "segment {i} named twice");
+            *v = crate::adopt::base64(&segs[i].bytes).into();
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, segs.len());
+    assert!(seen > 10, "{seen}");
+    assert_eq!(laned, text);
+    // Closed again: a plain call after a lane call is plain text.
+    let again: serde_json::Value = serde_json::from_str(&k.handle_json(&ask)).unwrap();
+    assert_eq!(again, text);
 }
 
 /// base-sol as it ships: measured air, temperature and water reach the
