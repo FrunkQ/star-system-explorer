@@ -89,6 +89,11 @@
     return out;
   });
   const mine = $derived(seen[subject?.address ?? ""] ?? {});
+  // The kernel's results (surfaces) come only from the read, so after an Undo they still describe the undone world until
+  // it lands, while `seen` already shows the value put back. Whatever acts on a result (Reach it, Could be) waits for
+  // a read at this revision: a press on the old answer would search the wrong way and say the wrong thing (7 Dec 2026,
+  // Mars "set to 0.235 M⊕, the nearest that gives it no field" right after the 1 g reach was undone).
+  const resultsFresh = $derived(!!scene.fixture || readAt >= ws.revision);
   // The reading chosen by pressing a unit anywhere (a card's figure, a strip's), per kind and scale class.
   const pick = (h: Handle) => chosenReading(ws.unit_choices, h.part.kind, aboutFor(h, cls));
   const cls = $derived(scaleClass(subject?.kind ?? "", typeof mine["body.mass"] === "number" ? (mine["body.mass"] as number) : undefined));
@@ -310,7 +315,7 @@
     {/if}
   </div>
   {#if on === "world" && keeps && !ws.branch && scene.system}
-    <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
+    <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
   {/if}
   <!-- On a phone the open strip docks across the full width above the time ruler, with the verdict over it (design
        section 15, "Phone"). -->
@@ -320,7 +325,7 @@
   {:else if open}
     {@const h = handles.find((x) => x.id === open)!}
     {#if h.box}
-      <Box {ctx} {scene} {subject} handle={h} facts={seen} {surfaces} {cls} {depth} {editable} reading={pick(h)} dots={dotsFor(h.id)} swept={sweptFor(h)} {commit} {pause} onclose={() => (open = null)} />
+      <Box {ctx} {scene} {subject} handle={h} facts={seen} {surfaces} fresh={resultsFresh} {cls} {depth} {editable} reading={pick(h)} dots={dotsFor(h.id)} swept={sweptFor(h)} {commit} {pause} onclose={() => (open = null)} />
     {:else}
       {#if h.id === "mass" && on === "star"}
         <StarChooser {ctx} facts={mine} systemFacts={seen[scene.system ?? ""] ?? {}} now_yr={ws.now_yr} {depth} {editable} {trying} commitMix={(edits, display, was, label) => commitMix(edits, display, was, label)} />
@@ -334,7 +339,7 @@
       {/if}
       {/if}
       {#if h.reach?.length && keeps && !ws.branch && scene.system && handleValue(h, mine) !== null}
-        <Reach {ctx} system={scene.system} address={subject.address} handle={h} value={handleValue(h, mine)!} results={resultsOf(surfaces, subject.address)} {cls} {depth} {commit} />
+        <Reach {ctx} system={scene.system} address={subject.address} handle={h} value={handleValue(h, mine)!} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} {commit} />
       {/if}
     {/if}
     {#if sweeping && sweeping.key.endsWith(`|${open}|${handleValue(h, mine)}`)}<p class="sweeping" role="status" data-sweeping>Running {h.names[depth === "curious" ? "curious" : "science"].toLowerCase()} across the strip{sweeping.total ? ` (${sweeping.done} of ${sweeping.total})` : ""}…</p>{/if}

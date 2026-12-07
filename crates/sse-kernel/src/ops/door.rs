@@ -251,6 +251,8 @@ impl Kernel {
                     None
                 };
                 self.water_zone = zones::from_packs(&ms);
+                self.base_physics =
+                    std::sync::Arc::new(crate::block_maker::BasePhysics::from_packs(&ms));
                 r
             }
         })
