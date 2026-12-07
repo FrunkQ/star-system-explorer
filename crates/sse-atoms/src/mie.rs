@@ -12,6 +12,7 @@ use sse_core::Dimension as D;
 use sse_flow::{Atom, AtomError, CostClass};
 
 const BH83: &str = "Bohren, C. F. and Huffman, D. R. 1983, Absorption and Scattering of Light by Small Particles, Wiley, chapter 4 (equations 4.53, 4.61, 4.62, 4.74) and appendix A (BHMIE): the Mie series for a homogeneous sphere, its efficiencies, asymmetry and amplitude functions. doi:10.1002/9783527618156";
+const HT74: &str = "Hansen, J. E. and Travis, L. D. 1974, Light scattering in planetary atmospheres, Space Science Reviews 16, 527, section 2.4 (equation 2.56): the gamma distribution of particle sizes, set by its effective radius and effective variance, and how a spread of sizes smooths the single sphere's ripples. doi:10.1007/BF00168069";
 const WIS80: &str = "Wiscombe, W. J. 1980, Improved Mie scattering algorithms, Applied Optics 19, 1505: how many terms the series needs (x + 4 x^⅓ + 2) and test values for checking a Mie code. doi:10.1364/AO.19.001505";
 
 /// Largest size parameter worked by the series; beyond it geometric optics
@@ -179,6 +180,75 @@ pub fn mie(x: f64, n: f64, k: f64, angles_rad: &[f64]) -> Result<Mie, String> {
     })
 }
 
+/// Points across a size spread: enough that the averaged efficiencies move
+/// by well under a percent when doubled at the size parameters a giant's
+/// clouds reach.
+const SPREAD_POINTS: usize = 48;
+
+/// What a cloud of spheres does to light when their sizes follow Hansen and
+/// Travis's gamma distribution, n(r) ∝ r^((1−3b)/b) e^(−r/(ab)), with
+/// effective radius `a` and effective variance `b` (equation 2.56): the
+/// efficiencies averaged over the spheres' cross-sections, the asymmetry
+/// over the light each scatters. `b` of zero is one sphere of radius `a`.
+/// Returns (Q_ext, Q_sca, g).
+pub fn mie_spread(
+    r_eff: f64,
+    v_eff: f64,
+    wavelength: f64,
+    n: f64,
+    k: f64,
+) -> Result<(f64, f64, f64), String> {
+    if !(r_eff > 0.0 && wavelength > 0.0) {
+        return Err(format!(
+            "a size spread needs a radius and wavelength above zero, got {r_eff} and {wavelength}"
+        ));
+    }
+    if !(0.0..0.5).contains(&v_eff) {
+        return Err(format!(
+            "an effective variance must be from 0 to below 0.5, got {v_eff}"
+        ));
+    }
+    let x_of = |r: f64| 2.0 * m::PI * r / wavelength;
+    if v_eff == 0.0 {
+        let o = mie(x_of(r_eff), n, k, &[])?;
+        return Ok((o.q_ext, o.q_sca, o.g));
+    }
+    // The distribution's standard deviation is about a sqrt(b); the range
+    // holds all but a negligible tail of the cross-section.
+    let s = m::sqrt(v_eff);
+    let lo = r_eff * (1.0 - 4.0 * s).max(0.02);
+    let hi = r_eff * (1.0 + 7.0 * s);
+    let p = (1.0 - 3.0 * v_eff) / v_eff;
+    let ln_w = |r: f64| p * m::ln(r) - r / (r_eff * v_eff) + 2.0 * m::ln(r);
+    let rs: Vec<f64> = (0..SPREAD_POINTS)
+        .map(|i| lo + (hi - lo) * i as f64 / (SPREAD_POINTS - 1) as f64)
+        .collect();
+    let top = rs.iter().map(|r| ln_w(*r)).fold(f64::MIN, f64::max);
+    let (mut area, mut ext, mut sca, mut gs) = (0.0, 0.0, 0.0, 0.0);
+    for (i, r) in rs.iter().enumerate() {
+        // Trapezoid weights; the cross-section area r² is inside ln_w.
+        let end = if i == 0 || i + 1 == SPREAD_POINTS {
+            0.5
+        } else {
+            1.0
+        };
+        let w = end * m::exp(ln_w(*r) - top);
+        let o = mie(x_of(*r), n, k, &[])?;
+        area += w;
+        ext += w * o.q_ext;
+        sca += w * o.q_sca;
+        gs += w * o.q_sca * o.g;
+    }
+    if area <= 0.0 {
+        return Err("a size spread with no particles in it".into());
+    }
+    Ok((
+        ext / area,
+        sca / area,
+        if sca > 0.0 { gs / sca } else { 0.0 },
+    ))
+}
+
 pub fn atoms() -> Vec<Box<dyn Atom>> {
     vec![Def {
         id: "sse.light.mie_scattering",
@@ -206,6 +276,35 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             let x = 2.0 * m::PI * r / lam;
             let o = mie(x, i[2], i[3].max(0.0), &[]).map_err(AtomError)?;
             Ok(vec![o.q_ext, o.q_sca, o.g])
+        },
+    }
+    .build(),
+    Def {
+        id: "sse.light.mie_size_spread",
+        version: "1.0.0",
+        inputs: vec![
+            port("radius", "particle.radius", D::LENGTH, Some((1e-10, 1.0))),
+            port("variance", "particle.size_variance", D::NONE, Some((0.0, 0.5))),
+            port("wavelength", "light.wavelength", D::LENGTH, Some((1e-8, 1e-1))),
+            port("index", "light.refractive_index", D::NONE, None),
+            port("absorption", "light.absorption_index", D::NONE, None),
+        ],
+        outputs: vec![
+            port("extinction", "particle.extinction_efficiency", D::NONE, None),
+            port("scattering", "particle.scattering_efficiency", D::NONE, None),
+            port("asymmetry", "particle.asymmetry", D::NONE, None),
+        ],
+        params: vec![],
+        cost: CostClass::Light,
+        references: &[HT74, BH83],
+        curious: "Real clouds hold drops of many sizes, never one. Each size makes its own pattern of bright and dark rings in the light; mixed together they blur into the smooth white of a cloud.",
+        science: "The Mie series averaged over Hansen and Travis's gamma distribution of sizes, n(r) ∝ r^((1−3b)/b) e^(−r/(ab)), effective radius a and effective variance b: extinction and scattering efficiencies weighted by cross-section, asymmetry by the light scattered. b = 0 is one sphere.",
+        formula: "Q̄ = ∫ Q(r) π r² n(r) dr / ∫ π r² n(r) dr,  ḡ = ∫ g Q_sca π r² n dr / ∫ Q_sca π r² n dr",
+        f: |i, _| {
+            let r = positive(i[0], "radius")?;
+            let lam = positive(i[2], "wavelength")?;
+            let (e, s, g) = mie_spread(r, i[1], lam, i[3], i[4].max(0.0)).map_err(AtomError)?;
+            Ok(vec![e, s, g])
         },
     }
     .build()]

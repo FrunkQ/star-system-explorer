@@ -29,6 +29,16 @@ use std::sync::Arc;
 
 /// The Mie series block: extinction, scattering, asymmetry of one sphere.
 const MIE: &str = "sse.light.mie_scattering";
+/// The same over a gamma spread of sizes (Hansen and Travis 1974).
+const MIE_SPREAD: &str = "sse.light.mie_size_spread";
+
+/// How widely a cloud's or haze's particle sizes spread where the sheet's
+/// index gives no spread of its own (`size_variance`, the spread a retrieved
+/// index was fitted with): effective variance 0.05, the gamma distribution
+/// Braude et al. 2020 (Icarus 338, 113589, section 3.3) fit Jupiter's
+/// clouds with. One sphere's Mie ripples (a 1 µm sphere's extinction dips
+/// by a quarter in the red) are not in any real cloud.
+pub const SIZE_VARIANCE: f64 = 0.05;
 use crate::table::Eye;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -71,8 +81,25 @@ pub struct GasLight {
     /// Rayleigh cross-section per molecule of the mix, m².
     pub rayleigh_m2: Vec<f64>,
     /// Absorption per molecule of the mix (each gas's mole fraction times
-    /// its cross-section, summed), m².
+    /// its cross-section, summed), m², with every gas at its deep share.
     pub absorb_m2: Vec<f64>,
+    /// Gases held to their vapour curve above their own deck: counted at
+    /// their share there, not at the deep share `absorb_m2` assumes.
+    #[serde(default)]
+    pub held: Vec<HeldGas>,
+}
+
+/// A gas whose share falls above a height (it condenses there, L4).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HeldGas {
+    /// Absorption per molecule of this gas, m², at each wavelength.
+    pub absorb_m2: Vec<f64>,
+    /// Its share of the air below `heights_m[0]`, as `absorb_m2` of the mix counts it.
+    pub deep_share: f64,
+    /// Heights, rising, m, and its share of the air at each; above the last
+    /// it keeps the last share.
+    pub heights_m: Vec<f64>,
+    pub shares: Vec<f64>,
 }
 
 /// What a material's particles are, for the slab block.
@@ -90,7 +117,9 @@ pub enum Optics {
 pub struct Material {
     pub omega: Vec<f64>,
     pub extinction: Vec<f64>,
-    pub asymmetry: f64,
+    /// Asymmetry at each wavelength: the Mie series' over the size spread
+    /// for a measured index, the given number for a colour-only material.
+    pub asymmetry: Vec<f64>,
 }
 
 /// One cloud deck of one cell.
@@ -162,27 +191,32 @@ impl Material {
         wavelengths_m: &[f64],
     ) -> Result<(Self, bool), String> {
         let mut stretched = false;
-        let (omega, extinction) = match optics {
+        let (omega, extinction, asym) = match optics {
             Optics::Index { table, radius_m } => {
-                // The Mie series, exact for a sphere of any size: anomalous
-                // diffraction overstates the scattering of particles smaller
-                // than the wavelength (a 0.05 µm haze about fourfold).
+                // The Mie series over the size spread, exact for spheres of
+                // any size: anomalous diffraction overstates the scattering
+                // of particles smaller than the wavelength (a 0.05 µm haze
+                // about fourfold), and the asymmetry is the particles' own,
+                // not a stand-in.
+                let v = table.size_variance.unwrap_or(SIZE_VARIANCE);
                 let (n0, k0, _) = table.at(at_nm);
-                let q0 = run(MIE, &[*radius_m, at_nm * 1e-9, n0, k0])?[0];
+                let q0 = run(MIE_SPREAD, &[*radius_m, v, at_nm * 1e-9, n0, k0])?[0];
                 let mut om = vec![];
                 let mut ex = vec![];
+                let mut gs = vec![];
                 for l in wavelengths_m {
                     let (n, k, s) = table.at(l * 1e9);
                     stretched |= s;
-                    let a = run(MIE, &[*radius_m, *l, n, k])?;
+                    let a = run(MIE_SPREAD, &[*radius_m, v, *l, n, k])?;
                     om.push(if a[0] > 0.0 {
                         (a[1] / a[0]).clamp(0.0, 1.0)
                     } else {
                         1.0
                     });
                     ex.push(if q0 > 0.0 { a[0] / q0 } else { 1.0 });
+                    gs.push(a[2].clamp(-1.0, 1.0));
                 }
-                (om, ex)
+                (om, ex, gs)
             }
             Optics::Colour(c) => {
                 let w = [
@@ -204,14 +238,14 @@ impl Material {
                         }
                     })
                     .collect();
-                (om, ex)
+                (om, ex, vec![asymmetry; wavelengths_m.len()])
             }
         };
         Ok((
             Material {
                 omega,
                 extinction,
-                asymmetry,
+                asymmetry: asym,
             },
             stretched,
         ))
@@ -268,13 +302,13 @@ fn slab(
     block: &dyn Atom,
     tau: impl Fn(usize) -> f64,
     omega: impl Fn(usize) -> f64,
-    g: f64,
+    g: impl Fn(usize) -> f64,
     n: usize,
 ) -> Result<Vec<(f64, f64)>, String> {
     (0..n)
         .map(|i| {
             let s = block
-                .eval(&[tau(i), omega(i).clamp(0.0, 1.0), g], &[])
+                .eval(&[tau(i), omega(i).clamp(0.0, 1.0), g(i)], &[])
                 .map_err(|e| format!("{SLAB}: {e}"))?;
             Ok((s[0], s[1]))
         })
@@ -377,23 +411,60 @@ impl Painter {
         } else {
             z1.max(0.0) + 1000.0 * h
         };
-        let a = &self.air;
-        let col = run(
-            "sse.light.gas_column_between",
-            &[a.p0_pa, z1, top, h, a.molecule_kg, a.gravity_m_s2],
-        )?[0];
-        let (s, ab) = (&self.gas.rayleigh_m2, &self.gas.absorb_m2);
+        let a = self.air.clone();
+        let column = |lo: f64, hi: f64| -> Result<f64, String> {
+            if hi <= lo {
+                return Ok(0.0);
+            }
+            Ok(run(
+                "sse.light.gas_column_between",
+                &[a.p0_pa, lo, hi, h, a.molecule_kg, a.gravity_m_s2],
+            )?[0])
+        };
+        let col = column(z1, top)?;
+        // Held gases: their molecules over the gap at the share they really
+        // have there, less what the deep share counted (L4).
+        let mut ab: Vec<f64> = self.gas.absorb_m2.iter().map(|x| x * col).collect();
+        for g in &self.gas.held {
+            let n = g.heights_m.len().min(g.shares.len());
+            if n == 0 {
+                continue;
+            }
+            let mut extra = 0.0;
+            for j in 0..n {
+                let lo = g.heights_m[j].max(z1);
+                let (hi, x) = if j + 1 < n {
+                    let (xa, xb) = (g.shares[j], g.shares[j + 1]);
+                    (
+                        g.heights_m[j + 1].min(top),
+                        if xa > 0.0 && xb > 0.0 {
+                            m::sqrt(xa * xb)
+                        } else {
+                            0.5 * (xa + xb)
+                        },
+                    )
+                } else {
+                    (top, g.shares[j])
+                };
+                extra += (x - g.deep_share) * column(lo, hi)?;
+            }
+            for (i, v) in ab.iter_mut().enumerate() {
+                *v = (*v + extra * g.absorb_m2.get(i).copied().unwrap_or(0.0)).max(0.0);
+            }
+        }
+        let s = &self.gas.rayleigh_m2;
         let v = slab(
             &*self.slab_block,
-            |i| (s[i] + ab[i]) * col,
+            |i| s[i] * col + ab[i],
             |i| {
-                if s[i] + ab[i] > 0.0 {
-                    s[i] / (s[i] + ab[i])
+                let t = s[i] * col + ab[i];
+                if t > 0.0 {
+                    s[i] * col / t
                 } else {
                     1.0
                 }
             },
-            0.0,
+            |_| 0.0,
             self.n(),
         )?;
         self.gaps.insert(key, v.clone());
@@ -416,7 +487,7 @@ impl Painter {
             &*self.slab_block,
             |i| t * mat.extinction[i],
             |i| mat.omega[i],
-            mat.asymmetry,
+            |i| mat.asymmetry[i],
             self.n(),
         )?;
         self.slabs.insert((material, q), v.clone());
