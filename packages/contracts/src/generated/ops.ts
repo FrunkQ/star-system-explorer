@@ -121,6 +121,7 @@ export const OPS = {
   rules: { cost: "light", reads: true, gm: true, answers: ["rules_listed"] },
   orbits_at: { cost: "light", reads: true, gm: false, answers: ["orbits_placed"] },
   ship_power: { cost: "trivial", reads: true, gm: false, answers: ["ship_power_is"] },
+  ship_sums: { cost: "trivial", reads: true, gm: false, answers: ["ship_sums_are"] },
   log_flight: { cost: "trivial", reads: false, gm: false, answers: ["flight_logged"] },
   flight_log: { cost: "light", reads: true, gm: false, answers: ["flight_log_is"] },
   solve_flight: { cost: "light", reads: true, gm: false, answers: ["flight_solved"] },

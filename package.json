@@ -14,7 +14,6 @@
     "packages/views/body",
     "packages/views/compare",
     "packages/views/biosphere",
-    "packages/views/route",
     "packages/views/galaxy-chart",
     "packages/views/explore",
     "packages/views/foam-map",

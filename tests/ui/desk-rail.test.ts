@@ -36,8 +36,8 @@ test("Run leaves off Sizes, Life, Stories, Roll call, The physics, Look up, Post
     const run = labels(s, "run");
     assert.deepEqual(run, labels(s).filter((l) => !OFF_RUN.includes(l)), s);
   }
-  assert.deepEqual([...labels("system", "run")].sort(), ["Atlas", "Chart", "Hazard map", "Route", "Ships and stations", "Sky from here", "Switchboard", "Voyages"]);
-  for (const l of ["Globe", "Cutaway", "Sky from here", "Land", "Route to here", "Codes", "Atlas", "Switchboard"]) assert.ok(labels("world", "run").includes(l), l);
+  assert.deepEqual([...labels("system", "run")].sort(), ["Atlas", "Chart", "Hazard map", "Ships and stations", "Sky from here", "Switchboard", "Voyages"]);
+  for (const l of ["Globe", "Cutaway", "Sky from here", "Land", "Voyage to here", "Codes", "Atlas", "Switchboard"]) assert.ok(labels("world", "run").includes(l), l);
   // Every off-Run entry is still on the other two desks.
   for (const d of DESKS.filter((x) => x !== "run")) for (const s of RAIL_SCALES) for (const l of OFF_RUN) if (labels(s).includes(l)) assert.ok(labels(s, d).includes(l), `${d} ${s} ${l}`);
 });

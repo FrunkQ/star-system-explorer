@@ -8,6 +8,7 @@ packs/base-cosmos/pack.json
 packs/base-life/pack.json
 packs/base-light/pack.json
 packs/base-nav/pack.json
+packs/base-parts/pack.json
 packs/base-physics/formulas/activity.json
 packs/base-physics/formulas/air.json
 packs/base-physics/formulas/atmosphere.json
@@ -56,6 +57,7 @@ packs/base-physics/formulas/weather.json
 packs/base-physics/pack.json
 packs/base-place/pack.json
 packs/base-reference/pack.json
+packs/base-ships/pack.json
 packs/base-small-bodies/pack.json
 packs/base-sol/motion/earth-orientation.json
 packs/base-sol/motion/elpmpp02.moon.json
