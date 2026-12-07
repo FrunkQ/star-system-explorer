@@ -3,7 +3,7 @@
 // beam's glow in air (the few-step march against a fine one), nothing glowing in vacuum, thick air dimming the light.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airHere, beamShare, carriedLamp, lampCandela, lampGlow, lampLux, lampOf, lampRgb, lampsToDraw, luminousEfficacy, NO_AIR, starLuxAtTop, MAX_LAMPS, type LampLight, type AirHere } from "../src/lights.ts";
+import { airHere, beamShare, carriedLamp, glowPeak, lampCandela, lampGlow, lampLux, lampOf, lampRgb, lampsToDraw, luminousEfficacy, NO_AIR, starLuxAtTop, MAX_LAMPS, type LampLight, type AirHere } from "../src/lights.ts";
 
 const near = (a: number, b: number, rel: number, what: string) => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${what}: ${a} vs ${b}`);
 
@@ -97,4 +97,16 @@ test("the walker's own lamp is held beside the eye and points where the eye look
   const l = carriedLamp({ flux_lm: 1000, beam_deg: 20 }, [0, 0, 1.6], [1, 0, 0], true);
   assert.deepEqual(l.aim, [1, 0, 0]);
   assert.ok(l.at[1] < 0 && l.at[2] < 1.6, "to the right of and below the eye");
+});
+
+test("a lamp's brightest glow in view: none without air, at least the glow along any one ray, more in thicker air", () => {
+  const eye: [number, number, number] = [0, 0, 1.7];
+  const l = carriedLamp({ flux_lm: 1000, beam_deg: 20 }, eye, [1, 0, 0], true);
+  const thin: AirHere = { ext: [1.2e-5, 2.6e-5, 5.8e-5], gas: [5.8e-6, 13.6e-6, 33.1e-6], haze: [0, 0, 0], g: 0 };
+  const thick: AirHere = { ext: [2e-3, 4e-3, 8e-3], gas: [1.5e-3, 3e-3, 6e-3], haze: [5e-4, 5e-4, 5e-4], g: 0.7 };
+  assert.equal(glowPeak(l, eye, NO_AIR), 0);
+  const ahead = lampGlow(l, eye, [1, 0, 0], 1e4, thin);
+  assert.ok(glowPeak(l, eye, thin) >= 0.2126 * ahead[0] + 0.7152 * ahead[1] + 0.0722 * ahead[2], "the peak is at least the glow straight down the beam");
+  assert.ok(glowPeak(l, eye, thick) > 50 * glowPeak(l, eye, thin), "Venus-thick air glows far more than Earth's");
+  assert.equal(glowPeak({ ...l, on: false }, eye, thick), 0, "a lamp switched off has no glow");
 });

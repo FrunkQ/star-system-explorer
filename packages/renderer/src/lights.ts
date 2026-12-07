@@ -227,6 +227,25 @@ export function lampGlow(l: LampLight, eye: V3, dir: V3, far: number, air: AirHe
   return out;
 }
 
+/**
+ * The brightest beam glow a lamp can put in view (the light's own units, as `lampGlow`, luminance-weighted): its glow
+ * along rays every 30 degrees round the eye and every 20 from 60 below to 60 above, each 10 km long. A glow under
+ * the bottom display step at the frame's exposure (hot-glow.ts GLOW_FLOOR, the one floor for glows) is not marched
+ * on the GPU; in thick air it always shows.
+ */
+export function glowPeak(l: LampLight, eye: V3, air: AirHere): number {
+  if (!l.on || air.gas[1] + air.haze[1] <= 0) return 0;
+  let best = 0;
+  for (let az = 0; az < 12; az++)
+    for (let el = -3; el <= 3; el++) {
+      const a = (az * Math.PI) / 6;
+      const e = (el * Math.PI) / 9;
+      const g = lampGlow(l, eye, [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)], 1e4, air);
+      best = Math.max(best, 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]);
+    }
+  return best;
+}
+
 /** How far a lamp's light is worth drawing: where its lux on a face-on surface fall to `floor_lux` (inverse square). */
 export function lampReach(l: Pick<LampLight, "flux_lm" | "beam_deg">, floor_lux = 1e-3): number {
   return Math.sqrt(lampCandela(l) / floor_lux);

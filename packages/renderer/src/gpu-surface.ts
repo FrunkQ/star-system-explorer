@@ -332,6 +332,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const lamps = createLampNodes();
 
   // The sky: a dome round the eye.
+  /** Below this sine of elevation every ray ends on the near ground (3 degrees down meets it within 20 eye heights). */
+  const DOME_GLOW_BELOW = -0.05;
   const skyMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false });
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
@@ -343,7 +345,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const disc = smoothstep(r2.mul(1.2), r2.mul(0.8), ang).mul(select(d.z.lessThan(-0.01), float(0), float(1)));
     const sunL = uSunRgb.mul(transAt(uEyeZ, d.z)).mul(disc).mul(float(1).div(max(uSunR.mul(uSunR).mul(Math.PI), 1e-9)).mul(0.02));
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
-    const c = sky.add(sunL).add(lamps.glowAlong(positionWorld)).mul(uExp);
+    // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
+    // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
+    const c = sky.add(sunL).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -660,7 +664,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         put(eTex, ga.irradiance);
       }
       uR.value = ga.radius_m;
-      lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR);
+      lamps.set(isTrue ? (f.lights ?? []) : [], f.eye, f.lux_per_unit ?? 0, f.air ? airHere(ga.shape, ga.radius_m, f.eye[2]) : NO_AIR, f.exposure);
       uTop.value = ga.luts.top - 1;
       uHs.value = Math.max(1, ga.shape.scale_height * ga.radius_m);
       // The view tables, again only when the eye's height moves by a two-hundredth of a scale height or the sun's
