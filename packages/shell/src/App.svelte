@@ -1058,14 +1058,17 @@
     const t = setTimeout(() => noteWorldChosen(sc.system, sel), 1000);
     return () => clearTimeout(t);
   });
-  // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
+  // The calendar shown (kernel calendar): the campaign's own, else a pack's; read again whenever the pack stack or the
+  // record changes (a GM or an import sets the campaign's calendars as a write).
   $effect(() => {
     const s = session;
     void status.stack;
+    void status.hash;
     if (!s) return;
     const sky = viewAnchor;
-    // A real-sky system counts its days from its own anchor (time.j2000_s), never a typed copy of it.
-    s.calendar().then((r) => (ws.pack_calendar = sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
+    // A real-sky system counts its days from its own anchor (time.j2000_s), never a typed copy of it, unless the
+    // campaign keeps a calendar of its own.
+    s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
   const timed = $derived(withPhases(scene, phases, places, motions, motion, spins));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.

@@ -3403,9 +3403,28 @@ pub enum Request {
         edge = "a scan of the universe events"
     )]
     CampaignNow,
-    /// The top pack's calendar (`provides.other.calendar`), checked at load.
-    #[op(trivial, reads, answers = "calendar_is", edge = "read at load")]
+    /// The calendar the screens show: the campaign's own shown calendar
+    /// (`set_calendars`), else the top pack's (`provides.other.calendar`),
+    /// checked at load. With the campaign's whole list when it has one.
+    #[op(
+        trivial,
+        reads,
+        answers = "calendar_is",
+        edge = "read at load, or a scan of the universe events"
+    )]
     Calendar,
+    /// Write the campaign's own calendars (a GM's, or a V3 import's): each in
+    /// a pack calendar's shape (`epoch_s` whole seconds from the universe's
+    /// present), and the name of the one shown (the first when absent). It
+    /// replaces the list; an empty list clears it, and the pack's shows again.
+    #[op(trivial, writes, answers = "calendar_is", edge = "one universe event")]
+    SetCalendars {
+        #[ts(type = "unknown[]")]
+        calendars: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        shown: Option<String>,
+    },
     /// The intent registry (J5): built-in kinds and the stack's
     /// (`provides.other.intents`), with their fields, who applies them and
     /// whether they ever apply without the GM; the seat plan in force; and
@@ -5916,10 +5935,24 @@ pub enum Response {
         state_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
+    /// `source` is `campaign` when it is the campaign's own; then `calendars`
+    /// is the campaign's whole list and `shown` the name shown.
     CalendarIs {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         calendar: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        calendars: Option<Vec<serde_json::Value>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        shown: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
     },
     /// `formation_record`: `source` is `formation`, `v3` or `facts`. For a
     /// grown system, `request` is the formation request its adoption kept,

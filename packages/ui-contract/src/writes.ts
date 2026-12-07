@@ -31,6 +31,8 @@ export const SHARED_WRITE_OPS = [
   "add_actor",
   "add_note",
   "set_campaign_now",
+  // The campaign's own calendars (a GM's, or a V3 import's).
+  "set_calendars",
   // A link between two places (a route on the Local galaxy map).
   "set_link",
   // The universe's home galaxy, a system's place in it, a field star catalogued.

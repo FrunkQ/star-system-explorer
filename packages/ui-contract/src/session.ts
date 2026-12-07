@@ -56,7 +56,19 @@ export interface PackCalendar {
   /** Long years (a day added to `leap_month`, counted from 0), as the kernel's calendar gives them. */
   leap?: { every: number; except_every?: number; but_every?: number };
   leap_month?: number;
+  /** A calendar that counts a number, not days (a stardate): `units_per_year` units a year, written to `digits` places by `{value}`. */
+  ratio?: { units_per_year: number; digits?: number };
   format: string;
+}
+
+/** The calendar the screens show, and where it comes from: the campaign's own list (`set_calendars`), else a pack's. */
+export interface CalendarRead {
+  ok: true;
+  calendar?: PackCalendar;
+  /** "campaign" when it is the campaign's own; then `calendars` is its whole list and `shown` the one shown. */
+  source?: "campaign";
+  calendars?: PackCalendar[];
+  shown?: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { readsOnly } from "../../contracts/src/index.ts";
@@ -268,8 +280,10 @@ export interface ViewSession {
   campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }>;
   /** Move the campaign's now (kernel `set_campaign_now`); GM only. */
   setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }>;
-  /** The top pack's calendar (kernel `calendar`), if any pack gives one. */
-  calendar(): Promise<{ ok: true; calendar?: PackCalendar } | { ok: false; code: string; message: string }>;
+  /** The calendar shown (kernel `calendar`): the campaign's own, else the top pack's, if any. */
+  calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }>;
+  /** Write the campaign's own calendars and the one shown (kernel `set_calendars`); an empty list clears them. GM only. */
+  setCalendars?(calendars: PackCalendar[], shown?: string): Promise<CalendarRead | { ok: false; code: string; message: string }>;
   /** How a system in the open universe was made (kernel `formation_record`, F10): a grown system's run, re-run from its kept request. GM only. */
   formationRecord?(system: string): Promise<{ ok: true; result: import("./formation-record.ts").FormationRecordRead } | { ok: false; code: string; message: string }>;
   /** Every system in the open universe that has facts (kernel `systems`): adopted ones and authored ones. */
@@ -1740,11 +1754,18 @@ export class Session implements ViewSession {
     return w.ok ? { ok: true, state_hash: String(w.reply.state_hash ?? (await this.stateHash())) } : w;
   }
 
-  async calendar(): Promise<{ ok: true; calendar?: PackCalendar } | { ok: false; code: string; message: string }> {
+  async calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "calendar" });
     if (r.type !== "calendar_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const c = (r as unknown as { calendar?: PackCalendar }).calendar;
-    return c ? { ok: true, calendar: c } : { ok: true };
+    return calendarRead(r);
+  }
+
+  async setCalendars(calendars: PackCalendar[], shown?: string): Promise<CalendarRead | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sets the campaign's calendars" };
+    // A write intent, so players replaying the game master's log read the same calendar.
+    const w = await this.#write("set_calendars", { calendars: calendars as unknown as Json, ...(shown !== undefined ? { shown } : {}) });
+    if (!w.ok) return w;
+    return w.reply.type === "calendar_is" ? calendarRead(w.reply) : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
@@ -1860,4 +1881,9 @@ async function call(client: KernelClient, request: unknown, lane = false): Promi
   const lanes: ArrayBuffer[] = [];
   const text = await client.callRaw(encodeRequest(request), lanes);
   return parseLane(text, lanes) as Raw;
+}
+
+function calendarRead(r: Raw): CalendarRead {
+  const c = r as unknown as { calendar?: PackCalendar; source?: string; calendars?: PackCalendar[]; shown?: string };
+  return { ok: true, ...(c.calendar ? { calendar: c.calendar } : {}), ...(c.source === "campaign" ? { source: "campaign" as const, calendars: c.calendars ?? [], ...(c.shown ? { shown: c.shown } : {}) } : {}) };
 }

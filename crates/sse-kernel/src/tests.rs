@@ -4299,3 +4299,94 @@ fn typed_seconds_past_2_53_stay_exact() {
         serde_json::from_str(&k.handle_json(r#"{"op":"campaign_now"}"#)).unwrap();
     assert_eq!(r["at_s"].as_i64(), Some(exact), "{r}");
 }
+
+/// The campaign's own calendars (TP, for V3 imports and the GM): written on
+/// the record, shown ahead of a pack's, replaced whole, cleared by an empty
+/// list; checked like a pack's; a ratio calendar (a stardate) is a calendar.
+#[test]
+fn a_campaign_holds_its_own_calendars() {
+    let mut k = crate::Kernel::new();
+    let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+    };
+    let pack = |p: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(root().join(p)).unwrap()).unwrap()
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-time/pack.json"), pack("tests/fixtures/packs/imperial-calendar.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "cal", "seed": "cal"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["format"], "{day:03}-{year}",
+        "the pack's, until the campaign has one: {c}"
+    );
+    assert!(c.get("source").is_none(), "{c}");
+
+    let shire = serde_json::json!({"name": "Shire", "epoch_s": -86400, "epoch_year": 1420, "day_s": 86400.0, "year_days": 360.0, "format": "{day} of {year}"});
+    let star = serde_json::json!({"name": "Stardate", "epoch_s": 0, "epoch_year": 41000, "day_s": 86400.0, "year_days": 365.25, "ratio": {"units_per_year": 1000.0, "digits": 1}, "format": "Stardate {value}"});
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star], "shown": "Stardate"}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["source"], "campaign");
+    assert_eq!(r["shown"], "Stardate");
+    assert_eq!(r["calendar"]["ratio"]["units_per_year"], 1000.0);
+    assert!(r["event_id"].is_string(), "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["name"], "Stardate",
+        "the campaign's shown one, ahead of the pack's: {c}"
+    );
+    assert_eq!(c["calendars"].as_array().unwrap().len(), 2);
+
+    // Checked as a pack's is, and names must be one each; a refused write changes nothing.
+    for (bad, says) in [
+        (
+            serde_json::json!([{"name": "Bad", "epoch_s": 0, "day_s": 86400.0, "year_days": 360.0, "months": [{"name": "Only", "days": 30}], "format": "{day}"}]),
+            "months add to 30",
+        ),
+        (serde_json::json!([shire, shire]), "two calendars"),
+        (
+            serde_json::json!([{"name": "Ratio", "epoch_s": 0, "day_s": 86400.0, "year_days": 365.0, "ratio": {"units_per_year": 0.0}, "format": "{value}"}]),
+            "ratio",
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_calendars", "calendars": bad}),
+        );
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(says), "{r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire], "shown": "Nowhere"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(
+        send(&mut k, serde_json::json!({"op": "calendar"}))["calendar"]["name"],
+        "Stardate"
+    );
+
+    // Without `shown`, the first; an empty list gives the pack's back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star]}),
+    );
+    assert_eq!(r["shown"], "Shire", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": []}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["calendar"]["format"], "{day:03}-{year}", "{r}");
+    assert!(r.get("source").is_none(), "{r}");
+}

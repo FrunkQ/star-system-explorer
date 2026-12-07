@@ -629,13 +629,63 @@ impl Kernel {
     }
 
     pub(crate) fn calendar(&mut self) -> Result<Response, Response> {
-        Ok(Response::CalendarIs {
-            calendar: self
-                .observe
-                .calendar
-                .as_ref()
-                .map(|c| serde_json::to_value(c).expect("plain data")),
+        let own = self
+            .universe
+            .as_ref()
+            .and_then(|u| orbits::campaign_calendars(&u.chronicle, &u.root));
+        Ok(match own {
+            Some(c) => calendars_are(&c, None),
+            None => Response::CalendarIs {
+                calendar: self
+                    .observe
+                    .calendar
+                    .as_ref()
+                    .map(|c| serde_json::to_value(c).expect("plain data")),
+                source: None,
+                calendars: None,
+                shown: None,
+                event_id: None,
+            },
         })
+    }
+
+    pub(crate) fn set_calendars(
+        &mut self,
+        args::SetCalendars { calendars, shown }: args::SetCalendars,
+    ) -> Result<Response, Response> {
+        let calendars = calendars
+            .into_iter()
+            .map(|v| {
+                serde_json::from_value::<orbits::Calendar>(v)
+                    .map_err(|e| err("bad_request", format!("calendar: {e}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let cals = orbits::CampaignCalendars { calendars, shown };
+        let u = self.universe()?;
+        let e = orbits::campaign_calendars_event(&u.chronicle, &u.root, &cals)?;
+        let id = u
+            .chronicle
+            .append(e)
+            .map_err(|e| err("chronicle", format!("{e}")))?;
+        if cals.calendars.is_empty() {
+            return self.calendar().map(|r| match r {
+                Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    ..
+                } => Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    event_id: Some(id.hex()),
+                },
+                r => r,
+            });
+        }
+        Ok(calendars_are(&cals, Some(id.hex())))
     }
 
     pub(crate) fn import_v3(
@@ -842,5 +892,18 @@ impl Kernel {
             state_hash: latest_hash(&u.chronicle),
             declared_tag: (!declare.is_empty()).then(|| declare.join(", ")),
         })
+    }
+}
+
+/// The campaign's own calendars as `calendar` answers them.
+fn calendars_are(c: &orbits::CampaignCalendars, event_id: Option<String>) -> Response {
+    let v = |c: &orbits::Calendar| serde_json::to_value(c).expect("plain data");
+    let shown = c.shown();
+    Response::CalendarIs {
+        calendar: shown.map(v),
+        source: Some("campaign".into()),
+        calendars: Some(c.calendars.iter().map(v).collect()),
+        shown: shown.map(|s| s.name.clone()),
+        event_id,
     }
 }

@@ -139,6 +139,7 @@ export const OPS = {
   set_campaign_now: { cost: "trivial", reads: false, gm: false, answers: ["campaign_now_is"] },
   campaign_now: { cost: "trivial", reads: true, gm: false, answers: ["campaign_now_is"] },
   calendar: { cost: "trivial", reads: true, gm: false, answers: ["calendar_is"] },
+  set_calendars: { cost: "trivial", reads: false, gm: false, answers: ["calendar_is"] },
   intents: { cost: "light", reads: true, gm: true, answers: ["intents_listed"] },
   set_seats: { cost: "trivial", reads: false, gm: true, answers: ["seats_set"] },
   send_intent: { cost: "light", reads: false, gm: true, answers: ["intent_sent"] },

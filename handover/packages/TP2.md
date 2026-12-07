@@ -49,6 +49,12 @@ Core golden (`tests/golden/contract.jsonl`) and the `time`, `time-generated`, `f
 
 Area golden `place-chain` moves too (after the op table merged): a chain asked with no date and no campaign clock set reads at the universe's present, not the origin, so its `at_s` is `present_s` and the system's reach is measured at that date. `known_to` with no time reads the later of the latest event and the present.
 
+## Campaign calendars (next PR, on 1027's axis)
+
+For V3 imports and the GM: op `set_calendars {calendars, shown?}` (a shared write) keeps the campaign's own calendars on the universe root (`time.campaign_calendars`, field `campaign.calendars`, one JSON text); `calendar` answers the campaign's shown calendar ahead of any pack's, with `source: "campaign"`, the list and `shown`. An empty list clears them. Same shape and check as a pack calendar (`epoch_s` whole seconds from the present), plus `ratio {units_per_year, digits}` for a calendar that counts a number (V3's RATIO_LINEAR, a stardate), written by the `{value}` token in both date formatters. The shell reads it again when the record changes, and a campaign's calendar wins over a real-sky system's own.
+
+V3 time to universe seconds (for the importer): `universeSecondOf(Date.parse(anchor.utc), PRESENT_S) + (v3_s - anchor.master_t)`, with V3's shipped anchor (master_t 435084631200000000 at 1970-01-01T00:00:00Z) when a save carries none.
+
 ## Left (next PRs)
 
 From the launch lock-in review (`sse4/audits/what-locks-in-at-launch-2026-12-07.md` section 4, 7 Dec). Done here: the session clock's tag is `sse.clock/2` (its seconds are now universe seconds; a `/1` save is refused, not misread). Owned by track TP, next PR, before launch:

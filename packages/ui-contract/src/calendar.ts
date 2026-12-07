@@ -14,6 +14,7 @@
  * every device.
  */
 import { constant } from "./sheet.ts";
+import { sayNumber } from "./figures.ts";
 
 export interface Calendar {
   name: string;
@@ -39,6 +40,8 @@ export interface Calendar {
    * day of the anchor's year.
    */
   week?: { names: string[]; first_day?: number; continuous?: boolean };
+  /** A calendar that counts a number, not days (V3's RATIO_LINEAR, a stardate): `units_per_year` units in each year of `year_days` days, from `epoch_year` at the anchor, written to `digits` places by `{value}`. */
+  ratio?: { units_per_year: number; digits?: number };
   /**
    * How a date is written. Tokens: {year}, {day} (day of the year),
    * {month} (name), {mday} (day of the month), {weekday}, {name} (the named
@@ -90,7 +93,8 @@ export function checkCalendar(c: unknown): string[] {
   if (typeof cal.epoch_s !== "number" || !Number.isFinite(cal.epoch_s)) out.push("epoch_s is missing");
   if (cal.epoch_year !== undefined && !Number.isInteger(cal.epoch_year)) out.push("epoch_year must be a whole number");
   if (typeof cal.format !== "string") out.push("format is missing");
-  if (!Number.isInteger(cal.year_days) || (cal.year_days ?? 0) < 1) out.push("year_days must be a whole number of at least 1");
+  if (cal.ratio ? !((cal.year_days ?? 0) > 0) : !Number.isInteger(cal.year_days) || (cal.year_days ?? 0) < 1) out.push(cal.ratio ? "year_days must be positive" : "year_days must be a whole number of at least 1");
+  if (cal.ratio && !(cal.ratio.units_per_year > 0)) out.push("ratio needs a positive units_per_year");
   if (!(typeof cal.day_s === "number" && cal.day_s > 0)) out.push("day_s must be positive");
   if (cal.months) {
     const sum = cal.months.reduce((s, m) => s + m.days, 0);
@@ -196,10 +200,19 @@ export function formatDate(cal: Calendar, t_s: number, anchor: Anchor = epochOf(
         return d.weekday ?? "";
       case "name":
         return d.name ?? "";
+      case "value":
+        return ratioValue(cal, t_s, anchor) ?? "";
       default:
         return all;
     }
   });
+}
+
+/** A ratio calendar's number at `t_s` (a stardate), written to its places; undefined for a calendar of days. */
+export function ratioValue(cal: Calendar, t_s: number, anchor: Anchor = epochOf(cal)): string | undefined {
+  const r = cal.ratio;
+  if (!r) return undefined;
+  return sayNumber(anchor.year + ((t_s - anchor.at_s) / (cal.day_s * cal.year_days)) * r.units_per_year, 3, { decimals: r.digits ?? 0, ungrouped: true });
 }
 
 /** Universe second at the start of a day of the year. */

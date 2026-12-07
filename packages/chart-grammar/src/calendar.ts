@@ -32,6 +32,8 @@ export interface Calendar {
   /** Optional long years: a year whose number divides by `every` has a day more (added to month `leap_month`, from 0), except those dividing by `except_every` unless they divide by `but_every` (the Gregorian rule is 4, 100, 400). */
   leap?: { every: number; except_every?: number; but_every?: number };
   leap_month?: number;
+  /** A calendar that counts a number, not days (a stardate): `units_per_year` units a year from `epoch_year` at the epoch, to `digits` places by `{value}`. */
+  ratio?: { units_per_year: number; digits?: number };
   /**
    * Optional date format. Placeholders: {year}, {day} (day of the year, from
    * 1), {day:03} (zero-padded to 3), {month}, {mday} or {d} (day of the
@@ -58,9 +60,9 @@ export function defaultCalendarAt(epoch_s: bigint, birth_s: bigint | null = null
  * the universe's present (as every pack date does, TP2); the ruler's years are the viewed star's age, read against its
  * birth second (`birth_s`; the present when not known).
  */
-export function fromPackCalendar(pc: { name: string; epoch_s: number; epoch_year?: number; day_s: number; year_days: number; months?: { name: string; days: number }[]; leap?: Calendar["leap"]; leap_month?: number; format: string }, birth_s: bigint | null = null): Calendar {
+export function fromPackCalendar(pc: { name: string; epoch_s: number; epoch_year?: number; day_s: number; year_days: number; months?: { name: string; days: number }[]; leap?: Calendar["leap"]; leap_month?: number; ratio?: Calendar["ratio"]; format: string }, birth_s: bigint | null = null): Calendar {
   const exact = PRESENT_S + BigInt(Math.round(pc.epoch_s));
-  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: clockYears(exact - (birth_s ?? PRESENT_S)), epoch_s: exact, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), format: pc.format };
+  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: clockYears(exact - (birth_s ?? PRESENT_S)), epoch_s: exact, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), ...(pc.ratio ? { ratio: pc.ratio } : {}), format: pc.format };
 }
 
 /** Problems with a calendar document, as sentences; empty when usable. */
@@ -178,6 +180,7 @@ export function dateWords(at: number | bigint, c: Calendar, time = false): strin
   const fmt = c.format ?? (p.month ? "{mday} {month}, year {year}" : "Year {year}, day {day}");
   const pad = (n: number, w: number) => String(n).padStart(w, "0");
   const s = fmt.replace(/\{(\w+)(?::0(\d))?\}/g, (_, k: string, w?: string) => {
+    if (k === "value" && c.ratio) return sayNumber((c.epoch_year ?? 1) + ((minutesFrom(at, c) * 60) / (c.day_s * c.year_days)) * c.ratio.units_per_year, 3, { decimals: c.ratio.digits ?? 0, ungrouped: true });
     const v = k === "year" ? p.year : k === "day" ? p.day : k === "mday" || k === "d" ? (p.mday ?? p.day) : k === "month" ? (p.month ?? "") : k === "hh" ? p.hh : k === "mm" ? p.mm : `{${k}}`;
     return typeof v === "number" && w ? pad(v, Number(w)) : String(v);
   });
