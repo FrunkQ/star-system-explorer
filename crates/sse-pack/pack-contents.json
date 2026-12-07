@@ -605,8 +605,8 @@
       "key": "palette",
       "rule": "by_id",
       "physics": true,
-      "read_by": "screens",
-      "floor": null,
+      "read_by": "both",
+      "floor": "base-parts",
       "about": "Ship parts palette."
     },
     {
@@ -733,8 +733,8 @@
       "key": "ship_design",
       "rule": "whole",
       "physics": true,
-      "read_by": "screens",
-      "floor": null,
+      "read_by": "both",
+      "floor": "base-ships",
       "about": "Ship design rules."
     },
     {

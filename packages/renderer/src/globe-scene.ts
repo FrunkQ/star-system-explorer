@@ -24,6 +24,8 @@ import { airLuts, airShapeOf, type AirLuts, type AirShape } from "./air-luts.ts"
 import type { Air } from "./atmosphere.ts";
 import type { AuroraDraw } from "./aurora.ts";
 import { trueLook, type TrueBody } from "./true-body.ts";
+import { globeWire, type GlobeWire } from "./globe-wire.ts";
+import type { WireLook } from "./wire-look.ts";
 
 /** What the globe level draws this frame. */
 export interface GlobeLook {
@@ -45,6 +47,11 @@ export interface GlobeLook {
    * worn from the prepared tiles.
    */
   stored?: Omit<TrueBody, "pole"> | null;
+  /**
+   * Wireframe (WF2): the globe in the viewer's look (wire-look.ts), its coasts and height contours over it
+   * (globe-wire.ts), in the view's inks. Absent or null: the recipe's picture.
+   */
+  wire?: { look: WireLook; line: string; ground: string; coast: string; faint: string } | null;
 }
 
 /** The camera's distance in globe radii. */
@@ -186,8 +193,50 @@ function graticule(frame: [Vec3, Vec3, Vec3], spacing: number, opacity: number):
   return out;
 }
 
+// Built once a surface: its coasts and contours.
+const wires = new WeakMap<Prepared, GlobeWire>();
+
+/** Unit-globe segments (x, y, z pairs) turned to the view and set at the globe's place: one two-point line each. */
+function segmentsSeen(seg: Float32Array, frame: [Vec3, Vec3, Vec3]): Vec3[][] {
+  const out: Vec3[][] = [];
+  const at = (k: number): Vec3 => {
+    const x = seg[k]!;
+    const y = seg[k + 1]!;
+    const z = seg[k + 2]!;
+    return [frame[0][0] * x + frame[1][0] * y + frame[2][0] * z, frame[0][1] * x + frame[1][1] * y + frame[2][1] * z, frame[0][2] * x + frame[1][2] * y + frame[2][2] * z - EYE];
+  };
+  for (let k = 0; k + 5 < seg.length; k += 6) out.push([at(k), at(k + 3)]);
+  return out;
+}
+
+/**
+ * Wireframe: the globe (or the lump) as facets in the viewer's look, turned by the view, with its coasts in the
+ * accent ink and its height contours faint. Heights never raise the globe: relief shows as contours, as on a map.
+ */
+function wireScene(g: GlobeLook, w: NonNullable<GlobeLook["wire"]>): { scene: StageScene; camera: StageCamera } {
+  const frame = globeFrame(g.lon, g.lat);
+  const rel: Vec3 = [0, 0, -EYE];
+  const item: GpuItem = { id: "globe", rel, radius: 1, colour: w.line, frame };
+  if (g.shape) {
+    const m = chartMesh(g.shown, 16, g.shape);
+    item.mesh = { key: `wire:${m.key}`, positions: m.positions, normals: m.normals, index: m.index };
+  }
+  let gw = wires.get(g.shown);
+  if (!gw) wires.set(g.shown, (gw = globeWire(g.shown)));
+  // A lump's surface is not the unit globe: its coasts and contours would float off it, so it shows its facets alone.
+  const lines = g.shape
+    ? []
+    : [
+        { lines: segmentsSeen(gw.contours, frame), colour: w.faint },
+        { lines: segmentsSeen(gw.coast, frame), colour: w.coast },
+      ];
+  const scene: StageScene = { look: "lines", items: [item], rings: [], ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
+  return { scene, camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2.04, height: 2.04, near: 0.1, far: 10 } } };
+}
+
 /** The scene and camera for one world on its own. */
 export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCamera } {
+  if (g.wire) return wireScene(g, g.wire);
   const relief = g.plan.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
   const grat = g.plan.passes.find((x) => x.pass === "graticule")?.params;
   const atm = g.plan.passes.find((x) => x.pass === "atmosphere")?.params;

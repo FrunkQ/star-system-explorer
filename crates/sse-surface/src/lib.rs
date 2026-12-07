@@ -432,6 +432,12 @@ pub struct Body {
     /// the star.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub star_e: Option<f64>,
+    /// IC2: where the closest approach to its star falls in its seasons, the
+    /// solar longitude at perihelion (degrees from its northern spring
+    /// equinox), from the orbit that makes its year and its own spin axis as
+    /// the kernel places them. None when no orbit places it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perihelion_ls_deg: Option<f64>,
     /// CS1: the world's own Bond albedo, measured or typed (a catalogue's
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1349,6 +1355,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 water_from_density: false,
                 star_au: None,
                 star_e: None,
+                perihelion_ls_deg: None,
                 shade: Default::default(),
                 bond_albedo: None,
                 // TC1: what it collected that is not gas, over everything it collected.

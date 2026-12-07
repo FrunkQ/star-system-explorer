@@ -65,6 +65,8 @@ mod from_here_tests;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
+#[cfg(test)]
+mod galaxy_ink_tests;
 mod giant_colour;
 mod glow;
 mod ground;
@@ -117,6 +119,8 @@ mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
 #[cfg(test)]
+mod perihelion_tests;
+#[cfg(test)]
 mod physics_tests;
 mod place_chain;
 #[cfg(test)]
@@ -133,6 +137,9 @@ mod sea;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_sums;
+#[cfg(test)]
+mod ship_sums_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -662,8 +669,10 @@ pub const TAG_FIELD: &str = "tag.";
 impl Universe {
     /// GZ12: the GM's stored home halo ("Make this home"), if any; absent,
     /// the web's own choice is the home.
-    fn home(&self) -> Option<String> {
-        cosmos::stored_home(
+    /// The campaign's galaxies from the chronicle: the GM's stored home halo
+    /// and every galaxy's inked history edits.
+    fn home(&self) -> cosmos::Galaxies {
+        cosmos::stored(
             &self.chronicle.state_at(UniverseTime::seconds(i64::MAX)),
             &self.root,
         )
@@ -805,6 +814,9 @@ pub struct Kernel {
     /// ND6: each pack's sources, fudges and reproduction report, worked
     /// out when the stack loaded.
     reports: Vec<trust::PackReport>,
+    /// SS1: the parts palette and ship rules in force (built-in base-parts
+    /// and base-ships, then the stack's), for `ship_sums`. Moves behind the
+    /// settings door (`sse_physics::read`) when it lands.
     /// `reference_tiles`' private Solar System, kept until the stack loads again.
     reference: Option<Universe>,
     /// KR2: the one kept-results store (`sse_kept`), put in force for every
@@ -1083,7 +1095,7 @@ fn territory_world(
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let pins = cosmos::star_pins(&state)?;
         let start = clock::campaign_span_s(&u.chronicle).map(|(a, _)| a);
-        positions = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        positions = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             let t_myr = match start {
                 Some(s0) if at.s != i64::MAX => {
                     now + (at.s - s0) as f64 / sse_core::sheet::YR_JULIAN / 1.0e6
@@ -1675,7 +1687,7 @@ impl Kernel {
             Some(cosmos::reconstruct_origin(
                 &u.seed,
                 &u.root,
-                cosmos::stored_home(&all, &u.root).as_deref(),
+                &cosmos::stored(&all, &u.root),
                 cosmos::OriginAt {
                     age_gyr: age_myr / 1000.0,
                     elapsed_gyr: clock::elapsed_myr(&u.chronicle) / 1000.0,
@@ -1933,7 +1945,7 @@ impl Kernel {
             "companions": companions,
         });
         // `with_stars` gives the galaxy's now in Myr; the birth reads Gyr.
-        cosmos::with_stars(&seed, &root, home.as_deref(), None, |st, now_myr| {
+        cosmos::with_stars(&seed, &root, &home, None, |st, now_myr| {
             let b = serde_json::to_value(st.birth(&s)).expect("plain data");
             Ok((b, (now_myr + elapsed_myr) / 1000.0, pins))
         })
@@ -1987,7 +1999,7 @@ impl Kernel {
         let plans: Vec<Result<Plan, (Address, String)>> = cosmos::with_world(
             &seed,
             &root,
-            home.as_deref(),
+            &home,
             None,
             |st, w, now_myr| {
                 let t = now_myr + elapsed_myr;
@@ -2180,28 +2192,27 @@ impl Kernel {
         })?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
-        let (place, now_gyr) =
-            cosmos::with_stars(&seed, &root, home.as_deref(), None, |st, now_myr| {
-                let t = now_myr + elapsed_myr;
-                let xyz = st.at(&pin, t).xyz_pc;
-                let in_home = star.to_string().starts_with(&format!("{}/", st.galaxy));
-                Ok((
-                    serde_json::json!({
-                        "galaxy": st.galaxy.to_string(),
-                        "in_home": in_home,
-                        "cell": st.cell_at(xyz, t),
-                        "xyz_pc": xyz,
-                    }),
-                    t / 1000.0,
-                ))
-            })?;
+        let (place, now_gyr) = cosmos::with_stars(&seed, &root, &home, None, |st, now_myr| {
+            let t = now_myr + elapsed_myr;
+            let xyz = st.at(&pin, t).xyz_pc;
+            let in_home = star.to_string().starts_with(&format!("{}/", st.galaxy));
+            Ok((
+                serde_json::json!({
+                    "galaxy": st.galaxy.to_string(),
+                    "in_home": in_home,
+                    "cell": st.cell_at(xyz, t),
+                    "xyz_pc": xyz,
+                }),
+                t / 1000.0,
+            ))
+        })?;
         let (r, phi) = slot::polar(
             serde_json::from_value::<[f64; 3]>(place["xyz_pc"].clone()).expect("three numbers"),
         );
         let origin = cosmos::reconstruct_origin(
             &seed,
             &root,
-            home.as_deref(),
+            &home,
             cosmos::OriginAt {
                 age_gyr: now_gyr - pin.birth_gyr,
                 elapsed_gyr: elapsed_myr / 1000.0,
@@ -2287,7 +2298,7 @@ impl Kernel {
         })?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
-        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+        cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
             let now = now_myr + elapsed_myr;
             let from = from_myr.unwrap_or(pin.birth_gyr * 1000.0).max(0.0);
             let to = to_myr.unwrap_or(now);
@@ -2297,7 +2308,7 @@ impl Kernel {
             let ev = sse_cosmos::events::Events {
                 env: st.env,
                 halo: w.host,
-                edits: &[],
+                edits: home.inks(&w.host.address),
                 green: w.cp.green.clone(),
                 stars: st.params.clone(),
                 params: w.cp.events.clone(),
@@ -2385,7 +2396,7 @@ impl Kernel {
         }
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
-        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+        cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
             // The space weights depend on the galaxy and the settings alone.
             let key = serde_json::to_string(&(
                 format!("{seed:?}"),
@@ -2398,7 +2409,7 @@ impl Kernel {
             let ev = sse_cosmos::events::Events {
                 env: st.env,
                 halo: w.host,
-                edits: &[],
+                edits: home.inks(&w.host.address),
                 green: w.cp.green.clone(),
                 stars: st.params.clone(),
                 params: w.cp.events.clone(),
@@ -2587,7 +2598,7 @@ impl Kernel {
                 state_hash: hash(&u.chronicle),
             });
         }
-        let drawn = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, _| {
+        let drawn = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
             let s = st
                 .draw_one(&a)
                 .map_err(|e| err("bad_address", e))?
@@ -2655,6 +2666,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
+        cosmos::check_inked(&u.seed, &u.root, &a, &edit.field, &edit.value)?;
         let v = json_to_value(&edit.value).map_err(|e| err("bad_value", e))?;
         let mut f = BTreeMap::new();
         f.insert(edit.field.clone(), v);

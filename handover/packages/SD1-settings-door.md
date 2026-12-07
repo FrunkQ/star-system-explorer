@@ -68,6 +68,16 @@ stack (it now covers the floor); it is masked in the goldens.
 
 Test packs that replaced by id silently now say so: `pace_tests` (a process) and `tags_tests` (a view), in the tests only.
 
+## Ship parts on the door
+
+After SS1 (PR 1030) merged, ship parts moved onto the door, as agreed with that thread.
+`sse_nav::build::ShipParts` has `impl Settings` (KEY `palette`), and the kernel reads it with
+`sse_physics::read::<ShipParts>()`. The `ship_parts` field and `ship_sums::parts_in` are gone. In the key table,
+`palette` has the floor base-parts and `ship_design` has the floor base-ships. A part, a held part file
+(`builds.parts`) or ship rules that do not read now refuse their pack by name. Before this they dropped out of
+the palette unseen. The gate is the kernel test `a_pack_s_ship_rules_reach_the_ship_sums_and_a_bad_part_is_refused`,
+which was seen red without the check. A freshly bundled Sol today still loads.
+
 ## How to read settings through the door
 
 1. Give the key a row in `pack-contents.json` `keys` (sorted), with its floor if a built-in pack supplies it.
@@ -80,9 +90,8 @@ Test packs that replaced by id silently now say so: `pace_tests` (a process) and
 
 - SD4: light and fog (`LightTable::base()`, 14 sites), cosmology and cosmos, life (`life.rs` still hands `base_life_pack()`
   to the life op), small bodies (its own fall-back), the Sol data. Same recipe.
-- SD5: `session.settings(key)` and the 20 screen fetches; ship parts and station shapes (`palette`, `ship_design`) need
-  base-parts and base-ships as floors in `crates/sse-builtin/files.txt` (the "Move ship and station sums into the kernel"
-  thread is reading them through a `from_stack` loader ready for this). Then the second download of the built-in packs goes.
+- SD5: `session.settings(key)` and the 20 screen fetches; station shapes (`station_design`, `station_shapes`). Then the
+  second download of the built-in packs goes.
 - SD6: the 56 Rust `Default` settings and the crate data files move into their floor packs, by area.
 - The load dialog does not yet offer "load without this pack" as a button: the refusal names the pack and says to load
   the stack without it.

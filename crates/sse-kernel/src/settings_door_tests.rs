@@ -203,9 +203,68 @@ fn every_typed_read_names_keys_the_table_knows() {
             let row = sse_pack::keys::key(k)
                 .unwrap_or_else(|| panic!("{k} has no row in pack-contents.json keys"));
             assert!(
-                row.floor.is_some() || *k == "time",
+                // time is read only when a pack carries it; builds only adds
+                // held parts to a palette the floor already gives.
+                row.floor.is_some() || *k == "time" || *k == "builds",
                 "{k}: a typed read with no floor fails on a stack without it"
             );
         }
     }
+}
+
+/// Ship parts (SS1's palette and rules) through the door: a loaded pack's
+/// ship rules reach the ship sums, and a part that does not read refuses
+/// its pack by name rather than dropping out of the palette unseen.
+#[test]
+fn a_pack_s_ship_rules_reach_the_ship_sums_and_a_bad_part_is_refused() {
+    let sheet: serde_json::Value =
+        serde_json::from_str(sse_builtin::text("packs/base-reference/pack.json")).unwrap();
+    let parts: serde_json::Value =
+        serde_json::from_str(sse_builtin::text("packs/base-parts/pack.json")).unwrap();
+    let build = parts["provides"]["other"]["examples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "kestrel")
+        .unwrap()["build"]
+        .clone();
+    let crew_m3 = |packs: Vec<serde_json::Value>| {
+        let mut k = crate::Kernel::new();
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"load_stack","packs": packs}),
+        );
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"ship_sums","build": build,"year": 1975}),
+        );
+        assert_eq!(r["type"], "ship_sums_are", "{r}");
+        r["sums"]["needs"]["crew_m3"].as_f64().unwrap()
+    };
+    let shipped = crew_m3(vec![sheet.clone()]);
+    let roomy = crew_m3(vec![
+        sheet.clone(),
+        changed(
+            "base-ships",
+            "ship_design",
+            "/crew/habitable_m3_per_person",
+            50.0,
+        ),
+    ]);
+    assert!((roomy / shipped - 2.0).abs() < 1e-9, "{shipped} {roomy}");
+
+    let mut k = crate::Kernel::new();
+    let bad = pack(
+        "test.bad-part",
+        "palette",
+        serde_json::json!({"parts": [{"id": "test.lump", "kind": 7}]}),
+    );
+    let r = send(&mut k, serde_json::json!({"op":"load_stack","packs":[bad]}));
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    let why = r["issues"][0].as_str().unwrap();
+    assert!(
+        why.contains("palette settings do not read") && why.contains("test.lump"),
+        "{why}"
+    );
 }
