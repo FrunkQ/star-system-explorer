@@ -25,7 +25,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { holdBackground, pictureFrame, pictureNow, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
@@ -812,21 +812,22 @@
     const grounded = !!near;
     if (!sys || !ctx || look !== "true") return;
     return untrack(() => {
-      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
       if (!grounded) return void (keptSky = skyStore.peek(ctx!.session, sys) ?? keptSky);
       return skyStore.read(ctx!.session, sys, (k) => void (scene?.system === sys && (keptSky = k)));
     });
   });
   $effect(() => {
     const k = keptSky;
-    if (!k || typeof requestAnimationFrame !== "function") return;
-    let raf = 0;
+    if (!k) return;
+    // The sky's fade-in, on the picture time (CLK4) like the frames that read it.
+    let cancel = () => {};
     const tick = (t: number) => {
       skyNow = t;
-      if (!adaptingWeights(k, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+      if (!adaptingWeights(k, t, skyOpened).settled) cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const skyRead = $derived(keptSky ? { system: keptSky.observer ?? "", frame: (keptSky.frame ?? SQUARE) as SiteSkyFrame, stars: seenLights(keptSky) as SiteSkyStar[] } : null);
   const siteStars = $derived.by(() => {
@@ -941,7 +942,7 @@
   $effect(() => {
     if (watching) return;
     void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, hazeRead, ownModel];
-    untrack(() => publish(performance.now(), true));
+    untrack(() => publish(pictureNow(), true));
   });
 
   // A seat: follow the GM's site, lander, moment and pose.
@@ -960,7 +961,7 @@
       }
       if (l.phase === "choose" && (phase === "flying" || phase === "down")) takeOff();
       // Keep pace with the GM's flight: a second or more apart, jump to where the GM is.
-      if (l.phase === "flying" && phase === "flying" && l.fly_u !== undefined && t0 && Math.abs(flyU - l.fly_u) * flightS > 1) t0 = performance.now() - l.fly_u * flightS * 1000;
+      if (l.phase === "flying" && phase === "flying" && l.fly_u !== undefined && t0 && Math.abs(flyU - l.fly_u) * flightS > 1) t0 = pictureNow() - l.fly_u * flightS * 1000;
       if (l.phase === "down" && phase === "flying") toGround(l.pose);
     });
   });
@@ -1066,7 +1067,7 @@
     else if (!watching && trailing === undefined)
       trailing = setTimeout(() => {
         trailing = undefined;
-        publish(performance.now());
+        publish(pictureNow());
       }, 260 - (now - sentAt));
     const heading = ((90 - (Math.atan2(fwd[1], fwd[0]) * 180) / Math.PI) % 360 + 360) % 360;
     if (heading !== headingNow) headingNow = heading;

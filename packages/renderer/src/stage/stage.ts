@@ -11,7 +11,7 @@
 // to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
-import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
+import { clockAt, pictureFrame, pictureNow, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Pose } from "../../../ui-contract/src/index.ts";
 import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
 import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
@@ -48,7 +48,8 @@ export type StageDevice = Device;
 
 /** What the level's `frame` is told. */
 export interface StageFrame {
-  /** performance.now() at this frame. */
+  /** The picture time at this frame (ui-contract picture-time.ts, CLK4): the page's time while running, the stepped
+   * time while held. Anything that moves reads this, never the page's clock. */
   now: number;
   /** The picture clock's seconds since the campaign's epoch (CLK1), null with no clock. */
   clock_s: number | null;
@@ -207,7 +208,10 @@ export function createStage(o: StageOptions): Stage {
   const deviceKnown = new Promise<Device | null>((res) => (deviceReady = res));
   let backend: StageStatus["backend"] = "starting";
   let reason = "";
-  let raf = 0;
+  // The next frame asked of the picture time (CLK4): a cancel, or null when none is asked.
+  let raf: (() => void) | null = null;
+  // The picture time of the last frame drawn: rest frames sharpen that same moment.
+  let lastNow: number | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
   let frames = 0;
   let workMs = 0;
@@ -374,6 +378,7 @@ export function createStage(o: StageOptions): Stage {
   /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
   function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
     if (step === null) travelStep(now);
+    lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
     const f0 = frameInfo(now, k !== null && k > 0);
@@ -452,15 +457,18 @@ export function createStage(o: StageOptions): Stage {
     return true;
   }
 
+  /** One frame at the picture time's `now` (CLK4): the screen's frame while running, the step's while held. */
   function tick(now: number) {
-    raf = 0;
+    raf = null;
     if (disposed || held) return;
     const moving = running();
     const drew = drawOne(now, null);
     if (drew) {
       // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
-      if (run) run.frame(gpu?.gpuMs ?? workMs, now);
-      ownRest.moved(now);
+      // The governor and the rest clock time the work, on the page's own time (a held picture still settles).
+      const wall = performance.now();
+      if (run) run.frame(gpu?.gpuMs ?? workMs, wall);
+      ownRest.moved(wall);
       stopRest();
       layer?.hide();
       markRest();
@@ -519,7 +527,7 @@ export function createStage(o: StageOptions): Stage {
       const live = backend === "canvas2d" ? canvas2d : canvas;
       if (!live) return;
       const big = backend === "canvas2d" ? doc.createElement("canvas") : undefined;
-      if (!drawOne(now, backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
+      if (!drawOne(lastNow ?? pictureNow(), backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
       const host = live.parentElement ?? o.host;
       if (!layer) {
         if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -527,7 +535,7 @@ export function createStage(o: StageOptions): Stage {
       }
       layer.cover(live);
       layer.add(big ?? live, step.k, live.width, live.height);
-    } else if (!drawOne(now, step)) return;
+    } else if (!drawOne(lastNow ?? pictureNow(), step)) return;
     r.done(performance.now(), performance.now() - t0);
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
@@ -537,7 +545,7 @@ export function createStage(o: StageOptions): Stage {
   }
 
   function kick() {
-    if (!raf && !disposed && !held && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(tick);
+    if (!raf && !disposed && !held) raf = pictureFrame(tick);
   }
 
   function invalidate() {
@@ -739,7 +747,8 @@ export function createStage(o: StageOptions): Stage {
       for (const w of settleWaiters) w.res();
       settleWaiters = [];
       if (settlePoll) clearTimeout(settlePoll);
-      if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      raf?.();
+      raf = null;
       stopRest();
       ro?.disconnect();
       run?.dispose();

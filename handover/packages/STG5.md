@@ -34,7 +34,6 @@ black hole." Follows STG4 (PR 1059), which put System 3D, Galaxy 3D, Web 3D and 
 
 ## Checks
 - `renderer/test/stage-port.test.ts`: a model pose round trip, with a slide.
-- Browser, from a fresh shell: black-hole, ships, ship-builder and system3d e2e pass. stations.e2e stops before the
-  station screen: adding the Traveller pack is refused ("pack 5: missing field `pack`") from the pack door, which
-  this package does not touch (main d3a5de33 plus this package; not yet seen on main alone).
+- Browser: black-hole, ships, ship-builder, stations and system3d e2e pass (stations re-run on a freshly built
+  kernel; a first run refused the Traveller pack only because the local kernel wasm predated PR 1031).
 - `ui:check` clean, `ui:test` 1,675 pass, the five audits pass against origin/main.
