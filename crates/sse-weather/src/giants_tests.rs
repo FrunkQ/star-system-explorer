@@ -21,11 +21,6 @@ fn check_golden(name: &str, got: &serde_json::Value) {
     );
 }
 
-fn digest<T: serde::Serialize>(t: &T) -> String {
-    let text = serde_json::to_string(t).expect("serialisable");
-    sse_core::ContentHash::of(&text).expect("hash").hex()
-}
-
 /// ~200 made-up giants from keyed draws on radius, mass, spin, temperature,
 /// internal heat and molar mass.
 fn random_giants(n: u64) -> Vec<Conditions> {
@@ -201,8 +196,8 @@ fn zones_and_belts_alternate_symmetrically() {
     let nj = l.jets as f64;
     for k in 0..l.jets {
         let lat = m::asin((k as f64 + 0.5) / nj) * 180.0 / m::PI;
-        let wn = zone_weight(&l, lat);
-        let ws = zone_weight(&l, -lat);
+        let wn = zone_weight(&gs, &l, lat);
+        let ws = zone_weight(&gs, &l, -lat);
         assert_eq!(wn, ws);
         assert!(
             if k % 2 == 0 { wn > 0.99 } else { wn < 0.01 },
@@ -495,7 +490,8 @@ fn cells_show_belts_zones_and_storms() {
     assert!(
         at.layers.last().unwrap().optical_depth < 0.5 * away.layers.last().unwrap().optical_depth
     );
-    assert_eq!(at.layers.last().unwrap().condensate, "methane ice");
+    // At the methane level what shows is the haze held there (L4); the dark spot thins it.
+    assert_eq!(at.layers.last().unwrap().condensate, "ice giant haze");
     // Saturn: the jet follows the hexagon, so the wind at a vertex and at a
     // side's midpoint on the jet circle differ.
     let s = fixture("Saturn");
@@ -523,47 +519,9 @@ fn tiles_are_deterministic() {
     }
 }
 
-/// Golden: each fixture's layout numbers, polar regimes, systems on two
-/// dates and one field tile, by digest.
-fn golden() -> serde_json::Value {
-    let gs = base_settings();
-    let key = TileKey::new(0, 1, 0, 0).unwrap();
-    let rows: Vec<_> = fixtures()
-        .iter()
-        .map(|f| {
-            let c = &f.conditions;
-            let l = layout(&gs, c);
-            let s1 = giant_systems(&gs, c, Date { day: 1000.0 });
-            let s2 = giant_systems(&gs, c, Date { day: 9000.0 });
-            let t = giant_tile(&gs, c, Date { day: 1000.0 }, key, 8);
-            let flow = crate::eddies::flow_table(&gs, &crate::scenario::settings().climate, c, 1000.0, 5.0);
-            serde_json::json!({
-                "world": c.label,
-                "jets": l.jets,
-                "burger": l.burger,
-                "a_over_ld": l.a_over_ld,
-                "polar_jet_lat_deg": l.polar_jet_lat_deg,
-                "polygon_waves": l.polygon_waves,
-                "poles": l.poles.iter().map(|p| serde_json::json!({
-                    "north": p.north, "regime": p.regime, "ring": p.ring_count, "polygon": p.polygon_sides,
-                })).collect::<Vec<_>>(),
-                "systems_day_1000": s1.len(),
-                "systems_day_9000": s2.len(),
-                "layout": digest(&l),
-                "systems": digest(&(s1, s2)),
-                "field": digest(&t),
-                "flow": digest(&flow),
-                "eddies_day_1000_span_5": flow.eddies.len(),
-                "eddy_power_w_kg": flow.facts.eddy_power_w_kg,
-            })
-        })
-        .collect();
-    serde_json::json!({ "version": crate::WEATHER_VERSION, "giants": rows })
-}
-
 #[test]
 fn golden_weather_giants() {
-    check_golden("weather-giants.json", &golden());
+    check_golden("weather-giants.json", &crate::scenario::giants_golden());
 }
 
 #[test]

@@ -197,7 +197,7 @@ export function readAirClip(text: string | null | undefined): AirClip | null {
 }
 
 /** Where a copied air is kept in the browser, so it crosses worlds, systems and universes (every Copy air shares it). */
-export const AIR_CLIP_KEEP = "sse.air-clip";
+export const AIR_CLIP_KEEP = "sse4.air-clip";
 
 /** The clip kept in this browser, or null (none, or a private window that keeps nothing). */
 export function keptAirClip(): AirClip | null {
