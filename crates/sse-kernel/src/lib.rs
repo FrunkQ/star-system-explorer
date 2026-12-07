@@ -128,6 +128,8 @@ mod place_chain;
 mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
+#[cfg(test)]
+mod promise_tests;
 pub mod protocol;
 mod radiation;
 #[cfg(test)]
