@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   // A ship designed from its parts: side and top views with call-outs, a style switch and a remix button. Sizes come
-  // from the ship record and the base-ships rules; the style only arranges. The design is kept as a recipe
+  // from the kernel's `ship_sums` of the ship record (SS1, the ship blocks and the base-ships rules); the style only arranges. The design is kept as a recipe
   // ({ style, seed, overrides }), reported through `onchange` so the owner can save it with the ship.
-  import { createStage, designShip, fittedChecks, narrateDesign, shipLayer, shipViews, SHIP_DEVICE, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type Propellants, type ShipStyle, type ShipView, type ShipView3D, type Stage } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { createStage, designShip, fittedChecks, narrateDesign, shipLayer, shipViews, SHIP_DEVICE, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type ShipStyle, type ShipView, type ShipView3D, type Stage, needsFrom } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec, type ShipNeeds } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   // Chart is the plans (flat: side and top); any other "Seen from" turns it into the 3D model.
@@ -12,8 +12,7 @@
 
   let {
     ship,
-    fuels = {},
-    rules,
+    needs,
     styles,
     recipe = { style: Object.keys(styles)[0] ?? "spine", seed: 1 },
     fit = "all",
@@ -26,8 +25,8 @@
     onchange,
   }: {
     ship: DesignShip;
-    fuels?: Propellants;
-    rules: DesignRules;
+    /** The kernel's `ship_sums` needs for the ship (session.shipSums). */
+    needs: ShipNeeds;
     styles: Record<string, ShipStyle>;
     recipe?: DesignRecipe;
     fit?: "all" | "hull";
@@ -58,7 +57,7 @@
   const W = 560;
   const H = 220;
   const style = $derived(styles[styleId] ?? Object.values(styles)[0]!);
-  const layout = $derived(designShip(ship, fuels, rules, styleId, style, seed, overrides, abilities?.fit));
+  const layout = $derived(designShip(ship, needsFrom(needs, overrides), styleId, style, seed, abilities?.fit));
   // One line per world and act the ship was fitted for: the kernel's verdict in words.
   const verdicts = $derived(abilities ? fittedChecks(abilities).map(({ world, check: c }) => ({ key: `${world}:${c.id}`, text: `${world}, ${c.words.toLowerCase()}: ${verdictWords(c.verdict)}`, verdict: c.verdict })) : []);
   const views = $derived(shipViews(layout, [W, H], framing));

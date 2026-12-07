@@ -61,17 +61,21 @@ test("a tank has domed ends and the name goes on the biggest crew or tank part",
 });
 
 test("the example ships open as parts: every part placed, the name on a crew or tank part, and no mass invented", async () => {
+  const { shipKernel } = await import("./ship-kernel.ts");
+  const k = await shipKernel();
   const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other;
-  const { buildTotals } = await import("../src/ship-build.ts");
+  const { buildLayout } = await import("../src/ship-build.ts");
   assert.ok(pack.examples.length >= 4);
   for (const e of pack.examples as { id: string; build: BuildRecipe }[]) {
     const { placed, notes } = placeBuild(e.build, PALETTE);
     assert.equal(placed.length, e.build.parts.length, `${e.id}: ${notes.join(" ")}`);
     assert.ok(nameCarrier(placed), `${e.id} has a part to letter its name on`);
     assert.equal(e.build.structure_t, undefined, `${e.id} types no structure mass`);
-    const t = buildTotals(e.build, placed, {});
-    assert.ok(t.unmassed.length > 0, `${e.id}: generic parts have no mass yet, so the build says so`);
+    const t = buildLayout(e.build, PALETTE, await k.sums({ build: e.build }), 2026).totals;
+    // Every part's mass is said with where it came from, or the build says it has none yet: nothing weighed silently.
+    for (const q of placed) assert.ok(t.mass_said[q.key] || t.unmassed.includes(q.part.name), `${e.id} ${q.key}`);
   }
+  await k.close();
 });
 
 test("a bay is open along its top", () => {
