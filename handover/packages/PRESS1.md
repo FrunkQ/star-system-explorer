@@ -81,3 +81,6 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
 - Checks: `governor.test.ts` (frames of 500 ms reach the floor within 17 frames, was 66, seen red on the old governor;
   frames just over budget still step after ten). surface, enlarge, render, globe, system3d, free-camera, galaxy3d,
   light, earth-spin, body-pictures e2e pass locally.
+- globe.e2e's presses in True went red once on PR 1065's CI (Saturn, nothing selected): its "camera at rest" was four
+  polls 150 ms apart, which one slow frame could outlast while the camera still eased back, so the press used a pin
+  that then moved. Rest is now 1.2 s without change, and each press waits for two reads of the pin to agree.
