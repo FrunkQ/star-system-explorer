@@ -2854,6 +2854,51 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         radiator: Option<serde_json::Value>,
     },
+    /// SS1: the one set of ship sums. Give `ship` (a stock id or a record)
+    /// or `build` (a builder recipe, `sse.build/1`, summed from the parts
+    /// palette in force; `year` picks the truss alloy, default 2026). The
+    /// answer is the ship `record` every flight reads, its `needs` (drive at
+    /// full tanks, tanks, crew and cargo room, waste heat, radiators,
+    /// shield over `shell_m2` or the build's crew rooms), a build's
+    /// `totals`, and with `legs` the propellant for them (`refuel`,
+    /// `reserve`: default the ship's). Every figure is its block's.
+    #[op(
+        trivial,
+        reads,
+        answers = "ship_sums_are",
+        edge = "linear in the build's parts"
+    )]
+    ShipSums {
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        build: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        year: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        shell_m2: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        waste_per_jet: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "{ dv_m_s: number, cargo_t?: number }[]")]
+        legs: Option<Vec<sse_nav::sums::Leg>>,
+        #[serde(default)]
+        #[ts(optional)]
+        refuel: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        reserve: Option<f64>,
+        /// One engine's thrust, N: with `legs`, the answer gives each
+        /// engine's thrust-to-weight at the start of the first leg.
+        #[serde(default)]
+        #[ts(optional)]
+        engine_n: Option<f64>,
+    },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
     /// `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event`
@@ -5678,6 +5723,11 @@ pub enum Response {
     ShipPowerIs {
         #[ts(type = "unknown")]
         power: serde_json::Value,
+    },
+    /// `ship_sums`: `{record, needs, totals?, legs?, blocks}`.
+    ShipSumsAre {
+        #[ts(type = "unknown")]
+        sums: serde_json::Value,
     },
     /// `log_flight`: the entry's id, the entries a split or join seeded in
     /// other constructs' logs, and notes (a split on a course seeds nothing).

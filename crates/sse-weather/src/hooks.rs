@@ -95,17 +95,24 @@ pub fn column(
     let report =
         crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
     let bounds = level_bounds(c, &b.settings);
-    let cp = 3.5 * sse_core::sheet::R_GAS / c.mean_molar_kg;
-    let lapse = c.gravity_m_s2 / cp;
+    // The dry adiabat by the air's own heat capacity (VC1), held at the tropopause.
+    let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
     let mut levels = vec![];
     if p.circ.regime != "airless" {
         for (i, l) in cell.layers.iter().enumerate().rev() {
-            // A giant may carry more decks than the three height bands (P1): those beyond read their own heights.
-            let (lo, hi) = bounds
-                .get(i)
-                .copied()
-                .unwrap_or((l.base_m / 1000.0, l.top_m / 1000.0));
-            let mid_t = c.t_surface_k - lapse * 1000.0 * 0.5 * (lo + hi);
+            // A layer carrying its own heights (a giant's extra decks, P1; a chemical deck where
+            // its substance saturates, VC1) reads them; the rest read the three height bands.
+            let (lo, hi) = if l.top_m > l.base_m {
+                (l.base_m / 1000.0, l.top_m / 1000.0)
+            } else {
+                bounds.get(i).copied().unwrap_or((0.0, 0.0))
+            };
+            let mid_t = sse_climate::air_heat::adiabat_t(
+                &b.settings.climate,
+                c,
+                1000.0 * 0.5 * (lo + hi),
+                t_top,
+            );
             let wind = m::sqrt(l.wind_m_s[0] * l.wind_m_s[0] + l.wind_m_s[1] * l.wind_m_s[1]);
             let icing =
                 l.condensate == "water" && l.cloud_cover > 0.3 && (248.0..273.15).contains(&mid_t);
