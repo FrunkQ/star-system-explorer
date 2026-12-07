@@ -14,7 +14,9 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
    frame of the fly-in that follows a press redrew them (about a quarter of a second each in the cloud).
 2. A giant's finer face (giant-detail.ts `detailGiant`, per-pixel over a 1024-wide face) ran on the page's thread, up
    to four times per giant read (face, mixed source, folds, traced still): over a second each in the cloud.
-3. A world's face read (true-air.ts `readTrueFace`) ran its long steps back to back, so a press made while worlds
+3. A giant's folded clouds (stirred-folds-runner.ts) are folded on the GPU and then composed on the page's thread at
+   the face's full width: 2.5 s on AC-ProArt straight after a press on Mars (Jupiter's folds arriving).
+4. A world's face read (true-air.ts `readTrueFace`) ran its long steps back to back, so a press made while worlds
    were being read waited for the whole world.
 
 ## What changed
@@ -23,6 +25,8 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
 - `giant-detail-worker.ts` + `giant-detail-runner.ts` (`detailGiantOff`): the same function in a module worker
   (pattern of stirred-runner.ts). Its colours cross as a table of the condensates its patches name. No worker (node,
   tests) or a failed copy: made on the page's thread as before. Same bytes either way.
+- `stirred-folds-runner.ts` `composeOff`: the folds' picture composed in stirred-worker.ts (new op `folds`, the same
+  `Folds.drawFrom`), copied, not moved, so the page's thread can still compose it if the worker fails.
 - `true-air.ts` `breathe()`: yields (scheduler.yield, else a zero timeout) before the ground bake, before the air is
   laid on and before a giant's face, so a press is taken between a world's steps. Resolves at once in node.
 
@@ -37,8 +41,14 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
 - `tests/ui/globe.e2e.mjs`: in System True on the Solar System, presses on Jupiter, Mars, Saturn and Venus (each where
   it is drawn after the camera rests) and on the Sun's disc away from its pin select them (seen red with presses on
   Jupiter dropped). Speed is not asserted: CI draws in software and speed targets are never a gate.
-- Speed is measured, not gated: see the thread for the 4070 numbers before and after.
+- Speed is measured, not gated. On AC-ProArt (RTX 4070, WebGPU), five presses on the live site and on this branch before
+  the folds move: every press selected and painted within 20 to 135 ms in both; the stall after Saturn went from 3.8 s
+  of script to 1.2 s; the 2.5 s folds stall was the same in both (fixed after that run). CI's software GPU folds on the
+  processor at 256 wide, so the folds worker runs only on a real GPU.
 
 ## Left
+- The side card covers the right of the 3D view: at 1440 by 900 (a laptop at 2x) with a world selected, Uranus and
+  Neptune are drawn under it and a press there goes to the card. Needs the picture's centre moved off the card (a view
+  offset in the stage camera) or the card beside the view; not done here.
 - Other main-thread work after a press (the rocky worlds' ground bake, about 50 to 100 ms each, the scene rebuilt on
   each face arriving) is not moved; the slow-work audit (item 6, world picture composed once on the GPU) covers it.
