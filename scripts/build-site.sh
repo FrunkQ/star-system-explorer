@@ -35,6 +35,9 @@ cat > dist/_headers <<'HEADERS'
 /harness/pkg/builtin/files/*
   Cache-Control: public, max-age=31536000, immutable
 HEADERS
+# The content security policy and two safety headers for every page and worker (scripts/site-csp.mjs, one source
+# shared with scripts/serve.mjs so browser tests run under the same policy).
+node scripts/site-csp.mjs >> dist/_headers
 # What this build is (channel, commit, release tag): scripts/build-stamp.mjs, the same rule the shell reads.
 node scripts/build-stamp.mjs > dist/build.json
 cat dist/build.json

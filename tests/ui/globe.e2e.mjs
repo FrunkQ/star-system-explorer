@@ -178,13 +178,26 @@ try {
         if (!v || v.hasAttribute("data-flying")) return (w.__restDist = null), false;
         const d = v.getAttribute("data-dist");
         if (w.__restDist !== d) return (w.__restDist = d), (w.__restN = 0), false;
-        return ++w.__restN >= 4;
+        // Still for 1.2 s, not a count of polls: on a slow runner one frame can outlast several polls, so the camera
+        // looked still while it was still easing back, and the press read a pin that then moved (PR 1065's CI, Saturn).
+        return ++w.__restN >= 8;
       }, null, { timeout: 30000, polling: 150 });
+      // Where a world's pin is, once two reads a frame or more apart agree.
+      const steadyPin = async (w) => {
+        let a = await pinOf(w);
+        for (let i = 0; i < 20; i++) {
+          await sol.waitForTimeout(250);
+          const b = await pinOf(w);
+          if (a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1) return b;
+          a = b;
+        }
+        return a;
+      };
       await sol.waitForFunction(() => !!document.querySelector("[aria-roledescription='3D chart'] .pin[aria-label='Earth']"), null, { timeout: 60000 });
       const reading = /Reading surfaces/.test(await s3d.innerText());
       for (const world of ["Jupiter", "Mars", "Saturn", "Venus"]) {
         await rest();
-        const p = await pinOf(world);
+        const p = await steadyPin(world);
         assert.ok(p, `${world} has a place to press in System True`);
         await sol.mouse.click(p.x, p.y);
         await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
@@ -196,7 +209,7 @@ try {
       // A press on the Sun's drawn disc away from the middle of it (the pin is a small button at its centre) is the
       // Sun's too: the view picks by the drawn disc, not only the button.
       await rest();
-      const sun = await pinOf("Sun");
+      const sun = await steadyPin("Sun");
       assert.ok(sun, "the Sun has a place to press");
       const off = Math.max(16, sun.r * 0.6);
       await sol.mouse.click(sun.x + off, sun.y);
