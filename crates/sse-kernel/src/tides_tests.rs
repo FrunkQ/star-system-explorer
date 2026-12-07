@@ -30,13 +30,56 @@ fn names(k: &mut crate::Kernel) -> std::collections::BTreeMap<String, String> {
 /// Every surface of the system as the kernel holds it now, by name.
 fn surfaces_of(k: &mut crate::Kernel) -> std::collections::BTreeMap<String, serde_json::Value> {
     let names = names(k);
-    let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+    let r = send(
+        k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"core_steps":true}),
+    );
     r["surfaces"]
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|s| Some((names.get(s["address"].as_str()?)?.clone(), s.clone())))
         .collect()
+}
+
+/// A plain system read leaves each core history's steps out (audit
+/// `slow-work-2026-12-06` item 2: they were 93% of Sol's answer and no system
+/// reader draws them); asked for, they come, and nothing else changes.
+#[test]
+fn a_system_read_leaves_the_core_steps_out_unless_asked() {
+    let mut k = open_sol(&[]);
+    let lean = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let full = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"core_steps":true}),
+    );
+    let (ls, fs) = (
+        lean["surfaces"].as_array().unwrap(),
+        full["surfaces"].as_array().unwrap(),
+    );
+    assert_eq!(ls.len(), fs.len());
+    let mut with_steps = 0;
+    for (l, f) in ls.iter().zip(fs) {
+        assert!(l["core"].get("steps").is_none(), "{}", l["address"]);
+        let mut f = f.clone();
+        if let Some(c) = f.get_mut("core").and_then(|c| c.as_object_mut()) {
+            if c.remove("steps")
+                .is_some_and(|v| !v.as_array().unwrap().is_empty())
+            {
+                with_steps += 1;
+            }
+        }
+        assert_eq!(*l, f, "only the steps differ for {}", l["address"]);
+    }
+    assert!(
+        with_steps > 5,
+        "Sol's worlds carry core histories when asked"
+    );
+    let (lb, fb) = (lean.to_string().len(), full.to_string().len());
+    assert!(lb * 5 < fb, "the plain read is {lb} bytes, the full {fb}");
 }
 
 fn tide<'a>(

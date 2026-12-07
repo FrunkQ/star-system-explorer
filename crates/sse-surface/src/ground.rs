@@ -456,6 +456,18 @@ impl<'a> GroundWorld<'a> {
     }
 
     /// The climate at a latitude.
+    /// The largest a band field can be anywhere on this world, where the
+    /// climate bounds it (precipitation: the wettest band's); `None` for a
+    /// field nothing here bounds. Read by the stamps' early test (audit
+    /// `slow-work-2026-12-06` item 11).
+    pub fn field_most(&self, field: &str) -> Option<f64> {
+        match field {
+            "precip_m_yr" => Some(self.climate.map(|c| c.precip_peak()).unwrap_or(0.0)),
+            "abs_lat_deg" => Some(90.0),
+            _ => None,
+        }
+    }
+
     pub fn band(&self, lat_deg: f64) -> Band {
         let mut b = Band {
             lat_deg,

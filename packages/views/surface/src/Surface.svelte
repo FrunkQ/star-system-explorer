@@ -24,9 +24,9 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -366,8 +366,6 @@
   let groundLandforms = $state<number | null>(null);
   /** Rivers carved into the baked ground. */
   let groundRivers = $state(0);
-  /** Counts frames in which the baked ground baked something (the view is not at rest while it does). */
-  let groundBaking = 0;
   /** One sentence for the ground note: how far below the fact floor is drawn, and from what. */
   function groundLine(gs: { levels: number; finest_m: number; triangles: number } | null, rough: number, landforms: number | null, rivers: readonly River[] = []): string {
     if (look === "3d") return "The 3D diagram shows the kernel's ground alone.";
@@ -401,6 +399,8 @@
       if (i === 0) ((landforms = r.ground.landforms?.landforms ?? []), (rivers = (r.ground.rivers ?? []) as River[]));
     }
     groundChar = { tiles, landforms, rivers };
+    // The baked ground is made again from it on the next frame.
+    groundStage?.invalidate();
   }
   /** The ground over ±half about the site at a level (or the kernel's floor, when it names a coarser one), on a grid of `nFor(spacing)` points a side. */
   async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[]) => void): Promise<Patch | string> {
@@ -607,17 +607,52 @@
   let hullLight = 0;
   /** The lit hull's brightness after the eye adapts to it: a mid grey (fudge register, "The lander on the ground"). */
   const HULL_GREY = 0.35;
+  // The ground is a layer on the world stage (step D): the stage owns the canvas, the renderer, the frames (drawn on a
+  // change, and run on while anything moves: the descent, a walk, the sea, rivers, ground still baking), the quality
+  // controller on the land-true recipe and sharpening at rest; this view hands it the pose and the frame.
+  let groundEl = $state<HTMLDivElement | undefined>();
+  let groundStage = $state.raw<Stage | null>(null);
+  /** The baked ground baked something last frame: frames run on until it is done. */
+  let bakingNow = false;
+  /** The quality controller's tier last frame: the baked ground's size follows it. */
+  let tierNow: ClipmapTier | null = null;
   $effect(() => {
-    if (!canvas || using) return;
-    if (String(params.tier ?? "auto") === "canvas") return void ((using = "canvas"), (reason = "canvas tier chosen"));
-    void startSurface(canvas).then((g) => {
-      if (g) ((gpu = g), (using = "gpu"), (reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)"));
-      else ((using = "canvas"), (reason = "no GPU path on this device"));
+    if (!canvas || !line || !groundEl) return;
+    const s = createStage({
+      host: groundEl,
+      canvas,
+      canvas2d: line,
+      layer: SURFACE_DEVICE,
+      backend: untrack(() => String(params.tier ?? "auto")) === "canvas" ? "canvas2d" : "auto",
+      // Drawn at the view's size in CSS pixels, as the ground always was: every pixel is ground and air marched.
+      pixelRatio: () => 1,
+      // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped
+      // down on slow frames, and sharpened while the view holds still (jittered frames averaged in the finish).
+      quality: { recipe: LAND_TRUE, source: "render.land" },
+      sharpens: () => look === "true",
+      animate: moving,
+      drawLayer: drawGround,
+      paintPlain: paintGround,
+      onstatus: (st) => {
+        const u = st.backend === "canvas2d" ? "canvas" : st.backend === "webgpu" || st.backend === "webgl2" ? "gpu" : "";
+        if (u !== using) using = u;
+        if (st.reason !== reason) reason = st.reason;
+        const q = look === "true" ? st.quality : null;
+        const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
+        if (said !== quality) quality = said;
+      },
     });
-  });
-  onDestroy(() => {
-    cancelAnimationFrame(raf);
-    gpu?.dispose();
+    groundStage = s;
+    void s.setLayer(surfaceLayer).then((g) => {
+      if (groundStage === s) gpu = g;
+    });
+    return () => {
+      s.dispose();
+      groundStage = null;
+      gpu = null;
+      built = false;
+      landerSet = "";
+    };
   });
   // Flying down or standing on the ground, every frame counts: pictures built ahead for other screens wait until the
   // eye is back at the map or Land is left (ui-contract settle.ts `holdBackground`; 6 Dec 2026, stalls of up to 2.3 s
@@ -626,28 +661,8 @@
     if (phase === "flying" || phase === "down") return holdBackground();
   });
 
-  // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped down on
-  // slow frames, and sharpened while the view holds still (no moving sea, nobody walking): jittered frames averaged in
-  // the finish. Once sharp the picture is left on screen and nothing is drawn until something changes.
-  let run: TrueRun | null = null;
+  /** The quality controller's place for True (tier|level|rest|frames), on the canvas for tests and measuring. */
   let quality = $state("");
-  let heldKey = "";
-  let lastDrawn = -1;
-  const landPixels = () => {
-    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-    return Math.max(1, Math.round(w * h * dpr * dpr));
-  };
-  $effect(() => {
-    if (!gpu) return;
-    const r = new TrueRun({ recipe: LAND_TRUE, library: LIBRARY, pixels: untrack(landPixels), backend: gpu.backend, source: "render.land" });
-    run = r;
-    void r.place();
-    return () => (r.dispose(), (run = null));
-  });
-  $effect(() => {
-    const px = landPixels();
-    untrack(() => run?.update({ pixels: px }));
-  });
   /**
    * The meshes and the baked ground (GU2). True and Wireframe draw the baked ground round the eye over the far
    * ground, with the sea as its own surface over it; the 3D diagram draws the kernel's ground alone (near and far),
@@ -655,7 +670,7 @@
    */
   function buildMeshes() {
     if (!gpu || !near || !far) return;
-    const tier = clipmapTier(run?.plan.tier ?? "gpu-basic");
+    const tier = tierNow ?? clipmapTier("gpu-basic");
     if (built && tier === clipTier && builtChar === groundChar) return;
     built = true;
     builtChar = groundChar;
@@ -918,7 +933,8 @@
     });
   });
   const held = new Set<string>();
-  let raf = 0;
+  const WALK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"];
+  /** The last frame's time while frames run on (0 after a pause, so a walk starting again does not leap). */
   let last = 0;
   const tok = (name: string) => (host ? getComputedStyle(host).getPropertyValue(name).trim() || getComputedStyle(host).color : "");
 
@@ -931,11 +947,34 @@
 
   let eyeNow = $state<[number, number, number]>([0, 0, 0]);
   let headingNow = $state(90);
-  function frame(now: number) {
-    raf = requestAnimationFrame(frame);
+  /**
+   * Frames run on while anything in the picture moves by itself: the flown descent, a walk (keys held), the sea's
+   * waves and running rivers (on the picture's clock), and the baked ground still baking round the eye. Anything else
+   * that changes the picture draws it once (`groundStage.invalidate()`, below) and it rests and sharpens.
+   */
+  function moving(): boolean {
+    const on = phase === "flying" || (phase === "down" && (WALK_KEYS.some((k) => held.has(k)) || !!seaNow || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    if (!on) last = 0;
+    return on;
+  }
+  // The diagram looks take the theme's colours: a change of theme draws them again.
+  $effect(() => {
+    if (!groundStage || typeof MutationObserver !== "function") return;
+    const l = groundStage;
+    const mo = new MutationObserver(() => l.invalidate());
+    mo.observe(document.documentElement, { attributes: true });
+    return () => mo.disconnect();
+  });
+  // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
+  $effect(() => {
+    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h];
+    untrack(() => groundStage)?.invalidate();
+  });
+  /** The eye and the way it looks at this moment: along the descent, or where the walk (or the GM's) stands. */
+  function poseAt(now: number): { eye: [number, number, number]; fwd: [number, number, number] } | null {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
-    if (!near || !world || w === 0 || h === 0 || (phase !== "flying" && phase !== "down")) return;
+    if (!near || !world || w === 0 || h === 0 || (phase !== "flying" && phase !== "down")) return null;
     let eye: [number, number, number];
     let fwd: [number, number, number];
     if (phase === "flying" && track.length) {
@@ -982,106 +1021,94 @@
       eye = [walk.x, walk.y, gz + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     }
-    eyeNow = eye;
+    if (eye.some((x, i) => x !== eyeNow[i])) eyeNow = eye;
     if (!watching && now - sentAt > 250) publish(now);
-    headingNow = ((90 - (Math.atan2(fwd[1], fwd[0]) * 180) / Math.PI) % 360 + 360) % 360;
+    const heading = ((90 - (Math.atan2(fwd[1], fwd[0]) * 180) / Math.PI) % 360 + 360) % 360;
+    if (heading !== headingNow) headingNow = heading;
+    return { eye, fwd };
+  }
+  /** No GPU: the ground's lines (the stage's plain picture). */
+  function paintGround(g: CanvasRenderingContext2D, f: StageFrame) {
+    const p = poseAt(f.now);
+    if (p) drawLines(g, f.dpr, p.eye, p.fwd);
+  }
+  /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */
+  function drawGround(f: StageFrame, rest: RestStep | null): boolean {
+    const now = f.now;
+    const p = gpu ? poseAt(now) : null;
+    if (!p || !gpu || !world) return false;
+    const { eye, fwd } = p;
     const sun = sunDirection(site!.lat, sunHour, sunDecl);
     const air = world.air;
-    if (using === "gpu" && gpu) {
-      buildMeshes();
-      // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
-      const lights = lamps && sun[2] < 0.1;
-      const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}` : "";
-      if (lk !== landerSet) {
-        landerSet = lk;
-        // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
-        const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
-        const lamp = lights ? lampRadiance(lampH, world.host_lsun ?? 0, world.orbit_m ?? 0) : 0;
-        const c = linear(thermalColour(LAMP_K));
-        gpu.setLander(lk ? { at_m: [0, 0], ground_m: groundAt(0, 0).z, heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: lamp > 0, lamp: [c[0] * lamp, c[1] * lamp, c[2] * lamp] } : null);
-        landerShown = lk ? (lamp > 0 ? "lit" : "dark") : "";
-        // A lit hull is the brightest large thing in view: the eye adapts to it (and the stars fade, as they do).
-        hullLight = lamp > 0 ? (LANDER_HULL_ALBEDO * lamp * LAMP_SPILL * Math.min(1, (lampH / landerH) ** 2)) / Math.PI : 0;
-      }
-      // What the picture depends on: while it is the same, the view rests and sharpens; any change draws it moving.
-      const r = look === "true" ? run : null;
-      // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
-      // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
-      // day (the drawing counts in 32-bit floats, which would lose the fraction of a second after a few months of
-      // clock time): the waves jump once a day of clock time (fudge register, "The sea's clock wraps each day").
-      const clk = watching ? null : (ctx?.workspace.clock ?? null);
-      const seaT = clk ? clockAt(clk, now) : now / 1000;
-      const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
-      const flowing = look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing");
-      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow || flowing ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps, groundBaking, airNow?.key ?? ""].join("|") : "";
-      const still = r !== null && key === heldKey;
-      heldKey = key;
-      const step = still ? r!.rest.next(now) : null;
-      // Sharp: the averaged picture stays on screen.
-      if (still && !step) return;
-      const q = r?.settings(step !== null) ?? null;
-      const fin = q?.params["finish"] ?? {};
-      const t0 = performance.now();
-      gpu.draw({
-        ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
-        look,
-        wire: shown.wire,
-        eye,
-        forward: fwd,
-        up: [0, 0, 1],
-        fovY: (60 * Math.PI) / 180,
-        width: w,
-        height: h,
-        sun,
-        sunRgb: linear(thermalColour(world.star_k)),
-        tau: air ? air.zenith_depth : [0, 0, 0],
-        ...(airNow ? { air: airNow } : {}),
-        scale_height_m: air?.scale_height_m ?? 8000,
-        radius_m: world.radius_m,
-        sun_radius: world.sun_radius,
-        // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
-        // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
-        exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
-        ...(look === "true" && siteStars ? { stars: siteStars } : {}),
-        ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
-        ground: tok("--sse-ground"),
-        ink: tok("--sse-ink"),
-        contour_m: contourFor(eye[2] - siteZ),
-        ...(flowing ? { flow_time_s: seaTime } : {}),
-        ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
-      });
-      // The baked ground's line (GU2), and while it is still sharpening the view is not at rest.
-      const gs = gpu.groundStats();
-      groundBaking = gs && gs.baked > 0 ? groundBaking + 1 : groundBaking;
-      const says = groundLine(gs, roughness, clip?.s.character ? (clip.stamps?.count ?? 0) : null, clip?.s.rivers ?? []);
-      if (says !== groundSays) groundSays = says;
-      const lv = look === "3d" ? 0 : (gs?.levels ?? 0);
-      if (lv !== groundLevels) groundLevels = lv;
-      const lfn = clip?.s.character ? (clip.stamps?.count ?? 0) : null;
-      if (lfn !== groundLandforms) groundLandforms = lfn;
-      const rvn = clip?.s.rivers?.length ?? 0;
-      if (rvn !== groundRivers) groundRivers = rvn;
-      if (r) {
-        const work = performance.now() - t0;
-        if (step) r.rest.done(performance.now(), work);
-        else {
-          // Frames running on: the time between them; a lone frame: its own work.
-          const ms = lastDrawn >= 0 && now - lastDrawn < 250 ? Math.max(work, now - lastDrawn) : work;
-          r.frame(ms, now);
-        }
-        lastDrawn = now;
-        const st = r.status();
-        quality = `${st.tier}|${st.level}|${st.rest}|${st.rest_frames}`;
-      } else if (quality) quality = "";
-    } else if (using === "canvas" && line) drawLines(line, eye, fwd);
-  }
-  $effect(() => {
-    if (phase === "flying" || phase === "down") {
-      cancelAnimationFrame(raf);
-      last = 0;
-      raf = requestAnimationFrame(frame);
+    tierNow = clipmapTier(f.quality?.tier ?? "gpu-basic");
+    buildMeshes();
+    // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
+    const lights = lamps && sun[2] < 0.1;
+    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}` : "";
+    if (lk !== landerSet) {
+      landerSet = lk;
+      // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
+      const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
+      const lamp = lights ? lampRadiance(lampH, world.host_lsun ?? 0, world.orbit_m ?? 0) : 0;
+      const c = linear(thermalColour(LAMP_K));
+      gpu.setLander(lk ? { at_m: [0, 0], ground_m: groundAt(0, 0).z, heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: lamp > 0, lamp: [c[0] * lamp, c[1] * lamp, c[2] * lamp] } : null);
+      landerShown = lk ? (lamp > 0 ? "lit" : "dark") : "";
+      // A lit hull is the brightest large thing in view: the eye adapts to it (and the stars fade, as they do).
+      hullLight = lamp > 0 ? (LANDER_HULL_ALBEDO * lamp * LAMP_SPILL * Math.min(1, (lampH / landerH) ** 2)) / Math.PI : 0;
     }
-  });
+    // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
+    // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
+    // day (the drawing counts in 32-bit floats, which would lose the fraction of a second after a few months of
+    // clock time): the waves jump once a day of clock time (fudge register, "The sea's clock wraps each day").
+    const clk = watching ? null : (ctx?.workspace.clock ?? null);
+    const seaT = clk ? clockAt(clk, now) : now / 1000;
+    const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
+    const flowing = look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing");
+    // True through the stage's quality controller: its tier's glare and drawing size, and at rest the running mean.
+    const q = look === "true" ? f.quality : null;
+    const step = q ? rest : null;
+    const fin = q?.params["finish"] ?? {};
+    gpu.draw({
+      ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
+      look,
+      wire: shown.wire,
+      eye,
+      forward: fwd,
+      up: [0, 0, 1],
+      fovY: (60 * Math.PI) / 180,
+      width: f.width,
+      height: f.height,
+      sun,
+      sunRgb: linear(thermalColour(world.star_k)),
+      tau: air ? air.zenith_depth : [0, 0, 0],
+      ...(airNow ? { air: airNow } : {}),
+      scale_height_m: air?.scale_height_m ?? 8000,
+      radius_m: world.radius_m,
+      sun_radius: world.sun_radius,
+      // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
+      // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
+      exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
+      ...(look === "true" && siteStars ? { stars: siteStars } : {}),
+      ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
+      ground: tok("--sse-ground"),
+      ink: tok("--sse-ink"),
+      contour_m: contourFor(eye[2] - siteZ),
+      ...(flowing ? { flow_time_s: seaTime } : {}),
+      ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
+    });
+    // The baked ground's line (GU2), and while it is still sharpening the view is not at rest.
+    const gs = gpu.groundStats();
+    bakingNow = !!gs && gs.baked > 0;
+    const says = groundLine(gs, roughness, clip?.s.character ? (clip.stamps?.count ?? 0) : null, clip?.s.rivers ?? []);
+    if (says !== groundSays) groundSays = says;
+    const lv = look === "3d" ? 0 : (gs?.levels ?? 0);
+    if (lv !== groundLevels) groundLevels = lv;
+    const lfn = clip?.s.character ? (clip.stamps?.count ?? 0) : null;
+    if (lfn !== groundLandforms) groundLandforms = lfn;
+    const rvn = clip?.s.rivers?.length ?? 0;
+    if (rvn !== groundRivers) groundRivers = rvn;
+    return true;
+  }
   /** The aurora for this frame: its plan at the site, lifted for the view's exposure, and its words kept for the note. */
   function skyAurora(p: AuroraPlan, host_lsun: number, orbit_m: number) {
     const flux = (host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m);
@@ -1093,11 +1120,7 @@
   const contourFor = (alt: number) => (alt > 20000 ? 500 : alt > 3000 ? 100 : alt > 300 ? 20 : 10);
 
   /** No GPU: the ground ahead as lines of its profile (the line-terrain style), nearest drawn last. */
-  function drawLines(c: HTMLCanvasElement, eye: [number, number, number], fwd: [number, number, number]) {
-    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-    c.width = Math.round(w * dpr);
-    c.height = Math.round(h * dpr);
-    const g = c.getContext("2d")!;
+  function drawLines(g: CanvasRenderingContext2D, dpr: number, eye: [number, number, number], fwd: [number, number, number]) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const bg = tok("--sse-ground");
     g.fillStyle = bg;
@@ -1158,15 +1181,17 @@
   const up = () => (drag = null);
   const keyDown = (e: KeyboardEvent) => {
     if (watching) return;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "Shift"].includes(e.key)) {
+    if ([...WALK_KEYS, "Shift"].includes(e.key)) {
       held.add(e.key);
       e.preventDefault();
+      groundStage?.invalidate();
     }
   };
   const keyUp = (e: KeyboardEvent) => held.delete(e.key);
   function press(k: string, on: boolean) {
     if (on) held.add(k);
     else held.delete(k);
+    if (on) groundStage?.invalidate();
   }
 
   const events = $derived(plan ? plan.descent.events.filter((e) => phase !== "flying" || e.t_s <= flyT) : []);
@@ -1270,7 +1295,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} data-ground>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}

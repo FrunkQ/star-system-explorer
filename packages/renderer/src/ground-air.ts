@@ -504,15 +504,17 @@ export interface ViewSample {
   hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean } | null;
 }
 
-/** Sunlight's luminous efficacy, lm/W: the luminous solar constant 133.8 klx (Darula, Kittler and Gueymard 2005, Solar
- * Energy 79, 559) over the solar constant 1361 W/m². White light from any star (a stand-in, fudge register). */
-export const SUN_LM_PER_W = 133800 / constant("S_sun");
-/** The Sun's luminosity, W (the sheet's). */
-const L_SUN_W = constant("L_sun");
+/** The luminous solar constant, lux at 1 AU (Darula, Kittler and Gueymard 2005, Solar Energy 79, 559). */
+const LUMINOUS_SOLAR_LX = 133800;
+/**
+ * Sunlight's luminous efficacy, lm/W: the luminous solar constant over the sheet's solar constant. White light from any
+ * star (a stand-in, fudge register).
+ */
+export const sunLmPerW = (): number => LUMINOUS_SOLAR_LX / constant("S_sun");
 
 /** Illuminance from the star at the top of the air, lux (white light at the Sun's efficacy). */
 export function sunLux(host_lsun: number, orbit_m: number): number {
-  return orbit_m > 0 ? (SUN_LM_PER_W * host_lsun * L_SUN_W) / (4 * Math.PI * orbit_m * orbit_m) : 0;
+  return orbit_m > 0 ? (sunLmPerW() * host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m) : 0;
 }
 
 /**

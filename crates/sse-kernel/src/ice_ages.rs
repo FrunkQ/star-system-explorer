@@ -28,16 +28,11 @@ pub(crate) fn orbit_inputs(
     orbit_inputs_from(cs, seed, bodies, body, 0.0)
 }
 
-/// The same, with the window starting `start_yr` from the epoch (negative:
-/// the window before it). The secular theory runs either way in time.
-pub(crate) fn orbit_inputs_from(
-    cs: &sse_climate::ClimateSettings,
-    seed: &Seed,
-    bodies: &[Body],
-    body: &Body,
-    start_yr: f64,
-) -> (Option<OrbitTrack>, Vec<MoonPull>) {
-    let moons: Vec<MoonPull> = bodies
+/// The world's moons as the tides read them: nested under the world, or a
+/// sibling whose orbit's host is the world's own mass (an import that lists
+/// moons flat). The weather's tides need only these, not the orbit track.
+pub(crate) fn moon_pulls(bodies: &[Body], body: &Body) -> Vec<MoonPull> {
+    bodies
         .iter()
         .filter(|b| {
             // Nested under the world, or a sibling whose orbit's host is the
@@ -57,7 +52,19 @@ pub(crate) fn orbit_inputs_from(
                 a_m: o.a_au * AU_M,
             })
         })
-        .collect();
+        .collect()
+}
+
+/// The same, with the window starting `start_yr` from the epoch (negative:
+/// the window before it). The secular theory runs either way in time.
+pub(crate) fn orbit_inputs_from(
+    cs: &sse_climate::ClimateSettings,
+    seed: &Seed,
+    bodies: &[Body],
+    body: &Body,
+    start_yr: f64,
+) -> (Option<OrbitTrack>, Vec<MoonPull>) {
+    let moons = moon_pulls(bodies, body);
     let Some(own) = body.orbit.as_ref() else {
         return (None, moons);
     };
