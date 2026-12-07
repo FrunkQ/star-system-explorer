@@ -2,6 +2,7 @@
 
 use crate::colourants::*;
 use crate::conditions::Conditions;
+use crate::contract::Date;
 use crate::giants::*;
 use crate::scenario::fixture;
 use sse_core::math as m;
@@ -244,4 +245,69 @@ fn a_scarce_second_parent_limits_it() {
         .tau_belt
         / drawn_factor(&poor, &r);
     assert!(b < 0.02 * a && b > 0.0, "{b} against {a}");
+}
+
+/// L4: a place's sunlight as a share of the world's mean averages to one over the sphere for the year's mean, at
+/// any tilt, and with a short particle life it follows the season: the summer pole far above the winter pole.
+#[test]
+fn local_sunlight_averages_to_the_world_mean_and_follows_the_season() {
+    let mut c = saturn();
+    for tilt in [0.0, 26.73, 97.8] {
+        c.obliquity_deg = tilt;
+        c.eccentricity = 0.0;
+        let (mut s, mut w) = (0.0, 0.0);
+        for i in 0..180 {
+            let lat = -89.5 + i as f64;
+            let a = m::cos(lat * m::PI / 180.0);
+            s += a * sun_shape(&c, lat, 0.3, None);
+            w += a;
+        }
+        assert!((s / w - 1.0).abs() < 0.01, "tilt {tilt}: {}", s / w);
+    }
+    c.obliquity_deg = 26.73;
+    // Northern summer solstice (a quarter year after northern spring), a life of a tenth of the year.
+    let life = Some(0.1 * c.year_days / 365.25);
+    let (n, s) = (
+        sun_shape(&c, 70.0, 0.25, life),
+        sun_shape(&c, -70.0, 0.25, life),
+    );
+    assert!(n > 1.0 && s < 0.2 * n, "north {n} south {s}");
+}
+
+/// L4: Saturn's upper haze, made by sunlight, is thicker and darker on the summer side than at the winter pole;
+/// the even hydrocarbon haze keeps one depth everywhere.
+#[test]
+fn a_haze_made_by_sunlight_thins_and_pales_toward_the_winter_pole() {
+    let gs = base_settings();
+    let c = saturn();
+    let mut c = c;
+    c.obliquity_deg = 26.73;
+    c.year_days = 10759.0;
+    let p = prepare(
+        &gs,
+        &c,
+        Date {
+            day: 0.25 * c.year_days,
+        },
+    );
+    let read = |lat: f64, kind: &str| {
+        giant_cell(&gs, &c, &p, lat, 0.0)
+            .aerosols
+            .into_iter()
+            .find(|a| a.kind == kind)
+            .map(|a| (a.optical_depth, a.absorption))
+            .expect(kind)
+    };
+    let (tn, an) = read(60.0, "p2h4");
+    let (ts, as_) = read(-60.0, "p2h4");
+    assert!(tn > 3.0 * ts, "summer {tn} winter {ts}");
+    assert!(
+        an > 3.0 * as_ && as_ < 1.0,
+        "absorption summer {an} winter {as_}"
+    );
+    let row = row(&gs, "hydrocarbon_haze");
+    assert!(row.reference.lat_deg.is_none());
+    if made(&p.layout, "hydrocarbon_haze").is_some() {
+        assert_eq!(read(60.0, "titan-tholin"), read(-60.0, "titan-tholin"));
+    }
 }
