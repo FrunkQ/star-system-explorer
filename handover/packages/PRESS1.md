@@ -52,3 +52,14 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
   offset in the stage camera) or the card beside the view; not done here.
 - Other main-thread work after a press (the rocky worlds' ground bake, about 50 to 100 ms each, the scene rebuilt on
   each face arriving) is not moved; the slow-work audit (item 6, world picture composed once on the GPU) covers it.
+
+## After merge (PRESS1b, 7 Dec 2026, carried in the PRESS2 PR)
+- Live on AC-ProArt (main ecbe86fe): presses selected in 14 to 26 ms (Venus 161 ms, its press landed inside a running
+  frame); the 2.5 s stall after Mars is gone; the worst hitch after Saturn 472 ms (was 1.2 s). The hitches left, 0.3 to
+  0.7 s two to four seconds after a press, were all under `readTrueFace`: `trueSurface` (per-sample `shade` and
+  globe `direction`, plus `composeFaces`) for rocky worlds and moons, and `mixedFace` (`stormKeep` per pixel) for a
+  stirred giant.
+- Both now run in the giant-detail worker too (`trueSurfaceOff`, `mixedFaceOff` in giant-detail-runner.ts; ops
+  `surface` and `mixed` in giant-detail-worker.ts), falling back to the page where there is no worker. Checks:
+  `faces-map.test.ts` and `mixed-face.test.ts` make each from a structured copy (what the worker receives) and get
+  the page's picture byte for byte. Not yet re-measured on the PC.
