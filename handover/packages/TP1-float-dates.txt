@@ -21,7 +21,6 @@
 1 crates/sse-logic/src/blocks.rs
 2 crates/sse-sense/src/fog.rs
 1 crates/sse-sift/src/sifter.rs
-1 crates/sse-suite/src/scenario.rs
 1 packages/agents/src/orac-atlas.ts
 2 packages/agents/src/orac-known.ts
 1 packages/agents/test/orac-atlas.test.ts

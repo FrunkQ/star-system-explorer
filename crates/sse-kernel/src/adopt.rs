@@ -1769,23 +1769,90 @@ fn envelopes_of(
     bodies.iter().map(|b| sse_surface::envelope(s, b)).collect()
 }
 
-/// The survey options a world's Orbit atlas is built with, from its record.
-fn orbit_opts(
+/// The options a world's one ground atlas is built with (track GA), from
+/// its system: its measured air, its distance from the star, fresh ice from
+/// its own and its siblings' plumes, its field's particles by face, and the
+/// orbit's wobble from its siblings with the moons that pull on its bulge.
+/// Only what `opts` leaves out is filled in, so a caller's own options win.
+/// The globe's tiles and every ground read (survey, ground character, caves,
+/// descent) build their options here, so they name one atlas.
+pub(crate) fn ground_opts(
+    opts: &mut sse_surface::survey::SurveyOptions,
+    s: &sse_surface::SurfaceSettings,
     facts: &Facts,
     bodies: &[sse_surface::Body],
     envelopes: &[sse_surface::SurfaceEnvelope],
     b: &sse_surface::Body,
     seed: &Seed,
-) -> sse_surface::survey::SurveyOptions {
-    let belt = belt_of(facts, bodies, envelopes, b);
-    sse_surface::survey::SurveyOptions {
-        gases: catalogued_gases(facts.get(&b.address)),
-        star_distance_au: star_distance_au(bodies, b),
-        fresh_ice_kg_m2_s: fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s),
-        belt_w_m2: belt.as_ref().map(|x| x.layer_w_m2),
-        plasma: belt.as_ref().map(|x| x.plasma()),
-        ..Default::default()
+) {
+    // SOL5: the record's measured air.
+    if opts.gases.is_none() {
+        opts.gases = catalogued_gases(facts.get(&b.address));
     }
+    if opts.star_distance_au.is_none() {
+        opts.star_distance_au = star_distance_au(bodies, b);
+    }
+    // PQ12: fresh ice from its own and its siblings' plumes.
+    if opts.fresh_ice_kg_m2_s.is_none() {
+        opts.fresh_ice_kg_m2_s = fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s);
+    }
+    // PQ10a and PQ10c: the field's particles into its top layer, by face.
+    if opts.belt_w_m2.is_none() || opts.plasma.is_none() {
+        let belt = belt_of(facts, bodies, envelopes, b);
+        if opts.belt_w_m2.is_none() {
+            opts.belt_w_m2 = belt.as_ref().map(|x| x.layer_w_m2);
+        }
+        if opts.plasma.is_none() {
+            opts.plasma = belt.as_ref().map(|x| x.plasma());
+        }
+    }
+    // W9 part 2: the orbit's wobble from its siblings (T1).
+    if opts.orbit_track.is_none() {
+        let (track, moons) = crate::ice_ages::orbit_inputs(&s.climate, seed, bodies, b);
+        opts.orbit_track = track;
+        if opts.moons.is_empty() {
+            opts.moons = moons;
+        }
+    }
+}
+
+/// A world's one ground atlas at `level` (track GA), from the kernel's store
+/// or worked out and kept (stage `surface.atlas`): built at the date it is
+/// filed under, its thousand-year grain. `s` is the stack's settings.
+pub(crate) fn ground_of(
+    s: &sse_surface::SurfaceSettings,
+    level: sse_surface::detail::Level,
+    body: &sse_surface::Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &sse_surface::survey::SurveyOptions,
+) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
+    sse_surface::kept::atlas(&sse_surface::kept::AtlasAsk::new(
+        s, level, body, seed, epoch_gyr, opts,
+    ))
+}
+
+/// A world's Orbit-level ground atlas as the globe draws it: the options
+/// its system gives, at the system's date.
+fn orbit_ground(
+    s: &sse_surface::SurfaceSettings,
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+    shift_gyr: f64,
+) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
+    let mut opts = sse_surface::survey::SurveyOptions::default();
+    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
+    ground_of(
+        s,
+        sse_surface::detail::Level::Orbit,
+        b,
+        seed,
+        (b.age_gyr + shift_gyr).max(0.0),
+        &opts,
+    )
 }
 
 /// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
@@ -1826,20 +1893,6 @@ pub(crate) fn fresh_ice_of(
         bodies.iter().zip(envelopes).collect();
     let i = bodies.iter().position(|x| x.address == b.address)?;
     sse_surface::fresh_ice::fresh_ice(&worlds, i, seed)
-}
-
-/// A world's Orbit atlas (S16), from the kernel's store or worked out and
-/// kept (stage `surface.orbit_atlas`, KR2): built at the date it is filed
-/// under, its thousand-year grain.
-fn orbit_atlas(
-    s: &sse_surface::SurfaceSettings,
-    body: &sse_surface::Body,
-    seed: &Seed,
-    epoch_gyr: f64,
-    opts: &sse_surface::survey::SurveyOptions,
-) -> sse_kept::Keyed<Result<sse_surface::atlas::Atlas, String>> {
-    let ask = sse_surface::kept::OrbitAsk::new(s, body, seed, epoch_gyr, opts);
-    sse_kept::get_keyed::<sse_surface::kept::OrbitAtlas>(&ask)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2032,18 +2085,19 @@ impl TileAt<'_> {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
             .ok_or_else(|| "bad tile key".to_string())?;
         let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
-        let opts = orbit_opts(self.facts, self.bodies, self.envelopes, b, self.seed);
-        let atlas = orbit_atlas(
+        let ground = orbit_ground(
             self.s,
+            self.facts,
+            self.bodies,
+            self.envelopes,
             b,
             self.seed,
-            (b.age_gyr + self.shift_gyr).max(0.0),
-            &opts,
+            self.shift_gyr,
         );
         // PQ15: the season is the date's, asked of the kept atlas.
         let season = self.year_ma.get(&b.address).copied();
-        let ask = sse_surface::kept::TileAsk::of_atlas(
-            &atlas,
+        let ask = sse_surface::kept::TileAsk::of_survey(
+            &ground,
             key,
             sse_surface::SurveyState::Surveyed,
             season,
@@ -2376,14 +2430,10 @@ pub(crate) fn resolved_system(
                 // kernel's cache, so the answer hung on what was asked before
                 // (KR2: keeping must never change an answer).
                 if tiles.iter().any(|tr| tr.body == b.address.to_string()) {
-                    let atlas = orbit_atlas(
-                        &s,
-                        b,
-                        seed,
-                        (b.age_gyr + shift_gyr).max(0.0),
-                        &orbit_opts(&facts, &bodies, &envelopes, b, seed),
-                    );
-                    if let Ok(a) = atlas.as_ref() {
+                    let ground =
+                        orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
+                    if let Ok(g) = ground.as_ref() {
+                        let a = &g.atlas;
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
