@@ -43,7 +43,7 @@ export const OPS = {
   commit_look_ahead: { cost: "trivial", reads: false, gm: true, door: "shared", answers: ["committed"], args: ["branch", "accept", "composition", "move_now_myr", "write_back"] },
   import_v3: { cost: "light", reads: true, gm: false, answers: ["v3_imported"], args: ["save", "universe_id", "reconstruct"] },
   run_formation: { cost: "medium", reads: false, gm: false, door: "shared", writesWhen: "from_star", answers: ["formation_ran"], args: ["seed", "system", "block", "birth", "now_gyr", "envelope", "inherit_pins", "star_pins", "pins", "from_star"] },
-  read_world_stack: { cost: "light", reads: true, gm: false, answers: ["world_stack_read"], args: ["body", "fixture", "stack"] },
+  read_world_stack: { cost: "light", reads: true, gm: false, answers: ["world_stack_read"], args: ["body", "stack"] },
   weather: { cost: "light", reads: true, gm: false, answers: ["weather_read"], args: ["want", "world", "system", "body", "at_s", "conditions", "day", "tile", "n", "lat", "lon", "half_km", "span_days", "pins", "sources", "block", "colour", "light_t_k"] },
   read_light: { cost: "light", reads: true, gm: false, answers: ["light_read"], args: ["fixture", "bodies"] },
   bake: { cost: "light", reads: true, gm: false, answers: ["baked"], args: ["table", "subject", "tier", "values"] },
