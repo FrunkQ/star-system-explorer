@@ -11,7 +11,7 @@
   no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
   const climates = new Map<string, ClimateSummary>();
 </script>
@@ -332,7 +332,15 @@
     air: got?.air ?? null,
     aurora,
     shape: lump,
+    wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
   });
+  /** Wireframe (WF2): the look and the chart's inks for the globe drawn as lines (globe-scene.ts, globe-wire.ts). */
+  function wireOf(look: WireLook | null, el: HTMLElement | undefined): GlobeRunOptions["wire"] {
+    if (!look || !el) return null;
+    const cs = getComputedStyle(el);
+    const t = (n: string, f: string) => cs.getPropertyValue(n).trim() || cs.getPropertyValue(f).trim() || cs.color;
+    return { look, line: t("--sse-ink", "--sse-ink"), ground: t("--sse-ground", "--sse-ground-raised"), coast: t("--sse-accent", "--sse-ink"), faint: t("--sse-ink-faint", "--sse-ink-muted") };
+  }
   // Time lapse (R6): the kernel's surface_frames for this world, played on the same globe. `lapse` is the API the
   // chart room's timeline (BodyTimeline) drives; it is reactive, so a scrubber follows changes made anywhere.
   type Lapse = {
@@ -717,7 +725,7 @@
     <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} light={starLightOf(shownView.band)} />
   {:else}
     <div class="top">
-      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen} data-wire={shownView.style === "wireframe" ? shownView.wire : undefined}>
         {#if has && shownView.style === "true"}
           <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
           <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
