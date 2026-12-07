@@ -45,16 +45,25 @@ fn conditions_of(b: &Body) -> (sse_climate::Conditions, Vec<String>) {
 }
 
 #[test]
-fn with_nothing_in_force_the_climate_says_it_assumed_a_sun() {
-    // Outside a kernel call there is no physics to read the star's light
-    // with: the climate falls back and says so, it never guesses silently.
+fn outside_a_call_the_climate_reads_the_shipped_physics() {
+    // Outside a kernel call the shipped physics is in force (its blocks and
+    // its sheet's constants), so the star's own light is read just as a call
+    // with the base stack reads it (re-roll fault F5: before, the sheet's
+    // L_sun was missing there, and a giant's own heat was lost).
     let b = lit_by(body("Earth"), 0.5, 1.0, 4000.0);
     let s = settings();
     let env = envelope(&s, &b);
     let (c, assumed) = climate::conditions(&s, &b, &env, &Default::default());
-    assert_eq!(c.flux_w_m2, sse_core::sheet::S_SUN);
+    let (inside, _) = conditions_of(&b);
+    assert!(c.flux_w_m2 < 0.1 * sse_core::sheet::S_SUN, "{}", c.flux_w_m2);
     assert!(
-        assumed.iter().any(|a| a.contains("sun-like")),
+        (c.flux_w_m2 / inside.flux_w_m2 - 1.0).abs() < 1e-9,
+        "{} outside, {} inside",
+        c.flux_w_m2,
+        inside.flux_w_m2
+    );
+    assert!(
+        !assumed.iter().any(|a| a.contains("sun-like")),
         "{assumed:?}"
     );
 }
