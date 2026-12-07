@@ -1,0 +1,387 @@
+// The screen's command table (DR3a, drive API design 4.1 and 4.2, handover/design/SSE4-drive-api-design.md).
+//
+// One row per thing the GM can make the screen do: its id, one sentence of words, its typed arguments, the keys that
+// run it, why it cannot run now, and what it runs. Every trigger in the chart room calls the same row through the
+// shell's one door, `drive(id, args)`: a button, a key, the object menu, a start sheet line, a place link, a walk.
+// So a key, a menu item and a script step that name the same command cannot do different things.
+//
+// A row's `run` is written against `ScreenSeat`, the small set of moves the shell offers (go to a screen, select,
+// frame, choose a desk...). The shell implements the seat once; the table composes it. Nothing here holds state.
+//
+// Left out on purpose until their packages: the clock (set the date, run the clock, make this now, look ahead:
+// DR3d, after the time pipeline), the five doors that reload the page (open a campaign file, start fresh, reset
+// settings, clear everything, recover a set-aside campaign), and any door outside the app (design question 9).
+
+import { OBJECT_ACTIONS, type ActionState, type ActionTarget } from "./actions.ts";
+import type { Bookmark } from "./bookmark.ts";
+import type { Depth } from "./depth.ts";
+import { DESKS, type Desk } from "./desk.ts";
+import { PLACE_SCALES, type Place, type PlaceScale } from "./place.ts";
+
+/** The camera moves the object menu offers (free camera design 4.5). */
+export const CAMERA_MOVES = ["frame", "orbit", "look-at", "look-from"] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+/** A framing step the place line's strip names (framing.ts). */
+export type FrameStep = string;
+export const HELP_PAGES = ["new", "start", "keys"] as const;
+export type HelpPage = (typeof HELP_PAGES)[number];
+export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
+export const MAKE_TABS = ["import", "generate"] as const;
+export const DEPTH_IDS = ["curious", "science", "engine"] as const;
+export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16"] as const;
+export type StarterId = (typeof STARTER_IDS)[number];
+
+/** What the screen is doing now, as the commands' why-nots need it. Read fresh on every drive. */
+export interface SeatState {
+  desk: Desk;
+  selection: string | null;
+  /** The rail's scale: a place scale or the Workshop. */
+  scale: PlaceScale | "workshop";
+  /** The picture alone, the bar hidden (Play desk). */
+  filled: boolean;
+  /** The desk shows Fill the screen. */
+  canFill: boolean;
+  /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
+  clipArmed: boolean;
+  /** What the object menu needs to know about an object (sharing, a Minerva key, cuttable, a what-if open). */
+  action: (address: string) => ActionState;
+  /** The object an object command names, as the menu would show it; null when it is not on the chart. */
+  target: (address: string) => ActionTarget | null;
+}
+
+/**
+ * The moves the shell offers the table: each is one function in the shell, written once. A command composes them;
+ * nothing else calls them from a trigger.
+ */
+export interface ScreenSeat {
+  state(): SeatState;
+  // Place.
+  screen(id: string): void;
+  world(address?: string): void;
+  system(): void;
+  workshop(): void;
+  scale(scale: PlaceScale): void;
+  place(p: Place): void;
+  upAStep(): void;
+  railBack(): void;
+  showSystem(system: string): void;
+  pick(address: string): void;
+  goTo(address: string): void;
+  select(address: string | null): void;
+  cycle(by: number): void;
+  frame(address: string, step?: FrameStep): void;
+  camera(address: string, move: CameraMove): Promise<void>;
+  togglePhysics(): void;
+  focus(what: "ruler" | "chart"): void;
+  openFind(): void;
+  openJourney(): void;
+  // Desk, depth, lens, look.
+  desk(d: Desk): void;
+  depth(d?: Depth): void;
+  lens(id?: string): void;
+  theme(): void;
+  fill(on: boolean): void;
+  perf(): void;
+  openViewMore(): void;
+  sound(): void;
+  // Doors and dialogs that stay in the page.
+  help(page?: HelpPage): void;
+  agents(with_?: { orac?: string; describe?: string }): void;
+  startSheet(): void;
+  make(tab: (typeof MAKE_TABS)[number]): void;
+  campaign(pick: boolean): void;
+  fresh(): void;
+  sol(then?: "ahead"): Promise<void>;
+  starter(id: StarterId): Promise<void>;
+  walk(id: string): void;
+  link(url: string): void;
+  shareOpen(): void;
+  // Changes.
+  undo(back: boolean): Promise<void>;
+  whatIf(does: (typeof WHAT_IF_DOES)[number]): Promise<void>;
+  copy(): Promise<void>;
+  cut(): Promise<void>;
+  paste(): Promise<void>;
+  /** Offer a clip's text for pasting, on the Edit desk. */
+  keepClip(text: string): void;
+  add(): void;
+  addConstruct(at?: string): void;
+  typeAdd(): void;
+  // Bookmarks and postcards.
+  bookmark(b: Bookmark): void;
+  openBookmarks(): void;
+  takePostcard(): void;
+  /** Make a bookmark a postcard; why it cannot be one yet, or null. */
+  postcard(id: string): string | null;
+  // The object's own: a link to it, and showing it to the players.
+  copyLink(address: string): Promise<void>;
+  sendToPlayers(address: string): Promise<void>;
+}
+
+/** An argument's type. A list of words is a choice of one of them. */
+export type ArgKind = "address" | "text" | "number" | "boolean" | "place" | "bookmark" | readonly string[];
+
+export interface ArgSpec {
+  name: string;
+  kind: ArgKind;
+  /** May be left out (the words say what then). */
+  optional?: boolean;
+  /** May be null (for example "select nothing"). */
+  nullable?: boolean;
+  words: string;
+}
+
+export type CommandArgs = Readonly<Record<string, unknown>>;
+/** What a run gives back: nothing when done, or why it stopped, in words. */
+export type Ran = void | string | null;
+
+/**
+ * A key that runs a command: the key as `KeyboardEvent.key` gives it ("e", ".", "?", "Escape"), or a chord written
+ * "Control+Z" / "Control+Shift+Z" (Command on a Mac counts as Control), with the arguments it runs with. A key the
+ * browser's own clipboard events carry (Ctrl+C, X, V) is listed for Help and the menu but never caught as a key.
+ */
+export interface CommandKey {
+  key: string;
+  args?: CommandArgs;
+  clipboard?: true;
+}
+
+export interface ScreenCommand {
+  id: string;
+  /** One sentence a GM would understand. */
+  words: string;
+  args: readonly ArgSpec[];
+  keys?: readonly CommandKey[];
+  /** Why it cannot run now, in words; null when it can. */
+  why?: (s: SeatState, a: CommandArgs) => string | null;
+  /** What it does. A run that finds it cannot go on returns why, in words (a refusal found while running). */
+  run: (seat: ScreenSeat, a: CommandArgs) => Ran | Promise<Ran>;
+}
+
+const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "address", words, ...more });
+const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
+const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
+const str = (a: CommandArgs, k: string) => a[k] as string;
+const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
+
+/** The commands that are not on one object. Grouped as the design's verb list groups them. */
+const SCREEN_ONLY: readonly ScreenCommand[] = [
+  // Place and navigation.
+  { id: "screen", words: "Put an instrument in front: a screen of the rail, by its id.", args: [text("screen", "The screen document's id (system, body, voyages, switchboard...).")], run: (s, a) => s.screen(str(a, "screen")) },
+  { id: "world", words: "Down a step to a world, on a world instrument.", args: [address("address", "The world; left out: the one selected.", { optional: true })], run: (s, a) => s.world(opt(a, "address")) },
+  { id: "system", words: "Up to the whole system, on a system instrument.", args: [], run: (s) => s.system() },
+  { id: "workshop", words: "Open the Workshop's rail.", args: [], run: (s) => s.workshop() },
+  { id: "scale", words: "Out or in to a scale: the cosmic web, the galaxies nearby, the galaxy, a system, a world.", args: [pick("scale", PLACE_SCALES, "The scale.")], run: (s, a) => s.scale(a.scale as PlaceScale) },
+  { id: "place", words: "Go to a place, as a link names it: the system, the scale, the world or region, the screen, a landing site.", args: [{ name: "place", kind: "place", words: "The place (place.ts)." }], run: (s, a) => s.place(a.place as Place) },
+  { id: "up", words: "Up one scale; from a world, up to its system.", args: [], run: (s) => s.upAStep() },
+  { id: "rail_back", words: "Back to where the rail last came from.", args: [], run: (s) => s.railBack() },
+  { id: "show_system", words: "Put another system on the chart.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => s.showSystem(str(a, "system")) },
+  { id: "switch_system", words: "Switch the chart to another system and look at the whole of it.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => (s.showSystem(str(a, "system")), s.system()) },
+  { id: "pick", words: "Pick a body from the place line or Find: at a system, select and frame it; elsewhere, go to it.", args: [address("address", "The body, or @system for the whole system.")], run: (s, a) => s.pick(str(a, "address")) },
+  { id: "go_to", words: "Go to a body's world, or @system for the whole system.", args: [address("address", "The body, or @system.")], run: (s, a) => s.goTo(str(a, "address")) },
+  { id: "select", words: "Select a body, or nothing.", args: [address("address", "The body; null selects nothing.", { nullable: true })], run: (s, a) => s.select(a.address as string | null) },
+  {
+    id: "cycle",
+    words: "Select the next or previous body.",
+    args: [{ name: "by", kind: "number", words: "+1 for the next, -1 for the previous." }],
+    keys: [{ key: "]", args: { by: 1 } }, { key: "[", args: { by: -1 } }],
+    run: (s, a) => s.cycle(a.by as number),
+  },
+  {
+    id: "frame",
+    words: "Frame a body in the 3D view in front; again for the next step of its framing (with moons, alone, with its parent).",
+    args: [address("address", "The body; left out: the one selected.", { optional: true }), text("step", "A named step of the framing strip.", { optional: true })],
+    keys: [{ key: "." }],
+    why: (st, a) => (a.address === undefined && !st.selection ? "Select something to frame" : null),
+    run: (s, a) => s.frame(opt(a, "address") ?? s.state().selection!, opt(a, "step")),
+  },
+  {
+    id: "camera",
+    words: "Move the system's 3D camera to a body: frame it, orbit it, look at it from here, or look from it. A flat chart turns to 3D first.",
+    args: [address("address", "The body."), pick("move", CAMERA_MOVES, "The camera move.")],
+    run: (s, a) => s.camera(str(a, "address"), a.move as CameraMove),
+  },
+  { id: "physics", words: "Between the chart and Physics (the flow editor and change requests).", args: [], keys: [{ key: "p" }], run: (s) => s.togglePhysics() },
+  { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
+  { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
+  { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
+  { id: "journey", words: "Zoom in from the cosmic web, one continuous journey down.", args: [], run: (s) => s.openJourney() },
+  {
+    id: "back",
+    words: "Step back: leave the picture alone, else clear the selection, else go up a step.",
+    args: [],
+    keys: [{ key: "Escape" }],
+    run: (s) => {
+      const st = s.state();
+      if (st.filled) s.fill(false);
+      else if (st.selection) s.select(null);
+      else if (st.scale === "world" || st.scale === "workshop") s.system();
+      else s.upAStep();
+    },
+  },
+  // Desk, depth, lens and look.
+  {
+    id: "desk",
+    words: "Choose the desk: Explore looks, Edit changes, Play is the table.",
+    args: [pick("desk", DESKS, "The desk.")],
+    keys: [{ key: "v", args: { desk: "explore" } }, { key: "e", args: { desk: "build" } }, { key: "r", args: { desk: "run" } }],
+    run: (s, a) => s.desk(a.desk as Desk),
+  },
+  { id: "depth", words: "Choose how deep the cards go: Curious, Science or Engine.", args: [pick("depth", DEPTH_IDS, "The depth; left out: the next one.", { optional: true })], keys: [{ key: "d" }], run: (s, a) => s.depth(a.depth as Depth | undefined) },
+  { id: "lens", words: "See the place as a lens shows it, for this desk.", args: [text("id", "The lens; left out: the next one. __make opens the lens editor.", { optional: true })], keys: [{ key: "l" }], run: (s, a) => s.lens(opt(a, "id")) },
+  { id: "theme", words: "Switch between the day chart and the night chart.", args: [], keys: [{ key: "n" }], run: (s) => s.theme() },
+  {
+    id: "fill",
+    words: "The picture alone, filling the screen; again to bring everything back.",
+    args: [{ name: "on", kind: "boolean", words: "On or off; left out: the other way.", optional: true }],
+    keys: [{ key: "f" }],
+    why: (st) => (st.canFill ? null : "Fill the screen is on the Play desk"),
+    run: (s, a) => s.fill(a.on === undefined ? !s.state().filled : (a.on as boolean)),
+  },
+  { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
+  { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
+  { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
+  // Doors and dialogs that stay in the page.
+  { id: "help", words: "Open Help: what's new, getting started, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
+  {
+    id: "agents",
+    words: "Open the agents: Tars, Orac and Minerva, with a request for Orac or a body for Minerva to describe.",
+    args: [text("orac", "A request written into Orac.", { optional: true }), address("describe", "A body for Minerva to describe.", { optional: true })],
+    run: (s, a) => s.agents({ ...(a.orac !== undefined ? { orac: str(a, "orac") } : {}), ...(a.describe !== undefined ? { describe: str(a, "describe") } : {}) }),
+  },
+  { id: "start_sheet", words: "Open the start sheet.", args: [], run: (s) => s.startSheet() },
+  { id: "make", words: "Make a system: import a V3 save, or grow a new one.", args: [pick("tab", MAKE_TABS, "Which way.")], run: (s, a) => s.make(a.tab as (typeof MAKE_TABS)[number]) },
+  {
+    id: "campaign",
+    words: "Open the Campaign dialog: save, open a file, your data; with a file picker straight away.",
+    args: [{ name: "pick", kind: "boolean", words: "Ask for a file at once.", optional: true }],
+    keys: [{ key: "Control+O", args: { pick: true } }],
+    run: (s, a) => s.campaign(a.pick === true),
+  },
+  { id: "fresh", words: "Open Start fresh (reset settings, or clear everything), which asks before it forgets anything.", args: [], run: (s) => s.fresh() },
+  { id: "sol", words: "Open the Solar System as measured, entering it from its catalogue the first time.", args: [pick("then", ["ahead"], "Then look ahead on it.", { optional: true })], run: (s, a) => s.sol(a.then as "ahead" | undefined) },
+  { id: "starter", words: "Open a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16).", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
+  { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },
+  { id: "link", words: "Open a page in a new tab.", args: [text("url", "The address.")], run: (s, a) => s.link(str(a, "url")) },
+  { id: "share", words: "Share with the players: make the players' link and open their screen.", args: [], run: (s) => s.shareOpen() },
+  // Changes.
+  {
+    id: "undo",
+    words: "Undo the last change (a new correction on the chart's history).",
+    args: [],
+    keys: [{ key: "Control+Z" }],
+    run: (s) => s.undo(true),
+  },
+  { id: "redo", words: "Redo what was undone.", args: [], keys: [{ key: "Control+Shift+Z" }, { key: "Control+Y" }], run: (s) => s.undo(false) },
+  { id: "what_if", words: "Open a what-if branch, keep it, or throw it away.", args: [pick("does", WHAT_IF_DOES, "Open, keep or drop.")], run: (s, a) => s.whatIf(a.does as (typeof WHAT_IF_DOES)[number]) },
+  { id: "copy", words: "Copy the selected body with everything that orbits it.", args: [], keys: [{ key: "Control+C", clipboard: true }], run: (s) => s.copy() },
+  { id: "cut", words: "Cut the selected body (only one added to this campaign).", args: [], keys: [{ key: "Control+X", clipboard: true }], run: (s) => s.cut() },
+  { id: "paste", words: "Paste a copied body here.", args: [], keys: [{ key: "Control+V", clipboard: true }], run: (s) => s.paste() },
+  { id: "keep_clip", words: "Offer a copied system for pasting, on the Edit desk (a postcard's Keep this system).", args: [text("text", "The clip, as text.")], run: (s, a) => s.keepClip(str(a, "text")) },
+  { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
+  { id: "add_construct", words: "Put a ship, station or site from the packs here.", args: [address("at", "The world it goes at; left out: round the star.", { optional: true })], run: (s, a) => s.addConstruct(opt(a, "at")) },
+  { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
+  // Bookmarks and postcards.
+  { id: "bookmark", words: "Go back to a bookmark: its place, date, instrument, view and camera.", args: [{ name: "bookmark", kind: "bookmark", words: "The bookmark." }], run: (s, a) => s.bookmark(a.bookmark as Bookmark) },
+  { id: "bookmarks", words: "Open the Bookmarks list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
+  { id: "take_postcard", words: "Take a postcard: this view, its camera, lens and date, kept on a card.", args: [], run: (s) => s.takePostcard() },
+  { id: "postcard", words: "Make a bookmark a postcard (its date fixed) and open the wall on it.", args: [text("id", "The bookmark's id.")], run: (s, a) => s.postcard(str(a, "id")) },
+];
+
+/**
+ * The object menu's actions as commands (`object.<id>`, one argument, the object): the menu's words, desks, kinds and
+ * why-nots come from actions.ts; what each does is its `run` there. The object is selected first, as the menu does.
+ */
+const OBJECT_COMMANDS: readonly ScreenCommand[] = OBJECT_ACTIONS.map((d) => ({
+  id: `object.${d.id}`,
+  words: `${d.label({ address: "", kind: "", label: "it" })}: the object menu's action on one object.`,
+  args: [address("address", "The object.")],
+  why: (st: SeatState, a: CommandArgs) => {
+    const t = st.target(str(a, "address"));
+    return d.why && t ? d.why(t, st.action(t.address)) : null;
+  },
+  run: (seat: ScreenSeat, a: CommandArgs) => {
+    seat.select(str(a, "address"));
+    return d.run(seat, str(a, "address")) as Ran | Promise<Ran>;
+  },
+}));
+
+/** The one table of screen commands. */
+export const SCREEN_COMMANDS: readonly ScreenCommand[] = [...SCREEN_ONLY, ...OBJECT_COMMANDS];
+
+const BY_ID: ReadonlyMap<string, ScreenCommand> = new Map(SCREEN_COMMANDS.map((c) => [c.id, c]));
+
+export function commandById(id: string): ScreenCommand | undefined {
+  return BY_ID.get(id);
+}
+
+/** The key as the table writes it, from a key press: "Control+Shift+Z" for a chord, else the key itself. Null for Alt. */
+export function keyName(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean }): string | null {
+  if (e.ctrlKey || e.metaKey) return `Control+${e.shiftKey ? "Shift+" : ""}${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+  if (e.altKey) return null;
+  return e.key;
+}
+
+const BY_KEY: ReadonlyMap<string, { command: ScreenCommand; args: CommandArgs }> = new Map(
+  SCREEN_COMMANDS.flatMap((c) => (c.keys ?? []).filter((k) => !k.clipboard).map((k) => [k.key, { command: c, args: k.args ?? {} }] as const)),
+);
+
+/** The command a key runs, with its arguments; undefined when the key runs none. */
+export function commandForKey(key: string): { command: ScreenCommand; args: CommandArgs } | undefined {
+  return BY_KEY.get(key);
+}
+
+const isPlace = (v: unknown) => !!v && typeof v === "object" && PLACE_SCALES.includes((v as Place).scale) && typeof (v as Place).system === "string";
+const isBookmark = (v: unknown) => !!v && typeof v === "object" && typeof (v as Bookmark).id === "string" && typeof (v as Bookmark).instrument === "string";
+
+/** What is wrong with the arguments for this command, in words, and which argument; null when they fit. */
+export function checkArgs(c: ScreenCommand, a: CommandArgs): { why: string; arg: string } | null {
+  for (const k of Object.keys(a)) if (!c.args.some((x) => x.name === k)) return { why: `${c.id} takes no argument called ${k}`, arg: k };
+  for (const x of c.args) {
+    const v = a[x.name];
+    if (v === undefined) {
+      if (!x.optional) return { why: `${c.id} needs ${x.name}: ${x.words}`, arg: x.name };
+      continue;
+    }
+    if (v === null) {
+      if (!x.nullable) return { why: `${c.id}: ${x.name} cannot be null`, arg: x.name };
+      continue;
+    }
+    const k = x.kind;
+    const ok = Array.isArray(k) ? k.includes(v as string) : k === "address" || k === "text" ? typeof v === "string" : k === "number" ? typeof v === "number" && Number.isFinite(v) : k === "boolean" ? typeof v === "boolean" : k === "place" ? isPlace(v) : k === "bookmark" ? isBookmark(v) : false;
+    if (!ok) return { why: `${c.id}: ${x.name} must be ${Array.isArray(k) ? `one of ${k.join(", ")}` : `a ${k}`}`, arg: x.name };
+  }
+  return null;
+}
+
+/** Who is asking. Until the permission check (PR 1052) the screen drives only as the GM's own seat. */
+export type DriveCaller = { seat: "gm" };
+export const GM_CALLER: DriveCaller = { seat: "gm" };
+
+export type DriveResult = { status: "done" } | { status: "refused"; why: string; arg?: string };
+
+/**
+ * The one door (design 4.2): check the arguments and the why-not, then run. The run starts synchronously, so a
+ * press driven through the door does what the press did, in the same tick; the promise settles when the command's own
+ * work has (a door that enters a system, a copy to the clipboard).
+ */
+export async function driveCommand(seat: ScreenSeat, id: string, args: CommandArgs = {}, _caller: DriveCaller = GM_CALLER): Promise<DriveResult> {
+  const c = BY_ID.get(id);
+  if (!c) return { status: "refused", why: `There is no command called ${id}` };
+  const bad = checkArgs(c, args);
+  if (bad) return { status: "refused", ...bad };
+  const why = c.why?.(seat.state(), args) ?? null;
+  if (why) return { status: "refused", why };
+  const out = await c.run(seat, args);
+  return typeof out === "string" ? { status: "refused", why: out } : { status: "done" };
+}
+
+/** The table as data, for Help, the command reference and (later) the agents' tools. */
+export function describeCommands(): { id: string; words: string; args: { name: string; kind: string; optional: boolean; words: string }[]; keys: string[] }[] {
+  return SCREEN_COMMANDS.map((c) => ({
+    id: c.id,
+    words: c.words,
+    args: c.args.map((x) => ({ name: x.name, kind: Array.isArray(x.kind) ? x.kind.join(" | ") : (x.kind as string), optional: !!x.optional, words: x.words })),
+    keys: (c.keys ?? []).map((k) => k.key),
+  }));
+}

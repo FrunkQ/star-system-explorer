@@ -65,6 +65,7 @@
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
   import { EVERYONE, allLenses, tableLenses, checkLens, defaultLens, hasTool, lensAudience, type Lens, type Vocab } from "../../ui-contract/src/index.ts";
   import { OBJECT_ACTIONS, actionById, keyWords, menuFor, type ActionTarget } from "../../ui-contract/src/index.ts";
+  import { commandForKey, driveCommand, keyName, startSteps, type CommandArgs, type DriveResult, type FrameAsk, type ScreenSeat, type SeatState } from "../../ui-contract/src/index.ts";
   import ObjectMenu from "./ObjectMenu.svelte";
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
@@ -305,22 +306,14 @@
   $effect(() => {
     const go = (e: Event) => {
       const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) goBookmark(r.postcard.bookmark);
+      if (r.ok) void drive("bookmark", { bookmark: r.postcard.bookmark });
     };
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
-      if (typeof t !== "string") return;
-      if (desk !== "build") chooseDesk("build");
-      pasteText(t);
+      if (typeof t === "string") void drive("keep_clip", { text: t });
     };
     // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
-    const take = () => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
-      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
-      const why = makePostcard(b);
-      if (why) clipNote = why;
-    };
+    const take = () => void drive("take_postcard");
     window.addEventListener(GO_BOOKMARK_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
     window.addEventListener("sse:take-postcard", take);
@@ -1470,7 +1463,7 @@
   $effect(() => {
     const go = (e: Event) => {
       const to = SECTION_SCALE[(e as CustomEvent<{ section?: string }>).detail?.section ?? ""];
-      if (to && ws.screen !== "explore") toScale(to);
+      if (to && ws.screen !== "explore") void drive("scale", { scale: to });
     };
     window.addEventListener("sse:explore", go);
     return () => window.removeEventListener("sse:explore", go);
@@ -1665,7 +1658,7 @@
     if (!p || !session) return;
     untrack(() => {
       pendingPlace = null;
-      goPlace(p);
+      void drive("place", { place: p });
     });
   });
   /** A world for the world instruments when none is selected: the selected body's world, else the first planet. */
@@ -1685,12 +1678,10 @@
     startOpen = false;
     // A guided walk (GW3): it opens where it begins, then plays.
     if ("walk" in a) {
-      const g = walkById(a.walk);
-      if (g) startWalk(g);
-      return;
+      return void drive("walk", { id: a.walk });
     }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
-    chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    void drive("desk", { desk: deskFor(desk, (d) => startShows(a, d)) });
     // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
     // that opens a place's screen enters the Solar System first. With one, it opens in the system the last visit was
     // in (Carry on's place), so a person who was in the Solar System is not sent back to the base system (GW6).
@@ -1709,25 +1700,12 @@
               ? (showSystem(back), tick())
               : Promise.resolve()
           : Promise.resolve();
-    // After the desk's parts are drawn, so a control such as Light is there to press.
+    // After the desk's parts are drawn, so a control such as Light is there to press, the line's own steps, each a command of the one table through the one door (DR3a). "Carry on" waits for
+    // the campaign to be open (pendingPlace), so it is gone to from there.
+    // The steps start in the same tick, one after the other, as the presses they replace did.
     void first.then(tick).then(() => {
-      if ("door" in a) {
-        if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
-        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
-        else if (a.door === "grow") openMake("generate");
-        else if (a.door === "bring") openCampaign();
-        else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
-      } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
-      else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
-      else if ("dialog" in a) {
-        if (a.dialog === "ask" && a.orac) askOrac(a.orac);
-        else if (a.dialog === "ask") ((agentsOpen = true), agentsDialog?.showModal());
-        else if (a.dialog === "grow") openMake("generate");
-        else if (a.dialog === "bring") openCampaign();
-        else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
-      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
-      else if ("link" in a) window.open(a.link, "_blank", "noopener");
+      if ("door" in a && a.door === "carry") return void (carryOn && carryTo && (pendingPlace = carryTo));
+      for (const st of startSteps(a, { onWorkshop: (sc) => scalesOf(SCREENS[sc] ?? {}).includes("workshop"), world: "world" in a ? someWorld() : undefined })) void drive(st.command, st.args);
     });
   }
   // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
@@ -1759,7 +1737,7 @@
     if (!walkAsked || walkOpened || !session) return;
     walkOpened = true;
     const g = walkById(walkAsked);
-    if (g) untrack(() => startWalk(g));
+    if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
   });
   const agentContext = $derived.by(() => {
@@ -2175,40 +2153,127 @@
     ws.select(address);
     ws.frameAsk = { id: address, ...(move === "frame" ? {} : { move }), n: ++frameAsks };
   }
-  async function runAction(id: string, address: string) {
-    ws.select(address);
-    if (id === "frame" || id === "orbit" || id === "look_at" || id === "look_from") return cameraAction(address, id === "look_at" ? "look-at" : id === "look_from" ? "look-from" : id);
-    if (id === "enter") return (toWorld(address), go("cutaway"));
-    if (id === "open") return toWorld(address);
-    if (id === "describe") return describe(address);
-    if (id === "copy") return copyBody();
-    if (id === "paste") return pasteFromMenu();
-    if (id === "add") return openAdd();
-    if (id === "add_construct") return openAddConstruct(address);
-    if (id === "cut") return cutBody();
-    if (id === "voyage") return go("voyages");
-    if (id === "atlas") return go("atlas");
-    if (id === "land") return (toWorld(address), go("surface"));
-    if (id === "link") {
-      const url = `${location.origin}${location.pathname}${location.search}${placeHash({ scale: "world", system: viewing?.system ?? "", world: address })}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        clipNote = `Copied a link to ${placeName(address) ?? "it"}. It opens the chart room on it.`;
-      } catch {
-        clipNote = `The browser would not let the chart room use the clipboard. The link is ${url}`;
-      }
-      return;
-    }
-    if (id === "send" && share) {
-      toWorld(address);
-      await tick();
-      share.show(here());
-      clipNote = `The players now see ${placeName(address) ?? "it"}, as far as they know it.`;
+  /** A link to an object on the chart, copied for the GM (the object menu's Copy a link). */
+  async function copyLink(address: string) {
+    const url = `${location.origin}${location.pathname}${location.search}${placeHash({ scale: "world", system: viewing?.system ?? "", world: address })}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      clipNote = `Copied a link to ${placeName(address) ?? "it"}. It opens the chart room on it.`;
+    } catch {
+      clipNote = `The browser would not let the chart room use the clipboard. The link is ${url}`;
     }
   }
+  /** The object menu's Show the players: the world on the table, as far as they know it. */
+  async function sendToPlayers(address: string) {
+    if (!share) return;
+    toWorld(address);
+    await tick();
+    share.show(here());
+    clipNote = `The players now see ${placeName(address) ?? "it"}, as far as they know it.`;
+  }
+  // DR3a, the screen's one door (drive API design 4.2): every trigger in the chart room (a button, a key, the object
+  // menu, a start sheet line, a place link, a walk) runs a command of the one table (ui-contract screen-commands.ts)
+  // through `drive`, acting as the GM's own seat. The seat is the small set of moves the table composes; each is the
+  // function above that does it, written once.
+  const seat: ScreenSeat = {
+    state: () => ({
+      desk,
+      selection: ws.selection,
+      scale: railScale as SeatState["scale"],
+      filled,
+      canFill,
+      clipArmed,
+      action: (address) => ({ desk, sharing: !!share?.state.link, canDescribe: !!minervaHost, canCut: !viewing && !baseAddrs.has(address), branch: !!ws.branch }),
+      target: (address) => {
+        const sub = scene.subjects.find((x) => x.address === address);
+        return sub ? { address: sub.address, kind: sub.kind, label: sub.label } : null;
+      },
+    }),
+    screen: go,
+    world: toWorld,
+    system: toSystem,
+    workshop: toWorkshop,
+    scale: toScale,
+    place: goPlace,
+    upAStep,
+    railBack: () => goPlace(trail && trail.system === (viewing?.system ?? "") && placeRank(trail.scale) > placeRank("galaxy") ? trail : { scale: "system", system: viewing?.system ?? "" }),
+    showSystem,
+    pick: pickBody,
+    goTo,
+    select: (a) => ws.select(a),
+    cycle,
+    frame: (id, step) => (ws.frameAsk = { id, ...(step ? { step: step as NonNullable<FrameAsk["step"]> } : {}), n: ++frameAsks }),
+    camera: cameraAction,
+    togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
+    focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
+    openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
+    openJourney: () => (journeyOpen = true),
+    desk: chooseDesk,
+    depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
+    lens: (id) => {
+      if (id !== undefined) return chooseLens(id);
+      const i = lensChoices.findIndex((x) => x.id === lens.id);
+      chooseLens(lensChoices[(i + 1) % lensChoices.length]!.id);
+    },
+    theme: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
+    fill: setFilled,
+    perf: () => (perfOn = !perfOn),
+    openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
+    sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
+    help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
+    agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
+    startSheet: () => (startOpen = true),
+    make: openMake,
+    campaign: (pick) => {
+      if (pick) given = null;
+      offered = null;
+      confirmFresh = false;
+      openCampaign(pick);
+    },
+    fresh: openFresh,
+    sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
+    starter: openStarter,
+    walk: (id) => {
+      const g = walkById(id);
+      if (g) startWalk(g);
+    },
+    link: (url) => void window.open(url, "_blank", "noopener"),
+    shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
+    undo,
+    whatIf,
+    copy: copyBody,
+    cut: cutBody,
+    paste: pasteFromMenu,
+    add: openAdd,
+    addConstruct: openAddConstruct,
+    typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
+    bookmark: goBookmark,
+    openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    takePostcard: () => {
+      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
+      const b = markHere();
+      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      const why = makePostcard(b);
+      if (why) clipNote = why;
+    },
+    keepClip: (text) => {
+      if (desk !== "build") chooseDesk("build");
+      pasteText(text);
+    },
+    postcard: (id) => {
+      const b = ws.bookmarks?.find((x) => x.id === id);
+      return b ? makePostcard(b) : "There is no such bookmark";
+    },
+    copyLink,
+    sendToPlayers,
+  };
+  /** The construct tool puts it round the star whatever is selected (an object's own menu puts it at the object). */
+  const ROUND_THE_STAR = "";
+  /** The one door: run a command of the screen's table as the GM's own seat. */
+  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => showSystem(sys), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -2243,54 +2308,12 @@
     }
     const t = e.target as HTMLElement;
     if (t.closest("input, textarea, select, dialog")) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    // The key's command, from the one table (its `keys` column). Help's Keyboard page is still written by hand.
+    const name = keyName(e);
+    const hit = name ? commandForKey(name) : undefined;
+    if (hit) {
       e.preventDefault();
-      void undo(!e.shiftKey);
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
-      e.preventDefault();
-      given = null;
-      offered = null;
-      openCampaign(true);
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      void undo(false);
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const keys: Record<string, () => void> = {
-      e: () => chooseDesk("build"),
-      a: () => clipArmed && openAdd(),
-      r: () => chooseDesk("run"),
-      p: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
-      v: () => chooseDesk("explore"),
-      d: () => chooseDepth(DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
-      n: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
-      t: () => document.querySelector<HTMLElement>("[role=slider]")?.focus(),
-      c: () => document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]")?.focus(),
-      "]": () => cycle(1),
-      "[": () => cycle(-1),
-      l: () => {
-        const i = lensChoices.findIndex((x) => x.id === lens.id);
-        chooseLens(lensChoices[(i + 1) % lensChoices.length]!.id);
-      },
-      b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
-      f: () => canFill && setFilled(!filled),
-      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
-      // "frame selected" key); "/" opens Find on the place line.
-      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
-      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
-      "?": () => openHelp("keys"),
-      // Esc clears the selection, then goes up a step.
-      Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
-    };
-    const f = keys[e.key];
-    if (f) {
-      e.preventDefault();
-      f();
+      void drive(hit.command.id, hit.args);
     }
   }
 </script>
@@ -2298,8 +2321,8 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
-{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("bookmark", { bookmark: b })} onend={endWalk} />{/key}{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -2324,28 +2347,28 @@
       {viewing}
       {notes}
       {recentElsewhere}
-      {goPlace}
-      {goTo}
-      {toScale}
-      switchSystem={(sys) => (showSystem(sys), toSystem())}
+      goPlace={(p) => void drive("place", { place: p })}
+      goTo={(a) => void drive("go_to", { address: a })}
+      toScale={(scale) => void drive("scale", { scale })}
+      switchSystem={(sys) => void drive("switch_system", { system: sys })}
       stepper={partShows("stepper", desk)}
       framing={ws.framing ?? null}
-      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
-      {pickBody}
+      onframe={(step) => ws.framing && void drive("frame", { address: ws.framing.subject, step })}
+      pickBody={(a) => void drive("pick", { address: a })}
       postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
-      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) void drive("bookmark", { bookmark: b }); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
     <div class="spacer"></div>
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
-    <Segmented label="Desk" value={desk} options={DESKS} onchange={chooseDesk} slide />
-    {#if share && desk === "run"}<OnAir {share} onswitchboard={() => go("switchboard")} bar />{/if}
+    <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
+    {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
     {#if session}
       <!-- The desk's own small menu: see the same place through another lens, for this desk only. -->
       <label class="lens" title="See as: what the chart and cards show at this desk (L)">
         <span class="lens-k">See as</span>
-        <select value={lens.id} onchange={(e) => { chooseLens(e.currentTarget.value); e.currentTarget.value = lens.id; }} aria-label="Lens" data-lens={lens.id}>
+        <select value={lens.id} onchange={(e) => { void drive("lens", { id: e.currentTarget.value }); e.currentTarget.value = lens.id; }} aria-label="Lens" data-lens={lens.id}>
           {#each [["shipped", "For the job"], ["mine", "Your own"], ["pack", "From packs"], ["players", "As players see it"]] as [o, group] (o)}
             {@const ls = lensChoices.filter((x) => x.origin === o)}
             {#if ls.length}<optgroup label={group}>{#each ls as l (l.id)}<option value={l.id}>{l.label}{l.id === deskLensDefault(desk) ? " (this desk)" : ""}</option>{/each}</optgroup>{/if}
@@ -2355,37 +2378,37 @@
       </label>
     {/if}
     <!-- How much (2.4): the depth. On a phone it lives in More. -->
-    {#if partShows("depth", desk)}<div class="depth-bar"><Segmented label="Depth" value={depth} options={DEPTHS} onchange={chooseDepth} slide /></div>{/if}
+    {#if partShows("depth", desk)}<div class="depth-bar"><Segmented label="Depth" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} slide /></div>{/if}
     <!-- Ask (2.5): the agents, promoted from the status line. Tars needs no key. -->
-    <button type="button" class="barbtn ask" onclick={() => ((agentsOpen = true), agentsDialog?.showModal())} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
+    <button type="button" class="barbtn ask" onclick={() => void drive("agents")} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
     <div class="more">
       <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
       {#if moreOpen}
         <div class="menu" id="more-menu" role="group" aria-label="More">
-          <button type="button" data-more-fresh onclick={() => ((moreOpen = false), openFresh())} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
-          <button type="button" class="ask-more" onclick={() => ((moreOpen = false), (agentsOpen = true), agentsDialog?.showModal())}>Ask Tars, Orac or Minerva</button>
-          <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={chooseDepth} /></div>
+          <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
+          <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
+          <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
-            <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(true))}>Undo <kbd>Ctrl+Z</kbd></button>
-            <button type="button" class="undo-more" data-more-redo disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(false))}>Redo <kbd>Ctrl+Shift+Z</kbd></button>
+            <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
+            <button type="button" class="undo-more" data-more-redo disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("redo"))}>Redo <kbd>Ctrl+Shift+Z</kbd></button>
           {/if}
           {#if clipArmed}
             <!-- The edit group reads its words and keys from the one action list (ui-contract actions.ts), as the object menu does. -->
-            <button type="button" data-more-copy disabled={!ws.selection} onclick={() => ((moreOpen = false), void copyBody())}>{moreWords("copy")} {selName ?? "a body"} <kbd>{moreKey("copy")}</kbd></button>
-            {#if cuttable}<button type="button" data-more-cut onclick={() => ((moreOpen = false), void cutBody())}>{moreWords("cut")} {selName} <kbd>{moreKey("cut")}</kbd></button>{/if}
-            <button type="button" data-more-paste onclick={pasteFromMenu}>{moreWords("paste")} <kbd>{moreKey("paste")}</kbd></button>
-            <button type="button" data-more-add onclick={() => ((moreOpen = false), openAdd())}>{moreWords("add")} <kbd>{moreKey("add")}</kbd></button>
+            <button type="button" data-more-copy disabled={!ws.selection} onclick={() => ((moreOpen = false), void drive("copy"))}>{moreWords("copy")} {selName ?? "a body"} <kbd>{moreKey("copy")}</kbd></button>
+            {#if cuttable}<button type="button" data-more-cut onclick={() => ((moreOpen = false), void drive("cut"))}>{moreWords("cut")} {selName} <kbd>{moreKey("cut")}</kbd></button>{/if}
+            <button type="button" data-more-paste onclick={() => void drive("paste")}>{moreWords("paste")} <kbd>{moreKey("paste")}</kbd></button>
+            <button type="button" data-more-add onclick={() => ((moreOpen = false), void drive("add"))}>{moreWords("add")} <kbd>{moreKey("add")}</kbd></button>
           {/if}
-          <button type="button" onclick={() => ((moreOpen = false), toWorkshop())}>Workshop</button>
-          <button type="button" data-more-open onclick={() => ((moreOpen = false), (offered = null), (given = null), (confirmFresh = false), openCampaign(true))}>Open a file… <kbd>Ctrl+O</kbd></button>
-          <button type="button" onclick={() => ((moreOpen = false), (offered = null), (confirmFresh = false), openCampaign())}>Campaign… <small>save, open, your data</small></button>
-          <button type="button" onclick={() => ((moreOpen = false), openMake("import"))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
-          <button type="button" data-more-start onclick={() => ((moreOpen = false), (startOpen = true))}>Start sheet</button>
-          <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), (theme = theme === "chart-room" ? "night-chart" : "chart-room"))}>Night chart <kbd>N</kbd></button>
-          <button type="button" data-more-help onclick={() => ((moreOpen = false), openHelp(newsDot ? "new" : "start"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
-          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), (journeyOpen = true))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
-          <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), (perfOn = !perfOn))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("workshop"))}>Workshop</button>
+          <button type="button" data-more-open onclick={() => ((moreOpen = false), void drive("campaign", { pick: true }))}>Open a file… <kbd>Ctrl+O</kbd></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("campaign"))}>Campaign… <small>save, open, your data</small></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
+          <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
+          <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
+          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
+          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
+          <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
     </div>
@@ -2415,12 +2438,12 @@
         title={scene.title}
         {selName}
         backWords={trail?.scale === "world" && placeName(trail.world) ? placeName(trail.world)! : scene.title}
-        back={() => goPlace(trail && trail.system === (viewing?.system ?? "") && placeRank(trail.scale) > placeRank("galaxy") ? trail : { scale: "system", system: viewing?.system ?? "" })}
-        {go}
-        toWorld={() => toWorld()}
-        {toSystem}
-        toGalaxy={() => toScale("galaxy")}
-        {toWorkshop}
+        back={() => void drive("rail_back")}
+        go={(id) => void drive("screen", { screen: id })}
+        toWorld={() => void drive("world")}
+        toSystem={() => void drive("system")}
+        toGalaxy={() => void drive("scale", { scale: "galaxy" })}
+        toWorkshop={() => void drive("workshop")}
         workshopDoor={partShows("workshop-door", desk)}
         folded={railFolded && !inMenu}
         {inMenu}
@@ -2444,16 +2467,16 @@
         {cuttable}
         {undoNote}
         {clipNote}
-        {undo}
-        {copyBody}
-        {openAdd}
-        {openAddConstruct}
-        typeAdd={() => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd())}
-        {cutBody}
-        openKeys={() => openHelp("keys")}
+        undo={(back) => void drive(back ? "undo" : "redo")}
+        copyBody={() => void drive("copy")}
+        openAdd={() => void drive("add")}
+        openAddConstruct={() => void drive("add_construct", { at: ROUND_THE_STAR })}
+        typeAdd={() => void drive("type_add")}
+        cutBody={() => void drive("cut")}
+        openKeys={() => void drive("help", { page: "keys" })}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
-        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={goBookmark} onchange={(next) => (ws.bookmarks = next)} postcard={makePostcard} />{/snippet}
+        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("bookmark", { bookmark: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
       {/key}
     </div>
@@ -2472,11 +2495,11 @@
             <span data-whatif-edits={ws.branch.edits.length}>{ws.branch.edits.length} {ws.branch.edits.length === 1 ? "change" : "changes"}</span>
             {#if branchHash}<span class="engine" title="What-if state hash: {branchHash}" data-branch-hash={branchHash}>what-if {branchHash.slice(0, 10)}</span>{/if}
             <button type="button" class="linkbtn" onclick={() => compareDialog?.showModal()}>Compare</button>
-            <button type="button" class="linkbtn" onclick={() => whatIf("keep")} disabled={!ws.branch.edits.length}>Keep it</button>
-            <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
+            <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "keep" })} disabled={!ws.branch.edits.length}>Keep it</button>
+            <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button>
           {:else}
-            {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => void drive("what_if", { does: "open" })} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
           {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
@@ -2490,7 +2513,7 @@
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
-    {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
+    {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={() => void drive("fresh")}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
@@ -2509,7 +2532,7 @@
           {orbitUnsent}
           focus={ws.selection ?? undefined}
           {here}
-          onswitchboard={() => go("switchboard")}
+          onswitchboard={() => void drive("screen", { screen: "switchboard" })}
           chip={desk !== "run"}
           party={ws.party ?? null}
           now_yr={campaignYr}
@@ -2558,7 +2581,7 @@
     {:else}
       <p>No differences yet. Edit on the chart or a card; the edits go to the what-if.</p>
     {/if}
-    <p class="row"><button type="button" onclick={() => whatIf("keep")} disabled={!ws.branch.edits.length}>Keep it</button> <button type="button" onclick={() => whatIf("drop")}>Throw away</button></p>
+    <p class="row"><button type="button" onclick={() => void drive("what_if", { does: "keep" })} disabled={!ws.branch.edits.length}>Keep it</button> <button type="button" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button></p>
   {/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
@@ -2569,7 +2592,7 @@
 </dialog>
 
 <dialog bind:this={makeDialog} class="help make-dialog" aria-label="Make a system" onclose={() => (makeOpen = !!makeDialog?.open)}>
-  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), showSystem(sys[0].system)))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
+  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -2681,11 +2704,11 @@
 </dialog>
 
 <dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => (newsDot = unseenNews())}>
-  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), (startOpen = true))} onask={() => (help?.close(), (agentsOpen = true), agentsDialog?.showModal())} onsol={() => (help?.close(), void openSol())} />
+  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
-{#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void runAction(id, om.target.address)} ondesk={chooseDesk} onclose={() => (objMenu = null)} />{/if}
+{#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void drive(`object.${id}`, { address: om.target.address })} ondesk={(d) => void drive("desk", { desk: d })} onclose={() => (objMenu = null)} />{/if}
 
 <style>
   :global(html, body) {
