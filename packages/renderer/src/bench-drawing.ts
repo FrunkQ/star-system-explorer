@@ -123,15 +123,13 @@ export async function standardFrames(recipe: RecipeDoc = systemTrue as RecipeDoc
 /** The settle kit's three pieces (FL2) on a 512-wide face, each with its upload and read-back: empty without a GPU. */
 export async function kitFrames(): Promise<{ piece: string; width: number; height: number; ms: number }[]> {
   if (typeof document === "undefined") return [];
-  const [{ WebGPURenderer }, { benchKit }] = await Promise.all([import("three/webgpu"), import("./settle-kit.ts")]);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const r = new WebGPURenderer({ canvas, antialias: false });
+  const [{ openWorkDevice }, { benchKit }] = await Promise.all([import("./stage/device.ts"), import("./settle-kit.ts")]);
+  const d = await openWorkDevice();
+  if (!d) throw new Error("no GPU path on this device");
   try {
-    await r.init();
-    return await benchKit(r);
+    return await benchKit(d.renderer);
   } finally {
-    r.dispose();
+    d.renderer.dispose();
   }
 }
 
