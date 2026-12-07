@@ -9,7 +9,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, view } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
@@ -34,7 +34,13 @@ const pixelsOf = async (page, loc) => {
     const g = c.getContext("2d");
     g.drawImage(img, 0, 0);
     const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data).slice(0, 3);
-    return { centre: at(img.width >> 1, img.height >> 1), corner: at(1, 1) };
+    // The mean of the middle third (the disc's own colour, robust to bands and a storm).
+    const s = Math.round(img.width / 6);
+    const d = g.getImageData((img.width >> 1) - s, (img.height >> 1) - s, 2 * s, 2 * s).data;
+    const m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
+    const middle = m.map((v) => Math.round(v / (d.length / 4)));
+    return { centre: at(img.width >> 1, img.height >> 1), corner: at(1, 1), middle };
   }, b64);
 };
 const shot = async (page, n) => {
@@ -113,6 +119,41 @@ try {
     await why.getByRole("button", { name: "Close the climate explanation" }).click();
     assert.equal(await why.count(), 0);
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading the climate never changes the state hash");
+
+    // The giants in True wear their colour seen from above (the kernel's seen_rgb, laid on as a face over the grey cloud
+    // deck the tiles hold): Jupiter warm, Neptune blue, never the tiles' grey. Step C's world layer baked True's picture
+    // from the tiles and drew all four giants grey (7 Dec 2026). The face arrives after the tiles, so it is waited for.
+    {
+      const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      sol.on("pageerror", (e) => errors.push(e.message));
+      await sol.goto(base);
+      await sol.locator('[data-door="sol"]').click();
+      await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
+      const disc = sol.locator("[data-body] [data-tier]");
+      // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
+      // same tint as a brighter one (Chromium about 127,125,109). The tiles' grey alone reads Jupiter 0.03, Neptune below 0; with the store's air over it Chromium reads Jupiter 0.10.
+      const hue = { Jupiter: (c) => (c[0] - c[2]) / Math.max(1, c[0]), Neptune: (c) => (c[2] - c[0]) / Math.max(1, c[2]) };
+      const enough = { Jupiter: 0.06, Neptune: 0.15 };
+      for (const world of ["Jupiter", "Neptune"]) {
+        await sol.locator(".place [data-picker-chip]").click();
+        await sol.locator("[data-picker-pop]").waitFor();
+        await sol.locator("[data-picker-find]").fill(world.toLowerCase());
+        await sol.locator("[data-picker-pop] .tree li").filter({ has: sol.locator(".name", { hasText: new RegExp(`^${world}$`) }) }).first().locator(".name").click();
+        await sol.waitForFunction((w) => [...document.querySelectorAll(".place [data-crumb], .place h1.title")].some((c) => c.textContent?.trim() === w), world, { timeout: 20000 });
+        await go(sol, "body");
+        if (world === "Jupiter") await view(sol, "View style", "True");
+        await sol.waitForSelector("[data-body] [data-tier][data-recipe='true-colour']:not([data-tier='']):not([data-frames='0'])", { timeout: 60000 });
+        let c = [0, 0, 0];
+        for (let t = Date.now(); Date.now() - t < 90000; await sol.waitForTimeout(1500)) {
+          c = (await pixelsOf(sol, disc)).middle;
+          if (hue[world](c) > enough[world]) break;
+        }
+        assert.ok(hue[world](c) > enough[world], `${world} in True wears its seen colour (${world === "Jupiter" ? "warm" : "blue"}), not its tiles' grey: ${c}`);
+        console.log(`  ${name}: ${world} in True ${c} (tier ${await disc.getAttribute("data-tier")})`);
+        await shot(sol, `globe-true-${world.toLowerCase()}-${name}`);
+      }
+      await sol.context().close();
+    }
 
     // Phone: the screen menu reaches the Body screen.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();

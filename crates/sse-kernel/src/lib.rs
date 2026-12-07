@@ -121,6 +121,8 @@ mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
 #[cfg(test)]
+mod perihelion_tests;
+#[cfg(test)]
 mod physics_tests;
 mod place_chain;
 #[cfg(test)]
@@ -134,6 +136,9 @@ mod reach_gate_tests;
 mod reference;
 mod scenario;
 mod sea;
+mod ship_sums;
+#[cfg(test)]
+mod ship_sums_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -808,6 +813,10 @@ pub struct Kernel {
     /// ND6: each pack's sources, fudges and reproduction report, worked
     /// out when the stack loaded.
     reports: Vec<trust::PackReport>,
+    /// SS1: the parts palette and ship rules in force (built-in base-parts
+    /// and base-ships, then the stack's), for `ship_sums`. Moves behind the
+    /// settings door (`sse_physics::read`) when it lands.
+    ship_parts: std::sync::Arc<sse_nav::build::ShipParts>,
     /// `reference_tiles`' private Solar System, kept until the stack loads again.
     reference: Option<Universe>,
     /// KR2: the one kept-results store (`sse_kept`), put in force for every
@@ -1398,6 +1407,7 @@ impl Kernel {
             codes: sse_codes::Codes::default(),
             universe: None,
             reports: vec![],
+            ship_parts: std::sync::Arc::new(ship_sums::parts_in(&[])),
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),

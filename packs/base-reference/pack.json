@@ -12298,6 +12298,58 @@
        ],
        "unit": "W m-1 K-1",
        "src": "petrenko1999"
+      },
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         33.299
+        ],
+        [
+         200.0,
+         33.349
+        ],
+        [
+         298.15,
+         33.59
+        ],
+        [
+         400.0,
+         34.262
+        ],
+        [
+         500.0,
+         35.226
+        ],
+        [
+         600.0,
+         36.325
+        ],
+        [
+         700.0,
+         37.495
+        ],
+        [
+         800.0,
+         38.721
+        ],
+        [
+         1000.0,
+         41.268
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table H-064; interpolate linearly in T, hold the end rows"
       }
      },
      "optical": {
@@ -12835,6 +12887,60 @@
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly CO2 to CO + O)"
       }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         29.208
+        ],
+        [
+         200.0,
+         32.359
+        ],
+        [
+         298.15,
+         37.129
+        ],
+        [
+         400.0,
+         41.325
+        ],
+        [
+         500.0,
+         44.627
+        ],
+        [
+         600.0,
+         47.321
+        ],
+        [
+         700.0,
+         49.564
+        ],
+        [
+         800.0,
+         51.434
+        ],
+        [
+         1000.0,
+         54.308
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table C-095; interpolate linearly in T, hold the end rows"
+      }
      }
     },
     {
@@ -13339,6 +13445,60 @@
         }
        }
       }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         33.258
+        ],
+        [
+         200.0,
+         33.473
+        ],
+        [
+         298.15,
+         35.639
+        ],
+        [
+         400.0,
+         40.5
+        ],
+        [
+         500.0,
+         46.342
+        ],
+        [
+         600.0,
+         52.227
+        ],
+        [
+         700.0,
+         57.794
+        ],
+        [
+         800.0,
+         62.932
+        ],
+        [
+         1000.0,
+         71.795
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table C-067; interpolate linearly in T, hold the end rows"
+      }
      }
     },
     {
@@ -13520,6 +13680,60 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
+      }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         33.284
+        ],
+        [
+         200.0,
+         33.757
+        ],
+        [
+         298.15,
+         35.652
+        ],
+        [
+         400.0,
+         38.716
+        ],
+        [
+         500.0,
+         42.048
+        ],
+        [
+         600.0,
+         45.293
+        ],
+        [
+         700.0,
+         48.354
+        ],
+        [
+         800.0,
+         51.235
+        ],
+        [
+         1000.0,
+         56.491
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table H-083; interpolate linearly in T, hold the end rows"
       }
      }
     },
@@ -13762,6 +13976,60 @@
         }
        }
       }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         29.104
+        ],
+        [
+         200.0,
+         29.107
+        ],
+        [
+         298.15,
+         29.124
+        ],
+        [
+         400.0,
+         29.249
+        ],
+        [
+         500.0,
+         29.58
+        ],
+        [
+         600.0,
+         30.11
+        ],
+        [
+         700.0,
+         30.754
+        ],
+        [
+         800.0,
+         31.433
+        ],
+        [
+         1000.0,
+         32.697
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table N-023; interpolate linearly in T, hold the end rows"
+      }
      }
     },
     {
@@ -13843,6 +14111,60 @@
          "at_k": 298.15
         }
        }
+      }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         29.106
+        ],
+        [
+         200.0,
+         29.126
+        ],
+        [
+         298.15,
+         29.376
+        ],
+        [
+         400.0,
+         30.106
+        ],
+        [
+         500.0,
+         31.091
+        ],
+        [
+         600.0,
+         32.09
+        ],
+        [
+         700.0,
+         32.981
+        ],
+        [
+         800.0,
+         33.733
+        ],
+        [
+         1000.0,
+         34.87
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table O-029; interpolate linearly in T, hold the end rows"
       }
      }
     },
@@ -14126,6 +14448,60 @@
          "at_k": 298.15
         }
        }
+      }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         28.154
+        ],
+        [
+         200.0,
+         27.447
+        ],
+        [
+         298.15,
+         28.836
+        ],
+        [
+         400.0,
+         29.181
+        ],
+        [
+         500.0,
+         29.26
+        ],
+        [
+         600.0,
+         29.327
+        ],
+        [
+         700.0,
+         29.441
+        ],
+        [
+         800.0,
+         29.624
+        ],
+        [
+         1000.0,
+         30.205
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table H-050; interpolate linearly in T, hold the end rows"
       }
      }
     },
@@ -14562,6 +14938,60 @@
        "check": "unverified",
        "note": "absorbs below about 320 nm, its tail fading by 400 nm (a faint yellowing in very thick columns is left out)"
       }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         33.526
+        ],
+        [
+         200.0,
+         36.372
+        ],
+        [
+         298.15,
+         39.878
+        ],
+        [
+         400.0,
+         43.493
+        ],
+        [
+         500.0,
+         46.576
+        ],
+        [
+         600.0,
+         49.049
+        ],
+        [
+         700.0,
+         50.961
+        ],
+        [
+         800.0,
+         52.434
+        ],
+        [
+         1000.0,
+         54.484
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table O-034; interpolate linearly in T, hold the end rows"
+      }
      }
     },
     {
@@ -14697,6 +15127,60 @@
        "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (dissociation and ionisation to CO+)"
+      }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         100.0,
+         29.104
+        ],
+        [
+         200.0,
+         29.108
+        ],
+        [
+         298.15,
+         29.142
+        ],
+        [
+         400.0,
+         29.342
+        ],
+        [
+         500.0,
+         29.794
+        ],
+        [
+         600.0,
+         30.443
+        ],
+        [
+         700.0,
+         31.171
+        ],
+        [
+         800.0,
+         31.899
+        ],
+        [
+         1000.0,
+         33.183
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table C-093; interpolate linearly in T, hold the end rows"
       }
      }
     },
@@ -16022,6 +16506,121 @@
        "note": "n 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k as Sanz-Requena et al. 2019 retrieve it for Saturn's upper tropospheric haze (table 3, region 1, 60 N; their n held at 1.43, their radius 0.15 um), the haze diphosphine is the leading candidate for; diphosphine's own k is not measured (fudge register, giant colourants)"
       }
      }
+    },
+    {
+     "id": "h2so4",
+     "formula": {
+      "h": 2,
+      "s": 1,
+      "o": 4
+     },
+     "names": {
+      "physics": "sulphuric acid",
+      "plain": "sulphuric acid",
+      "story": "acid"
+     },
+     "phases": {
+      "triple_point_k": {
+       "v": 283.456,
+       "unit": "K",
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "crystal to liquid transition, H-075"
+      },
+      "triple_point_pa": {
+       "v": 0.007589,
+       "unit": "Pa",
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "the liquid's vapour pressure at 298.15 K from delta-f G (gas - liquid), carried down with latent_vaporisation"
+      },
+      "latent_vaporisation": {
+       "v": 804100.0,
+       "unit": "J kg-1",
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "at_k": 298.15,
+       "note": "78.860 kJ/mol, delta-f H (gas - liquid); falls with temperature (71 kJ/mol by 600 K), so the curve runs a little high in a hot air"
+      },
+      "latent_fusion": {
+       "v": 109200.0,
+       "unit": "J kg-1",
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "at_k": 283.456,
+       "note": "10.711 kJ/mol"
+      },
+      "vapour_pressure": {
+       "fit": "clausius-clapeyron",
+       "coeffs": [
+        0.007589,
+        283.456,
+        89571.0
+       ],
+       "valid_k": [
+        150.0,
+        283.456
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "the solid below the triple point: [p_ref Pa, t_ref K, latent heat J/mol] with vaporisation plus fusion"
+      },
+      "density_liquid": {
+       "v": 1830.2,
+       "unit": "kg m-3",
+       "src": "crc-h2so4",
+       "check": "unverified",
+       "at_k": 298.15
+      }
+     },
+     "thermal": {
+      "cp_ideal_gas": {
+       "kind": "table",
+       "columns": [
+        "t_k",
+        "cp"
+       ],
+       "units": [
+        "K",
+        "J mol-1 K-1"
+       ],
+       "rows": [
+        [
+         298.15,
+         83.761
+        ],
+        [
+         400.0,
+         97.833
+        ],
+        [
+         500.0,
+         108.076
+        ],
+        [
+         600.0,
+         115.661
+        ]
+       ],
+       "src": "nist-janaf-gases",
+       "check": "unverified",
+       "note": "ideal gas at 1 bar, JANAF table H-076; interpolate linearly in T, hold the end rows"
+      }
+     },
+     "optical": {
+      "condensed_colour_rgb": {
+       "v": [
+        0.95,
+        0.95,
+        0.97
+       ],
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "clear droplets scatter white, as water's (Venus's yellow comes from what else the cloud holds)"
+      }
+     },
+     "note": "pure acid; real cloud droplets are acid in water (75 to 85 wt% on Venus), whose vapour pressure is lower"
     },
     {
      "id": "o+2",
@@ -21300,6 +21899,11 @@
      "doi": "10.1088/0004-637X/781/1/27"
     },
     {
+     "id": "crc-h2so4",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfuric acid, density 1.8302 g/cm3 at 25 C",
+     "status": "unverified"
+    },
+    {
      "id": "crc-handbook",
      "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, CRC Press (quartz 2650 kg/m3)",
      "status": "unverified",
@@ -21948,6 +22552,12 @@
     {
      "id": "nist-janaf",
      "text": "Chase, M. W. 1998, NIST-JANAF Thermochemical Tables, 4th edition, J. Phys. Chem. Ref. Data Monograph 9: reference-state tables (ref) for Al, Ti, Fe, Nb, Mo, Ta, W, Pb, C (graphite) and the gas tables W(g) W-005, C(g) C-003, C2(g) C-113, C3(g) C-138, C4(g) C-143, C5(g) C-148; Cp and H - H(298.15 K) at 298.15 K and at each transition row",
+     "status": "unverified",
+     "url": "https://janaf.nist.gov/"
+    },
+    {
+     "id": "nist-janaf-gases",
+     "text": "Chase, M. W. 1998, NIST-JANAF Thermochemical Tables, 4th edition, J. Phys. Chem. Ref. Data Monograph 9: ideal-gas Cp from 100 to 1000 K for N2 (N-023), O2 (O-029), H2O (H-064), CO2 (C-095), CH4 (C-067), CO (C-093), H2 (H-050), NH3 (H-083), SO2 (O-034); sulphuric acid crystal and liquid (H-075) and gas (H-076): transition at 283.456 K, H - H(298.15) -12.727 and -2.016 kJ/mol at the transition, delta-f H -813.989 (liquid) and -735.129 kJ/mol (gas), delta-f G -689.918 (liquid) and -653.366 kJ/mol (gas) at 298.15 K",
      "status": "unverified",
      "url": "https://janaf.nist.gov/"
     },

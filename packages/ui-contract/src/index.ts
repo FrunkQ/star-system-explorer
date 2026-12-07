@@ -119,7 +119,7 @@ export { specFromScene, sceneAt, snapshotAt, fateEvents, subjectNames, fmtAge, f
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
 export { checkWorldStack, formatKm, kindPhrase, ladder, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
-export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile } from "./globe.ts";
+export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, frostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile } from "./globe.ts";
 export type { SurfaceTile, Globe } from "./globe.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
@@ -143,21 +143,22 @@ export { SECTOR_FORMATS, mapFields, stackProvides } from "./sector.ts";
 export { BOOKKEEPING, byKind, constructsIn, factOf, kindOf, kindWords, templateOf } from "./constructs.ts";
 export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
-export { navShipOf, partyLander, voyageStart, voyageLogEntries, voyageFuelWrites, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
-export type { PartyShip, FlightEntryAsk } from "./party.ts";
-export { legsOf, flightOf, flightNow, nextStopLeg, spanFromNow, stageWords, cancelWords, cancelWrites, pieceAt, fuelDue, writtenOf, placeAt } from "./flight.ts";
-export type { Flight, FlightLeg, FlightWritten, FlightEnd, FlightNow, Stage, Risk } from "./flight.ts";
-export { placesInOrder, verdictWord, moveState, legOfCourse, stripGeometry, pathGeometry, courseSpan, leavesWords, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
+export { navShipOf, partyLander, voyageStart, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
+export type { PartyShip } from "./party.ts";
+export { campaignSecond, flightClock, flightOf, tanksLeft, voyageLegs, voyageEnd_s, flightNow, nextStopLeg, stageWords, placeAt, flyParty, partyFlying, type FlightDoor, type ChartedLeg } from "./flight.ts";
+export { spanWords, daySpanWords, whenWords } from "./span.ts";
+export type { Flight, FlightLeg, FlightEnd, FlightNow, Stage } from "./flight.ts";
+export { placesInOrder, verdictWord, moveState, legOfCourse, stripGeometry, pathGeometry, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
 export type { PlaceRow, PlacesFound, FlightNowRead } from "./flight-computer.ts";
 export { arrivalOffer, arrivalReveal } from "./arrival.ts";
 export type { ArrivalOffer } from "./arrival.ts";
 export type { CodeReading, CodesRead, MappedWorldRow, SectorMap, SectorFormat, SectorImportAsk, ImportedWorldRow, SectorImported, SectorExported, ProfileRolled, RolledStep } from "./sector.ts";
-export { STOCK_SHIPS, packShips, shipChoices, shipToSend, packDriveWords, navFromScene, safestFirst, shortlist, DIFFICULTY_STEPS, difficultyPips, daysWords, dvWords, doseWords, delayWords, fromNowWords, fuelLeft, routeFrame, trackPath, trackPoint, orbitEllipse, trackIndexAt } from "./route.ts";
+export { STOCK_SHIPS, packShips, shipChoices, shipToSend, packDriveWords, navFromScene, safestFirst, shortlist, DIFFICULTY_STEPS, difficultyPips, dvWords, doseWords, fuelLeft, routeFrame, trackPath, trackPoint, orbitEllipse, trackIndexAt } from "./route.ts";
 export type { NavShip, ShipChoice, NavBody, NavSystem, Prefer, RouteAsk, RoutePlan, Course, RouteBurn, RouteHazard, WayOut, NavFromScene, RouteFrame, CourseRow, FlightAim, FlightComputer, FlightDials } from "./route.ts";
 export { verdictWords, chanceWords, worstDangers } from "./ship-at-world.ts";
 export { aerobrakeOption } from "./ship-at-world.ts";
 export type { ShipAtWorldAsk, ShipAtWorldReport, ShipAtWorld, WorldCheck, Danger as ShipDanger, Chance as ShipChance, ShipEffect, Verdict as ShipVerdict, WorldAir } from "./ship-at-world.ts";
-export { VOYAGE_SHIPS, IN_SYSTEM_SHIPS, MINIMISE_WORDS, systemShort, voyageSpan, speedWords, agesWords, voyageFrame, orbitAxis, labelLanes } from "./voyage.ts";
+export { VOYAGE_SHIPS, IN_SYSTEM_SHIPS, MINIMISE_WORDS, systemShort, speedWords, agesWords, voyageFrame, orbitAxis, labelLanes } from "./voyage.ts";
 export type { Minimise, VoyageAsk, VoyageLeg, Voyage, VoyageSystem, VoyagePlan, StarCell, StarCellSystem, MapFrame, SystemPlace, SystemVoyagePlan } from "./voyage.ts";
 export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, MORPHOLOGY_WORDS, GROUP_WORDS, LAYER_WORDS, discFrame, armPath, ringAt, ringShades, greenAt, cosmicAxis, logCurve, sci, timesSun, dex, epochTicks, foamCells, cubeShares, editWords, toggleRemoval, GALAXY_EDITS, cellHalo, projectHalo, haloRadius, overdensityWords, HOME_CELL, placeholderGalaxyName, cellName } from "./galaxy.ts";
 export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy } from "./galaxy.ts";
@@ -230,7 +231,7 @@ export type { About, HostView, Through, FigureKind, FigureRead, Reading, Rung, R
 // The Flow view (RK13): any ledger's rows laid out in columns; the Power card is its first user.
 export { layoutFlow, flowRowColumns, HAIRLINE_SHARE } from "./flow.ts";
 export type { FlowRow, FlowNode, FlowBand, FlowLayout, FlowOptions } from "./flow.ts";
-export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, radiatorArea, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
+export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
 export type { RadiatorRule, PowerReading, PowerRadiator } from "./power.ts";
 // Range rings (RK12): effect at range as rings round the one who holds the weapon, a HUD overlay.
 export { RANGE_RING_LAYER, rangeRings, rangeText, ringPoints } from "./range-rings.ts";
@@ -287,3 +288,5 @@ export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
 export * from "./framing.ts";
 export * from "./trail.ts";
+export { massFromWords, gapWords, shieldWords } from "./ship-sums.ts";
+export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
