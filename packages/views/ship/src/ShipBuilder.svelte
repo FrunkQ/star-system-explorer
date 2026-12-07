@@ -5,19 +5,20 @@
   build in 3D over a blueprint room whose side, top and front drawings never turn with it; glowing connection points
   to press or drag a part onto; the selected part, the build tree and paint on the right; and the shopping list along
   the bottom, counting down to a plan or showing what the build can do as it grows. It keeps a recipe, never a
-  drawing. The sums are the parts' own figures (renderer ship-build.ts); every judgement of what the ship can do at a
+  drawing. The sums are the kernel's (`ship_sums`, SS1: the parts' own figures through the editable ship blocks); every judgement of what the ship can do at a
   world is the kernel's (`ship_at_world`). With `readonly` it is the picture alone: the build turning over its room.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, builderLayer, createStage, SHIP_DEVICE, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, seenFromPresent, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
+  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, seenFromPresent } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
     ship = null,
     saved = null,
     onkeep,
+    keepLabel = "Keep with the ship",
     readonly = false,
     catalogue = [],
     onopen,
@@ -31,6 +32,8 @@
     /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
     onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
+    /** The Keep button's words: "Keep with the ship" on a ship's Edit desk, "Keep as a design" on the Workshop. */
+    keepLabel?: string;
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
@@ -142,11 +145,7 @@
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
   let opened = $state<string | null>(untrack(() => (saved ? "saved" : null)));
   let notes = $state<string[]>([]);
-  let fuels = $state<Propellants>({});
   let reframe = $state(1);
-  // Tank walls from the kernel's thin-wall flow, cached by what each wall depends on (renderer ship-walls.ts), so a
-  // stretched tank asks again and an unchanged one never does.
-  let walls = $state<Record<string, TankWall>>({});
   let partSources = $state<Record<string, string>>({});
 
   // Open the ship as parts once the palette is here (convert on open); a saved build wins.
@@ -155,20 +154,16 @@
     if (!s || !pack || !palette || saved) return;
     const key = `${s.name}|${s.wet_t}|${s.dry_t}`;
     if (untrack(() => opened) === key) return;
-    const style = Object.keys(pack.styles)[0]!;
-    const old = designShip(s, untrack(() => fuels), pack.rules, style, pack.styles[style]!, 1);
-    const got = fromLayout(old, s, palette);
-    untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (selected = null), reframe++));
-  });
-  // The tanks' propellants, read from the kernel's sheet. Only the latest ask lands (an older answer arriving late must
-  // not overwrite it).
-  let fuelAsk = 0;
-  $effect(() => {
-    const f = recipe.fuels ?? [];
-    const id = ++fuelAsk;
-    void readPropellants(ctx.session, f)
-      .then((x) => id === fuelAsk && (fuels = x))
-      .catch(() => id === fuelAsk && (fuels = {}));
+    const styles = pack.styles;
+    const pal = palette;
+    // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
+    void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => {
+      if (!r.ok || ship !== s || untrack(() => opened) === key) return;
+      const style = Object.keys(styles)[0]!;
+      const old = designShip(s, needsFrom(r.sums.needs), style, styles[style]!, 1);
+      const got = fromLayout(old, s, pal);
+      untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (selected = null), reframe++));
+    });
   });
 
   // --- what is being worked on ---
@@ -196,24 +191,26 @@
   let sheet = $state<"palette" | "inspector" | null>(null);
 
   const style = $derived(pack ? (pack.styles.spine ?? Object.values(pack.styles)[0]!) : null);
-  // Trusses weigh by the strongest structural alloy flown by the "Parts from" year (renderer ship-walls.ts trussMass).
-  let alloys = $state<Record<string, SheetAlloy>>({});
+  // The build's sums: the kernel's ship_sums of the recipe in the "Parts from" year (masses from the parts' figures,
+  // the tank-wall block, the kind rows and the truss rule; propellant, thrust, exhaust and the ship record). Only the
+  // latest ask lands (an older answer arriving late must not overwrite it).
+  let sums = $state.raw<ShipSums | null>(null);
+  /** The recipe `sums` answers: its words never pair a newer edit with an older answer. */
+  let sumsFor = $state.raw<BuildRecipe | null>(null);
+  let sumsFailed = $state<string | null>(null);
+  let sumsAsk = 0;
   $effect(() => {
-    const rule = palette?.structure;
-    if (rule) void readAlloys(ctx.session, rule).then((a) => (alloys = a)).catch(() => {});
+    const build = $state.snapshot(recipe);
+    const y = year;
+    const id = ++sumsAsk;
+    void ctx.session
+      .shipSums({ build, year: y })
+      .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFor = build as BuildRecipe), (sumsFailed = null)) : (sumsFailed = r.message)))
+      .catch((e) => id === sumsAsk && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
-  const truss = $derived(palette?.structure ? trussMass(palette.structure, alloys, year) : null);
-  const layout = $derived(pack && palette ? buildLayout(recipe, palette, fuels, pack.rules, walls, truss) : null);
-  $effect(() => {
-    const placed = layout?.placed ?? [];
-    const have = untrack(() => walls);
-    if (!placed.some((q) => { const k = wallKey(q); return k !== null && !(k in have); })) return;
-    void readTankWalls(ctx.session, placed, have)
-      .then((got) => Object.keys(got).length && (walls = { ...untrack(() => walls), ...got }))
-      .catch(() => {});
-  });
-  const massOf = (key: string): string => layout?.totals.mass_from[key] ?? "";
-  const facts = $derived(layout ? driveFacts(layout.record) : null);
+  const layout = $derived(pack && palette && sums ? buildLayout(recipe, palette, sums, year, sumsFor ?? recipe) : null);
+  const massOf = (key: string): string => layout?.totals.mass_said[key] ?? "";
+  const facts = $derived(layout ? layout.needs.drive : null);
   // A part with no mass yet leaves the build's masses unknown: delta-v and push are said as needing them.
   const massKnown = $derived(!!layout && !layout.totals.unmassed.length);
   const needsMass = $derived(layout?.totals.unmassed.length ? `needs part masses (${layout.totals.unmassed.length > 2 ? `${layout.totals.unmassed.slice(0, 2).join(", ")} and more` : layout.totals.unmassed.join(", ")})` : "");
@@ -236,10 +233,12 @@
     return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
   };
   const shown = $derived.by(() => {
-    if (!pack || !palette || !layout) return null;
+    if (!pack || !palette) return null;
+    if (!layout) return buildShape(recipe, palette);
     const f = hover !== null ? free[hover] : undefined;
     if (!f || !placingPart) return layout;
-    return buildLayout({ ...recipe, parts: [...recipe.parts, ...ghostParts(f, placingPart)] }, palette, fuels, pack.rules);
+    // The ghost is drawing alone: no sums for a part not yet placed.
+    return buildShape({ ...recipe, parts: [...recipe.parts, ...ghostParts(f, placingPart)] }, palette);
   });
 
   // --- the plan and the shopping list ---
@@ -252,7 +251,14 @@
     if (id === "saved" || id === "broker") return;
     void shipRecordOf(ctx.session, id).then((r) => planId === id && (planShip = r.ok ? (r.ship as unknown as DesignShip) : null));
   });
-  const bars = $derived(planShip && layout && pack ? budgets({ ...planShip, ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) }, layout.totals, fuels, pack.rules) : []);
+  // The plan's needs are the kernel's ship_sums of the plan record, with the crew set on this build.
+  let planNeeds = $state.raw<ShipNeeds | null>(null);
+  $effect(() => {
+    const p = planShip ? { ...$state.snapshot(planShip), ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) } : null;
+    if (!p) return void (planNeeds = null);
+    void ctx.session.shipSums({ ship: p }).then((r) => planShip && (planNeeds = r.ok ? r.sums.needs : null));
+  });
+  const bars = $derived(planNeeds && layout ? budgets(needsFrom(planNeeds), layout.totals) : []);
 
   // --- fit-out (Alex 29 Nov 02:17: couches, sensors, shields and weapons are fitted on the designer) ---
   const seats = $derived(Object.values(recipe.fittings ?? {}).reduce((a, n) => a + n, 0) - (recipe.fittings?.berth ?? 0));
@@ -444,16 +450,14 @@
     try {
       fuelRecipes ??= await readFuelRecipes(ctx.session);
       const drives = brokerDrives(palette, fuelRecipes);
-      const store = await readPropellants(ctx.session, [...new Set(drives.map((d) => d.fuel))]);
-      const have: Record<string, TankWall> = { ...walls };
-      const trussNow = palette.structure ? trussMass(palette.structure, alloys, j.year) : null;
-      const totalsOf = async (r: BuildRecipe) => {
-        const { placed } = placeBuild(r, palette!);
-        Object.assign(have, await readTankWalls(ctx.session, placed, have));
-        return buildTotals(r, placed, store, have, palette!.mass_by_kind ?? [], trussNow);
+      // Every figure is the kernel's ship_sums of the drawn recipe in the job's year.
+      const sumsOf = async (r: BuildRecipe, more: Omit<import("../../../ui-contract/src/index.ts").ShipSumsAsk, "build" | "year"> = {}) => {
+        const a = await ctx.session.shipSums({ build: r, year: j.year, ...more });
+        if (!a.ok) throw new Error(a.message);
+        return a.sums;
       };
       const named = { ...j, name: herName(j) };
-      const got = await drawUp(named, palette, pack.rules, palette.broker, drives, store, {
+      const got = await drawUp(named, palette, palette.broker, drives, {
         async route(from, to, s, prefer) {
           const r = await ctx.session.planRoute({ nav, ship: s, from, to, prefer, window_days: 365 });
           if (!r.ok) return { ok: false, why: r.message };
@@ -463,15 +467,11 @@
           if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
           return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
         },
-        async ledger(r) {
-          const t = await totalsOf(r);
-          return { dry_t: t.dry_t, propellant_t: t.propellant_t, unmassed: t.unmassed };
-        },
+        sums: (r, legs, refuel, reserve, engine_n) => sumsOf(r, { legs: [...legs], refuel, reserve, engine_n }),
       });
       brokerSaid = got;
-      walls = { ...untrack(() => walls), ...have };
       if (!got.ok) return;
-      const record = buildRecord(got.recipe, await totalsOf(got.recipe));
+      const record = (await sumsOf(got.recipe)).record as unknown as DesignShip;
       push();
       notes = [];
       selected = null;
@@ -874,7 +874,7 @@
       <div class="grow"></div>
       {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
       {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -1039,7 +1039,7 @@
       </div>
       <div class="shop">
         {#if shopping.length}<span><b>Parts you should use:</b> {shopping.join(" · ")}</span>{/if}
-        {#if layout && facts && massKnown}<span>{#if bars.length}Δv <b data-dv>{kms(facts.delta_v_m_s)}</b> · {/if}Mass about <b>{t(layout.record.wet_t)}</b> · thrust to weight at Earth <b>{sayNumber(layout.record.accel_g, 0, { decimals: 2 })}</b></span>{:else if layout && needsMass}<span data-needs-mass>Δv, mass and push: {needsMass}, until their sizing blocks read them</span>{/if}
+        {#if layout && facts && massKnown}<span>{#if bars.length}Δv <b data-dv>{kms(facts.delta_v_m_s)}</b> · {/if}Mass about <b>{t(layout.record.wet_t)}</b> · thrust to weight at Earth <b>{sayNumber(layout.record.accel_g, 0, { decimals: 2 })}</b></span>{:else if layout && needsMass}<span data-needs-mass>Δv, mass and push: {needsMass}, until their sizing blocks read them</span>{:else if sumsFailed}<span data-sums-failed>The sums could not be worked out: {sumsFailed}</span>{/if}
         <button type="button" class="btn small notesbtn" onclick={() => (pop = pop === "notes" ? null : "notes")} data-notes>{allNotes.length ? `${allNotes.length} note${allNotes.length > 1 ? "s" : ""} to look at` : "No warnings"}</button>
       </div>
     </footer>

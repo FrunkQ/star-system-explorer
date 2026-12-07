@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Landmark, PartsPalette, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import type { Landmark, PartsPalette, ShipNeeds, SurfaceTile } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -26,7 +26,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -461,10 +461,10 @@
     toGround();
   }
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
-  // and stations does), how its fuels are stored and the build kept with the construct (CM14b: a ship is its parts),
+  // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
   // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
-  let ownModel = $state<{ ship: Json; store: Json; style: string; seed?: number; overrides?: Json; build?: Json } | null>(null);
+  let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -481,9 +481,10 @@
       const c = sc?.ok ? sc.scene.subjects.find((x) => x.address === ph.ship) : undefined;
       const recipe = c ? designOf(factOf(c, DESIGN_FIELD)) : null;
       const build = c ? buildOf(factOf(c, DESIGN_FIELD)) : null;
-      const store = await readPropellants(session, (r.ship as { fuels?: string[] }).fuels ?? []).catch(() => ({}));
+      const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
       if (g !== mgen) return;
-      ownModel = JSON.parse(JSON.stringify({ ship: r.ship, store, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}) })) as typeof ownModel;
+      const needs = sums?.ok ? sums.sums.needs : null;
+      ownModel = JSON.parse(JSON.stringify({ ship: r.ship, needs, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}) })) as typeof ownModel;
     });
   });
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
@@ -500,15 +501,16 @@
       .catch(() => undefined);
   });
   const landerShip = $derived.by<LanderShip | null>(() => {
-    const m = JSON.parse(modelText) as { ship: DesignShip; store: Propellants; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe } | null;
+    const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe } | null;
     const pk = shipsPack;
     if (!m || !pk) return null;
     const id = m.style && pk.styles[m.style] ? m.style : Object.keys(pk.styles)[0];
     const style = id ? pk.styles[id] : undefined;
     if (!id || !style) return null;
     try {
-      const build = m.build ?? fromLayout(designShip(m.ship, m.store, pk.rules, id, style, m.seed ?? 1, m.overrides ?? {}), m.ship, pk.palette).recipe;
-      const mesh = shipMesh(buildLayout(build, pk.palette, m.store, pk.rules), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
+      if (!m.build && !m.needs) return null;
+      const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, pk.palette).recipe;
+      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
