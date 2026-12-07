@@ -12,10 +12,10 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, mergeMade, onMade, readMade, writeMade } from "../../ui-contract/src/index.ts";
+  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -430,6 +430,7 @@
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
+      if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
         const bad = await enterFacts(s, factsDoc as unknown as AuthoredFacts);
@@ -507,22 +508,49 @@
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
     ws.party = save.workspace.party ?? null;
-    ws.bookmarks = bookmarksFrom(save.workspace.bookmarks);
-    ws.playbook = playbookFrom(save.workspace.playbook);
-    ws.layouts = layoutsFrom(save.workspace.layouts);
+    // What this app cannot read (a newer kind of bookmark, say) is carried forward in the save untouched and said,
+    // never dropped silently and lost at the next autosave (launch review 3.6).
+    const u = save.workspace.unread ?? {};
+    const rawMarks = [...(Array.isArray(save.workspace.bookmarks) ? save.workspace.bookmarks : []), ...(u.bookmarks ?? [])] as Json[];
+    const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
+    ws.bookmarks = bookmarksFrom(rawMarks);
+    ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
+    ws.layouts = layoutsFrom(rawLayouts);
+    const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
+    const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
+    const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
+    const playRaw = save.workspace.playbook ?? u.playbook;
+    unread = {
+      ...(rawMarks.some((r) => !markIds.has(idOf(r))) ? { bookmarks: rawMarks.filter((r) => !markIds.has(idOf(r))) } : {}),
+      ...(rawLayouts.some((r) => !layoutIds.has(idOf(r))) ? { layouts: rawLayouts.filter((r) => !layoutIds.has(idOf(r))) } : {}),
+      ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
+    };
+    ws.credits = creditsFrom(save.workspace.credits).credits;
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
-    mergeMade(save.workspace.made);
+    takeMade(save.workspace.made);
+    // The seat plan goes back to the table once the share is made (it is made after the reopen).
+    keptSeats = save.seats ?? null;
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
+    const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
+    if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     return save.export;
+  }
+  let keptSeats: SeatPlan | null = null;
+  let unread: NonNullable<CampaignSave["workspace"]["unread"]> = {};
+  /** The seat plan as the campaign file keeps it: never the live switches or a seat's own send (presentation only). */
+  function seatsNow(): SeatPlan | null {
+    const plan = share?.state.plan;
+    if (!plan) return null;
+    return JSON.parse(JSON.stringify({ ...plan, seats: plan.seats.map(({ live: _l, shown: _s, ...rest }) => rest) })) as SeatPlan;
   }
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -530,7 +558,10 @@
     const ex = await s.exportChronicle();
     if (!ex.ok) return null;
     const st = s.stack();
+    const seats = seatsNow();
     return makeCampaignSave({
+      campaign: { id: campaignId() },
+      ...(seats ? { seats } : {}),
       title: base.title,
       root: ROOT,
       state_hash: await s.stateHash(),
@@ -549,6 +580,7 @@
     void status.stack;
     void ws.campaign_now_yr;
     if (ws.time) void workspaceNow();
+    void seatsNow();
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
@@ -708,7 +740,13 @@
     // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
     const got = await fullSave(offered.save, timedFetch);
     if (!got.save) return void (offered = { ...offered, problems: [got.problem ?? "a pack it uses is missing"], save: null });
-    const bad = writeStored(await slimSave(got.save));
+    // The campaign keeps its own id (a file from before ids gets one); its pictures go into this browser's asset store
+    // under that id, and the kept copy carries none of their bytes.
+    const { assets, ...rest } = got.save;
+    const opened = { ...rest, campaign: got.save.campaign ?? { id: newCampaignId() } };
+    const taken = await takeAssetsSection(assets, opened.campaign.id);
+    if (taken.refused.length) return void (offered = { ...offered, problems: [`${taken.refused.length} of its pictures do not match their fingerprints (damaged): ${taken.refused.join(", ")}`], save: null });
+    const bad = writeStored(await slimSave(opened));
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
@@ -738,6 +776,8 @@
     reloadClean();
   }
   function startFresh() {
+    // The old campaign's own things go with it (its file, if downloaded, still has them).
+    forgetMade(campaignId());
     clearStored();
     clearTimeout(saveTimer);
     // No autosave between here and the reload.
@@ -2484,7 +2524,7 @@
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
-    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
