@@ -1029,6 +1029,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-formation",
+ "sse-kept",
  "sse-physics",
  "sse-reference",
 ]

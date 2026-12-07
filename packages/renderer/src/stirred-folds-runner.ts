@@ -6,7 +6,8 @@
 // memory only, by world, date and size, the oldest let go past a few dozen; each build's time is noted for the
 // side-by-side with the quick still (12.7).
 
-import { WebGPURenderer } from "three/webgpu";
+import type { WebGPURenderer } from "three/webgpu";
+import { openWorkDevice } from "./stage/device.ts";
 import type { CarryTable } from "./stirred-carry.ts";
 import { Folds, type FoldTable } from "./stirred-folds.ts";
 import { composeFolds, facePlaces, foldOnGpu } from "./stirred-folds-gpu.ts";
@@ -23,36 +24,8 @@ let queue: Promise<unknown> = Promise.resolve();
 /** How long each fold took, ms, and where, by key: for the side-by-side and the HUD. */
 export const foldTimes = new Map<string, { ms: number; where: "gpu" | "processor"; width: number; height: number }>();
 
-function softwareDevice(r: WebGPURenderer): boolean {
-  const b = r.backend as { gl?: WebGL2RenderingContext; device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } } | null };
-  let name = "";
-  if (b.gl) {
-    const ext = b.gl.getExtension("WEBGL_debug_renderer_info");
-    name = String(b.gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : b.gl.RENDERER) ?? "");
-  } else if (b.device?.adapterInfo) {
-    const i = b.device.adapterInfo;
-    name = `${i.vendor ?? ""} ${i.architecture ?? ""} ${i.description ?? ""}`;
-  }
-  return /swiftshader|llvmpipe|software/i.test(name);
-}
-
 function renderer(): Promise<WebGPURenderer | null> {
-  gpu ??= (async () => {
-    try {
-      if (typeof document === "undefined") return null;
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 1;
-      const r = new WebGPURenderer({ canvas, antialias: false });
-      await r.init();
-      if (softwareDevice(r)) {
-        r.dispose();
-        return null;
-      }
-      return r;
-    } catch {
-      return null;
-    }
-  })();
+  gpu ??= openWorkDevice({ hardware: true }).then((d) => d?.renderer ?? null, () => null);
   return gpu;
 }
 

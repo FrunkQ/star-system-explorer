@@ -103,7 +103,7 @@ settings crates/sse-kernel/src/reference.rs 1
 settings crates/sse-kernel/src/survey.rs 2
 settings crates/sse-kernel/src/systems.rs 3
 settings crates/sse-kernel/src/voyage.rs 1
-settings crates/sse-kernel/src/weather.rs 2
+settings crates/sse-kernel/src/weather.rs 1
 settings crates/sse-light/src/emit.rs 1
 settings crates/sse-light/src/lib.rs 1
 settings crates/sse-light/src/table.rs 1

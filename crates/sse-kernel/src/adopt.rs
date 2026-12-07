@@ -1897,6 +1897,11 @@ pub(crate) struct TileAsk {
     pub only: bool,
     /// KR5: channels as packed numbers.
     pub packed: bool,
+    /// Each surface record's core history step by step (`core.steps`). Left
+    /// out unless asked: it was 93% of Sol's answer and no system reader
+    /// draws it (the Energy flow card reads it from `survey_surface`; audit
+    /// `slow-work-2026-12-06` item 2).
+    pub core_steps: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2265,7 +2270,19 @@ pub(crate) fn resolved_system(
             .iter()
             .zip(&envelopes)
             .map(|(b, e)| {
-                let mut v = serde_json::to_value(e).expect("plain data");
+                let mut v = if ask.core_steps || e.core.is_none() {
+                    serde_json::to_value(e).expect("plain data")
+                } else {
+                    let mut lean = e.clone();
+                    if let Some(c) = lean.core.as_mut() {
+                        c.steps = vec![];
+                    }
+                    let mut v = serde_json::to_value(&lean).expect("plain data");
+                    if let Some(c) = v.get_mut("core").and_then(|c| c.as_object_mut()) {
+                        c.remove("steps");
+                    }
+                    v
+                };
                 if let Some(p) = sse_surface::plumes::plumes(b, e, seed) {
                     v["plumes"] = serde_json::to_value(p).expect("plain data");
                 }

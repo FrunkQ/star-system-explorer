@@ -47,17 +47,13 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // The one world stage (architecture review row 1): every view of worlds, stars, galaxies and the web hands it a scene
 // and a camera each frame; it owns the canvas, the GPU or plain 2D picture, the frame loop, quality, rest, picking and
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
-export { createStage, type Stage, type StageBackend, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+export { createStage, type RestStep, type Stage, type StageBackend, type StageDevice, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+import type { StageDevice } from "./stage/stage.ts";
 export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
 export { paintScene } from "./stage/paint2d.ts";
 export { bindCam, DRAG_SLOP_PX, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, slideCam, turnCam, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, type CamInput, type CamLimits, type OrbitCam } from "./stage/control.ts";
 export type { GpuDraw } from "./gpu.ts";
-/** Start the GPU path (WebGPU, else WebGL2), or null when this device has neither. */
-export async function startGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean } = {}) {
-  const { createGpu } = await import("./gpu.ts");
-  return createGpu(canvas, opts);
-}
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
 export { halton } from "./still.ts";
@@ -124,10 +120,11 @@ export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilitie
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
 
-/** Draw a designed ship in 3D (WebGPU, else WebGL2), or null when this device has neither. three.js loads only here. */
-export async function startShip(...a: Parameters<typeof import("./gpu-ship.ts").mountShip>) {
-  const { mountShip } = await import("./gpu-ship.ts");
-  return mountShip(...a);
+/** What a ship's or station's stage asks of its renderer: kilometre radiators and arrays beside metre-scale modules sort cleanly only with a logarithmic depth buffer. */
+export const SHIP_DEVICE = { logDepth: true } as const;
+/** A designed ship's 3D scene for a layer stage (`stage.setLayer(shipLayer(...))`, world stage step D). three.js loads only when it is drawn. */
+export function shipLayer(...a: Parameters<typeof import("./gpu-ship.ts").shipLayer>) {
+  return async (d: StageDevice) => (await import("./gpu-ship.ts")).shipLayer(...a)(d);
 }
 // Stations and land constructs built from their description (Alex, 24 Nov): a self-contained builder, swappable.
 export { designStation, hoopNeed, narrateStation, pickShape, stationPackData, stationViews } from "./station-design.ts";
@@ -135,10 +132,9 @@ export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, 
 export { stationMesh } from "./station-mesh.ts";
 export type { StationMesh } from "./station-mesh.ts";
 export type { StationSkin, StationView3D } from "./gpu-station.ts";
-/** The station's 3D model, loaded only when asked (three.js is heavy). */
-export async function startStation(...a: Parameters<typeof import("./gpu-station.ts").mountStation>) {
-  const { mountStation } = await import("./gpu-station.ts");
-  return mountStation(...a);
+/** The station's 3D scene for a layer stage (asks `SHIP_DEVICE`), loaded only when drawn (three.js is heavy). */
+export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").stationLayer>) {
+  return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
 export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot, wetOnly } from "./surface-patch.ts";
@@ -161,10 +157,11 @@ export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords,
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 
-/** Draw the ground round a site on the GPU (WebGPU, else WebGL2), or null when this device has neither. three.js loads only here. */
-export async function startSurface(canvas: HTMLCanvasElement) {
-  const { createSurfaceGpu } = await import("./gpu-surface.ts");
-  return createSurfaceGpu(canvas);
+/** What the ground's stage asks of its renderer: a pebble at 5 cm and the far ring 300 km off need a logarithmic depth buffer. */
+export const SURFACE_DEVICE = { logDepth: true } as const;
+/** The ground round a site as a layer stage's scene (`stage.setLayer(surfaceLayer)`, world stage step D). three.js loads only when it is drawn. */
+export async function surfaceLayer(d: StageDevice) {
+  return (await import("./gpu-surface.ts")).surfaceLayer(d);
 }
 // The size comparison's turning globes (3D, True, Wireframe).
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
@@ -224,10 +221,9 @@ export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";
 // The ship builder's working view (CM14b): the build part by part over its fixed blueprint room, with connection points.
 export type { BuilderCamera, BuilderMarker, BuilderScene, BuilderShow } from "./builder-scene.ts";
-/** The builder's 3D view, loaded only when asked (three.js is heavy). */
-export async function startBuilder(...a: Parameters<typeof import("./builder-scene.ts").mountBuilder>) {
-  const { mountBuilder } = await import("./builder-scene.ts");
-  return mountBuilder(...a);
+/** The builder's 3D view for a layer stage made `clear` (asks `SHIP_DEVICE`), loaded only when drawn (three.js is heavy). */
+export function builderLayer(...a: Parameters<typeof import("./builder-scene.ts").builderLayer>) {
+  return async (d: StageDevice) => (await import("./builder-scene.ts")).builderLayer(...a)(d);
 }
 // The settle kit (FL2): its wind table and processor twins. The GPU pieces (settle-kit.ts) pull in three/webgpu, so a
 // view imports them directly, as stirred-runner.ts does stirred-gpu.ts.
