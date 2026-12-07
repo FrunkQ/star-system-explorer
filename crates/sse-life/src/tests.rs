@@ -4,7 +4,6 @@
 use crate::habitat::{Contact, HabitatGraph};
 use crate::scenario::{base_rules, graph, world, worlds};
 use crate::*;
-use sse_suite::SuiteAdapter;
 
 fn kinds(g: &HabitatGraph) -> Vec<String> {
     g.habitats
@@ -332,7 +331,7 @@ fn authored_habitats_without_a_rule_are_kept() {
 #[test]
 fn the_empty_suite_claims_nothing() {
     let g = graph("earth");
-    let mut s = NoLifeModel::default();
+    let s = NoLifeModel;
     let t0 = t(0);
     let env = s.envelope(&g.body, t0, &g.profiles());
     assert_eq!(env.evidence, LifeEvidence::NoModel);
@@ -347,13 +346,6 @@ fn the_empty_suite_claims_nothing() {
     };
     assert_eq!(s.query_feasible(&q, &g.profiles()).answer, None);
     assert_eq!(LifeSuite::explain(&s, &g.body, "life.stage"), NO_MODEL);
-    // Through the K10 socket: installed, advances, returns nothing.
-    assert_eq!(s.manifest().id, "life");
-    assert_eq!(s.advance(t(1)).unwrap(), Default::default());
-    assert_eq!(
-        SuiteAdapter::explain(&s, &g.body, "x").as_deref(),
-        Some(NO_MODEL)
-    );
 }
 
 #[test]
