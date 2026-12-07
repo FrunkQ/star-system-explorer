@@ -894,7 +894,11 @@ pub fn core_history(
     let mut rock_prev = 0.0;
     let age = b.age_gyr.max(0.0);
     let start = (b.magma_end_myr / 1000.0).clamp(0.0, age);
-    let mut t_u = s.t_mantle_start_k;
+    // The mantle starts where its magma ocean froze, but never colder than
+    // its own surface: a world whose surface is hotter than that (a lava
+    // world close to a bright star) keeps its magma ocean, and a mantle
+    // under it cannot be colder than the rock above it.
+    let mut t_u = s.t_mantle_start_k.max(t_s + 1.0);
     // The core's start (HF7.2): metal last met molten rock at a share of the
     // core-mantle boundary's pressure, on the rock's liquidus there, and
     // warmed on its own adiabat sinking to the core (Rubie et al. 2015). A
@@ -1672,8 +1676,20 @@ pub fn core_history(
         // give exactly, so the heat sum closes whatever the halving left.
         let g = at(t_new);
         let mut t_next = t_u + (gain(&g) * h_s - (g.e_phi - e_phi)) / c_m;
+        // The mantle loses at most the heat it holds above its surface (the
+        // rule the lid's own losses follow below): flows read at the floor
+        // of a world whose surface is as hot as its mantle (a lava world)
+        // cannot take it colder than its surface, and what it cannot pay
+        // never leaves through the surface.
+        let floor_short = if t_next < floor {
+            let s = (floor - t_next) * c_m / h_s;
+            t_next = floor;
+            s
+        } else {
+            0.0
+        };
         let (lid_next, lid_store, q_surf) = if mobile {
-            (lid, 0.0, (g.q_m + g.h_cr) * a_s + g.hm)
+            (lid, 0.0, (g.q_m + g.h_cr) * a_s + g.hm - floor_short)
         } else {
             let lid_next = grow(lid, t_next, &g, h_s);
             let (q_s, q_b) = conduct(g.t_lb, lid_next, g.h_cr, g.burial);
@@ -1703,7 +1719,7 @@ pub fn core_history(
             (
                 lid_next,
                 -a_s * a2 * (lid_next - lid),
-                q_s * a_s + g.he + pours - short,
+                q_s * a_s + g.he + pours - short - floor_short,
             )
         };
         #[cfg(test)]

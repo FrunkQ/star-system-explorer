@@ -65,3 +65,18 @@ All 14 core guards in `core_tests.rs` pass, none moved.
 - The core's conducted heat along the adiabat (`adiabatic_flux`) still reads the one expansivity
   `alpha_core` at the core's top. The new adiabat is about a third steeper there (γρc_p/K ≈ 1.3 at 142 GPa); making it
   read the same adiabat moves every dynamo date, so it is its own package.
+
+## Fault F2 (field draw re-roll): a mantle at −345 K
+
+Found by the field draw re-roll sweep (`from_star_tests::a_drawn_star_keeps_its_own_companions`), reproduced
+on main with universe g10 (`u:g10/cell:2.-1.2/halo:2/cell:1201_-4_-5/sys:f137879k7`, body 0): 0.03 Earth masses
+at 0.29 AU from a 5 solar-mass star, surface 3,590 K. The mantle started at the magma ocean's 1,950 K, colder than
+its own surface. The implicit step's floor (the surface plus 1 K) then put the trial temperature at 3,590 K, and
+the step closed its heat sum with the flows of that hot, fully molten state (melt carrying 1.7e14 W out) applied
+to the real 1,950 K mantle: each step took 40 to 60 K off, below zero by about 0.1 Gyr.
+
+Fixed at the cause, two rules: the mantle starts no colder than its surface (a surface that hot keeps its magma
+ocean); and the mantle loses at most the heat it holds above its surface, which the lid's own losses already
+obeyed: what it cannot pay never leaves through the surface (the energy ledger closes; `energy_is_conserved_over_a_life`
+green). Test `a_lava_world_never_cools_its_mantle_below_its_surface` seen red without the fix (the same panic,
+−429 K). Not a clamp on the output: the step no longer reads flows its mantle does not have.

@@ -364,3 +364,31 @@ fn iron_melts_on_anzellinis_lines() {
     assert!((t(330.0) - 6230.0).abs() < 30.0, "{}", t(330.0));
     assert!(t(364.0) > t(330.0) && t(50.0) < t(98.5));
 }
+
+#[test]
+fn a_lava_world_never_cools_its_mantle_below_its_surface() {
+    // A small rocky world close to a bright star (found by the field draw
+    // re-roll: 0.03 Earth masses at 0.29 AU from a 5 solar-mass star): its
+    // surface at 3,590 K is hotter than the mantle's start. The mantle can
+    // neither start colder than its surface nor be cooled below it.
+    let mut b = crate::scenario::fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Moon")
+        .expect("fixture")
+        .body;
+    b.climate = crate::Climate::Fixed {
+        t_surface_k: 3590.0,
+        then: None,
+    };
+    let c = crate::envelope(&crate::scenario::settings(), &b)
+        .core
+        .expect("an iron core");
+    for st in &c.steps {
+        assert!(
+            st.t_mantle_k >= 3590.0,
+            "mantle {:.0} K at {:.3} Gyr",
+            st.t_mantle_k,
+            st.t_gyr
+        );
+    }
+}
