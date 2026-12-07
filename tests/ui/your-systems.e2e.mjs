@@ -55,7 +55,7 @@ try {
     await dlg.locator("input[type=file]").setInputFiles({ name: "starmap.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...sample, systems: [sample.systems[0], twin] })) });
     await dlg.getByLabel("Import report").waitFor({ timeout: 8000 });
     await dlg.getByRole("button", { name: /Add (this system|these systems|them|.*) to the campaign/ }).first().click();
-    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@1"), null, { timeout: 15000 });
+    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@sn-sol"), null, { timeout: 15000 });
 
     // Your systems, the galaxy scale's second instrument (a link to it, as the place line writes one).
     await gm.evaluate(() => (location.hash = "#chart/galaxy~systems"));

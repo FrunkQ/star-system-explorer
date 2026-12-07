@@ -1,5 +1,7 @@
 # V3 save-file fields for the importer (P3)
 
+Where each kind of V3 content lands in SSE4 (notes, tags, pins, ships, the gaps): `docs/v3-import-mapping.md`.
+
 Status: K0 output, read from V3.1 `src/lib/types.ts` and `src/lib/io/saveShape.spec.ts`. P3 owns the importer; this
 list says what it reads and what it does with each field. Real V3 saves for P3's tests come from the Explorers site and
 stay outside the repo.
