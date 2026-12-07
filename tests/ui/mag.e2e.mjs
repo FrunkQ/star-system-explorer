@@ -105,6 +105,7 @@ try {
       await go(gm, "system");
       await gm.getByRole("button", { name: "3D", exact: true }).click();
       await magBand(gm);
+      await gm.locator("[aria-roledescription='3D chart'] [data-chart-notes-open]").click();
       const note = gm.locator("[aria-roledescription='3D chart'] [data-true-band='mag']");
       await note.waitFor({ timeout: 20000 });
       await gm.waitForFunction(() => Number(document.querySelector("[data-mag-worlds]")?.getAttribute("data-mag-worlds")) >= 5, null, { timeout: 20000 });

@@ -694,23 +694,18 @@ pub enum Request {
         from_star: Option<String>,
     },
     /// A body's world stack (`sse.world-stack/1`: shells, regions, features)
-    /// with its depth ladder and physics notes. Served from the P4 fixtures
-    /// (by `fixture` name or by the fixture's `body` address) until surface
-    /// stacks are built from history; a given `stack` is checked instead.
+    /// with its depth ladder and physics notes, built from the body's own
+    /// results for any world on the chart; a given `stack` is checked instead.
     #[op(
         light,
         reads,
         answers = "world_stack_read",
-        edge = "one stack: validation, the depth ladder and a few atom evaluations"
+        edge = "one world's stack from its conditions, climate and core history, then validation, the depth ladder and a few atom evaluations"
     )]
     ReadWorldStack {
         #[serde(default)]
         #[ts(optional)]
         body: Option<String>,
-        /// `earth`, `europa`, `mars`, `tarn`, `titan` or `venus`.
-        #[serde(default)]
-        #[ts(optional)]
-        fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         stack: Option<serde_json::Value>,
@@ -5059,7 +5054,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         data: serde_json::Value,
     },
-    /// `read_world_stack`: `source` is `fixture:<name>` or `given`; `ladder`
+    /// `read_world_stack`: `source` is `built` (from the body's own results)
+    /// or `given`; `held` what the built stack leaves out, in words; `ladder`
     /// is the "above, on and within" strip (`depth`, `text`, `where`, `key`);
     /// `notes` what the atoms computed; `problems` what physics says cannot be
     /// and `invalid` structural faults (each `{at, message}`).
@@ -5071,6 +5067,9 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         ladder: Vec<serde_json::Value>,
         notes: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        held: Vec<String>,
         #[ts(type = "unknown[]")]
         problems: Vec<serde_json::Value>,
         #[ts(type = "unknown[]")]
