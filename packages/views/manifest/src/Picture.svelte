@@ -84,7 +84,7 @@
 <Pictures {ctx} subject={construct} {name} {editing} {views} hint={station ? "The shape and remix are kept with it." : views.length ? "Built from parts; the build is kept with the ship." : undefined}>
   {#snippet view(id)}
     {#if id === "station" && station}
-      <StationPicture {construct} {name} words={station.words} tags={station.tags} locked={!editing} onchange={(r) => editing && station.ondesign(r)} />
+      <StationPicture {construct} {name} sums={(a) => session.stationSums(a)} words={station.words} tags={station.tags} locked={!editing} onchange={(r) => editing && station.ondesign(r)} />
     {:else if ship && pack}
       <ShipBuilder {ctx} {ship} saved={build} readonly={!editing} {...editing ? { onkeep: keepBuild } : {}} />
     {/if}
