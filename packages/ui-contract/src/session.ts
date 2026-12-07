@@ -368,6 +368,9 @@ export interface ViewSession {
   /** A ship's figures from the kernel's ship blocks (SS1 `ship_sums`): what it needs, carries and can do, for a ship
    * record or id, or a build recipe summed from the loaded parts. Every screen's ship numbers come from here. */
   shipSums(ask: import("./ship-sums.ts").ShipSumsAsk): Promise<{ ok: true; sums: import("./ship-sums.ts").ShipSums } | { ok: false; code: string; message: string }>;
+  /** A station's figures from the kernel's station blocks (SS2 `station_sums`): ask once for what its shape is sized
+   * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
+  stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   /** A ship's power books (RK9 kernel `ship_power`), for the Power card (RK13). */
   shipPower(ask: { ship: string | Json; flux_w_m2?: number; at_s?: bigint; radiator?: import("./power.ts").RadiatorRule }): Promise<{ ok: true; power: import("./power.ts").PowerBooks } | { ok: false; code: string; message: string }>;
   planVoyage(ask: import("./voyage.ts").VoyageAsk): Promise<{ ok: true; plan: import("./voyage.ts").VoyagePlan | import("./voyage.ts").SystemVoyagePlan } | { ok: false; code: string; message: string }>;
@@ -1549,6 +1552,12 @@ export class Session implements ViewSession {
   async shipSums(ask: import("./ship-sums.ts").ShipSumsAsk): Promise<{ ok: true; sums: import("./ship-sums.ts").ShipSums } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "ship_sums", ...ask } as unknown as Json);
     return r.type === "ship_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./ship-sums.ts").ShipSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** A station's figures from the kernel's station blocks (SS2 `station_sums`). */
+  async stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "station_sums", ...ask } as unknown as Json);
+    return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /** A ship's power books (RK9 kernel `ship_power`): what it makes, what takes it, where it ends up. A ship is an id or a record; `flux_w_m2` is the starlight where it is. */

@@ -13129,6 +13129,174 @@
         "range": null
       },
       {
+        "description": "gravity at a spun hull's rim or a world's surface",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.gravity",
+        "range": null
+      },
+      {
+        "description": "height of a standing structure",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.height",
+        "range": null
+      },
+      {
+        "description": "load a spun hull carries over its own mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.load_share",
+        "range": null
+      },
+      {
+        "description": "share of sunlight solar panels turn into power",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.panel_efficiency",
+        "range": null
+      },
+      {
+        "description": "electric power a station needs",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.power",
+        "range": null
+      },
+      {
+        "description": "safety factor a structure is built to",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.safety",
+        "range": null
+      },
+      {
+        "description": "solar panel area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.solar_area",
+        "range": null
+      },
+      {
+        "description": "radius from a spun hull's axis",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.spin_radius",
+        "range": null
+      },
+      {
+        "description": "turns a second of a spun hull",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.spin_rate",
+        "range": null
+      },
+      {
+        "description": "strength over density a structure needs",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.strength_need",
+        "range": null
+      },
+      {
+        "description": "sunlight falling on a station's panels",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.sunlight",
+        "range": null
+      },
+      {
+        "description": "how much a taper eases a tower's foot",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "station.taper",
+        "range": null
+      },
+      {
         "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
         "dim": [
           1,

@@ -2300,8 +2300,9 @@ pub enum Request {
     /// at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours,
     /// obliquity_deg, life, settle, reshape, names, renames, wind_m_s);
     /// `tiles` are S1 tiles of this world with S7's layers; `quick` is the
-    /// Orbit detail level (S16): the coarse plate run a full survey refines,
-    /// so the same continents, and 32-sample tiles (tests, weak devices). `limit`
+    /// Orbit detail level (S16): the world's one ground atlas, the same one its
+    /// globe is drawn from (track GA), the coarse plate run a full survey
+    /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
     /// size; deposits by size. Totals are always given.
@@ -2309,7 +2310,7 @@ pub enum Request {
         heavy,
         reads,
         answers = "surface_surveyed",
-        edge = "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), well under 1 s with quick; plus about 0.2 s per tile, at most 24"
+        edge = "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), about 1 to 2 s with quick, free when the world's globe was drawn first; plus about 0.2 s per tile, at most 24"
     )]
     SurveySurface {
         #[serde(default)]
@@ -2897,6 +2898,44 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         engine_n: Option<f64>,
+    },
+    /// SS2: the one set of station sums. Ask once with the record's figures
+    /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
+    /// `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the
+    /// `frame` the shape drew (`{spin_radius_m?, height_m?, pyramid?,
+    /// reach_m, size_m}`) for its `spin`, `strength` (a megastructure when
+    /// present), `escape_m_s` and `docks`. Every figure is its block's.
+    #[op(trivial, reads, answers = "station_sums_are", edge = "a few blocks")]
+    StationSums {
+        population: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        living: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        gravity_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        power_w: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        mass_kg: Option<f64>,
+        /// A port (shipyard, dock, refined fuel): the rules' bonus berths.
+        #[serde(default)]
+        #[ts(optional)]
+        port: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        berths: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        flux_w_m2: Option<f64>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }"
+        )]
+        frame: Option<sse_nav::station::Frame>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
@@ -5725,6 +5764,11 @@ pub enum Response {
     },
     /// `ship_sums`: `{record, needs, totals?, legs?, blocks}`.
     ShipSumsAre {
+        #[ts(type = "unknown")]
+        sums: serde_json::Value,
+    },
+    /// `station_sums`: the station's figures (sse-nav `StationSums`).
+    StationSumsAre {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
     },
