@@ -239,3 +239,37 @@ fn a_quick_survey_and_a_full_one_share_the_envelope() {
     // The full survey also reuses the quick one's ice ages (same climate).
     assert!(hits(&k, "climate.ice_ages") > 0);
 }
+
+/// GA2: the climate and heat panels ask a quick survey for its climate and
+/// envelope only; a world's first register reads its six whole faces at the
+/// year's mean (about 1 s), so `register: false` reads none.
+#[test]
+fn a_survey_without_its_register_reads_none() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.register")
+            .map_or(0, |x| x.misses)
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,
+            "limit":1,"register":false}),
+    );
+    assert_eq!(r["type"], "surface_surveyed", "{r}");
+    assert!(r["survey"]["climate"].is_object(), "{r}");
+    assert!(
+        r["survey"].get("register").is_none(),
+        "{}",
+        r["survey"]["register"]
+    );
+    assert_eq!(misses(&k), 0, "{:?}", k.kept().counts());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,"limit":1}),
+    );
+    assert!(r["survey"]["register"]["features_total"].as_u64().unwrap() > 0);
+    assert_eq!(misses(&k), 1, "{:?}", k.kept().counts());
+}
