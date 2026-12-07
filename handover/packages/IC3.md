@@ -36,7 +36,7 @@ reaches compact ice; Pluto's seasonal inertia is hundreds to a thousand or more)
 
 - Core (`tests/golden/contract.jsonl`), seven lines: two `surface_surveyed`, `frames_made`, and four `weather_read` (Earth, Titan) after the shared air heat capacity; the first three read the
   dry world's climate).
-- Areas: `ground.jsonl`, `landforms.jsonl`; crate goldens `surface-cover.json`, `weather.json`, `weather-swap.json` (Mars's and the dry worlds' climate).
+- Areas: `ground.jsonl`, `landforms.jsonl`, `world-stack.jsonl`; crate goldens `surface-cover.json`, `weather.json`, `weather-swap.json` (Mars's and the dry worlds' climate).
 
 **Air's heat capacity from the one block.** After VC1 merged, the climate's six own copies of the air's heat
 capacity (3.5 R / M, in ebm.rs four times and wind.rs twice) read `air_heat::air_cp` at the surface temperature, the
