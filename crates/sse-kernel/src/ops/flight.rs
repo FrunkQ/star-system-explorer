@@ -360,7 +360,9 @@ impl Kernel {
             system,
         }: args::CommitFlight,
     ) -> Result<Response, Response> {
-        let (s, _) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let (s, _) =
+            self.flight_nav_or_none(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let reg = self.observe.record.clone();
         let u = self.universe()?;
         let flight = flights::commit(
             u,
@@ -369,6 +371,7 @@ impl Kernel {
                 construct: &construct,
                 legs: &legs,
                 accel_g,
+                reg: &reg,
                 writer: writer.unwrap_or_else(|| "gm".into()),
                 at_s,
             },
@@ -394,7 +397,9 @@ impl Kernel {
             system,
         }: args::ChangeFlight,
     ) -> Result<Response, Response> {
-        let (s, key) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let (s, key) =
+            self.flight_nav_or_none(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let reg = self.observe.record.clone();
         let u = self.universe()?;
         let result = flights::change(
             u,
@@ -406,6 +411,7 @@ impl Kernel {
                 when_s,
                 to,
                 dry_run: dry_run.unwrap_or(false),
+                reg: &reg,
                 writer: writer.unwrap_or_else(|| "gm".into()),
                 at_s,
             },
@@ -426,7 +432,8 @@ impl Kernel {
             system,
         }: args::FlightNow,
     ) -> Result<Response, Response> {
-        let (s, key) = self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let (s, key) =
+            self.flight_nav_or_none(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
         let u = self.universe()?;
         let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
         Ok(Response::FlightNowIs { now })

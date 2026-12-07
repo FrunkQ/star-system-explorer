@@ -557,6 +557,196 @@ fn the_gm_puts_a_flight_back_or_moves_the_ship() {
     assert_eq!(r["type"], "error", "{r}");
 }
 
+// ------------------------------------------------- FL1: one way to commit
+
+/// The universe with the manifest pack too, so a ship's tanks are kept values.
+fn open_with_tanks() -> Kernel {
+    let mut k = Kernel::new();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let pack = |n: &str| -> J {
+        serde_json::from_str(
+            &std::fs::read_to_string(root.join(format!("packs/{n}/pack.json"))).unwrap(),
+        )
+        .unwrap()
+    };
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("base-nav"), pack("base-manifest")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = k.handle_json(r#"{"op":"open_universe","id":"sol","seed":"flying"}"#);
+    assert!(r.contains("universe_opened"), "{r}");
+    k
+}
+
+/// A planned leg between two worlds of the Sol fixture, with what it leaves in the tank.
+fn leg_with(from: &str, to: &str, from_s: i64, to_s: i64, left_t: f64) -> J {
+    json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "tanks": { "fuel.propellant_t": left_t },
+        "state": { "kind": "course", "course": { "kind": "planned",
+        "course": { "from": from, "to": to, "course": "torch", "wait_days": 20.0, "home_days": (to_s - from_s) as f64 / 86400.0, "means": "course" } } } })
+}
+
+/// The reaction mass the record keeps for the ship at a date (None when never set).
+fn fuel_at(k: &mut Kernel, t: i64) -> Option<f64> {
+    let r = ask(k, json!({"op": "record", "address": SHIP, "at_s": t}));
+    assert_eq!(r["type"], "record_read", "{r}");
+    r["kept"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "fuel.propellant_t")
+        .and_then(|v| v["value"].as_f64())
+}
+
+/// Two legs, Earth to Mars and on to Venus, committed in one call from 100 t.
+fn commit_two_legs(k: &mut Kernel) -> (J, [i64; 3]) {
+    parked_at_earth(k);
+    let r = ask(
+        k,
+        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant_t", "value": 100.0, "at_s": T0}),
+    );
+    assert_eq!(r["type"], "kept_set", "{r}");
+    let (a, b, c) = (T0 + 10 * D, T0 + 33 * D, T0 + 70 * D);
+    let r = ask(
+        k,
+        json!({"op": "commit_flight", "construct": SHIP, "accel_g": 0.1, "at_s": 0, "fixture": "sol",
+               "legs": [leg_with("Earth", "Mars", a, b, 60.0), leg_with("Mars", "Venus", b, c, 20.0)]}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    (r["flight"].clone(), [a, b, c])
+}
+
+#[test]
+fn a_committed_flight_keeps_each_arrivals_fuel_on_the_clock() {
+    let mut k = open_with_tanks();
+    let (f, [a, b, c]) = commit_two_legs(&mut k);
+    // The legs as the screens draw them, read off the solved pieces: waiting twenty days, then flying.
+    let legs = f["legs"].as_array().unwrap();
+    assert_eq!(legs.len(), 2, "{f}");
+    assert_eq!(
+        (
+            legs[0]["from_s"].as_i64(),
+            legs[0]["leave_s"].as_i64(),
+            legs[0]["to_s"].as_i64()
+        ),
+        (Some(a), Some(a + 20 * D), Some(b))
+    );
+    assert_eq!(legs[1]["to"], "Venus");
+    assert_eq!(f["kept"].as_array().map(Vec::len), Some(2), "{f}");
+    // One arrive stop per leg.
+    let l = ask(&mut k, json!({"op": "flight_log", "construct": SHIP}));
+    let arrives = l["log"]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["type"] == "arrive")
+        .count();
+    assert_eq!(arrives, 2, "{l}");
+    // The fuel is what the record says at each date: nothing steps it.
+    assert_eq!(fuel_at(&mut k, a + D), Some(100.0));
+    assert_eq!(fuel_at(&mut k, b + D), Some(60.0));
+    assert_eq!(fuel_at(&mut k, c + D), Some(20.0));
+    // Scrubbing back gives the same answer.
+    assert_eq!(fuel_at(&mut k, a + D), Some(100.0));
+}
+
+#[test]
+fn a_cancel_or_put_back_takes_back_the_fuel_never_burned() {
+    let mut k = open_with_tanks();
+    let (_, [_, b, c]) = commit_two_legs(&mut k);
+    // Cancelled while waiting at Mars: the first leg's burn stands, the second's never happens.
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": b + 5 * D, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    assert_eq!(fuel_at(&mut k, b + D), Some(60.0));
+    assert_eq!(
+        fuel_at(&mut k, c + D),
+        Some(60.0),
+        "the leg to Venus was never flown"
+    );
+
+    let mut k = open_with_tanks();
+    let (_, [a, b, c]) = commit_two_legs(&mut k);
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "put_back", "when_s": b + D, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    assert_eq!(fuel_at(&mut k, a + D), Some(100.0));
+    assert_eq!(fuel_at(&mut k, b + D), Some(100.0), "as if it had not left");
+    assert_eq!(fuel_at(&mut k, c + D), Some(100.0));
+
+    // A new plan replacing the old one takes back the old one's fuel too.
+    let mut k = open_with_tanks();
+    let (_, [a, b, c]) = commit_two_legs(&mut k);
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "accel_g": 0.1, "at_s": 0, "fixture": "sol",
+               "legs": [leg_with("Earth", "Mars", a, b, 70.0)]}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    assert_eq!(fuel_at(&mut k, b + D), Some(70.0));
+    assert_eq!(
+        fuel_at(&mut k, c + D),
+        Some(70.0),
+        "the old leg to Venus is gone"
+    );
+}
+
+#[test]
+fn a_flight_between_the_stars_commits_through_the_same_door() {
+    let mut k = open_with_tanks();
+    let (a, b) = (T0 + 10 * D, T0 + 400 * D);
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+        "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "jump", "home_days": 390.0 } } });
+    // No system named: legs between the stars keep their own numbers.
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [leg], "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    assert_eq!(r["flight"]["arrive_s"], b);
+    assert_eq!(r["flight"]["legs"][0]["course"], "jump");
+    let w = ask(
+        &mut k,
+        json!({"op": "flight_now", "construct": SHIP, "at_s": a + 100 * D}),
+    );
+    assert_eq!(w["now"]["stage"], "between_stars", "{w}");
+    // After it, and at its arrival second itself (where a skip of the clock lands), the ship is where the leg
+    // arrived: no orbit to keep between the stars, so the arrival says.
+    for t in [b, b + D] {
+        let w = ask(
+            &mut k,
+            json!({"op": "flight_now", "construct": SHIP, "at_s": t}),
+        );
+        assert_eq!(
+            (w["now"]["stage"].as_str(), w["now"]["at"].as_str()),
+            (Some("arrived"), Some("u:sol/sys:b")),
+            "{w}"
+        );
+    }
+    let r = ask(
+        &mut k,
+        json!({"op": "record", "address": SHIP, "at_s": b + D}),
+    );
+    let jump = r["kept"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["kind"] == "fuel.jump_t")
+        .map(|v| v["value"].clone());
+    assert_eq!(jump, Some(json!(0.0)), "{r}");
+    // A leg that is neither is refused, and nothing is written.
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "at_s": 0,
+        "legs": [{ "from_s": a, "mark": "planned", "state": { "kind": "landed", "body": "Mars" } }]}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}
+
 #[test]
 fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     // Falling in to Mars on a hyperbola whose periapsis is under the ground.

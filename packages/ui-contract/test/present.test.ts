@@ -32,6 +32,25 @@ test("a request's dates go out as universe seconds; offsets from a departure sta
   assert.equal(out.nav.bodies[0].at_s, 7, "a nested at_s outside a log piece or event is not a date");
 });
 
+test("a committed flight's legs are dated pieces: their ends are dates, their courses' burns are offsets", () => {
+  const out = flightRequestOut({
+    op: "commit_flight",
+    construct: "c",
+    at_s: 0,
+    legs: [
+      { from_s: 100, to_s: 9_000_000, state: { course: { course: { kind: "planned", from_s: 100, depart_s: 200, burns: [{ at_s: 0 }] } } } },
+      { from_s: 9_000_000, to_s: 50_000_000, state: { between_stars: { leg: { from: "a", to: "b", means: "jump", at_s: 3 } } } },
+    ],
+  }) as Record<string, any>;
+  assert.equal(out.legs[0].from_s, PRESENT_S + 100n);
+  assert.equal(out.legs[0].to_s, PRESENT_S + 9_000_000n);
+  assert.equal(out.legs[1].to_s, PRESENT_S + 50_000_000n);
+  assert.equal(out.legs[0].state.course.course.depart_s, PRESENT_S + 200n, "a departure is a date wherever it sits");
+  assert.equal(out.legs[0].state.course.course.from_s, 100, "inside a leg's course, from_s is the course's own");
+  assert.equal(out.legs[0].state.course.course.burns[0].at_s, 0);
+  assert.equal(out.legs[1].state.between_stars.leg.at_s, 3);
+});
+
 test("a reply's dates come back from the present, exactly; offsets are untouched", () => {
   const at = PRESENT_S + 848_966_472n;
   const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]}}`;

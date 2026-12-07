@@ -1,40 +1,31 @@
-<!-- The party's flight on the campaign clock (TV10): where the ship is follows its flight as the clock passes each
-     date, whatever screen is up and whether or not anyone is watching the flight; fuel comes off its tanks at each
-     arrival burn the clock passes, dated at that burn. Draws nothing. The GM's seat only: the players read the party
-     from the table. -->
+<!-- The party's flight on the campaign clock (TV10, FL1): where the party's ship is, read from its flight log by the
+     kernel (`flight_now`) as the clock passes, whatever screen is up and whether or not anyone is watching the flight.
+     Writes nothing to the universe: each arrival's fuel was kept by the kernel when the flight was committed, dated at
+     that arrival. Draws nothing. The GM's seat only: the players read the party from the table. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { FUEL_FIELDS, fromPresent, sincePresent, flightNow, fuelDue, tanksWords, type PartyShip, type SceneSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { flightClock, type PartyShip, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
-  let { session, ws, subjects }: { session: ViewSession; ws: Workspace; subjects: readonly SceneSubject[] } = $props();
+  let { session, ws }: { session: ViewSession; ws: Workspace } = $props();
 
-  const nameOf = (a: string) => subjects.find((s) => s.address === a)?.label ?? a.replace(/^.*[/:]/, "");
-  let busy = false;
+  let gen = 0;
   $effect(() => {
-    const t = ws.time?.now_s;
+    const now = flightClock(ws);
     const p = ws.party;
-    if (typeof t !== "bigint" || !p?.flight || session.seat.authority !== "gm") return;
-    // The flight's dates are seconds from the universe's present (the flight door's axis, TP2).
-    const now = sincePresent(t);
-    untrack(() => void follow(p, now));
+    if (now === null || !p?.flight || session.seat.authority !== "gm" || !session.flightNow) return;
+    const g = ++gen;
+    untrack(() => void follow(p, now, g));
   });
 
-  async function follow(p: PartyShip, now: number) {
-    const f = p.flight!;
-    const at = flightNow(f, now).at;
-    let next: PartyShip = p;
-    if (at !== p.at) next = { ...(JSON.parse(JSON.stringify(p)) as PartyShip), at };
-    // Fuel for every arrival passed since the last draw, written once, at the burn's own second.
-    if (!busy && now > f.drawn_to_s && session.setKept) {
-      const due = fuelDue(f, f.drawn_to_s, now, nameOf, FUEL_FIELDS);
-      if (due.length) {
-        busy = true;
-        for (const w of due) await session.setKept({ address: f.ship, kind: w.kind, value: w.value, reason: w.reason, at_s: fromPresent(w.at_s) });
-        busy = false;
-        const base = JSON.parse(JSON.stringify(ws.party?.flight?.id === f.id ? ws.party : next)) as PartyShip;
-        next = { ...base, ...(at !== p.at ? { at } : {}), flight: { ...base.flight!, drawn_to_s: now, drawn: tanksWords(due) ?? undefined } };
-      }
-    }
-    if (next !== p) ws.setParty?.(next);
+  async function follow(p: PartyShip, now: number, g: number) {
+    // Only where it is: no system is needed for that, so none is named (the log's own places say it).
+    const r = await session.flightNow!({ construct: p.ship, at_s: Math.round(now) });
+    if (g !== gen || !r.ok) return;
+    const k = r.now as { stage?: string; at?: string | null };
+    const travelling = k.stage === "coasting" || k.stage === "burning" || k.stage === "before_capture" || k.stage === "between_stars";
+    const at = travelling ? "" : (k.at ?? p.at);
+    const cur = ws.party;
+    if (!cur || cur.ship !== p.ship || cur.at === at) return;
+    ws.setParty?.({ ...(JSON.parse(JSON.stringify(cur)) as PartyShip), at });
   }
 </script>

@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Overlays } from "../../../chart-grammar/src/index.ts";
-  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, voyageSpan, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, voyageLogEntries, voyageFuelWrites, tanksWords, fuelGauges, FUEL_FIELDS, PARTY_CHOICE, YEAR_S, nowFromPresent, fromPresent, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
+  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, voyageLegs, type Flight, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The party's ship (landing run-through): picked first when the campaign has one; it flies from the system it is in.
@@ -38,18 +38,30 @@
     const p = party;
     const g = ++tanksGen;
     if (!p || !gm || !ctx.session.record) return void (tanksShip = null);
-    const now = await partyShipNow(ctx.session, p);
+    // At the campaign's now: a committed flight keeps each arrival's tank levels dated at that arrival.
+    const now = await partyShipNow(ctx.session, p, campaignSecond(ctx.workspace));
     if (g === tanksGen) tanksShip = now;
   }
   $effect(() => {
     void party?.ship;
     void party?.nav;
+    void party?.at;
+    void party?.flight?.id;
     void gm;
     untrack(() => void readTanks());
   });
   const sending = $derived(flyingParty && party ? ((tanksShip as unknown as NavShip | null) ?? party.nav) : shipInfo ? shipToSend(shipInfo) : ship);
-  // The campaign's now on the flight door's axis: seconds from the universe's present (TP2), exact.
-  const nowS = () => nowFromPresent(ctx.workspace);
+  // The campaign's now on the flight ops' axis: the one "now" every flight screen uses (`flightClock`).
+  const nowS = () => flightClock(ctx.workspace) ?? 0;
+  // The party's flight on the campaign clock (FL1): a voyage between the stars takes its time like any other; the GM
+  // can skip the clock to the arrival, and the ship is at the star only once the clock has carried it there.
+  const flight = $derived((party?.flight ?? null) as Flight | null);
+  const fnow = $derived(flight ? flightNow(flight, nowS()) : null);
+  const underWay = $derived(!!fnow && (fnow.stage === "waiting" || fnow.stage === "flying" || fnow.stage === "stopped"));
+  function skip() {
+    if (!flight || !ctx.workspace.stepCampaign) return;
+    ctx.workspace.stepCampaign(BigInt(Math.max(0, Math.ceil(flight.arrive_s - nowS()))));
+  }
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
   let gambles = $state(first.gambles);
   let mode = $state<"explore" | "to">("explore");
@@ -136,37 +148,28 @@
     picked = a;
     if (mode === "to" && a !== from) to = a;
   }
-  // Flying the party's ship: it is there now, the flight goes in its flight log and the tanks are drawn down.
+  // Flying the party's ship (FL1): the voyage's legs go through the one commit door (`flyParty`, kernel
+  // `commit_flight`), with what each leg leaves in the tanks. Nothing moves at the press: the clock carries the ship
+  // between the stars and the kernel keeps each arrival's fuel at that arrival. A further voyage charted while it is
+  // on its way leaves when it gets there.
   let arrived = $state<string | null>(null);
   let logged = $state<string | null>(null);
   let drawn = $state<string | null>(null);
   async function flyParty(voyage: NonNullable<typeof v>) {
     const p = party;
     if (!p || !ctx.workspace.setParty) return;
-    const at_s = nowS();
-    const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    ctx.workspace.setParty({ ...$state.snapshot(p), flight: undefined, at: voyage.to, voyage: { from: voyage.from, to: voyage.to, days: voyage.home_days, ...(typeof c === "number" ? { depart_yr: c } : {}) } } as typeof p);
+    const now = nowS();
+    const f = p.flight && !p.flight.ended ? p.flight : null;
+    const leaves = Math.max(now, f ? f.arrive_s : now);
+    const tanks = tanksShip ? fuelGauges(tanksShip, () => undefined).map((g) => g.tank) : [];
+    const legs = voyageLegs({ voyage }, leaves, tanks);
+    const r = await flyThrough(ctx.session, { party: $state.snapshot(p) as typeof p, legs, where: null, at_s: now, stops: [voyage.to] });
+    if (!r.ok) return void (logged = `Not flown: ${r.message}`);
+    ctx.workspace.setParty(partyFlying($state.snapshot(p) as typeof p, r.flight, now) as typeof p);
     arrived = voyage.to;
-    logged = drawn = null;
-    let n = 0;
-    for (const e of voyageLogEntries({ voyage }, [], at_s)) {
-      const r = await ctx.session.logFlight({ construct: p.ship, at_s, ...e });
-      if (!r.ok) {
-        logged = `Not written to the flight log: ${r.message}`;
-        break;
-      }
-      n++;
-    }
-    if (!logged) logged = `${n} entr${n === 1 ? "y" : "ies"} written to ${p.name}'s flight log.`;
-    if (tanksShip && ctx.session.setKept) {
-      const writes = voyageFuelWrites(voyage, fuelGauges(tanksShip, () => undefined).map((g) => g.tank), name(voyage.to));
-      for (const w of writes) {
-        const r = await ctx.session.setKept({ address: p.ship, ...w, at_s: fromPresent(at_s) });
-        if (!r.ok) return void (drawn = `Tanks not updated: ${r.message}`);
-      }
-      drawn = tanksWords(writes);
-      await readTanks();
-    }
+    logged = `${r.entries} entr${r.entries === 1 ? "y" : "ies"} written to ${p.name}'s flight log: it arrives in ${daySpanWords(voyage.home_days)}.`;
+    const last = r.flight.legs[r.flight.legs.length - 1];
+    drawn = last?.tanks ? (tanksWords(Object.entries(last.tanks).map(([kind, value]) => ({ kind, value }))) ?? "").replace(/^Tanks now/, "Tanks on arrival") || null : null;
   }
   function nextStop() {
     if (!v) return;
@@ -259,7 +262,8 @@
     <div class="ledger" data-voyage-ledger>
       {#if failed}<p class="warn" data-failed>{failed}</p>{/if}
       {#if busy && !plan}<p class="muted">Charting…</p>{/if}
-      {#if arrived && arrived === from}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
+      {#if arrived && arrived === from && flight && underWay}<p data-under-way>{stageWords(flight, fnow!, nowS(), name)}</p>{#if ctx.workspace.stepCampaign}<button type="button" class="go" data-skip onclick={skip}>Skip to arrival at {name(arrived)}</button>{/if}{/if}
+      {#if arrived && arrived === from && !underWay}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
       {#if logged && arrived === from}<p class="muted" data-logged>{logged}</p>{/if}
       {#if drawn && arrived === from}<p class="muted" data-drawn>{drawn}</p>{/if}
       {#if plan && !v}
@@ -275,8 +279,8 @@
         </div>
         <dl>
           <dt>Distance</dt><dd>{v.distance_pc.toFixed(2)} pc in {v.legs.length} leg{v.legs.length === 1 ? "" : "s"}</dd>
-          <dt>Time at home</dt><dd data-home-time>{voyageSpan(v.home_days)}</dd>
-          <dt>Time aboard</dt><dd data-ship-time>{voyageSpan(v.ship_days)}</dd>
+          <dt>Time at home</dt><dd data-home-time>{daySpanWords(v.home_days)}</dd>
+          <dt>Time aboard</dt><dd data-ship-time>{daySpanWords(v.ship_days)}</dd>
           {#if v.jump_fuel_t > 0}<dt>Jump fuel</dt><dd>{v.jump_fuel_t.toFixed(0)} t</dd>{/if}
           {#if v.propellant_t > 0}<dt>Propellant</dt><dd>{v.propellant_t.toFixed(0)} t</dd>{/if}
           <dt>Refuel stops</dt><dd>{v.refuels}</dd>

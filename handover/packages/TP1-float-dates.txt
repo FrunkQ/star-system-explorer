@@ -110,4 +110,3 @@
 1 packages/views/reference/src/NamesHere.svelte
 5 packages/views/surface/src/Surface.svelte
 6 packages/views/time-ruler/src/RulerView.svelte
-2 packages/views/voyage/src/Stars.svelte

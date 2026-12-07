@@ -34,16 +34,17 @@ export const FLIGHT_OPS: ReadonlySet<string> = new Set([
  */
 const ALWAYS_DATES: ReadonlySet<string> = new Set(["epoch_s", "arrive_s", "depart_s", "planned_at_s", "where_at", "when_s", "t0_s", "leaves_s", "by_s"]);
 /**
- * Fields that are dates only at the top of a request, of its log `piece` and of its log `event`. Deeper down the same
+ * Fields that are dates only at the top of a request, of its log `piece`, of its log `event` and of each committed
+ * flight leg (`commit_flight`'s `legs`, pieces as `plan_voyage` gives them). Deeper down the same
  * names count from a departure (a course's burns, hazards and slingshot pass, a computer strip's spans), so they are
  * left as they are (the kernel's own types say which: a log's dates are whole i64, a course's offsets are doubles).
  */
 const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s"]);
-const DATED_PARTS: ReadonlySet<string> = new Set(["piece", "event"]);
+const DATED_PARTS: ReadonlySet<string> = new Set(["piece", "event", "legs"]);
 
 const TWO_53 = 2 ** 53;
 
-/** `v` sits under `key`; `top` says its object is the request itself, its `piece` or its `event`. */
+/** `v` sits under `key`; `top` says its object is the request itself or one of its dated parts. */
 function mapOut(v: unknown, key: string, top: boolean): unknown {
   if (Array.isArray(v)) return v.map((x) => mapOut(x, key, top));
   if (v && typeof v === "object") {
