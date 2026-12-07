@@ -36,7 +36,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:0"
   },
   {
-    "digest": "bd7d48f86187d89e394e24685bbfc380b577ad079c666a410cb359bee54627eb",
+    "digest": "7f2e90d6af466f4b0c04b1fa25d1951052e189774f62f3c81231594d7746d631",
     "story": [
       {
         "age_myr": 0.0,
@@ -72,7 +72,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:1"
   },
   {
-    "digest": "29f2ddeb7ad19520edee777075d110d668b2216e673036075f3ed5cbffbb20b6",
+    "digest": "9cc012d337f7c3f8665d1f82ab1b6889685dfa013276138677319debd6df0872",
     "story": [
       {
         "age_myr": 0.0,
@@ -173,7 +173,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:0"
   },
   {
-    "digest": "8bfd31d0fa3b489439c7a988f1f15ab9402ea74295d96e4678c3a5d2b80846f6",
+    "digest": "e2a4a9556d4fa9205afcd92a0f0367d2deb0f8e545bcfa5ccbfd32f03a671617",
     "story": [
       {
         "age_myr": 0.0,

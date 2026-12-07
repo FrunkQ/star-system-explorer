@@ -1,0 +1,1 @@
+{"key": "lemaitre1983", "citation": "Lemaitre 1983", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-time/src/secular.rs"], "claims": ["//!   Lemaitre 1983). Fudge register row `secular-self-detuning`."], "tier": 3}
