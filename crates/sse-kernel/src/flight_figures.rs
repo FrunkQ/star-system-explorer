@@ -320,7 +320,7 @@ pub(crate) fn figures(
             left,
             "m/s",
             format!("{:.2} km/s with the propellant aboard now", left / 1000.0),
-            json!({ "block": STAGE_BLOCK, "shown": "Δv = v_e ln(m₀ / m₁)", "inputs": [
+            json!({ "block": STAGE_BLOCK, "shown": "Δv = c tanh((v_e / c) ln(m₀ / m₁))", "inputs": [
                 input("exhaust speed", d.exhaust_m_s, "m/s"), input("mass aboard now", m, "kg"), input("dry mass", d.dry_kg, "kg"),
             ], "words": format!("the ship as held when this voyage began, less the propellant for the {:.2} km/s burned since", dv_used / 1000.0) }),
         ));
@@ -364,7 +364,7 @@ pub(crate) fn figures(
         let in_s = b.start_s - tf;
         let mut why = json!({ "words": b.words, "inputs": [] });
         if let (Some(d), Some(dv), None) = (drive, b.dv_m_s, b.accel_m_s2) {
-            why = json!({ "block": BURN_TIME_BLOCK, "shown": "t = (m₀ v_e / F)(1 − e^(−Δv / v_e))", "inputs": [
+            why = json!({ "block": BURN_TIME_BLOCK, "shown": "t = (m₀ v_e / F)(1 − m₁ / m₀), m₀ / m₁ = exp((c / v_e) artanh(Δv / c))", "inputs": [
                 input("change of speed", dv, "m/s"), input("exhaust speed", d.exhaust_m_s, "m/s"), input("mass when it starts", m, "kg"), input("thrust", d.thrust_n, "N"),
             ], "words": format!("{}; the plan's burn is an instant, the real one is centred on it", b.words) });
         } else if b.accel_m_s2.is_some() {

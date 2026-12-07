@@ -92,19 +92,17 @@ export { MAG_SYSTEM_LINES, magExtent, magShape, placeMag } from "./mag-true.ts";
 export type { MagRun, MagShape } from "./mag-true.ts";
 export type { Bubble, ChartCut, FieldCamera, FieldLine, FieldModel, FieldReadJson, FieldTrace, Pen, Run, TraceOptions } from "./field.ts";
 // V3 gap item 14, part 1: ship hulls and drive plumes built from the ship record's own physics.
-export { bandOf, driveFacts, HULL_SHAPE, hullFromShip, hullProfile, narrateShip, plumeShape, SHIP_REFS, shipPaths, readPropellants, tanksOf } from "./ship.ts";
-export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, PropellantPart, Propellants, ShipRecord, TankNeed } from "./ship.ts";
+export { bandOf, drawnTanks, HULL_SHAPE, hullFromShip, hullProfile, hullShell, narrateShip, plumeShape, SHIP_REFS, shipPaths } from "./ship.ts";
+export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, ShipRecord, TankNeed } from "./ship.ts";
 // V3 gap item 14, stage 2: ships designed from their parts, in styles from the base-ships pack.
-export { designShip, narrateDesign, needsOf, remixes, shipViews } from "./ship-design.ts";
+export { designShip, narrateDesign, needsFrom, remixes, shipViews } from "./ship-design.ts";
 export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, DesignShip, Needs, Piece, ShipLayout, ShipStyle, ShipView, SystemKind, ViewPath } from "./ship-design.ts";
 // V3 gap item 14, stage 3: the 3D model from the same layout, with panel textures from the style's skin.
 export { compoundMesh, panelTexture, PANEL_UNIT, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
-export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
-export { allowedStress, readAlloys, readTankWalls, TANK_SHAPE_FACTOR, TANK_WALL_FLOW, trussMass, wallKey } from "./ship-walls.ts";
-export type { SheetAlloy, TankWall, TrussMass, WallReader } from "./ship-walls.ts";
-export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesFor, enginesThatFit, jobLegs, jobRoom, legsPropellant, readFuelRecipes, waysOut } from "./ship-broker.ts";
+export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
+export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
 export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";

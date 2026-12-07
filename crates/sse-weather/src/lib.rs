@@ -34,6 +34,8 @@ pub use settings::WeatherSettings;
 pub const WEATHER_VERSION: &str = "weather-v1";
 
 #[cfg(test)]
+mod acid_tests;
+#[cfg(test)]
 mod colourants_tests;
 #[cfg(test)]
 mod tests;

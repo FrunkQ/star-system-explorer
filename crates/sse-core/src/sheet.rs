@@ -513,6 +513,12 @@ pub mod molar_mass {
     pub const C2H6: f64 = 0.03007;
     /// c3h8.
     pub const C3H8: f64 = 0.044097000000000004;
+    /// ph3.
+    pub const PH3: f64 = 0.033997761998;
+    /// p2h4.
+    pub const P2H4: f64 = 0.065979523996;
+    /// h2so4.
+    pub const H2SO4: f64 = 0.098072;
     /// o+2.
     pub const O_2: f64 = 0.015999;
     /// s+.
@@ -547,6 +553,8 @@ pub mod triple_point_k {
     pub const C2H6: f64 = 90.368;
     /// c3h8 (lemmon2009-propane).
     pub const C3H8: f64 = 85.525;
+    /// h2so4 (nist-janaf-gases).
+    pub const H2SO4: f64 = 283.456;
 }
 
 /// Triple point pressure, Pa, by substance (the sheet's `phases.triple_point_pa`).
@@ -569,6 +577,8 @@ pub mod triple_point_pa {
     pub const H2S: f64 = 23200.0;
     /// n2o4 (nasa-rp1013).
     pub const N2O4: f64 = 18637.0;
+    /// h2so4 (nist-janaf-gases).
+    pub const H2SO4: f64 = 0.007589;
 }
 
 /// Density of the solid at its reference state, kg/m3, by substance (the sheet's `phases.density_solid`).
@@ -591,6 +601,8 @@ pub mod density_solid {
     pub const H2S: f64 = 1120.0;
     /// nh4sh (fudge-register).
     pub const NH4SH: f64 = 1170.0;
+    /// p2h4 (crc-ph3).
+    pub const P2H4: f64 = 1010.0;
 }
 
 /// Density of the liquid at its reference state, kg/m3, by substance (the sheet's `phases.density_liquid`).
@@ -623,6 +635,8 @@ pub mod density_liquid {
     pub const C2H6: f64 = 651.527;
     /// c3h8 (lemmon2009-propane).
     pub const C3H8: f64 = 733.12;
+    /// h2so4 (crc-h2so4).
+    pub const H2SO4: f64 = 1830.2;
 }
 
 /// Latent heat of vaporisation, J/kg, by substance (the sheet's `phases.latent_vaporisation`).
@@ -635,12 +649,16 @@ pub mod latent_vaporisation {
     pub const N2: f64 = 200000.0;
     /// h2s (nist-webbook).
     pub const H2S: f64 = 572166.3096740119;
+    /// h2so4 (nist-janaf-gases).
+    pub const H2SO4: f64 = 804100.0;
 }
 
 /// Latent heat of fusion, J/kg, by substance (the sheet's `phases.latent_fusion`).
 pub mod latent_fusion {
     /// h2o (crc-handbook).
     pub const H2O: f64 = 333550.0;
+    /// h2so4 (nist-janaf-gases).
+    pub const H2SO4: f64 = 109200.0;
 }
 
 /// Lifetime of a gas molecule in a quiet Sun's light at 1 au, s, by substance
@@ -978,8 +996,12 @@ pub mod mixture_density {
     pub const GRAPHITE: f64 = 1700.0;
     /// stainless-304l (kim1975).
     pub const STAINLESS_304L: f64 = 7894.0;
+    /// titan-tholin (fudge-register).
+    pub const TITAN_THOLIN: f64 = 1400.0;
     /// basalt (turcotte2014).
     pub const BASALT: f64 = 2900.0;
+    /// sulfur-haze (crc-sulfur).
+    pub const SULFUR_HAZE: f64 = 2070.0;
     /// interplanetary-dust (carrillosanchez2016).
     pub const INTERPLANETARY_DUST: f64 = 2200.0;
 }
@@ -990,6 +1012,10 @@ pub mod mixture_yield_strength {
     pub const SURFACE_ROCK: f64 = 154000000.0;
     /// surface-ice (lineweaver2010).
     pub const SURFACE_ICE: f64 = 5600000.0;
+    /// formation-rock (slyuta1997).
+    pub const FORMATION_ROCK: f64 = 40000000.0;
+    /// formation-water (slyuta1997).
+    pub const FORMATION_WATER: f64 = 1000000.0;
     /// niobium-c103 (materion-c103).
     pub const NIOBIUM_C103: f64 = 275800000.0;
     /// inconel-718 (smc-inconel718).

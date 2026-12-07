@@ -1,17 +1,15 @@
 // The ship builder's model (CM14a, compound ships design 8A.4, 8B.1 and rulings 14A.2 to 14A.4, with Alex's two modes
 // of 27 Nov 11:47): a ship is palette parts clipped at their connection points, kept as a recipe. This file lays a
-// recipe out as the designer's pieces (so the plans and the 3D model draw it exactly as they draw any ship), sums what
-// the parts carry into a ship record the kernel judges, sets a plan's budgets beside what is built, and turns a ship
-// the old generator laid out into parts (so the catalogue opens in the builder until every ship is saved as parts).
+// recipe out as the designer's pieces (so the plans and the 3D model draw it exactly as they draw any ship), sets a
+// plan's budgets beside what is built, and turns a ship the old generator laid out into parts (so the catalogue opens
+// in the builder until every ship is saved as parts).
 //
-// Nothing here is physics: placing is geometry, totals are sums of the parts' own figures, propellant mass is a tank's
-// room times the sheet's density, and every judgement (what it can do at a world, its power books) is the kernel's.
+// Nothing here is physics: placing is geometry. What the parts carry (masses, walls, trusses, tank loads, thrust and
+// exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
+// by the editable ship blocks; this file only lays it beside the drawing and words it.
 
-import { sayNumber, shapeArea, stretchPart, type KindMass, type Part, type PartKind, type PartsPalette } from "../../ui-contract/src/index.ts";
-import { constant } from "../../ui-contract/src/index.ts";
-import { driveFacts, type Propellants, type ShipRecord } from "./ship.ts";
-import { wallKey, type TankWall, type TrussMass } from "./ship-walls.ts";
-import { needsOf, type DesignRules, type DesignShip, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
+import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
+import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
 
 /** The builder's paint swatches (the mock-up's): a build's own colours, kept in its recipe like its name. */
 export const PAINT_SWATCHES: readonly string[] = ["#C8402A", "#E0A030", "#2E7D5B", "#2B5FA8", "#5B3F8C", "#ECEFF4", "#3A3F47", "#151619"];
@@ -503,154 +501,22 @@ function clockWords(c: number): string {
   return n < 45 || n >= 315 ? "on top" : n < 135 ? "to the right" : n < 225 ? "underneath" : "to the left";
 }
 
-/** What the parts carry, summed: a ledger, never a judgement. Figures a part does not give are named, not guessed. */
-export interface BuildTotals {
-  /** Tonnes of everything but propellant: each part's dry or own mass. */
-  dry_t: number;
-  /** Tonnes of propellant: stages' own loads, and tanks' room times the sheet's density for what they hold. */
-  propellant_t: number;
-  /** Room in tanks by what they hold, m3. */
-  tank_m3: Record<string, number>;
-  habitat_m3: number;
-  cargo_m3: number;
-  radiator_m2: number;
-  solar_m2: number;
-  electric_w: number;
-  thrust_n: number;
-  /** Thrust-weighted exhaust speed of the engines, km/s. */
-  exhaust_km_s: number;
-  /** Drives whose figures are a tech advance's, read at the setting's level by the kernel. */
-  advances: string[];
+/** What the parts carry, as the kernel summed them (ui-contract ShipTotals), with the drawing's size and the words. */
+export interface BuildTotals extends ShipTotals {
   length_m: number;
   across_m: number;
   /** What the sum could not count, in words. */
   missing: string[];
-  /** Parts with no mass yet, when nothing carried over stands in for them: the build's masses, and so its delta-v and
-   * push, are not known (said as "needs part masses", never a number from a missing mass). */
-  unmassed: string[];
-  /** Where each part's mass came from, in words, by placed key (CM14c part 3: the app can say why a part weighs what
-   * it does). A part with no mass has no entry. */
-  mass_from: Record<string, string>;
-  /** Outer area of the crew rooms (habitat parts), m2: what shielding covers. */
-  crew_area_m2: number;
-  /** Shielding mass, t, and how it was worked out. */
-  shield_t: number;
+  /** Where each part's mass came from, in words, by placed key (CM14c part 3). A part with no mass has no entry. */
+  mass_said: Record<string, string>;
+  /** Shielding mass in words. */
   shield_said: string;
 }
 
-const kg = (p: Part): number | undefined => {
-  const f = p.figures;
-  if (f.dry_t) return f.dry_t.v * 1e3;
-  if (f.mass_t) return f.mass_t.v * 1e3;
-  if (f.mass_kg) return f.mass_kg.v;
-  return undefined;
-};
-
-/** Density of a fuel as stored, from its parts by mass (the sheet's), or undefined if the sheet cannot size it. */
-export function fuelDensity(store: Propellants, fuel: string): number | undefined {
-  const parts = store[fuel];
-  if (!parts?.length) return undefined;
-  const specific = parts.reduce((a, x) => a + x.share / x.kg_m3, 0);
-  return specific > 0 ? 1 / specific : undefined;
-}
-
-/** The kind's mass row and the part's figure it multiplies, when the part has both. */
-const kindRow = (rows: readonly KindMass[], p: Part): [KindMass, number] | null => {
-  const row = rows.find((x) => x.kind === p.kind);
-  const per = row ? p.figures[row.per]?.v : undefined;
-  return row && per !== undefined && per > 0 ? [row, per] : null;
-};
-
-const massWords = (kg: number): string => (kg >= 1e3 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);
-
-/** A figure's mass in words: the figure's own source and why. */
-const massSaid = (p: Part): string => {
-  const f = p.figures.dry_t ?? p.figures.mass_t ?? p.figures.mass_kg;
-  return f ? `${f.unit === "kg" ? "" : "dry "}mass from ${f.src}${f.why ? ` (${f.why})` : ""}${f.check === "unverified" ? ", not yet checked against the source" : ""}` : "";
-};
-
-export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store: Propellants, walls: Readonly<Record<string, TankWall>> = {}, byKind: readonly KindMass[] = [], truss: TrussMass | null = null): BuildTotals {
-  const t: BuildTotals = { dry_t: 0, propellant_t: 0, tank_m3: {}, habitat_m3: 0, cargo_m3: 0, radiator_m2: 0, solar_m2: 0, electric_w: 0, thrust_n: 0, exhaust_km_s: 0, advances: [], length_m: 0, across_m: 0, missing: [], unmassed: [], mass_from: {}, crew_area_m2: 0, shield_t: 0, shield_said: "" };
-  const fuel0 = r.fuels?.[0] ?? "propellant";
-  let thrustV = 0;
-  const noMass: string[] = [];
-  // A build opened from a catalogue record carries the record's structure, which stands in for the masses worked out
-  // here (walls, kind rows), so they are said but not counted twice.
-  const carried = r.structure_t ? "; inside the structure carried over from the catalogue record, so not counted again" : "";
-  for (const q of placed) {
-    const p = q.part;
-    const f = p.figures;
-    const m = kg(p);
-    const wk = wallKey(q);
-    const wall = wk ? walls[wk] : undefined;
-    const within = q.built.mass_in ? placed.find((x) => x.key === q.built.mass_in) : undefined;
-    if (within && kg(within.part) !== undefined) {
-      t.mass_from[q.key] = `inside ${within.part.name}'s dry mass, which counts it, so not counted again`;
-    } else if (m !== undefined) {
-      t.dry_t += m / 1e3;
-      t.mass_from[q.key] = `${massWords(m)}, ${massSaid(p)}`;
-    } else if (wall) {
-      if (!r.structure_t) t.dry_t += wall.kg / 1e3;
-      t.mass_from[q.key] = `${massWords(wall.kg)}, ${wall.said}${carried}`;
-    } else if (kindRow(byKind, p)) {
-      const [row, per] = kindRow(byKind, p)!;
-      const k = row.v * per;
-      if (!r.structure_t) t.dry_t += k / 1e3;
-      t.mass_from[q.key] = `${massWords(k)}, by its kind: ${row.why} (${Math.round(row.v * 10) / 10} ${row.unit} from ${row.src}${row.check === "unverified" ? ", not yet checked against the source" : ""})${carried}`;
-    } else if (truss && truss.kinds.includes(p.kind)) {
-      const k = truss.kg_m3 * Math.PI * p.shape.radius_m ** 2 * p.shape.length_m;
-      if (!r.structure_t) t.dry_t += k / 1e3;
-      t.mass_from[q.key] = `${massWords(k)}, ${truss.said}${carried}`;
-    } else noMass.push(p.name);
-    if (f.propellant_t) t.propellant_t += f.propellant_t.v;
-    const vol = f.volume_m3?.v ?? 0;
-    if (p.kind === "tank") {
-      const fuel = q.built.fuel ?? fuel0;
-      t.tank_m3[fuel] = (t.tank_m3[fuel] ?? 0) + vol;
-      const rho = fuelDensity(store, fuel);
-      if (rho !== undefined) t.propellant_t += (vol * rho) / 1e3;
-      else t.missing.push(`${p.name} holds ${fuel}, which the data sheet cannot size, so its load is not counted.`);
-    }
-    if (p.kind === "habitat") {
-      t.habitat_m3 += vol;
-      t.crew_area_m2 += shapeArea(p.shape);
-    }
-    if (p.kind === "pod") t.cargo_m3 += vol;
-    if (p.kind === "radiator") t.radiator_m2 += f.area_m2?.v ?? 0;
-    if (p.kind === "solar") t.solar_m2 += f.area_m2?.v ?? 0;
-    t.electric_w += f.electric_w?.v ?? f.electric_w_at_1_au?.v ?? 0;
-    if (p.kind === "engine") {
-      if (q.built.drive) {
-        t.thrust_n += q.built.drive.thrust_n;
-        thrustV += q.built.drive.thrust_n * q.built.drive.exhaust_km_s;
-        t.missing.push(`${p.name}: its push and exhaust speed are the ${q.built.drive.src}'s, until the drive's own figures are read.`);
-      } else if (p.advance) t.advances.push(p.advance);
-      else if (f.thrust_n && f.exhaust_km_s) {
-        t.thrust_n += f.thrust_n.v;
-        thrustV += f.thrust_n.v * f.exhaust_km_s.v;
-      } else t.missing.push(`${p.name} gives no thrust in its record, so it adds none.`);
-    }
-  }
-  t.exhaust_km_s = t.thrust_n > 0 ? thrustV / t.thrust_n : 0;
-  if (r.structure_t) {
-    t.dry_t += r.structure_t;
-    t.missing.push(`${r.structure_t >= 10 ? Math.round(r.structure_t) : Math.round(r.structure_t * 10) / 10} t of structure is carried over from the catalogue record it was opened from, until the parts' own masses are read.`);
-  }
-  // Shielding: areal mass times the area it covers, nothing more (10 kg/m2 is 1 g/cm2). It wraps every crew room's
-  // whole outer shell, ends included, so a room clipped to another errs heavy.
-  if ((r.shield_g_cm2 ?? 0) > 0) {
-    const g = r.shield_g_cm2!;
-    t.shield_t = (g * 10 * t.crew_area_m2) / 1e3;
-    t.dry_t += t.shield_t;
-    t.shield_said = t.crew_area_m2 > 0
-      ? `${massWords(t.shield_t * 1e3)} of shielding: ${sayNumber(g, 3, { upTo: 1 })} g/cm2 (aluminium-equivalent) over the crew rooms' ${sayNumber(t.crew_area_m2, 3, { decimals: 0 })} m2 of outer shell`
-      : "No crew rooms to shield yet.";
-  }
-  if (noMass.length && !r.structure_t) t.unmassed = [...new Set(noMass)];
-  if (noMass.length && !r.structure_t) t.missing.push(`No mass given for ${[...new Set(noMass)].join(", ")}: counted as nothing until their masses are read (a tank's wall comes from the thin-wall block once its material and pressure are known).`);
-  if (t.advances.length) t.missing.push(`${[...new Set(t.advances)].join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`);
+/** The build's reach along and across the axis, from its drawn pieces. */
+export function buildSize(placed: readonly PlacedPart[]): { length_m: number; across_m: number } {
   const bodies = buildPieces(placed);
-  t.length_m = Math.max(0, ...bodies.map((b) => b.x1));
+  const length_m = Math.max(0, ...bodies.map((b) => b.x1));
   // A body lying across the axis (a part at a side port) reaches from the axis to its far end, plus its radius there.
   const reach = (b: (typeof bodies)[number]): number => {
     if (b.axis && b.a0 !== undefined && b.a1 !== undefined) {
@@ -660,36 +526,40 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
     }
     return Math.hypot(b.y, b.z) + (b.shape === "panel" ? Math.abs(b.span ?? 0) : Math.max(b.r0, b.r1));
   };
-  t.across_m = Math.max(0, ...bodies.map((b) => 2 * reach(b)));
-  return t;
+  return { length_m, across_m: Math.max(0, ...bodies.map((b) => 2 * reach(b))) };
 }
 
-/** The build as a ship record the kernel reads (NAV's ship): masses from the totals, acceleration from the thrust. */
-export function buildRecord(r: BuildRecipe, t: BuildTotals): DesignShip {
-  const dry = t.dry_t + (r.cargo_t ?? 0);
-  const wet = dry + t.propellant_t;
-  const accel = wet > 0 ? t.thrust_n / (wet * 1e3 * constant("g0")) : 0;
-  return {
-    name: r.name,
-    accel_g: accel,
-    sustained: false,
-    exhaust_km_s: t.exhaust_km_s,
-    wet_t: Math.max(wet, 1e-3),
-    dry_t: Math.max(dry, 1e-3),
-    ...(r.fuels?.length ? { fuels: r.fuels } : {}),
-    ...(r.crew !== undefined ? { crew: r.crew } : {}),
-    ...(r.cargo_t !== undefined ? { cargo_t: r.cargo_t } : {}),
-    ...((r.shield_g_cm2 ?? 0) > 0 ? { shield_g_cm2: r.shield_g_cm2 } : {}),
-  };
+/** The kernel's totals for a placed build, in words beside the drawing. `year` is the "Parts from" year asked with. */
+export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], t: ShipTotals, year: number): BuildTotals {
+  const nameOf = (k: string) => placed.find((q) => q.key === k)?.part.name ?? k;
+  const mass_said: Record<string, string> = {};
+  for (const [k, m] of Object.entries(t.mass_from)) {
+    const w = massFromWords(m, nameOf, year);
+    if (w) mass_said[k] = w;
+  }
+  // Parts left off the palette or clipped to nothing are already said by placing (placeBuild's notes).
+  const missing = t.gaps.filter((g) => g.why !== "not_on_palette" && g.why !== "no_carrier").map(gapWords);
+  return { ...t, ...buildSize(placed), missing, mass_said, shield_said: shieldWords(t, r.shield_g_cm2 ?? 0) };
 }
 
-/** The build laid out as a designer layout, so the plans, call-outs and 3D model draw it. */
-export function buildLayout(r: BuildRecipe, palette: PartsPalette, store: Propellants, rules: DesignRules, walls: Readonly<Record<string, TankWall>> = {}, truss: TrussMass | null = null): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
+/** The build laid out as a designer layout, so the plans, call-outs and 3D model draw it, with the kernel's sums of
+ * it (`session.shipSums({ build: asked, year })`; `asked` is `r` unless an edit is still being summed). */
+export function buildLayout(r: BuildRecipe, palette: PartsPalette, sums: ShipSums, year: number, asked: BuildRecipe = r): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
   const { placed, notes } = placeBuild(r, palette);
-  const totals = buildTotals(r, placed, store, walls, palette.mass_by_kind ?? [], truss);
-  const record = buildRecord(r, totals);
+  // The words pair each figure with the recipe the kernel answered (`asked`), never a newer edit still being summed.
+  const totals = buildTotals(asked, placed, sums.totals ?? emptyTotals(), year);
   const pieces = buildPieces(placed);
-  return { name: r.name, style: "built", seed: 0, pieces, length_m: totals.length_m, across_m: totals.across_m, needs: needsOf(record, store, rules), notes: [...notes, ...totals.missing], totals, placed, record };
+  return { name: r.name, style: "built", seed: 0, pieces, length_m: totals.length_m, across_m: totals.across_m, needs: needsFrom(sums.needs), notes: [...notes, ...totals.missing], totals, placed, record: sums.record as unknown as DesignShip };
+}
+
+/** The build's drawing alone, before (or without) its sums: a ghost tried at a point, a picture while the kernel answers. */
+export function buildShape(r: BuildRecipe, palette: PartsPalette): { pieces: Piece[]; placed: PlacedPart[]; notes: string[]; length_m: number; across_m: number } {
+  const { placed, notes } = placeBuild(r, palette);
+  return { pieces: buildPieces(placed), placed, notes, ...buildSize(placed) };
+}
+
+function emptyTotals(): ShipTotals {
+  return { dry_t: 0, propellant_t: 0, tank_m3: {}, habitat_m3: 0, cargo_m3: 0, radiator_m2: 0, solar_m2: 0, electric_w: 0, thrust_n: 0, exhaust_km_s: 0, crew_area_m2: 0, shield_t: 0, unmassed: [], mass_from: {}, gaps: [] };
 }
 
 /** One budget bar: what the plan needs, what is built, and what is left (negative when the build overshoots: steer, never stop). */
@@ -702,13 +572,13 @@ export interface Budget {
   left: number;
 }
 
-/** Build to a plan: the plan's needs (the designer's own needsOf, from the record) beside what is built. */
-export function budgets(plan: DesignShip, t: BuildTotals, store: Propellants, rules: DesignRules): Budget[] {
-  const n = needsOf(plan, store, rules);
+/** Build to a plan: the plan's needs (the kernel's `ship_sums` of the plan record, through `needsFrom`) beside what
+ * is built. A comparison, no sums. */
+export function budgets(n: Needs, t: ShipTotals): Budget[] {
   const out: Budget[] = [];
   const add = (id: string, label: string, unit: string, need: number, built: number) => out.push({ id, label, unit, need, built, left: need - built });
   // Tank room as one bar: the plan's needs are by what each holds (the sheet's names), the build's by fuel.
-  const need = n.tanks.reduce((a, k) => a + k.volume_m3, 0);
+  const need = n.tanks.filter((k) => !k.stand_in).reduce((a, k) => a + k.volume_m3, 0);
   if (need > 0) add("tanks", `Tanks (${n.tanks.map((k) => k.name).join(", ")})`, "m3", need, Object.values(t.tank_m3).reduce((a, v) => a + v, 0));
   if (n.crew_m3 > 0) add("habitat", "Room for the crew", "m3", n.crew_m3, t.habitat_m3);
   if (n.cargo_m3 > 0) add("cargo", "Cargo room", "m3", n.cargo_m3, t.cargo_m3);
@@ -742,7 +612,7 @@ export function fromLayout(l: ShipLayout, ship: DesignShip, palette: PartsPalett
       continue;
     }
     const key = `p${++n}`;
-    const drive = kind === "engine" && !part.figures.thrust_n ? { drive: { thrust_n: ship.accel_g * ship.wet_t * 1e3 * constant("g0"), exhaust_km_s: ship.exhaust_km_s, src: `catalogue ship ${ship.name}` } } : {};
+    const drive = kind === "engine" && !part.figures.thrust_n ? { drive: { thrust_n: l.needs.drive.thrust_n, exhaust_km_s: ship.exhaust_km_s, src: `catalogue ship ${ship.name}` } } : {};
     // A part that comes in fixed sizes keeps its own; a shape takes the size the old layout gave it.
     const size = part.scale.law === "fixed" ? {} : { length_m: Math.max(0.1, p.x1 - p.x0), radius_m: Math.max(0.05, Math.max(p.r0, p.r1)) };
     parts.push({ key, part: part.id, ...size, ...(last ? { on: last, place: "front" as const } : {}), ...drive });

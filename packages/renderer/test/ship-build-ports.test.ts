@@ -4,17 +4,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shipViews, type DesignRules } from "../src/ship-design.ts";
+import { shipViews } from "../src/ship-design.ts";
 import { buildLayout, buildPieces, frameOf, freePoints, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { partShapes } from "../src/builder-shapes.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
-import { type Propellants } from "../src/ship.ts";
+import { shipKernel } from "./ship-kernel.ts";
 import { type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
-const RULES = json("../../../packs/base-ships/pack.json").provides.other.ship_design as DesignRules;
-const STORE: Propellants = { hydrogen: [{ name: "liquid hydrogen", share: 1, kg_m3: 70.85, src: "nist-webbook" }] };
+const lay = async (r: BuildRecipe) => {
+  const k = await shipKernel();
+  return k.sums({ build: r }).then((s) => buildLayout(r, PALETTE, s, 2026)).finally(() => k.close());
+};
 // Test fixtures only: an octagonal bus and a tapered wing, as a historic pack would give them.
 const PALETTE: PartsPalette = {
   ...BASE,
@@ -106,8 +108,8 @@ test("free points include each open side port, placed by the part's frame", () =
   assert.ok(near(lab.at, [c[0] - 2, c[1], c[2]]), `${lab.at}`);
 });
 
-test("plans and model draw a body across the ship at its length side on, and as its round end in the other view", () => {
-  const l = buildLayout(station, PALETTE, STORE, RULES);
+test("plans and model draw a body across the ship at its length side on, and as its round end in the other view", async () => {
+  const l = await lay(station);
   const truss = l.pieces.filter((p) => p.member === "truss");
   assert.ok(truss.length >= 1 && truss.every((p) => p.axis === "y"));
   const lab = l.pieces.filter((p) => p.member === "lab");
@@ -149,9 +151,9 @@ test("a build with no turned parts lays out exactly as before", () => {
   assert.ok(placed.every((q) => q.m === undefined && q.c === undefined));
 });
 
-test("across counts a part standing out at a side port to its far end", () => {
+test("across counts a part standing out at a side port to its far end", async () => {
   const r: BuildRecipe = { format: "sse.build/1", name: "Arm", parts: [{ key: "node", part: "node-4" }, { key: "lab", part: "habitat-4m", on: "node", place: "port", point: "port1" }] };
-  const t = buildLayout(r, PALETTE, STORE, RULES).totals;
+  const t = (await lay(r)).totals;
   // The lab's stern is at the port 1 m above the axis and it runs 8 m upward: the rim of its far end is 9 m up and 2 m
   // to the side, hypot(9, 2) = 9.22 m from the ship's axis, so the ship is 18.44 m across (not the lab's 4 m width).
   assert.ok(Math.abs(t.across_m - 2 * Math.hypot(9, 2)) < 1e-9, `${t.across_m}`);

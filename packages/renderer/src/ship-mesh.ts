@@ -162,7 +162,7 @@ function acrossBody(b: Builder, p: Piece, segments: number, panel: number): void
 
 /** Build the model's buffers from a layout. `segments` round each body (a device tier sets it); `panel_m` is the
  * style's panel size. */
-export function shipMesh(l: ShipLayout, o: { segments: number; panel_m: number }): ShipMesh {
+export function shipMesh(l: Pick<ShipLayout, "pieces">, o: { segments: number; panel_m: number }): ShipMesh {
   const builders = new Map<Surface, Builder>();
   const big = Math.max(...l.pieces.filter((p) => p.shape === "body").map((p) => Math.max(p.r0, p.r1)));
   const lo: [number, number, number] = [Infinity, Infinity, Infinity];

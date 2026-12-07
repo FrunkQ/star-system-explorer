@@ -5,11 +5,11 @@
         {
           "colour": [
             0.16000000000000003,
-            0.15,
+            0.15000000000000002,
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 20.00000000758439
+          "optical_depth": 20.000000007502077
         },
         {
           "colour": [
@@ -25,8 +25,8 @@
       "lon": 120.3,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 96.97076025353212,
-        "ground_darkening": 0.999999996222306
+        "ash_fall_mm": 97.10734658485907,
+        "ground_darkening": 0.9999999963241054
       }
     },
     {
@@ -45,8 +45,8 @@
       "lon": 125.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 2.5035816878724868e-8,
-        "ground_darkening": 5.0071633506121316e-9
+        "ash_fall_mm": 2.4789548086480804e-8,
+        "ground_darkening": 4.957909638392266e-9
       }
     },
     {
@@ -58,7 +58,7 @@
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 2.534994073998384
+          "optical_depth": 2.5327394375882983
         },
         {
           "colour": [
@@ -74,8 +74,8 @@
       "lon": 14.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 12.296385781131443,
-        "ground_darkening": 0.9145032705849215
+        "ash_fall_mm": 12.303294856207332,
+        "ground_darkening": 0.9146213296626874
       }
     },
     {
@@ -173,7 +173,7 @@
       "lat_deg": 19.4,
       "lon_deg": -155.3,
       "size_km": 10.0,
-      "strength": 0.7777280295719269,
+      "strength": 0.7771637898751567,
       "track": [],
       "why": "A 0.8 km degassing plume from 50 kg/s of gas (Mastin et al. 2009 applied to the gas rate, a stand-in), trailing a sulphate haze downwind."
     },
@@ -186,8 +186,8 @@
       "kind": "plume",
       "lat_deg": 15.1,
       "lon_deg": 120.3,
-      "size_km": 44.99434511112726,
-      "strength": 22.49717255556363,
+      "size_km": 44.96170182880163,
+      "strength": 22.480850914400815,
       "track": [
         [
           100.0,
@@ -206,8 +206,8 @@
       "kind": "plume",
       "lat_deg": 45.0,
       "lon_deg": 10.0,
-      "size_km": 36.75441528342678,
-      "strength": 18.37720764171339,
+      "size_km": 36.72775004912128,
+      "strength": 18.36387502456064,
       "track": [
         [
           100.0,
