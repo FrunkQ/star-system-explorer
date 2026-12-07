@@ -11,7 +11,7 @@
 // - when its own gravity holds a walker (escape speed over about 1 m/s), it is a body, not a building.
 //
 // Axes: z is up (a spun station's axis; on the ground, the vertical), x and y lie in the plane. Metres throughout.
-import { constant } from "../../ui-contract/src/index.ts";
+import type { StationFrame, StationSums, StationSumsAsk } from "../../ui-contract/src/index.ts";
 
 export type StationPlace = "space" | "ground" | "air" | "sea";
 export type StationForm = "ring" | "cylinder" | "sphere" | "tether" | "truss" | "cluster" | "cross" | "can" | "ball" | "disc" | "dock_ring" | "spike" | "rock" | "derelict" | "dome" | "tower" | "pyramid" | "sprawl" | "buried" | "crater" | "aerostat" | "platform";
@@ -55,31 +55,11 @@ export interface StationShape {
   hub_sphere?: boolean;
 }
 
-/** base-ships `station_design`. */
+/** base-ships `station_design`, as much as the drawing reads (a town's spread, the bolt-ons' share); every figure is
+ * the kernel's station sums, which read the rest of it. */
 export interface StationRules {
-  living: { id: string; m3_per_person: number; why: string }[];
-  spin: { g_default: number };
-  hoop: { safety: number; load_over_shell: number };
-  tower: { safety: number };
-  self_gravity: { escape_m_s: number };
-  mass_kg_per_m3: { v: number };
-  power: { w_per_person: number; efficiency: number; radiator_k: number };
   urban_density_per_km2: { v: number };
-  docks: { people_per_berth: number; size_share: number; port_bonus: number; classes: { id: string; name: string; max_ship_m: number }[] };
   bolt_on_share: number;
-}
-
-/** One rung of base-tech's strength_for_weight ladder (J/kg, which is stress over density). */
-export interface StrengthMark {
-  mark: "built" | "allowed" | "ceiling" | string;
-  v: number;
-  what: string;
-}
-
-/** What the builder reads from base-tech: the comfortable spin and the strength ladder. */
-export interface StationLimits {
-  spin_rpm: number;
-  strength: StrengthMark[];
 }
 
 /** Hand changes kept with the recipe; each wins over the record and is said to be by hand. */
@@ -155,6 +135,8 @@ export interface StationLayout {
   mega: Megastructure | null;
   by_hand: (keyof StationOverrides)[];
   notes: string[];
+  /** What the kernel's second ask reads (`stationAsk(...)` with `frame`). */
+  frame: StationFrame;
 }
 
 /** A small deterministic generator (mulberry32) for the remix choices. */
@@ -193,52 +175,69 @@ function powerWords(w: number): string {
   return w >= 1e9 ? `${fmt(w / 1e9)} GW` : w >= 1e6 ? `${fmt(w / 1e6)} MW` : `${fmt(w / 1e3)} kW`;
 }
 
-/** The strength over density a spun hull of radius R needs at gravity g (m/s²): the hoop's own g R, times the load
- * it carries and a safety factor. */
-export function hoopNeed(g: number, R: number, rules: StationRules): number {
-  return g * R * (1 + rules.hoop.load_over_shell) * rules.hoop.safety;
+/** The kernel's verdict in words: a structure past the ladder's ordinary material (sse.station.hoop_strength or
+ * tower_strength against base-tech's strength_for_weight), and a mass whose own gravity holds a walker. */
+function megaWords(sums: StationSums, frame: StationFrame): Megastructure | null {
+  let mega: Megastructure | null = null;
+  const st = sums.strength;
+  if (st) {
+    const what =
+      st.what === "hoop" && sums.spin
+        ? `A hull spun to ${fmt(sums.spin.g)} g at ${lengthWords(sums.spin.radius_m)} radius`
+        : `A structure ${lengthWords(frame.height_m ?? 0)} tall at ${fmt(sums.gravity_g)} g`;
+    mega = st.needs
+      ? { why: `${what} needs ${fmt(st.need_j_kg / 1e3)} kJ/kg of strength for its weight, more than ${st.ordinary.what} (${fmt(st.ordinary.v / 1e3)})`, needs: st.needs.what, fictional: false }
+      : { why: `${what} needs ${fmt(st.need_j_kg / 1e3)} kJ/kg of strength for its weight, past the carbon bond itself`, needs: null, fictional: true };
+  }
+  if (sums.self_gravity && sums.escape_m_s !== undefined) {
+    const why = `Its own gravity holds a walker: ${fmt(sums.mass_kg)} kg within ${lengthWords(frame.reach_m)} gives an escape speed of ${sums.escape_m_s.toFixed(1)} m/s`;
+    mega = mega ? { ...mega, why: `${mega.why}. ${why}` } : { why, needs: null, fictional: false };
+  }
+  return mega;
 }
 
-/** Whether a structure needing `need` J/kg is ordinary (the best built material carries it) or a megastructure. */
-function strengthVerdict(need: number, limits: StationLimits, what: string): Megastructure | null {
-  const ladder = [...limits.strength].sort((a, b) => a.v - b.v);
-  const ordinary = ladder.find((m) => m.mark === "built");
-  if (!ordinary || need <= ordinary.v) return null;
-  const enough = ladder.find((m) => m.v >= need);
-  if (!enough) return { why: `${what} needs ${fmt(need / 1e3)} kJ/kg of strength for its weight, past the carbon bond itself`, needs: null, fictional: true };
-  return { why: `${what} needs ${fmt(need / 1e3)} kJ/kg of strength for its weight, more than ${ordinary.what} (${fmt(ordinary.v / 1e3)})`, needs: enough.what, fictional: false };
+/** What the kernel's station sums are asked first for this record and recipe (SS2): the room, the smallest spun
+ * radius, the power and its panels, the mass. `designStation` with that answer gives the frame to ask with again. */
+export function stationAsk(rec0: StationRecord, shapes: Record<string, StationShape>, recipe: StationRecipe): StationSumsAsk {
+  const over = recipe.overrides ?? {};
+  const shape = shapes[recipe.shape] ?? shapes[pickShape(rec0, shapes)]!;
+  const gravity = over.gravity_g ?? rec0.gravity_g;
+  const port = (rec0.tags ?? []).some((t) => /port|shipyard|yard|dock|refined_fuel/.test(t));
+  return {
+    population: Math.max(1, over.population ?? rec0.population),
+    living: over.living ?? shape.living,
+    ...(gravity !== undefined ? { gravity_g: gravity } : {}),
+    ...(rec0.power_w !== undefined ? { power_w: rec0.power_w } : {}),
+    ...(rec0.mass_kg !== undefined ? { mass_kg: rec0.mass_kg } : {}),
+    ...(port ? { port } : {}),
+    ...(over.berths !== undefined ? { berths: over.berths } : {}),
+  };
 }
 
-/** Build a station from its record. Sizes come from the record and the rules; the shape only arranges. */
-export function designStation(rec0: StationRecord, rules: StationRules, shapes: Record<string, StationShape>, limits: StationLimits, recipe: StationRecipe): StationLayout {
+/** Build a station from the kernel's station sums (`stationAsk`, then again with this layout's `frame`): the sums give
+ * every figure; the shape only arranges. Before the second answer (no `sums.escape_m_s`) the layout has its frame
+ * but no spin, berths or megastructure verdict. */
+export function designStation(rec0: StationRecord, rules: StationRules, shapes: Record<string, StationShape>, recipe: StationRecipe, sums: StationSums): StationLayout {
   const over = recipe.overrides ?? {};
   const shapeId = shapes[recipe.shape] ? recipe.shape : pickShape(rec0, shapes);
   const shape = shapes[shapeId]!;
   const rnd = rng(recipe.seed);
-  const g0 = constant("g0");
-  const population = Math.max(1, over.population ?? rec0.population);
-  const livingId = over.living ?? shape.living;
-  const living = rules.living.find((l) => l.id === livingId) ?? rules.living[0]!;
-  const volume = population * living.m3_per_person;
+  const population = sums.population;
+  const volume = sums.volume_m3;
   const place = shape.place;
   const parts: Part[] = [];
   const notes: string[] = [];
   const by_hand = (Object.keys(over) as (keyof StationOverrides)[]).filter((k) => over[k] !== undefined);
-  let spin: StationLayout["spin"] = null;
-  let mega: Megastructure | null = null;
+  const spin: StationLayout["spin"] = sums.spin ?? null;
+  const frame: StationFrame = { reach_m: 1, size_m: 0 };
   const tube = (surface: StationSurface, axis: Axis, c: V3, len: number, r0: number, r1 = r0, label?: string) => parts.push({ surface, form: "tube", axis, c, len, r0, r1, ...(label ? { label } : {}) });
   const box = (surface: StationSurface, c: V3, size: V3, label?: string) => parts.push({ surface, form: "box", axis: "z", c, size, ...(label ? { label } : {}) });
   const panel = (surface: StationSurface, axis: Axis, c: V3, a: number, b: number, label?: string) => parts.push({ surface, form: "panel", axis, c, size: [a, b, 0], ...(label ? { label } : {}) });
 
-  // Spin: the radius one gravity needs at the comfortable rate is the smallest a spun hull can be.
-  const gWant = (over.gravity_g ?? rec0.gravity_g ?? rules.spin.g_default) * g0;
-  const omegaMax = (limits.spin_rpm * 2 * Math.PI) / 60;
-  const rMin = gWant / (omegaMax * omegaMax);
-  const spun = (R: number) => {
-    const omega = Math.sqrt(gWant / R);
-    spin = { g: gWant / g0, rpm: (omega * 60) / (2 * Math.PI), radius_m: R };
-    mega = mega ?? strengthVerdict(hoopNeed(gWant, R, rules), limits, `A hull spun to ${fmt(gWant / g0)} g at ${lengthWords(R)} radius`);
-  };
+  // Spin: the kernel's smallest spun radius (one gravity at the comfortable rate); the shape says the radius it spun.
+  const rMin = sums.spin_min_radius_m;
+  const spun = (R: number) => void (frame.spin_radius_m = R);
+  const turns = spin ? `, ${fmt(spin.rpm)} turns a minute` : "";
   // The hub a spun station docks at: on its axis, not turning, `h` long.
   const hub = (h: number, r: number) => tube("hull", "z", [0, 0, 0], h, r, r, "hub (not spinning): docks at both ends");
   let size = 0;
@@ -261,7 +260,7 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
       hub(h, hubR);
       for (let k = 0; k < n; k++) {
         const z = (k - (n - 1) / 2) * gap;
-        parts.push({ surface: "habitat", form: "torus", axis: "z", c: [0, 0, z], R, r, ...(k === 0 ? { label: `${n > 1 ? `${n} rings` : "ring"}, ${lengthWords(2 * R)} across, ${fmt(spin!.rpm)} turns a minute` } : {}) });
+        parts.push({ surface: "habitat", form: "torus", axis: "z", c: [0, 0, z], R, r, ...(k === 0 ? { label: `${n > 1 ? `${n} rings` : "ring"}, ${lengthWords(2 * R)} across${turns}` } : {}) });
         const spokes = shape.spokes ?? 4;
         for (let s = 0; s < spokes; s++) {
           const t = (2 * Math.PI * (s + (k % 2) * 0.5)) / spokes;
@@ -307,7 +306,7 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
       let R = Math.cbrt((3 * volume) / (4 * Math.PI));
       if (R < rMin) R = rMin;
       spun(R);
-      parts.push({ surface: "habitat", form: "sphere", axis: "z", c: [0, 0, 0], r: R, label: `sphere, ${lengthWords(2 * R)} across, ${fmt(spin!.rpm)} turns a minute` });
+      parts.push({ surface: "habitat", form: "sphere", axis: "z", c: [0, 0, 0], r: R, label: `sphere, ${lengthWords(2 * R)} across${turns}` });
       hubR = 0.12 * R;
       hubTop = R + 0.3 * R;
       hub(2 * hubTop, hubR);
@@ -474,10 +473,9 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
       const H = k * s;
       if (shape.form === "tower") box("habitat", [0, 0, H / 2], [s, s, H], `tower, ${lengthWords(H)} tall`);
       else tube("habitat", "z", [0, 0, H / 2], H, s / Math.SQRT2, 0.05 * s, `pyramid, ${lengthWords(H)} tall and ${lengthWords(s)} across`);
-      const g = (over.gravity_g ?? rec0.gravity_g ?? 1) * g0;
-      // A column of one material stands to strength over density over g (halved for safety).
-      const need = (g * H * rules.tower.safety) / (shape.form === "pyramid" ? 3 : 1);
-      mega = strengthVerdict(need, limits, `A structure ${lengthWords(H)} tall at ${fmt(g / g0)} g`);
+      // The kernel weighs whether it stands (sse.station.tower_strength).
+      frame.height_m = H;
+      if (shape.form === "pyramid") frame.pyramid = true;
       size = Math.max(H, s);
       edge = s;
       break;
@@ -522,12 +520,9 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
     }
   }
 
-  // Power and its heat: from the record, else so much a head; solar panels for it, and in space radiators to shed it.
-  const power_w = rec0.power_w ?? population * rules.power.w_per_person;
-  const S = constant("S_sun");
-  const solar_m2 = power_w / (rules.power.efficiency * S);
-  const T = rules.power.radiator_k;
-  const radiator_m2 = power_w / (2 * 0.9 * constant("sigma_SB") * T ** 4);
+  // Power and its heat, from the kernel: solar panels for it, and in space radiators to shed it.
+  const { power_w, solar_m2, radiator_m2 } = sums;
+  const T = sums.radiator_k;
   const big = Math.max(edge, 4);
   if (place === "space") {
     // Two wings of each, off the hub's ends: square arrays, so a vast one stays legible.
@@ -552,13 +547,11 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
     notes.push("On the ground the waste heat goes into the air or the rock, so no radiators are drawn.");
   }
 
-  // Docks: berths by people and trade, each class up half as many, the biggest taking ships up to half its size.
-  const port = (rec0.tags ?? []).some((t) => /port|shipyard|yard|dock|refined_fuel/.test(t)) ? rules.docks.port_bonus : 1;
-  const total = over.berths ?? Math.max(1, Math.ceil((population / rules.docks.people_per_berth) * port));
-  const fits = rules.docks.classes.filter((c, i) => i === 0 || c.max_ship_m <= size * rules.docks.size_share);
-  const weights = fits.map((_, i) => 0.5 ** i);
-  const wsum = weights.reduce((a, b) => a + b, 0);
-  const docks: DockClass[] = fits.map((c, i) => ({ ...c, count: Math.max(i === 0 ? 1 : 0, Math.round((total * weights[i]!) / wsum)) })).filter((d) => d.count > 0);
+  // The frame the kernel's second ask reads: what holds the mass, and the size the berth classes fit within.
+  frame.reach_m = Math.max(edge, 1);
+  frame.size_m = size;
+  // Docks: the kernel's berths by people and trade, each class up half as many.
+  const docks: DockClass[] = sums.docks.map((d) => ({ ...d }));
   // Draw the berths: collars at the hub's ends (space) or pads beside it (ground), each sized to its class.
   let placed = 0;
   for (const d of docks) {
@@ -600,20 +593,15 @@ export function designStation(rec0: StationRecord, rules: StationRules, shapes: 
   }
   if (mods.length + extra > 0) size = Math.max(size, 2 * (edge + 1.5 * b));
 
-  // Mass, and whether its own gravity makes it a body: escape speed from its edge over the rule's.
-  const mass_kg = rec0.mass_kg ?? volume * rules.mass_kg_per_m3.v;
-  const reach = Math.max(edge, 1);
-  const escape = Math.sqrt((2 * constant("G") * mass_kg) / reach);
-  if (escape >= rules.self_gravity.escape_m_s) {
-    const why = `Its own gravity holds a walker: ${fmt(mass_kg)} kg within ${lengthWords(reach)} gives an escape speed of ${escape.toFixed(1)} m/s`;
-    mega = mega ? { ...(mega as Megastructure), why: `${(mega as Megastructure).why}. ${why}` } : { why, needs: null, fictional: false };
+  // Mass, and whether it is a megastructure: the kernel's strength verdict and escape speed, in words.
+  const mass_kg = sums.mass_kg;
+  const mega = megaWords(sums, frame);
+  if (sums.mass_given) {
+    const density = mass_kg / Math.max(volume, 1);
+    if (density > 20 * sums.rule_kg_per_m3) notes.push(`Its listed mass (${fmt(mass_kg)} kg) is heavy for its people: ${fmt(density)} kg for each cubic metre they live in. It may hold industry, armour or rock the builder does not draw.`);
   }
-  if (rec0.mass_kg !== undefined) {
-    const density = rec0.mass_kg / Math.max(volume, 1);
-    if (density > 20 * rules.mass_kg_per_m3.v) notes.push(`Its listed mass (${fmt(rec0.mass_kg)} kg) is heavy for its people: ${fmt(density)} kg for each cubic metre they live in. It may hold industry, armour or rock the builder does not draw.`);
-  }
-  if (spin && (spin as { radius_m: number }).radius_m === rMin && shape.spin) notes.push(`Few people for a spun hull: the radius is set by the spin rate a person can bear (${fmt(limits.spin_rpm)} turns a minute), not by the room they need.`);
-  return { name: rec0.name, shape: shapeId, seed: recipe.seed, place, parts, size_m: size, population, living: living.id, volume_m3: volume, mass_kg, power_w, spin, docks, mega, by_hand, notes };
+  if (spin && spin.radius_m === rMin && shape.spin) notes.push(`Few people for a spun hull: the radius is set by the spin rate a person can bear (${fmt(sums.spin_rpm_limit)} turns a minute), not by the room they need.`);
+  return { name: rec0.name, shape: shapeId, seed: recipe.seed, place, parts, size_m: size, population, living: sums.living, volume_m3: volume, mass_kg, power_w, spin, docks, mega, by_hand, notes, frame };
 }
 
 /** The station in a few sentences. */
@@ -627,17 +615,19 @@ export function narrateStation(l: StationLayout, shape: StationShape): string {
   return s.join(" ");
 }
 
-/** Read the station builder's inputs from the two packs' `other` data (base-ships and base-tech); null when either
- * lacks what the builder needs. */
-export function stationPackData(ships: Record<string, unknown>, tech?: Record<string, unknown>): { rules: StationRules; shapes: Record<string, StationShape>; limits: StationLimits } | null {
+/** Read the station builder's inputs from base-ships' `other` data (the shapes, and the rules it draws with); null
+ * when it lacks them. The figures are the kernel's (`session.stationSums`). */
+export function stationPackData(ships: Record<string, unknown>): { rules: StationRules; shapes: Record<string, StationShape> } | null {
   const rules = ships.station_design as StationRules | undefined;
   const shapes = ships.station_shapes as Record<string, StationShape> | undefined;
-  if (!rules || !shapes) return null;
-  const figures = ((tech?.tech as { figures?: { id: string; marks: StrengthMark[] }[] } | undefined)?.figures ?? []);
-  const rpm = figures.find((f) => f.id === "spin_rpm")?.marks[0]?.v;
-  const strength = figures.find((f) => f.id === "strength_for_weight")?.marks ?? [];
-  if (rpm === undefined || !strength.length) return null;
-  return { rules, shapes, limits: { spin_rpm: rpm, strength } };
+  return rules && shapes ? { rules, shapes } : null;
+}
+
+/** A station built from the kernel's sums in two asks: what the shape is sized from, then the frame it drew. */
+export async function buildStation(rec: StationRecord, rules: StationRules, shapes: Record<string, StationShape>, recipe: StationRecipe, ask: (a: StationSumsAsk) => Promise<StationSums>): Promise<StationLayout> {
+  const q = stationAsk(rec, shapes, recipe);
+  const { frame } = designStation(rec, rules, shapes, recipe, await ask(q));
+  return designStation(rec, rules, shapes, recipe, await ask({ ...q, frame }));
 }
 
 export interface StationPath {

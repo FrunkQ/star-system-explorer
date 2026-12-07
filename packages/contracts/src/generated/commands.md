@@ -1777,6 +1777,26 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `reserve` | `Option<f64>` | optional |  |
 | `engine_n` | `Option<f64>` | optional | One engine's thrust, N: with `legs`, the answer gives each engine's thrust-to-weight at the start of the first leg. |
 
+## `station_sums`
+
+SS2: the one set of station sums. Ask once with the record's figures for what a shape is sized from (`volume_m3`, `spin_min_radius_m`, `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the `frame` the shape drew (`{spin_radius_m?, height_m?, pyramid?, reach_m, size_m}`) for its `spin`, `strength` (a megastructure when present), `escape_m_s` and `docks`. Every figure is its block's.
+
+- trivial, reads
+- Answers: `station_sums_are`
+- Edge: a few blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `population` | `f64` | required |  |
+| `living` | `Option<String>` | optional |  |
+| `gravity_g` | `Option<f64>` | optional |  |
+| `power_w` | `Option<f64>` | optional |  |
+| `mass_kg` | `Option<f64>` | optional |  |
+| `port` | `Option<bool>` | optional | A port (shipyard, dock, refined fuel): the rules' bonus berths. |
+| `berths` | `Option<f64>` | optional |  |
+| `flux_w_m2` | `Option<f64>` | optional |  |
+| `frame` | `Option<sse_nav::station::Frame>` | optional |  |
+
 ## `log_flight`
 
 V8 flight log: write one entry of a construct's log on the record, written at `at_s` (the campaign clock). Give one of `piece` (sse-nav `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event` (`LogEvent`: `{at_s, kind, mark, ...}`), `name` and `about`, or `withdraw` (an earlier entry's id). A `split` event starts each new construct's log in the state its parent was in then; a `join` docks the construct it names to this one.

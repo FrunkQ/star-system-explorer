@@ -126,6 +126,7 @@ export const OPS = {
   orbits_at: { cost: "light", reads: true, gm: false, answers: ["orbits_placed"], args: ["system", "at_s", "bodies"] },
   ship_power: { cost: "trivial", reads: true, gm: false, answers: ["ship_power_is"], args: ["ship", "flux_w_m2", "at_s", "radiator"] },
   ship_sums: { cost: "trivial", reads: true, gm: false, answers: ["ship_sums_are"], args: ["ship", "build", "year", "shell_m2", "waste_per_jet", "legs", "refuel", "reserve", "engine_n"] },
+  station_sums: { cost: "trivial", reads: true, gm: false, answers: ["station_sums_are"], args: ["population", "living", "gravity_g", "power_w", "mass_kg", "port", "berths", "flux_w_m2", "frame"] },
   log_flight: { cost: "trivial", reads: false, gm: false, door: "shared", answers: ["flight_logged"], args: ["construct", "piece", "event", "name", "about", "withdraw", "writer", "reason", "at_s"] },
   flight_log: { cost: "light", reads: true, gm: false, answers: ["flight_log_is"], args: ["construct", "at_s", "where_at", "fixture", "nav", "system"] },
   solve_flight: { cost: "light", reads: true, gm: false, answers: ["flight_solved"], args: ["piece", "accel_g", "fixture", "nav", "system"] },
