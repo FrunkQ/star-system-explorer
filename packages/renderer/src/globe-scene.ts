@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -19,7 +19,7 @@ import type { Vec3 } from "./frames.ts";
 import type { StageCamera } from "./stage/project.ts";
 import type { StageScene } from "./stage/stage.ts";
 import { equirect, type TrueTexture } from "./true-look.ts";
-import { composeFaces } from "./texture-ladder.ts";
+import { composeFaces, type Composite, type FacePicture } from "./texture-ladder.ts";
 import { airLuts, airShapeOf, type AirLuts, type AirShape } from "./air-luts.ts";
 import type { Air } from "./atmosphere.ts";
 import type { AuroraDraw } from "./aurora.ts";
@@ -142,14 +142,41 @@ export function chartMesh(p: Prepared, grid: number, shape: GlobeLook["shape"]):
   return mesh;
 }
 
-/** The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. */
-function picture(p: Prepared): TrueTexture {
+/**
+ * The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. Both come
+ * from the colours shown: a surface worn with a face, weather or a time lapse (`Prepared.worn`) bakes its faces from
+ * those colours, never from the tiles under them (a giant's tiles are its grey cloud; its colour is the face).
+ */
+export function picture(p: Prepared): TrueTexture {
   let t = pictures.get(p);
   if (!t) {
     const tiles = p.globe.filter((x): x is NonNullable<typeof x> => !!x);
-    pictures.set(p, (t = { ...equirect(p), ...(tiles.length ? { faces: composeFaces(tiles) } : {}) }));
+    const faces = !tiles.length ? null : p.worn ? wornFaces(p, tiles) : composeFaces(tiles);
+    pictures.set(p, (t = { ...equirect(p), ...(faces ? { faces } : {}) }));
   }
   return t;
+}
+
+/** Face pictures from a worn surface's own colours, one texel a sample; heights from the tiles only where it keeps their relief. */
+function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
+  const relief = p.worn === "relief";
+  const faces = p.faces.map((f): FacePicture | null => {
+    if (!f) return null;
+    const n = f.s;
+    const height_m = new Float32Array(n * n);
+    const liquid = new Uint8Array(n * n);
+    if (relief)
+      for (let k = 0; k < n * n; k++) {
+        const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
+        const wet = cover !== "none" && cover !== "ice";
+        liquid[k] = wet ? 1 : 0;
+        height_m[k] = wet ? 0 : f.elev[k]!;
+      }
+    return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
+  });
+  const t = tiles.find((x) => x.spacing_m > 0);
+  // No tiles kept: finer ground laid over it (texture-ladder.ts `withFiner`) would hide what it wears.
+  return { faces, signature: `worn:${idOf(p)}`, radius_m: t ? (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2) : 0, tiles: [] };
 }
 
 function airOf(a: { air: Air; radius_m: number }, thickness: number): { key: string; shape: AirShape; luts: AirLuts } {

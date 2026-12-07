@@ -565,5 +565,5 @@ export function recolour<P extends { faces: ({ s: number; rgb: Uint8ClampedArray
       }
     return { ...f, rgb, normal };
   });
-  return { ...p, faces };
+  return { ...p, faces, worn: today ? "relief" : "flat" };
 }

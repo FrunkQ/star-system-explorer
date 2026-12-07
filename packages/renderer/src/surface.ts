@@ -16,6 +16,13 @@ export interface Prepared {
   /** The colouring and relief it was prepared with (`relief` re-tilts the normals for another exaggeration). */
   colour?: string;
   exaggeration?: number;
+  /**
+   * Set when the faces' colours are no longer the tiles' own (a face, the weather or a time lapse laid over them:
+   * globe-face.ts `withFace`, weather.ts `withWeather`, timelapse.ts `recolour`). True's picture is then worn from the
+   * faces as shown, never baked again from the tiles (globe-scene.ts `picture`). "relief": the tiles' heights still
+   * shade it (weather over today's ground); "flat": its normals are the sphere's own (a deck, a past world).
+   */
+  worn?: "relief" | "flat";
 }
 
 /** Hypsometric tint for bare ground, low to high (the height colouring). */

@@ -219,7 +219,7 @@ export function withWeather<P extends { faces: ({ s: number; rgb: Uint8ClampedAr
       }
     return { ...f, rgb, albedo };
   });
-  return { ...p, faces };
+  return { ...p, faces, worn: "relief" };
 }
 
 const share = (x: number) => `${Math.round(x * 100)}%`;

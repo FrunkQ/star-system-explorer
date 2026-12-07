@@ -70,6 +70,6 @@ export function withFace<P extends { faces: ({ s: number; rgb: Uint8ClampedArray
       }
     return { ...f, rgb, normal, albedo };
   });
-  return { ...p, faces };
+  return { ...p, faces, worn: "flat" };
 }
 
