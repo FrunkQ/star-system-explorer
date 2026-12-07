@@ -43,7 +43,7 @@ Changed tests: `cover_tests.rs` `ice_where_it_is_cold_enough` reads each sea cel
 - Ground and rivers owner: the rivers test change above.
 
 ## Goldens
-Re-blessed on main at a6e9c260 (after RC1 to RC3). Every move is the sea column changing on worlds with a liquid sea, coasts and air, or the reversed-spin fix:
+Re-blessed on main at a6e9c260 (after RC1 to RC3), and again after PR 1024 (speed), PR 1030 (ship sums) and PR 1035 (seasonal ice caps, IC1) merged: `Climate` now carries both `ocean` and IC1's `lasting_ice`; and after VC1 (PR 1047), the sea-air exchange's sensible term reads each air's own heat capacity (`air_heat::air_cp`) instead of 3.5 R/M. Every move is the sea column changing on worlds with a liquid sea, coasts and air, or the reversed-spin fix:
 - `contract.jsonl` (core): 7 lines, Earth's `surface_surveyed` (climate, cover, and the new `currents`) and the aerostat survey, and Earth's and Titan's `weather_read` lines (climate, systems, field, report).
 - `surface-cover.json`, `surface-wear.json`, `areas/ground.jsonl`, `areas/landforms.jsonl`, `areas/light.jsonl`: sea ice now from each place's own sea; coastal climate moved.
 - `weather.json`, `weather-swap.json`, `weather-storms.json`: the fixture Earth's tropical sea is 2 K cooler (29.7 to 27.6 C, nearer the real 27 to 28), so less of it passes the tropical cyclone threshold and three tropical storms of thirteen on day 100 go (the known overcount of Earth cyclones, 134 a year against about 80, moves the right way).
