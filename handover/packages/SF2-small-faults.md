@@ -28,6 +28,3 @@ the known-red browser tests, each fixed at its cause.
    the one sky store, and the space between the lights is black in every theme. `window.e2e.mjs` measures black
    space (mean under 5) and the stars' gain over it (over 5, still night: about 0.3 and 13 on Kestrel), in place of
    the old drop from the cream ground (coordinator, 6 Dec: a changed expectation, not a loosened check).
-5. **Two typed Sun constants on main** (`packages/renderer/src/ground-air.ts`, from GU1): the closed matter audit
-   failed on main. `L_SUN_W` and the solar constant in `SUN_LM_PER_W` now read the sheet (`constant("L_sun")`,
-   `constant("S_sun")`); same values.
