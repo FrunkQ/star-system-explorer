@@ -1883,7 +1883,7 @@ async function call(client: KernelClient, request: unknown, lane = false): Promi
   return parseLane(text, lanes) as Raw;
 }
 
-function calendarRead(r: Raw): CalendarRead {
+function calendarRead(r: Raw | Record<string, Json>): CalendarRead {
   const c = r as unknown as { calendar?: PackCalendar; source?: string; calendars?: PackCalendar[]; shown?: string };
   return { ok: true, ...(c.calendar ? { calendar: c.calendar } : {}), ...(c.source === "campaign" ? { source: "campaign" as const, calendars: c.calendars ?? [], ...(c.shown ? { shown: c.shown } : {}) } : {}) };
 }
