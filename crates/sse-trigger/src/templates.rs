@@ -38,7 +38,7 @@ pub mod fields {
     pub const PACK: &str = "template.pack";
     pub const VERSION: &str = "template.version";
     pub const PROGRAMS: &str = "template.programs";
-    pub const RETIRED: &str = "retired";
+    pub const RETIRED: &str = "construct.retired";
     pub const NAME: &str = "name";
 }
 
@@ -49,7 +49,7 @@ pub struct TemplateDoc {
     /// The address segment kind of objects made from it (`ship`, `station`, `faction`, ...).
     pub kind: String,
     pub label: String,
-    /// Authored universe facts it starts with (e.g. `sensor.range_m`).
+    /// Authored universe facts it starts with (e.g. `sensor.range`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub facts: BTreeMap<String, J>,
     /// Kept values it starts with (record side), by kept kind.
@@ -394,13 +394,13 @@ mod tests {
     #[test]
     fn made_objects_run_only_their_programs_and_outlive_the_pack() {
         let pack = json!({"templates": [{"id": "drone", "kind": "drone", "label": "Mining drone",
-            "facts": {"sensor.range_m": 1.0e7}, "kept": {"ship.cargo_t": 0}, "tags": ["ship"], "programs": ["mining-drone"]}]});
+            "facts": {"sensor.range": 1.0e7}, "kept": {"ship.cargo": 0}, "tags": ["ship"], "programs": ["mining-drone"]}]});
         let t = Templates::from_packs(&[("test.mine".into(), "0.1.0".into(), pack)]).unwrap();
-        let kept = json!({"kept": [{"id": "ship.cargo_t", "shape": "number", "tier": "scanned",
+        let kept = json!({"kept": [{"id": "ship.cargo", "shape": "number", "tier": "scanned",
             "writers": ["gm", "template.drone"], "describes": "cargo"}]});
         let reg = Registry::from_packs(&[("test.mine".into(), kept)]).unwrap();
         assert!(t.check(&reg).is_empty());
-        assert!(t.check(&Registry::default())[0].contains("ship.cargo_t"));
+        assert!(t.check(&Registry::default())[0].contains("ship.cargo"));
         let (mut u, mut r) = (Chronicle::new(), Chronicle::new());
         let root: Address = "u:m".parse().unwrap();
         let at = UniverseTime::seconds(5);
@@ -431,7 +431,7 @@ mod tests {
             Some(&Value::Text("Mining drone".into()))
         );
         assert_eq!(st.get(&a, "tag.ship"), Some(&Value::Bool(true)));
-        assert_eq!(r.state_at(at).get(&a, "ship.cargo_t"), Some(&Value::Int(0)));
+        assert_eq!(r.state_at(at).get(&a, "ship.cargo"), Some(&Value::Int(0)));
         // A second one takes a number; the facts are its own, so no pack is needed to read them.
         let (c2, _) = create(
             &mut u,
@@ -470,7 +470,7 @@ mod tests {
                 "lowercase word",
             ),
             (
-                json!({"templates": [{"id": "x", "kind": "ship", "label": "X", "facts": {"retired": true}}]}),
+                json!({"templates": [{"id": "x", "kind": "ship", "label": "X", "facts": {"construct.retired": true}}]}),
                 "set by create",
             ),
             (

@@ -214,7 +214,7 @@ export { embedAsked, embedOrigin, embedOrigins, framingOrigin, embedMode, embedA
 export type { EmbedMode, EmbedOut } from "./embed.ts";
 export { BRAND_LOGO_MAX, BRAND_MOTTO_MAX, BRAND_NAME_MAX, DEFAULT_JOIN, LIVE_OVERRIDES, checkBrand, joinLine, joinWordsOf, withLive } from "./brand.ts";
 export type { JoinWords, SeatBrand } from "./brand.ts";
-export { FUEL_FIELDS, MANIFEST_WORDS, fuelGauges, fuelNow, tonnesWords, shipRecordOf, aboardLog, type FuelTank, type FuelGauge, type FuelShip, ABOARD, PERSON, CARGO, STATES, STATE_WORDS, STORES, entryFrom, aboard, crewAboard, living, ageNow, lifeSupportFrom, storeOf, massKg, lifeSupport, entryId, startingValues, seenAboard } from "./manifest.ts";
+export { FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, fuelGauges, fuelNow, tonnesWords, shipRecordOf, aboardLog, type FuelTank, type FuelGauge, type FuelShip, ABOARD, PERSON, CARGO, STATES, STATE_WORDS, STORES, entryFrom, aboard, crewAboard, living, ageNow, lifeSupportFrom, storeOf, massKg, lifeSupport, entryId, startingValues, seenAboard } from "./manifest.ts";
 export type { AboardEntry, AboardState, HeadingDays, LifeSupport, LifeSupportPack, LifeSupportRate, Store, StoreDays, SeenEntry } from "./manifest.ts";
 export { LANDMARKS, LANDMARK_WORDS, LANDMARK_MEANS, HOLD_MS, tableLandmarks, tableOf, fieldLandmark, hasException, lineChange, pressedLandmark, knownOverall, knownChangedWords, eyesShow, secrecyRelevant, holdReveal } from "./known.ts";
 export type { Landmark as KnownLandmark, KnownTo, KnownAudience, KnownException, KnownScope, KnownChange, Held } from "./known.ts";
@@ -291,3 +291,6 @@ export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords } from "./ship-sums.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
+// FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
+export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
+export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";

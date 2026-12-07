@@ -69,7 +69,7 @@ export function orbitBodies(scene: SystemScene, epoch_s: bigint): { address: str
       facts["orbit.semi_major_axis"] = s.orbit.a_au * AU_M;
       facts["orbit.eccentricity"] = e;
       facts["orbit.mean_anomaly_at_epoch"] = meanFromTrue(s.orbit.phase_deg, e);
-      facts["orbit.epoch_s"] = epoch_s;
+      facts["orbit.epoch"] = epoch_s;
     }
     if (Object.keys(facts).length) out.push({ address: s.address, facts });
   }

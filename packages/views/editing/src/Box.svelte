@@ -105,7 +105,7 @@
   const e = $derived(num("orbit.eccentricity") ?? 0);
   const angles = $derived({ inc: num("orbit.inclination") ?? 0, node: num("orbit.ascending_node") ?? 0, peri: num("orbit.argument_of_periapsis") ?? 0 });
   const nuNow = $derived(me?.at?.[0] ? trueAnomalyFrom(me.at[0].r_m, angles) : null);
-  const epoch_s = $derived(num("orbit.epoch_s") ?? (num("orbit.epoch_v3_ms") ?? 0) / 1000);
+  const epoch_s = $derived(num("orbit.epoch") ?? (num("orbit.epoch") ?? 0) / 1000);
 
   const said = (si: number, kind: string, what?: string) => say(si, kind, { class: cls, ...(what ? { what } : {}) }, { depth }).text;
 

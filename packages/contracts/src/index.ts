@@ -7,6 +7,8 @@ export type { OpInfo } from "./generated/OpInfo";
 // The op table (Request::TABLE), written by the kernel's tests: each op's cost, reads, gm and answers.
 export { OPS, readsOnly } from "./generated/ops.ts";
 export type { Op, Ask, Answer } from "./generated/ops.ts";
+export { FACTS, FACT_FAMILIES, factRow } from "./generated/facts.ts";
+export type { FactName, FactRow, FactShape, FactStability } from "./generated/facts.ts";
 export type { InputSpec } from "./generated/InputSpec";
 export type { AuthoredEdit } from "./generated/AuthoredEdit";
 export type { JobSpec } from "./generated/JobSpec";

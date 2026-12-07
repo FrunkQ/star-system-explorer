@@ -134,9 +134,14 @@ fn tainted_air_needs_a_filter_mask() {
     for o2 in [0.1, 0.16, 0.21, 0.3, 0.5, 0.6] {
         for co2 in [0.0004, 0.004, 0.005, 0.01, 0.03, 0.05, 0.08] {
             let mut s = subject(&earth);
-            s.facts.insert("atmosphere.pp.o2".into(), Value::Float(o2));
-            s.facts
-                .insert("atmosphere.pp.co2".into(), Value::Float(co2));
+            s.facts.insert(
+                "atmosphere.partial_pressure.o2".into(),
+                Value::Float(o2 * 1e5),
+            );
+            s.facts.insert(
+                "atmosphere.partial_pressure.co2".into(),
+                Value::Float(co2 * 1e5),
+            );
             let tainted = modifiers(&a, "air", &s).contains(&"air/tainted".to_string());
             let mask = base(&a, "habitability", &s).as_deref() == Some("habitable/filter-mask");
             assert_eq!(tainted, mask, "o2 {o2} co2 {co2}");

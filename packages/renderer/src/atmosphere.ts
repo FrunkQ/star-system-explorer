@@ -83,11 +83,11 @@ export function air(f: AirFacts): Air | null {
 }
 
 /**
- * A world's surface pressure in pascals: a V3 import's `body.surface_pressure`, else the kernel's and the catalogue's
+ * A world's surface pressure in pascals: a V3 import's `atmosphere.surface_pressure`, else the kernel's and the catalogue's
  * `atmosphere.surface_pressure` (base-sol). Zero when neither is known.
  */
 export function surfacePressureOf(facts: Record<string, Json> | undefined): number {
-  for (const k of ["body.surface_pressure", "atmosphere.surface_pressure"]) {
+  for (const k of ["atmosphere.surface_pressure", "atmosphere.surface_pressure"]) {
     const p = facts?.[k];
     if (typeof p === "number" && p > 0) return p;
   }
@@ -98,14 +98,14 @@ export function surfacePressureOf(facts: Record<string, Json> | undefined): numb
 const GAS_NAMES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(KERNEL_GASES).map(([name, id]) => [id, name]));
 
 /**
- * A world's gas mix by mole fraction: a V3 import's `v3.atmosphere.composition`, else an `atmosphere.composition`
+ * A world's gas mix by mole fraction: a V3 import's `v3.atmosphere.composition`, else an `atmosphere.composition_label`
  * fact, else the sheet's facts one per gas (`atmosphere.composition.n2` and so on), else the main gas alone (`atmosphere.main`, as base-sol and the kernel give it) standing for the whole mix
  * until the data sheet carries a fuller one (fudge register). Null when nothing is known or the main gas is "none".
  */
 export function gasMixOf(facts: Record<string, Json> | undefined): Record<string, number> | null {
   const v3 = (facts?.["v3.atmosphere"] as { composition?: Record<string, number> } | undefined)?.composition;
   if (v3 && Object.keys(v3).length) return v3;
-  const own = facts?.["atmosphere.composition"];
+  const own = facts?.["atmosphere.composition_label"];
   if (own && typeof own === "object" && !Array.isArray(own) && Object.keys(own).length) {
     const out: Record<string, number> = {};
     for (const [g, x] of Object.entries(own)) if (typeof x === "number") out[GAS_NAMES[g.toLowerCase()] ?? g] = x;

@@ -18,6 +18,7 @@ use sse_chronicle::{
 };
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::quantity::consts::AU;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
@@ -91,12 +92,33 @@ fn derived(
         let at = universe_time(sp, snap.age_myr);
         let mut set = BTreeMap::new();
         let s = &snap.star;
+        // The same names and SI units as adoption writes (kernel
+        // `adopt::aged_event`): the snapshot's solar units and au converted
+        // here. Before the fact table these wrote star.luminosity in L_sun
+        // (the name adoption holds in W), star.mass and star.radius in solar
+        // units, and orbit.a/e/i (au, degrees) beside the orbit.* facts.
         let sf: BTreeMap<String, Value> = [
             ("star.phase", Value::Text(s.phase.clone())),
-            ("star.luminosity", Value::Float(s.luminosity)),
-            ("star.radius", Value::Float(s.radius_rsun)),
-            ("star.teff", Value::Float(s.teff)),
-            ("star.mass", Value::Float(s.mass)),
+            (
+                "star.luminosity",
+                Value::Float(
+                    s.luminosity * sse_physics::constant_or_base("L_sun").expect("sheet row L_sun"),
+                ),
+            ),
+            (
+                "body.radius",
+                Value::Float(
+                    s.radius_rsun
+                        * sse_physics::constant_or_base("R_sun").expect("sheet row R_sun"),
+                ),
+            ),
+            ("star.effective_temperature", Value::Float(s.teff)),
+            (
+                "body.mass",
+                Value::Float(
+                    s.mass * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
+                ),
+            ),
             ("star.colour", Value::Text(s.colour.clone())),
         ]
         .into_iter()
@@ -107,9 +129,15 @@ fn derived(
             let mut f = BTreeMap::new();
             f.insert("body.engulfed".to_string(), Value::Bool(p.engulfed));
             if !p.engulfed {
-                f.insert("orbit.a".to_string(), Value::Float(p.a_au));
-                f.insert("orbit.e".to_string(), Value::Float(p.e));
-                f.insert("orbit.i".to_string(), Value::Float(p.i_deg));
+                f.insert(
+                    "orbit.semi_major_axis".to_string(),
+                    Value::Float(p.a_au * AU),
+                );
+                f.insert("orbit.eccentricity".to_string(), Value::Float(p.e));
+                f.insert(
+                    "orbit.inclination".to_string(),
+                    Value::Float(p.i_deg * m::PI / 180.0),
+                );
             }
             set.insert(a.clone(), f);
         }

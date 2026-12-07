@@ -17,7 +17,7 @@
       "id": "star.life",
       "says": "A star's life",
       "shape": "line",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "block": "sse.star.ms_lifetime",
        "output": "lifetime"
@@ -45,7 +45,7 @@
       "id": "system.ageing",
       "says": "A system ageing with its star",
       "shape": "march",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "driver": "star.life"
       },
@@ -67,7 +67,7 @@
       "id": "orbit.kepler",
       "says": "A body going round its host",
       "shape": "line",
-      "anchor": "orbit.epoch_s",
+      "anchor": "orbit.epoch",
       "tau": {
        "block": "sse.orbit.period",
        "output": "period"
@@ -104,7 +104,7 @@
       "id": "star.activity",
       "says": "A star's flares and spots",
       "shape": "stream",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "block": "sse.activity.convective_turnover_time",
        "output": "tau"
@@ -184,7 +184,7 @@
       "id": "campaign.record",
       "says": "The campaign's own record",
       "shape": "line",
-      "anchor": "campaign.now_s",
+      "anchor": "campaign.now",
       "tau": {
        "marks": "the campaign's own dated events: authored facts, notes, holdings, intents, rule ticks, names"
       },

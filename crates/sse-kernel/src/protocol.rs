@@ -558,7 +558,7 @@ pub enum Request {
     },
     /// "Make this system this old, today" (top-level design 12.2 and 17.1):
     /// the campaign's now stays put and this system's star is made `age_myr`
-    /// old at it (older or younger), by an authored `system.age_shift_myr`.
+    /// old at it (older or younger), by an authored `system.age_shift`.
     /// The kernel then works back one plausible birthplace and path for the
     /// star in the galaxy (a `system.origin` event, evidence resolved), unless
     /// the GM has pinned one (`origin.pinned`). `composition`: `follow`
@@ -2464,7 +2464,7 @@ pub enum Request {
         at_s: i64,
     },
     /// The record (X3k): a ship mines `hours` of resource `kind` from a
-    /// body at its `mining.rate_kg_h` fact, capped by what the body holds,
+    /// body at its `mining.rate` fact, capped by what the body holds,
     /// by `transfer`. Refused when the ship has no rate or the body none left.
     #[op(
         light,
@@ -3375,7 +3375,7 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
-    /// Set the campaign's now (`campaign.now_s` on the universe root, a
+    /// Set the campaign's now (`campaign.now` on the universe root, a
     /// `time.campaign_now` event). It moves forwards or back.
     #[op(
         trivial,
@@ -3508,7 +3508,7 @@ pub enum Request {
     /// RS4: split a construct at `at_s`. The named parts (`part.<id>.*`
     /// facts) and `mass_kg` more move to a new construct of the same kind
     /// beside it (`key`, else the next free number; `name`, else the old
-    /// name and the first part), which carries `split.from`. `construct.mass_kg`
+    /// name and the first part), which carries `split.from`. `construct.mass`
     /// drops by what moved.
     #[op(
         trivial,
@@ -3650,9 +3650,9 @@ pub enum Request {
     },
     /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
     /// across mounts that carry a `propellant` line (the two in one
-    /// compound at that second). Moves the kept `fuel.propellant_t` (or
-    /// `fuel.jump_t` with `tank: "jump"`) on both and, where both have one,
-    /// their `construct.mass_kg`. Both tanks must have a kept level: a
+    /// compound at that second). Moves the kept `fuel.propellant` (or
+    /// `fuel.jump` with `tank: "jump"`) on both and, where both have one,
+    /// their `construct.mass`. Both tanks must have a kept level: a
     /// level never set reads "full", which the kernel cannot put a number on.
     #[op(
         trivial,
@@ -3678,7 +3678,7 @@ pub enum Request {
     },
     /// CM5 part 2: the delta-v of a stack that drops each stage as it
     /// empties (design 6.5). `stages` in the order they burn, each a
-    /// `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`)
+    /// `construct` (its whole mass and kept `fuel.propellant` at `at_s`)
     /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
     /// it `drops` when spent (default true). `payload` constructs or
     /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
@@ -5697,7 +5697,7 @@ pub enum Response {
     },
     /// `transfer_propellant`: the kept level each side holds after
     /// (`{address, t}`), the constructs whose mounts it crossed, the whole
-    /// mass moved with it (0 when neither has a `construct.mass_kg`), the
+    /// mass moved with it (0 when neither has a `construct.mass`), the
     /// record changes and the universe event (absent when no mass moved).
     PropellantTransferred {
         kind: String,
@@ -5969,7 +5969,7 @@ pub enum Response {
         #[ts(optional, type = "unknown")]
         spec: Option<serde_json::Value>,
         /// The universe second the system was born (time design section 4,
-        /// `system.birth_s`): a screen counting time from the star's birth
+        /// `system.birth`): a screen counting time from the star's birth
         /// draws universe second `birth_s + age`. Absent with no spec.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]

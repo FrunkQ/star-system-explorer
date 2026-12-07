@@ -15,17 +15,17 @@
   },
   {
    "address": "u:kestrel/sys:1",
-   "field": "kind",
+   "field": "body.kind",
    "value": "star"
   },
   {
    "address": "u:kestrel/sys:1",
-   "field": "spectral",
+   "field": "star.spectral_type",
    "value": "K1V"
   },
   {
    "address": "u:kestrel/sys:1",
-   "field": "luminosity_w",
+   "field": "star.luminosity",
    "value": 1.53e+26
   },
   {
@@ -35,12 +35,12 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "kind",
+   "field": "body.kind",
    "value": "planetary-body"
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "size_class",
+   "field": "body.size_label",
    "value": "terrestrial"
   },
   {
@@ -50,27 +50,27 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "colour",
+   "field": "body.colour",
    "value": "blue-white"
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "orbit.semi_major_axis_m",
+   "field": "orbit.semi_major_axis",
    "value": 94246658541
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "orbit.period_s",
+   "field": "orbit.period",
    "value": 18489600
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "atmosphere.composition",
+   "field": "atmosphere.composition_label",
    "value": "N2-O2"
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "atmosphere.pressure_pa",
+   "field": "atmosphere.surface_pressure",
    "value": 130000
   },
   {
@@ -80,17 +80,17 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "surface.temp_mean_k",
+   "field": "planet.surface_temperature",
    "value": 281
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "ocean.fraction",
+   "field": "surface.liquid_fraction",
    "value": 0.71
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "hazards",
+   "field": "story.hazards",
    "value": [
     "storm belt",
     "tides"
@@ -98,12 +98,12 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "interior.core_fraction",
+   "field": "interior.core_mass_fraction",
    "value": 0.32
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "resources",
+   "field": "story.resources",
    "value": "rare earths"
   },
   {
@@ -118,17 +118,17 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3/body:0",
-   "field": "kind",
+   "field": "body.kind",
    "value": "moon"
   },
   {
    "address": "u:kestrel/sys:1/body:3/body:0",
-   "field": "size_class",
+   "field": "body.size_label",
    "value": "small"
   },
   {
    "address": "u:kestrel/sys:1/body:3/body:0",
-   "field": "mass_kg",
+   "field": "body.mass",
    "value": 7.3e+22
   },
   {
@@ -138,12 +138,12 @@
   },
   {
    "address": "u:kestrel/sys:1/body:4",
-   "field": "kind",
+   "field": "body.kind",
    "value": "planetary-body"
   },
   {
    "address": "u:kestrel/sys:1/body:4",
-   "field": "size_class",
+   "field": "body.size_label",
    "value": "giant"
   },
   {
@@ -153,12 +153,12 @@
   },
   {
    "address": "u:kestrel/sys:1/body:4",
-   "field": "colour",
+   "field": "body.colour",
    "value": "banded ochre"
   },
   {
    "address": "u:kestrel/sys:1/body:4",
-   "field": "mass_kg",
+   "field": "body.mass",
    "value": 1.9e+27
   },
   {
@@ -168,7 +168,7 @@
   },
   {
    "address": "u:kestrel/sys:1/body:3",
-   "field": "mass_kg",
+   "field": "body.mass",
    "value": 6.56942e+24
   },
   {

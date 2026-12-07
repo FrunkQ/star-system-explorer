@@ -58,7 +58,7 @@ fn authored_quantities_arrive_in_si() {
         fact(&im, e, "orbit.eccentricity").value.as_f64(),
         Some(0.0167)
     );
-    let tilt = fact(&im, e, "body.axial_tilt").value.as_f64().unwrap();
+    let tilt = fact(&im, e, "body.obliquity").value.as_f64().unwrap();
     assert!((tilt - 23.44 * m::PI / 180.0).abs() < 1e-15);
     assert_eq!(
         fact(
@@ -286,13 +286,14 @@ fn imported_system_gains_a_reconstructed_history() {
 fn hydrosphere_and_pressure_become_facts() {
     let im = imported();
     let e = "u:v3-synthetic-sol/sys:@1/body:@2";
-    let oceans = fact(&im, e, "body.surface_water_oceans")
+    let oceans = fact(&im, e, "hydrosphere.water_mass")
         .value
         .as_f64()
         .unwrap();
+    let oceans = oceans / sse_core::sheet::M_OCEAN_EARTH;
     assert!((oceans - 1.0).abs() < 0.01, "{oceans}");
     assert_eq!(fact(&im, e, "body.oceans").value, Json::Bool(true));
-    let p = fact(&im, e, "body.surface_pressure")
+    let p = fact(&im, e, "atmosphere.surface_pressure")
         .value
         .as_f64()
         .unwrap();

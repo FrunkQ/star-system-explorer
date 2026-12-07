@@ -63,10 +63,15 @@ pub(super) fn sol_with(packs: Vec<serde_json::Value>) -> (crate::Kernel, String)
             if f.starts_with("system.") {
                 continue;
             }
+            // The sheet writes angles in degrees; the fact holds radians.
+            let value = match (v["unit"].as_str(), v["v"].as_f64()) {
+                (Some("deg"), Some(d)) => serde_json::json!(d.to_radians()),
+                _ => v["v"].clone(),
+            };
             let r = send(
                 &mut k,
                 serde_json::json!({"op": "set_authored", "edit": {
-                    "address": a, "field": f, "value": v["v"], "occurred_at_s": 0}}),
+                    "address": a, "field": f, "value": value, "occurred_at_s": 0}}),
             );
             assert_eq!(r["type"], "authored", "{r}");
         }
@@ -75,8 +80,9 @@ pub(super) fn sol_with(packs: Vec<serde_json::Value>) -> (crate::Kernel, String)
     (k, sys)
 }
 
-/// The Kestrel Reach, authored from the chart room's scene fixture (its own
-/// fact names: `mass_earth`, `a_au`, `surface_k`).
+/// The Kestrel Reach, authored from the chart room's scene fixture. Its
+/// rows are a display model (`mass_earth`, `a_au`, `surface_k`); they go in
+/// as the fact table's SI facts, as the app's door does (ui-contract clip.ts).
 fn kestrel(universe: &str) -> crate::Kernel {
     kestrel_with(vec![pack(universe)])
 }
@@ -92,18 +98,46 @@ pub(super) fn kestrel_with(packs: Vec<serde_json::Value>) -> crate::Kernel {
     );
     let scene = pack("packages/shell/src/documents/kestrel.scene.json");
     for s in scene["subjects"].as_array().unwrap() {
+        let star = s["kind"] == "star";
         for f in s["facts"].as_array().unwrap() {
-            if f["value"].is_number() {
+            let (Some(name), Some(v)) = (f["field"].as_str(), f["value"].as_f64()) else {
+                continue;
+            };
+            if let Some((field, scale)) = scene_fact(name, star) {
                 let r = send(
                     &mut k,
                     serde_json::json!({"op": "set_authored", "edit": {
-                        "address": s["address"], "field": f["field"], "value": f["value"], "occurred_at_s": 0}}),
+                        "address": s["address"], "field": field, "value": v * scale, "occurred_at_s": 0}}),
                 );
                 assert_eq!(r["type"], "authored", "{r}");
             }
         }
     }
     k
+}
+
+/// A chart-room scene field as the fact it is kept as, with the scale to SI
+/// (the table in ui-contract clip.ts, and the scene's other numbers).
+fn scene_fact(name: &str, star: bool) -> Option<(&'static str, f64)> {
+    use sse_core::sheet as s;
+    Some(match (name, star) {
+        ("a_au", _) => ("orbit.semi_major_axis", s::AU),
+        ("eccentricity", _) => ("orbit.eccentricity", 1.0),
+        ("mass_earth", false) => ("body.mass", s::M_EARTH),
+        ("radius_earth", false) => ("body.radius", s::R_EARTH_MEAN),
+        ("mass_sun", true) => ("body.mass", s::M_SUN),
+        ("radius_sun", true) => ("body.radius", s::R_SUN),
+        ("day_h", _) => ("body.rotation_period", 3600.0),
+        ("teff_k", true) => ("star.effective_temperature", 1.0),
+        ("luminosity_sun", true) => ("star.luminosity", s::L_SUN),
+        ("albedo", false) => ("body.albedo", 1.0),
+        ("surface_k", false) => ("planet.surface_temperature", 1.0),
+        ("gravity_g", false) => ("body.surface_gravity", s::G0),
+        ("metallicity", true) => ("star.feh", 1.0),
+        ("field_ut", false) => ("body.surface_field", 1e-6),
+        ("optical_depth", false) => ("atmosphere.infrared_optical_depth", 1.0),
+        _ => return None,
+    })
 }
 
 /// At least one port, one base and one faction presence, all explained.

@@ -1,6 +1,6 @@
 {
-  "atlas": "c7839043a118365e955f2237f10c540628c471b36419567f0f15a3e105de64f7",
-  "base_atlas": "dd36ffc7cfd8fc0f75fb522f2f2c36adb25fd152bd5029599090b9f65232efee",
+  "atlas": "a5e33e927ac5805764b17718cf5ae29eb35c966a0cd0d0204c0c39d7ff527012",
+  "base_atlas": "24cd70e16970ffd6a8a5acd6774bbe8a187ed77438d33d782e5b666e1a18fe36",
   "base_solar_system": [
     [
       "Mercury",
@@ -536,28 +536,28 @@
       63115200000000000,
       "surface/temperate-ocean",
       "surface/hot-desert",
-      "a59a4d56d1a253ee9fc5fa178a1f69f4225c5da17cce7bbb8aa1b118ddbbf866"
+      "0d1bbc37a84a7a24323b99dfb0b1feeb4510e2a40a40e8263f58c756ade9df09"
     ],
     [
       94672800000000000,
       "surface/hot-desert",
       "surface/molten",
-      "e1a69caeac0833d033cf84c97e232c5e1fcc1ad0d2ab421b2d4e1f588c8d33ed"
+      "a009bfe64b302cee86fcdeffe7235b7552dcf5e7afbd378297a81b3ad964b126"
     ]
   ],
-  "chronicle_head": "86878d5ff7eee6e0d71e0ceb3c3abf76bceee88bad4f0209dcf596ff1e6d104d",
+  "chronicle_head": "fe7405a6a3db114ab0ed685bc360511a0fdb1ae9737f9f0ef1c825a45d116446",
   "relabels": [
     [
       31557600000000000,
       "planet/earth-analogue",
       "planet/silicate",
-      "d5525306b23a281ed68fe432258ab81e6acdd8d4a128dbbb1bc0294a7eb7dedd"
+      "0937309805ebaf20800ff81f82f1c580b674f1e78d5467bb8c90273d3812a587"
     ],
     [
       94672800000000000,
       "planet/silicate",
       "planet/lava",
-      "58e59ff467b661de7989a1dbcd52481f5a60bc3c566b2770e9ae23a08d3b32c3"
+      "65d2e975d3d24da5eb7aba5a30f40249c8fb51b05e5c146feac09add6a3dd28e"
     ]
   ],
   "solar_system": [

@@ -13,32 +13,32 @@
    "record": {
     "kept": [
      {
-      "id": "fuel.propellant_t",
+      "id": "fuel.propellant",
       "shape": "number",
       "range": [
        0.0,
        1000000000000000.0
       ],
-      "unit": "t",
+      "unit": "kg",
       "tier": "scanned",
       "writers": [
        "gm"
       ],
-      "describes": "reaction mass in this ship's tanks now, tonnes; full (its own wet less dry mass) when never set"
+      "describes": "reaction mass in this ship's tanks now, kg; full (its own wet less dry mass) when never set"
      },
      {
-      "id": "fuel.jump_t",
+      "id": "fuel.jump",
       "shape": "number",
       "range": [
        0.0,
        1000000000000000.0
       ],
-      "unit": "t",
+      "unit": "kg",
       "tier": "scanned",
       "writers": [
        "gm"
       ],
-      "describes": "jump fuel in this ship's tanks now, tonnes (a pack's FTL drive); full when never set"
+      "describes": "jump fuel in this ship's tanks now, kg (a pack's FTL drive); full when never set"
      }
     ]
    }

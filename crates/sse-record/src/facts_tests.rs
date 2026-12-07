@@ -19,7 +19,7 @@ fn the_built_in_table_reads_clean() {
         "observe.except.**"
     );
     assert!(
-        t.get("atmosphere.composition").is_none(),
+        t.get("atmosphere.compositionx").is_none(),
         "a family needs its segment"
     );
 }

@@ -16,7 +16,7 @@
   let w = $state(600);
   let h = $state(400);
   const star = $derived(scene.subjects.find((s) => s.address === scene.scope));
-  const field = $derived(String(ctx.params.distance_field ?? "orbit.semi_major_axis_m"));
+  const field = $derived(String(ctx.params.distance_field ?? "orbit.semi_major_axis"));
   const bodies = $derived(
     topLevel(scene).map((s) => {
       const f = fact(s, field);

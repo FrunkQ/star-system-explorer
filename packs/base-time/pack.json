@@ -15,7 +15,7 @@
       "id": "star.life",
       "says": "A star's life",
       "shape": "line",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "block": "sse.star.ms_lifetime",
        "output": "lifetime"
@@ -45,7 +45,7 @@
       "id": "system.ageing",
       "says": "A system ageing with its star",
       "shape": "march",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "driver": "star.life"
       },
@@ -67,7 +67,7 @@
       "id": "orbit.kepler",
       "says": "A body going round its host",
       "shape": "line",
-      "anchor": "orbit.epoch_s",
+      "anchor": "orbit.epoch",
       "tau": {
        "block": "sse.orbit.period",
        "output": "period"
@@ -105,7 +105,7 @@
       "id": "star.activity",
       "says": "A star's flares and spots",
       "shape": "stream",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "block": "sse.activity.convective_turnover_time",
        "output": "tau"
@@ -131,7 +131,7 @@
       "id": "star.pulsation",
       "says": "A star breathing in and out",
       "shape": "line",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "block": "sse.star.pulse_period",
        "output": "fundamental"
@@ -159,7 +159,7 @@
       "id": "pair.novae",
       "says": "A white dwarf's novae in a close pair",
       "shape": "stream",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "marks": "each fed white dwarf's own recurrence time: the hydrogen layer it needs to ignite (block sse.star.nova_ignition) over the rate its companion feeds it, read from the pair's line"
       },
@@ -175,7 +175,7 @@
       "id": "pair.flow",
       "says": "Gas passing between two stars",
       "shape": "line",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "driver": "orbit.kepler"
       },
@@ -265,7 +265,7 @@
       "id": "campaign.record",
       "says": "The campaign's own record",
       "shape": "line",
-      "anchor": "campaign.now_s",
+      "anchor": "campaign.now",
       "tau": {
        "marks": "the campaign's own dated events: authored facts, notes, holdings, intents, rule ticks, names"
       },
@@ -343,7 +343,7 @@
       "id": "flight.plan",
       "says": "A ship flying its plan",
       "shape": "line",
-      "anchor": "orbit.epoch_s",
+      "anchor": "orbit.epoch",
       "tau": {
        "marks": "the plan's own dated marks: departure, each burn, turnover, a flyby, arrival, entry and landing, a release or capture"
       },
@@ -370,7 +370,7 @@
       "id": "ground.wear",
       "says": "How a world's ground wears below the fact floor",
       "shape": "line",
-      "anchor": "system.birth_s",
+      "anchor": "system.birth",
       "tau": {
        "marks": "the date the kernel says each place's ground was last renewed (its surface age layer: lava, plates, impacts), from which gardening, creep, weathering and rock breakdown run"
       },

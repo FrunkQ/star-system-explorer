@@ -20,7 +20,7 @@ use sse_time::earth::EarthOrientation;
 const SOL: &str = "u:home/sys:sol";
 const EARTH: &str = "u:home/sys:sol/body:2";
 const MOON: &str = "u:home/sys:sol/body:2/body:0";
-/// The universe second of J2000.0 in base-sol (`time.j2000_s`).
+/// The universe second of J2000.0 in base-sol (`time.j2000`).
 const J2000_S: i64 = 63_115_200_000;
 
 type V = [f64; 3];

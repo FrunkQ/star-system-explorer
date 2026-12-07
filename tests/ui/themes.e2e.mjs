@@ -50,7 +50,7 @@ try {
         assert.equal(look.radius, String(tokens["frame-radius"]), `${theme.id}: frame radius`);
         assert.equal(hex(look.cap), String(tokens["cap-ground"]).toUpperCase(), `${theme.id}: card cap`);
         assert.equal(look.title, String(tokens["title-case"]), `${theme.id}: title case`);
-        const massLabel = (await card.locator("[data-field='mass_kg'] dt").innerText()).trim();
+        const massLabel = (await card.locator("[data-field='body.mass'] dt").innerText()).trim();
         const facts = await card.locator("[data-field]").count();
         baseline ??= facts;
         assert.equal(facts, baseline, `${theme.id}: every fact is still there`);

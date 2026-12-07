@@ -882,14 +882,14 @@ fn k8_rules_and_blocks_agree_on_results_and_evidence() {
     // The fixture worlds, with every predicate kind on real facts.
     let solar_preds: Vec<J> = vec![
         json!({"if": "range", "field": "planet.surface_temperature", "min": 273, "max": 373, "margin": 20}),
-        json!({"if": "is", "field": "atm.main", "value": "N2"}),
+        json!({"if": "is", "field": "classic.atm_main", "value": "N2"}),
         json!({"if": "is", "field": "hasBiosphere", "value": 1}),
         json!({"if": "is", "field": "name", "value": true}),
         json!({"if": "compare", "left": "orbit.period", "op": "lt", "right": "orbit.semi_major_axis", "factor": 1e-3, "margin": 0.5}),
         json!({"if": "near", "a": "body.surface_gravity", "b": "body.escape_velocity", "tolerance": 0.999}),
         json!({"if": "within", "field": "orbit.period", "from_s": 0, "to_s": 40_000_000}),
         json!({"if": "within", "field": "orbit.period", "from_s": -2_000_000, "to_s": 9_000_000}),
-        json!({"if": "all", "of": [{"if": "tag", "tag": "garden"}, {"if": "has", "field": "hydrosphere.coverage"}, {"if": "not", "p": {"if": "range", "field": "body.mass", "min": 1e26}}]}),
+        json!({"if": "all", "of": [{"if": "tag", "tag": "garden"}, {"if": "has", "field": "classic.hydrosphere_coverage"}, {"if": "not", "p": {"if": "range", "field": "body.mass", "min": 1e26}}]}),
     ];
     for j in solar_preds {
         let p: Predicate = serde_json::from_value(j.clone()).unwrap();

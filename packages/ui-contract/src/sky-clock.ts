@@ -4,7 +4,7 @@
 // (the workspace's clock); the kernel counts universe seconds. A system the
 // kernel holds reports the universe second it was born (`birth_s`), so the
 // second a screen draws is `birth_s + age`, one mapping for every system.
-// A real-sky system (base-sol) also carries `time.j2000_s` on its star: the
+// A real-sky system (base-sol) also carries `time.j2000` on its star: the
 // universe second of J2000.0 TT. Its calendar and the date its door opens on
 // are read from that fact, never typed again.
 import leapDoc from "./leap-seconds.json" with { type: "json" };
@@ -14,7 +14,7 @@ import { GREGORIAN } from "./calendar.ts";
 import { yearsToSeconds } from "./intent.ts";
 
 /** The fact on a real-sky system's star that anchors it in universe time (kernel `motion::ANCHOR_FIELD`). */
-export const ANCHOR_FIELD = "time.j2000_s";
+export const ANCHOR_FIELD = "time.j2000";
 
 /** The universe second drawn for a time on the screen's axis (years): the viewed system's birth second plus the age. */
 export function drawnSecond(birth_s: bigint | null | undefined, yr: number): bigint {

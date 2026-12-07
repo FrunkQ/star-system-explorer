@@ -56,18 +56,21 @@ impl GasMix {
     }
 
     /// Write the mix into a world's facts at its surface pressure: one
-    /// partial pressure per gas (`atmosphere.pp.<gas>`, bar), the main gas,
+    /// partial pressure per gas (`atmosphere.partial_pressure.<gas>`, Pa), the main gas,
     /// the mix and any taint. Earlier partial pressures are replaced.
     pub fn apply(&self, facts: &mut BTreeMap<String, Value>) {
-        let p_bar = match facts.get("atmosphere.surface_pressure") {
-            Some(Value::Float(x)) => *x / 1e5,
-            Some(Value::Int(i)) => *i as f64 / 1e5,
+        let p = match facts.get("atmosphere.surface_pressure") {
+            Some(Value::Float(x)) => *x,
+            Some(Value::Int(i)) => *i as f64,
             _ => 0.0,
         };
-        facts.retain(|k, _| !k.starts_with("atmosphere.pp."));
+        facts.retain(|k, _| !k.starts_with("atmosphere.partial_pressure."));
         let fr = self.fractions();
         for (g, x) in &fr {
-            facts.insert(format!("atmosphere.pp.{g}"), Value::Float(x * p_bar));
+            facts.insert(
+                format!("atmosphere.partial_pressure.{g}"),
+                Value::Float(x * p),
+            );
         }
         // Largest fraction; ties go to the first gas in name order.
         if let Some((g, _)) = fr

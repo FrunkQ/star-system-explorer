@@ -5,7 +5,7 @@
 //! outside it the body hands over to a plain orbit fitted to the model at
 //! the span's edge, and every time it is placed says which ("measured" or
 //! "plausible"). A model reads universe time through its system's anchor,
-//! `time.j2000_s` on the root star: the universe second of J2000.0 TT.
+//! `time.j2000` on the root star: the universe second of J2000.0 TT.
 //! Generated systems never name a model.
 //!
 //! The models are the published series as cited pack tables
@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 pub const MOTION_FIELD: &str = "orbit.motion";
 /// The fact on a system's root star that anchors its motion models in
 /// universe time.
-pub const ANCHOR_FIELD: &str = "time.j2000_s";
+pub const ANCHOR_FIELD: &str = "time.j2000";
 
 /// The fact that names a body's spin model: which way it faces at a date
 /// (RW17 part 3). The kernel holds `earth-orientation` and every entry of

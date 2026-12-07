@@ -175,7 +175,7 @@ try {
   await monitor.locator("[data-monitor-fire]").click();
   await cardIs(pl, "Tarn");
   await monitor.locator("[data-monitor-close]").click();
-  const plMass = () => pl.locator("[data-field='mass_kg'] dd").first().innerText();
+  const plMass = () => pl.locator("[data-field='body.mass'] dd").first().innerText();
   assert.match(await plMass(), /not yet scanned/);
   await book.locator("[data-add-to]").first().click();
   await book.locator("[data-add-kind='reveal']").click();
@@ -187,7 +187,7 @@ try {
   await book.locator(`[data-fire='${rid}']`).click();
   await gm.locator("[data-reveal-note]").waitFor();
   assert.match(await gm.locator("[data-reveal-note]").innerText(), /told the table/);
-  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='mass_kg'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
+  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='body.mass'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
   await shot(gm, "playbook-reveal");
 
   // Kept with the campaign.

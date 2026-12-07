@@ -48,12 +48,12 @@ test("a real-sky system's calendar starts at midnight of J2000's day, read from 
 });
 
 test("the anchor and the birth second are read exactly", () => {
-  assert.equal(anchorOf({ "u:x/sys:sol": { "system.age": 1 }, "u:x/sys:sol/sun": { "time.j2000_s": 63_115_200_000 } }), J2000);
+  assert.equal(anchorOf({ "u:x/sys:sol": { "system.age": 1 }, "u:x/sys:sol/sun": { "time.j2000": 63_115_200_000 } }), J2000);
   assert.equal(anchorOf({ "u:x/sys:a": { "system.age": 1 } }), null);
   // Past 2^53 a double cannot hold it: the reply's own digits are read.
   const text = `{"type":"system_resolved","spec":{"birth_year":9200000000},"birth_s":290330000000000123,"surfaces":[]}`;
   assert.equal(birthDigits(text), 290_330_000_000_000_123n);
-  assert.equal(birthDigits(`{"facts":{"a":{"system.birth_s":5}},"birth_s":-7}`), -7n);
+  assert.equal(birthDigits(`{"facts":{"a":{"system.birth":5}},"birth_s":-7}`), -7n);
   assert.equal(birthDigits(`{"type":"system_resolved"}`), undefined);
 });
 

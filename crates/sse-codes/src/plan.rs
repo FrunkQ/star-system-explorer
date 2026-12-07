@@ -253,9 +253,9 @@ pub fn objections(f: &BTreeMap<String, Value>) -> Vec<Objection> {
                 segments: vec!["size".into(), "atmosphere".into()],
                 fields: [
                     "atmosphere.surface_pressure",
-                    "atmosphere.pp.o2",
-                    "atmosphere.pp.co2",
-                    "atmosphere.pp.so2",
+                    "atmosphere.partial_pressure.o2",
+                    "atmosphere.partial_pressure.co2",
+                    "atmosphere.partial_pressure.so2",
                 ]
                 .iter()
                 .filter(|k| f.contains_key(**k))

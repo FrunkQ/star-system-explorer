@@ -75,26 +75,26 @@ try {
     await go(page, "data");
     const dv = page.locator("[role=region][aria-label='Player data']");
     const pcard = dv.locator("[data-view='sse.view.card'] article");
-    const massOf = async () => squash(await pcard.locator("[data-field='mass_kg'] dd").innerText());
+    const massOf = async () => squash(await pcard.locator("[data-field='body.mass'] dd").innerText());
     await pcard.waitFor();
     assert.equal(await pcard.getAttribute("aria-label"), "Tarn");
     assert.equal(await massOf(), "not yet scanned");
     const beforeData = await page.getAttribute("[data-state-hash]", "data-state-hash");
     await dv.locator("details.disc summary").click();
-    await dv.getByLabel("Tier of mass_kg").selectOption("obvious");
-    await dv.getByText("1 unapplied: mass_kg scanned to obvious.").waitFor();
+    await dv.getByLabel("Tier of body.mass").selectOption("obvious");
+    await dv.getByText("1 unapplied: body.mass scanned to obvious.").waitFor();
     // The draft is previewed before it is applied (scene with a draft observe setup; nothing recorded).
-    await page.waitForFunction(() => /Earth/.test(document.querySelector("[aria-label='Player data'] [data-field='mass_kg'] dd")?.textContent ?? ""));
+    await page.waitForFunction(() => /Earth/.test(document.querySelector("[aria-label='Player data'] [data-field='body.mass'] dd")?.textContent ?? ""));
     assert.equal(await page.getAttribute("[data-state-hash]", "data-state-hash"), beforeData, "a draft preview records nothing");
     await dv.getByRole("button", { name: "Apply to the campaign" }).click();
-    await page.waitForFunction(() => /Earth/.test(document.querySelector("[aria-label='Player data'] [data-field='mass_kg'] dd")?.textContent ?? ""));
+    await page.waitForFunction(() => /Earth/.test(document.querySelector("[aria-label='Player data'] [data-field='body.mass'] dd")?.textContent ?? ""));
     const massApplied = await massOf();
     await page.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, beforeData);
     if (screens && name === "chromium") (await dv.evaluate((e) => e.scrollTo(0, 0)), await page.screenshot({ path: `${screens}/data-views-desktop.png` }));
     await dv.getByRole("button", { name: "Put back" }).click();
-    await page.waitForFunction(() => /not yet scanned/.test(document.querySelector("[aria-label='Player data'] [data-field='mass_kg'] dd")?.textContent ?? ""));
+    await page.waitForFunction(() => /not yet scanned/.test(document.querySelector("[aria-label='Player data'] [data-field='body.mass'] dd")?.textContent ?? ""));
     await dv.getByLabel("Through").selectOption({ label: "Survey on file" });
-    await page.waitForFunction(() => /rare earths/.test(document.querySelector("[aria-label='Player data'] [data-field='resources'] dd")?.textContent ?? ""));
+    await page.waitForFunction(() => /rare earths/.test(document.querySelector("[aria-label='Player data'] [data-field='story.resources'] dd")?.textContent ?? ""));
     await dv.getByLabel("Through").selectOption({ label: "their own grants" });
     // The Scanned button has gone: the eye on a card shows the table one thing (known.e2e).
     assert.equal(await dv.getByRole("button", { name: /Scanned button/ }).count(), 0);
@@ -109,7 +109,7 @@ try {
     await firstParams.fill('{"style": "dial"}');
     await firstParams.press("Enter");
     await comp.locator(".problems").getByText(/style: must be one of/).waitFor();
-    await firstParams.fill('{"field": "ocean.fraction", "style": "gauge", "range": [0, 1]}');
+    await firstParams.fill('{"field": "surface.liquid_fraction", "style": "gauge", "range": [0, 1]}');
     await firstParams.press("Enter");
     await comp.locator(".preview [role=meter]").first().waitFor();
     // Orac's sample request: validated, then accepted.
@@ -128,9 +128,9 @@ try {
     assert.equal(await comp.locator(".preview [data-view]").count(), 3, "the report's three items");
     assert.match(await comp.locator(".preview [data-view='sse.view.text']").innerText(), /Tarn/);
     assert.doesNotMatch(await comp.locator(".preview [data-view='sse.view.text']").innerText(), /Vault/, "bound to Tarn only");
-    assert.match(await comp.locator(".preview [data-field='interior.core_fraction']").innerText(), /\d/, "seen through the survey view");
+    assert.match(await comp.locator(".preview [data-field='interior.core_mass_fraction']").innerText(), /\d/, "seen through the survey view");
     // A document opened from a file; a broken one is refused with reasons.
-    const fileDoc = { schema: "sse.screen/1", id: "sse.screen.players.flow-test", label: "Tiles", audience: "players", layout: "flow", theme: "chart", symbology: "sse.symbology.diagrammatic", vocab: "plain", items: [{ view: "sse.view.card", area: "1" }, { view: "sse.view.readout", area: "2", params: { field: "mass_kg" } }] };
+    const fileDoc = { schema: "sse.screen/1", id: "sse.screen.players.flow-test", label: "Tiles", audience: "players", layout: "flow", theme: "chart", symbology: "sse.symbology.diagrammatic", vocab: "plain", items: [{ view: "sse.view.card", area: "1" }, { view: "sse.view.readout", area: "2", params: { field: "body.mass" } }] };
     await comp.locator("input[type=file]").setInputFiles({ name: "tiles.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(fileDoc)) });
     await comp.getByRole("heading", { name: "Tiles" }).waitFor();
     await comp.locator(".preview [data-layout='flow']").waitFor();

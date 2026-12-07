@@ -347,18 +347,18 @@ fn the_gm_overrules_a_rule_tag_in_scenes_conditions_and_sifters() {
         assert_eq!(r["type"], "authored", "{r}");
     };
     for (f, v) in [
-        ("surface_temp_k", serde_json::json!(290.0)),
-        ("pressure_bar", serde_json::json!(1.0)),
-        ("has_ocean", serde_json::json!(true)),
-        ("o2_bar", serde_json::json!(0.2)),
-        ("orbit_m", serde_json::json!(1.0e7)),
+        ("planet.surface_temperature", serde_json::json!(290.0)),
+        ("atmosphere.surface_pressure", serde_json::json!(1.0e5)),
+        ("body.oceans", serde_json::json!(true)),
+        ("atmosphere.partial_pressure.o2", serde_json::json!(2.0e4)),
+        ("orbit.semi_major_axis", serde_json::json!(1.0e7)),
     ] {
         set(&mut k, body, f, v);
     }
     set(
         &mut k,
         "u:kestrel/sys:0",
-        "roche_m",
+        "body.roche_limit",
         serde_json::json!(2.0e7),
     );
     let scene_tags = |k: &mut crate::Kernel| {
@@ -397,7 +397,12 @@ fn the_gm_overrules_a_rule_tag_in_scenes_conditions_and_sifters() {
     assert_eq!(scene_tags(&mut k), serde_json::json!([]));
     assert_eq!(hits(&mut k), 0);
     // Forced on where no rule holds: shown, with the authored mark.
-    set(&mut k, body, "surface_temp_k", serde_json::json!(500.0));
+    set(
+        &mut k,
+        body,
+        "planet.surface_temperature",
+        serde_json::json!(500.0),
+    );
     set(&mut k, body, "tag.habitable", serde_json::json!(true));
     assert_eq!(
         scene_tags(&mut k),
@@ -428,7 +433,12 @@ fn the_gm_overrules_a_rule_tag_in_scenes_conditions_and_sifters() {
         "a rule still builds on a forced tag"
     );
     // Taking the authored facts away gives the rules' answer back.
-    set(&mut k, body, "surface_temp_k", serde_json::json!(290.0));
+    set(
+        &mut k,
+        body,
+        "planet.surface_temperature",
+        serde_json::json!(290.0),
+    );
     set(&mut k, body, "tag.habitable", serde_json::Value::Null);
     set(&mut k, body, "tag.roche-danger", serde_json::Value::Null);
     assert_eq!(scene_tags(&mut k), derived);

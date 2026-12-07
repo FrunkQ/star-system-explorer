@@ -45,6 +45,10 @@ mod dust_tests;
 mod eclipse_tests;
 #[cfg(test)]
 mod faces_tests;
+#[cfg(test)]
+mod fact_table_ts_tests;
+#[cfg(test)]
+mod fact_units_tests;
 mod fields;
 mod flight_figures;
 #[cfg(test)]
@@ -892,9 +896,9 @@ fn record_err(e: sse_record::RecordError) -> Response {
     err(code, e.to_string())
 }
 
-/// A ship's mining rate, kg of a resource an hour (an authored fact on the
+/// A ship's mining rate, kg of a resource a second (an authored fact on the
 /// ship or its template): what `mine` moves per hour, capped by what is there.
-const MINING_RATE: &str = "mining.rate_kg_h";
+const MINING_RATE: &str = "mining.rate";
 
 /// The conserving move behind `transfer` and `mine` (X3j, record-logic
 /// design 2.4): the source gives its stock first, then its natural amount
@@ -1584,6 +1588,10 @@ impl Kernel {
             stamp: self.stamp.clone(),
             physics: sse_kept::Key(physics.hash().0),
         };
+        // An imported save brings events this kernel did not write: the
+        // gate holds the kernel's own writes, so it skips an import.
+        #[cfg(debug_assertions)]
+        let gate = !matches!(req, Request::ImportChronicle { .. });
         #[cfg(debug_assertions)]
         let before = self.event_counts();
         let r = sse_physics::with(&physics, c, || {
@@ -1593,7 +1601,9 @@ impl Kernel {
             })
         });
         #[cfg(debug_assertions)]
-        self.gate_fact_names(before);
+        if gate {
+            self.gate_fact_names(before);
+        }
         r
     }
 
@@ -1795,8 +1805,10 @@ impl Kernel {
                 cosmos::OriginAt {
                     age_gyr: age_myr / 1000.0,
                     elapsed_gyr: clock::elapsed_myr(&u.chronicle) / 1000.0,
-                    r_now_kpc: place("system.galactic_r_kpc"),
-                    phi_now_deg: place("system.galactic_phi_deg"),
+                    r_now_kpc: place("system.galactic_r").map(|r| {
+                        r / (1e3 * sse_physics::constant_or_base("pc").expect("sheet row pc"))
+                    }),
+                    phi_now_deg: place("system.galactic_phi").map(f64::to_degrees),
                     keep_feh: keep.then_some(feh_before),
                     slot: slot::slot_of(&all, a).and_then(|(s, _)| slot::pinned(&all, &s)),
                 },
@@ -1809,7 +1821,10 @@ impl Kernel {
         };
         let z_after = adopt::DEFAULT_Z * sse_core::math::pow(10.0, feh_after);
         let mut f = BTreeMap::new();
-        f.insert(clock::AGE_SHIFT.to_string(), Value::Float(shift));
+        f.insert(
+            clock::AGE_SHIFT.to_string(),
+            Value::Float(shift * clock::MYR_S),
+        );
         match &impossible {
             Some(why) => {
                 f.insert(clock::AGE_IMPOSSIBLE.to_string(), Value::Text(why.clone()));
@@ -1846,12 +1861,18 @@ impl Kernel {
             let mut g = BTreeMap::new();
             let fl = |x: f64| Value::Float(x);
             g.insert("origin.label".to_string(), Value::Text(o.label.clone()));
-            g.insert("origin.birth_gyr".to_string(), fl(o.birth_gyr));
-            g.insert("origin.age_gyr".to_string(), fl(o.age_gyr));
-            g.insert("origin.birth_r_kpc".to_string(), fl(o.birth_r_kpc));
-            g.insert("origin.birth_phi_deg".to_string(), fl(o.birth_phi_deg));
-            g.insert("origin.now_r_kpc".to_string(), fl(o.now_r_kpc));
-            g.insert("origin.migrated_kpc".to_string(), fl(o.migrated_kpc));
+            // The fact table's SI: seconds, metres, radians.
+            let gyr = 1e9 * sse_core::quantity::consts::JULIAN_YEAR;
+            let kpc = 1e3 * sse_physics::constant_or_base("pc").expect("sheet row pc");
+            g.insert("origin.birth".to_string(), fl(o.birth_gyr * gyr));
+            g.insert("origin.age".to_string(), fl(o.age_gyr * gyr));
+            g.insert("origin.birth_r".to_string(), fl(o.birth_r_kpc * kpc));
+            g.insert(
+                "origin.birth_phi".to_string(),
+                fl(o.birth_phi_deg.to_radians()),
+            );
+            g.insert("origin.now_r".to_string(), fl(o.now_r_kpc * kpc));
+            g.insert("origin.migrated".to_string(), fl(o.migrated_kpc * kpc));
             g.insert("origin.feh_gas".to_string(), fl(o.feh_gas));
             g.insert("origin.feh".to_string(), fl(o.feh));
             g.insert(

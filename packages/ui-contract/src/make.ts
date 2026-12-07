@@ -514,7 +514,7 @@ export interface SystemResolved {
   evidence?: Record<string, Record<string, { evidence: string; by: string }>>;
   spec?: import("./fate.ts").SystemSpec;
   /**
-   * The universe second the system was born (time design section 4, `system.birth_s`), exact: a screen that counts
+   * The universe second the system was born (time design section 4, `system.birth`), exact: a screen that counts
    * time from the star's birth draws universe second `birth_s + age`. Absent when the kernel has no spec for it. Kept as
    * its exact digits (past 2^53 a JSON number would round it), so the reply stays plain JSON: read it with `BigInt`.
    */
@@ -618,7 +618,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
       const ring = kind === "belt" && parent && parent !== primary && rin !== undefined && rout !== undefined && rout > rin ? { inner_m: rin, outer_m: rout, tau: num(a, "ring.optical_depth") ?? null, albedo: num(a, "ring.albedo") ?? num(a, "body.albedo") ?? null, ...(tlo !== undefined && thi !== undefined && thi >= tlo ? { tau_range: [tlo, thi] as [number, number] } : {}) } : undefined;
       // Axial tilt in radians: the kernel's, else the catalogue's obliquity (radians once through the door; over π/2
       // is a retrograde spin, the same lean).
-      const tilt = num(a, "body.axial_tilt") ?? num(a, "body.obliquity");
+      const tilt = num(a, "body.obliquity") ?? num(a, "body.obliquity");
       return {
         address: a,
         kind,

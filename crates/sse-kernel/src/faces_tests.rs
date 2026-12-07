@@ -9,7 +9,7 @@ use sse_core::math as m;
 use std::collections::BTreeMap;
 
 const SOL: &str = "u:home/sys:sol";
-/// The universe second of J2000.0 in base-sol (`time.j2000_s`).
+/// The universe second of J2000.0 in base-sol (`time.j2000`).
 const J2000_S: i64 = 63_115_200_000;
 const DAY: i64 = 86_400;
 

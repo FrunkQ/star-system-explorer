@@ -19,11 +19,12 @@
 
 The `resource.*` labels (over the TG11 inventory) are TG8 part 2 and wait on
 the inventory blocks. Conditions read SI facts (`body.mass`,
-`atmosphere.surface_pressure` in Pa, `planet.surface_temperature` in K) and
-the chart room's names (`mass_earth`, `surface_k`). Unit factors come from
-the master data sheet. Edit this script, never the JSON.
+`atmosphere.surface_pressure` in Pa, `planet.surface_temperature` in K,
+`body.obliquity` in radians): the fact table's names, the only ones stored.
+Unit factors come from the master data sheet. Edit this script, never the JSON.
 """
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,10 +66,11 @@ def either(si_field, si_scale, chart_field, lo=None, hi=None):
         if hi is not None:
             r["max"] = hi * scale
         return r
-    alts = [rng(si_field, si_scale)]
-    if chart_field:
-        alts.append(rng(chart_field, 1.0))
-    return alts[0] if len(alts) == 1 else {"if": "any", "of": alts}
+    # The chart room's names (`mass_earth`) are a display model translated
+    # to stored facts at the door (ui-contract clip.ts); only the fact table's
+    # SI names are stored, so only they are read (FR1, fact name registry).
+    del chart_field
+    return rng(si_field, si_scale)
 
 
 def all_of(*ps):
@@ -79,7 +81,7 @@ def not_(p):
     return {"if": "not", "p": p}
 
 
-NOT_STAR = all_of(not_({"if": "has", "field": "star.effective_temperature"}), not_({"if": "has", "field": "mass_sun"}))
+NOT_STAR = not_({"if": "has", "field": "star.effective_temperature"})
 GIANT = all_of(NOT_STAR, either("body.mass", EARTH_KG, "mass_earth", 10, 4000))
 SOLID = all_of(NOT_STAR, either("body.mass", EARTH_KG, "mass_earth", None, 10))
 # 100 Pa at the surface: Mars (about 600 Pa) has been aerobraked by orbiters
@@ -134,16 +136,15 @@ O2_BOILS_K = next(x for x in REF["substances"] if x["id"] == "o2")["phases"]["de
 MOON = either("parent.body.mass", EARTH_KG, "parent.mass_earth", 0.05, 4000)
 HOOKS = [
     ("hook.long-night", "long night",
-     all_of(SOLID, {"if": "any", "of": [{"if": "range", "field": "body.rotation_period", "min": 30 * DAY_S},
-                                        {"if": "range", "field": "day_h", "min": 30 * 24.0}]}),
+     all_of(SOLID, {"if": "range", "field": "body.rotation_period", "min": 30 * DAY_S}),
      "A day that lasts weeks: towns roll slowly round the world to stay in the light, or dig in for the long night.",
      "a solid world that turns once in 30 days or more (a round number; Mercury and Venus qualify, the Moon at 27 days just misses)"),
     ("hook.backwards-sun", "backwards sun",
-     all_of(NOT_STAR, {"if": "range", "field": "body.obliquity", "min": 120.0}),
+     all_of(NOT_STAR, {"if": "range", "field": "body.obliquity", "min": math.radians(120.0)}),
      "The sun rises in the west here, and every newcomer's sense of direction is wrong for a week.",
      "an axial tilt over 120 degrees: the world spins backwards against its orbit, as Venus does"),
     ("hook.on-its-side", "on its side",
-     all_of(NOT_STAR, {"if": "range", "field": "body.obliquity", "min": 60.0, "max": 120.0}),
+     all_of(NOT_STAR, {"if": "range", "field": "body.obliquity", "min": math.radians(60.0), "max": math.radians(120.0)}),
      "The world rolls on its side round its star: half the year is endless day at the pole, half endless night, and cities follow the light.",
      "an axial tilt between 60 and 120 degrees, as Uranus at 98 degrees: each pole spends a season facing the star"),
     ("hook.crushing-air", "crushing air",
@@ -175,13 +176,11 @@ HOOKS = [
      "Gravity so weak that a stumble becomes a long, slow fall, and a thrown rock might not come back down.",
      "a world under 0.02 Earth masses (the Moon is 0.012); its escape speed is a few km/s or less"),
     ("hook.wild-orbit", "wild orbit",
-     all_of(NOT_STAR, {"if": "any", "of": [{"if": "range", "field": "orbit.eccentricity", "min": 0.2},
-                                           {"if": "range", "field": "eccentricity", "min": 0.2}]}),
+     all_of(NOT_STAR, {"if": "range", "field": "orbit.eccentricity", "min": 0.2}),
      "Its orbit swings near and far: a short, scorching summer at the close pass, a long winter after, and a calendar built round the approach.",
      "an orbital eccentricity of 0.2 or more (Mercury's is 0.21): the starlight at the close pass is at least twice that at the far one"),
     ("hook.sun-filled-sky", "sun-filled sky",
-     all_of(NOT_STAR, not_(MOON), {"if": "any", "of": [{"if": "range", "field": "orbit.semi_major_axis", "max": 0.1 * sheet("au")},
-                                                        {"if": "range", "field": "a_au", "max": 0.1}]}),
+     all_of(NOT_STAR, not_(MOON), {"if": "range", "field": "orbit.semi_major_axis", "max": 0.1 * sheet("au")}),
      "So close to its star that the sun fills the sky, and flares are weather.",
      "an orbit within 0.1 au of its star, a quarter of Mercury's distance"),
     ("hook.giant-in-the-sky", "giant in the sky",

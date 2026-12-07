@@ -24,7 +24,7 @@
       "pattern": { "match": "facts", "when": { "if": "has", "field": "resources" } },
       "significance": { "persistence": { "from": "fixed", "yr": 100 }, "reach": { "from": "fixed", "n": 100 }, "reversibility": 0.5 } },
     { "id": "story.ending", "label": "Something ending within a century",
-      "pattern": { "match": "facts", "when": { "if": "within", "field": "life.ends_s", "from_s": 0, "to_s": 3155760000 } },
+      "pattern": { "match": "facts", "when": { "if": "within", "field": "life.ends", "from_s": 0, "to_s": 3155760000 } },
       "significance": { "persistence": { "from": "life-remaining" }, "reach": { "from": "descendants" }, "reversibility": 0.0 } }
   ]
 }

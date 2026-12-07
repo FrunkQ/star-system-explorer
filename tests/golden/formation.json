@@ -1,11 +1,11 @@
 {
   "solar_patch": {
     "brown_dwarf_primaries": 0,
-    "digest": "38e0cfbd8915bf6fa5070320a33798c6d294f041fbf0df3a67ae280c902ec0a4",
+    "digest": "7e6c0c39fe8c60cb02212dfb5986685229ea591df67db61f94f0dfe6ecd2e79f",
     "formed": 301,
     "multiple": 51,
     "refused": 0,
-    "with_white_dwarf_now": 13
+    "with_white_dwarf_now": 12
   },
   "systems": [
     {

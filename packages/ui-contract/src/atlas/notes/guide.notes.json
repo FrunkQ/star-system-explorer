@@ -303,7 +303,7 @@
    "topic": "life",
    "text": "Avoid the local wildlife. They are small, furry, and have a weaponized sense of irony.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 50000
    },
    "uses": [
@@ -399,7 +399,7 @@
    "topic": "air",
    "text": "The local atmosphere is perfectly breathable, assuming you have three lungs and a high tolerance for sulfur.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 10000
    },
    "uses": [
@@ -709,7 +709,7 @@
    "topic": "life",
    "text": "The local wildlife is invisible, loud, and smells faintly of burnt toast.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 50000
    },
    "uses": [
@@ -723,7 +723,7 @@
    "topic": "life",
    "text": "Do not feed the local vegetation. It is on a strict diet of passing starships.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 50000
    },
    "uses": [
@@ -737,7 +737,7 @@
    "topic": "water",
    "text": "The local water is perfectly safe to drink, provided you don't mind growing a small, vestigial ear on your elbow.",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "at_least": 0.01
    },
    "uses": [
@@ -753,11 +753,11 @@
    "when": {
     "all": [
      {
-      "fact": "ocean.fraction",
+      "fact": "surface.liquid_fraction",
       "at_most": 0
      },
      {
-      "fact": "atmosphere.pressure_pa",
+      "fact": "atmosphere.surface_pressure",
       "at_most": 1000
      }
     ]
@@ -769,7 +769,7 @@
    "topic": "life",
    "text": "The local dominant species is a small orange fungus with a profound understanding of quantum mechanics.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 50000
    }
   },
@@ -779,7 +779,7 @@
    "topic": "life",
    "text": "Avoid the local birds. They sing beautifully, but only in binary, and it’s always a virus.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 50000
    },
    "uses": [
@@ -853,7 +853,7 @@
    "about": "world",
    "topic": "air",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 10000
    },
    "text": "The local atmosphere is 12% oxygen, 78% nitrogen, and 20% pure spite."
@@ -896,7 +896,7 @@
    "topic": "gravity",
    "text": "The local gravity is so low that a hearty sneeze could put you into a low orbit.",
    "when": {
-    "fact": "mass_kg",
+    "fact": "body.mass",
     "at_most": 6e+23
    },
    "uses": [
@@ -944,7 +944,7 @@
    "topic": "water",
    "text": "The local oceans are made of a liquid that is chemically identical to cold gravy.",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "at_least": 0.1
    }
   },
@@ -1151,7 +1151,7 @@
    "topic": "air",
    "text": "Warning: The local atmosphere is highly flammable, deeply sensitive to criticism, and smells faintly of wet cardboard.",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 10000
    },
    "uses": [
@@ -1215,10 +1215,10 @@
    "about": "world",
    "topic": "water",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "at_least": 0.7
    },
-   "text": "With {ocean.fraction} of it under water, the local property market is best described as \"liquid\".",
+   "text": "With {surface.liquid_fraction} of it under water, the local property market is best described as \"liquid\".",
    "weight": 2,
    "uses": [
     "page"
@@ -1229,13 +1229,13 @@
    "about": "world",
    "topic": "water",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "between": [
      0.3,
      0.7
     ]
    },
-   "text": "{ocean.fraction} sea and the rest land: the locals argue endlessly about which is the interesting part.",
+   "text": "{surface.liquid_fraction} sea and the rest land: the locals argue endlessly about which is the interesting part.",
    "weight": 2,
    "uses": [
     "page"
@@ -1246,10 +1246,10 @@
    "about": "world",
    "topic": "time",
    "when": {
-    "fact": "orbit.period_s",
+    "fact": "orbit.period",
     "at_most": 9500000.0
    },
-   "text": "A year here lasts {orbit.period_s}. Birthdays come round alarmingly often; budget for cake.",
+   "text": "A year here lasts {orbit.period}. Birthdays come round alarmingly often; budget for cake.",
    "weight": 2,
    "uses": [
     "page"
@@ -1260,10 +1260,10 @@
    "about": "world",
    "topic": "time",
    "when": {
-    "fact": "orbit.period_s",
+    "fact": "orbit.period",
     "at_least": 320000000.0
    },
-   "text": "A year here lasts {orbit.period_s}, so the locals have a birthday roughly once per career.",
+   "text": "A year here lasts {orbit.period}, so the locals have a birthday roughly once per career.",
    "weight": 2,
    "uses": [
     "page"
@@ -1274,10 +1274,10 @@
    "about": "world",
    "topic": "cold",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_most": 230
    },
-   "text": "At around {surface.temp_mean_k}, pack a coat. Then another coat. Then wear both.",
+   "text": "At around {planet.surface_temperature}, pack a coat. Then another coat. Then wear both.",
    "weight": 2,
    "uses": [
     "page",
@@ -1289,10 +1289,10 @@
    "about": "world",
    "topic": "heat",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_least": 400
    },
-   "text": "Mean temperature {surface.temp_mean_k}. The Guide recommends visiting in the shade, or not at all.",
+   "text": "Mean temperature {planet.surface_temperature}. The Guide recommends visiting in the shade, or not at all.",
    "weight": 2,
    "uses": [
     "page",
@@ -1304,10 +1304,10 @@
    "about": "world",
    "topic": "air",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 5000000.0
    },
-   "text": "The air presses down at {atmosphere.pressure_pa}. Visitors report feeling flattered, then flattened.",
+   "text": "The air presses down at {atmosphere.surface_pressure}. Visitors report feeling flattered, then flattened.",
    "weight": 2,
    "uses": [
     "page",
@@ -1319,10 +1319,10 @@
    "about": "world",
    "topic": "air",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_most": 1000
    },
-   "text": "With an atmosphere of {atmosphere.pressure_pa}, holding your breath is less a skill than a lifestyle.",
+   "text": "With an atmosphere of {atmosphere.surface_pressure}, holding your breath is less a skill than a lifestyle.",
    "weight": 2,
    "uses": [
     "page",
@@ -1334,10 +1334,10 @@
    "about": "star",
    "topic": "sun",
    "when": {
-    "fact": "luminosity_w",
+    "fact": "star.luminosity",
     "at_least": 3.8e+27
    },
-   "text": "This star puts out {luminosity_w}. Sunglasses are not so much advised as assumed.",
+   "text": "This star puts out {star.luminosity}. Sunglasses are not so much advised as assumed.",
    "weight": 2,
    "uses": [
     "page"
@@ -1348,10 +1348,10 @@
    "about": "star",
    "topic": "sun",
    "when": {
-    "fact": "luminosity_w",
+    "fact": "star.luminosity",
     "at_most": 3.8e+25
    },
-   "text": "Shining at {luminosity_w}, the local sun is less a blaze than a night light left on for the planets.",
+   "text": "Shining at {star.luminosity}, the local sun is less a blaze than a night light left on for the planets.",
    "weight": 2,
    "uses": [
     "page"
@@ -1362,10 +1362,10 @@
    "about": "world",
    "topic": "giants",
    "when": {
-    "fact": "mass_kg",
+    "fact": "body.mass",
     "at_least": 1.9e+26
    },
-   "text": "Weighing in at {mass_kg}, this world has no surface to speak of, and speaks of little else.",
+   "text": "Weighing in at {body.mass}, this world has no surface to speak of, and speaks of little else.",
    "weight": 2,
    "uses": [
     "page"
@@ -1376,10 +1376,10 @@
    "about": "moon",
    "topic": "moons",
    "when": {
-    "fact": "mass_kg",
+    "fact": "body.mass",
     "at_most": 1e+20
    },
-   "text": "At {mass_kg}, this moon is less a moon than an ambitious rock.",
+   "text": "At {body.mass}, this moon is less a moon than an ambitious rock.",
    "weight": 2,
    "uses": [
     "page"
@@ -1405,10 +1405,10 @@
    "about": "world",
    "topic": "rocks",
    "when": {
-    "fact": "interior.core_fraction",
+    "fact": "interior.core_mass_fraction",
     "at_least": 0.5
    },
-   "text": "Its core is {interior.core_fraction} of the planet. The rest is mostly packaging.",
+   "text": "Its core is {interior.core_mass_fraction} of the planet. The rest is mostly packaging.",
    "weight": 2,
    "uses": [
     "page"
@@ -1419,10 +1419,10 @@
    "about": "world",
    "topic": "heat",
    "when": {
-    "fact": "orbit.semi_major_axis_m",
+    "fact": "orbit.semi_major_axis",
     "at_most": 15000000000.0
    },
-   "text": "Orbiting {orbit.semi_major_axis_m} from its star, this world has a very close working relationship with the sun.",
+   "text": "Orbiting {orbit.semi_major_axis} from its star, this world has a very close working relationship with the sun.",
    "weight": 2,
    "uses": [
     "page"
@@ -1699,7 +1699,7 @@
    "about": "world",
    "topic": "heat",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_least": 500
    },
    "text": "The surface is hot enough to melt the Guide's warranty.",
@@ -1713,7 +1713,7 @@
    "about": "world",
    "topic": "cold",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_most": 150
    },
    "text": "Cold enough that even the jokes freeze. Wrap up.",
@@ -1727,7 +1727,7 @@
    "about": "world",
    "topic": "air",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_most": 100
    },
    "text": "There is almost no air here. Bring your own, and do not lend it to anyone.",
@@ -1741,7 +1741,7 @@
    "about": "world",
    "topic": "danger",
    "when": {
-    "fact": "hazards",
+    "fact": "story.hazards",
     "present": true
    },
    "text": "Hazards are listed. The Guide suggests reading them before, rather than during.",
@@ -1764,7 +1764,7 @@
    "about": "world",
    "topic": "air",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_least": 2000000
    },
    "text": "The air here is thick enough to lean on. Do not lean on it.",
@@ -1853,7 +1853,7 @@
    "about": "world",
    "topic": "water",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "at_least": 0.01
    },
    "text": "Water adjacent. Estate agents say this about everything, but here, for once, they are right.",
@@ -1866,7 +1866,7 @@
    "about": "world",
    "topic": "water",
    "when": {
-    "fact": "ocean.fraction",
+    "fact": "surface.liquid_fraction",
     "at_least": 0.3
    },
    "text": "The tide comes in, the tide goes out. The locals have built a whole philosophy on this and still argue about the middle bit.",
@@ -1907,11 +1907,11 @@
    "when": {
     "all": [
      {
-      "fact": "surface.temp_mean_k",
+      "fact": "planet.surface_temperature",
       "at_most": 200
      },
      {
-      "fact": "ocean.fraction",
+      "fact": "surface.liquid_fraction",
       "at_most": 0
      }
     ]
@@ -1926,7 +1926,7 @@
    "about": "moon",
    "topic": "ice",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_most": 150
    },
    "text": "Excellent skating, terrible falling. The Guide suggests doing one without the other.",
@@ -1992,7 +1992,7 @@
    "about": "world",
    "topic": "giants",
    "when": {
-    "fact": "mass_kg",
+    "fact": "body.mass",
     "at_least": 1.9e+27
    },
    "text": "So large it has its own opinion about where the middle of the system is.",
@@ -2005,7 +2005,7 @@
    "about": "world",
    "topic": "cold",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_most": 230
    },
    "text": "A kettle left out here overnight is a museum piece by morning.",
@@ -2018,7 +2018,7 @@
    "about": "world",
    "topic": "cold",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_most": 180
    },
    "text": "Do not stick your tongue to anything. Do not stick anything to anything. Do not stick around.",
@@ -2031,7 +2031,7 @@
    "about": "world",
    "topic": "heat",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_least": 350
    },
    "text": "Sunscreen is advised, along with shade, distance, and possibly a different planet.",
@@ -2044,7 +2044,7 @@
    "about": "world",
    "topic": "heat",
    "when": {
-    "fact": "surface.temp_mean_k",
+    "fact": "planet.surface_temperature",
     "at_least": 600
    },
    "text": "Hot enough that the rocks have started thinking seriously about a career as soup.",
@@ -2059,11 +2059,11 @@
    "when": {
     "all": [
      {
-      "fact": "atmosphere.pressure_pa",
+      "fact": "atmosphere.surface_pressure",
       "at_most": 1000
      },
      {
-      "fact": "ocean.fraction",
+      "fact": "surface.liquid_fraction",
       "at_most": 0
      }
     ]
@@ -2078,7 +2078,7 @@
    "about": "moon",
    "topic": "rocks",
    "when": {
-    "fact": "atmosphere.pressure_pa",
+    "fact": "atmosphere.surface_pressure",
     "at_most": 1000
    },
    "text": "Rocks. The Guide has nothing against rocks. Some of its best friends are rocks.",

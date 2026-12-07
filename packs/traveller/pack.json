@@ -235,7 +235,7 @@
     [
      "traveller.pp_co2",
      {
-      "field": "atmosphere.pp.co2",
+      "field": "atmosphere.partial_pressure.co2",
       "scale": "linear",
       "label": "carbon dioxide partial pressure",
       "span": [
@@ -243,13 +243,14 @@
        100
       ],
       "unit": "bar",
+      "divide_by": 100000.0,
       "provisional": true
      }
     ],
     [
      "traveller.pp_o2",
      {
-      "field": "atmosphere.pp.o2",
+      "field": "atmosphere.partial_pressure.o2",
       "scale": "linear",
       "label": "oxygen partial pressure",
       "span": [
@@ -257,13 +258,14 @@
        10
       ],
       "unit": "bar",
+      "divide_by": 100000.0,
       "provisional": true
      }
     ],
     [
      "traveller.pp_so2",
      {
-      "field": "atmosphere.pp.so2",
+      "field": "atmosphere.partial_pressure.so2",
       "scale": "linear",
       "label": "sulphur dioxide partial pressure",
       "span": [
@@ -271,6 +273,7 @@
        10
       ],
       "unit": "bar",
+      "divide_by": 100000.0,
       "provisional": true
      }
     ],
@@ -6595,10 +6598,10 @@
        "tag": "traveller.prep.oxygen",
        "when": {
         "if": "compare",
-        "left": "atmosphere.pp.o2",
+        "left": "atmosphere.partial_pressure.o2",
         "op": "ge",
         "right": "atmosphere.surface_pressure",
-        "factor": 1e-06
+        "factor": 0.1
        }
       },
       {
@@ -6609,23 +6612,23 @@
         "of": [
          {
           "if": "range",
-          "field": "atmosphere.pp.so2",
-          "min": 0.001
+          "field": "atmosphere.partial_pressure.so2",
+          "min": 100.0
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.cl2",
-          "min": 0.001
+          "field": "atmosphere.partial_pressure.cl2",
+          "min": 100.0
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.f2",
-          "min": 0.001
+          "field": "atmosphere.partial_pressure.f2",
+          "min": 100.0
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.h2so4",
-          "min": 0.001
+          "field": "atmosphere.partial_pressure.h2so4",
+          "min": 100.0
          },
          {
           "if": "is",
@@ -6672,18 +6675,18 @@
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.co2",
-          "min": 0.005000000000000001
+          "field": "atmosphere.partial_pressure.co2",
+          "min": 500.00000000000006
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.o2",
-          "min": 0.5000000000000001
+          "field": "atmosphere.partial_pressure.o2",
+          "min": 50000.00000000001
          },
          {
           "if": "range",
-          "field": "atmosphere.pp.so2",
-          "min": 1e-05
+          "field": "atmosphere.partial_pressure.so2",
+          "min": 1.0
          }
         ]
        }
@@ -7850,8 +7853,8 @@
        "label": "Oxygen partial pressure (bar)",
        "source": {
         "from": "value",
-        "field": "atmosphere.pp.o2",
-        "times": 1.0,
+        "field": "atmosphere.partial_pressure.o2",
+        "times": 1e-05,
         "digits": 2
        }
       },
@@ -9536,10 +9539,10 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
-      "kind": "obvious",
+      "body.kind": "obvious",
       "body.radius": "obvious",
-      "colour": "obvious",
-      "spectral": "obvious",
+      "body.colour": "obvious",
+      "star.spectral_type": "obvious",
       "map.*": "obvious",
       "traveller.listed.*": "obvious",
       "traveller.zone": "obvious",
@@ -9547,10 +9550,11 @@
       "body.mass": "scanned",
       "atmosphere.*": "scanned",
       "surface.*": "scanned",
-      "luminosity_w": "scanned",
-      "hazards": "scanned",
+      "planet.*": "scanned",
+      "star.luminosity": "scanned",
+      "story.hazards": "scanned",
       "interior.*": "surveyed",
-      "resources": "surveyed",
+      "story.resources": "surveyed",
       "settlements.*": "surveyed",
       "society.*": "surveyed",
       "traveller.bases.*": "surveyed",
@@ -9633,7 +9637,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.astrometer.range_m"
+         "right": "observer.sensor.astrometer.range"
         },
         "hold_s": 3600
        }
@@ -9663,7 +9667,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.telescope_15au.range_m"
+         "right": "observer.sensor.telescope_15au.range"
         },
         "hold_s": 3600
        }
@@ -9693,7 +9697,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.telescope_2au.range_m"
+         "right": "observer.sensor.telescope_2au.range"
         },
         "hold_s": 3600
        }
@@ -9723,7 +9727,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.spectral_5au.range_m"
+         "right": "observer.sensor.spectral_5au.range"
         },
         "hold_s": 3600
        }
@@ -9753,7 +9757,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.spectral_1au.range_m"
+         "right": "observer.sensor.spectral_1au.range"
         },
         "hold_s": 3600
        }
@@ -9783,7 +9787,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.bio_scanner.range_m"
+         "right": "observer.sensor.bio_scanner.range"
         },
         "hold_s": 3600
        }
@@ -9875,10 +9879,10 @@
        "traveller.thrust_g": 2.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 3.0,
-       "sensor.astrometer.range_m": 7479893535000.0,
-       "sensor.telescope_2au.range_m": 299195741400.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.astrometer.range": 7479893535000.0,
+       "sensor.telescope_2au.range": 299195741400.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 4.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 1.0,
@@ -9910,9 +9914,9 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 1.0,
        "traveller.cargo_dt": 82.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
-       "sensor.search_radar.range_m": 500000000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
+       "sensor.search_radar.range": 500000000.0,
        "construct.crew_max": 10.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 4.0,
@@ -9943,9 +9947,9 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 64.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
-       "sensor.search_radar.range_m": 500000000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
+       "sensor.search_radar.range": 500000000.0,
        "construct.crew_max": 11.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 5.0,
@@ -9976,9 +9980,9 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 1.0,
        "traveller.cargo_dt": 200.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
-       "sensor.search_radar.range_m": 500000000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
+       "sensor.search_radar.range": 500000000.0,
        "construct.crew_max": 14.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 5.0,
@@ -10009,9 +10013,9 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 3.0,
        "traveller.cargo_dt": 120.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
-       "sensor.search_radar.range_m": 500000000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
+       "sensor.search_radar.range": 500000000.0,
        "construct.crew_max": 30.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 9.0,
@@ -10042,8 +10046,8 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 1.0,
        "traveller.cargo_dt": 15.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 10.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 4.0,
@@ -10072,10 +10076,10 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 11.0,
-       "sensor.telescope_2au.range_m": 299195741400.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.bio_scanner.range_m": 10000000.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.telescope_2au.range": 299195741400.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.bio_scanner.range": 10000000.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 11.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 5.0,
@@ -10105,9 +10109,9 @@
        "traveller.thrust_g": 2.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 25.0,
-       "sensor.spectral_1au.range_m": 149597870700.0,
-       "sensor.gravimetric.range_m": 25000000.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.spectral_1au.range": 149597870700.0,
+       "sensor.gravimetric.range": 25000000.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 4.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 2.0,
@@ -10137,10 +10141,10 @@
        "traveller.thrust_g": 2.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 10.0,
-       "sensor.telescope_15au.range_m": 2243968060500.0,
-       "sensor.spectral_5au.range_m": 747989353500.0,
-       "sensor.bio_scanner.range_m": 10000000.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.telescope_15au.range": 2243968060500.0,
+       "sensor.spectral_5au.range": 747989353500.0,
+       "sensor.bio_scanner.range": 10000000.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 20.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 5.0,
@@ -10171,11 +10175,11 @@
        "traveller.thrust_g": 4.0,
        "traveller.jump": 3.0,
        "traveller.cargo_dt": 20.0,
-       "sensor.astrometer.range_m": 7479893535000.0,
-       "sensor.spectral_5au.range_m": 747989353500.0,
-       "sensor.search_radar.range_m": 500000000.0,
-       "sensor.thermal_ir.range_m": 50000000.0,
-       "sensor.gravimetric.range_m": 25000000.0,
+       "sensor.astrometer.range": 7479893535000.0,
+       "sensor.spectral_5au.range": 747989353500.0,
+       "sensor.search_radar.range": 500000000.0,
+       "sensor.thermal_ir.range": 50000000.0,
+       "sensor.gravimetric.range": 25000000.0,
        "construct.crew_max": 20.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 11.0,
@@ -10206,9 +10210,9 @@
        "traveller.thrust_g": 3.0,
        "traveller.jump": 3.0,
        "traveller.cargo_dt": 50.0,
-       "sensor.spectral_5au.range_m": 747989353500.0,
-       "sensor.search_radar.range_m": 500000000.0,
-       "sensor.thermal_ir.range_m": 50000000.0,
+       "sensor.spectral_5au.range": 747989353500.0,
+       "sensor.search_radar.range": 500000000.0,
+       "sensor.thermal_ir.range": 50000000.0,
        "construct.crew_max": 45.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 15.0,
@@ -10239,9 +10243,9 @@
        "traveller.thrust_g": 4.0,
        "traveller.jump": 2.0,
        "traveller.cargo_dt": 160.0,
-       "sensor.search_radar.range_m": 500000000.0,
-       "sensor.thermal_ir.range_m": 50000000.0,
-       "sensor.passive_rf.range_m": 14959787070000.0,
+       "sensor.search_radar.range": 500000000.0,
+       "sensor.thermal_ir.range": 50000000.0,
+       "sensor.passive_rf.range": 14959787070000.0,
        "construct.crew_max": 20.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 10.0,
@@ -10273,8 +10277,8 @@
        "traveller.thrust_g": 1.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 13.0,
-       "sensor.visual_cam.range_m": 50000.0,
-       "sensor.datalink.range_m": 500.0,
+       "sensor.visual_cam.range": 50000.0,
+       "sensor.datalink.range": 500.0,
        "construct.crew_max": 5.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 1.0,
@@ -10304,8 +10308,8 @@
        "traveller.thrust_g": 6.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 3.0,
-       "sensor.visual_cam.range_m": 50000.0,
-       "sensor.datalink.range_m": 500.0,
+       "sensor.visual_cam.range": 50000.0,
+       "sensor.datalink.range": 500.0,
        "construct.crew_max": 11.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 1.0,
@@ -10335,8 +10339,8 @@
        "traveller.thrust_g": 5.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 6.0,
-       "sensor.visual_cam.range_m": 50000.0,
-       "sensor.datalink.range_m": 500.0,
+       "sensor.visual_cam.range": 50000.0,
+       "sensor.datalink.range": 500.0,
        "construct.crew_max": 17.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 1.0,
@@ -10366,8 +10370,8 @@
        "traveller.thrust_g": 4.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 30.0,
-       "sensor.visual_cam.range_m": 50000.0,
-       "sensor.datalink.range_m": 500.0,
+       "sensor.visual_cam.range": 50000.0,
+       "sensor.datalink.range": 500.0,
        "construct.crew_max": 6.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 2.0,
@@ -10397,8 +10401,8 @@
        "traveller.thrust_g": 3.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 59.0,
-       "sensor.visual_cam.range_m": 50000.0,
-       "sensor.datalink.range_m": 500.0,
+       "sensor.visual_cam.range": 50000.0,
+       "sensor.datalink.range": 500.0,
        "construct.crew_max": 22.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 2.0,
@@ -10428,8 +10432,8 @@
        "traveller.thrust_g": 6.0,
        "traveller.jump": 0.0,
        "traveller.cargo_dt": 0.0,
-       "sensor.search_radar.range_m": 500000000.0,
-       "sensor.thermal_ir.range_m": 50000000.0,
+       "sensor.search_radar.range": 500000000.0,
+       "sensor.thermal_ir.range": 50000000.0,
        "construct.crew_max": 1.0,
        "construct.source": "Traveller standard ships: figures for this pack (no rules text or art)",
        "traveller.crew": 1.0,
@@ -10456,11 +10460,11 @@
       "kind": "ship",
       "label": "Heavy lifter (single stage to orbit)",
       "facts": {
-       "construct.mass_kg": 100000.0,
-       "construct.length_m": 95.0,
-       "construct.cargo_t": 100.0,
+       "construct.mass": 100000.0,
+       "construct.length": 95.0,
+       "construct.cargo_capacity": 100000.0,
        "construct.crew_max": 20.0,
-       "construct.power_mw": 16.0,
+       "construct.power": 16000000.0,
        "construct.modules": [
         "large cargo bay",
         "header tanks",
@@ -10486,11 +10490,11 @@
       "kind": "station",
       "label": "Highport, class A",
       "facts": {
-       "construct.mass_kg": 50000000000.0,
-       "construct.length_m": 2000.0,
-       "construct.cargo_t": 1000000.0,
+       "construct.mass": 50000000000.0,
+       "construct.length": 2000.0,
+       "construct.cargo_capacity": 1000000000.0,
        "construct.crew_max": 50000.0,
-       "construct.power_mw": 10000.0,
+       "construct.power": 10000000000.0,
        "construct.modules": [
         "shipyard (jump ships)",
         "refined fuel plant",
@@ -10520,7 +10524,7 @@
       "kind": "station",
       "label": "Highport, class B",
       "facts": {
-       "construct.mass_kg": 20000000000.0,
+       "construct.mass": 20000000000.0,
        "construct.crew_max": 10000.0,
        "construct.modules": [
         "shipyard (small craft)",
@@ -10550,7 +10554,7 @@
       "kind": "station",
       "label": "Naval base",
       "facts": {
-       "construct.mass_kg": 80000000000.0,
+       "construct.mass": 80000000000.0,
        "construct.crew_max": 20000.0,
        "construct.modules": [
         "heavy weapon emplacements",
@@ -10579,7 +10583,7 @@
       "kind": "station",
       "label": "Naval depot",
       "facts": {
-       "construct.mass_kg": 100000000000000.0,
+       "construct.mass": 100000000000000.0,
        "construct.crew_max": 500000.0,
        "construct.modules": [
         "capital ship drydocks",
@@ -10609,10 +10613,10 @@
       "kind": "station",
       "label": "Scout base",
       "facts": {
-       "sensor.astrometer.range_m": 7479893535000.0,
-       "sensor.telescope_15au.range_m": 2243968060500.0,
-       "sensor.spectral_5au.range_m": 747989353500.0,
-       "construct.mass_kg": 500000.0,
+       "sensor.astrometer.range": 7479893535000.0,
+       "sensor.telescope_15au.range": 2243968060500.0,
+       "sensor.spectral_5au.range": 747989353500.0,
+       "construct.mass": 500000.0,
        "construct.crew_max": 500.0,
        "construct.modules": [
         "long-range sensors",
@@ -10640,7 +10644,7 @@
       "kind": "station",
       "label": "Way station",
       "facts": {
-       "construct.mass_kg": 1000000000.0,
+       "construct.mass": 1000000000.0,
        "construct.crew_max": 1000.0,
        "construct.modules": [
         "courier tender clamps",
@@ -10668,7 +10672,7 @@
       "kind": "station",
       "label": "Research station",
       "facts": {
-       "construct.mass_kg": 200000.0,
+       "construct.mass": 200000.0,
        "construct.crew_max": 200.0,
        "construct.modules": [
         "containment labs",
@@ -10694,7 +10698,7 @@
       "kind": "station",
       "label": "Corsair base",
       "facts": {
-       "construct.mass_kg": 100000000000.0,
+       "construct.mass": 100000000000.0,
        "construct.crew_max": 300.0,
        "construct.modules": [
         "hidden hangar",
@@ -10722,7 +10726,7 @@
       "kind": "site",
       "label": "Downport",
       "facts": {
-       "construct.mass_kg": 1000000000.0,
+       "construct.mass": 1000000000.0,
        "construct.crew_max": 500.0,
        "construct.modules": [
         "landing grid",
@@ -10748,7 +10752,7 @@
       "kind": "site",
       "label": "Spaceport, class D",
       "facts": {
-       "construct.mass_kg": 100000.0,
+       "construct.mass": 100000.0,
        "construct.crew_max": 20.0,
        "construct.modules": [
         "landing pad",
@@ -10774,7 +10778,7 @@
       "kind": "site",
       "label": "Landing beacon, class E",
       "facts": {
-       "construct.mass_kg": 500.0,
+       "construct.mass": 500.0,
        "construct.modules": [
         "navigation beacon",
         "wind sock"
@@ -10795,7 +10799,7 @@
       "kind": "site",
       "label": "Planetary military base",
       "facts": {
-       "construct.mass_kg": 5000000000.0,
+       "construct.mass": 5000000000.0,
        "construct.crew_max": 10000.0,
        "construct.modules": [
         "defence silos",
@@ -11662,6 +11666,17 @@
        "template.solar_array"
       ],
       "describes": "how well its crew keeps to orders and drill, from 0 to 1; programs read it (a patrol reacts faster when it is high)"
+     }
+    ]
+   },
+   "facts": {
+    "about": "Traveller's own stored facts: world codes, bases, zones and the standard ships' game figures.",
+    "kinds": [
+     {
+      "id": "traveller.**",
+      "shape": "any",
+      "stability": "settling",
+      "describes": "a Traveller code, base, zone or ship figure, in the game's own terms"
      }
     ]
    },

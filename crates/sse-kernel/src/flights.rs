@@ -1450,7 +1450,7 @@ pub(crate) struct Commit<'a> {
 }
 
 /// The tank levels a leg leaves on arrival (`tanks`: kept kind to value,
-/// such as `fuel.propellant_t`), as the planner counted them, refuels on the
+/// such as `fuel.propellant`), as the planner counted them, refuels on the
 /// way included. A kind the record does not keep is refused when written.
 fn tanks_of(leg: &serde_json::Value) -> Result<BTreeMap<String, f64>, Response> {
     let Some(t) = leg.get("tanks") else {

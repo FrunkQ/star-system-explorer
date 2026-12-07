@@ -64,23 +64,11 @@
       "body"
      ],
      "when": {
-      "if": "all",
-      "of": [
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "star.effective_temperature"
-        }
-       },
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "mass_sun"
-        }
-       }
-      ]
+      "if": "not",
+      "p": {
+       "if": "has",
+       "field": "star.effective_temperature"
+      }
      },
      "chance": 0.03
     },
@@ -91,23 +79,11 @@
       "body"
      ],
      "when": {
-      "if": "all",
-      "of": [
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "star.effective_temperature"
-        }
-       },
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "mass_sun"
-        }
-       }
-      ]
+      "if": "not",
+      "p": {
+       "if": "has",
+       "field": "star.effective_temperature"
+      }
      },
      "chance": 0.05
     },
@@ -118,23 +94,11 @@
       "body"
      ],
      "when": {
-      "if": "all",
-      "of": [
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "star.effective_temperature"
-        }
-       },
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "mass_sun"
-        }
-       }
-      ]
+      "if": "not",
+      "p": {
+       "if": "has",
+       "field": "star.effective_temperature"
+      }
      },
      "chance": 0.08
     },
@@ -145,23 +109,11 @@
       "body"
      ],
      "when": {
-      "if": "all",
-      "of": [
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "star.effective_temperature"
-        }
-       },
-       {
-        "if": "not",
-        "p": {
-         "if": "has",
-         "field": "mass_sun"
-        }
-       }
-      ]
+      "if": "not",
+      "p": {
+       "if": "has",
+       "field": "star.effective_temperature"
+      }
      },
      "chance": 0.02
     }

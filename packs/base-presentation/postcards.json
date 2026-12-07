@@ -263,7 +263,7 @@
       },
       {
        "address": "u:kestrel/sys:@1",
-       "field": "system.position_map_units",
+       "field": "map.position",
        "value": {
         "x": 0,
         "y": 0,
@@ -354,7 +354,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.axial_tilt",
+       "field": "body.obliquity",
        "value": 0.40910517666747087
       },
       {
@@ -379,13 +379,13 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_pressure",
+       "field": "atmosphere.surface_pressure",
        "value": 101299.99999999999
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_water_oceans",
-       "value": 1.0004446579822788
+       "field": "hydrosphere.water_mass",
+       "value": 1.4006225211751903e+21
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
@@ -404,7 +404,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -520,7 +520,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@3",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -596,7 +596,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/craft:@1",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -922,7 +922,7 @@
       },
       {
        "address": "u:kestrel/sys:@1",
-       "field": "system.position_map_units",
+       "field": "map.position",
        "value": {
         "x": 0,
         "y": 0,
@@ -1013,7 +1013,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.axial_tilt",
+       "field": "body.obliquity",
        "value": 0.40910517666747087
       },
       {
@@ -1038,13 +1038,13 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_pressure",
+       "field": "atmosphere.surface_pressure",
        "value": 101299.99999999999
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_water_oceans",
-       "value": 1.0004446579822788
+       "field": "hydrosphere.water_mass",
+       "value": 1.4006225211751903e+21
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
@@ -1063,7 +1063,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -1179,7 +1179,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@3",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -1255,7 +1255,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/craft:@1",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -1557,7 +1557,7 @@
       },
       {
        "address": "u:kestrel/sys:@1",
-       "field": "system.position_map_units",
+       "field": "map.position",
        "value": {
         "x": 0,
         "y": 0,
@@ -1648,7 +1648,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.axial_tilt",
+       "field": "body.obliquity",
        "value": 0.40910517666747087
       },
       {
@@ -1673,13 +1673,13 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_pressure",
+       "field": "atmosphere.surface_pressure",
        "value": 101299.99999999999
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "body.surface_water_oceans",
-       "value": 1.0004446579822788
+       "field": "hydrosphere.water_mass",
+       "value": 1.4006225211751903e+21
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
@@ -1698,7 +1698,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@2",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {
@@ -1814,7 +1814,7 @@
       },
       {
        "address": "u:kestrel/sys:@1/body:@3",
-       "field": "orbit.epoch_v3_ms",
+       "field": "orbit.epoch",
        "value": 0
       },
       {

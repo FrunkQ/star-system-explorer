@@ -223,8 +223,8 @@ fn check_kind(k: &FactKind) -> Vec<String> {
 }
 
 /// Single-word names kept from the start: what a thing is called, where it
-/// hangs and whether it is withdrawn.
-pub const BARE: [&str; 4] = ["name", "parent", "withdrawn", "description"];
+/// hangs, whether it is withdrawn, and the class word a GM gave it.
+pub const BARE: [&str; 5] = ["name", "parent", "withdrawn", "description", "class"];
 
 impl FactTable {
     /// From each pack's `provides.other.facts`, bottom of the stack first.

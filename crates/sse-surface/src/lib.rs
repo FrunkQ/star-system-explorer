@@ -434,7 +434,7 @@ pub struct Body {
     pub star_z: Option<f64>,
     /// GH1: the heat welling up from inside a giant now, W/m² over its
     /// sphere, where it was measured (a catalogue's
-    /// `interior.internal_heat_flux`). None: a giant's is worked out from
+    /// `interior.heat_flow`). None: a giant's is worked out from
     /// its mass and age (`giant_field::own_heat_w_m2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_heat_w_m2: Option<f64>,

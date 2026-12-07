@@ -1,6 +1,8 @@
 // Words for a construct's facts (V3 gap 13): a field's last part made plain,
-// with the unit its suffix names. Presentation only; a pack's vocabulary
+// with its unit: the fact table's SI unit (FR1), else the unit a pack's own
+// name ends in (Traveller's "_dt"). Presentation only; a pack's vocabulary
 // terms win where it has them.
+import { factRow } from "../../../ui-contract/src/index.ts";
 
 const UNITS: Record<string, string> = { dt: "dT", g: "g", m: "m", kg: "kg", t: "t", mw: "MW", km: "km", s: "s", pc: "pc" };
 
@@ -12,7 +14,9 @@ export function fieldWords(field: string, terms: Record<string, string> = {}): {
   const u = parts.length > 1 ? UNITS[parts[parts.length - 1]!] : undefined;
   const words = (u ? parts.slice(0, -1) : parts).join(" ");
   const range = field.startsWith("sensor.") ? `${field.split(".")[1]!.replace(/_/g, " ")} ${words}` : words;
-  return u ? { label: range, unit: u } : { label: range };
+  const row = u ? undefined : factRow(field);
+  const unit = u ?? (row?.unit && row.unit !== "1" ? row.unit : undefined);
+  return unit ? { label: range, unit } : { label: range };
 }
 
 /** A value in words: numbers with honest precision, big ones as powers of ten. */

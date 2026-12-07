@@ -5,7 +5,7 @@
 use sse_core::math as m;
 use std::path::PathBuf;
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -23,7 +23,7 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
 }
 
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -969,7 +969,7 @@ fn mining_out_a_rock_takes_its_label() {
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"authored","source":"test",
-        "edits":[{"address": ship, "field": "mining.rate_kg_h", "value": held / 4.0}]}),
+        "edits":[{"address": ship, "field": "mining.rate", "value": held / 4.0 / 3600.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     // One hour takes a quarter; the label stays.
@@ -1857,7 +1857,7 @@ fn sol_moons_and_rings_shade_the_climate() {
 }
 
 /// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
-/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// own spec. Base-sol's Earth carries its water as `hydrosphere.water_mass`
 /// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
 /// the flag, so Earth went into the look-ahead dry and the Sun's brightening
 /// never boiled its seas (found by the controls walk, 29 Nov 2026).

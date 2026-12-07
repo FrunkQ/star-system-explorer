@@ -43,13 +43,13 @@
             "describes": "the kind of being this person is (human, or a pack's species); blank when not stated"
           },
           {
-            "id": "aboard.age_yr",
+            "id": "aboard.age",
             "shape": "number",
-            "range": [0.0, 1000000.0],
-            "unit": "yr",
+            "range": [0.0, 31557600000000.0],
+            "unit": "s",
             "tier": "scanned",
             "writers": ["gm"],
-            "describes": "this person's own age in years on the date it was set; it moves on while they are awake"
+            "describes": "this person's own age in seconds on the date it was set; it moves on while they are awake"
           },
           {
             "id": "aboard.what",
@@ -83,22 +83,22 @@
             "describes": "the share of oxygen and water the life support recovers on this ship or station, from 0 (none) to 1 (closed loop)"
           },
           {
-            "id": "fuel.propellant_t",
+            "id": "fuel.propellant",
             "shape": "number",
             "range": [0.0, 1e15],
-            "unit": "t",
+            "unit": "kg",
             "tier": "scanned",
             "writers": ["gm"],
-            "describes": "reaction mass in this ship's tanks now, tonnes; full (its own wet less dry mass) when never set"
+            "describes": "reaction mass in this ship's tanks now, kg; full (its own wet less dry mass) when never set"
           },
           {
-            "id": "fuel.jump_t",
+            "id": "fuel.jump",
             "shape": "number",
             "range": [0.0, 1e15],
-            "unit": "t",
+            "unit": "kg",
             "tier": "scanned",
             "writers": ["gm"],
-            "describes": "jump fuel in this ship's tanks now, tonnes (a pack's FTL drive); full when never set"
+            "describes": "jump fuel in this ship's tanks now, kg (a pack's FTL drive); full when never set"
           }
         ]
       },
