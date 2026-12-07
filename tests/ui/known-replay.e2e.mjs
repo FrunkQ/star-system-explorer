@@ -4,26 +4,20 @@
 // desk pressed (the kernel's set_known), then the table is shared: the joining screen replays the GM's log to the same
 // state and goes live, never asking to Reload.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { desk as toDesk, go, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const base = server.base;
 
 try {
   const browser = pinClock(await chromium.launch());
   const errors = [];
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-  await gm.locator('[data-door="sol"]').click();
+  collectErrors(gm, errors);
+  await startAt(gm, base, "sol");
   const earthDot = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
   await earthDot.waitFor({ timeout: 20000 });
   await go(gm, "packs");
@@ -60,7 +54,7 @@ try {
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();
   const pl = await context.newPage();
-  pl.on("pageerror", (e) => errors.push(`player: ${e.message}`));
+  collectErrors(pl, errors, "player");
   await pl.goto(await gm.getAttribute("[data-players-link]", "data-players-link"));
   await pl.waitForFunction(() => {
     const f = document.querySelector("footer[data-link]");

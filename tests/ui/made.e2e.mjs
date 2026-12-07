@@ -4,16 +4,13 @@
 // save (on 6 Dec 2026 none of them was). With this device's copies gone, as on another device, reopening the campaign
 // puts every one back, and the lens is offered in the lens list again.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
 const asked = process.argv.slice(2).filter((a) => ["chromium", "firefox", "webkit"].includes(a));
 const engines = asked.length ? asked : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 const made = {
   lenses: [{ schema: "sse.lens/1", id: "mine.made-check", name: "Made check", origin: "mine" }],
   styles: [{ schema: "sse.style/1", id: "made-check-style", name: "Made check style" }],
@@ -26,7 +23,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     await page.goto(`http://localhost:${port}/#chart`);
     await ready();
