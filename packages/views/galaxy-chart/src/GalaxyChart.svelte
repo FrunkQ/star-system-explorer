@@ -19,7 +19,7 @@
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
   const viewed = $derived(viewOptions(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
-  const turned = $derived(shownView.style === "3d" || shownView.style === "true");
+  const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
   const first = untrack(() => ({ halo: String(params.halo ?? "home"), layer: String(params.layer ?? "metals") }));
   // A named halo, or a catalogued halo's address picked on the cluster map (V9).
   type HaloKey = string;
@@ -248,7 +248,7 @@
       <div class="disc">
         {#if turned}
           <div class="frame3d">
-            {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} />{/snippet}
+            {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} />{/snippet}
             {#if viewed.composite}
               <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
               <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>

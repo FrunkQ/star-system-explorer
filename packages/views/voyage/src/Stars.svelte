@@ -115,6 +115,11 @@
     const out = new Map<string, { address: string; xyz_pc: readonly number[]; fuel: string[]; odds?: number }>();
     if (!plan) for (const s of cell?.systems ?? []) out.set(s.address, { address: s.address, xyz_pc: s.xyz_pc, fuel: knownFuel[s.address] ?? [] });
     for (const s of plan?.systems ?? []) out.set(s.address, { address: s.address, xyz_pc: s.xyz_pc, fuel: s.fuel, ...(s.fuel_odds !== undefined ? { odds: s.fuel_odds } : {}) });
+    // A star the GM picked stays on the map. A plan draws only the systems within 3 pc of its route, so a star picked from
+    // the cell while the computer was still charting used to vanish when the plan landed, and its "Put its first hex on"
+    // and fuel buttons went with it (the sector e2e on a slow runner, 6 Dec 2026: the button was detached mid-click).
+    const kept = picked && !out.has(picked) ? cell?.systems.find((s) => s.address === picked) : undefined;
+    if (kept) out.set(kept.address, { address: kept.address, xyz_pc: kept.xyz_pc, fuel: knownFuel[kept.address] ?? [] });
     return [...out.values()];
   });
   const W = 560;

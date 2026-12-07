@@ -1,5 +1,6 @@
 [
  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "reference_tiles", "body": "moon", "tiles": []},
  {"op": "read_ground_character", "fixture": "Moon", "quick": true, "points": [[0, 0], [-45, 150]], "site": {"lat_deg": 20, "lon_deg": 60, "radius_m": 1500.0, "min_size_m": 10.0}},
  {"op": "read_ground_character", "fixture": "Mercury", "quick": true, "points": [[10, 10], [60, -30]], "site": {"lat_deg": 10, "lon_deg": 10, "radius_m": 1500.0, "min_size_m": 10.0}},
  {"op": "read_ground_character", "fixture": "Mars", "quick": true, "points": [[0, 0], [-45, 150], [70, -100]], "site": {"lat_deg": -45, "lon_deg": 150, "radius_m": 1500.0, "min_size_m": 10.0}},

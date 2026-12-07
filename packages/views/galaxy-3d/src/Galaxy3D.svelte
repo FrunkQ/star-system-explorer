@@ -9,7 +9,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { basis, createStage, DRAG_SLOP_PX, galaxyFace, glowPicture, heightAt, keyCam, scarsAt, sheetWeights, turnCam, wheelCam, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -20,6 +20,7 @@
     tier = "gpu-basic",
     onturned,
     reframe = 0,
+    wire = null,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -31,6 +32,8 @@
     onturned?: () => void;
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing. */
     reframe?: number;
+    /** Wireframe (WF2): the disc in this look (wire-look.ts), bent by its scars; null draws the 3D diagram. */
+    wire?: WireLook | null;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -62,6 +65,27 @@
     }
     heightVersion++;
     return { z, version: heightVersion };
+  });
+  // Wireframe's disc (WF2): a polar grid over the disc's edge, each point lifted by the scars' bend, in the disc's own
+  // frame (kpc from its centre); its lines are every second ring, every third spoke and the arms.
+  const DISC_RINGS = 12;
+  const DISC_SPOKES = 36;
+  let discVersion = 0;
+  const disc = $derived.by(() => {
+    const R = chart.rings.at(-1)?.outer_kpc ?? outer;
+    const at = (r: number, a: number): [number, number, number] => [r * Math.cos(a), r * Math.sin(a), heightAt(scars, r, a)];
+    const positions = new Float32Array((1 + DISC_RINGS * DISC_SPOKES) * 3);
+    positions.set(at(0, 0), 0);
+    for (let i = 1; i <= DISC_RINGS; i++) for (let k = 0; k < DISC_SPOKES; k++) positions.set(at((i / DISC_RINGS) * R, (k / DISC_SPOKES) * 2 * Math.PI), (1 + (i - 1) * DISC_SPOKES + k) * 3);
+    const idx: number[] = [];
+    const v = (i: number, k: number) => (i === 0 ? 0 : 1 + (i - 1) * DISC_SPOKES + (k % DISC_SPOKES));
+    for (let i = 0; i < DISC_RINGS; i++) for (let k = 0; k < DISC_SPOKES; k++) i === 0 ? idx.push(0, v(1, k), v(1, k + 1)) : idx.push(v(i, k), v(i + 1, k), v(i + 1, k + 1), v(i, k), v(i + 1, k + 1), v(i, k + 1));
+    const lines: [number, number, number][][] = [];
+    for (let i = 2; i <= DISC_RINGS; i += 2) lines.push(Array.from({ length: 97 }, (_, j) => at((i / DISC_RINGS) * R, (j / 96) * 2 * Math.PI)));
+    for (let k = 0; k < DISC_SPOKES; k += 3) lines.push(Array.from({ length: DISC_RINGS + 1 }, (_, i) => at((i / DISC_RINGS) * R, (k / DISC_SPOKES) * 2 * Math.PI)));
+    for (const arm of chart.arms) lines.push(arm.map(([r, phi]) => at(r, phi)));
+    discVersion++;
+    return { positions, index: new Uint32Array(idx), lines, version: discVersion };
   });
   const warped = $derived(scars.warp.rise > 0.005 || scars.ripples.length > 0 || scars.tilt_deg > 0.5);
   const LAYERS = sheetWeights(7);
@@ -140,7 +164,7 @@
 
   // Anything the picture is built from changed: the stage draws again.
   $effect(() => {
-    void [stage, w, h, eye, isTrue, picture, heights, hud, chart, shownBand];
+    void [stage, w, h, eye, isTrue, picture, heights, hud, chart, shownBand, wire];
     untrack(() => stage?.invalidate());
   });
 
@@ -168,6 +192,11 @@
       }));
       const glows: GpuGlow[] = pic.bulge ? [{ key: `bulge:${shownBand}`, version: pic.version, texture: { width: 64, data: pic.bulge }, rel: rel([0, 0, 0]), radius: 4 * pic.p.bulge.scale_kpc }] : [];
       return { scene: { look: "true", items: [], rings: hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [], sheets, glows, space: true, ground }, camera };
+    }
+    if (wire) {
+      // Wireframe: the disc as one bent shape (faces for Flat and Flat lit), its rings, spokes and arms as its lines.
+      const d = disc;
+      return { scene: { look: "lines", items: [], rings: hud ? [...sun] : [], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
     }
     // 3D: the chart's diagram turned, on the theme's ground.
     const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
@@ -262,7 +291,7 @@
   bind:this={host}
   role="application"
   aria-roledescription="3D galaxy"
-  aria-label={`The galaxy in ${isTrue ? "True" : "3D"}, ${shownBand === "visible" ? "visible light" : shownBand}`}
+  aria-label={`The galaxy in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, ${shownBand === "visible" ? "visible light" : shownBand}`}
   tabindex="0"
   onpointerdown={down}
   onpointermove={move}
@@ -273,7 +302,8 @@
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-galaxy-3d
   data-tier={using}
-  data-look={isTrue ? "true" : "3d"}
+  data-look={isTrue ? "true" : wire ? "wireframe" : "3d"}
+  data-wire={wire ?? undefined}
   data-band={isTrue ? shownBand : "chart"}
   data-seen={seen}
   data-hud={hud ? "on" : "off"}
