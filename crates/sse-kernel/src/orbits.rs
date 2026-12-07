@@ -18,7 +18,7 @@
 use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
-use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Event, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
@@ -1221,21 +1221,13 @@ pub fn campaign_now_event(ch: &Chronicle, root: &Address, at_s: i64) -> Result<E
         root.clone(),
         [(CAMPAIGN_NOW_FIELD.to_string(), Value::Int(at_s.into()))].into(),
     );
-    Event::new(EventBody {
-        kind: CAMPAIGN_NOW.into(),
-        subject: vec![root.clone()],
-        occurred_at: UniverseTime::ORIGIN,
-        activated_at: UniverseTime::ORIGIN,
-        recognised_at: ch.next_stamp(),
-        causes: vec![],
-        payload: Payload {
-            set,
-            ..Default::default()
-        },
-        evidence: Evidence::Authored,
-        publisher: Publisher::new("gm", "campaign-clock", "1"),
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    crate::author::seal(crate::author::author_event(
+        CAMPAIGN_NOW,
+        UniverseTime::ORIGIN,
+        ch.next_stamp(),
+        set,
+        Publisher::new("gm", "campaign-clock", "1"),
+    ))
 }
 
 /// The campaign's now, and the event that set it.

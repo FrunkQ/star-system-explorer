@@ -39,7 +39,7 @@ fn is_date_field(name: &str) -> bool {
 /// Every request op that takes a date, from the op table: each row's wire
 /// field names (`OpDef::fields`), so a new field is seen the moment it is
 /// declared on its `Request` variant.
-fn dated_ops(table: &[(&str, &[&str])]) -> Vec<String> {
+fn dated_ops(table: &[(&str, Vec<&str>)]) -> Vec<String> {
     let mut out: Vec<String> = table
         .iter()
         .filter(|(_, f)| f.iter().any(|n| is_date_field(n)))
@@ -50,10 +50,10 @@ fn dated_ops(table: &[(&str, &[&str])]) -> Vec<String> {
 }
 
 /// The op table as `dated_ops` reads it.
-fn table() -> Vec<(&'static str, &'static [&'static str])> {
+fn table() -> Vec<(&'static str, Vec<&'static str>)> {
     crate::protocol::Request::TABLE
         .iter()
-        .map(|d| (d.op, d.fields))
+        .map(|d| (d.op, d.fields().collect()))
         .collect()
 }
 
@@ -126,7 +126,7 @@ fn every_dated_op_is_declared_or_on_the_ledger() {
 #[test]
 fn the_check_fails_an_undeclared_dated_op() {
     let mut fake = table();
-    fake.push(("tide_at", &["body", "at_s"]));
+    fake.push(("tide_at", vec!["body", "at_s"]));
     let dated = dated_ops(&fake);
     assert!(dated.contains(&"tide_at".to_string()));
     let declared = declared_ops();

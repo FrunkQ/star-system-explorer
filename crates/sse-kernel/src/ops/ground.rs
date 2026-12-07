@@ -3,7 +3,76 @@
 use crate::protocol::args;
 use crate::*;
 
+/// The world a ground op reads: a named fixture, or a body of a system in
+/// the open universe (checked, with its formation run made sure of). Every
+/// ground op takes the same `fixture` or `system` + `body` + `at_s` subject.
+pub(crate) enum WorldAsk {
+    Fixture(String),
+    System {
+        system: String,
+        a: Address,
+        body: String,
+        at_s: Option<i64>,
+    },
+}
+
 impl Kernel {
+    /// Resolve a ground op's subject once (the one copy of the fixture /
+    /// system-and-body rule and of the universe check).
+    pub(crate) fn world_ask(
+        &mut self,
+        fixture: Option<String>,
+        system: Option<String>,
+        body: Option<String>,
+        at_s: Option<i64>,
+    ) -> Result<WorldAsk, Response> {
+        match (fixture, system, body) {
+            (Some(f), None, None) => Ok(WorldAsk::Fixture(f)),
+            (None, Some(system), Some(body)) => {
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &system)?;
+                u.ensure_run(&system, &a)?;
+                Ok(WorldAsk::System {
+                    system,
+                    a,
+                    body,
+                    at_s,
+                })
+            }
+            _ => Err(err(
+                "bad_request",
+                "give a fixture, or a system and one of its bodies",
+            )),
+        }
+    }
+
+    /// The survey subject for a resolved world. A system world needs the
+    /// open universe `world_ask` checked.
+    pub(crate) fn world_from<'a>(&'a self, w: &'a WorldAsk) -> survey::From<'a> {
+        match w {
+            WorldAsk::Fixture(f) => survey::From::Fixture(f),
+            WorldAsk::System {
+                system,
+                a,
+                body,
+                at_s,
+            } => {
+                let u = self
+                    .universe
+                    .as_ref()
+                    .expect("world_ask checked the universe is open");
+                survey::From::System {
+                    ch: &u.chronicle,
+                    seed: &u.seed,
+                    system: a,
+                    body,
+                    at_s: *at_s,
+                    run: u.runs.get(system),
+                }
+            }
+        }
+    }
+
     pub(crate) fn weather(
         &mut self,
         args::Weather {
@@ -83,58 +152,15 @@ impl Kernel {
         let tiles = tiles.unwrap_or_default();
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
-        let survey = match (fixture, system, body) {
-            (Some(f), None, None) => survey::survey_surface(survey::Request {
-                from: survey::From::Fixture(&f),
-                options: options.as_ref(),
-                tiles: &tiles,
-                quick,
-                limit,
-                reference: &self.observe.reference,
-            })?,
-            (None, Some(system), Some(body)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                survey::survey_surface(survey::Request {
-                    from: survey::From::System {
-                        ch: &u.chronicle,
-                        seed: &u.seed,
-                        system: &a,
-                        body: &body,
-                        at_s,
-                        run: u.runs.get(&system),
-                    },
-                    options: options.as_ref(),
-                    tiles: &tiles,
-                    quick,
-                    limit,
-                    reference: &self.observe.reference,
-                })?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give a fixture, or a system and one of its bodies",
-                ))
-            }
-        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let survey = survey::survey_surface(survey::Request {
+            from: self.world_from(&w),
+            options: options.as_ref(),
+            tiles: &tiles,
+            quick,
+            limit,
+            reference: &self.observe.reference,
+        })?;
         Ok(Response::SurfaceSurveyed { survey })
     }
 
@@ -161,44 +187,8 @@ impl Kernel {
             lon_deg,
             radius_km,
         };
-        let caves = match (fixture, system, body) {
-            (Some(f), None, None) => caves::survey_caves(ask(survey::From::Fixture(&f)))?,
-            (None, Some(system), Some(body)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                caves::survey_caves(ask(survey::From::System {
-                    ch: &u.chronicle,
-                    seed: &u.seed,
-                    system: &a,
-                    body: &body,
-                    at_s,
-                    run: u.runs.get(&system),
-                }))?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give a fixture, or a system and one of its bodies",
-                ))
-            }
-        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let caves = caves::survey_caves(ask(self.world_from(&w)))?;
         Ok(Response::CavesSurveyed { caves })
     }
 
@@ -228,44 +218,8 @@ impl Kernel {
             points: &points,
             site: site.as_ref(),
         };
-        let ground = match (fixture, system, body) {
-            (Some(f), None, None) => ground::read(ask(survey::From::Fixture(&f)))?,
-            (None, Some(system), Some(body)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                ground::read(ask(survey::From::System {
-                    ch: &u.chronicle,
-                    seed: &u.seed,
-                    system: &a,
-                    body: &body,
-                    at_s,
-                    run: u.runs.get(&system),
-                }))?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give a fixture, or a system and one of its bodies",
-                ))
-            }
-        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let ground = ground::read(ask(self.world_from(&w)))?;
         Ok(Response::GroundRead { ground })
     }
 
@@ -281,51 +235,13 @@ impl Kernel {
             frames_max,
         }: args::SurfaceFrames,
     ) -> Result<Response, Response> {
-        let ask = |from| (from, options.as_ref(), detail.as_deref());
-        let made = match (fixture, system, body) {
-            (Some(f), None, None) => {
-                let (fr, o, d) = ask(survey::From::Fixture(&f));
-                frames::surface_frames(fr, o, d, frames_max)?
-            }
-            (None, Some(system), Some(body)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                {
-                    let (fr, o, d) = ask(survey::From::System {
-                        ch: &u.chronicle,
-                        seed: &u.seed,
-                        system: &a,
-                        body: &body,
-                        at_s,
-                        run: u.runs.get(&system),
-                    });
-                    frames::surface_frames(fr, o, d, frames_max)?
-                }
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give a fixture, or a system and one of its bodies",
-                ))
-            }
-        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let made = frames::surface_frames(
+            self.world_from(&w),
+            options.as_ref(),
+            detail.as_deref(),
+            frames_max,
+        )?;
         Ok(Response::FramesMade { frames: made })
     }
 
@@ -354,44 +270,8 @@ impl Kernel {
             lon_deg,
             entry: entry.as_ref(),
         };
-        let descent = match (fixture, system, body) {
-            (Some(f), None, None) => descent::plan_descent(ask(survey::From::Fixture(&f)))?,
-            (None, Some(system), Some(body)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                descent::plan_descent(ask(survey::From::System {
-                    ch: &u.chronicle,
-                    seed: &u.seed,
-                    system: &a,
-                    body: &body,
-                    at_s,
-                    run: u.runs.get(&system),
-                }))?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give a fixture, or a system and one of its bodies",
-                ))
-            }
-        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
     }
 

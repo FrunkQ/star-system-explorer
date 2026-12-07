@@ -3089,6 +3089,12 @@ fn a_sector_imports_as_grown_systems() {
     );
     assert_eq!(e["type"], "sector_export", "{e}");
     assert_eq!(e["written"], 12, "{e}");
+    // A named sheet with no sector-file hints is refused, not a stopped kernel.
+    let bad = send(
+        serde_json::json!({"op": "export_sector", "scope": "u:kestrel",
+        "format": "t5_tab", "sheet": "traveller.extended", "at_s": 0}),
+    );
+    assert_eq!(bad["code"], "bad_sheet", "{bad}");
     let out = e["text"].as_str().unwrap();
     for w in worlds {
         let raw = w["raw"].as_str().unwrap();

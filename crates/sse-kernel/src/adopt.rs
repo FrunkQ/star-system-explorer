@@ -10,7 +10,7 @@
 use crate::err;
 use crate::protocol::{FormationRequest, Response, TileRequest};
 use crate::systems;
-use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Event, Evidence, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
@@ -77,22 +77,12 @@ fn event(
     evidence: Evidence,
     publisher: Publisher,
 ) -> Result<Event, Response> {
-    Event::new(EventBody {
-        kind: kind.into(),
-        subject,
-        occurred_at: at,
-        activated_at: at,
-        recognised_at: ch.next_stamp(),
-        causes,
-        payload: Payload {
-            set,
-            data,
-            ..Default::default()
-        },
-        evidence,
-        publisher,
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    let mut body = crate::author::author_event(kind, at, ch.next_stamp(), set, publisher);
+    body.subject = subject;
+    body.payload.data = data;
+    body.causes = causes;
+    body.evidence = evidence;
+    crate::author::seal(body)
 }
 
 fn json_value(j: &serde_json::Value) -> Result<Value, Response> {

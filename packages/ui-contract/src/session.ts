@@ -992,7 +992,7 @@ export class Session implements ViewSession {
   /** One system through the formation pipeline. Pure: nothing is written to the open universe. */
   async runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master generates systems" };
-    const r = await this.#call({ op: "run_formation", ...req });
+    const r = await this.#readOrWrite({ op: "run_formation", ...req });
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1576,7 +1576,7 @@ export class Session implements ViewSession {
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "waiting for the game master" };
   }
 
-  /** A request that writes only when applied (writes.ts WRITE_WHEN_APPLIED): a preview reads, an applied one goes through the write intent. The kernel's reply either way. */
+  /** A request that writes only when asked (its op's `writesWhen` field, writes.ts): a preview reads, a write goes through the write intent. The kernel's reply either way. */
   async #readOrWrite(request: { op: WriteOp } & Record<string, unknown>): Promise<Raw> {
     if (doorFor(request) === "read") return this.#call(request);
     const { op, ...ask } = request;
