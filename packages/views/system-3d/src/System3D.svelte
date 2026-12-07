@@ -1853,6 +1853,7 @@
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
+  data-sky-stars={sky ? sky.share.length / 3 : 0}
   data-rest={rest.length ? [...restDrawn].filter(([, q]) => q.disc_px >= 1).map(([id, q]) => `${byId(id)?.name ?? id}:${Math.round(q.disc_px * 10) / 10}`).join(" ") : undefined}
   data-flying={tweening ? "yes" : undefined}
   class:true-look={isTrue && using === "gpu"}
