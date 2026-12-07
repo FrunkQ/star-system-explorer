@@ -4610,11 +4610,11 @@ pub enum Request {
     /// `sse.box/1` box and checks it against the stack in force exactly
     /// as a load would: units through the formula, every letter wired,
     /// the worked examples, the box's own tests. `doc` checks a box
-    /// written by hand (or by Orac) the same way. `pack` is the pack it
-    /// will be saved on (default `campaign.physics`): an id another pack
-    /// already holds is refused. Every problem is answered in words;
-    /// nothing changes until the GM accepts the change request it goes
-    /// into. Read-only.
+    /// written by hand (or by Orac) the same way. Its id is
+    /// `local.<name>`: `sse.`, `campaign.`, another maker's first word
+    /// and an id already in the stack are refused, with a free name
+    /// offered. Every problem is answered in words. Read-only: the box
+    /// goes into a change set (`try_changes`).
     #[op(
         light,
         reads,
@@ -4628,21 +4628,20 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         doc: Option<serde_json::Value>,
-        #[serde(default)]
-        #[ts(optional)]
-        pack: Option<String>,
     },
     /// Add, remove and rewire the nodes of a physics flow, publish a
     /// kind from it, or set a node's value (the physics creator; drive API
-    /// design 4.7). The edits apply in order to `doc` (a draft of the
-    /// flow so far) or else to the flow in force; `boxes` are drafted
+    /// design 4.7). The edits apply in order to the flow in force (a
+    /// list of edits, never a whole copy of the flow); `boxes` are drafted
     /// boxes not yet in the stack, so a new node can use one. The answer
     /// is the edited flow, every problem in words (an unwired port, a unit
-    /// that does not match, an unknown block), each change said in words,
-    /// every node's ports with which are wired, and, given `inputs`, each
-    /// published value before and after. Tests whose kinds the flow no
-    /// longer publishes are dropped and named. Read-only: the edited flow
-    /// goes into a change request the GM accepts once.
+    /// that does not match, an unknown block, a kind two flows would
+    /// publish), each change said in words, every node's ports with which
+    /// are wired, each of the flow's own checks that no longer holds (with
+    /// what it expected and what it now gives; never re-based silently)
+    /// and, given `inputs`, each published value before and after with
+    /// whether the world's own fact follows. Tests whose kinds the flow no
+    /// longer publishes are dropped and named. Read-only.
     #[op(
         light,
         reads,
@@ -4653,14 +4652,40 @@ pub enum Request {
         flow: String,
         edits: Vec<crate::block_maker::FlowEdit>,
         #[serde(default)]
-        #[ts(optional, type = "unknown")]
-        doc: Option<serde_json::Value>,
-        #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         boxes: Option<Vec<serde_json::Value>>,
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, InputSpec>>,
+    },
+    /// Check a whole change to the physics (`sse.changes/1` sets; block
+    /// editing design 7.1). `adopted` are the sets already accepted, in
+    /// order; `draft` is the one being written. The kernel builds
+    /// `campaign.physics` from the packs below it plus the sets, one after
+    /// another, exactly as a load will: each set's blocks and flow edits,
+    /// then every drafted box and edited flow compiled, its examples and
+    /// checks run, and one publisher per kind. Each set is answered in
+    /// words. A set that does not apply (a problem, or one of the flow's
+    /// own checks no longer holding) is reported and left out of the pack,
+    /// never dropped from the list. `inputs` (by flow) give each
+    /// published value before any set and after them all, with whether the
+    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// adopting would load.
+    #[op(
+        light,
+        reads,
+        answers = "changes_tried",
+        edge = "compiles each touched flow and box once per set and runs their checks; read only"
+    )]
+    TryChanges {
+        #[serde(default)]
+        adopted: Vec<crate::block_maker::ChangeSet>,
+        #[serde(default)]
+        #[ts(optional)]
+        draft: Option<crate::block_maker::ChangeSet>,
+        #[serde(default)]
+        #[ts(optional)]
+        inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
     },
     /// ATMOS: advice on a world's air (editing design 11A). What the rock
     /// gives off from the mantle's redox ("the science expects"), how the
@@ -6370,6 +6395,21 @@ pub enum Response {
         nodes: Vec<crate::block_maker::NodeFace>,
         values: Vec<crate::block_maker::ValueChange>,
         dropped_tests: Vec<String>,
+        /// The flow's own checks that no longer hold.
+        checks: Vec<crate::block_maker::CheckMove>,
+    },
+    /// `try_changes`: each set in words, the pack adopting would load, and
+    /// the values before and after.
+    ChangesTried {
+        /// The draft applies (or, with no draft, every adopted set does).
+        ok: bool,
+        sets: Vec<crate::block_maker::SetReport>,
+        /// `campaign.physics` as the sets that apply build it; absent when
+        /// none changes anything.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        pack: Option<serde_json::Value>,
+        values: Vec<crate::block_maker::FlowValues>,
     },
     Names {
         #[ts(type = "unknown")]

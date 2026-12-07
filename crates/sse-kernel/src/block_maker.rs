@@ -1,23 +1,28 @@
-//! The block creator and the physics creator (drive API design 4.7; new
-//! physics demo gaps 6 and 7): two commands in the op table that draft
-//! physics and check it, answering in words, and change nothing.
+//! The block creator and the physics creator (drive API design 4.7; block
+//! editing design, track BE, package BE1): three commands in the op table
+//! that draft physics and check it, answering in words, and change nothing.
 //!
 //! - `check_block`: one Equation from a form, every letter with the line it
 //!   comes in on, made into an `sse.box/1` box ([`box_from_form`]) and
 //!   checked against the stack in force as a load would check it. A box
 //!   written by hand (or by Orac) is checked the same way.
 //! - `edit_flow`: add, remove and rewire the nodes of a flow, publish a kind
-//!   from it, set a node's value ([`apply`]); the edited flow is compiled
-//!   with the stack's boxes and any drafted ones, and, given inputs, run
-//!   beside the flow in force so each published value shows before and
-//!   after.
+//!   from it, set a node's value, a Model number or a Table's rows
+//!   ([`apply`]); the edited flow is compiled with the stack's boxes and any
+//!   drafted ones, its own checks run (one that moves is listed with both
+//!   numbers, never re-based), and, given inputs, run beside the flow in
+//!   force so each published value shows before and after.
+//! - `try_changes`: whole changes as `sse.changes/1` sets (block editing
+//!   design 7.1). `campaign.physics` is built from the packs below it
+//!   ([`BasePhysics`], kept at each load) plus the sets in order; each set
+//!   is checked as a load would check it and answered in words, and one
+//!   that does not apply is reported and left out, never dropped.
 //!
-//! What comes back is a document (a box, a flow), never a change to the
-//! stack. It goes into a change request on the campaign's physics pack, and
-//! the GM accepts it once through the logged adopt step, which loads the
-//! stack again and checks everything. So a person at the flow editor, a
-//! script and Orac all draft physics through the same two rows, under the
-//! same permission check, with no code of their own.
+//! All three are read-only. What comes back is a document (a box, a flow,
+//! the campaign pack), never a change to the stack, so a person at a
+//! screen, a script and Orac all draft physics through the same rows,
+//! under the same permission check, with no code of their own. Whether an
+//! edit reaches the world's own facts is said per value ([`reach_of`]).
 
 use crate::protocol::{args, InputSpec, Response};
 use crate::{err, Kernel};
@@ -53,7 +58,7 @@ fn problem(at: impl Into<String>, says: impl Into<String>) -> Problem {
 /// formula, and every letter with where its line comes from.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 pub struct BlockForm {
-    /// The box id, namespaced (`campaign.swan-shift`); `sse.` is reserved.
+    /// The box id, `local.<name>` (`local.swan-shift`); see [`id_problem`].
     pub id: String,
     /// Semver; `1.0.0` when left out.
     #[serde(default)]
@@ -295,8 +300,11 @@ pub fn box_from_form(f: &BlockForm) -> J {
     doc
 }
 
-/// Is `id` a namespaced id a campaign may give a block: two or more dotted
-/// parts of lower-case letters, digits, `-` and `_`, outside `sse.`.
+/// Is `id` an id a person (or Orac) may give a drafted block: `local.`
+/// then lower-case words, digits, `-` and `_`, joined by dots. `sse.` is
+/// SSE's own, `campaign.` is the pack the drafts are saved on, and a
+/// published pack's own first word is its maker's, so a draft takes none
+/// of them (design of editing physics by hand, ruling d).
 fn id_problem(id: &str) -> Option<String> {
     let parts: Vec<&str> = id.split('.').collect();
     let well_formed = parts.len() >= 2
@@ -307,15 +315,33 @@ fn id_problem(id: &str) -> Option<String> {
         });
     if !well_formed {
         return Some(format!(
-            "{id:?} is not a block id: use lower-case words joined by dots, such as campaign.swan-shift"
+            "{id:?} is not a block id: use local. then lower-case words joined by dots, such as local.swan-shift"
         ));
     }
-    if parts[0] == "sse" {
-        return Some(format!(
-            "{id:?} starts with sse., which is kept for SSE's own packs; use your own first word, such as campaign."
-        ));
+    if parts[0] == "local" {
+        return None;
     }
-    None
+    let rest = parts[1..].join(".");
+    let whose = match parts[0] {
+        "sse" => "sse. is kept for SSE's own packs".to_string(),
+        "campaign" => "campaign. is the name of the pack drafts are saved on".to_string(),
+        w => format!("{w}. is a pack maker's first word"),
+    };
+    Some(format!(
+        "{id:?} cannot be a drafted block's id: {whose}. Name it local.{rest}"
+    ))
+}
+
+/// The first of `id`, `id-2`, `id-3`... that `taken` does not hold.
+fn free_name(id: &str, taken: &dyn Fn(&str) -> bool) -> String {
+    let mut n = 2;
+    loop {
+        let c = format!("{id}-{n}");
+        if !taken(&c) {
+            return c;
+        }
+        n += 1;
+    }
 }
 
 // ------------------------------------------------------------ flow edits
@@ -370,6 +396,16 @@ pub enum FlowEdit {
         #[serde(default)]
         #[ts(optional)]
         unit: Option<String>,
+    },
+    /// Change a Model number's value, in the unit it is written in.
+    SetNumber {
+        node: String,
+        value: f64,
+    },
+    /// Give a Table new rows (each row its axis value, then its columns).
+    SetRows {
+        node: String,
+        rows: Vec<Vec<f64>>,
     },
 }
 
@@ -541,9 +577,55 @@ pub fn apply(
                 let u = unit.as_deref().map(|u| format!(" {u}")).unwrap_or_default();
                 said.push(format!("Set {node}'s {param} to {value}{u}."));
             }
+            FlowEdit::SetNumber { node, value } => {
+                match config_of(&mut d, node, sse_logic::model::ID, "a Model number") {
+                    Err(m) => bad.push(problem(&at, m)),
+                    Ok(c) => {
+                        let was = c.get("value").and_then(J::as_f64);
+                        let unit = c.get("unit").and_then(J::as_str).unwrap_or("").to_string();
+                        c["value"] = json!(value);
+                        said.push(match was {
+                            Some(w) => format!("Set {node} to {value} {unit} (was {w})."),
+                            None => format!("Set {node} to {value} {unit}."),
+                        });
+                    }
+                }
+            }
+            FlowEdit::SetRows { node, rows } => {
+                match config_of(&mut d, node, sse_logic::table::ID, "a Table") {
+                    Err(m) => bad.push(problem(&at, m)),
+                    Ok(c) => {
+                        let was = c.get("rows").and_then(J::as_array).map_or(0, Vec::len);
+                        c["rows"] = json!(rows);
+                        said.push(format!("Gave {node} {} rows (it had {was}).", rows.len()));
+                    }
+                }
+            }
         }
     }
     (d, said, bad)
+}
+
+/// The settings of node `id`, which must run `atom` (`what` in words).
+fn config_of<'a>(
+    d: &'a mut FlowDoc,
+    id: &str,
+    atom: &str,
+    what: &str,
+) -> Result<&'a mut J, String> {
+    let n = d
+        .nodes
+        .iter_mut()
+        .find(|n| n.id == id)
+        .ok_or_else(|| format!("there is no node {id}"))?;
+    if n.atom.as_deref() != Some(atom) {
+        return Err(format!("{id} is not {what}"));
+    }
+    let c = n.config.get_or_insert_with(|| json!({}));
+    if !c.is_object() {
+        return Err(format!("{id}'s settings do not read"));
+    }
+    Ok(c)
 }
 
 // ------------------------------------------------------------ faces
@@ -552,7 +634,7 @@ pub fn apply(
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 pub struct NodeFace {
     pub id: String,
-    /// The atom or box it runs (`sse.math.equation`, `campaign.swan-shift@^1`).
+    /// The atom or box it runs (`sse.math.equation`, `local.swan-shift@^1`).
     pub block: String,
     /// Its worded name, where the block has one (an Equation, a box).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -582,6 +664,19 @@ pub struct ValueChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub after: Option<f64>,
+    /// "Follows", or "Does not reach yet: " and the reason, for the world's
+    /// own fact of this kind (block editing design 6.2). See [`reach_of`].
+    pub reach: String,
+}
+
+/// Whether an edit to the flow publishing `kind` reaches the world's own
+/// fact of that kind. Today no flow does: the kernel's resolve, climate and
+/// formation run their blocks through the built-in library and never read a
+/// pack flow, so only the value shown through `derive` and `explain`
+/// follows. BE3 (ER3a and ER3c) is the package that turns this to Follows,
+/// kind by kind; this is the one place that answer is written.
+pub fn reach_of(_kind: &str) -> String {
+    "Does not reach yet: the kernel's own working does not read this flow; the value shown by derive and explain follows".into()
 }
 
 /// The stack's boxes with drafted ones laid over them.
@@ -701,7 +796,7 @@ pub fn plain(m: &str) -> String {
 impl Kernel {
     pub(crate) fn check_block(
         &mut self,
-        args::CheckBlock { form, doc, pack }: args::CheckBlock,
+        args::CheckBlock { form, doc }: args::CheckBlock,
     ) -> Result<Response, Response> {
         let (stack, _) = self
             .stack
@@ -717,102 +812,29 @@ impl Kernel {
                 ))
             }
         };
-        let pack = pack.unwrap_or_else(|| CAMPAIGN_PACK.into());
-        let mut problems = vec![];
-        let parsed: Option<BoxDoc> = match serde_json::from_value(block.clone()) {
-            Ok(b) => Some(b),
-            Err(e) => {
-                problems.push(problem(
-                    "box",
-                    format!("the box document does not read: {e}"),
-                ));
-                None
-            }
-        };
-        let mut face = None;
-        let mut fudges = vec![];
-        if let Some(b) = &parsed {
-            if let Some(m) = id_problem(&b.id) {
-                problems.push(problem("id", m));
-            }
-            let held = stack
-                .box_packs
-                .get(&b.id)
-                .cloned()
-                .or_else(|| stack.flows.get(&b.id).map(|f| f.pack.clone()));
-            if let Some(owner) = held.filter(|o| *o != pack) {
-                problems.push(problem(
-                    "id",
-                    format!(
-                        "{} is already a block or flow in {owner}; give this one another id",
-                        b.id
-                    ),
-                ));
-            }
-            if b.outputs.is_empty() {
-                problems.push(problem(
-                    "outputs",
-                    "a block needs at least one output for a flow to read",
-                ));
-            }
-            if semver::Version::parse(&b.version).is_err() {
-                problems.push(problem(
-                    "version",
-                    format!("{:?} is not a version such as 1.0.0", b.version),
-                ));
-            }
-            let cx = Context {
-                atoms: &self.atoms,
-                kinds: &stack.kinds,
-                units: &stack.units,
-            };
-            // Its own earlier version on the same pack is what it replaces,
-            // so it is checked against the rest of the stack's boxes.
-            let mut others = stack.boxes.clone();
-            others.remove(&b.id);
-            match boxes::box_decl(b, &cx, &others) {
-                Err(es) => problems.extend(flow_problems(es)),
-                Ok(d) => {
-                    for m in boxes::run_box_tests(b, &cx, &others) {
-                        problems.push(problem("tests", plain(&m)));
-                    }
-                    let none = |_: &str| false;
-                    face = Some(NodeFace {
-                        id: b.id.clone(),
-                        block: format!("{}@^{}", b.id, b.version.split('.').next().unwrap_or("1")),
-                        name: b
-                            .nodes
-                            .iter()
-                            .find(|n| n.atom.as_deref() == Some(sse_formula::ID))
-                            .and_then(|n| {
-                                n.config.as_ref()?.get("name")?.as_str().map(str::to_string)
-                            }),
-                        inputs: port_faces(&d.inputs, &none),
-                        outputs: port_faces(&d.outputs, &none),
-                    });
-                }
-            }
-            for n in &b.nodes {
-                let table = n.atom.as_deref() == Some(sse_logic::table::ID);
-                if n.atom.as_deref() != Some(sse_logic::model::ID) && !table {
-                    continue;
-                }
-                let c = n.config.as_ref();
-                let grade = c
-                    .and_then(|c| c.get("grade"))
-                    .and_then(|g| g.as_str())
-                    .unwrap_or("");
-                if grade == "fitted" || grade == "assumed" {
-                    let name = c
-                        .and_then(|c| c.get("name"))
-                        .and_then(|g| g.as_str())
-                        .unwrap_or(&n.id);
-                    let what = if table { "table" } else { "number" };
-                    let a = if grade == "assumed" { "an" } else { "a" };
-                    fudges.push(format!(
-                        "{name} is {a} {grade} {what}, so it goes on the pack's fudge list"
-                    ));
-                }
+        let (mut problems, mut face, mut fudges) = (vec![], None, vec![]);
+        match serde_json::from_value::<BoxDoc>(block.clone()) {
+            Err(e) => problems.push(problem(
+                "box",
+                format!("the box document does not read: {e}"),
+            )),
+            Ok(b) => {
+                let cx = Context {
+                    atoms: &self.atoms,
+                    kinds: &stack.kinds,
+                    units: &stack.units,
+                };
+                // Its own earlier version is what it revises, so it is
+                // checked against the rest of the stack's boxes.
+                let mut others = stack.boxes.clone();
+                others.remove(&b.id);
+                let base = &self.base_physics;
+                let taken = |id: &str| {
+                    base.holder(id).is_some()
+                        || stack.box_packs.contains_key(id)
+                        || stack.flows.contains_key(id)
+                };
+                (problems, face, fudges) = box_check(&b, &cx, &others, base.holder(&b.id), &taken);
             }
         }
         Ok(Response::BlockChecked {
@@ -829,7 +851,6 @@ impl Kernel {
         args::EditFlow {
             flow,
             edits,
-            doc,
             boxes: drafts,
             inputs,
         }: args::EditFlow,
@@ -838,20 +859,10 @@ impl Kernel {
             .stack
             .as_ref()
             .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
-        let in_force = flows.get(&flow);
-        let start: FlowDoc = match doc {
-            Some(d) => serde_json::from_value(d)
-                .map_err(|e| err("bad_flow", format!("the draft flow does not read: {e}")))?,
-            None => in_force
-                .map(|_| stack.flows[&flow].doc.clone())
-                .ok_or_else(|| err("unknown_flow", format!("no flow {flow:?} in the stack")))?,
-        };
-        if start.id != flow {
-            return Err(err(
-                "bad_flow",
-                format!("the draft is flow {}, not {flow}", start.id),
-            ));
-        }
+        let in_force = flows
+            .get(&flow)
+            .ok_or_else(|| err("unknown_flow", format!("no flow {flow:?} in the stack")))?;
+        let start = stack.flows[&flow].doc.clone();
         let mut problems = vec![];
         let mut overlay = Overlay {
             stack: &stack.boxes,
@@ -871,32 +882,11 @@ impl Kernel {
         let version = |id: &str| overlay.get_box(id).map(|b| b.version.clone());
         let (mut edited, said, bad) = apply(&start, &edits, &version);
         problems.extend(bad);
-        // A test's expectation of a kind the flow no longer publishes can
-        // never pass: it is taken out, and a test left expecting nothing goes.
-        let published: BTreeSet<String> = edited.publishes.iter().map(|p| p.kind.clone()).collect();
-        let mut dropped_tests = vec![];
-        edited.tests.retain_mut(|t| {
-            let gone: Vec<String> = t
-                .expect
-                .keys()
-                .filter(|k| !published.contains(*k))
-                .cloned()
-                .collect();
-            if gone.is_empty() {
-                return true;
-            }
-            t.expect.retain(|k, _| published.contains(k));
-            if t.expect.is_empty() {
-                dropped_tests.push(format!(
-                    "{} is removed: it checked only what the flow no longer publishes",
-                    t.name
-                ));
-                false
-            } else {
-                dropped_tests.push(format!("{} no longer checks {}", t.name, gone.join(", ")));
-                true
-            }
-        });
+        let dropped_tests = drop_gone_checks(&mut edited);
+        problems.extend(publisher_problems(
+            &BTreeMap::from([(flow.clone(), edited.clone())]),
+            stack,
+        ));
         let cx = Context {
             atoms: &self.atoms,
             kinds: &stack.kinds,
@@ -907,8 +897,14 @@ impl Kernel {
             .iter()
             .filter_map(|n| node_face(n, &cx, &overlay, &edited))
             .collect();
+        let mut checks = vec![];
         let compiled = match Flow::compile_with(edited.clone(), &cx, &overlay) {
-            Ok(f) => Some(f),
+            Ok(f) => {
+                let (c, p) = check_moves(&f, &cx);
+                checks = c;
+                problems.extend(p);
+                Some(f)
+            }
             Err(es) => {
                 problems.extend(flow_problems(es));
                 None
@@ -916,16 +912,249 @@ impl Kernel {
         };
         let mut values = vec![];
         if let (Some(after), Some(spec)) = (&compiled, &inputs) {
-            values = self.before_after(in_force, after, spec, &cx)?;
+            values = self.before_after(Some(in_force), after, spec, &cx)?;
         }
         Ok(Response::FlowEdited {
-            ok: problems.is_empty(),
+            ok: problems.is_empty() && checks.is_empty(),
             problems,
             flow: serde_json::to_value(&edited).map_err(|e| err("internal", e.to_string()))?,
             said,
             nodes,
             values,
             dropped_tests,
+            checks,
+        })
+    }
+
+    pub(crate) fn try_changes(
+        &mut self,
+        args::TryChanges {
+            adopted,
+            draft,
+            inputs,
+        }: args::TryChanges,
+    ) -> Result<Response, Response> {
+        let (stack, _) = self
+            .stack
+            .as_ref()
+            .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
+        let base = self.base_physics.clone();
+        let base_boxes = base.box_docs();
+        let cx = Context {
+            atoms: &self.atoms,
+            kinds: &stack.kinds,
+            units: &stack.units,
+        };
+        // The campaign's flows and boxes as the sets that apply leave them.
+        let mut flows: BTreeMap<String, FlowDoc> = BTreeMap::new();
+        let mut made: BTreeMap<String, BoxDoc> = BTreeMap::new();
+        let mut sets = vec![];
+        let has_draft = draft.is_some();
+        for set in adopted.iter().chain(draft.iter()) {
+            let (mut f2, mut b2) = (flows.clone(), made.clone());
+            let (mut lines, mut problems, mut fudges) = (vec![], vec![], vec![]);
+            if set.format.as_deref().is_some_and(|f| f != "sse.changes/1") {
+                problems.push(problem(
+                    "format",
+                    "this kernel reads change sets of format sse.changes/1",
+                ));
+            }
+            let mut touched_boxes = BTreeSet::new();
+            for (j, item) in set.items.iter().enumerate() {
+                let at = format!("item {}", j + 1);
+                match item {
+                    ChangeItem::Make { make, form, doc } => {
+                        let block = match (make.as_str(), form, doc) {
+                            ("block", Some(f), None) => box_from_form(f),
+                            ("box", None, Some(d)) => d.clone(),
+                            ("block" | "box", _, _) => {
+                                problems.push(problem(
+                                    &at,
+                                    "make block takes a form; make box takes a doc",
+                                ));
+                                continue;
+                            }
+                            (m, _, _) => {
+                                problems.push(problem(
+                                    &at,
+                                    format!("make {m} is not built yet: a number or a table is a letter of a block's form for now"),
+                                ));
+                                continue;
+                            }
+                        };
+                        match serde_json::from_value::<BoxDoc>(block) {
+                            Err(e) => problems.push(problem(
+                                &at,
+                                format!("the box document does not read: {e}"),
+                            )),
+                            Ok(b) => {
+                                let revised = b2.contains_key(&b.id);
+                                lines.push(format!(
+                                    "{} block {}.",
+                                    if revised { "Revised" } else { "Made" },
+                                    b.id
+                                ));
+                                touched_boxes.insert(b.id.clone());
+                                b2.insert(b.id.clone(), b);
+                            }
+                        }
+                    }
+                    ChangeItem::Flow { flow, edits } => {
+                        let Some(start) = f2
+                            .get(flow)
+                            .cloned()
+                            .or_else(|| base.flows.get(flow).map(|x| x.2.clone()))
+                        else {
+                            problems.push(problem(
+                                &at,
+                                format!("no pack below the campaign's provides a flow {flow}"),
+                            ));
+                            continue;
+                        };
+                        let version = |id: &str| {
+                            b2.get(id)
+                                .or_else(|| base_boxes.get(id))
+                                .map(|b| b.version.clone())
+                        };
+                        let (mut d, said, bad) = apply(&start, edits, &version);
+                        problems.extend(bad.into_iter().map(|p| Problem {
+                            at: format!("{at} ({flow}), {}", p.at),
+                            says: p.says,
+                        }));
+                        lines.extend(said.into_iter().map(|l| format!("{flow}: {l}")));
+                        lines.extend(
+                            drop_gone_checks(&mut d)
+                                .into_iter()
+                                .map(|l| format!("{flow}: {l}")),
+                        );
+                        f2.insert(flow.clone(), d);
+                    }
+                    ChangeItem::Departs { departs, .. } => problems.push(problem(
+                        &at,
+                        format!("confirming that {departs} departs comes with the editing screen (BE2); until then a check that moves keeps the set out"),
+                    )),
+                    ChangeItem::Fill { fill, .. } => problems.push(problem(
+                        &at,
+                        format!("replacing the working of {fill} needs the kernel to run blocks from the stack (BE3), which is not built yet"),
+                    )),
+                    ChangeItem::Attach { attach, .. } => problems.push(problem(
+                        &at,
+                        format!("attaching {attach}'s outputs to a kind of thing is not built yet (BE5)"),
+                    )),
+                    ChangeItem::Set { set, .. } => problems.push(problem(
+                        &at,
+                        format!("setting {set} in a change set is not built yet; a block's setting is changed by a pack's block edits for now"),
+                    )),
+                }
+            }
+            // The whole state after this set, checked as a load would.
+            let mut others = base_boxes.clone();
+            others.extend(b2.iter().map(|(k, v)| (k.clone(), v.clone())));
+            for id in &touched_boxes {
+                let b = &b2[id];
+                let mut rest = others.clone();
+                rest.remove(id);
+                let taken = |x: &str| base.holder(x).is_some() || b2.contains_key(x);
+                let (p, _, f) = box_check(b, &cx, &rest, base.holder(id), &taken);
+                problems.extend(p.into_iter().map(|p| Problem {
+                    at: format!("{id} {}", p.at),
+                    says: p.says,
+                }));
+                fudges.extend(f);
+            }
+            problems.extend(publisher_problems(&f2, stack));
+            let mut checks = vec![];
+            for (id, d) in &f2 {
+                match Flow::compile_with(d.clone(), &cx, &others) {
+                    Err(es) => problems.extend(flow_problems(es).into_iter().map(|p| Problem {
+                        at: format!("{id} {}", p.at),
+                        says: p.says,
+                    })),
+                    Ok(f) => {
+                        let (c, p) = check_moves(&f, &cx);
+                        checks.extend(c);
+                        problems.extend(p);
+                    }
+                }
+            }
+            let applies = problems.is_empty() && checks.is_empty();
+            if applies {
+                (flows, made) = (f2, b2);
+            }
+            sets.push(SetReport {
+                said: set.said.clone(),
+                by: set.by.clone(),
+                applies,
+                lines,
+                problems,
+                checks,
+                fudges,
+            });
+        }
+        let ok = if has_draft {
+            sets.last().is_some_and(|s| s.applies)
+        } else {
+            sets.iter().all(|s| s.applies)
+        };
+        let pack = (!flows.is_empty() || !made.is_empty()).then(|| {
+            let replaces: Vec<J> = flows
+                .keys()
+                .map(|id| {
+                    let (p, v, _) = &base.flows[id];
+                    json!({"flow": id, "pack": p, "range": format!("^{v}")})
+                })
+                .collect();
+            let mut provides = json!({"flows": flows.values().collect::<Vec<_>>()});
+            if !made.is_empty() {
+                provides["boxes"] = json!(made.values().collect::<Vec<_>>());
+            }
+            json!({
+                "format": "sse.pack/1",
+                "id": CAMPAIGN_PACK,
+                "version": "0.1.0",
+                "kind": ["physics"],
+                "kernel_range": base.kernel_range,
+                "licence": "Apache-2.0",
+                "replaces": replaces,
+                "provides": provides,
+            })
+        });
+        let mut values = vec![];
+        let mut all = base_boxes.clone();
+        all.extend(made.iter().map(|(k, v)| (k.clone(), v.clone())));
+        for (flow, spec) in inputs.unwrap_or_default() {
+            let Some((_, _, b)) = base.flows.get(&flow) else {
+                return Err(err(
+                    "unknown_flow",
+                    format!("no flow {flow:?} below the campaign's pack"),
+                ));
+            };
+            let compile = |d: &FlowDoc, bx: &BTreeMap<String, BoxDoc>| {
+                Flow::compile_with(d.clone(), &cx, bx).map_err(|es| {
+                    err(
+                        "bad_flow",
+                        format!(
+                            "{flow} does not compile: {}",
+                            es.iter()
+                                .map(|e| e.to_string())
+                                .collect::<Vec<_>>()
+                                .join("; ")
+                        ),
+                    )
+                })
+            };
+            let before = compile(b, &base_boxes)?;
+            let after = compile(flows.get(&flow).unwrap_or(b), &all)?;
+            values.push(FlowValues {
+                values: self.before_after(Some(&before), &after, &spec, &cx)?,
+                flow,
+            });
+        }
+        Ok(Response::ChangesTried {
+            ok,
+            sets,
+            pack,
+            values,
         })
     }
 
@@ -963,9 +1192,355 @@ impl Kernel {
                     .or_else(|| b.get(k))
                     .map(|x| x.1.clone())
                     .unwrap_or_default(),
+                reach: reach_of(k),
                 before: b.get(k).map(|x| x.0),
                 after: a.get(k).map(|x| x.0),
             })
             .collect())
     }
+}
+
+// ------------------------------------------------------------ change sets
+
+/// The physics below the campaign's own pack, kept at each load: the flow
+/// each lower pack provides (the topmost provider of each id) and their
+/// boxes. `campaign.physics` is built from this plus the adopted sets, so
+/// a set is always applied to the base, never to an earlier build of the
+/// campaign pack.
+#[derive(Default, Debug)]
+pub struct BasePhysics {
+    /// Flow id to (pack, pack version, flow).
+    pub flows: BTreeMap<String, (String, String, FlowDoc)>,
+    /// Box id to (pack, box).
+    pub boxes: BTreeMap<String, (String, BoxDoc)>,
+    /// The kernel range of the top pack below, for the built pack.
+    pub kernel_range: String,
+}
+
+impl BasePhysics {
+    pub fn from_packs(ms: &[sse_pack::PackManifest]) -> Self {
+        let mut b = BasePhysics::default();
+        for m in ms.iter().filter(|m| m.id != CAMPAIGN_PACK) {
+            for f in &m.provides.flows {
+                b.flows
+                    .insert(f.id.clone(), (m.id.clone(), m.version.clone(), f.clone()));
+            }
+            for x in &m.provides.boxes {
+                b.boxes.insert(x.id.clone(), (m.id.clone(), x.clone()));
+            }
+            b.kernel_range = m.kernel_range.clone();
+        }
+        b
+    }
+
+    fn box_docs(&self) -> BTreeMap<String, BoxDoc> {
+        self.boxes
+            .iter()
+            .map(|(k, (_, b))| (k.clone(), b.clone()))
+            .collect()
+    }
+
+    /// The pack in the stack that holds `id`, as a flow or a box.
+    fn holder(&self, id: &str) -> Option<&str> {
+        self.flows
+            .get(id)
+            .map(|f| f.0.as_str())
+            .or_else(|| self.boxes.get(id).map(|b| b.0.as_str()))
+    }
+}
+
+/// One of a flow's own checks that no longer holds, with what it expected
+/// and what it now gives. Never re-based silently (design 6.3).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct CheckMove {
+    pub flow: String,
+    pub test: String,
+    pub kind: String,
+    pub expected: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub now: Option<f64>,
+    pub says: String,
+}
+
+/// One change to the physics as a person or Orac drafts it and adopts it
+/// as one (`sse.changes/1`; block editing design 7.1).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct ChangeSet {
+    /// `sse.changes/1`; taken as that when left out.
+    #[serde(default)]
+    #[ts(optional)]
+    pub format: Option<String>,
+    /// The words on the list ("Correct bare-world warmth by starlight").
+    pub said: String,
+    /// `gm`, `orac` or a seat.
+    #[serde(default)]
+    pub by: String,
+    pub items: Vec<ChangeItem>,
+}
+
+/// One item of a change set, told apart by its first field.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum ChangeItem {
+    /// A block to make: `make: "block"` from a form, `make: "box"` from a
+    /// box document. A block of an id an earlier set made is its revision.
+    Make {
+        make: String,
+        #[serde(default)]
+        #[ts(optional)]
+        form: Option<Box<BlockForm>>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        doc: Option<J>,
+    },
+    /// Edits to a flow, as a list, applied to it as the sets so far left it.
+    Flow { flow: String, edits: Vec<FlowEdit> },
+    /// Reserved: the GM confirms one inherited check departs (`test` id,
+    /// was, now). Built with the screen (BE2).
+    Departs { departs: String, was: f64, now: f64 },
+    /// Reserved: replace a kernel-run block's working, keeping its
+    /// contract (needs ER3a, BE3).
+    Fill {
+        fill: String,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        with: Option<J>,
+    },
+    /// Reserved: a flow's outputs become facts of a kind of thing (BE5).
+    Attach {
+        attach: String,
+        #[serde(default)]
+        #[ts(optional)]
+        to: Option<String>,
+    },
+    /// Reserved: a built-in block's setting (through ER2's block edits).
+    Set { set: String, value: f64 },
+}
+
+/// One set as `try_changes` found it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct SetReport {
+    pub said: String,
+    pub by: String,
+    /// It applies: it is in the built pack.
+    pub applies: bool,
+    /// Each change, in words.
+    pub lines: Vec<String>,
+    pub problems: Vec<Problem>,
+    /// Checks of the flows it edits that no longer hold.
+    pub checks: Vec<CheckMove>,
+    /// Its fitted and assumed numbers and tables, for the fudge list.
+    pub fudges: Vec<String>,
+}
+
+/// One flow's published values before any set and after them all.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct FlowValues {
+    pub flow: String,
+    pub values: Vec<ValueChange>,
+}
+
+/// A test's expectation of a kind the flow no longer publishes can never
+/// pass: it is taken out, and a test left expecting nothing goes.
+fn drop_gone_checks(d: &mut FlowDoc) -> Vec<String> {
+    let published: BTreeSet<String> = d.publishes.iter().map(|p| p.kind.clone()).collect();
+    let mut dropped = vec![];
+    d.tests.retain_mut(|t| {
+        let gone: Vec<String> = t
+            .expect
+            .keys()
+            .filter(|k| !published.contains(*k))
+            .cloned()
+            .collect();
+        if gone.is_empty() {
+            return true;
+        }
+        t.expect.retain(|k, _| published.contains(k));
+        if t.expect.is_empty() {
+            dropped.push(format!(
+                "{} is removed: it checked only what the flow no longer publishes",
+                t.name
+            ));
+            false
+        } else {
+            dropped.push(format!("{} no longer checks {}", t.name, gone.join(", ")));
+            true
+        }
+    });
+    dropped
+}
+
+/// Each of the flow's own checks that no longer holds, as a load would run
+/// them (`Flow::run_tests`), but with the numbers kept apart.
+fn check_moves(f: &Flow, cx: &Context) -> (Vec<CheckMove>, Vec<Problem>) {
+    let (mut moves, mut problems) = (vec![], vec![]);
+    let id = &f.doc.id;
+    for t in &f.doc.tests {
+        let ev = match f.run_case(cx, &t.inputs) {
+            Ok(e) => e,
+            Err(es) => {
+                for e in es {
+                    problems.push(problem(
+                        format!("{id} check {}", t.name),
+                        format!("check {} cannot run: {}", t.name, plain(&e)),
+                    ));
+                }
+                continue;
+            }
+        };
+        for (kind, ex) in &t.expect {
+            let now = ev.published(kind).and_then(|q| match &ex.unit {
+                Some(u) => cx.units.to(q, u).ok(),
+                None => Some(q.value),
+            });
+            if now.is_some_and(|g| (g - ex.value).abs() <= ex.tol) {
+                continue;
+            }
+            let unit = ex
+                .unit
+                .as_deref()
+                .map(|u| format!(" {u}"))
+                .unwrap_or_default();
+            let says = match now {
+                Some(g) => format!(
+                    "{id} checks that {} gives {kind} = {}{unit}; with this change it is {g}{unit}",
+                    t.name, ex.value
+                ),
+                None => format!(
+                    "{id} checks {kind} for {}, which this change no longer gives",
+                    t.name
+                ),
+            };
+            moves.push(CheckMove {
+                flow: id.clone(),
+                test: t.name.clone(),
+                kind: kind.clone(),
+                expected: ex.value,
+                now,
+                says,
+            });
+        }
+    }
+    (moves, problems)
+}
+
+/// One publisher per (hook, kind): each edited flow's publishes against
+/// the stack's, where the publisher is a flow these edits do not replace,
+/// and against each other. (An unknown kind is the compiler's to say.)
+fn publisher_problems(
+    edited: &BTreeMap<String, FlowDoc>,
+    stack: &sse_pack::ResolvedStack,
+) -> Vec<Problem> {
+    let mut out = vec![];
+    let mut mine: BTreeMap<(String, String), String> = BTreeMap::new();
+    for (id, d) in edited {
+        for p in &d.publishes {
+            let key = (d.hook.clone(), p.kind.clone());
+            if let Some(other) = stack.publishers.get(&key) {
+                if other.flow != *id && !edited.contains_key(&other.flow) {
+                    out.push(problem(
+                        format!("{id} publishes"),
+                        format!(
+                            "{} would come from two places: {id} and {} (from {}). Replace the first, or publish yours as another kind",
+                            p.kind, other.flow, other.pack
+                        ),
+                    ));
+                }
+            }
+            if let Some(other) = mine.insert(key, id.clone()) {
+                out.push(problem(
+                    format!("{id} publishes"),
+                    format!("{} would come from two places: {id} and {other}", p.kind),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// A box's problems as a load would find them, its face, and its fudges.
+/// `holder` names a pack other than the campaign's that already has the id.
+fn box_check(
+    b: &BoxDoc,
+    cx: &Context,
+    others: &BTreeMap<String, BoxDoc>,
+    holder: Option<&str>,
+    taken: &dyn Fn(&str) -> bool,
+) -> (Vec<Problem>, Option<NodeFace>, Vec<String>) {
+    let mut problems = vec![];
+    let mut face = None;
+    if let Some(m) = id_problem(&b.id) {
+        problems.push(problem("id", m));
+    } else if let Some(owner) = holder {
+        problems.push(problem(
+            "id",
+            format!(
+                "{} is already a block or flow in {owner}. A free name is {}",
+                b.id,
+                free_name(&b.id, taken)
+            ),
+        ));
+    }
+    if b.outputs.is_empty() {
+        problems.push(problem(
+            "outputs",
+            "a block needs at least one output for a flow to read",
+        ));
+    }
+    if semver::Version::parse(&b.version).is_err() {
+        problems.push(problem(
+            "version",
+            format!("{:?} is not a version such as 1.0.0", b.version),
+        ));
+    }
+    match boxes::box_decl(b, cx, others) {
+        Err(es) => problems.extend(flow_problems(es)),
+        Ok(d) => {
+            for m in boxes::run_box_tests(b, cx, others) {
+                problems.push(problem("tests", plain(&m)));
+            }
+            let none = |_: &str| false;
+            face = Some(NodeFace {
+                id: b.id.clone(),
+                block: format!("{}@^{}", b.id, b.version.split('.').next().unwrap_or("1")),
+                name: b
+                    .nodes
+                    .iter()
+                    .find(|n| n.atom.as_deref() == Some(sse_formula::ID))
+                    .and_then(|n| n.config.as_ref()?.get("name")?.as_str().map(str::to_string)),
+                inputs: port_faces(&d.inputs, &none),
+                outputs: port_faces(&d.outputs, &none),
+            });
+        }
+    }
+    (problems, face, fudges_of(&b.nodes))
+}
+
+/// The fitted and assumed Model numbers and Tables among `nodes`, in words.
+fn fudges_of(nodes: &[NodeDoc]) -> Vec<String> {
+    let mut fudges = vec![];
+    for n in nodes {
+        let table = n.atom.as_deref() == Some(sse_logic::table::ID);
+        if n.atom.as_deref() != Some(sse_logic::model::ID) && !table {
+            continue;
+        }
+        let c = n.config.as_ref();
+        let grade = c
+            .and_then(|c| c.get("grade"))
+            .and_then(|g| g.as_str())
+            .unwrap_or("");
+        if grade == "fitted" || grade == "assumed" {
+            let name = c
+                .and_then(|c| c.get("name"))
+                .and_then(|g| g.as_str())
+                .unwrap_or(&n.id);
+            let what = if table { "table" } else { "number" };
+            let a = if grade == "assumed" { "an" } else { "a" };
+            fudges.push(format!(
+                "{name} is {a} {grade} {what}, so it goes on the pack's fudge list"
+            ));
+        }
+    }
+    fudges
 }

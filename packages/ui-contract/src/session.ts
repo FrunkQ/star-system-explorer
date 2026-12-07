@@ -484,6 +484,8 @@ export interface ViewSession {
   checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
   /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
   editFlow?(ask: Omit<Ask<"edit_flow">, "op">): Promise<{ ok: true; result: FlowEdited } | { ok: false; message: string }>;
+  /** Check a whole change to the physics (sse.changes/1 sets) and get the campaign pack adopting would load (kernel `try_changes`). Read only. */
+  tryChanges?(ask: Omit<Ask<"try_changes">, "op">): Promise<{ ok: true; result: ChangesTried } | { ok: false; message: string }>;
   /**
    * Try a candidate stack without adopting it: the kernel validates the stack
    * it would make, `probe` derives under it, then the stack in force is
@@ -625,6 +627,8 @@ type Raw = { type: string; [k: string]: unknown };
 export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
 /** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
 export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
+/** The kernel's answer to `try_changes`: each set in words, whether it applies, the pack it builds, values before and after. */
+export type ChangesTried = Extract<Answer<"try_changes">, { type: "changes_tried" }>;
 
 /**
  * Peer-to-peer hooks (V4), for p2p.ts only: not exported from the package
@@ -853,6 +857,12 @@ export class Session implements ViewSession {
   async editFlow(ask: Omit<Ask<"edit_flow">, "op">) {
     const r = await this.#call({ op: "edit_flow", ...ask });
     if (r.type === "flow_edited") return { ok: true as const, result: r as unknown as FlowEdited };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async tryChanges(ask: Omit<Ask<"try_changes">, "op">) {
+    const r = await this.#call({ op: "try_changes", ...ask });
+    if (r.type === "changes_tried") return { ok: true as const, result: r as unknown as ChangesTried };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 

@@ -1,5 +1,6 @@
-//! The block creator (`check_block`) and the physics creator (`edit_flow`):
-//! drafts answered in words, the stack left as it was.
+//! The block creator (`check_block`), the physics creator (`edit_flow`) and
+//! change sets (`try_changes`): drafts answered in words, the stack left as
+//! it was.
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ fn kernel() -> crate::Kernel {
 /// size come in from outside, G from the data sheet.
 fn escape_form() -> Value {
     json!({
-        "id": "campaign.escape",
+        "id": "local.escape",
         "name": "Speed needed to escape",
         "formula": "v = sqrt(2 * G * M / R)",
         "letters": {
@@ -67,7 +68,7 @@ fn a_form_becomes_a_box_that_passes_with_its_ports() {
     assert_eq!(r["ok"], true, "{}", says(&r));
     let b = &r["block"];
     assert_eq!(b["format"], "sse.box/1");
-    assert_eq!(b["id"], "campaign.escape");
+    assert_eq!(b["id"], "local.escape");
     // The Equation, and a Look up for G; M and R come in from outside.
     let nodes: Vec<&str> = b["nodes"]
         .as_array()
@@ -87,7 +88,7 @@ fn a_form_becomes_a_box_that_passes_with_its_ports() {
     assert_eq!(face["outputs"][0]["name"], "v");
     assert_eq!(face["outputs"][0]["dim"], "m s^-1");
     assert_eq!(face["name"], "Speed needed to escape");
-    assert_eq!(face["block"], "campaign.escape@^1");
+    assert_eq!(face["block"], "local.escape@^1");
     assert!(r["fudges"].as_array().unwrap().is_empty());
     // Nothing changed: the stack in force is the one loaded.
     assert_eq!(send(&mut k, json!({"op": "hello"})), before);
@@ -128,23 +129,47 @@ fn a_typed_constant_is_refused_and_asks_for_a_letter() {
 }
 
 #[test]
-fn ids_are_namespaced_and_sse_is_kept_for_shipped_packs() {
+fn ids_are_local_and_the_other_first_words_are_refused_with_a_name_offered() {
     let mut k = kernel();
     let mut f = escape_form();
-    f["id"] = json!("sse.escape");
-    let r = send(&mut k, json!({"op": "check_block", "form": f}));
-    assert_eq!(r["ok"], false);
-    assert!(
-        says(&r).contains("kept for SSE's own packs"),
-        "{}",
-        says(&r)
+    for (id, why) in [
+        (
+            "sse.escape",
+            "sse. is kept for SSE's own packs. Name it local.escape",
+        ),
+        (
+            "campaign.escape",
+            "campaign. is the name of the pack drafts are saved on. Name it local.escape",
+        ),
+        (
+            "acme.speeds.escape",
+            "acme. is a pack maker's first word. Name it local.speeds.escape",
+        ),
+        ("Escape", "use local. then lower-case words joined by dots"),
+    ] {
+        f["id"] = json!(id);
+        let r = send(&mut k, json!({"op": "check_block", "form": f}));
+        assert_eq!(r["ok"], false);
+        assert!(says(&r).contains(why), "{id}: {}", says(&r));
+    }
+    // A local id a lower pack already holds: refused, with a free name.
+    let mut fan = pack("packs/base-physics/pack.json");
+    f["id"] = json!("local.escape");
+    let held = send(&mut k, json!({"op": "check_block", "form": f}))["block"].clone();
+    fan["id"] = json!("fan.speeds");
+    fan["provides"] = json!({"boxes": [held]});
+    for key in ["sources", "fudges", "reproduction", "replaces", "requires"] {
+        fan.as_object_mut().unwrap().remove(key);
+    }
+    let r = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-reference/pack.json"), fan]}),
     );
-    f["id"] = json!("Escape");
+    assert_eq!(r["type"], "stack_loaded", "{r}");
     let r = send(&mut k, json!({"op": "check_block", "form": f}));
-    assert!(
-        says(&r).contains("lower-case words joined by dots"),
-        "{}",
-        says(&r)
+    assert_eq!(
+        says(&r),
+        "id: local.escape is already a block or flow in fan.speeds. A free name is local.escape-2"
     );
 }
 
@@ -189,7 +214,7 @@ fn a_drafted_block_is_wired_into_a_flow_in_place_of_a_node() {
     let r = send(
         &mut k,
         json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "boxes": [block], "inputs": earth(), "edits": [
-            {"do": "add_node", "id": "esc2", "box": "campaign.escape"},
+            {"do": "add_node", "id": "esc2", "box": "local.escape"},
             {"do": "wire", "from": "in.mass", "to": "esc2.M"},
             {"do": "wire", "from": "in.radius", "to": "esc2.R"},
             {"do": "remove_node", "id": "esc"},
@@ -207,7 +232,7 @@ fn a_drafted_block_is_wired_into_a_flow_in_place_of_a_node() {
     assert_eq!(
         said,
         [
-            "Added node esc2 (campaign.escape@^1).",
+            "Added node esc2 (local.escape@^1).",
             "Wired in.mass into esc2.M.",
             "Wired in.radius into esc2.R.",
             "Removed node esc, with its 2 wires; it published 1 kind that the flow no longer gives.",
@@ -310,8 +335,8 @@ fn unpublishing_a_kind_drops_only_what_the_tests_can_no_longer_check() {
     // Take out every node and no test is left with anything to check.
     let r = send(
         &mut k,
-        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "doc": r["flow"], "edits": [
-            {"do": "remove_node", "id": "rho"}, {"do": "remove_node", "id": "g"}
+        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "edits": [
+            {"do": "remove_node", "id": "esc"}, {"do": "remove_node", "id": "rho"}, {"do": "remove_node", "id": "g"}
         ]}),
     );
     assert!(r["flow"]["tests"].as_array().unwrap().is_empty(), "{r}");
@@ -322,35 +347,80 @@ fn unpublishing_a_kind_drops_only_what_the_tests_can_no_longer_check() {
 }
 
 #[test]
-fn edits_chain_on_a_draft_and_set_a_value() {
+fn a_model_number_and_a_table_are_set_by_name_and_other_nodes_refuse() {
     let mut k = kernel();
-    let first = send(
-        &mut k,
-        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "edits": [
-            {"do": "unpublish", "kind": "body.bulk_density"}
-        ]}),
-    );
-    assert_eq!(first["ok"], true, "{}", says(&first));
+    let number = json!({"name": "a made-up correction", "value": 1.0, "unit": "1", "range": [0, 2],
+        "grade": "assumed", "source": {"text": "A made-up fit", "url": "https://example.org/fit", "where": "Table 1"}});
     let r = send(
         &mut k,
-        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "doc": first["flow"], "inputs": earth(), "edits": [
-            {"do": "publish", "kind": "body.bulk_density", "from": "rho.density"}
+        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "edits": [
+            {"do": "add_node", "id": "k", "atom": "sse.model.number", "config": number},
+            {"do": "set_number", "node": "k", "value": 1.5},
+            {"do": "set_number", "node": "g", "value": 2.0},
+            {"do": "set_rows", "node": "k", "rows": [[1, 2]]}
         ]}),
     );
-    assert_eq!(r["ok"], true, "{}", says(&r));
-    let v = r["values"]
+    assert_eq!(r["said"][1], "Set k to 1.5 1 (was 1).", "{r}");
+    let k_node = r["flow"]["nodes"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["kind"] == "body.bulk_density")
+        .find(|n| n["id"] == "k")
         .unwrap();
-    assert_eq!(v["before"], v["after"]);
-    // A draft of another flow is refused.
+    assert_eq!(k_node["config"]["value"], 1.5);
+    let s = says(&r);
+    assert!(s.contains("edit 3: g is not a Model number"), "{s}");
+    assert!(s.contains("edit 4: k is not a Table"), "{s}");
+}
+
+#[test]
+fn a_check_that_moves_is_listed_with_both_numbers_and_never_rebased() {
+    let mut k = kernel();
+    let block = send(&mut k, json!({"op": "check_block", "form": table_form()}))["block"].clone();
     let r = send(
         &mut k,
-        json!({"op": "edit_flow", "flow": "sse.base.planet-heat", "doc": first["flow"], "edits": []}),
+        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "boxes": [block], "inputs": earth(), "edits": [
+            {"do": "add_node", "id": "fix", "box": "local.gravity-fix"},
+            {"do": "wire", "from": "in.mass", "to": "fix.M"},
+            {"do": "publish", "kind": "body.surface_gravity", "from": "fix.g2"}
+        ]}),
     );
-    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(r["type"], "flow_edited", "{r}");
+    assert_eq!(says(&r), "");
+    assert_eq!(r["ok"], false);
+    let checks = r["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 3, "{r}");
+    let earth_check = &checks[0];
+    assert_eq!(earth_check["kind"], "body.surface_gravity");
+    assert_eq!(earth_check["expected"], 9.82);
+    let now = earth_check["now"].as_f64().unwrap();
+    assert!((now - 10.80).abs() < 0.01, "{earth_check}");
+    assert!(earth_check["says"]
+        .as_str()
+        .unwrap()
+        .starts_with("sse.base.planet-bulk checks that Earth (NASA fact sheet) gives body.surface_gravity = 9.82 m_s2; with this change it is 10.8"));
+    // The flow's own tests are as they were: nothing re-based.
+    assert_eq!(
+        r["flow"]["tests"][0]["expect"]["body.surface_gravity"]["value"],
+        9.82
+    );
+    // Each value says whether the world's own fact follows.
+    assert!(r["values"][0]["reach"]
+        .as_str()
+        .unwrap()
+        .starts_with("Does not reach yet: the kernel's own working does not read this flow"));
+    // A kind the stack does not know cannot be published.
+    let r = send(
+        &mut k,
+        json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "edits": [
+            {"do": "publish", "kind": "local.wobble", "from": "g.g"}
+        ]}),
+    );
+    assert!(
+        says(&r).contains("unknown quantity kind \"local.wobble\""),
+        "{}",
+        says(&r)
+    );
 }
 
 /// Alex's example (7 Dec): a table of published numbers feeds an Equation
@@ -358,7 +428,7 @@ fn edits_chain_on_a_draft_and_set_a_value() {
 /// the values the flow publishes.
 fn table_form() -> Value {
     json!({
-        "id": "campaign.gravity-fix",
+        "id": "local.gravity-fix",
         "name": "Gravity read from a table, with a correction",
         "formula": "g2 = k * g",
         "letters": {
@@ -413,13 +483,17 @@ fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack()
     let e = send(
         &mut k,
         json!({"op": "edit_flow", "flow": "sse.base.planet-bulk", "boxes": [block.clone()], "inputs": earth(), "edits": [
-            {"do": "add_node", "id": "fix", "box": "campaign.gravity-fix"},
+            {"do": "add_node", "id": "fix", "box": "local.gravity-fix"},
             {"do": "wire", "from": "in.mass", "to": "fix.M"},
             {"do": "publish", "kind": "body.surface_gravity", "from": "fix.g2"},
             {"do": "remove_node", "id": "g"}
         ]}),
     );
-    assert_eq!(e["ok"], true, "{}", says(&e));
+    // Gravity moves, so the flow's own checks of it no longer hold: the
+    // edit is sound but listed as departing, not passed.
+    assert_eq!(says(&e), "");
+    assert_eq!(e["ok"], false);
+    assert_eq!(e["checks"].as_array().unwrap().len(), 3, "{e}");
     let v = e["values"]
         .as_array()
         .unwrap()
@@ -434,7 +508,9 @@ fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack()
     // Carried on the campaign's pack, as the change request builds it, the
     // stack loads and derive gives the new value.
     let mut flow = e["flow"].clone();
-    // The flow's own tests expect the shipped gravity: re-baselined on adopt.
+    // The flow's own tests expect the shipped gravity. Confirming each
+    // departure comes with the screen (BE2); here they are taken out by
+    // hand to show the pack itself loads.
     flow["tests"] = json!([]);
     let campaign = json!({
         "format": "sse.pack/1", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
@@ -489,4 +565,151 @@ fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack()
         text.contains("read_between") && text.contains("gravity row"),
         "{text}"
     );
+}
+
+fn escape_set() -> Value {
+    json!({"said": "Escape speed from my own block", "by": "gm", "items": [
+        {"make": "block", "form": escape_form()},
+        {"flow": "sse.base.planet-bulk", "edits": [
+            {"do": "add_node", "id": "esc2", "box": "local.escape"},
+            {"do": "wire", "from": "in.mass", "to": "esc2.M"},
+            {"do": "wire", "from": "in.radius", "to": "esc2.R"},
+            {"do": "remove_node", "id": "esc"},
+            {"do": "publish", "kind": "body.escape_velocity", "from": "esc2.v"}
+        ]}
+    ]})
+}
+
+#[test]
+fn sets_build_the_campaign_pack_in_order_and_a_set_that_does_not_apply_is_kept_and_said() {
+    let mut k = kernel();
+    let broken = json!({"said": "A slip", "by": "orac", "items": [
+        {"flow": "sse.base.planet-bulk", "edits": [{"do": "remove_node", "id": "nobody"}]}
+    ]});
+    let draft = json!({"said": "Stop showing density", "by": "gm", "items": [
+        {"flow": "sse.base.planet-bulk", "edits": [{"do": "unpublish", "kind": "body.bulk_density"}]}
+    ]});
+    let r = send(
+        &mut k,
+        json!({"op": "try_changes", "adopted": [escape_set(), broken], "draft": draft,
+               "inputs": {"sse.base.planet-bulk": earth()}}),
+    );
+    assert_eq!(r["type"], "changes_tried", "{r}");
+    assert_eq!(r["ok"], true, "{r}");
+    let sets = r["sets"].as_array().unwrap();
+    assert_eq!(sets.len(), 3);
+    assert_eq!(sets[0]["applies"], true, "{}", sets[0]);
+    assert_eq!(sets[0]["lines"][0], "Made block local.escape.");
+    assert_eq!(
+        sets[0]["lines"][1],
+        "sse.base.planet-bulk: Added node esc2 (local.escape@^1)."
+    );
+    // The slip is reported, not dropped, and left out of the pack.
+    assert_eq!(sets[1]["applies"], false);
+    assert_eq!(
+        sets[1]["problems"][0]["says"],
+        "there is no node nobody to remove"
+    );
+    assert_eq!(
+        sets[1]["problems"][0]["at"],
+        "item 1 (sse.base.planet-bulk), edit 1"
+    );
+    // The draft builds on the first set, not on the slip.
+    assert_eq!(sets[2]["applies"], true, "{}", sets[2]);
+    let pack_doc = r["pack"].clone();
+    assert_eq!(pack_doc["id"], "campaign.physics");
+    assert_eq!(
+        pack_doc["replaces"],
+        json!([{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}])
+    );
+    assert_eq!(pack_doc["provides"]["boxes"][0]["id"], "local.escape");
+    let flow = &pack_doc["provides"]["flows"][0];
+    let kinds: Vec<&str> = flow["publishes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["body.surface_gravity", "body.escape_velocity"]);
+    // Values: density gone, escape speed through the new block.
+    let values = r["values"][0]["values"].as_array().unwrap();
+    let rho = values
+        .iter()
+        .find(|v| v["kind"] == "body.bulk_density")
+        .unwrap();
+    assert!(rho["after"].is_null() && rho["before"].is_number(), "{rho}");
+    // The pack the answer gives is what a load takes.
+    let l = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-reference/pack.json"), pack_doc]}),
+    );
+    assert_eq!(l["type"], "stack_loaded", "{l}");
+    // Tried again on the stack with the campaign pack in force, the sets
+    // still build on the base, so the answer is the same pack.
+    let again = send(
+        &mut k,
+        json!({"op": "try_changes", "adopted": [escape_set()], "draft": {"said": "Stop showing density", "by": "gm", "items": [
+            {"flow": "sse.base.planet-bulk", "edits": [{"do": "unpublish", "kind": "body.bulk_density"}]}]}}),
+    );
+    assert_eq!(again["pack"], r["pack"]);
+}
+
+#[test]
+fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for() {
+    let mut k = kernel();
+    let set = json!({"said": "Gravity from a table", "by": "gm", "items": [
+        {"make": "block", "form": table_form()},
+        {"flow": "sse.base.planet-bulk", "edits": [
+            {"do": "add_node", "id": "fix", "box": "local.gravity-fix"},
+            {"do": "wire", "from": "in.mass", "to": "fix.M"},
+            {"do": "publish", "kind": "body.surface_gravity", "from": "fix.g2"},
+            {"do": "remove_node", "id": "g"}
+        ]},
+        {"departs": "sse.base.planet-bulk/test/earth", "was": 9.82, "now": 10.802},
+        {"fill": "sse.planet.surface_gravity"},
+        {"attach": "sse.base.planet-bulk"},
+        {"set": "sse.surface.albedo_default", "value": 0.29},
+        {"make": "number"}
+    ]});
+    let r = send(&mut k, json!({"op": "try_changes", "draft": set}));
+    assert_eq!(r["ok"], false);
+    let s = &r["sets"][0];
+    assert_eq!(s["applies"], false);
+    assert_eq!(s["checks"].as_array().unwrap().len(), 3, "{s}");
+    assert_eq!(
+        s["fudges"],
+        json!([
+            "Gravity of known worlds by mass is a fitted table, so it goes on the pack's fudge list",
+            "a made-up correction is an assumed number, so it goes on the pack's fudge list"
+        ])
+    );
+    let says: Vec<String> = s["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            format!(
+                "{}: {}",
+                p["at"].as_str().unwrap(),
+                p["says"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(says.len(), 5, "{says:?}");
+    assert!(says[0].starts_with("item 3: confirming that sse.base.planet-bulk/test/earth departs comes with the editing screen (BE2)"), "{says:?}");
+    assert!(
+        says[1].contains("needs the kernel to run blocks from the stack (BE3)"),
+        "{says:?}"
+    );
+    assert!(says[2].contains("(BE5)"), "{says:?}");
+    assert!(
+        says[3].starts_with("item 6: setting sse.surface.albedo_default"),
+        "{says:?}"
+    );
+    assert!(
+        says[4].starts_with("item 7: make number is not built yet"),
+        "{says:?}"
+    );
+    // Nothing applied, so there is no pack to load.
+    assert!(r.get("pack").is_none(), "{r}");
 }

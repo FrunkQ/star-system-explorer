@@ -832,6 +832,10 @@ pub struct Kernel {
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
+    /// BK1: the flows and boxes the stack has under the campaign's own
+    /// physics pack, with who provides each, so drafted change sets are
+    /// laid over the base, in order, by one composer (`try_changes`).
+    base_physics: std::sync::Arc<block_maker::BasePhysics>,
 }
 
 impl Default for Kernel {
@@ -1420,6 +1424,7 @@ impl Kernel {
             next_job: 1,
             time: None,
             water_zone: None,
+            base_physics: Default::default(),
         }
     }
 

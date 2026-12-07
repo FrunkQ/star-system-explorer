@@ -208,6 +208,8 @@ impl Kernel {
                 self.codes = codes;
                 self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
                 self.water_zone = zones::from_packs(&ms);
+                self.base_physics =
+                    std::sync::Arc::new(crate::block_maker::BasePhysics::from_packs(&ms));
                 r
             }
         })
