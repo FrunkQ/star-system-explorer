@@ -632,6 +632,7 @@ impl FlightLog {
                             format!("leaving {} on a planned course", eph.name_of(f))
                         },
                         progress: None,
+                        at_pc: None,
                     },
                     None => blank("course", None, "on a planned course".into()),
                 }
