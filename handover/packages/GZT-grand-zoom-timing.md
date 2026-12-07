@@ -14,6 +14,7 @@ record the zoom in every view, see whether the levels can be built ahead of the 
   `--levels`, `--styles`, `--no-journey`. Speed numbers are a record, never a gate.
 - `tests/ui/nav.mjs`: shared `BUSY_WORDS`, `drawn(page, limit)` and `kernelAsk`
   (ladder.mjs now uses the shared one).
+- `descent` level (and ladder rung) for the GM's zoom down onto Earth's ground (PR 1060).
 - Grand Zoom view: More > Grand Zoom, or a link `#chart/...?from=web`. The journey
   player now has our galaxy as a step (Galaxy 3D on its camera port, `place`/`near_kpc`/
   `journey` props) and closes in on the system's star cell when the system has a star
@@ -61,6 +62,17 @@ Levers: keep web and nearby results per universe (deterministic) in the kept-res
 store (KR2); read lower levels in parallel during the upper wait; an in-universe
 "getting ready" wait; the Local stars level in the player (GZ7); the descent
 (PR 1060) for world to ground.
+
+## The descent (PR 1060), re-timed 7 Dec evening
+New level `descent`: from System True, press Earth, keep pressing Zoom in (waiting while the fact stack lays what
+it asked for) until the view hands over to Land, then wait for Land's arrival.
+- RTX 4070, live site (main d3ae42ab): 51 presses; hand-over to Land at 49.9 s, arrived 51.5 s, of which 20.2 s
+  waiting on the ground levels being built. Lands 3,000 m over 16.85 N 72.27 E (Arabian Sea).
+- Cloud (software GPU): hand-over at 331 s, 150 s of it waiting on ground levels.
+- The join: the zoom itself is continuous down to the floor, then a cut. Land opens on a pale page reading "Reading
+  Earth's surface..." and flashes its landing map before the ground appears, looking at the horizon where the zoom
+  was looking down (frames from the cloud run; the 4070 picture brightness drops 0.83 to 0.68 at the hand-over).
+  Levers: keep System True's picture up until Land has its first frame, and start Land looking the way the zoom looked.
 
 ## Faults found
 - Sol from the door has no star slot, so `place_chain` stops at the galaxy.
