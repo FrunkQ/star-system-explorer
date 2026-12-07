@@ -10,7 +10,7 @@
 //        [--igpu]                          with --gpu, leave out --force_high_performance_gpu (the AMD 890M on AC-ProArt)
 //        [--phone] [--cpu 4]               phone stand-in: 390x844 at 3x, touch, no WebGPU (so WebGL2, the phones'
 //                                          path), page CPU slowed --cpu times (default 4 with --phone)
-//        [--levels id,id] [--no-journey] [--no-warm] [--zoom-ms 3000]
+//        [--levels id,id] [--no-journey] [--no-warm] [--no-live] [--zoom-ms 3000]
 //
 // Per style it opens a fresh browser context (an empty cache: a cold start), opens the Solar System by its door, then
 // walks the levels in LEVELS top to bottom by their place links (ladder-rungs.mjs), selecting the style where the
@@ -171,6 +171,17 @@ async function walk(page, ctx, style, tl, v0, pass) {
     tl.push({ t: (t0 - v0) / 1000, kind: "level", level: id, pass });
     try {
       row.how = await goTo(page, rung.hash(ctx));
+      // Three real screenshots in the hand-over (page.screenshot composites the page as a person sees it), to tell a
+      // join that is on screen from one the video recorder makes (it pads a part-size frame with grey while a screen
+      // mounts). Kept beside the join frames.
+      if (!flag("--no-live")) {
+        const dir = join(out, style, "joins");
+        mkdirSync(dir, { recursive: true });
+        for (let k = 0; k < 3; k++) {
+          await page.screenshot({ path: join(dir, `${pass}-${id}-live-${k}.png`), scale: "css", timeout: 5000 }).catch(() => {});
+          await page.waitForTimeout(250);
+        }
+      }
       // The same session's worker after a reload: the kernel asks in prepare use the newest one.
       // A level's own steps (Land's landing, walking to a cave): timed apart, as some of it is the script driving.
       const tp = now();
