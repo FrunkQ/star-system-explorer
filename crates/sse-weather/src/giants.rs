@@ -2080,17 +2080,27 @@ pub struct GiantPrepared {
     /// Plumes rising on the day (WS3): counted by the heat from inside, not named.
     pub plumes: Vec<crate::eddies::Plume>,
     pub day: f64,
+    /// L4: each colourant's sunlight by latitude on the date, over its particles' life
+    /// ([`crate::colourants::sun_table`]), in the order of the layout's colourants; empty where it is even.
+    pub colourant_sun: Vec<Vec<f64>>,
 }
 
 pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared {
     let l = layout(gs, c);
     let systems = systems_for(gs, c, &l, date);
     let plumes = crate::eddies::plumes_between(gs, c, &l, date.day, date.day);
+    let phase = crate::rules::year_phase(c, date);
+    let colourant_sun = l
+        .colourants
+        .iter()
+        .map(|k| crate::colourants::sun_table(c, k, phase))
+        .collect();
     GiantPrepared {
         layout: l,
         systems,
         plumes,
         day: date.day,
+        colourant_sun,
     }
 }
 
@@ -2485,14 +2495,19 @@ pub fn giant_cell(
     let mut aerosols = vec![];
     // The colourants the air makes (TC1): those on the cloud tops more over belts (w 0) than zones (w 1), a high
     // layer evenly.
-    for c in &l.colourants {
+    // L4: one made by sunlight is as much as the sunlight here over its particles' life, and darkens with it.
+    for (i, c) in l.colourants.iter().enumerate() {
         let k = if c.sits == "cloud_top" { w } else { 0.0 };
+        let sun = crate::colourants::sun_at(p.colourant_sun.get(i).map_or(&[][..], |v| v), lat);
+        let (amount, absorption) = c.local(sun);
         aerosols.push(Aerosol {
             kind: c.material.clone(),
-            optical_depth: c.tau_belt + (c.tau_zone - c.tau_belt) * k,
+            optical_depth: (c.tau_belt + (c.tau_zone - c.tau_belt) * k) * amount,
             colour: c.colour,
             particle_radius_um: c.radius_belt_um + (c.radius_zone_um - c.radius_belt_um) * k,
             at_nm: c.at_nm,
+            // In steps of 1/32, so a face's cells share a few materials.
+            absorption: m::round(absorption * 32.0) / 32.0,
         });
     }
     let mut precip = "none";
@@ -2569,6 +2584,7 @@ pub fn giant_cell(
                         colour: [0.85, 0.9, 0.95],
                         particle_radius_um: 0.0,
                         at_nm: 0.0,
+                        absorption: 1.0,
                     });
                 }
             }

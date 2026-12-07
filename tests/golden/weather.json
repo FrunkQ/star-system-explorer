@@ -23,7 +23,7 @@
     {
       "climate": "e3f6a0772cd63cb905d9e6327bc92409ee5c00cef1edd16eca938f0b47a9686f",
       "condensate": "sulphuric acid",
-      "field": "6e7f414ab8179e7d86e4b1b179576cd7e6a70ef545364253604ad4d674b51943",
+      "field": "23e51fc57e196add1c8b932d52c337933f8ab54ac97de61c1994223769ac2b0a",
       "regime": "slow-rotator",
       "world": "Venus"
     },
@@ -58,7 +58,7 @@
     {
       "climate": "89e8e7b96eedf4f1ffdb0208d11c8646cc75de346e985469a48b8bc41ef03d50",
       "condensate": "ammonia",
-      "field": "d48e631480daa2459270400e4a67e56c34d923a493cd88ab97b7ed17a74352ef",
+      "field": "ccb5e522dfe5e3605394a83242fb2792ec92ed67c4c843765f234b948367a532",
       "regime": "banded-giant",
       "world": "Jupiter"
     }

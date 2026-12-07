@@ -21,6 +21,7 @@
 //! `sse-surface` (wear, cover) and `sse-weather` (both blocks) depend on this
 //! crate and compute none of it themselves.
 
+pub mod air_heat;
 pub mod circulation;
 pub mod climate;
 pub mod conditions;
@@ -72,6 +73,8 @@ pub fn settings() -> std::sync::Arc<ClimateSettings> {
     sse_physics::read::<ClimateSettings>()
 }
 
+#[cfg(test)]
+mod air_heat_tests;
 #[cfg(test)]
 mod exchange_tests;
 #[cfg(test)]

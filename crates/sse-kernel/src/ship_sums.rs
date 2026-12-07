@@ -219,3 +219,57 @@ impl crate::Kernel {
         })
     }
 }
+
+impl crate::Kernel {
+    pub(crate) fn station_sums(
+        &mut self,
+        crate::protocol::args::StationSums {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port,
+            berths,
+            flux_w_m2,
+            frame,
+        }: crate::protocol::args::StationSums,
+    ) -> Result<Response, Response> {
+        let p = sse_physics::read::<ShipParts>();
+        let (Some(rules), Some(limits)) = (&p.station, &p.limits) else {
+            return Err(err(
+                "no_station_rules",
+                "the packs in force give no station_design (base-ships) or spin and strength figures (base-tech)",
+            ));
+        };
+        if !(population.is_finite() && population >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("population must be zero or more, got {population}"),
+            ));
+        }
+        let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+        let ask = sse_nav::station::StationAsk {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port: port.unwrap_or(false),
+            berths,
+            flux_w_m2,
+            frame,
+        };
+        let s = sse_nav::station::station_sums(
+            rules,
+            limits,
+            &p.rules.radiator,
+            &ask,
+            sheet("g0"),
+            sheet("S_sun"),
+        );
+        Ok(Response::StationSumsAre {
+            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
+        })
+    }
+}

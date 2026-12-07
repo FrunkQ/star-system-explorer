@@ -761,6 +761,10 @@ pub struct ClimateSettings {
     /// pack may not list its own (retired with W8).
     #[serde(default)]
     pub substances: Vec<Substance>,
+    /// VC1: every gas's heat capacity, filled from the master data sheet
+    /// ([`crate::air_heat::gas_heat`]); a climate pack does not list its own.
+    #[serde(default)]
+    pub gas_cp: std::collections::BTreeMap<String, crate::air_heat::GasCp>,
     pub references: Vec<Reference>,
 }
 
@@ -817,6 +821,7 @@ impl ClimateSettings {
             return Err("climate.substances is retired (W8): substances come from the master data sheet's rows with a vapour curve".into());
         }
         s.substances = species;
+        s.gas_cp = crate::air_heat::gas_heat(stack)?;
         if s.substances.is_empty() {
             return Err(
                 "climate needs at least one substance with a vapour curve on the master data sheet"

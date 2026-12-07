@@ -14,7 +14,7 @@ packages/views/manifest/src/Picture.svelte 1
 packages/views/reference/src/class-picture.svelte.ts 1
 packages/views/ship/src/ShipAtWorldView.svelte 1
 packages/views/ship/src/ShipBuilder.svelte 2
-packages/views/ship/src/StationPicture.svelte 2
+packages/views/ship/src/StationPicture.svelte 1
 packages/views/surface/src/Surface.svelte 2
 packages/views/system-edit/src/NewWorld.svelte 1
 packages/views/system-edit/src/SystemEdit.svelte 1

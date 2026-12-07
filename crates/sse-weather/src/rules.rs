@@ -553,8 +553,12 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, base) = circulation::deck_place(s, c, pr);
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
+                if let Some((b, t)) = base {
+                    layers[li].base_m = b;
+                    layers[li].top_m = t;
+                }
             }
         }
         if precip > 0.0 {
@@ -629,6 +633,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
             at_nm: 0.0,
+            absorption: 1.0,
         })
         .collect()
 }

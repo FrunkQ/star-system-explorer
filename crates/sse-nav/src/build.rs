@@ -128,6 +128,10 @@ pub struct Palette {
 pub struct ShipParts {
     pub palette: Palette,
     pub rules: sums::DesignRules,
+    /// SS2: base-ships `station_design` and base-tech's spin and strength
+    /// figures, for the station sums (None until a pack gives them).
+    pub station: Option<crate::station::StationRules>,
+    pub limits: Option<crate::station::StationLimits>,
 }
 
 impl ShipParts {
@@ -173,6 +177,17 @@ impl ShipParts {
                     out.rules = r;
                 }
             }
+            if let Some(r) = other.get("station_design") {
+                if let Ok(r) = serde_json::from_value::<crate::station::StationRules>(r.clone()) {
+                    out.station = Some(r);
+                }
+            }
+            if let Some(l) = other
+                .get("tech")
+                .and_then(crate::station::StationLimits::from_tech)
+            {
+                out.limits = Some(l);
+            }
         }
         out
     }
@@ -194,11 +209,12 @@ impl sse_physics::Settings for ShipParts {
 }
 
 /// The keys of a pack's `provides.other` the ship sums read, as JSON: the
-/// palette, the ship rules, and the held part files `builds.parts` names.
+/// palette, the ship and station rules, the setting's technology (station
+/// spin and strength limits), and the held part files `builds.parts` names.
 pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
     let o = &m.provides.other;
     let mut out = BTreeMap::new();
-    for k in ["palette", "ship_design", "builds"] {
+    for k in ["palette", "ship_design", "builds", "station_design", "tech"] {
         if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
             out.insert(k.to_string(), v);
         }
@@ -229,7 +245,8 @@ fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
     }
 }
 
-/// Every part, held part file and ship rule block in one pack's layer reads.
+/// Every part, held part file, ship and station rule block in one pack's
+/// layer reads.
 fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
     let part = |x: &Value, at: &str| {
         serde_json::from_value::<Part>(x.clone())
@@ -255,6 +272,10 @@ fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
         {
             part(x, &format!("{f} part"))?;
         }
+    }
+    if let Some(r) = other.get("station_design") {
+        serde_json::from_value::<crate::station::StationRules>(r.clone())
+            .map_err(|e| format!("station_design: {e}"))?;
     }
     if let Some(r) = other.get("ship_design") {
         serde_json::from_value::<sums::DesignRules>(r.clone())

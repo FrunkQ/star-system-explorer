@@ -62,7 +62,10 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_surface::landforms::LandformTable>(&["landforms"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
-    read::<sse_nav::build::ShipParts>(&["palette", "ship_design", "builds"], false),
+    read::<sse_nav::build::ShipParts>(
+        &["palette", "ship_design", "builds", "station_design", "tech"],
+        false,
+    ),
 ];
 
 /// The stack's refusals from the settings door, empty when it may load.

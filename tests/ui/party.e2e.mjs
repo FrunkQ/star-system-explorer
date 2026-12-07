@@ -177,6 +177,10 @@ try {
   assert.match(await voy.locator("[data-next]").innerText(), /Fly Beowulf there/);
   const star = (await voy.getAttribute("data-voyage")).split(">")[1];
   await voy.locator("[data-next]").click();
+  // On the clock like any flight (FL1): under way first, then the GM skips the campaign's clock to the arrival.
+  await voy.locator("[data-under-way]").waitFor({ timeout: 15000 });
+  assert.match(await voy.locator("[data-under-way]").innerText(), /arrives in /);
+  await voy.locator("[data-skip]").click();
   await voy.locator("[data-arrived]").waitFor({ timeout: 15000 });
   assert.match(await voy.locator("[data-arrived]").innerText(), /^Beowulf is at /);
   await voy.locator("[data-logged]").waitFor({ timeout: 15000 });

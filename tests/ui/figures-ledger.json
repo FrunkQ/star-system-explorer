@@ -20,7 +20,6 @@
   "packages/views/pack-stack/src/PackStack.svelte": 1,
   "packages/views/player-stack/src/PlayerChart.svelte": 3,
   "packages/views/reference/src/Reference.svelte": 2,
-  "packages/views/route/src/Route.svelte": 4,
   "packages/views/ship/src/ShipAtWorldView.svelte": 1,
   "packages/views/surface/src/Surface.svelte": 14,
   "packages/views/system-3d/src/System3D.svelte": 3,

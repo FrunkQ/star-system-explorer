@@ -2898,6 +2898,44 @@ pub enum Request {
         #[ts(optional)]
         engine_n: Option<f64>,
     },
+    /// SS2: the one set of station sums. Ask once with the record's figures
+    /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
+    /// `power_w`, `solar_m2`, `radiator_m2`, `mass_kg`), then again with the
+    /// `frame` the shape drew (`{spin_radius_m?, height_m?, pyramid?,
+    /// reach_m, size_m}`) for its `spin`, `strength` (a megastructure when
+    /// present), `escape_m_s` and `docks`. Every figure is its block's.
+    #[op(trivial, reads, answers = "station_sums_are", edge = "a few blocks")]
+    StationSums {
+        population: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        living: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        gravity_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        power_w: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        mass_kg: Option<f64>,
+        /// A port (shipyard, dock, refined fuel): the rules' bonus berths.
+        #[serde(default)]
+        #[ts(optional)]
+        port: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        berths: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        flux_w_m2: Option<f64>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }"
+        )]
+        frame: Option<sse_nav::station::Frame>,
+    },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
     /// `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event`
@@ -5725,6 +5763,11 @@ pub enum Response {
     },
     /// `ship_sums`: `{record, needs, totals?, legs?, blocks}`.
     ShipSumsAre {
+        #[ts(type = "unknown")]
+        sums: serde_json::Value,
+    },
+    /// `station_sums`: the station's figures (sse-nav `StationSums`).
+    StationSumsAre {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
     },

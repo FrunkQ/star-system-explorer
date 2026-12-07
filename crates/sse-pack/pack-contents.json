@@ -789,8 +789,8 @@
       "key": "station_design",
       "rule": "whole",
       "physics": true,
-      "read_by": "screens",
-      "floor": null,
+      "read_by": "both",
+      "floor": "base-ships",
       "about": "Station design rules."
     },
     {
@@ -830,7 +830,7 @@
       "rule": "by_id",
       "physics": true,
       "read_by": "both",
-      "floor": null,
+      "floor": "base-tech",
       "about": "The setting's technology."
     },
     {
