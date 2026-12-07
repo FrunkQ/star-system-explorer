@@ -30,7 +30,12 @@ lock-in review gap "no record for a hand-built ship" (V3 import mapping, project
 
 ## Goldens
 
-- Core `tests/golden/contract.jsonl`: unchanged. Generated `Request.ts`, `Response.ts`, `ops.ts` follow the two new ops
+- Core `tests/golden/contract.jsonl`: unchanged.
+- `tests/golden/time.json`: only its `manifest` hash, because base-time's `campaign.record` process now declares the
+  dated ops `keep_design`, `designs` and `ship_sums` (which takes a date with a design). The run itself is unchanged.
+- Area `ship-sums`: six design cases (keep, list, sum with aboard, a pack ship that is not there refused, withdraw, gone).
+- Reach ledger: `quiet designs`, `quiet keep_design` (record ops; the sum check answers only yes or no).
+- Generated `Request.ts`, `Response.ts`, `ops.ts` follow the two new ops
   and the new `ship_sums` fields.
 
 ## Checks
