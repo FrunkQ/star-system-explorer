@@ -37,7 +37,7 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
             format!("{} has no ground to hold caves", body.label),
         ));
     }
-    let settings = sse_surface::scenario::settings();
+    let settings = sse_surface::settings();
     // KR2: the passages round a site, kept in the store (stage
     // `surface.caves`): Land asks again on every return to a landing.
     let caves = sse_kept::get::<Caves>(&CavesAsk {
