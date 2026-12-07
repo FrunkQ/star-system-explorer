@@ -90,29 +90,12 @@ fn one(
         if !feh.is_finite() {
             return Err(format!("a star's metals must be a number, got {feh}"));
         }
-        // The protosolar mix in force (the stack's climate pack), as the climate's own giants read it.
-        // Else the climate the weather op draws on (its shipped rules), as the giants' settings below fall back.
-        let (protosolar, source): (BTreeMap<String, f64>, String) =
-            match sse_physics::settings("climate") {
-                Some(v) => {
-                    let climate = serde_json::to_value(v).unwrap_or_default();
-                    let mix = serde_json::from_value(climate["defaults"]["giant_gases"].clone())
-                        .map_err(|e| format!("the climate pack's giant_gases: {e}"))?;
-                    let source = climate["defaults"]["giant_gases_source"]
-                        .as_str()
-                        .unwrap_or("the climate pack")
-                        .to_string();
-                    (mix, source)
-                }
-                None => {
-                    let d = crate::weather::kept_rule_block()
-                        .settings
-                        .climate
-                        .defaults
-                        .clone();
-                    (d.giant_gases, d.giant_gases_source)
-                }
-            };
+        // The protosolar mix in force (the climate settings in force, base-climate as the floor), as the
+        // climate's own giants read it.
+        let (protosolar, source): (BTreeMap<String, f64>, String) = {
+            let d = &sse_climate::settings().defaults;
+            (d.giant_gases.clone(), d.giant_gases_source.clone())
+        };
         let g_si = sse_physics::constant_or_shipped("G").ok_or("the data sheet has no G")?;
         let mass_kg = base.gravity_m_s2 * base.radius_m * base.radius_m / g_si;
         let z = sse_formation::hurley::Z_SUN * m::pow(10.0, feh);
@@ -274,13 +257,10 @@ pub(crate) fn lab_giants(
             ),
         ));
     }
-    // The giants' settings in force (the stack's `weather_giants`), else the shipped ones the weather op reads.
-    let giants: sse_weather::giants::GiantSettings = match sse_physics::settings("weather_giants") {
-        Some(v) => serde_json::to_value(v)
-            .and_then(serde_json::from_value)
-            .map_err(|e| err("bad_settings", format!("weather_giants settings: {e}")))?,
-        None => crate::weather::kept_rule_block().giants.clone(),
-    };
+    // The giants' settings in force (the settings door: the stack's `weather_giants`, base-weather as the floor),
+    // the same ones the weather op reads.
+    let giants: sse_weather::giants::GiantSettings =
+        (*sse_physics::read::<sse_weather::giants::GiantSettings>()).clone();
     let mut out = vec![];
     let mut refused = vec![];
     for (n, v) in cells.into_iter().enumerate() {

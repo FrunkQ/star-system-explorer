@@ -62,17 +62,10 @@ fn with_colour(
 }
 
 /// The rule block the weather op reads (the giant lab lays out its decks with the same one).
-/// Its settings are read from the pack once and kept with the physics in force (audit
-/// `slow-work-2026-12-06` item 1: parsing them on every ask was a fifth of all weather time).
+/// It is the block in force (the settings door, SD2): the stack's weather and climate blocks, base-weather and
+/// base-climate as the floor, parsed once per physics.
 pub(crate) fn rule_block() -> sse_weather::RuleBlock {
-    kept_rule_block().as_ref().clone()
-}
-
-pub(crate) fn kept_rule_block() -> std::sync::Arc<sse_weather::RuleBlock> {
-    sse_physics::memo(
-        "sse-kernel.weather.rule-block",
-        sse_weather::scenario::block,
-    )
+    (*sse_weather::rules::in_force()).clone()
 }
 
 pub(crate) fn weather(a: Ask) -> Out {
@@ -90,9 +83,9 @@ pub(crate) fn weather(a: Ask) -> Out {
             if id == block.id() {
                 None
             } else {
-                let stack = [sse_weather::scenario::base_weather_pack()];
+                // The other block reads the settings in force too (the settings door).
                 Some(
-                    sse_weather::swap::block_for(&stack, &id)
+                    sse_weather::swap::block_for(sse_physics::in_force().stack(), &id)
                         .map_err(|e| err("unknown_block", e))?,
                 )
             }

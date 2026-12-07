@@ -48,6 +48,8 @@ try {
     if ((await t.getAttribute("aria-expanded")) !== "true") await t.click();
     const plans = desk.locator("[data-station-plans]");
     await plans.waitFor();
+    // The plans section shows at once; its shape lands when the kernel's station sums answer.
+    await page.waitForFunction(() => !!document.querySelector("[data-station-plans]")?.getAttribute("data-shape"));
     return plans;
   };
   // The words pick the shape: a pirate haven is a hollowed rock, a lab a truss, a class A highport (hostel, concourse) a disc.

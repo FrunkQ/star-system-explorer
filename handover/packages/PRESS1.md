@@ -52,3 +52,35 @@ frames of 2.6 s and 1.5 s straight after a press while "Reading surfaces" ran. C
   offset in the stage camera) or the card beside the view; not done here.
 - Other main-thread work after a press (the rocky worlds' ground bake, about 50 to 100 ms each, the scene rebuilt on
   each face arriving) is not moved; the slow-work audit (item 6, world picture composed once on the GPU) covers it.
+
+## After merge (PRESS1b, 7 Dec 2026, carried in the PRESS2 PR)
+- Live on AC-ProArt (main ecbe86fe): presses selected in 14 to 26 ms (Venus 161 ms, its press landed inside a running
+  frame); the 2.5 s stall after Mars is gone; the worst hitch after Saturn 472 ms (was 1.2 s). The hitches left, 0.3 to
+  0.7 s two to four seconds after a press, were all under `readTrueFace`: `trueSurface` (per-sample `shade` and
+  globe `direction`, plus `composeFaces`) for rocky worlds and moons, and `mixedFace` (`stormKeep` per pixel) for a
+  stirred giant.
+- Both now run in the giant-detail worker too (`trueSurfaceOff`, `mixedFaceOff` in giant-detail-runner.ts; ops
+  `surface` and `mixed` in giant-detail-worker.ts), falling back to the page where there is no worker. Checks:
+  `faces-map.test.ts` and `mixed-face.test.ts` make each from a structured copy (what the worker receives) and get
+  the page's picture byte for byte. Not yet re-measured on the PC.
+
+## The land view at half a second a frame (PRESS1c, 7 Dec 2026, same PR)
+- Reported by "Build one lighting system for all": surface.e2e's `view(gm, "HUD", "On")` on Earth's ground in True
+  took about 14 s locally (30 s and a timeout on a slow CI runner). Not a re-bake: every frame of the land view's
+  moving sea took 0.4 to 0.7 s on CI's software GPU (the baked ground's ten clipmap rings about 70% of it), so each
+  of the click's frames waited that long.
+- Causes, both in quality control (renderer `governor.ts`, `stage/stage.ts`): the governor learnt only the work handed
+  to the GPU (a few ms; a software GPU has no timestamps, and the frame's cost lands in the page's commit, where the
+  canvas is read back), so it never stepped down; and it counted in frames, so at half a second a frame each step took
+  fourteen frames, seven seconds.
+- Changes: a moving frame that followed straight on is measured by its whole period when that is over twice the
+  budget; the governor settles and steps down in wall time where frames are slow (the same time as that many frames at
+  budget; at least one frame to settle, two over); and at its floor and still over twice the budget, the stage draws
+  two frames then idles two of their periods, so the page keeps half its time (it still moves; a change still draws
+  at once). Locally the HUD press went from 16.3 s to 1.3 s.
+- Checks: `governor.test.ts` (frames of 500 ms reach the floor within 17 frames, was 66, seen red on the old governor;
+  frames just over budget still step after ten). surface, enlarge, render, globe, system3d, free-camera, galaxy3d,
+  light, earth-spin, body-pictures e2e pass locally.
+- globe.e2e's presses in True went red once on PR 1065's CI (Saturn, nothing selected): its "camera at rest" was four
+  polls 150 ms apart, which one slow frame could outlast while the camera still eased back, so the press used a pin
+  that then moved. Rest is now 1.2 s without change, and each press waits for two reads of the pin to agree.
