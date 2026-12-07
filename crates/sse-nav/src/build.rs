@@ -74,6 +74,10 @@ pub struct Part {
     pub advance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_material: Option<String>,
+    /// SN1: a sensor part names the sensor kind it carries (the stacked
+    /// packs' `sensors.kinds`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensor: Option<String>,
 }
 
 /// What a part of a kind weighs per unit of one of its own figures.
@@ -132,6 +136,11 @@ pub struct ShipParts {
     /// figures, for the station sums (None until a pack gives them).
     pub station: Option<crate::station::StationRules>,
     pub limits: Option<crate::station::StationLimits>,
+    /// SN1: sensor kinds by id from the stacked packs' `sensors.kinds`
+    /// (base-parts' real instruments, a setting's suites), a later pack's
+    /// kind replacing an earlier one of the same id. JSON in sse-sense's
+    /// shape: `{id, label, instrument | instruments, range_band?, range_m?}`.
+    pub sensor_kinds: BTreeMap<String, Value>,
 }
 
 impl ShipParts {
@@ -169,6 +178,13 @@ impl ShipParts {
                         if let Ok(part) = serde_json::from_value::<Part>(x.clone()) {
                             out.palette.parts.insert(part.id.clone(), part);
                         }
+                    }
+                }
+            }
+            if let Some(k) = other.get("sensors") {
+                for x in k["kinds"].as_array().into_iter().flatten() {
+                    if let Some(id) = x["id"].as_str() {
+                        out.sensor_kinds.insert(id.to_string(), x.clone());
                     }
                 }
             }
@@ -433,6 +449,9 @@ pub struct Totals {
     /// has the alloys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truss_kg_m3: Option<f64>,
+    /// SN1: the sensors its sensor parts carry, by kind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sensors: Vec<crate::SensorMount>,
 }
 
 fn own_kg(p: &Part) -> Option<(f64, Figure)> {
@@ -510,6 +529,7 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         mass_from: BTreeMap::new(),
         gaps: vec![],
         truss_kg_m3: None,
+        sensors: vec![],
     };
     let fuel0 = r
         .fuels
@@ -540,6 +560,9 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 });
                 continue;
             }
+        }
+        if let Some(k) = &p.sensor {
+            crate::SensorMount::add(&mut t.sensors, k);
         }
         placed.push((b, as_built(p, b)));
     }
@@ -741,6 +764,9 @@ pub fn record(r: &Recipe, t: &Totals) -> crate::Ship {
     }
     if let Some(g) = r.shield_g_cm2.filter(|g| *g > 0.0) {
         v["shield_g_cm2"] = g.into();
+    }
+    if !t.sensors.is_empty() {
+        v["sensors"] = serde_json::to_value(&t.sensors).expect("plain");
     }
     serde_json::from_value(v).expect("a ship record")
 }

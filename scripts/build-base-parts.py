@@ -64,6 +64,10 @@ SOURCES = {
     "nasa-tnd6850": "Rogers, W. F. 1972, Apollo experience report: lunar module landing gear subsystem, NASA TN D-6850, Table III, Apollo 11 landing-gear component weight summary: 'Total 486.5' lb for the four legs (the text says about 456 lb); footpad centres 167.57 in from the vehicle axis. https://www.nasa.gov/wp-content/uploads/static/history/alsj/tnD6850LMLandingGearSubsytem.pdf (unverified).",
     "jpl-descanso-voyager": "Ludwig, R. and Taylor, J. 2002, Voyager telecommunications, JPL DESCANSO design and performance summary series, article 4: 'a 3.66-m diameter main reflector'; Table 3-3 'SXA structure, including main reflector 50.9' kg. https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf (unverified).",
     "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends",
+    "base-light": "packs/base-light sensing.default_fits, tech today (each instrument cited there: Rosetta OSIRIS, WISE, an X-ray monitor, a radio receiver).",
+    "galex": "Martin, D. C. et al. 2005, The Galaxy Evolution Explorer: a space ultraviolet survey mission, ApJ 619, L1: a 50 cm telescope imaging 135 to 280 nm. doi:10.1086/426387 (unverified).",
+    "ralph": "Reuter, D. C. et al. 2008, Ralph: a visible/infrared imager for the New Horizons Pluto/Kuiper Belt mission, Space Sci. Rev. 140, 129: a 75 mm aperture; LEISA images 1.25 to 2.5 um at a resolving power of about 240. doi:10.1007/s11214-008-9375-7 (unverified).",
+    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: a fluxgate magnetometer on a boom; its noise of a few picotesla per root hertz (unverified: the figure here is a starting value from memory). doi:10.1007/s11214-004-1432-2",
 }
 
 # Engine dry masses (CM14c part 3): a cited published table, keyed by GCAT's engine name. An engine not listed here
@@ -657,8 +661,41 @@ def tech_parts():
     return out
 
 
+def sensor_kinds():
+    """Sensor kinds (SN1; Alex 7 Dec 2026: sensors are the same concept as the views' lenses). Each is one sse-sense
+    instrument; what lenses it gives is worked out by the kernel from its wavelength span or method (base-light
+    sensing.view_bands), never typed here. The four flown today are base-light's own default-fit instruments, read
+    from that pack so the figures live once; the rest are cited here."""
+    light = json.loads((ROOT / "packs/base-light/pack.json").read_text())["provides"]["other"]["sensing"]
+    today = next(f for f in light["default_fits"] if f["tech"] == "today")
+    ids = {"visible camera": "camera", "infrared telescope": "infrared-telescope", "X-ray monitor": "xray-monitor", "radio receiver": "radio-receiver"}
+    out = [{"id": ids[i["sensor"]["name"]], "label": i["sensor"]["name"], "instrument": i["sensor"], "source": "base-light"} for i in today["instruments"]]
+    out.append({"id": "uv-telescope", "label": "ultraviolet telescope", "source": "galex",
+                "instrument": {"name": "ultraviolet telescope", "kind": "photon", "from_m": 1.35e-7, "to_m": 2.8e-7, "aperture_m": 0.5, "efficiency": 0.3, "dark_photons_s": 0.1, "threshold_snr": 5.0, "stare_s": 60.0, "method": "image"}})
+    out.append({"id": "imaging-spectrometer", "label": "imaging spectrometer", "source": "ralph",
+                "instrument": {"name": "imaging spectrometer", "kind": "photon", "from_m": 1.25e-6, "to_m": 2.5e-6, "aperture_m": 0.075, "efficiency": 0.3, "dark_photons_s": 10.0, "threshold_snr": 5.0, "stare_s": 60.0, "method": "spectrum", "resolving_power": 240.0}})
+    out.append({"id": "magnetometer", "label": "fluxgate magnetometer", "source": "cassini-mag",
+                "instrument": {"name": "fluxgate magnetometer", "kind": "photon", "from_m": 1.0, "to_m": 1.0, "aperture_m": 0.01, "method": "magnetometer", "noise_density": 1e-11, "threshold_snr": 5.0, "stare_s": 60.0}})
+    return out
+
+
+def sensor_parts(kinds):
+    """A sensor part for each kind: geometry only (no mass is cited), the kind named for the kernel to read."""
+    out = []
+    for k in kinds:
+        ap = k["instrument"].get("aperture_m", 0.1)
+        out.append({"id": f"sensor-{k['id']}", "name": k["label"], "kind": "sensor", "alone": False, "sensor": k["id"],
+                    "figures": {"aperture_m": fig(ap, "m", k["source"], "cited" if k["source"] != "cassini-mag" else "authored", why="the instrument's aperture")},
+                    "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [0, 0, -1]}],
+                    "shape": {"hint": "lathe", "length_m": round(max(0.3, 3 * ap), 6), "radius_m": round(max(0.05, ap / 2), 6)},
+                    "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                    "to_read": ["its mass, from its optics and electronics", "what it sees (its lenses) and how far, worked out by the kernel"]})
+    return out
+
+
 def build():
-    parts = real_parts() + generic_parts() + tech_parts()
+    kinds = sensor_kinds()
+    parts = real_parts() + generic_parts() + tech_parts() + sensor_parts(kinds)
     refuse_names(parts)
     check_examples(parts)
     ids = [p["id"] for p in parts]
@@ -680,6 +717,7 @@ def build():
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
                 "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
             }

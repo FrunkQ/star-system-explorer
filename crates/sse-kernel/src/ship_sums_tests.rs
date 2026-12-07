@@ -427,3 +427,89 @@ fn a_design_that_does_not_sum_is_refused_when_kept() {
         0
     );
 }
+
+// SN1: a ship's sensors give its lenses, worked out from what each catches.
+
+fn traveller() -> J {
+    serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packs/traveller/pack.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_build_with_sensor_parts_sees_the_lenses_its_instruments_catch() {
+    let mut k = kernel();
+    let mut b = example("kestrel");
+    let parts = b["parts"].as_array_mut().unwrap();
+    parts.push(json!({"key": "eye", "part": "sensor-camera", "on": "capsule", "place": "hull"}));
+    parts.push(
+        json!({"key": "mag", "part": "sensor-magnetometer", "on": "capsule", "place": "hull"}),
+    );
+    let r = ask(&mut k, json!({"op": "ship_sums", "build": b}));
+    let s = &r["sums"];
+    assert_eq!(s["record"]["sensors"].as_array().unwrap().len(), 2, "{s}");
+    // The base camera spans 0.4 to 0.9 um: visible and the near infrared.
+    assert_eq!(
+        s["bands"],
+        json!(["visible", "infrared", "mag"]),
+        "{}",
+        s["sensors"]
+    );
+    assert_eq!(
+        s["sensors"][0]["instruments"][0]["bands"],
+        json!(["visible", "infrared"])
+    );
+    let plain = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": example("kestrel")}),
+    );
+    assert!(
+        plain["sums"]["bands"].is_null(),
+        "no sensors, no lenses claimed"
+    );
+}
+
+#[test]
+fn a_traveller_suite_is_every_band_its_instruments_catch_and_a_range_band() {
+    let mut k = kernel();
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [
+        serde_json::from_str::<J>(sse_builtin::text("packs/base-reference/pack.json")).unwrap(), traveller()]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let ship = json!({"name": "Free trader", "accel_g": 1.0, "exhaust_km_s": 3000.0, "wet_t": 840.0, "dry_t": 800.0,
+                      "sensors": [{"kind": "suite_advanced"}, {"kind": "no-such-sensor"}]});
+    let r = ask(&mut k, json!({"op": "ship_sums", "ship": ship}));
+    let s = &r["sums"];
+    assert_eq!(
+        s["bands"],
+        json!(["xray", "ultraviolet", "visible", "infrared", "radio", "mag"]),
+        "{}",
+        s["sensors"]
+    );
+    assert_eq!(s["sensors"][0]["range_band"], "far");
+    assert_eq!(
+        s["sensors"][0]["dm"],
+        J::Null,
+        "only range_band, range_m and source ride along"
+    );
+    assert!(s["sensors"][1]["why"]
+        .as_str()
+        .unwrap()
+        .contains("no-such-sensor"));
+    // A standard ship, handed over whole as the pack holds it, lists its own instruments.
+    let standard =
+        traveller()["provides"]["other"]["nav_ships"]["ships"]["traveller.far_trader"].clone();
+    assert!(standard["sensors"].is_array(), "{standard}");
+    let r = ask(&mut k, json!({"op": "ship_sums", "ship": standard}));
+    assert!(
+        r["sums"]["bands"].as_array().is_some_and(|b| !b.is_empty()),
+        "{r}"
+    );
+}
