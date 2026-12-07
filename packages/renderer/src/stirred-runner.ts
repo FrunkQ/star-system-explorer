@@ -59,7 +59,8 @@ async function work(q: StirWork, move: Transferable[] = []): Promise<StirAnswer>
   const w = theWorker();
   if (!w) {
     if (q.op === "pack") return { id: 0, packed: packCarry(q.table) };
-    return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
+    if (q.op === "compose") return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
+    return { id: 0, error: "folds are composed by stirred-folds-runner.ts" };
   }
   const id = ++asked;
   return new Promise((done) => {
