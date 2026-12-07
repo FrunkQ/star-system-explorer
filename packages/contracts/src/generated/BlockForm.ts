@@ -9,7 +9,7 @@ import type { Letter } from "./Letter";
  */
 export type BlockForm = { 
 /**
- * The box id, namespaced (`campaign.swan-shift`); `sse.` is reserved.
+ * The box id, `local.<name>` (`local.swan-shift`); see [`id_problem`].
  */
 id: string, 
 /**

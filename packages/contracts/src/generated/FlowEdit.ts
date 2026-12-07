@@ -3,4 +3,4 @@
 /**
  * One change to a flow, in the order given.
  */
-export type FlowEdit = { "do": "add_node", id: string, atom?: string, box?: string, params?: { [key in string]: number }, config?: unknown, } | { "do": "remove_node", id: string, } | { "do": "wire", from: string, to: string, } | { "do": "unwire", to: string, } | { "do": "publish", kind: string, from: string, } | { "do": "unpublish", kind: string, } | { "do": "set_param", node: string, param: string, value: number, unit?: string, };
+export type FlowEdit = { "do": "add_node", id: string, atom?: string, box?: string, params?: { [key in string]: number }, config?: unknown, } | { "do": "remove_node", id: string, } | { "do": "wire", from: string, to: string, } | { "do": "unwire", to: string, } | { "do": "publish", kind: string, from: string, } | { "do": "unpublish", kind: string, } | { "do": "set_param", node: string, param: string, value: number, unit?: string, } | { "do": "set_number", node: string, value: number, } | { "do": "set_rows", node: string, rows: Array<Array<number>>, };

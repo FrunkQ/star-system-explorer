@@ -3,4 +3,9 @@
 /**
  * One published value before and after a flow edit (SI).
  */
-export type ValueChange = { kind: string, dim: string, before?: number, after?: number, };
+export type ValueChange = { kind: string, dim: string, before?: number, after?: number, 
+/**
+ * "Follows", or "Does not reach yet: " and the reason, for the world's
+ * own fact of this kind (block editing design 6.2). See [`reach_of`].
+ */
+reach: string, };

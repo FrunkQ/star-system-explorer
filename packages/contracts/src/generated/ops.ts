@@ -194,6 +194,7 @@ export const OPS = {
   pack_reports: { cost: "trivial", reads: true, gm: false, answers: ["pack_reports"] },
   check_block: { cost: "light", reads: true, gm: false, answers: ["block_checked"] },
   edit_flow: { cost: "light", reads: true, gm: false, answers: ["flow_edited"] },
+  try_changes: { cost: "light", reads: true, gm: false, answers: ["changes_tried"] },
   atmosphere_advice: { cost: "light", reads: true, gm: false, answers: ["atmosphere_advised"] },
   read_catalogue: { cost: "light", reads: true, gm: false, answers: ["catalogue_read"] },
   pace_ladder: { cost: "trivial", reads: true, gm: false, answers: ["pace_ladder"] },

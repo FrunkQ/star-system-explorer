@@ -6,7 +6,7 @@ import type { PortFace } from "./PortFace";
  */
 export type NodeFace = { id: string, 
 /**
- * The atom or box it runs (`sse.math.equation`, `campaign.swan-shift@^1`).
+ * The atom or box it runs (`sse.math.equation`, `local.swan-shift@^1`).
  */
 block: string, 
 /**
