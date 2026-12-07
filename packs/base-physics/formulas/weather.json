@@ -1667,20 +1667,20 @@
   },
   {
    "id": "sse.weather.cloud_layer_seen",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
-     "port": "cloud_density",
-     "letter": "rhoc"
+     "port": "opacity_per_pressure",
+     "letter": "k"
     },
     {
-     "port": "scale_height",
-     "letter": "H"
+     "port": "peak_pressure",
+     "letter": "P"
     },
     {
-     "port": "depth",
-     "letter": "f"
+     "port": "width",
+     "letter": "D"
     },
     {
      "port": "particle_density",
@@ -1689,6 +1689,10 @@
     {
      "port": "particle_radius",
      "letter": "r"
+    },
+    {
+     "port": "extinction_efficiency",
+     "letter": "Q"
     }
    ],
    "outputs": [
@@ -1704,22 +1708,22 @@
    "params": [],
    "checks": [
     {
-     "port": "cloud_density",
+     "port": "opacity_per_pressure",
      "min": 0,
      "finite": true,
-     "says": "a cloud's mass density must be zero or more, got {}"
+     "says": "a cloud's optical depth per pascal must be zero or more, got {}"
     },
     {
-     "port": "scale_height",
+     "port": "peak_pressure",
      "min": 0,
      "finite": true,
-     "says": "a scale height must be zero or more, got {}"
+     "says": "a pressure must be zero or more, got {}"
     },
     {
-     "port": "depth",
+     "port": "width",
      "min": 0,
      "finite": true,
-     "says": "a layer's depth must be zero or more, got {}"
+     "says": "a layer's width must be zero or more, got {}"
     },
     {
      "port": "particle_density",
@@ -1732,31 +1736,37 @@
      "min": 0,
      "finite": true,
      "says": "a particle's radius must be more than zero, got {}"
+    },
+    {
+     "port": "extinction_efficiency",
+     "min": 0,
+     "finite": true,
+     "says": "an extinction efficiency must be zero or more, got {}"
     }
    ],
    "references": [
-    "Braude, A. S., Irwin, P. G. J. et al. 2020, Colour and tropospheric cloud structure of Jupiter from MUSE/VLT, Icarus 338, 113589 (main cloud retrieved as a mass density in a layer). doi:10.1016/j.icarus.2019.113589",
+    "Braude, A. S., Irwin, P. G. J. et al. 2020, Colour and tropospheric cloud structure of Jupiter from MUSE/VLT, Icarus 338, 113589 (cloud retrieved as optical depth per bar, table 5; the chromophore as a Gaussian in ln p, section 3.3). doi:10.1016/j.icarus.2019.113589",
     "Irwin, P. G. J. et al. 2026, arXiv 2607.25542 (abstract read 1 Dec 2026: an optically thick lower cloud at 1 to 2 bar with particles of about 10 µm, possibly water ice, holding the chromophore)"
    ],
-   "shown": "W = ρ_c f H, τ = 3W / (2 ρ_p r_eff)",
+   "shown": "τ = k P Δ √π e^(Δ²/4), W = 4 ρ_p r τ / (3 Q)",
    "equation": {
     "name": "A cloud layer as retrievals see it",
-    "formula": "W = rhoc * f * H\ntau = 3 * W / (2 * rho * r)",
+    "formula": "tau = k * P * D * sqrt(pi) * exp(D * D / 4)\nW = if Q <= 0 then 0 else 4 * rho * r * tau / (3 * Q)",
     "inputs": {
-     "rhoc": {
-      "kind": "weather.cloud_density",
-      "unit": "kg m-3",
-      "name": "mass of cloud in each cubic metre of air"
+     "k": {
+      "kind": "weather.cloud_opacity_per_pressure",
+      "unit": "Pa-1",
+      "name": "the cloud's optical depth per pascal at its peak"
      },
-     "H": {
-      "kind": "atmosphere.scale_height",
-      "unit": "m",
-      "name": "pressure scale height at the layer"
+     "P": {
+      "kind": "weather.cloud_peak_pressure",
+      "unit": "Pa",
+      "name": "pressure at the cloud's peak"
      },
-     "f": {
+     "D": {
       "kind": "weather.cloud_depth",
       "unit": "1",
-      "name": "the layer's depth in scale heights"
+      "name": "the profile's width in ln p (pressure scale heights)"
      },
      "rho": {
       "kind": "material.ice_density",
@@ -1767,6 +1777,11 @@
       "kind": "particle.radius",
       "unit": "m",
       "name": "the particles' effective radius"
+     },
+     "Q": {
+      "kind": "particle.extinction_efficiency",
+      "unit": "1",
+      "name": "the particles' extinction efficiency where k is given"
      }
     },
     "outputs": {
@@ -1784,21 +1799,22 @@
     "source": {
      "text": "Braude et al. 2020, Icarus 338, 113589",
      "doi": "10.1016/j.icarus.2019.113589",
-     "where": "a retrieved cloud as a mass density through a layer; optical depth of large spheres, extinction efficiency 2"
+     "where": "table 5 (cloud optical depth per bar at its peak) and section 3.3 (a profile Gaussian in ln p, tau(p) = tau0 exp(-(ln(p/pc)/D)^2)); the column of spheres of one size, tau = 3 Q W / (4 rho r)"
     },
     "explain": {
-     "curious": "Telescopes see a thick cloud deep in Jupiter's air that no simple model of freezing gases explains. Until one does, the cloud is drawn as the telescopes measure it: how much cloud fills each cubic metre, how deep the layer is, and how big its particles are.",
-     "science": "A layer of mass density ρ_c over f scale heights holds W = ρ_c f H; spheres much larger than the wavelength have extinction efficiency 2, so τ = 3W / (2 ρ_p r_eff). The layer is an observed stand-in, not a mechanism (fudge row P3-main-cloud)."
+     "curious": "Telescopes see a thick cloud deep in Jupiter's air that no simple model of freezing gases explains. Until one does, the cloud is drawn as the telescopes measure it: how much it dims the light for each slice of air at its thickest, and how deep it spreads.",
+     "science": "A cloud whose optical depth per unit pressure is k exp(-(ln(p/P)/Δ)^2) holds τ = ∫ k exp(-(ln(p/P)/Δ)²) dp = k P Δ √π e^(Δ²/4); spheres of radius r, density ρ_p and extinction efficiency Q make that from a column W = 4 ρ_p r τ / (3Q). The layer is an observed stand-in, not a mechanism (fudge row P3-main-cloud)."
     },
     "examples": [
      {
-      "rhoc": 1.7e-06,
-      "H": 22000.0,
-      "f": 1.0,
-      "rho": 900.0,
-      "r": 1e-05,
-      "W": 0.0374,
-      "tau": 6.233333333333333
+      "k": 8.596600000000001e-05,
+      "P": 140000.0,
+      "D": 0.75,
+      "rho": 870.0,
+      "r": 1e-06,
+      "Q": 2.37,
+      "W": 0.009013080700441448,
+      "tau": 18.414656258660543
      }
     ]
    }

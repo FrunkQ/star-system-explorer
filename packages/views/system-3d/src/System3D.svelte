@@ -19,6 +19,7 @@
   import { tick, untrack } from "svelte";
   import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, tree, type Camera, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
+  import type { WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
@@ -28,6 +29,7 @@
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
+    wire = null,
     bodies,
     selection,
     onselect,
@@ -86,6 +88,8 @@
     seen?: SeenFrom;
     onturned?: () => void;
     /** The True view style (V10a); the GPU tier draws it, the canvas tier keeps the plain look. */
+    /** Wireframe (WF2): the 3D frame drawn in this look (wire-look.ts) on the GPU tier; null draws plain 3D. */
+    wire?: WireLook | null;
     trueLook?: boolean;
     /** True look: each world's surface by body id, as far as it has been read. */
     surfaces?: ReadonlyMap<string, TrueTexture>;
@@ -1423,8 +1427,9 @@
     }
     return {
       scene: {
-        look: "shaded",
-          items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection })),
+        look: wire ? "lines" : "shaded",
+          // Wireframe turns each globe to its own pole, so its grid shows the world's tilt.
+          items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection, ...(wire ? { pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad) } : {}) })),
           rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
             ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
@@ -1433,6 +1438,7 @@
           ])],
           dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
           ground,
+          ...(wire ? { wire: { look: wire, line: token("--sse-ink") } } : {}),
       },
       camera: { forward: f, up: u, fovY: cam.fovY },
     };
@@ -1781,6 +1787,7 @@
   data-tier={using}
   data-frame={centreId}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
+  data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
