@@ -61,7 +61,12 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
+      # Two commits deep: the ledger checks below compare with HEAD^1, what this commit lands on. On a push to main that
+      # is its parent; on a pull request the checkout is GitHub's test merge, whose first parent is the main it merges
+      # into. Comparing with the newest main fetched an hour into the run made main itself and every PR red whenever a
+      # later merge had shrunk a ledger (Alex, 7 Dec 2026: "yes on teh ci check"). Each ledger stays as strict.
       - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - if: matrix.os == 'ubuntu-latest'
@@ -78,33 +83,28 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: no new typed constants or material numbers (MP22 ledger)
         run: |
-          git fetch --depth=1 origin main
           python3 scripts/test-audit-matter.py
-          python3 scripts/audit-matter.py --ledger handover/packages/MP0-typed-copies.txt --base FETCH_HEAD
+          python3 scripts/audit-matter.py --ledger handover/packages/MP0-typed-copies.txt --base HEAD^1
       - if: matrix.os == 'ubuntu-latest'
         name: no new physics side doors (ER ledger, may only shrink)
         run: |
-          git fetch --depth=1 origin main
           python3 scripts/test-audit-side-doors.py
-          python3 scripts/audit-side-doors.py --check --base FETCH_HEAD
+          python3 scripts/audit-side-doors.py --check --base HEAD^1
       - if: matrix.os == 'ubuntu-latest'
         name: no new code works out starlight for itself (LD1 light-door ledger, may only shrink)
         run: |
-          git fetch --depth=1 origin main
           python3 scripts/test-audit-light-door.py
-          python3 scripts/audit-light-door.py --check --base FETCH_HEAD
+          python3 scripts/audit-light-door.py --check --base HEAD^1
       - if: matrix.os == 'ubuntu-latest'
         name: no new private band lists (LN1, one list of lenses; ledger may only shrink)
         run: |
-          git fetch --depth=1 origin main
           python3 scripts/test-audit-band-lists.py
-          python3 scripts/audit-band-lists.py --check --base FETCH_HEAD
+          python3 scripts/audit-band-lists.py --check --base HEAD^1
       - if: matrix.os == 'ubuntu-latest'
         name: no new Rust copies of formula blocks (ledger may only shrink)
         run: |
-          git fetch --depth=1 origin main
           python3 scripts/test-audit-block-copies.py
-          python3 scripts/audit-block-copies.py --check --base FETCH_HEAD
+          python3 scripts/audit-block-copies.py --check --base HEAD^1
       - run: cargo run -q -p sse-cli --release -- harness
       # SP9 (Alex, 30 Nov: "And the CI pack. Good to check."): every store pack's shape, files and kernel resolve,
       # using the sse binary the harness step just built. No npm install: the script needs only Node.
@@ -195,6 +195,7 @@ jobs:
       - run: node tests/ui/campaign.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
+      - run: node tests/ui/campaign-file.e2e.mjs
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens

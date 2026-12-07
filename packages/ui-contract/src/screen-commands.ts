@@ -95,7 +95,8 @@ export interface ScreenSeat {
   sol(then?: "ahead"): Promise<void>;
   starter(id: StarterId): Promise<void>;
   walk(id: string): void;
-  link(url: string): void;
+  /** Open a web address in a new tab; why not when it is not one. */
+  link(url: string): string | void;
   shareOpen(): void;
   // Changes.
   undo(back: boolean): Promise<void>;

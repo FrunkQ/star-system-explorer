@@ -1,8 +1,9 @@
-// Photographs kept on this device (R3). The design's Media view (handoff
-// 8.2) is not built yet, so photographs live in this browser's IndexedDB,
-// listed per world on the Body screen, and can be saved as PNG files. Every
-// call tolerates storage being unavailable (private windows, previews):
-// the photograph is then kept for this page only.
+// Photographs (R3), listed per world on the Body screen and saved as PNG files. Since 7 Dec 2026 a photograph is an
+// asset of the open campaign (ui-contract assets.ts, the one store for pictures and uploaded things), so it travels
+// in the campaign file and another campaign's photographs are not listed here. Storage being unavailable still keeps
+// the photograph for this page.
+import { keepAsset, listAssets, removeAsset } from "../../ui-contract/src/index.ts";
+
 export interface MediaItem {
   id: string;
   title: string;
@@ -15,71 +16,17 @@ export interface MediaItem {
   height: number;
 }
 
-const DB = "sse-media";
-const STORE = "photographs";
-const memory: MediaItem[] = [];
-
-function open(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" });
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-export async function keepPhoto(item: MediaItem): Promise<"device" | "page"> {
-  const db = await open();
-  if (!db) {
-    memory.push(item);
-    return "page";
-  }
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(item);
-      tx.oncomplete = () => resolve("device");
-      tx.onerror = () => (memory.push(item), resolve("page"));
-    } catch {
-      memory.push(item);
-      resolve("page");
-    }
-  });
+export function keepPhoto(item: MediaItem): Promise<"device" | "page"> {
+  const { png, ...rest } = item;
+  return keepAsset({ ...rest, kind: "photo", mime: png.type || "image/png", sha256: "", bytes: png.size, blob: png, captured_in_app: true });
 }
 
 export async function listPhotos(subject?: string): Promise<MediaItem[]> {
-  const db = await open();
-  const fromDb: MediaItem[] = !db
-    ? []
-    : await new Promise((resolve) => {
-        try {
-          const r = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-          r.onsuccess = () => resolve(r.result as MediaItem[]);
-          r.onerror = () => resolve([]);
-        } catch {
-          resolve([]);
-        }
-      });
-  return [...fromDb, ...memory].filter((m) => !subject || m.subject === subject).sort((a, b) => (a.created < b.created ? 1 : -1));
+  return (await listAssets({ kind: "photo", ...(subject ? { subject } : {}) }))
+    .filter((a) => a.blob)
+    .map((a) => ({ id: a.id, title: a.title ?? "", subject: a.subject ?? "", caption: a.caption ?? "", created: a.created, png: a.blob!, width: a.width ?? 0, height: a.height ?? 0 }));
 }
 
-export async function removePhoto(id: string): Promise<void> {
-  const i = memory.findIndex((m) => m.id === id);
-  if (i >= 0) memory.splice(i, 1);
-  const db = await open();
-  if (!db) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+export function removePhoto(id: string): Promise<void> {
+  return removeAsset(id);
 }
