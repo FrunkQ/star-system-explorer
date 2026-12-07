@@ -22,8 +22,15 @@
       "scale": "system",
       "group": "travel",
       "label": "Voyages",
-      "order": 2,
+      "order": 1,
       "hint": "Plan a voyage with stops: in this system by real transfers, or between stars by jumps or real flight"
+    },
+    {
+      "scale": "world",
+      "group": "travel",
+      "label": "Voyage to here",
+      "order": 1,
+      "hint": "Plan a trip to this world"
     }
   ]
 }

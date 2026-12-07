@@ -350,34 +350,12 @@ export function difficultyPips(label: string): number {
   return i < 0 ? 0 : i;
 }
 
-export function daysWords(d: number): string {
-  if (!Number.isFinite(d)) return "never";
-  if (d < 1) return `${Math.round(d * 24)} h`;
-  if (d < 60) return `${d < 10 ? sayNumber(d, 0, { decimals: 1 }) : Math.round(d)} days`;
-  if (d < 730) return `${Math.round(d)} days`;
-  return `${sayNumber(d / 365.25, 0, { decimals: 1 })} years`;
-}
-
 export function dvWords(m_s: number): string {
   return m_s >= 1e5 ? `${sayNumber(Math.round(m_s / 1000), 0, { decimals: 0 })} km/s` : `${sayNumber(m_s / 1000, 0, { decimals: m_s >= 1e4 ? 1 : 2 })} km/s`;
 }
 
 export function doseWords(msv: number): string {
   return msv >= 1000 ? `${sayNumber(msv / 1000, 0, { decimals: 1 })} Sv` : `${msv < 10 ? sayNumber(msv, 0, { decimals: 1 }) : Math.round(msv)} mSv`;
-}
-
-export function delayWords(s: number): string {
-  if (s < 60) return `${Math.round(s)} s`;
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  return `${sayNumber(s / 3600, 0, { decimals: 1 })} h`;
-}
-
-/** A time on the campaign clock, as days from the scene's now ("in 3 days", "day +12"). */
-export function fromNowWords(at_s: number, now_s: number): string {
-  const d = (at_s - now_s) / constant("day");
-  if (Math.abs(d) < 1 / 24) return "now";
-  if (d < 0) return `${daysWords(-d)} ago`;
-  return `in ${daysWords(d)}`;
 }
 
 /** The share of propellant left on arrival, 0 to 1, and whether it is under the ship's reserve. */

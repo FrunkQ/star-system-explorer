@@ -43,7 +43,7 @@
 //! the ice edge reads them. Everything here is per band and per year's
 //! mean wind: a few hundred sums per world.
 
-use crate::conditions::{Conditions, R_GAS};
+use crate::conditions::Conditions;
 use crate::ebm;
 use crate::settings::ClimateSettings;
 use serde::{Deserialize, Serialize};
@@ -226,9 +226,8 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     let cv = cs.heat_capacity.water_j_m3_k;
     let omega = c.omega();
     let (_, b) = ebm::coefficients(cs, c);
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
     // The sea's heat exchange with the air per kelvin of sea (Haney 1971):
-    // sensible ρ c_p C_H U, latent ρ L C_H U dq_sat/dT at the sea's own
+    // sensible ρ c_p C_H U (c_p of the air's own gases, `air_heat::air_cp`), latent ρ L C_H U dq_sat/dT at the sea's own
     // temperature (from the liquid's vapour curve on the data sheet), and
     // the longwave slope B; C_H U is the climate's own exchange speed.
     let p_pa = (c.pressure_bar * 1.0e5).max(1e-9);
@@ -237,7 +236,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         let q = |x: f64| liquid.molar_kg / c.mean_molar_kg.max(1e-6) * ebm::p_sat(liquid, x) / p_pa;
         let dq = (q(t + 0.5) - q(t - 0.5)).clamp(0.0, 1.0);
         let ex = cs.moisture.exchange_m_s;
-        rho_a * ex * (cp_air + liquid.latent_j_kg * dq) + b
+        rho_a * ex * (crate::air_heat::air_cp(cs, c, t) + liquid.latent_j_kg * dq) + b
     };
     // The boundary width is Earth's, as observed: β there from the sheet.
     let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);

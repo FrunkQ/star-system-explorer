@@ -508,7 +508,7 @@
    "hint": "Courses between worlds by time, fuel and radiation dose",
    "desk": "play",
    "opens": {
-    "screen": "route"
+    "screen": "voyages"
    },
    "walk": "plan-a-trip"
   },
