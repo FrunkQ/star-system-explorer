@@ -208,6 +208,48 @@ fn contract_areas_match_their_goldens() {
     }
 }
 
+/// Launch review 3.1: `hello` and the export say which build and which
+/// generator epoch made them; the golden masks both (so an epoch raise moves
+/// no core line) but they are there, and a host's stamp is the build.
+#[test]
+fn hello_and_the_export_carry_the_build_and_the_epoch() {
+    use crate::contract::*;
+    let mut k = crate::Kernel::new();
+    let hello: serde_json::Value =
+        serde_json::from_str(&k.handle_json(r#"{"op":"hello"}"#)).unwrap();
+    assert_eq!(
+        hello["build"],
+        format!("sse-kernel {}", crate::KERNEL_VERSION)
+    );
+    assert_eq!(hello["generator_epoch"], sse_core::GENERATOR_EPOCH);
+    k.set_stamp("ab12");
+    let hello = k.handle_json(r#"{"op":"hello"}"#);
+    let v: serde_json::Value = serde_json::from_str(&hello).unwrap();
+    assert_eq!(v["build"], "ab12");
+    let masked = mask_ops(&hello);
+    assert!(masked.contains(r#""build":"the build""#), "{masked}");
+    assert!(
+        masked.contains(r#""generator_epoch":"the generator epoch""#),
+        "{masked}"
+    );
+    // The export carries both, and importing it reads them back.
+    k.handle_json(r#"{"op":"open_universe","id":"t","seed":"tarn"}"#);
+    let ex: serde_json::Value =
+        serde_json::from_str(&k.handle_json(r#"{"op":"export_chronicle"}"#)).unwrap();
+    assert_eq!(ex["export"]["build"], "ab12");
+    assert_eq!(ex["export"]["generator_epoch"], sse_core::GENERATOR_EPOCH);
+    let mut older = ex["export"].clone();
+    older["generator_epoch"] = serde_json::json!(0);
+    let mut k2 = crate::Kernel::new();
+    let im: serde_json::Value = serde_json::from_str(
+        &k2.handle_json(&serde_json::json!({"op":"import_chronicle","export": older}).to_string()),
+    )
+    .unwrap();
+    assert_eq!(im["type"], "chronicle_imported", "{im}");
+    assert_eq!(im["made_build"], "ab12");
+    assert_eq!(im["made_epoch"], 0);
+}
+
 /// What the golden masks: `hello` lists every op of `ops()` with its cost
 /// and edge, in order, and the unknown-op message names every request op.
 #[test]

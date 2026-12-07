@@ -46,6 +46,10 @@ jobs:
           done <<< "$files"
           echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "rust=$rust web=$web"
+      # A golden change must raise the generator epoch (Alex 7 Dec 2026, launch review question 9).
+      - name: golden moves raise the generator epoch
+        if: github.event_name == 'pull_request'
+        run: scripts/check-epoch.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   rust:
     name: rust (${{ matrix.os }})

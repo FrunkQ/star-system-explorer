@@ -1552,6 +1552,14 @@ impl Kernel {
         &self.kept
     }
 
+    /// A lab op's seed: the one asked for, else the open universe's (launch
+    /// review 3.12: no read falls back to a fixed text while a campaign is
+    /// open, so a campaign's own seed reaches every draw). With no universe
+    /// open, the op's documented default (`"sse4"`) still applies.
+    pub(crate) fn seed_or_universe(&self, seed: Option<String>) -> Option<String> {
+        seed.or_else(|| self.universe.as_ref().map(|u| u.seed_text.clone()))
+    }
+
     /// KR2: the kernel stamp every kept result is filed under: the host's
     /// hash of the kernel's own code. A new stamp is a new key for every
     /// result, so nothing kept by another build can ever be a hit.

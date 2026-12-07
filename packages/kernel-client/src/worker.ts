@@ -11,6 +11,14 @@ interface KernelLike {
   handle_lane(request: string): string;
   lane_count(): number;
   lane_take(i: number): Uint8Array;
+  /** The build id (launch review 3.1): the SHA-256 of the wasm bytes, set before the first call. */
+  set_stamp?(stamp: string): void;
+}
+
+/** Hex SHA-256 of the kernel's wasm bytes: the build id every save, room and kept result is stamped with. */
+async function buildId(bytes: ArrayBuffer | Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const yieldToEvents = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -33,10 +41,23 @@ async function serve(port: Port) {
         const files = readBuiltin(m.jsUrl);
         files.catch(() => {}); // reported below, once the kernel says it needs them
         const glue = await import(m.jsUrl);
-        const exports = await glue.default(m.wasmBytes ? { module_or_path: m.wasmBytes } : undefined);
+        // The build id is the hash of the very bytes compiled: given bytes are hashed as they are; otherwise the wasm is
+        // fetched once and the response cloned, one copy to streaming compile, one to the hash.
+        let build: Promise<string>;
+        let source: unknown;
+        if (m.wasmBytes) {
+          build = buildId(m.wasmBytes);
+          source = m.wasmBytes;
+        } else {
+          const res = await fetch(new URL("sse_wasm_bg.wasm", m.jsUrl));
+          build = res.clone().arrayBuffer().then(buildId);
+          source = res;
+        }
+        const exports = await glue.default({ module_or_path: source });
         memory = exports?.memory;
         if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, await files);
         kernel = new glue.Kernel() as KernelLike;
+        kernel.set_stamp?.(await build);
         send({ kind: "ready" });
       } catch (e) {
         send({ kind: "init_failed", message: String(e) });

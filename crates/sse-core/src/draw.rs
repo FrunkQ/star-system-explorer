@@ -6,7 +6,8 @@
 //! Algorithm `sse.draw.v2` (pinned; docs/adr/0004-keyed-draws.md). One rule:
 //! **SHA-256 names a thing, an integer mix fills its field.**
 //! - The key: `SHA-256(len(domain) ‖ "sse.draw.v2" ‖ seed[32] ‖ len(address) ‖
-//!   address text ‖ len(stream) ‖ stream)`, every `len` a u64 big-endian byte
+//!   address text below the universe root ([`keyed_text`]) ‖ len(stream) ‖
+//!   stream)`, every `len` a u64 big-endian byte
 //!   count; `k0` and `k1` are its first and second 8 bytes, big-endian. Worked
 //!   out once per `Draws`, so the length prefixes still make collisions between
 //!   (address, stream) pairs impossible by construction.
@@ -114,9 +115,22 @@ pub fn counter3(a: u64, b: u64, c: u64) -> u64 {
     ) & ((1u64 << 60) - 1)
 }
 
+/// The address text a draw is keyed on: everything below the universe root
+/// (`u:kestrel/sys:3/p:1` is keyed as `sys:3/p:1`; the root itself as the empty
+/// text). The seed is a universe's identity and its id only a label, so a
+/// campaign re-rooted under a new id keeps every draw (launch review 3.2,
+/// Alex 7 Dec 2026).
+pub fn keyed_text(address: &Address) -> String {
+    let t = address.to_string();
+    match t.split_once('/') {
+        Some((_, below)) => below.to_string(),
+        None => String::new(),
+    }
+}
+
 /// The key of one (seed, address, stream): the only SHA-256 a field costs.
 fn key_of(seed: &Seed, address: &Address, stream: &Stream) -> (u64, u64) {
-    let a = address.to_string();
+    let a = keyed_text(address);
     let mut h = Hasher::new(DRAW_ALGORITHM);
     h.update(&seed.0 .0)
         .update(&(a.len() as u64).to_be_bytes())
@@ -264,6 +278,15 @@ pub mod lane32 {
     pub fn unit(h: u32) -> f64 {
         (h >> 8) as f64 / 16_777_216.0
     }
+
+    /// The lane's seed for one thing in one universe: FNV-1a 32 of the
+    /// address below the universe root ([`super::keyed_text`]), folded with
+    /// the universe seed's first two words. So place detail follows the seed
+    /// (a universe's identity), never the id (its label).
+    pub fn place_seed(seed: &super::Seed, address: &super::Address) -> u32 {
+        let w = |i: usize| u32::from_be_bytes(seed.0 .0[i..i + 4].try_into().expect("4 bytes"));
+        fold(fnv1a32(&super::keyed_text(address)), &[w(0), w(4)])
+    }
 }
 
 #[cfg(test)]
@@ -289,6 +312,31 @@ mod tests {
     }
 
     #[test]
+    fn the_universe_id_is_a_label_and_the_seed_its_identity() {
+        // Launch review 3.2: a campaign re-rooted under a new id keeps every
+        // draw; a new seed changes them.
+        let st = Stream::new("planets.count.v1").unwrap();
+        let at = |root: &str| Address::universe(root).unwrap().child("sys", 3).unwrap();
+        let s = Seed::from_text("tarn");
+        assert_eq!(keyed_text(&at("kestrel")), "sys:3");
+        assert_eq!(keyed_text(&Address::universe("kestrel").unwrap()), "");
+        assert_eq!(
+            draw(&s, &at("kestrel"), &st, 0),
+            draw(&s, &at("c7f2q"), &st, 0)
+        );
+        assert_ne!(
+            draw(&s, &at("kestrel"), &st, 0),
+            draw(&Seed::from_text("tarn2"), &at("kestrel"), &st, 0)
+        );
+        // Below the root the address still keys: two systems differ.
+        let other = Address::universe("kestrel")
+            .unwrap()
+            .child("sys", 4)
+            .unwrap();
+        assert_ne!(draw(&s, &at("kestrel"), &st, 0), draw(&s, &other, &st, 0));
+    }
+
+    #[test]
     fn golden_values_are_stable() {
         let d = Draws::new(
             Seed::from_text("tarn"),
@@ -300,8 +348,8 @@ mod tests {
         assert_eq!(d.below(1, 10), GOLDEN_BELOW_1_10);
         assert_eq!(d.below(2, 1_000_000), d.below(2, 1_000_000));
     }
-    const GOLDEN_U64_0: u64 = 0x48f9_2d67_c98e_8a14;
-    const GOLDEN_BELOW_1_10: u64 = 2;
+    const GOLDEN_U64_0: u64 = 0x409f_0ed9_172f_bed1;
+    const GOLDEN_BELOW_1_10: u64 = 9;
 
     #[test]
     fn the_place_lane_keeps_its_bits() {

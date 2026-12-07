@@ -31,7 +31,7 @@ use super::{direction, face_of, near_blocks, Atlas, TileFeatures, TileKey, TileL
 use crate::cover::TileLayer;
 use crate::ground::{GroundSettings, GroundWorld, Sample};
 use crate::landforms::{decide, most_expected, profile, row_reaches, Here, LandformTable};
-use crate::place_hash::{fnv1a32, fold, unit};
+use crate::place_hash::{fold, unit};
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -220,7 +220,7 @@ impl<'a> Run<'a> {
             atlas,
             kit,
             world,
-            seed: fnv1a32(&atlas.address.to_string()),
+            seed: atlas.place_seed(),
             floor,
             base_m,
             classes,

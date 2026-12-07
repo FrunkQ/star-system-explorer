@@ -202,6 +202,9 @@ pub struct Atlas {
     settings: AtlasSettings,
     model: SketchModel,
     detail_key: u64,
+    /// The place lane's seed ([`sse_core::draw::lane32::place_seed`]): the
+    /// universe seed and this atlas's address below the root.
+    place_seed: u32,
     /// Myr since the current regime began, at the epoch.
     regime_age_myr: f64,
     material_land: u8,
@@ -415,6 +418,7 @@ impl Atlas {
             (_, "ocean") => 0,
             _ => 2,
         };
+        let place_seed = sse_core::draw::lane32::place_seed(seed, &address);
         Atlas {
             address,
             epoch_myr,
@@ -424,6 +428,7 @@ impl Atlas {
             settings: s.atlas.clone(),
             model,
             detail_key: d.u64(0),
+            place_seed,
             regime_age_myr,
             material_land,
             plates: None,
@@ -1157,6 +1162,12 @@ impl Atlas {
             let ang = m::acos(crate::sketch::dot(c, p).clamp(-1.0, 1.0));
             ang * self.radius_m <= s.radius_km * 1000.0 + half
         })
+    }
+
+    /// The place lane's seed for this atlas (universe seed and address below
+    /// the root): what every drawn thing below the fact floor folds from.
+    pub fn place_seed(&self) -> u32 {
+        self.place_seed
     }
 
     pub fn tile_address(&self, key: &TileKey) -> Address {
