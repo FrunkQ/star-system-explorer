@@ -91,7 +91,7 @@ impl Record {
 /// is shared and never changed (KR2), so the season goes with each tile
 /// read ([`Kept::tile`]) instead of being set on the atlas.
 pub(crate) struct Kept {
-    survey: std::sync::Arc<Result<Survey, String>>,
+    survey: sse_kept::Keyed<Result<Survey, String>>,
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read (none without a date: the year's mean).
     season: Option<f64>,
@@ -102,19 +102,22 @@ impl std::ops::Deref for Kept {
     fn deref(&self) -> &Survey {
         self.survey
             .as_ref()
-            .as_ref()
             .expect("a refused survey is answered before a Kept is made")
     }
 }
 
 impl Kept {
     /// One tile of the survey's atlas at the asked date's season.
+    /// The tile is kept in the store (stage `surface.tile`), named by the
+    /// survey it is cut from.
     pub fn tile(
         &self,
         key: TileKey,
         state: SurveyState,
-    ) -> Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal> {
-        self.atlas.tile_in(key, state, self.season)
+    ) -> std::sync::Arc<Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal>> {
+        let ask = sse_surface::kept::TileAsk::of_survey(&self.survey, key, state, self.season)
+            .expect("a refused survey is answered before a Kept is made");
+        sse_surface::kept::tile(&ask)
     }
 }
 
@@ -137,7 +140,7 @@ pub(crate) fn surveyed(
     // Quick is in the record through its settings (the Orbit level's). L7: a real world's measured heights (by
     // id, loaded by `resolve`) replace the generated ones from the first stage that reads ground, and its IAU
     // names replace the invented names of the real features the map holds.
-    let survey = sse_kept::get::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
+    let survey = sse_kept::get_keyed::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
         settings: &s,
         body: &body,
         seed: &seed,
@@ -345,9 +348,9 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
     for t in r.tiles {
         let why = match TileKey::new(t.face, t.level, t.x, t.y) {
             None => Some("bad tile key".to_string()),
-            Some(key) => match sv.tile(key, SurveyState::Surveyed) {
+            Some(key) => match sv.tile(key, SurveyState::Surveyed).as_ref() {
                 Ok(tile) => {
-                    tiles.push(serde_json::to_value(&tile).expect("plain data"));
+                    tiles.push(serde_json::to_value(tile).expect("plain data"));
                     None
                 }
                 Err(e) => Some(format!("{e:?}")),

@@ -1249,7 +1249,11 @@ fn bodies_from_facts(
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
-            deep_envelope: mass_earth > 10.0 && density < 2500.0,
+            deep_envelope: sse_surface::deep_envelope(
+                r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
+                mass_earth,
+                density,
+            ),
             pressure_bar: pressure_pa / 1e5,
             c_o: 0.55,
             k40_rel: 1.0,
@@ -1852,9 +1856,9 @@ fn orbit_atlas(
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
     measured: Option<&str>,
-) -> std::sync::Arc<Result<sse_surface::atlas::Atlas, String>> {
+) -> sse_kept::Keyed<Result<sse_surface::atlas::Atlas, String>> {
     let ask = sse_surface::kept::OrbitAsk::new(s, body, seed, epoch_gyr, opts, measured);
-    sse_kept::get::<sse_surface::kept::OrbitAtlas>(&ask)
+    sse_kept::get_keyed::<sse_surface::kept::OrbitAtlas>(&ask)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2043,12 +2047,18 @@ impl TileAt<'_> {
             &opts,
             measured.as_ref().map(|m| m.world.as_str()),
         );
-        let atlas = atlas.as_ref().as_ref().map_err(Clone::clone)?;
         // PQ15: the season is the date's, asked of the kept atlas.
         let season = self.year_ma.get(&b.address).copied();
-        match atlas.tile_in(key, sse_surface::SurveyState::Surveyed, season) {
-            Ok(tile) if self.packed => Ok(packed_tile(tile)),
-            Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
+        let ask = sse_surface::kept::TileAsk::of_atlas(
+            &atlas,
+            key,
+            sse_surface::SurveyState::Surveyed,
+            season,
+        )?;
+        // The tile is kept as raw numbers; JSON and base64 only for the reply.
+        match sse_surface::kept::tile(&ask).as_ref() {
+            Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
+            Ok(tile) => Ok(serde_json::to_value(tile).expect("plain data")),
             Err(r) => Err(format!("{r:?}")),
         }
     }

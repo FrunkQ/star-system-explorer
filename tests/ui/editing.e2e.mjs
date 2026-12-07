@@ -313,12 +313,12 @@ try {
       // keeps its own pressure, and the kernel's phase reading says methane will not condense here and by how much.
       const hashC = await hash();
       await air.locator("[data-air-copy]").click();
-      const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse.air-clip") ?? "null"));
+      const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.air-clip") ?? "null"));
       assert.equal(kept?.from, "Mars");
       assert.ok(kept.pressure_pa > 400 && kept.pressure_pa < 900, `Mars's pressure in the clip: ${kept.pressure_pa}`);
       assert.equal(await air.locator("[data-air-paste]").count(), 0, "a world's own air is not offered back to it");
       assert.equal(await hash(), hashC, "copying writes nothing to the universe");
-      await gm.evaluate(() => localStorage.setItem("sse.air-clip", JSON.stringify({ kind: "sse.air/1", from: "Neptune", pressure_pa: null, mix: [{ gas: "h2", share: 0.8 }, { gas: "he", share: 0.19 }, { gas: "ch4", share: 0.015 }], t_k: 72, teff_k: 59 })));
+      await gm.evaluate(() => localStorage.setItem("sse4.air-clip", JSON.stringify({ kind: "sse.air/1", from: "Neptune", pressure_pa: null, mix: [{ gas: "h2", share: 0.8 }, { gas: "he", share: 0.19 }, { gas: "ch4", share: 0.015 }], t_k: 72, teff_k: 59 })));
       await row.locator('[data-handle="air"]').click();
       await row.locator('[data-handle="air"]').click();
       await air.locator("[data-air-paste]").click();

@@ -17,7 +17,7 @@ type IndexRow = { construct: string; path: string; from_s: number | null; to_s: 
 type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
 
 /** Where each construct's light delay is measured to, kept on this device (ship flight design 9.1). */
-const LIGHT_KEY = "sse.light-to";
+const LIGHT_KEY = "sse4.light-to";
 function readLightTo(): Record<string, string> {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(LIGHT_KEY) ?? "{}") as unknown;

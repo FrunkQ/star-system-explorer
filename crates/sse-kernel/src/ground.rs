@@ -58,10 +58,12 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     for t in a.tiles {
         let key = TileKey::new(t.face, t.level, t.x, t.y)
             .ok_or_else(|| err("bad_request", "bad tile key"))?;
-        let tile = sv
-            .tile(key, sse_surface::SurveyState::Surveyed)
+        let tile = sv.tile(key, sse_surface::SurveyState::Surveyed);
+        let tile = tile
+            .as_ref()
+            .as_ref()
             .map_err(|r| err("tile_refused", format!("{r:?}")))?;
-        let g = world.tile(&tile);
+        let g = world.tile(tile);
         tiles.push(if a.packed {
             packed(&g)
         } else {

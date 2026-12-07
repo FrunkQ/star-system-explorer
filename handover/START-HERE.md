@@ -156,6 +156,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/cosmic-web.md` | Build cosmic web view | the web cube in 3D and True, light from haloes (V9w follow-ups) |
 | `status/light.md` | Build light and nebulae | O, the light side of Y, MF6, MF7, MF9, ND2 |
 | `status/weather.md` | Build shared climate and weather | W, seas (colour, waves, whitecaps) |
+| `status/rocky-clouds.md` | Make rocky-world clouds by stirring | RC: rocky worlds' cloud carried round their storms by the giants' folds, kernel and GPU |
 | `status/data-sheet.md` | Build the master matter data sheet | MP data waves, MP22, SOL, DM1, DM6, RK1, RK2, RK10, citation checks |
 | `status/renderer.md` | Build photoreal renderer | R, the drawing side of Y5 and MF14a, V14 |
 | `status/picture-clock.md` | "Run all animation off the clock" (opened 26 Nov 2026) | CLK: one clock for everything that moves on screen, the campaign's (seconds since its epoch, `ui-contract/src/picture-clock.ts`); still while stopped; rates from the physics; motions faster than the pictures named in the note; CLK is a code only |
@@ -222,6 +223,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/giant-lab.md` | "Build the giant gallery sweep rows" (1 Dec 2026) | GL: the giant lab (SSE3 parity P4, row A7): giants made from a gas mix and one dial by the kernel (`lab_giants`), six sweep rows on Sizes beside Portraits, each drawn through the one True door and copyable with Copy air |
 | `status/sky-backdrop.md` | "Build the shared starfield backdrop" (builder, from 2 Dec 2026; note by "Put the real starfield behind worlds") | The sky backdrop, the unbuilt half of Y5: one shared sky per place and date behind every True view (design `design/SSE4-sky-backdrop-design.md`, accepted 2 Dec). Y5b the sky store, Y5c stars behind the globe and stills, Y5d the band and galaxies as one dome picture (built, nebulae to come), Y5e press a star |
 | `status/real-ground.md` | "Use real ground for Solar System worlds" (6 Dec 2026) | L7: real NASA heights and IAU names for Solar System worlds as kernel-loaded pack files, fill finer than the map, detail tiles |
+| `status/world-stage.md` | "Build one world stage in the renderer" (Opus, opened 6 Dec 2026) | STG: one world stage every 3D view draws through (one world renderer, one frame loop, one camera controller, one 2D fallback, one still path); architecture review row 1; design `design/SSE4-world-stage-design.md` |
 | `status/way-down.md` | "Build the way down from orbit" (builder, from 6 Dec 2026; design by "Design the descent from orbit to ground") | Track DN, one continuous descent from orbit to the ground in every view (design `design/SSE4-way-down-design.md`, accepted 6 Dec): the stack of fact levels, aim ahead and the speed cap, one sky, decks, no cut, ship descents, 3D, Wireframe and Chart on the way down |
 | `status/across-tracks.md` | each row names its owners | umbrella rows for MF, Y, GH, ND, TG, the converter module |
 

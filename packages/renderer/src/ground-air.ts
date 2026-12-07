@@ -496,7 +496,137 @@ export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
   }
 }
 
+/** One look from the eye for the eye's adaptation: a unit direction and, if it meets the ground, where and what. */
+export interface ViewSample {
+  d: readonly number[];
+  /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in). */
+  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean } | null;
+}
+
+/** Sunlight's luminous efficacy, lm/W: the luminous solar constant 133.8 klx (Darula, Kittler and Gueymard 2005, Solar
+ * Energy 79, 559) over the solar constant 1361 W/m². White light from any star (a stand-in, fudge register). */
+export const SUN_LM_PER_W = 133800 / 1361;
+/** The Sun's luminosity, W. */
+const L_SUN_W = 3.828e26;
+
+/** Illuminance from the star at the top of the air, lux (white light at the Sun's efficacy). */
+export function sunLux(host_lsun: number, orbit_m: number): number {
+  return orbit_m > 0 ? (SUN_LM_PER_W * host_lsun * L_SUN_W) / (4 * Math.PI * orbit_m * orbit_m) : 0;
+}
+
+/**
+ * The middle grey an eye adapted to luminance La (cd/m²) maps the scene's average to (Krawczyk et al. 2005,
+ * after Reinhard et al. 2002): about 0.7 by day, falling as the light falls, so dusk reads dimmer than
+ * noon and night dark however open the eye is.
+ */
+export const adaptedKey = (La: number): number => Math.max(0.01, 1.03 - 2 / (2 + Math.log10(Math.max(0, La) + 1)));
+
+/**
+ * The eye's adaptation to what is in view (GU1 follow-up). The old rule (`adaptedExposureIn`) opened the eye by how
+ * much darker level ground of albedo 0.1 had become than at a 45° sun; but at dusk the dusty sky by the sun and slopes
+ * facing it stay bright while level ground dims, so the picture came out brighter than noon. Here the eye takes the
+ * log-average luminance (Reinhard et al. 2002) of the looks in view (sky by the shared tables; ground lit by the sun
+ * through the air, by the sky table, and seen through the air) and maps it to the adapted key above, against grey
+ * level ground (0.18) under a 45° sun mapped to `day`. Without the star's illuminance (`lux`, per unit sunlight) the
+ * key stays at day. Capped at ADAPT_RANGE as before.
+ */
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0): number {
+  const T = [0, 0, 0];
+  const E = [0, 0, 0];
+  const S = [0, 0, 0];
+  const tr = [0, 0, 0];
+  sunThrough(ga, 0, Math.SQRT1_2, T);
+  skyOnGround(ga, Math.SQRT1_2, 0, E);
+  const ref = (0.18 * (Math.SQRT1_2 * T[1]! + E[1]!)) / Math.PI;
+  if (!looks.length) return adaptedExposureIn(ga, day, sun[2]!, z0);
+  const floor = ref * 1e-7;
+  let sum = 0;
+  for (const l of looks) {
+    let L: number;
+    if (!l.hit) {
+      skyRadiance(ga, z0, l.d, sun, S, 12);
+      L = S[1]!;
+    } else {
+      const h = l.hit;
+      const muS = sun[2]!;
+      sunThrough(ga, Math.max(0, h.z_m), muS, T);
+      skyOnGround(ga, muS, Math.max(0, h.z_m), E);
+      const cosI = Math.max(0, h.n[0]! * sun[0]! + h.n[1]! * sun[1]! + h.n[2]! * sun[2]!);
+      const lit = (h.albedo * (cosI * T[1]! + E[1]! * (1 + h.n[2]!) * 0.5)) / Math.PI;
+      let mirror = 0;
+      if (h.wet) {
+        const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
+        const r = [l.d[0]! - 2 * dn * h.n[0]!, l.d[1]! - 2 * dn * h.n[1]!, Math.max(0.02, l.d[2]! - 2 * dn * h.n[2]!)];
+        skyRadiance(ga, Math.max(0, h.z_m), r, sun, S, 8);
+        mirror = (0.02 + 0.98 * (1 - Math.min(1, Math.abs(dn))) ** 5) * S[1]!;
+      }
+      scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
+      L = (lit + mirror) * tr[1]! + S[1]!;
+    }
+    sum += Math.log(Math.max(L, floor));
+  }
+  const La = Math.exp(sum / looks.length);
+  const open = Math.min(ADAPT_RANGE, ref / Math.max(La, ref / ADAPT_RANGE));
+  const key = lux > 0 ? adaptedKey(La * lux) / adaptedKey(ref * lux) : 1;
+  return day * open * key;
+}
+
+/**
+ * The looks the eye adapts to: a 6 × 4 grid over the view (eye at camera-relative origin, height z0 in the site's
+ * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
+ * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`.
+ */
+export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean }): ViewSample[] {
+  const f = o.forward;
+  const fl = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
+  const F = [f[0]! / fl, f[1]! / fl, f[2]! / fl];
+  const r0 = [F[1]! * o.up[2]! - F[2]! * o.up[1]!, F[2]! * o.up[0]! - F[0]! * o.up[2]!, F[0]! * o.up[1]! - F[1]! * o.up[0]!];
+  const rl = Math.hypot(r0[0]!, r0[1]!, r0[2]!) || 1;
+  const Rt = r0.map((x) => x / rl);
+  const U = [Rt[1]! * F[2]! - Rt[2]! * F[1]!, Rt[2]! * F[0]! - Rt[0]! * F[2]!, Rt[0]! * F[1]! - Rt[1]! * F[0]!];
+  const ty = Math.tan(o.fovY / 2);
+  const tx = ty * o.aspect;
+  const [ex, ey, ez] = [o.eye[0]!, o.eye[1]!, o.eye[2]!];
+  const above = (t: number, d: number[]) => ez + t * d[2]! - groundZ(ex + t * d[0]!, ey + t * d[1]!);
+  const out: ViewSample[] = [];
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 6; i++) {
+      const a = (((i + 0.5) / 6) * 2 - 1) * tx;
+      const b = (((j + 0.5) / 4) * 2 - 1) * ty;
+      const v = [F[0]! + a * Rt[0]! + b * U[0]!, F[1]! + a * Rt[1]! + b * U[1]!, F[2]! + a * Rt[2]! + b * U[2]!];
+      const l = Math.hypot(v[0]!, v[1]!, v[2]!);
+      const d = v.map((x) => x / l);
+      let lo = 0;
+      let hit: ViewSample["hit"] = null;
+      for (let t = 0.5; t < 3e4; t *= 1.4) {
+        if (above(t, d) < 0) {
+          let hi = t;
+          for (let k = 0; k < 4; k++) {
+            const m = (lo + hi) / 2;
+            if (above(m, d) < 0) hi = m;
+            else lo = m;
+          }
+          const x = ex + hi * d[0]!;
+          const y = ey + hi * d[1]!;
+          const e = Math.max(1, 0.02 * hi);
+          const gx = (groundZ(x + e, y) - groundZ(x - e, y)) / (2 * e);
+          const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
+          const nl = Math.hypot(gx, gy, 1);
+          const sf = surfaceAt(x, y);
+          hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}) };
+          break;
+        }
+        lo = t;
+      }
+      out.push({ d, hit });
+    }
+  }
+  return out;
+}
+
 export const GROUND_AIR_REFS = [
   { what: "Diffraction carries half the extinction of grains much larger than the wavelength (extinction paradox)", cite: "van de Hulst 1957, Light Scattering by Small Particles, section 8.22; Bohren and Huffman 1983, section 4.4", url: "https://doi.org/10.1002/9783527618156" },
+  { what: "The eye's adapted key falls with the adapting luminance", cite: "Krawczyk et al. 2005 (with Myszkowski and Seidel), Lightness perception in tone reproduction for HDR images, Computer Graphics Forum 24(3), 635", url: "https://doi.org/10.1111/j.1467-8659.2005.00888.x" },
+  { what: "Exposure from the log-average luminance of the scene", cite: "Reinhard, Stark, Shirley and Ferwerda 2002, Photographic tone reproduction for digital images, ACM TOG 21(3), 267", url: "https://doi.org/10.1145/566654.566575" },
   { what: "Mars's blue sunset from forward scattering by dust", cite: "Ehlers et al. 2014, Icarus 231, 268", url: "https://doi.org/10.1016/j.icarus.2013.12.012" },
 ];
