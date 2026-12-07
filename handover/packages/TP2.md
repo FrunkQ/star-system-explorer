@@ -51,6 +51,12 @@ Area golden `place-chain` moves too (after the op table merged): a chain asked w
 
 ## Left (next PRs)
 
+From the launch lock-in review (`sse4/audits/what-locks-in-at-launch-2026-12-07.md` section 4, 7 Dec). Done here: the session clock's tag is `sse.clock/2` (its seconds are now universe seconds; a `/1` save is refused, not misread). Owned by track TP, next PR, before launch:
+- `at_yr` on intents' record writes, `sse.bookmark/1`, `sse.postcard/1` and the players' manifest `clock_yr`: doubles of years, to whole seconds (with a tag bump each).
+- Stored non-SI date facts: `star.birth_gyr`, `system.age_shift_myr`; the calendar's `epoch_year` default (0 in Rust, 1 in TS) made one.
+- Replies other than the flight ops and `campaign_now` still go through plain `JSON.parse`, so a universe second in them rounds past 2^53: decode every date exact.
+- The flight door's op list and date-name sets give way to a date type on the op table's argument column (with "Build one op table at the kernel door", DR1 and DR2).
+
 - Intents still date record writes by `at_yr` (star age in years times a year). Move them to `at_s` (about 115 places).
 - A look-ahead snapshot carries each world's temperature and surface, not only its orbit (rest of TP11 part 2).
 - TP5 path-free ageing; nav times as `Instant`; TP9 checked conversions and deep time; then TP6 and TP8.

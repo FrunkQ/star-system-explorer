@@ -1,4 +1,4 @@
-// The session clock, sse.clock/1 (TP3): whole seconds everywhere, years only read from it.
+// The session clock, sse.clock/2 (TP3): whole seconds everywhere, years only read from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAt, makeNow, reopenAt, stepBy } from "../src/clock.ts";
@@ -77,6 +77,9 @@ test("a save keeps seconds as digits and reopens stopped, to the second", () => 
 test("a save with no clock, or a rounded number in it, gives none: the fresh clock stays", () => {
   assert.equal(clockFromSave(undefined), null);
   assert.equal(clockFromSave({ schema: CLOCK_SCHEMA, now_s: 1.5e17, view_s: "1", epoch_s: "1", pace: "free" }), null);
+  // sse.clock/1 counted from the viewed star's birth; read as universe seconds it would land near the Big Bang.
+  assert.equal(CLOCK_SCHEMA, "sse.clock/2");
+  assert.equal(clockFromSave({ schema: "sse.clock/1", now_s: "100", view_s: "100", epoch_s: "0", pace: "free" }), null);
 });
 
 test("the universe's present is read from the stack's cosmology, exactly", async () => {

@@ -27,7 +27,7 @@
     onstep,
     onrate,
   }: {
-    /** The campaign's now, whole seconds on the session clock's axis (`sse.clock/1`'s `now_s`). */
+    /** The campaign's now, whole seconds on the session clock's axis (`sse.clock/2`'s `now_s`). */
     campaignNow: bigint;
     calendar?: Calendar;
     /** False above the system: the date only. */

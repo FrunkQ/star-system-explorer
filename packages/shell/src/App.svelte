@@ -503,7 +503,7 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    // The clock as kept (sse.clock/1): universe seconds, the same dates the kernel's record replays to (TP2). A save
+    // The clock as kept (sse.clock/2): universe seconds, the same dates the kernel's record replays to (TP2). A save
     // with none keeps the fresh clock.
     const kept = clockFromSave(save.workspace.clock);
     if (kept) ws.setClock?.(kept);

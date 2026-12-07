@@ -88,7 +88,7 @@ export interface Workspace {
   /** A view sets the viewer's choice for them, as a press of its own asks (the size comparison's Gallery opens in True). */
   pickView?(c: import("./view-controls.ts").ViewChoice): void;
   /**
-   * The session clock, `sse.clock/1` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
+   * The session clock, `sse.clock/2` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
    * whole seconds, with the rate and pace. The shell's is always set; the years below are read from it. Optional so
    * plain test workspaces need not build one.
    */

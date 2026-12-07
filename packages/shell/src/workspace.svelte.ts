@@ -28,7 +28,7 @@ export function createWorkspace(age_yr: number): Workspace {
   };
   const ws: Workspace = $state({
     selection: null,
-    // The session clock, sse.clock/1 (clock.ts): every time the screens keep, in whole seconds. The years below are
+    // The session clock, sse.clock/2 (clock.ts): every time the screens keep, in whole seconds. The years below are
     // read from it, never kept beside it, so nothing can drift.
     time: clockStarting(PRESENT_S),
     // The viewed star's birth second: the years below are its age at the clock's dates.

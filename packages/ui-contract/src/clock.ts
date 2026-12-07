@@ -1,4 +1,4 @@
-// The session's clock, `sse.clock/1` (time scales design section 9, package TP3).
+// The session's clock, `sse.clock/2` (time scales design section 9, package TP3).
 //
 // One object holds every time the screens keep: the campaign's now, the time being looked at, where the campaign's
 // calendar starts, how fast time is passing and how play is paced. Every date in it is a whole number of seconds
@@ -12,7 +12,8 @@
 // Years are a display only: `clockYears` reads a span in them, and `ageYears` a star's age.
 import { YEAR_S, yearsToSeconds } from "./intent.ts";
 
-export const CLOCK_SCHEMA = "sse.clock/1";
+// /2 (TP2): its seconds are universe seconds from the origin; /1 counted from the viewed star's birth, so a /1 save is not read.
+export const CLOCK_SCHEMA = "sse.clock/2";
 
 /** How play is paced (design section 9): run at the set rate, ease down for a coming mark, or stop at the next one. */
 export type Pace = "free" | "catch" | "stop-at";
