@@ -298,7 +298,7 @@ impl ZonalBlock {
                 .iter()
                 .find(|x| x.cloud_type == "deck")
             {
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, _) = circulation::deck_place(&self.shared, c, pr);
                 set(&mut layers[li], deck, "deck", pr.optical_depth);
             }
         }
