@@ -110,7 +110,8 @@ async function styleGroup(page) {
 async function useStyle(page, style) {
   const g = await styleGroup(page);
   if (!g) return "no style choice";
-  const b = g.getByRole("button", { name: style, exact: true });
+  // The button's name grows once shown ("Wireframe · Vector", wire-look.ts), so match its start.
+  const b = g.getByRole("button", { name: new RegExp(`^${style}(\\b|$)`) }).first();
   if (!(await b.count().catch(() => 0))) return "not offered";
   if (await b.isDisabled({ timeout: 2000 }).catch(() => false)) return `greyed: ${(await b.getAttribute("title")) ?? ""}`;
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click({ timeout: 5000 }).catch(() => {});
