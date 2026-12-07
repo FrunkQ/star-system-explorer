@@ -1,6 +1,7 @@
 name: release
 # Cut a production release (beta and production split, Alex 7 Dec 2026). Main deploys to the beta site; production
-# (https://v4.starsystemx.com) is built by Cloudflare from the `release` branch, and only this workflow moves it.
+# (Worker star-system-explorer-production, starsystemx.com from the cutover) is built by Cloudflare from the `release`
+# branch, and only this workflow moves it.
 # A release is a v4.x.y tag (for example v4.0.0-alpha.1), pushed or made with a GitHub release, on Alex's word.
 # It goes out only if the tagged commit is on main and a ci run on main for that very commit passed. Pointing
 # `release` at an older tag rolls production back. This workflow builds and tests nothing itself: ci.yml does that.
@@ -60,4 +61,4 @@ jobs:
           before=$(git rev-parse -q --verify origin/release || echo none)
           git push --force origin "$SHA:refs/heads/release"
           echo "release moved from $before to $SHA ($TAG); Cloudflare builds production from it"
-          echo "Production release **$TAG** ($SHA). Cloudflare builds https://v4.starsystemx.com from the release branch." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production release **$TAG** ($SHA). Cloudflare builds the production site from the release branch." >> "$GITHUB_STEP_SUMMARY"

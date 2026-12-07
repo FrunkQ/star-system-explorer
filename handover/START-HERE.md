@@ -241,16 +241,19 @@ Each track keeps to its own crates and folders. Integration points are listed at
 ## Deployment
 **Beta and production (Alex 7 Dec 2026).** Two Workers from one `wrangler.jsonc`, both Workers Builds with build
 `npm run build` (scripts/build-site.sh, writes dist/):
-- production https://v4.starsystemx.com, Worker `star-system-explorer`, deploy `npx wrangler deploy`, production
-  branch `release`, no preview builds. Real saves live here; v4.starsystemx.com answers for ever.
-- beta https://beta.v4.starsystemx.com, Worker `star-system-explorer-beta`, deploy `npx wrangler deploy --env beta`,
-  production branch `main`; other branches get preview versions here.
+- beta: Worker `star-system-explorer`, deploy `npx wrangler deploy`, production branch `main`; other branches get
+  preview versions here. Serves https://v4.starsystemx.com until the cutover, then https://beta.starsystemx.com.
+- production: Worker `star-system-explorer-production`, deploy `npx wrangler deploy --env production`, production
+  branch `release`, no preview builds. Serves https://starsystemx.com from the cutover.
+- The cutover (Alex 7 Dec: "V3 will move to legacy.starsystemx.com leaving the root and beta URLs for V4"): V3
+  answers at legacy first; then the root and beta hostnames move to the two Workers; v4.starsystemx.com forwards
+  with path and fragment, so old links still open. Thread "Split beta and production deploys" holds the steps.
 Browsers keep storage per hostname and each Worker has its own rooms, so beta never opens a production save.
 **Cutting a release** (only on Alex's word): tag a main commit whose ci run on main went green, `v4.0.0-alpha.N`
 now and `v4.0.0` at launch (a GitHub release does the same). `.github/workflows/release.yml` refuses a tag off main
 or without a green main run, else moves `release` to it; tagging an older release rolls production back. Each build
-says what it is in `dist/build.json` and the start sheet (scripts/build-stamp.mjs: channel, commit, tag); postcard
-links open on the site that made them. `ci.yml` only tests. Main checks only its latest head: a run on `main`
+says what it is in `dist/build.json` and on the start sheet (scripts/build-stamp.mjs: channel, commit, tag). Links a
+build makes (postcards) point at the site the page is on, never a hard-coded host. `ci.yml` only tests. Main checks only its latest head: a run on `main`
 is never cancelled once started, but GitHub keeps one waiting run per concurrency group and drops the older waiting one
 when a newer push arrives (13 of 17 `main` runs on 26 Nov were dropped this way; the comment in `ci.yml` saying runs on
 `main` are never cancelled is wrong on this point). Left as it is on purpose (coordinator, 26 Nov 22:11 UTC): checking

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { channelOf, tagFromRemote } from "../../scripts/build-stamp.mjs";
-import { BETA_SITE, RELEASE_SITE, buildLine, ownSite } from "../../packages/shell/src/site.ts";
+import { buildLine, ownSite } from "../../packages/shell/src/site.ts";
 
 test("only the release branch builds production; main builds beta; Cloudflare's other branches are previews", () => {
   assert.equal(channelOf("release", true), "release");
@@ -19,16 +19,16 @@ test("the release tag is read off the remote, an annotated tag by its ^{} line, 
   assert.equal(tagFromRemote("", c), null);
 });
 
-test("links open on the site that made them: beta and previews on beta, release and local on production", () => {
-  assert.equal(RELEASE_SITE, "https://v4.starsystemx.com/");
-  assert.equal(ownSite({ channel: "beta", commit: "", tag: null }), BETA_SITE);
-  assert.equal(ownSite({ channel: "preview", commit: "", tag: null }), BETA_SITE);
-  assert.equal(ownSite({ channel: "release", commit: "", tag: "v4.0.0" }), RELEASE_SITE);
-  assert.equal(ownSite({ channel: "local", commit: "", tag: null }), RELEASE_SITE);
+test("links open on the site the page is on, so they survive the hostname cutover; off the web, production", () => {
+  assert.equal(ownSite("https://beta.starsystemx.com"), "https://beta.starsystemx.com/");
+  assert.equal(ownSite("https://v4.starsystemx.com"), "https://v4.starsystemx.com/");
+  assert.equal(ownSite("http://localhost:8081"), "http://localhost:8081/");
+  assert.equal(ownSite("null"), "https://v4.starsystemx.com/");
+  assert.equal(ownSite(null), "https://v4.starsystemx.com/");
 });
 
 test("the build line names a release by its tag and a beta by its commit; a local build shows none", () => {
   assert.equal(buildLine({ channel: "release", commit: "0123456789", tag: "v4.0.0-alpha.1" }), "Release v4.0.0-alpha.1");
-  assert.equal(buildLine({ channel: "beta", commit: "0123456789", tag: null }), "Beta build 0123456, ahead of the stable site");
+  assert.equal(buildLine({ channel: "beta", commit: "0123456789", tag: null }), "Beta build 0123456");
   assert.equal(buildLine({ channel: "local", commit: "0123456789", tag: null }), null);
 });

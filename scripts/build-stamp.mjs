@@ -3,8 +3,8 @@
 // which writes it to dist/build.json for anything else (saves and rooms carry it beside the kernel's
 // build hash and generator epoch).
 //
-//   channel  "release" a build of the `release` branch, served at https://v4.starsystemx.com
-//            "beta"    a build of `main`, served at https://beta.v4.starsystemx.com
+//   channel  "release" a build of the `release` branch: the production site (starsystemx.com after the cutover)
+//            "beta"    a build of `main`: v4.starsystemx.com now, beta.starsystemx.com after the cutover
 //            "preview" a Cloudflare preview build of any other branch
 //            "local"   anything built outside Cloudflare Workers Builds
 //   commit   the full commit hash, or "" when git cannot say
