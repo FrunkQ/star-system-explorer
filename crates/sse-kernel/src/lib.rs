@@ -119,6 +119,8 @@ mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
 #[cfg(test)]
+mod perihelion_tests;
+#[cfg(test)]
 mod physics_tests;
 mod place_chain;
 #[cfg(test)]
