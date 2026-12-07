@@ -1187,6 +1187,9 @@ pack = {
     # Policy asks of fan work (packs/traveller/LICENCE.md); the rest of the
     # repository, this script included, stays Apache-2.0.
     "licence": "CC-BY-NC-4.0",
+    # SD3 (6 Dec): the pack's own long-range and scanned data views replace a
+    # lower pack's out loud (a game pack cannot name the campaign it lands on).
+    "replaces": [{"flow": "observe/views/long-range"}, {"flow": "observe/views/scanned"}],
     "provides": {"units": UNITS, "other": {
         "about": ABOUT,
         "notice": {"text": NOTICE, "source": NOTICE_SOURCE},

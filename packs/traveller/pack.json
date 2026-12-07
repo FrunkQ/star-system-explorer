@@ -7,6 +7,14 @@
  ],
  "kernel_range": "^0.1",
  "licence": "CC-BY-NC-4.0",
+ "replaces": [
+  {
+   "flow": "observe/views/long-range"
+  },
+  {
+   "flow": "observe/views/scanned"
+  }
+ ],
  "provides": {
   "units": [
    {

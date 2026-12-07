@@ -685,7 +685,7 @@ impl Kernel {
                 sse_nav::design::Made::Of(i) => (Some(serde_json::Value::String(i.clone())), None),
             };
             crate::ship_sums::answer(
-                &self.ship_parts,
+                &sse_physics::read::<sse_nav::build::ShipParts>(),
                 &self.observe.reference,
                 crate::ship_sums::Ask {
                     ship: ship.as_ref(),

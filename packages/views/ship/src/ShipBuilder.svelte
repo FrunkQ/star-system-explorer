@@ -11,7 +11,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, sensorWords } from "../../../ui-contract/src/index.ts";
+  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
+  import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
     ctx,
@@ -628,7 +629,7 @@
   }
 
   // --- pointer: turn, slide, pick, place, stretch ---
-  let tip = $state<{ x: number; y: number; html: string } | null>(null);
+  let tip = $state<{ x: number; y: number; said: SaidWords } | null>(null);
   let down: { x: number; y: number; moved: boolean; shift: boolean } | null = null;
   let paletteDrag: { part: Part; x: number; y: number; moved: boolean } | null = null;
   const local = (e: PointerEvent | WheelEvent) => {
@@ -636,9 +637,10 @@
     return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
   };
   const pickAt = (x: number, y: number) => scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
-  const placeWords = (f: FreePoint) => {
+  const placeWords = (f: FreePoint): SaidWords => {
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name.toLowerCase() ?? "";
-    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : f.place === "port" ? `<b>At a side port</b> of ${on}` : f.flip ? `<b>Nose to nose</b> with ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
+    // A part's name comes from whichever pack supplied it, so it stays plain words (Words), never markup.
+    return f.place === "hull" ? [{ b: "On the hull" }, ` of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}`] : f.place === "bay" ? [{ b: "Inside" }, ` ${on}`] : f.place === "port" ? [{ b: "At a side port" }, ` of ${on}`] : f.flip ? [{ b: "Nose to nose" }, ` with ${on}`] : [{ b: f.place === "front" ? "In front" : "Behind" }, ` of ${on}`];
   };
   function hoverAt(L: { x: number; y: number; inside: boolean }) {
     if (!L.inside || viewStyle === "flat") return void (tip = null);
@@ -646,10 +648,10 @@
     if (placing) {
       if (h.marker !== hover) hover = h.marker;
       const f = h.marker !== null ? free[h.marker] : undefined;
-      tip = f ? { x: L.x, y: L.y, html: placeWords(f) } : null;
+      tip = f ? { x: L.x, y: L.y, said: placeWords(f) } : null;
     } else {
       const q = h.part ? layout?.placed.find((p) => p.key === h.part) : undefined;
-      tip = q ? { x: L.x, y: L.y, html: `${q.part.name} · <span class="mut">${q.built.on ? (q.built.place === "hull" ? "on the hull" : q.built.place === "bay" ? "inside" : q.built.place === "front" ? "in front" : "behind") : "root"}</span>` } : null;
+      tip = q ? { x: L.x, y: L.y, said: [`${q.part.name} · `, { mut: q.built.on ? (q.built.place === "hull" ? "on the hull" : q.built.place === "bay" ? "inside" : q.built.place === "front" ? "in front" : "behind") : "root" }] } : null;
     }
   }
   function stageDown(e: PointerEvent) {
@@ -793,7 +795,7 @@
   };
   const shopping = $derived(bars.filter((b) => b.left > 0).map((b) => `${sayNumber(b.left, 0, { decimals: 0 })} ${b.unit} more ${b.label.toLowerCase()}`));
   const allNotes = $derived(layout ? [...notes, ...layout.notes] : notes);
-  const hint = $derived(placing && placingPart ? `Placing <b>${placingPart.name}</b>${sym > 1 ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop` : !recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it");
+  const hint = $derived<SaidWords>(placing && placingPart ? ["Placing ", { b: placingPart.name }, `${sym > 1 ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop`] : [!recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it"]);
 
   // The working screen fills the area it is given; Full screen gives it the whole display.
   let root = $state<HTMLElement | null>(null);
@@ -851,9 +853,9 @@
         <span style="color: var(--b-good)"><i></i>On the hull</span>
         <span style="color: var(--b-violet)"><i></i>Inside a bay</span>
       </div>
-      <div class="hint" data-hint>{@html hint}</div>
+      <div class="hint" data-hint><Words words={hint} /></div>
     {/if}
-    {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px">{@html tip.html}</div>{/if}
+    {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px" data-builder-tip><Words words={tip.said} /></div>{/if}
     {#if !readonly}
       <div class="phonebar"><button type="button" class="btn" onclick={() => (sheet = "palette")}>Parts</button><button type="button" class="btn" onclick={() => (sheet = "inspector")}>Selected · paint</button></div>
     {/if}
