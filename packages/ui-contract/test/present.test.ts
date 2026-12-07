@@ -51,6 +51,17 @@ test("a committed flight's legs are dated pieces: their ends are dates, their co
   assert.equal(out.legs[1].state.between_stars.leg.at_s, 3);
 });
 
+test("an adrift piece's epoch is a date, both ways; where it is (parsecs) is not", () => {
+  const piece = { from_s: 100, to_s: 900, state: { adrift: { at_pc: [1.5, -2, 0.25], v_km_s: [30, 0, 0], epoch_s: 100, from: "a", to: "b" } } };
+  const out = flightRequestOut({ op: "log_flight", construct: "c", at_s: 0, piece }) as Record<string, any>;
+  assert.equal(out.piece.state.adrift.epoch_s, PRESENT_S + 100n);
+  assert.deepEqual(out.piece.state.adrift.at_pc, [1.5, -2, 0.25]);
+  assert.deepEqual(out.piece.state.adrift.v_km_s, [30, 0, 0]);
+  const back = flightReplyIn(decodeExact(`{"type":"flight_now","at_pc":[1.5,-2,0.25],"piece":{"state":{"adrift":{"at_pc":[1.5,-2,0.25],"epoch_s":${PRESENT_S + 100n}}}}}`)) as Record<string, any>;
+  assert.equal(back.piece.state.adrift.epoch_s, 100);
+  assert.deepEqual(back.at_pc, [1.5, -2, 0.25]);
+});
+
 test("a reply's dates come back from the present, exactly; offsets are untouched", () => {
   const at = PRESENT_S + 848_966_472n;
   const text = `{"type":"flight_is","at_s":${at},"piece":{"from_s":${at + 1n}},"course":{"depart_s":${Number(at)},"burns":[{"at_s":2977.6}]}}`;
