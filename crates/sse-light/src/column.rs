@@ -24,6 +24,8 @@
 
 use crate::colour::{response, run};
 use crate::haze::IndexTable;
+use sse_flow::Atom;
+use std::sync::Arc;
 
 /// The Mie series block: extinction, scattering, asymmetry of one sphere.
 const MIE: &str = "sse.light.mie_scattering";
@@ -254,13 +256,25 @@ impl Material {
 /// below it (Rb), light bouncing between them. A layer and a floor that
 /// both send everything back send everything back.
 pub fn add(r: f64, t: f64, rb: f64) -> Result<f64, String> {
+    add_with(&*crate::colour::block(ADD_LAYER), r, t, rb)
+}
+
+const ADD_LAYER: &str = "sse.light.add_layer";
+const SLAB: &str = "sse.light.slab_reflectance";
+
+/// [`add`] through a block already looked up: the painter looks its two
+/// blocks up once, not once per wavelength per layer per cell (audit
+/// `slow-work-2026-12-06` item 1: the lookups were near half its time).
+fn add_with(block: &dyn Atom, r: f64, t: f64, rb: f64) -> Result<f64, String> {
     if r * rb >= 1.0 {
         return Ok(1.0);
     }
-    Ok(run(
-        "sse.light.add_layer",
-        &[r.clamp(0.0, 1.0), t.clamp(0.0, 1.0), rb.clamp(0.0, 1.0)],
-    )?[0])
+    Ok(block
+        .eval(
+            &[r.clamp(0.0, 1.0), t.clamp(0.0, 1.0), rb.clamp(0.0, 1.0)],
+            &[],
+        )
+        .map_err(|e| format!("{ADD_LAYER}: {e}"))?[0])
 }
 
 /// Works out cells' colours for one world: what is the same for every cell
@@ -277,10 +291,15 @@ pub struct Painter {
     deep: Vec<f64>,
     slabs: BTreeMap<(usize, i64), Vec<(f64, f64)>>,
     gaps: BTreeMap<(i64, i64), Vec<(f64, f64)>>,
+    /// `sse.light.add_layer` and `sse.light.slab_reflectance` in force,
+    /// looked up once.
+    add_block: Arc<dyn Atom>,
+    slab_block: Arc<dyn Atom>,
 }
 
 /// One layer's (R, T) at each wavelength from the slab block.
 fn slab(
+    block: &dyn Atom,
     tau: impl Fn(usize) -> f64,
     omega: impl Fn(usize) -> f64,
     g: impl Fn(usize) -> f64,
@@ -288,10 +307,9 @@ fn slab(
 ) -> Result<Vec<(f64, f64)>, String> {
     (0..n)
         .map(|i| {
-            let s = run(
-                "sse.light.slab_reflectance",
-                &[tau(i), omega(i).clamp(0.0, 1.0), g(i)],
-            )?;
+            let s = block
+                .eval(&[tau(i), omega(i).clamp(0.0, 1.0), g(i)], &[])
+                .map_err(|e| format!("{SLAB}: {e}"))?;
             Ok((s[0], s[1]))
         })
         .collect()
@@ -365,6 +383,8 @@ impl Painter {
             deep,
             slabs: BTreeMap::new(),
             gaps: BTreeMap::new(),
+            add_block: crate::colour::block(ADD_LAYER),
+            slab_block: crate::colour::block(SLAB),
         })
     }
 
@@ -434,6 +454,7 @@ impl Painter {
         }
         let s = &self.gas.rayleigh_m2;
         let v = slab(
+            &*self.slab_block,
             |i| s[i] * col + ab[i],
             |i| {
                 let t = s[i] * col + ab[i];
@@ -463,6 +484,7 @@ impl Painter {
             .ok_or("no such material")?
             .clone();
         let v = slab(
+            &*self.slab_block,
             |i| t * mat.extinction[i],
             |i| mat.omega[i],
             |i| mat.asymmetry[i],
@@ -487,7 +509,7 @@ impl Painter {
             if d.height_m > z {
                 let g = self.gap(z, d.height_m)?;
                 for i in 0..n {
-                    r[i] = add(g[i].0, g[i].1, r[i])?;
+                    r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
                 }
                 z = d.height_m;
             }
@@ -496,17 +518,17 @@ impl Painter {
             for i in 0..n {
                 // Partly covered: the cloud's share of the cell sends back,
                 // the rest lets the light through.
-                r[i] = add(c * s[i].0, c * s[i].1 + (1.0 - c), r[i])?;
+                r[i] = add_with(&*self.add_block, c * s[i].0, c * s[i].1 + (1.0 - c), r[i])?;
             }
         }
         let g = self.gap(z, f64::INFINITY)?;
         for i in 0..n {
-            r[i] = add(g[i].0, g[i].1, r[i])?;
+            r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
         }
         for h in hazes.iter().filter(|h| h.optical_depth > LEAST_TAU) {
             let s = self.layer(h.material, h.optical_depth)?;
             for i in 0..n {
-                r[i] = add(s[i].0, s[i].1, r[i])?;
+                r[i] = add_with(&*self.add_block, s[i].0, s[i].1, r[i])?;
             }
         }
         Ok(r)
@@ -595,12 +617,22 @@ pub fn haze_optics(
     if radius_m <= 0.0 {
         return Ok(None);
     }
+    Ok(haze_table(sheet, kind)?.map(|table| Optics::Index { table, radius_m }))
+}
+
+/// The index table a haze's kind names on the sheet (a substance's or a
+/// mixture's), whatever its particles' size: [`haze_optics`] less the size,
+/// so a caller with many cells of one kind searches the sheet once.
+pub fn haze_table(
+    sheet: &sse_reference::Reference,
+    kind: &str,
+) -> Result<Option<IndexTable>, String> {
     let Some(id) =
         named_in(sheet, "substances", kind).or_else(|| named_in(sheet, "mixtures", kind))
     else {
         return Ok(None);
     };
-    Ok(IndexTable::from_sheet(sheet, &id)?.map(|table| Optics::Index { table, radius_m }))
+    IndexTable::from_sheet(sheet, &id)
 }
 
 /// A haze moved to the particle size its index was retrieved for, holding
@@ -614,15 +646,45 @@ pub fn at_retrieved_size(
     optical_depth: f64,
     at_nm: f64,
 ) -> Result<(Optics, f64), String> {
+    let (optics, rule) = retrieved_size_rule(optics, at_nm)?;
+    Ok((optics, rule.depth(optical_depth)))
+}
+
+/// How [`at_retrieved_size`] carries a haze's optical depth to the size its
+/// index was retrieved for: as given, or times the two ratios (extinction
+/// efficiency, then radius). It does not depend on the depth itself, so a
+/// world's colours can work it out once per haze and apply it to every cell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DepthRule {
+    AsGiven,
+    Scaled { q_ratio: f64, radius_ratio: f64 },
+}
+
+impl DepthRule {
+    /// The depth at the retrieved size: `tau * (q_to / q_from) * (r / r_to)`.
+    pub fn depth(self, optical_depth: f64) -> f64 {
+        match self {
+            DepthRule::AsGiven => optical_depth,
+            DepthRule::Scaled {
+                q_ratio,
+                radius_ratio,
+            } => optical_depth * q_ratio * radius_ratio,
+        }
+    }
+}
+
+/// The optics at the retrieved size and the rule that carries a depth there
+/// ([`at_retrieved_size`] without the depth).
+pub fn retrieved_size_rule(optics: Optics, at_nm: f64) -> Result<(Optics, DepthRule), String> {
     let Optics::Index { table, radius_m } = optics else {
-        return Ok((optics, optical_depth));
+        return Ok((optics, DepthRule::AsGiven));
     };
     let Some(r_um) = table.retrieved_radius_um.filter(|r| *r > 0.0) else {
-        return Ok((Optics::Index { table, radius_m }, optical_depth));
+        return Ok((Optics::Index { table, radius_m }, DepthRule::AsGiven));
     };
     let to_m = r_um * 1e-6;
     if radius_m <= 0.0 || to_m == radius_m {
-        return Ok((Optics::Index { table, radius_m }, optical_depth));
+        return Ok((Optics::Index { table, radius_m }, DepthRule::AsGiven));
     }
     let (n, k, _) = table.at(at_nm);
     let q = |r: f64| -> Result<f64, String> { Ok(run(MIE, &[r, at_nm * 1e-9, n, k])?[0]) };
@@ -630,13 +692,15 @@ pub fn at_retrieved_size(
     if q_from <= 0.0 {
         return Err("a haze's particles have no extinction where its depth is given".into());
     }
-    let tau = optical_depth * (q_to / q_from) * (radius_m / to_m);
     Ok((
         Optics::Index {
             table,
             radius_m: to_m,
         },
-        tau,
+        DepthRule::Scaled {
+            q_ratio: q_to / q_from,
+            radius_ratio: radius_m / to_m,
+        },
     ))
 }
 

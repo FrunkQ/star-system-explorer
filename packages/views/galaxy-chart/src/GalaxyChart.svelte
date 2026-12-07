@@ -13,7 +13,7 @@
   import { CompositeStack } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt } from "../../../renderer/src/index.ts";
-  import { announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, viewOptions, editWords, toggleRemoval, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -45,27 +45,29 @@
   let failed = $state<string | null>(null);
   let busy = $state(false);
   let gen = 0;
-  // Inked history (G6): previewed by the kernel, kept in this browser per galaxy.
-  const EDIT_KEY = (h: string) => `sse4.galaxy.edits.${h}`;
-  function loadEdits(h: string): GalaxyEdit[] {
-    try {
-      const v = JSON.parse(localStorage.getItem(EDIT_KEY(h)) ?? "[]");
-      return Array.isArray(v) ? (v as GalaxyEdit[]) : [];
-    } catch {
-      return [];
-    }
-  }
-  function keepEdits(h: string, e: GalaxyEdit[]) {
-    try {
-      localStorage.setItem(EDIT_KEY(h), JSON.stringify(e));
-    } catch {
-      /* private window: the edits last for this visit */
-    }
-  }
-  let edits = $state<GalaxyEdit[]>(untrack(() => loadEdits(startHalo)));
-  function setEdits(e: GalaxyEdit[]) {
-    edits = e;
-    keepEdits(halo, e);
+  // Inked history (G6). On a desk whose changes are the campaign, a catalogued galaxy's edits are one authored fact on
+  // its halo: kept in the record, undone like any edit and read by every view of that galaxy. Elsewhere (a named
+  // reference galaxy, Explore, an open what-if, a player) they are a preview the kernel draws and nothing keeps.
+  const keeps = $derived(
+    ctx.session.seat.authority === "gm" && !deskTries(ctx.workspace.desk) && !ctx.workspace.branch && (halo === "home" || !!catalogued),
+  );
+  // A preview over the record; null shows the record's own edits.
+  let preview = $state<GalaxyEdit[] | null>(null);
+  const edits = $derived<GalaxyEdit[]>(preview ?? chart?.edits ?? []);
+  const inkedWords = (e: readonly GalaxyEdit[]) => (e.length ? e.map((x) => editWords(x, chart?.mergers ?? [])).join("; ") : "the galaxy as grown");
+  async function setEdits(e: GalaxyEdit[]) {
+    const address = chart?.halo;
+    if (!keeps || !address || !cellHalo(address)) return void (preview = e);
+    const before = chart!.edits;
+    const r = await commitEdit(ctx.session, ctx.workspace, {
+      address,
+      field: GALAXY_EDITS,
+      value: e.length ? e : null,
+      display: inkedWords(e),
+      before: { value: before.length ? before : null, display: inkedWords(before) },
+    });
+    if (r.status === "refused") failed = r.reason;
+    else if (r.status === "error") failed = r.message;
   }
   // The ink form.
   let inkKind = $state<"merger" | "starburst" | "quiet_nucleus">("merger");
@@ -84,12 +86,14 @@
     const h = halo;
     const t = at;
     const p = picked;
-    const ed = edits;
+    const ed = preview;
+    // An edit inked, undone or redone anywhere redraws the galaxy from the record.
+    void ctx.workspace.revision;
     const r = untrack(() => (p !== null && chart && (chart.key === h || chart.halo === h || (h === "home" && !!chart.home)) ? chart.rings[p]?.radius_kpc : undefined));
     const g = ++gen;
     busy = true;
     const ch = cellHalo(h);
-    ctx.session.galaxyChart({ ...(ch ? { cell: ch.cell, halo: ch.halo } : { halo: h }), ...(t !== null ? { at_gyr: t } : {}), ...(r !== undefined ? { place_kpc: r } : {}), ...(ed.length ? { edits: ed } : {}) }).then((res) => {
+    ctx.session.galaxyChart({ ...(ch ? { cell: ch.cell, halo: ch.halo } : { halo: h }), ...(t !== null ? { at_gyr: t } : {}), ...(r !== undefined ? { place_kpc: r } : {}), ...(ed !== null ? { edits: ed } : {}) }).then((res) => {
       if (g !== gen) return;
       busy = false;
       if (!res.ok) return void ((failed = res.message), (chart = null));
@@ -102,7 +106,7 @@
     if (h === halo) return;
     picked = null;
     at = null;
-    edits = loadEdits(h);
+    preview = null;
     halo = h;
   }
 
@@ -202,7 +206,7 @@
   ];
 </script>
 
-<div class="gal" data-galaxy={chart?.halo ?? ""} data-leading-seen={seenArms} bind:this={root}>
+<div class="gal" data-galaxy={chart?.halo ?? ""} data-morphology={chart?.morphology ?? ""} data-leading-seen={seenArms} bind:this={root}>
   <div class="bar">
     <label>Galaxy
       <select value={halo} onchange={(e) => chooseHalo(e.currentTarget.value as HaloKey)} data-halo>
@@ -374,7 +378,7 @@
 
     <section aria-label="Ink history" class="ink" data-ink>
       <h4>Ink history</h4>
-      <p class="hint">Rewrite this galaxy's past: each edit acts from its own time on, so what came before is untouched. A preview kept in this browser; nothing is sent to players.</p>
+      <p class="hint" data-ink-keeps={keeps ? "campaign" : "preview"}>Rewrite this galaxy's past: each edit acts from its own time on, so what came before is untouched. {keeps ? "Inked into the campaign, and undone like any edit." : halo === "home" || catalogued ? "A preview: ink it on the Edit desk to keep it." : "A preview of a reference galaxy: nothing keeps it."}</p>
       <div class="inkform">
         <label>Event
           <select bind:value={inkKind} data-ink-kind>
