@@ -9,6 +9,14 @@ const cases: Case[] = JSON.parse(readFileSync(new URL("../access/cases.json", im
 const res = (r: { ok: unknown } | { refused: string }) => ("ok" in r ? { ok: r.ok } : { refused: true });
 const okIf = (why: string | null) => (why === null ? { ok: true } : { refused: true });
 
+test("a screen ability is a role value: a view asks of its session's seat", () => {
+  const scout = { id: "crew", label: "Crew", audience: "crew", authority: "player" as const, may_send: [], sealed: false, roles: ["scout"] };
+  assert.equal(holds(scout, "scout"), true);
+  assert.equal(holds({ ...scout, roles: [] }, "scout"), false);
+  assert.equal(holds({ authority: "gm" }, "scout"), true, "the GM and full-control roles hold every ability");
+  assert.equal(holds(scout, "gm"), false, "a role list never grants the GM's need");
+});
+
 test("the shared permission cases hold in TypeScript too", () => {
   assert.ok(cases.length > 30);
   for (const c of cases) {

@@ -32,8 +32,11 @@ export interface Caller {
 
 export type Checked<T> = { ok: T } | { refused: string };
 
-/** Does `caller` meet an op's need? */
-export function holds(caller: Caller, need: string): boolean {
+/**
+ * Does the caller hold `need`? Only its authority and roles count, so a view can ask of its session's seat directly
+ * (`holds(session.seat, "scout")`): a screen ability is a role value like any other.
+ */
+export function holds(caller: Pick<Caller, "authority" | "roles">, need: string): boolean {
   return caller.authority === "gm" || need === NEED_SEAT || (need !== NEED_GM && (caller.roles ?? []).includes(need));
 }
 
