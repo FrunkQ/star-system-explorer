@@ -9,6 +9,13 @@
 import type { SceneSubject } from "./scene.ts";
 import { constant, numberOf, sheetUnitFactor, type SheetRef } from "./sheet.ts";
 import { sayNumber } from "./figures.ts";
+import { safeHref } from "./safe-text.ts";
+
+/** A reference's link from a pack, kept only as an http(s) address (packs are untrusted). */
+const refOf = (r: { cite: string; url: string } | undefined): { cite: string; url: string } | undefined => {
+  const url = safeHref(r?.url);
+  return r && url ? { cite: r.cite, url } : undefined;
+};
 
 export const R_EARTH_KM = constant("R_earth_mean") / 1000;
 export const R_JUPITER_KM = constant("R_jup_mean") / 1000;
@@ -101,7 +108,7 @@ export interface SolDoc {
 }
 
 export function itemFromReference(o: ReferenceObject, sol?: SolDoc | null): CompareItem {
-  const i: CompareItem = { key: `ref:${o.id}`, label: o.label, kind: o.kind, tags: o.tags, radius_km: numberOf(o.radius_km), where: "Reference", basis: o.typical ? "typical" : "reference", type: o.type, teff_k: o.teff_k === undefined ? undefined : numberOf(o.teff_k), colour: o.colour, ref: o.ref };
+  const i: CompareItem = { key: `ref:${o.id}`, label: o.label, kind: o.kind, tags: o.tags, radius_km: numberOf(o.radius_km), where: "Reference", basis: o.typical ? "typical" : "reference", type: o.type, teff_k: o.teff_k === undefined ? undefined : numberOf(o.teff_k), colour: o.colour, ref: refOf(o.ref) };
   if (o.day_h !== undefined) i.day_h = numberOf(o.day_h);
   const b = o.sol ? sol?.bodies.find((x) => x.id === o.sol) : undefined;
   if (b) {
