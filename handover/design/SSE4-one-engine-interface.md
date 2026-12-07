@@ -29,7 +29,7 @@ One shape for every resolved thing, from a galaxy to a rock.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `address` | Address | the one scheme (`u:g3/gal:.../sys:...`, `.../body:2/feature:rock@3.14.802.77`) |
+| `address` | Address | the one scheme (a star: `u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7`; a feature: `.../body:2/feature:rock@3.14.802.77`) |
 | `level` | text | the id of the level row that made it (`star`, `rock`, `landform`, `cave`, ...) |
 | `how` | `drawn` \| `pinned` \| `authored` \| `catalogued` | where it came from |
 | `key_version` | whole number | the level row's key version when it was made; a kept Thing never moves when the rule changes |
@@ -87,7 +87,7 @@ Rows live in packs, one file per area (stars: `packs/base-cosmos/levels.json`; g
 | Field | Values |
 |---|---|
 | `key.family` | `keyed64`: the `sse-core` keyed draw (seed, address, stream, counter); the default. `place32`: the 32-bit place hash of `sse-surface/place_hash.rs` (FNV-1a of the body address, `fold` over the salt and the parts, lowbias32), for anything the graphics card must repeat bit for bit |
-| `key.version` | bump when the rule's answers change; kept Things keep their old version and are read back, never redrawn |
+| `key.version` | the level's own rule version, the same number as its stream suffix (stars: `cosmos.stars.v2`, so 2); bump when the rule's answers change; kept Things keep their old version and are read back, never redrawn. It is not the generator: `sse_core::draw::DRAW_ALGORITHM` names how every keyed number is made and changes all levels at once ("Replace the slow hash with a field draw"); a level's key version changes one level only |
 | `stock.type` | `budgets` (exact whole units, `ids` named, closes to the unit), `expected` (a count from a rate that is not yet a share of the parent's mass; `why` names the package that will close it), `none` (honest scenery; `why` required) |
 | `count`, `share`, `place`, `life` | `share`, `place` and `life` may be null (none); each is either a built-in data rule (the `CountSpec`, `PartitionSpec`, `FieldSpec`, `LifeSpec` forms `sse-resolve` already has) or `{"plugin": "<name>"}`, a named physics function registered by the crate that owns the physics |
 | `flows` | `{ "name", "to": <level id>, "stock": <id> }`: dated transfers with two ends (a star's death to its ring's gas; a belt member to a crater; a close pass to both systems) |
@@ -137,7 +137,17 @@ In the kernel: the op `keep_thing { address, reason }` keeps any stub whose leve
   also keeps the Thing (`name`). "Starts known" stays a read-time comparison with the pack's
   `surface.charted_m`, stored nowhere.
 
-## 6. Not in R0
+## 6. Known debts R0 does not settle (from "Review what locks in at launch", 7 Dec)
+
+- A kept star still stores `star.description`, the JSON of the Rust `StarSystem`, and the non-SI copies
+  `star.mass_msun`, `star.birth_gyr`, as the star code did before R0 (R0 changed storage shape, not content).
+  The one body view (R5) replaces them with SI facts; no level after stars stores a Rust struct as text.
+- Level rows load from a list of built-in files in the kernel (`levels.rs`), not through the pack stack or the
+  settings door. They move onto the stack with the settings door's keys before a second level lands.
+- Address spellings: star cells are `cell:x_y_z`, web cells `cell:x.y.z`; features have older grammars beside
+  `feature:<kind>@<place key>`, the one this engine uses. Settled in R3 with the address type.
+
+## 7. Not in R0
 
 The star field's mass closure (CC6, R1/R5), rocks' Rust draw (R2), landform and cave rows (R3),
 belts (R4), haloes (R6), deleting the old paths (R7). R0 moves stars only and must give the same

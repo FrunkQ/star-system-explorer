@@ -43,3 +43,7 @@ Owed (agreed with "Wire or remove the three unused engines", 6 Dec): `sse_world:
 authored `@` form (`shell:@ocean`), used by life's habitat rules (`sse-life/src/habitat.rs` near 540 and 586). Generated
 stacks should mint `shell:<key>` and `feature:<kind>@<key>`; that switch lands as TE2's first step or with R5, whichever
 comes first, with one golden move. Hand-made stacks keep `@`.
+
+Next after R0 (coordinator, 7 Dec, for "Design one API to drive the app", project file
+`sse4/designs/SSE4-drive-api-design.md`, review row 7): a TypeScript address type generated from the Rust
+`sse_core::Address`, so there is one parser; agree its shape with that design thread and bundle it with R0b.
