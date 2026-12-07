@@ -32,6 +32,7 @@ pub mod power;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
+pub mod station;
 pub mod sums;
 pub mod voyage;
 

@@ -48,7 +48,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     let gs = ground::settings();
     let table = landforms::table();
     let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
-    let world = GroundWorld::of(&sv, &gs).ok_or_else(|| {
+    // Its floor tiles are the store's, under the atlas's key.
+    let world = GroundWorld::of_kept(sv.keyed(), &gs).ok_or_else(|| {
         err(
             "no_ground",
             format!("{} has no ground to stand on", body.label),
@@ -135,6 +136,14 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
                 format!("site min_size_m at least {}", table.classes.min_size_m),
             ));
         }
+        // The register, a reading of the atlas (stage `surface.register`): the
+        // names features carry. A refused one refuses the read, as before.
+        let register = sv.register();
+        let register = match register.as_ref() {
+            Some(Err(e)) => return Err(err("survey_refused", e.clone())),
+            Some(Ok(r)) => Some(r),
+            None => None,
+        };
         let lab = Labeller::new(
             &sv.settings.features,
             &sv.seed,
@@ -143,7 +152,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         );
         let named = |l: Label| -> serde_json::Value {
             let mut l = l;
-            if let Some(reg) = &sv.register {
+            if let Some(reg) = register {
                 l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
             }
             serde_json::to_value(&l).expect("plain data")
@@ -179,7 +188,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             // the window, with the names they carry.
             let r_world = sv.atlas.radius_m;
             let mut feats = vec![];
-            if let Some(reg) = &sv.register {
+            if let Some(reg) = register {
                 for f in &reg.features {
                     let fd = dir(f.lat_deg, f.lon_deg);
                     let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
@@ -239,13 +248,15 @@ fn dir(lat: f64, lon: f64) -> [f64; 3] {
     [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
 }
 
-/// A ground tile with its channels as base64 of their little-endian values
-/// (KR5's packing; `CHANNELS` gives each one's bytes per value).
+/// A ground tile with its channels as their little-endian values (KR5's
+/// packing; `CHANNELS` gives each one's bytes per value): base64 text, or raw
+/// bytes on the binary lane ([`crate::lane::bytes`]).
 fn packed(g: &ground::GroundTile) -> serde_json::Value {
     let mut ch = serde_json::Map::new();
-    for (name, _) in CHANNELS {
+    for (name, width) in CHANNELS {
         let bytes = g.channel_bytes(name).expect("a known channel");
-        ch.insert((*name).into(), crate::adopt::base64(&bytes).into());
+        let dtype = crate::lane::dtype(*width, false);
+        ch.insert((*name).into(), crate::lane::bytes(dtype, bytes));
     }
     serde_json::json!({
         "version": g.version,
