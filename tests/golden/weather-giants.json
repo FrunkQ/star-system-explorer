@@ -5,10 +5,10 @@
       "burger": 0.00021533280476185743,
       "eddies_day_1000_span_5": 3566,
       "eddy_power_w_kg": 7.4472757029000005e-6,
-      "field": "438f2fc6ede95f03244cbc84160402515dec4e952bc867266e202818a9aa1d43",
+      "field": "82061e085646509f5c38d99cec00932c7aaeffe12c17098a4341ace854d5f119",
       "flow": "207da0427b5d241900bfef051a12853624043d56fc418e8574ce6eb23e0213ca",
       "jets": 13,
-      "layout": "3c7f1eae3d5393e3b89e97880d734af3e3c338de7d84f505c0a3c8efc9594ffc",
+      "layout": "8f52451b87039f44bbc1cc8cdb12e0f10a75d4e4e6bcf656c12eee4f144c9049",
       "polar_jet_lat_deg": 79.5308296932358,
       "poles": [
         {
@@ -35,10 +35,10 @@
       "burger": 0.0015999632001138205,
       "eddies_day_1000_span_5": 471,
       "eddy_power_w_kg": 1.0192945752e-6,
-      "field": "f66a3798d69098826e7b1aa9e0adcd21844bdd329227380270cee2ee7e8c3214",
+      "field": "327158fecbdcc720b922c453172906887bb9d1193ed909ad7a59f9f55c1364e4",
       "flow": "b2fdb0b48a3a5957ac194be2cd4b5619c641a83f14536b946e7fb0c48d685a73",
       "jets": 12,
-      "layout": "98ec4331cf6eaf276c831224abccfb7218a7d1d329668c9d546bab8b45d7571f",
+      "layout": "e6a6862825ca25d9e40eea2dc3ea68e3edc62a462432027b4384d5f0776fd609",
       "polar_jet_lat_deg": 78.60638781653509,
       "poles": [
         {
@@ -68,7 +68,7 @@
       "field": "0ff45c6fb55fd3cc61f833377272dcddbfa6c340ec080dd2d3aed6b4cea14237",
       "flow": "89e937691ea7775629edf5b47d69eca2e975e41fd43e00c7ab2dc1a3e69baf84",
       "jets": 3,
-      "layout": "2485f7ec041ce6df389206e1fabac5634df7316c8127feb22a9e47983ce584a4",
+      "layout": "b9bf04e2ed7adf41e0c2e22e582d9b475e568cdf82713b4a2dc749d6363c9597",
       "polar_jet_lat_deg": 65.53051872750527,
       "poles": [
         {
@@ -98,7 +98,7 @@
       "field": "9a104d78d7f2b96be6e3b0fc58a091a6105725f524a04c1ad289cf4cae5f3328",
       "flow": "a8e3ec0b477a34445a52afe9c32083470df05e40d740c5958f5c953be32712d1",
       "jets": 3,
-      "layout": "9e44395fdd916c61758d111748b98328c51b162ea08f0965514d263213bf1c05",
+      "layout": "78c24f3456e425727333d451b4bb2db057a3f5adad3edd40aac66fe0434c0bed",
       "polar_jet_lat_deg": 65.83996386060205,
       "poles": [
         {

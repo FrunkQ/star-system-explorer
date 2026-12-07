@@ -615,6 +615,7 @@ pub fn imprint(
             colour: DUST_COLOUR,
             particle_radius_um: fs.dust.particle_radius_um,
             at_nm: 0.0,
+            absorption: 1.0,
         });
     }
     let Some(cond) = p.cond.as_ref() else {
@@ -785,6 +786,7 @@ pub fn imprint(
                     colour: DUST_COLOUR,
                     particle_radius_um: fs.dust.particle_radius_um,
                     at_nm: 0.0,
+                    absorption: 1.0,
                 });
                 cell.layers[0].turbulence = cell.layers[0].turbulence.max(0.5 * core);
             }
