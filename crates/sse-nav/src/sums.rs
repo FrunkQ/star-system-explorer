@@ -49,7 +49,7 @@ pub const BURN_TIME: &str = "sse.flight.burn_time";
 
 /// Run a block in force and take its outputs; NaN for each when it fails
 /// (a block the physics in force has replaced with one that refuses).
-fn run<const N: usize>(id: &str, inputs: &[f64]) -> [f64; N] {
+pub(crate) fn run<const N: usize>(id: &str, inputs: &[f64]) -> [f64; N] {
     let mut out = [f64::NAN; N];
     if let Ok(v) = sse_physics::run(id, inputs) {
         for (o, x) in out.iter_mut().zip(v) {

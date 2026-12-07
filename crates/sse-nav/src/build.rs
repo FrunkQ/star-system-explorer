@@ -128,6 +128,10 @@ pub struct Palette {
 pub struct ShipParts {
     pub palette: Palette,
     pub rules: sums::DesignRules,
+    /// SS2: base-ships `station_design` and base-tech's spin and strength
+    /// figures, for the station sums (None until a pack gives them).
+    pub station: Option<crate::station::StationRules>,
+    pub limits: Option<crate::station::StationLimits>,
 }
 
 impl ShipParts {
@@ -172,6 +176,17 @@ impl ShipParts {
                 if let Ok(r) = serde_json::from_value::<sums::DesignRules>(r.clone()) {
                     out.rules = r;
                 }
+            }
+            if let Some(r) = other.get("station_design") {
+                if let Ok(r) = serde_json::from_value::<crate::station::StationRules>(r.clone()) {
+                    out.station = Some(r);
+                }
+            }
+            if let Some(l) = other
+                .get("tech")
+                .and_then(crate::station::StationLimits::from_tech)
+            {
+                out.limits = Some(l);
             }
         }
         out
