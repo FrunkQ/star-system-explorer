@@ -8,7 +8,9 @@ export async function go(page, id) {
   // step when it shows, else climb by the parent step ("‹", which is all a phone shows).
   if (["web", "cluster", "galaxy"].includes(id)) {
     for (let i = 0; i < 8; i++) {
-      if (await page.locator(`.place [data-place="${id}"]`).count()) return;
+      // The Local galaxy (the stars round home) is titled at the galaxy scale too; "galaxy" means the whole galaxy, so a
+      // phone climbing by "‹" goes on past the Local galaxy instead of stopping there.
+      if (await page.locator(`.place [data-place="${id}"]:not([data-local-galaxy])`).count()) return;
       const step = page.locator(`.place [data-place-step="${id}"]`).first();
       const up = page.locator(".place .step.up").first();
       const back = page.locator('.rail [data-go="back"]').first();
