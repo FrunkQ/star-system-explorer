@@ -927,6 +927,17 @@ pub struct CarryStorm {
     pub ends: f64,
     pub day_ref: f64,
     pub drift_deg_d: f64,
+    /// A storm whose strength rises and dies as sin² over its life (a rocky world's cyclones, RC1, `folds.rs`)
+    /// rather than standing at full strength from birth to end (a giant's); absent: standing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rises_and_falls: bool,
+    /// Its drift north, degrees a day, where it has one (a rocky world's storms head poleward, RC1); absent: none.
+    #[serde(default, skip_serializing_if = "crate::stirred::is_zero")]
+    pub drift_lat_deg_d: f64,
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }
 
 /// Everything the renderer needs to carry a giant's cloud back over the picture's whole face (WS5, `want: "carry"`):
@@ -1043,6 +1054,8 @@ impl<'a> Carrier<'a> {
                     ends: s.ends,
                     day_ref: s.day_ref,
                     drift_deg_d: s.drift_deg_d,
+                    rises_and_falls: false,
+                    drift_lat_deg_d: 0.0,
                 })
                 .collect(),
             eddies: self.eddies.clone(),

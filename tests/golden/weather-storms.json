@@ -1,8 +1,8 @@
 {
   "report": [
     "Wind 16 km/h from the east",
-    "Sky overcast",
-    "Visibility 11 km"
+    "Sky partly cloudy",
+    "Visibility 43 km"
   ],
   "systems": [
     {
@@ -45,5 +45,5 @@
       ]
     }
   ],
-  "tile": "1037572d8f5ae557d69b8e766744916552b38111342c98307aa168c3eb975b34"
+  "tile": "147edb247ca308ffaeebdcb420ec727da985b02d65746255105fef56d7caf172"
 }
