@@ -56,7 +56,7 @@ This page is the one statement of what a pack may say. The code it points at is 
 
 - The kernel already writes this form into the chronicle on adopt (`stack.packs`).
 - Saves key pack stubs and pins on it.
-- The store records it for every upload and serves it. The store has no canonical-CBOR code, so the app reports the fingerprint on publish, and the store checks it by asking the kernel build it ships for checks.
+- The store runs no kernel. It keeps a SHA-256 of the exact uploaded bytes as its own integrity check, and stores beside it the fingerprint the app reports from its publish flow. After a download the app recomputes the fingerprint with the kernel and refuses the pack if it does not match.
 - Kernel read: the `pack_fingerprint` op returns the fingerprint of the packs it is given, or of the loaded stack.
 
 ## 6. Layering
