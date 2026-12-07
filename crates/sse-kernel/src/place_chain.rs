@@ -88,7 +88,7 @@ impl Kernel {
     /// `place_chain`: every rung from the cosmic web down to `address` (a
     /// system, a body in it, or with `lat_deg` and `lon_deg` a site on a
     /// body), at campaign time `at_s` (default the campaign's now).
-    pub(crate) fn place_chain(
+    pub(crate) fn chain_at(
         &mut self,
         address: &str,
         at_s: Option<i64>,
@@ -116,9 +116,10 @@ impl Kernel {
             }
             up = p.parent();
         }
-        let (now_s, _) = orbits::campaign_now(&u.chronicle, &u.root);
-        let at = at_s.or(now_s).unwrap_or(0);
-        let since_now_myr = (at - now_s.unwrap_or(0)) as f64 / YR_JULIAN / 1.0e6;
+        // One axis (TP2): the campaign's now is the universe's present until a GM sets it.
+        let now_s = clock::campaign_now_s(&u.chronicle);
+        let at = at_s.unwrap_or(now_s);
+        let since_now_myr = at.saturating_sub(now_s) as f64 / YR_JULIAN / 1.0e6;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
         let slot = slot::slot_of(&state, &system);

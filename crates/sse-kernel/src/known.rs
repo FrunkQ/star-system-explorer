@@ -3,6 +3,7 @@
 //! the scene each audience would be sent, so what the GM is told a seat
 //! knows is exactly what reaches that seat.
 
+use crate::protocol::args;
 use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
@@ -42,9 +43,10 @@ impl Kernel {
 
     fn known_now(&mut self, at_s: Option<i64>) -> Result<i64, Response> {
         let u = self.universe()?;
-        // With no time asked: the campaign's now, else the latest time any
-        // event in the record speaks of (never the origin by default, which
-        // would read a reveal made at the present as not yet made).
+        // With no time asked: the campaign's now as set, else the universe's
+        // present or the latest time any event in the record speaks of,
+        // whichever is later (never the origin, which would read a reveal
+        // made at the present as not yet made).
         Ok(at_s.unwrap_or_else(|| {
             crate::orbits::campaign_now(&u.chronicle, &u.root)
                 .0
@@ -55,6 +57,7 @@ impl Kernel {
                         .map(|e| e.body.occurred_at.s.max(e.body.activated_at.s))
                         .max()
                         .unwrap_or(0)
+                        .max(crate::clock::present_s())
                 })
         }))
     }
@@ -98,10 +101,14 @@ impl Kernel {
 
     pub(crate) fn known_to(
         &mut self,
-        address: &str,
-        field: Option<&str>,
-        at_s: Option<i64>,
+        args::KnownTo {
+            address,
+            field,
+            at_s,
+        }: args::KnownTo,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let field: Option<&str> = field.as_deref();
         let setup = self.known_setup()?;
         let a = self.known_address(address)?;
         let at_s = self.known_now(at_s)?;
@@ -195,14 +202,21 @@ impl Kernel {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn set_known(
         &mut self,
-        address: &str,
-        audience: &str,
-        landmark: Option<&str>,
-        field: Option<&str>,
-        scope: Option<&serde_json::Value>,
-        from_s: Option<i64>,
-        at_s: i64,
+        args::SetKnown {
+            address,
+            audience,
+            landmark,
+            field,
+            scope,
+            from_s,
+            at_s,
+        }: args::SetKnown,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let audience: &str = &audience;
+        let landmark: Option<&str> = landmark.as_deref();
+        let field: Option<&str> = field.as_deref();
+        let scope: Option<&serde_json::Value> = scope.as_ref();
         let setup = self.known_setup()?;
         if audience == GM || audience.is_empty() || audience.contains('.') {
             return Err(bad(
@@ -315,7 +329,11 @@ impl Kernel {
         }
     }
 
-    pub(crate) fn undo_known(&mut self, undo: &str, at_s: i64) -> Result<Response, Response> {
+    pub(crate) fn undo_known(
+        &mut self,
+        args::UndoKnown { undo, at_s }: args::UndoKnown,
+    ) -> Result<Response, Response> {
+        let undo: &str = &undo;
         let u = self.universe()?;
         let id = u
             .chronicle
@@ -341,9 +359,9 @@ impl Kernel {
 
     pub(crate) fn known_in(
         &mut self,
-        bounds: &str,
-        at_s: Option<i64>,
+        args::KnownIn { bounds, at_s }: args::KnownIn,
     ) -> Result<Response, Response> {
+        let bounds: &str = &bounds;
         let setup = self.known_setup()?;
         let b = self.known_address(bounds)?;
         let at_s = self.known_now(at_s)?;

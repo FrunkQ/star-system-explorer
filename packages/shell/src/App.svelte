@@ -2011,7 +2011,7 @@
     };
     // ED4: round a star on the flat chart, the ghost comes first (editing design section 5): it follows the pointer
     // with the distance, and a press opens Add here at that orbit. Round a planet, or in 3D, Add here opens at once.
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (h.kind === "star" && flat && h === primaryOf(scene)) ws.adding = { host: h.address, label: h.label, a_au: null };
     else showAdd();
   }
@@ -2047,7 +2047,7 @@
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
   }
