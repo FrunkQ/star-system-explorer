@@ -114,3 +114,24 @@ test("a level laid in steps is the same picture as laid at once, and yields ever
   assert.deepEqual(r.value!.rgba, once.rgba);
   assert.deepEqual(r.value!.normal, once.normal);
 });
+
+test("DN2: the speed cap gives up one level for each doubling of speed, and none at rest", async () => {
+  const { speedCap, tilesWanted, aimAhead } = await import("../src/ground-stack.ts");
+  assert.equal(speedCap(0, R, S, 3.5), 30, "at rest: no cap");
+  assert.equal(speedCap(1000, R, S, null), 30, "nothing measured yet: no cap");
+  const a = speedCap(2000, R, S, 3.5);
+  const b = speedCap(4000, R, S, 3.5);
+  const c = speedCap(8000, R, S, 3.5);
+  assert.equal(a - b, 1);
+  assert.equal(b - c, 1);
+  // Orbital speed on Mars (3.4 km/s) at the cloud's measured 3.5 tiles a second keeps the 80 m floor (level 8), as the
+  // speed tests found; fifteen times that (a fast free camera) does not.
+  assert.ok(speedCap(3400, R, S, 3.5) >= 8);
+  assert.ok(speedCap(50000, R, S, 3.5) <= 5);
+  // The rule is speed over spacing: the same tiles a second at twice the speed and twice the spacing.
+  assert.ok(Math.abs(tilesWanted(2000, 100, S) - tilesWanted(4000, 200, S)) < 1e-12);
+  // Aim ahead: the centre moves along the motion by the lead time, and stays on the sphere.
+  const p = aimAhead([1, 0, 0], [0, 0.01, 0], 2);
+  assert.ok(Math.abs(Math.hypot(...p) - 1) < 1e-12 && p[1] > 0.019 && p[1] < 0.021);
+  assert.deepEqual(aimAhead([1, 0, 0], null, 2), [1, 0, 0]);
+});

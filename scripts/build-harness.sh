@@ -26,6 +26,10 @@ cp tests/golden/harness.json tests/harness/pkg/golden.json
 cp packages/ui-contract/src/perf-chunks.json tests/harness/pkg/perf-chunks.json
 cp tests/golden/contract.jsonl tests/harness/pkg/contract.jsonl
 python3 -c 'import json, pathlib; print(json.dumps([{"name": p.stem, "requests": json.loads(p.read_text()), "golden": pathlib.Path(f"tests/golden/areas/{p.stem}.jsonl").read_text().rstrip("\n").split("\n")} for p in sorted(pathlib.Path("tests/contract/areas").glob("*.json"))]))' > tests/harness/pkg/fixtures/areas.json
-python3 -c 'import json; print(json.dumps({k: json.load(open(f"tests/golden/{k}.json")) for k in ["resolve", "sift", "observe", "suite", "cosmos", "formation", "formation-early", "formation-accrete", "formation-accrete-dole", "formation-growth", "formation-upheaval", "formation-leftovers", "formation-pipeline", "classify", "life", "place", "time", "time-generated", "surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover", "cosmology", "haloes", "galaxy", "galaxy-events", "envelope", "life-budget", "life-history", "life-biosphere", "stars", "life-signatures", "life-feedback", "nav", "nucleus"]}))' > tests/harness/pkg/engines.json
+# Every engine golden (each file in tests/golden/ but the hash harness's); sse-wasm's tests hold its scenario list to the same files.
+python3 -c 'import json, pathlib; print(json.dumps({p.stem: json.loads(p.read_text()) for p in sorted(pathlib.Path("tests/golden").glob("*.json")) if p.stem != "harness"}))' > tests/harness/pkg/engines.json
+# Files the engine scenarios read that are not built in (sse-wasm ENGINE_INPUTS).
+rm -rf tests/harness/pkg/inputs
+for p in packs/traveller/pack.json tests/fixtures/weather/aerosols.json; do mkdir -p "tests/harness/pkg/inputs/$(dirname "$p")"; cp "$p" "tests/harness/pkg/inputs/$p"; done
 ls tests/fixtures/packs/*.json | xargs -n1 basename | sed 's/\.json$//' | python3 -c 'import sys,json; print(json.dumps([l.strip() for l in sys.stdin]))' > tests/harness/pkg/fixtures/packs.json
 echo "site ready in tests/harness/ (serve that folder over http, e.g. npm run harness)"

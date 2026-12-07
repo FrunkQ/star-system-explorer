@@ -67,7 +67,7 @@ try {
     const labCard = cmp.locator("[data-lab-card]");
     assert.match(await labCard.innerText(), /60 K at 1 bar.*Decks, deepest first: .*methane/s);
     await labCard.locator("[data-lab-copy]").click();
-    const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse.air-clip") ?? "null"));
+    const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.air-clip") ?? "null"));
     assert.equal(kept?.kind, "sse.air/1");
     assert.ok(kept.mix.some((g) => g.gas === "ch4" && Math.abs(g.share - 0.023) < 1e-9), JSON.stringify(kept));
     await shot(gm, `giant-lab-${name}`);

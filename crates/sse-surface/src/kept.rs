@@ -6,11 +6,12 @@
 //! (PQ0, PR 883), the kernel's envelope list, its Orbit atlas list (S16) and
 //! its survey list.
 
-use crate::atlas::Atlas;
+use crate::atlas::{Atlas, Refusal, Tile, TileKey};
+use crate::sketch::SurveyState;
 use crate::survey::{Survey, SurveyOptions};
-use crate::{Body, SurfaceEnvelope, SurfaceSettings};
+use crate::{Body, EnvelopeSettings, SurfaceEnvelope, SurfaceSettings};
 use sse_core::Seed;
-use sse_kept::{Key, Stage, Weigh};
+use sse_kept::{Key, Keyed, Stage, Weigh};
 
 sse_kept::weigh_by_serde!(SurfaceEnvelope);
 
@@ -62,10 +63,10 @@ pub struct Envelope;
 
 impl Stage for Envelope {
     const ID: &'static str = "surface.envelope";
-    const VERSION: u32 = 1;
-    type Ask<'a> = (&'a SurfaceSettings, &'a Body);
+    const VERSION: u32 = 2;
+    type Ask<'a> = (EnvelopeSettings<'a>, &'a Body);
     type Out = SurfaceEnvelope;
-    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(s, b)| crate::envelope_fresh(s, b);
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(s, b)| crate::envelope_fresh(*s, b);
 }
 
 /// The record of an Orbit-level atlas (S16): the world, its seed, the date
@@ -198,4 +199,111 @@ impl Stage for Land {
             None,
         )
     };
+}
+
+impl Weigh for Tile {
+    /// The channels' own bytes (the tile is held as raw numbers; base64 and
+    /// JSON are made only for the reply).
+    fn bytes(&self) -> usize {
+        let v = |n: usize, w: usize| n * w;
+        std::mem::size_of::<Tile>()
+            + v(self.elevation_dm.len(), 4)
+            + self.material.len()
+            + self.cover.len()
+            + v(self.slope_ddeg.len(), 2)
+            + v(self.surface_age_myr.len(), 4)
+            + v(self.albedo.len(), 2)
+            + self.tags.iter().map(String::len).sum::<usize>()
+            + self.flow.len()
+            + self.wetness.len()
+            + self.deposit.len()
+            + self.structure.len()
+            + v(self.colour.len(), 4)
+            + self.maturity.len()
+            + self.snow.len()
+            + self.dust.len()
+            + v(self.top_rgb.len(), 2)
+            + self.pending.iter().map(String::len).sum::<usize>()
+            + self.hash.len()
+    }
+    fn fingerprint(&self) -> Key {
+        sse_kept::by_serde(self).1
+    }
+}
+
+/// The record of one tile (speed audit item 5): the atlas it is cut from,
+/// named by the key the store keeps that atlas under (a hash of everything
+/// that built it: world, settings, seed, snapped date, options), the tile's
+/// place, the survey state, and the season (PQ15: the mean anomaly of the
+/// orbit that makes the world's year, none for the year's mean). The atlas
+/// itself rides beside the record, never in its hash. Build it from a kept
+/// atlas or survey with [`TileAsk::of_atlas`] or [`TileAsk::of_survey`], so
+/// the key always names the atlas it carries.
+///
+/// The season is exact, not snapped: the same date's tiles are kept, a new
+/// date is a new tile (snapping it to a grain is a ground golden move, left
+/// to the grain ladder rows).
+#[derive(serde::Serialize)]
+pub struct TileAsk<'a> {
+    from: Option<Key>,
+    #[serde(skip)]
+    atlas: &'a Atlas,
+    key: TileKey,
+    state: SurveyState,
+    season: Option<f64>,
+}
+
+impl<'a> TileAsk<'a> {
+    /// A tile of a kept Orbit-level atlas ([`OrbitAtlas`]).
+    pub fn of_atlas(
+        atlas: &'a Keyed<Result<Atlas, String>>,
+        key: TileKey,
+        state: SurveyState,
+        season: Option<f64>,
+    ) -> Result<Self, String> {
+        let a = atlas.as_ref().map_err(Clone::clone)?;
+        Ok(TileAsk {
+            from: atlas.key(),
+            atlas: a,
+            key,
+            state,
+            season,
+        })
+    }
+
+    /// A tile of a kept survey's atlas ([`SurveyWorld`]).
+    pub fn of_survey(
+        survey: &'a Keyed<Result<Survey, String>>,
+        key: TileKey,
+        state: SurveyState,
+        season: Option<f64>,
+    ) -> Result<Self, String> {
+        let s = survey.as_ref().map_err(Clone::clone)?;
+        Ok(TileAsk {
+            from: survey.key(),
+            atlas: &s.atlas,
+            key,
+            state,
+            season,
+        })
+    }
+}
+
+/// One tile of an atlas (stage `surface.tile`): the second read of the same
+/// tile is the kept one (the audit measured 0.57 to 1.15 s for a second
+/// identical six-tile ask). Replaces the atlas's unused `TileCache`.
+pub struct AtlasTile;
+
+impl Stage for AtlasTile {
+    const ID: &'static str = "surface.tile";
+    const VERSION: u32 = 1;
+    type Ask<'a> = TileAsk<'a>;
+    type Out = Result<Tile, Refusal>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
+        |a| a.atlas.tile_in(a.key, a.state, a.season);
+}
+
+/// A tile, from the store.
+pub fn tile(ask: &TileAsk<'_>) -> std::sync::Arc<Result<Tile, Refusal>> {
+    sse_kept::get::<AtlasTile>(ask)
 }

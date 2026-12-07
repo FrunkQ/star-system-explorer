@@ -6,6 +6,14 @@
 import init, * as wasm from "./pkg/sse_wasm.js";
 import { provideBuiltin, readBuiltin } from "./pkg/client/builtin.js";
 
+// The files the engine scenarios read that are not built in (a game pack, a test fixture), copied beside the page by
+// scripts/build-harness.sh.
+async function engineInputs() {
+  const out = {};
+  for (const p of JSON.parse(wasm.engine_inputs())) out[p] = await (await fetch(new URL(`./pkg/inputs/${p}`, import.meta.url), { cache: "no-store" })).text();
+  return JSON.stringify(out);
+}
+
 onmessage = async () => {
   try {
     const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
@@ -15,7 +23,7 @@ onmessage = async () => {
     const t0 = performance.now(); // display only; never enters a hash
     const report = wasm.harness_run();
     const ms = performance.now() - t0;
-    postMessage({ report, ms, engines: wasm.engines_run() });
+    postMessage({ report, ms, engines: wasm.engines_run(await engineInputs()) });
   } catch (e) {
     postMessage({ error: String(e?.message ?? e) });
   }

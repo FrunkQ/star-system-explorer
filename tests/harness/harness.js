@@ -2,7 +2,15 @@ import init, * as wasm from "./pkg/sse_wasm.js";
 import { provideBuiltin, readBuiltin } from "./pkg/client/builtin.js";
 import { benchReport, runBench } from "./bench.js";
 
-const { engine_names, engine_run } = wasm;
+const { engine_names, engine_run, engine_inputs } = wasm;
+
+// The files the engine scenarios read that are not built in (a game pack, a
+// test fixture), copied beside the page by scripts/build-harness.sh (the bench's; hash-worker.js reads its own).
+async function engineInputs() {
+  const out = {};
+  for (const p of JSON.parse(engine_inputs())) out[p] = await (await fetch(`./pkg/inputs/${p}`, { cache: "no-store" })).text();
+  return JSON.stringify(out);
+}
 const $ = (id) => document.getElementById(id);
 $("ua").textContent = navigator.userAgent;
 
@@ -63,6 +71,7 @@ function benchSection(version) {
     const doc = await (await fetch("./pkg/perf-chunks.json", { cache: "no-store" })).json();
     const results = await runBench({ engine_names, engine_run }, doc, {
       runs,
+      inputs: await engineInputs(),
       onProgress: (d, t, name) => ($("benchnote").textContent = name ? `${d} of ${t}: ${name}…` : "Done."),
       yieldTo: () => new Promise((r) => setTimeout(r, 0)),
     });
