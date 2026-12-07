@@ -18,6 +18,8 @@ import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
 import { publicExport } from "./campaign.ts";
 import { EVERYONE, audienceList, sees } from "./access.ts";
+import { gunzipText, gzipText } from "./zip.ts";
+import { fromBase64, toBase64 } from "./chronicle-pack.ts";
 
 export const P2P_PROTOCOL = "sse.p2p/1";
 
@@ -123,18 +125,37 @@ interface Part {
   i: number;
   n: number;
   to?: string;
+  /** The joined data is the message gzipped, as base64 (`wireOut`). */
+  z?: true;
   data: string;
 }
 
-/** One message's text as it goes to the room: itself when it fits, else its parts, each a message of its own. */
-export function splitWire(text: string, id: string): string[] {
-  if (text.length <= PART_CHARS) return [text];
-  const n = Math.ceil(text.length / PART_CHARS);
+/**
+ * One message's text as it goes to the room: itself when it fits, else its parts, each a message of its own. With
+ * `zipped`, `data` is the gzipped message as base64 and `to` is given by the caller: it always goes as parts, marked.
+ */
+export function splitWire(text: string, id: string, zipped?: { to?: string }): string[] {
+  if (!zipped && text.length <= PART_CHARS) return [text];
+  const n = Math.max(1, Math.ceil(text.length / PART_CHARS));
   if (n > MAX_PARTS) throw new Error(`a message of ${text.length} characters is past what the room carries (${MAX_PARTS * PART_CHARS})`);
-  const to = (JSON.parse(text) as { to?: unknown }).to;
+  const to = zipped ? zipped.to : (JSON.parse(text) as { to?: unknown }).to;
   const out: string[] = [];
-  for (let i = 0; i < n; i++) out.push(JSON.stringify({ t: "part", id, i, n, ...(typeof to === "string" ? { to } : {}), data: text.slice(i * PART_CHARS, (i + 1) * PART_CHARS) } satisfies Part));
+  for (let i = 0; i < n; i++) out.push(JSON.stringify({ t: "part", id, i, n, ...(typeof to === "string" ? { to } : {}), ...(zipped ? { z: true as const } : {}), data: text.slice(i * PART_CHARS, (i + 1) * PART_CHARS) } satisfies Part));
   return out;
+}
+
+/**
+ * A message as it goes to the room, zipped when it is long (save size, 6 Dec 2026: packs and saves travel zipped). A
+ * message past ZIP_ABOVE characters is gzipped and sent as marked parts of its base64; a pack's text zips about ten to
+ * one, so the opening handover with Sol today stacked goes as three parts, not twenty-two. Shorter messages go as
+ * they are: zipping a heartbeat costs more than it saves.
+ */
+export const ZIP_ABOVE = 64 * 1024;
+export async function wireOut(m: Wire, id: string): Promise<string[]> {
+  const text = JSON.stringify(m);
+  if (text.length <= ZIP_ABOVE) return splitWire(text, id);
+  const to = (m as { to?: unknown }).to;
+  return splitWire(toBase64(await gzipText(text)), id, typeof to === "string" ? { to } : {});
 }
 
 /**
@@ -142,8 +163,8 @@ export function splitWire(text: string, id: string): string[] {
  * text, a part that completes one comes back as the joined text, a part in the middle as null, and parts that cannot
  * make a message (one missing, out of order, too many) as a `broken` reason.
  */
-export function partJoiner(): (m: { t?: unknown; from?: unknown }, raw: string) => { text: string } | { broken: string } | null {
-  const open = new Map<string, { id: string; n: number; parts: string[] }>();
+export function partJoiner(): (m: { t?: unknown; from?: unknown }, raw: string) => { text: string; z?: true } | { broken: string } | null {
+  const open = new Map<string, { id: string; n: number; z: boolean; parts: string[] }>();
   return (m, raw) => {
     if (m.t !== "part") return { text: raw };
     const p = m as unknown as Part & { from?: string };
@@ -152,7 +173,7 @@ export function partJoiner(): (m: { t?: unknown; from?: unknown }, raw: string) 
     if (p.i === 0) {
       if (!Number.isInteger(p.n) || p.n < 1 || p.n > MAX_PARTS) return { broken: `a message in ${String(p.n)} parts is past what the room carries` };
       if (have) open.delete(key);
-      open.set(key, { id: p.id, n: p.n, parts: [p.data] });
+      open.set(key, { id: p.id, n: p.n, z: p.z === true, parts: [p.data] });
     } else if (!have || have.id !== p.id || have.parts.length !== p.i) {
       open.delete(key);
       return { broken: `part ${p.i + 1} of a message arrived without the parts before it` };
@@ -160,7 +181,7 @@ export function partJoiner(): (m: { t?: unknown; from?: unknown }, raw: string) 
     const cur = open.get(key)!;
     if (cur.parts.length < cur.n) return have && p.i === 0 ? { broken: "a message was cut off by the next" } : null;
     open.delete(key);
-    return { text: cur.parts.join("") };
+    return cur.z ? { text: cur.parts.join(""), z: true } : { text: cur.parts.join("") };
   };
 }
 
@@ -286,6 +307,10 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
   const waiting: string[] = [];
   const join = partJoiner();
   let sent = 0;
+  // Zipping and unzipping take a moment and are asynchronous: each side keeps its own order in one chain, so messages
+  // still go out, and are heard, in the order they were sent.
+  let outgoing: Promise<void> = Promise.resolve();
+  let incoming: Promise<void> = Promise.resolve();
   let ws: WebSocket | null = null;
   let closed = false;
   let delay = 500;
@@ -303,18 +328,30 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
       for (const m of waiting.splice(0)) s.send(m);
     };
     s.onmessage = (e) => {
+      let got: ReturnType<ReturnType<typeof partJoiner>>;
+      let stamp: string | undefined;
       try {
         const raw = String(e.data);
         const outer = JSON.parse(raw) as { t?: unknown; from?: unknown };
-        const got = join(outer, raw);
-        if (!got) return;
-        const m = ("broken" in got ? { t: "broken", reason: got.broken } : JSON.parse(got.text)) as Wire & { from?: string };
-        // The room stamps `from` on what it passes; a message rejoined from parts takes its parts' stamp.
-        if (typeof outer.from === "string" && m && typeof m === "object") (m as { from?: string }).from = outer.from;
-        if (m && typeof m === "object" && typeof m.t === "string") cbs.forEach((cb) => cb(m));
+        got = join(outer, raw);
+        stamp = typeof outer.from === "string" ? outer.from : undefined;
       } catch {
-        // not ours
+        return; // not ours
       }
+      if (!got) return;
+      const g = got;
+      const from = stamp;
+      incoming = incoming.then(async () => {
+        let m: Wire & { from?: string };
+        try {
+          m = ("broken" in g ? { t: "broken", reason: g.broken } : JSON.parse(g.z ? await gunzipText(fromBase64(g.text)) : g.text)) as Wire & { from?: string };
+        } catch {
+          m = { t: "broken", reason: "a zipped message could not be unzipped" };
+        }
+        // The room stamps `from` on what it passes; a message rejoined from parts takes its parts' stamp.
+        if (from !== undefined && m && typeof m === "object") m.from = from;
+        if (m && typeof m === "object" && typeof m.t === "string") cbs.forEach((cb) => cb(m));
+      });
     };
     s.onclose = () => {
       ws = null;
@@ -326,17 +363,20 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
     id,
     opened,
     send(m) {
-      let texts: string[];
-      try {
-        texts = splitWire(JSON.stringify(m), `${id}.${++sent}`);
-      } catch (e) {
-        // Past even what parts carry: said, never dropped in silence.
-        return queueMicrotask(() => cbs.forEach((cb) => cb({ t: "refused", reason: (e as Error).message })));
-      }
-      for (const text of texts) {
-        if (ws && ws.readyState === 1) ws.send(text);
-        else waiting.push(text);
-      }
+      const at = `${id}.${++sent}`;
+      outgoing = outgoing.then(async () => {
+        let texts: string[];
+        try {
+          texts = await wireOut(m, at);
+        } catch (e) {
+          // Past even what parts carry: said, never dropped in silence.
+          return cbs.forEach((cb) => cb({ t: "refused", reason: (e as Error).message }));
+        }
+        for (const text of texts) {
+          if (ws && ws.readyState === 1) ws.send(text);
+          else waiting.push(text);
+        }
+      });
     },
     onMessage(cb) {
       cbs.push(cb);

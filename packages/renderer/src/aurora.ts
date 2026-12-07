@@ -354,7 +354,7 @@ const seenRadiance = (l: AuroraLayer): number => l.radiance_w_m2_sr * cieXyz(l.w
 export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExposure, sun: number, flux_w_m2: number, target = 0.6): AuroraDraw | null {
   if (!plan.layers.length) return null;
   const toUnits = sun / Math.max(flux_w_m2, 1e-30);
-  // The sunlit ground of albedo 0.3 seen face-on, in renderer units (gpu-globe's physical lighting: albedo × sun / π).
+  // The sunlit ground of albedo 0.3 seen face-on, in renderer units (the physical lighting the Body globe had before the world stage: albedo × sun / π).
   const ground = (0.3 * sun) / Math.PI;
   // The brightest the oval gets is at midnight (1 + b of its mean).
   const peak = Math.max(...plan.layers.map((l) => seenRadiance(l) * (1 + (l.midnight_bias ?? 0)))) * toUnits;

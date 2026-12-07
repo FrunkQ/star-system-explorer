@@ -174,6 +174,7 @@ export const OPS = {
   read_cell_events: { cost: "heavy", reads: true, gm: false, needs: "seat", answers: ["cell_events_read"] },
   matter_budget: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["matter_budgeted"] },
   star_cell: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["star_celled"] },
+  local_stars: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["local_stars_read"] },
   sky_from_here: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["sky"] },
   sky_glow: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["sky_glowed"] },
   plan_voyage: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["voyage_planned"] },

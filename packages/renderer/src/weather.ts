@@ -29,7 +29,7 @@ export interface WeatherCell {
   precip_mm_day: number;
   temp_offset_k: number;
   lightning_km2_yr: number;
-  aerosols: { kind: string; optical_depth: number; colour: [number, number, number] }[];
+  aerosols: { kind: string; optical_depth: number; colour: [number, number, number]; /** Typical grain radius, µm, where the kernel holds one. */ particle_radius_um?: number }[];
   /**
    * A giant's cell seen from above, asked with `colour: true`: linear sRGB as a reflectance, 0 to 1, worked out by the
    * kernel layer by layer from the gas mix, the decks and the hazes (picture quality P2). Drawn as given.
@@ -226,11 +226,25 @@ const share = (x: number) => `${Math.round(x * 100)}%`;
 const place = (lat: number, lon: number) => `${Math.abs(Math.round(lat))}°${lat >= 0 ? "N" : "S"} ${Math.abs(Math.round(lon))}°${lon >= 0 ? "E" : "W"}`;
 const KIND_WORDS: Record<string, string> = { "tropical-cyclone": "tropical cyclone", "dark-spot": "dark spot", "polar-vortex": "polar vortex", "cyclone-ring": "ring of cyclones", "polygon-jet": "polygon jet", "diffuse-cap": "diffuse polar cap", "dust-storm": "dust storm", "substellar-storm": "storm under the star" };
 
-/** Where a storm is on a day: along its track (the last point at or before the day), else its stated place. */
+/**
+ * Where a storm is on a day: between the two track points either side of it (RC2, the kernel's `position_at`), so it
+ * moves smoothly rather than jumping every six hours; before its track starts, its stated place; past its end, its last
+ * point.
+ */
 export function stormAt(s: WeatherSystem, day: number): { lat_deg: number; lon_deg: number } {
-  let at = { lat_deg: s.lat_deg, lon_deg: s.lon_deg };
-  for (const p of s.track ?? []) if (p[0] <= day) at = { lat_deg: p[1], lon_deg: p[2] };
-  return at;
+  const t = s.track ?? [];
+  if (!t.length || day < t[0]![0] - 1e-9) return { lat_deg: s.lat_deg, lon_deg: s.lon_deg };
+  const wrapLon = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+  for (let i = 0; i + 1 < t.length; i++) {
+    const a = t[i]!;
+    const b = t[i + 1]!;
+    if (day < b[0]) {
+      const f = Math.min(1, Math.max(0, (day - a[0]) / Math.max(b[0] - a[0], 1e-12)));
+      return { lat_deg: a[1] + (b[1] - a[1]) * f, lon_deg: wrapLon(a[2] + wrapLon(b[2] - a[2]) * f) };
+    }
+  }
+  const last = t[t.length - 1]!;
+  return { lat_deg: last[1], lon_deg: last[2] };
 }
 
 /** The storms alive on the map's day, largest first. */
