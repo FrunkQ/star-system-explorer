@@ -34,7 +34,8 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { cpus, totalmem } from "node:os";
 import { GPU_ARGS, clockScript, at } from "./match-frame.mjs";
-import { RUNGS, LADDER_DATE, onTheGround } from "./ladder-rungs.mjs";
+import { RUNGS, LADDER_DATE } from "./ladder-rungs.mjs";
+import { BUSY_WORDS, drawn, kernelAsk, mainPictureBox, pictureDiff } from "../../tests/ui/nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const argv = process.argv.slice(2);
@@ -69,8 +70,8 @@ const VIEW = phone ? { width: 390, height: 844 } : { width: 1400, height: 900 };
 const VIDEO = phone ? { width: 390, height: 844 } : { width: 1400, height: 900 };
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
-// Words a view shows while it is still working something out (as ladder.mjs, plus the journey's and Land's).
-const BUSY = /Reading the galaxies|Reading surfaces|Focussing on|is being read|Drawing the|Working out|Loading|Baking|Getting ready|Landing|Coming down/;
+// Words a view shows while it is still working something out (nav.mjs's, plus the journey's and Land's).
+const BUSY = new RegExp(`${BUSY_WORDS.source}|Getting ready|Landing|Coming down`);
 const CONTROLS = ".viewbar [data-view-controls], [data-view-controls]";
 
 const now = () => performance.now();
@@ -93,110 +94,6 @@ async function gpuOf(page) {
     }
     return o;
   });
-}
-
-/** The view's own picture: the biggest visible canvas, or, where a view draws in the page (galaxies nearby and the
- * local star map draw SVG), the biggest picture-sized SVG. Inside the window only. */
-async function mainCanvasBox(page) {
-  return page.evaluate(() => {
-    let best = null;
-    let area = 0;
-    const W = innerWidth;
-    const H = innerHeight;
-    document.querySelectorAll("canvas, svg").forEach((c) => {
-      if (c.tagName.toLowerCase() === "svg" && c.closest("svg") !== c) return;
-      const q = c.getBoundingClientRect();
-      const x = Math.max(0, q.x);
-      const y = Math.max(0, q.y);
-      const r = { x, y, width: Math.min(W, q.x + q.width) - x, height: Math.min(H, q.y + q.height) - y };
-      const s = getComputedStyle(c);
-      const a = r.width * r.height;
-      const min = c.tagName.toLowerCase() === "svg" ? 150 : 50;
-      if (a > area && s.visibility !== "hidden" && s.display !== "none" && r.width > min && r.height > min) ((area = a), (best = r));
-    });
-    return best;
-  });
-}
-
-/** The view's canvas region, read from a screenshot (so WebGPU canvases read too): a 32 by 32 grey thumbnail `v` for
- * change, and `ink`, the share of full-size pixels that stand out from the picture's middle grey by over 0.08. A
- * thumbnail alone averages a sparse sky (a few galaxies, dots of stars) into flat black; `ink` still sees them. */
-async function thumb(page) {
-  const box = await mainCanvasBox(page);
-  if (!box) return null;
-  const png = await page.screenshot({ clip: box, timeout: 15000 }).catch(() => null);
-  if (!png) return null;
-  return page.evaluate(async (b64) => {
-    const img = new Image();
-    img.src = `data:image/png;base64,${b64}`;
-    await img.decode();
-    const big = document.createElement("canvas");
-    big.width = img.width;
-    big.height = img.height;
-    const G = big.getContext("2d");
-    G.drawImage(img, 0, 0);
-    const all = G.getImageData(0, 0, img.width, img.height).data;
-    const grey = [];
-    for (let i = 0; i < all.length; i += 8) grey.push((all[i] + all[i + 1] + all[i + 2]) / 765);
-    const mid = [...grey].sort((x, y) => x - y)[grey.length >> 1] ?? 0;
-    const ink = grey.filter((x) => Math.abs(x - mid) > 0.08).length / Math.max(1, grey.length);
-    const t = document.createElement("canvas");
-    t.width = t.height = 32;
-    const g = t.getContext("2d");
-    g.drawImage(img, 0, 0, 32, 32);
-    const d = g.getImageData(0, 0, 32, 32).data;
-    const v = [];
-    for (let i = 0; i < d.length; i += 4) v.push((d[i] + d[i + 1] + d[i + 2]) / 765);
-    return { v, ink };
-  }, png.toString("base64"));
-}
-const diff = (a, b) => {
-  const x = a?.v ?? a;
-  const y = b?.v ?? b;
-  return x && y ? x.reduce((s, q, i) => s + Math.abs(q - y[i]), 0) / x.length : 1;
-};
-
-/** Mean and spread of a thumbnail: a blank view (one flat colour, or nothing yet) has almost no spread. */
-const statsOf = (t) => {
-  const a = t?.v;
-  if (!a) return { m: 0, sd: 0 };
-  const m = a.reduce((s, x) => s + x, 0) / a.length;
-  return { m, sd: Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length) };
-};
-
-/** Wait until the level is drawn: no busy words, and the view's canvas holds a picture (not one flat colour: some contrast, or
- * a sprinkle of bright points on black) that has stopped changing. A view that keeps moving on its own (the web's slow turn, a playing clock) never stands still, so
- * "stopped changing" also passes when its overall brightness and contrast hold steady across half a second, which a
- * turning picture keeps and a picture still filling in does not. `drawn_s` is when the first of those two samples
- * was taken. */
-async function drawn(page, limitMs) {
-  const t0 = now();
-  const seen = { busy_s: null, drawn_s: null, contrast: 0, timed_out: false, moving: false };
-  await page.waitForFunction((src) => !new RegExp(src).test(document.querySelector("main, .app, body")?.innerText ?? ""), BUSY.source, { timeout: limitMs, polling: 200 }).catch(() => (seen.timed_out = true));
-  seen.busy_s = Math.round(((now() - t0) / 1000) * 10) / 10;
-  let prev = await thumb(page);
-  let prevAt = now();
-  while (now() - t0 < limitMs) {
-    await page.waitForTimeout(500);
-    const cur = await thumb(page);
-    const a = statsOf(prev);
-    const b = statsOf(cur);
-    const still = diff(cur, prev) < 0.02;
-    const steady = Math.abs(a.m - b.m) < 0.006 && Math.abs(a.sd - b.sd) < 0.006;
-    if (cur && (b.sd > 0.012 || cur.ink > 0.0004) && (still || steady)) {
-      seen.contrast = Math.round(b.sd * 1000) / 1000;
-      seen.ink = Math.round(cur.ink * 10000) / 10000;
-      seen.moving = !still;
-      seen.drawn_s = Math.round(((prevAt - t0) / 1000) * 10) / 10;
-      return seen;
-    }
-    prev = cur;
-    prevAt = now();
-  }
-  seen.timed_out = true;
-  seen.contrast = Math.round(statsOf(prev).sd * 1000) / 1000;
-  seen.drawn_s = Math.round(((now() - t0) / 1000) * 10) / 10;
-  return seen;
 }
 
 async function styleGroup(page) {
@@ -222,7 +119,7 @@ async function useStyle(page, style) {
 
 /** The wheel over the view's canvas for `ms`, a little at a time, so the video zooms in. */
 async function zoomIn(page, ms) {
-  const box = await mainCanvasBox(page);
+  const box = await mainPictureBox(page);
   if (!box) return;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const steps = Math.max(1, Math.round(ms / 100));
@@ -251,10 +148,14 @@ async function goTo(page, hash) {
     await page.goto(`${base}${hash}`);
     return "reload";
   }
-  // Set the link and go straight on: the timing starts here, and the view's own busy words and picture say when it
-  // is drawn (waiting for the address bar to read back the link cost up to 30 s where the app rewrites it).
+  // Set the link, then wait only until the screen has changed (its heading differs, or it says it is working), so the
+  // old screen's picture is never taken for the new one's. Waiting for the address bar to read back the link instead
+  // cost up to 30 s where the app rewrites it.
+  const was = await page.evaluate(() => document.querySelector("h1")?.textContent?.trim() ?? "");
   await page.evaluate((h) => (location.hash = h), hash);
-  await page.waitForTimeout(150);
+  await page
+    .waitForFunction(([w, src]) => (document.querySelector("h1")?.textContent?.trim() ?? "") !== w || new RegExp(src).test(document.body?.innerText ?? ""), [was, BUSY.source], { timeout: 10000, polling: 100 })
+    .catch(() => {});
   return "link";
 }
 
@@ -270,9 +171,12 @@ async function walk(page, ctx, style, tl, v0, pass) {
     try {
       row.how = await goTo(page, rung.hash(ctx));
       // The same session's worker after a reload: the kernel asks in prepare use the newest one.
+      // A level's own steps (Land's landing, walking to a cave): timed apart, as some of it is the script driving.
+      const tp = now();
       if (rung.prepare) await rung.prepare(page, ctx, row);
+      if (rung.prepare) row.prepare_s = Math.round(((now() - tp) / 1000) * 10) / 10;
       row.style_state = await useStyle(page, style);
-      const seen = await drawn(page, rung.waitMs ?? 240000);
+      const seen = await drawn(page, rung.waitMs ?? 240000, BUSY);
       Object.assign(row, seen);
       row.build_s = Math.round(((now() - t0) / 1000) * 10) / 10;
       tl.push({ t: (now() - v0) / 1000, kind: "drawn", level: id, pass });
@@ -332,7 +236,7 @@ function findJoins(video, tl, dir) {
       if (m < 0.03) blank++;
       if (m < darkest.m) darkest = { m, k };
       if (k > a) {
-        const d = diff(frames[k], frames[k - 1]);
+        const d = pictureDiff(frames[k], frames[k - 1]);
         if (d > worst.d) worst = { d, k };
       }
     }
@@ -473,26 +377,6 @@ try {
   server?.kill();
 }
 console.log(`done: ${join(out, "sheet.png")}`);
-
-/** One kernel request inside the page's own kernel worker (as ladder.mjs). */
-async function kernelAsk(workers, req) {
-  const w = [...workers].reverse().find((x) => /kernel/.test(x.url())) ?? workers.at(-1);
-  if (!w) throw new Error("no kernel worker on the page");
-  const text = await w.evaluate(async (r) => {
-    const id = 2e9 + Math.floor(Math.random() * 1e6);
-    const was = globalThis.postMessage;
-    const got = new Promise((res) => {
-      globalThis.postMessage = (m, ...rest) => (m && m.id === id ? res(m.response) : was.call(globalThis, m, ...rest));
-    });
-    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: JSON.stringify(r) } }));
-    try {
-      return await Promise.race([got, new Promise((res) => setTimeout(() => res('{"type":"error","message":"no answer in 3 minutes"}'), 180000))]);
-    } finally {
-      globalThis.postMessage = was;
-    }
-  }, req);
-  return JSON.parse(text);
-}
 
 /** The contact sheet: timings per style and level, then each join's three frames. */
 async function sheet(b) {
