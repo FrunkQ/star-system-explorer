@@ -98,6 +98,41 @@ fn site(name: &str, grid_pc: [f64; 3]) -> EventSite {
     }
 }
 
+/// Re-roll fault F3: a history state is the galaxy at the end of its step,
+/// stamped with that end time. A merger 1 Myr after a kept state's time
+/// leaves that state untouched, and the last state is within a step of now.
+#[test]
+fn a_state_is_stamped_with_the_end_of_its_step() {
+    let s = setup();
+    let (g0, _) = grow(&s, &[]);
+    let dt = g0.step_gyr;
+    let now = s.c.p.now_gyr;
+    assert!(
+        g0.now.t_gyr <= now + 1e-12 && g0.now.t_gyr > now - dt,
+        "{}",
+        g0.now.t_gyr
+    );
+    assert!((g0.history[0].t_gyr - (g0.t_start_gyr + dt)).abs() < 1e-12);
+    // A kept state in the middle of the history, and a merger just after it.
+    let kept = g0.history[g0.history.len() / 2].clone();
+    let tm = kept.t_gyr + 0.001;
+    let (g1, _) = grow(
+        &s,
+        &[Edit::Merger {
+            t_gyr: tm,
+            ratio: 0.5,
+        }],
+    );
+    let at = |g: &Galaxy| g.history.iter().find(|x| x.t_gyr == kept.t_gyr).cloned();
+    assert_eq!(
+        at(&g1),
+        Some(kept),
+        "the state at {} Gyr is before the merger",
+        tm
+    );
+    assert_ne!(g0.history, g1.history, "the merger changes what follows");
+}
+
 #[test]
 fn g6_edits_change_only_what_follows() {
     let s = setup();
