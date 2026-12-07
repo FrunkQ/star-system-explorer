@@ -18,6 +18,7 @@ register their plug-ins in the crate that owns the physics; they never write a k
 | Package | State | Log |
 |---|---|---|
 | R0 the engine: `Thing` record, level rows (`sse.levels/1`), `keep_event` / `release_event` / `kept` / `kept_of`, the harness (closure, order of looking, two ends); stars moved onto it (`promote_star`, slot pins, the new `keep_thing` op) | built, PR open | `packages/R0-one-engine.md` |
+| R0b catalogues and shipped samples entered by reference: one keep event (how catalogued) naming the built-in sheet and its fingerprint, facts rebuilt from `sse_builtin`, stale answered when the fingerprint differs; Sol entry today is 64 events, about 50 KB of a 61 KB save ("Fix lost writes in saves and shared play" switches openSol, starters and enterFacts to it) | after R0 | |
 | R1 stars through time, the neighbourhood stream as a level row, close passes as real star stubs with two ends | the star map thread builds it on R0 | |
 | R2 rocks as a level row (`ground.rocks.golombek`, Rust mirror of the renderer draw) | waits on R0; rocks thread's draw is the row's source | |
 | R3 landforms, caves, listed craters as rows; discovered = kept by `scan` | waits on R0 | |
@@ -37,3 +38,8 @@ resolved thing must reach everything derived from it (edits-reach design). Prove
 from the formation run (`adopt.rs` near 1578) and never from facts. The kept Thing must be the one source both
 paths read; this lands with R5 and the one body view, not R0. Also noted there: Poisson defined eight times with
 different cut-offs (move `Distribution` beside `Draws` in `sse-core`), and the universe seed missing at five weather sites.
+
+Owed (agreed with "Wire or remove the three unused engines", 6 Dec): `sse_world::WorldStack::address_of` still mints the
+authored `@` form (`shell:@ocean`), used by life's habitat rules (`sse-life/src/habitat.rs` near 540 and 586). Generated
+stacks should mint `shell:<key>` and `feature:<kind>@<key>`; that switch lands as TE2's first step or with R5, whichever
+comes first, with one golden move. Hand-made stacks keep `@`.
