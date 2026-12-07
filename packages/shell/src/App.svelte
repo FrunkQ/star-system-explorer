@@ -69,7 +69,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -2377,6 +2377,7 @@
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), (theme = theme === "chart-room" ? "night-chart" : "chart-room"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), openHelp(newsDot ? "new" : "start"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), (journeyOpen = true))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
+          <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), setNotesAlways(!pictureNotes.always))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), (perfOn = !perfOn))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
