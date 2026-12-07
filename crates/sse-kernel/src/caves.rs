@@ -41,7 +41,7 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
     // KR2: the passages round a site, kept in the store (stage
     // `surface.caves`): Land asks again on every return to a landing.
     let caves = sse_kept::get::<Caves>(&CavesAsk {
-        from: sv.key(),
+        from: sv.keyed().key(),
         survey: &sv,
         settings: &settings.caves,
         lat_deg: a.lat_deg,

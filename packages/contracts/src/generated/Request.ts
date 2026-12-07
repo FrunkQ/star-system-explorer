@@ -65,11 +65,7 @@ pins?: unknown,
  * mass, age, metals) with `now_gyr` the galaxy's now plus campaign time
  * elapsed, unless given. Not with `birth` or `envelope`.
  */
-from_star?: string, } | { "op": "read_world_stack", body?: string, 
-/**
- * `earth`, `europa`, `mars`, `tarn`, `titan` or `venus`.
- */
-fixture?: string, stack?: unknown, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
+from_star?: string, } | { "op": "read_world_stack", body?: string, stack?: unknown, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
 /**
  * `want: "patch"`: half the patch's width, km, round `lat`, `lon`.
  */
@@ -243,7 +239,11 @@ radiator?: unknown, } | { "op": "ship_sums", ship?: unknown, build?: unknown, ye
  * One engine's thrust, N: with `legs`, the answer gives each
  * engine's thrust-to-weight at the start of the first leg.
  */
-engine_n?: number, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
+engine_n?: number, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
+/**
+ * A port (shipyard, dock, refined fuel): the rules' bonus berths.
+ */
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
 /**
  * The course list's dials and window (as `plan_route`), so each
  * place is worded from the course the list recommends.

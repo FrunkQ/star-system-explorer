@@ -14,9 +14,10 @@ stores on the stamp) lands on the op-table thread's derive change.
 ## What it does
 
 - **A picture key per world from the kernel.** A system read that asks with `picture_keys: true` (the session's
-  does) gets each world's record with `kept: { picture }`. A plain read is unchanged, so no golden moves. The key is a hash of its Orbit atlas's key in the store (so its facts, settings, seed, snapped date and
+  does) gets each world's record with `kept: { picture }`. A plain read is unchanged, so no golden moves. The key is a hash of its Orbit atlas's key in the store (stage `surface.atlas`, the one ground atlas) (so its facts, settings, seed, snapped date and
   survey options), its surface record, and its own facts and those of every body it goes round. The same key means the
-  same picture. An edit to Mars moves Mars's key and leaves Earth's and Venus's alone, and a day on the campaign's clock
+  same picture. An edit to Mars's radius moves Mars's key and leaves Earth's and Venus's alone (a mass edit rightly
+moves its siblings' too: Mars's mass is in their orbit wobble, which their ground's ice ages read), and a day on the campaign's clock
   moves no key: the season stays the screen's to add (ground-season.ts) until the grain rows snap it in the kernel.
 - **Screens keep pictures under it**, never under the world's address alone: the session's level-0 ground (it was the
   state hash, so any edit anywhere dropped every world), the Body view's surfaces and a giant's decks, True's looks
@@ -28,7 +29,8 @@ stores on the stamp) lands on the op-table thread's derive change.
 - **The door's stamp and asks in flight**: `Session.stamp()` (the stack hash and the door's era), `watch` (after each
   request that may write has finished), `asking` and `watchAsking` (for the drive API's `settled`).
 - **Two kernel stages** asked by "Build on-planet navigation by map": `ground.site` (what a site holds, a region scan
-  included: the map asks again on every return to a place) and `surface.caves` (the passages round a landing). Each
+  included: the map asks again on every return to a place; its record names the atlas and the register by their
+  store keys, so a GM rename moves it) and `surface.caves` (the passages round a landing). Each
   names its survey by the survey's key in the store.
 
 ## Faults fixed
