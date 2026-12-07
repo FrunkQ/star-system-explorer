@@ -78,6 +78,11 @@ try {
   await gm.waitForTimeout(3000);
   console.log("after wheel down:", await land.getAttribute("data-hover-m"), await land.getAttribute("data-arrive"));
   await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-down-low.png` });
+  // And back up: past the top of the hover, the chart again with the camera where it was.
+  for (let i = 0; i < 30 && gm.url().includes("~surface"); i++) (await gm.mouse.wheel(0, 400), await gm.waitForTimeout(150));
+  await gm.waitForTimeout(4000);
+  console.log("back up to", new URL(gm.url()).hash, "dist", await v.getAttribute("data-dist", { timeout: 20000 }).catch(() => "-"));
+  await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-back-up.png` });
   await browser.close();
 } finally {
   server.kill();
