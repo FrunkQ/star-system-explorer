@@ -18,7 +18,7 @@ export type { CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
-export { adaptedExposureIn, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
+export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
