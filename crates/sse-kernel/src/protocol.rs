@@ -694,23 +694,18 @@ pub enum Request {
         from_star: Option<String>,
     },
     /// A body's world stack (`sse.world-stack/1`: shells, regions, features)
-    /// with its depth ladder and physics notes. Served from the P4 fixtures
-    /// (by `fixture` name or by the fixture's `body` address) until surface
-    /// stacks are built from history; a given `stack` is checked instead.
+    /// with its depth ladder and physics notes, built from the body's own
+    /// results for any world on the chart; a given `stack` is checked instead.
     #[op(
         light,
         reads,
         answers = "world_stack_read",
-        edge = "one stack: validation, the depth ladder and a few atom evaluations"
+        edge = "one world's stack from its conditions, climate and core history, then validation, the depth ladder and a few atom evaluations"
     )]
     ReadWorldStack {
         #[serde(default)]
         #[ts(optional)]
         body: Option<String>,
-        /// `earth`, `europa`, `mars`, `tarn`, `titan` or `venus`.
-        #[serde(default)]
-        #[ts(optional)]
-        fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         stack: Option<serde_json::Value>,
@@ -2300,8 +2295,9 @@ pub enum Request {
     /// at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours,
     /// obliquity_deg, life, settle, reshape, names, renames, wind_m_s);
     /// `tiles` are S1 tiles of this world with S7's layers; `quick` is the
-    /// Orbit detail level (S16): the coarse plate run a full survey refines,
-    /// so the same continents, and 32-sample tiles (tests, weak devices). `limit`
+    /// Orbit detail level (S16): the world's one ground atlas, the same one its
+    /// globe is drawn from (track GA), the coarse plate run a full survey
+    /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
     /// size; deposits by size. Totals are always given.
@@ -2309,7 +2305,7 @@ pub enum Request {
         heavy,
         reads,
         answers = "surface_surveyed",
-        edge = "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), well under 1 s with quick; plus about 0.2 s per tile, at most 24"
+        edge = "every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), about 1 to 2 s with quick, free when the world's globe was drawn first; plus about 0.2 s per tile, at most 24"
     )]
     SurveySurface {
         #[serde(default)]
@@ -5058,7 +5054,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         data: serde_json::Value,
     },
-    /// `read_world_stack`: `source` is `fixture:<name>` or `given`; `ladder`
+    /// `read_world_stack`: `source` is `built` (from the body's own results)
+    /// or `given`; `held` what the built stack leaves out, in words; `ladder`
     /// is the "above, on and within" strip (`depth`, `text`, `where`, `key`);
     /// `notes` what the atoms computed; `problems` what physics says cannot be
     /// and `invalid` structural faults (each `{at, message}`).
@@ -5070,6 +5067,9 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         ladder: Vec<serde_json::Value>,
         notes: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        held: Vec<String>,
         #[ts(type = "unknown[]")]
         problems: Vec<serde_json::Value>,
         #[ts(type = "unknown[]")]

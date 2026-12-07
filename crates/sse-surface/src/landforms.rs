@@ -457,7 +457,22 @@ impl<'w, 'a> Reader<'w, 'a> {
         let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
         let key = TileKey::new(f, level, x, y)?;
         if !self.tiles.contains_key(&key) {
-            let tile = atlas.tile(key, crate::SurveyState::Surveyed).ok()?;
+            // From the store when the atlas is kept (stage `surface.tile`),
+            // so the floor tiles of the landform read are the same ones the
+            // tiles and the ground character read.
+            let tile = match self.world.from {
+                Some(from) => crate::kept::tile(&crate::kept::TileAsk::cut(
+                    from,
+                    atlas,
+                    key,
+                    crate::SurveyState::Surveyed,
+                    None,
+                ))
+                .as_ref()
+                .clone()
+                .ok()?,
+                None => atlas.tile(key, crate::SurveyState::Surveyed).ok()?,
+            };
             let (lat, _) = crate::ground::tile_centre(&tile);
             let band = self.world.band(lat);
             self.tiles.insert(key, Kept { tile, band });
