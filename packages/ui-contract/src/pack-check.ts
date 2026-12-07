@@ -33,7 +33,13 @@ export function packFile(packText: string, read: (path: string) => Json | null, 
 
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const KINDS = ["base-physics", "physics", "universe", "game-system", "presentation", "suite"];
-const validId = (id: unknown) => typeof id === "string" && id.split(".").length >= 2 && id.split(".").every((p) => /^[a-z0-9_-]+$/.test(p));
+/** The pack contract version (crates/sse-pack PACK_FORMAT; handover/design/SSE4-pack-contract.md). */
+export const PACK_FORMAT = "sse.pack/2";
+/** The one pack id grammar, the kernel's `valid_id`: lowercase `a-z 0-9 -` segments joined by dots, two at least. */
+export const validPackId = (id: unknown): id is string => typeof id === "string" && id.split(".").length >= 2 && id.split(".").every((p) => /^[a-z0-9-]+$/.test(p));
+const validId = validPackId;
+/** The top-level manifest fields the contract allows; anything else is refused (the kernel's deny_unknown_fields). */
+export const MANIFEST_FIELDS = ["format", "id", "version", "kind", "requires", "suggests", "about", "kernel_range", "fictional", "replaces", "provides", "seed_namespace", "licence", "sources", "fudges", "reproduction"];
 
 export interface PackCheck {
   /** What stops it loading or being listed. */
@@ -47,12 +53,12 @@ export function checkPack(pack: unknown): PackCheck {
   const problems: string[] = [];
   const warnings: string[] = [];
   const p = (pack ?? {}) as PackDoc;
-  if (p.format !== "sse.pack/1") problems.push('its format is not "sse.pack/1"');
+  if (p.format !== PACK_FORMAT) problems.push(`its format is not "${PACK_FORMAT}"`);
+  for (const k of Object.keys(p)) if (!MANIFEST_FIELDS.includes(k)) problems.push(`it has a field the pack contract does not know: ${k}`);
   if (!validId(p.id)) problems.push(`its id ${JSON.stringify(p.id)} is not a pack id (two or more parts like "maker.name", lower case)`);
   if (typeof p.version !== "string" || !SEMVER.test(p.version)) problems.push(`its version ${JSON.stringify(p.version)} is not a version number like 1.0.0`);
   if (!Array.isArray(p.kind) || !p.kind.length) problems.push("it says no kind");
   else for (const k of p.kind) if (!KINDS.includes(k)) problems.push(`it has a kind SSE4 does not know: ${k}`);
-  if (typeof p.kernel_range !== "string" || !p.kernel_range.trim()) problems.push("it says no kernel range");
   if (typeof p.licence !== "string" || !p.licence.trim()) problems.push("it names no licence");
   for (const r of (p.requires ?? []) as unknown[]) {
     const x = r as { id?: unknown; range?: unknown };

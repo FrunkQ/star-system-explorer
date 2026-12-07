@@ -32,7 +32,7 @@ import { playbookFrom, showOf, PLAYBOOK_SCHEMA } from "../src/playbook.ts";
 import type { PackDoc } from "../src/physics.ts";
 
 const pack = (id: string, holding_cards: unknown): PackDoc => ({
-  format: "sse.pack/1",
+  format: "sse.pack/2",
   id,
   version: "0.1.0",
   kind: ["presentation"],

@@ -430,7 +430,7 @@ def build():
     for eid, e in ENGINES.items():
         engines[eid] = e
     pack = {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
         "version": "0.1.0",
         "kind": ["universe"],

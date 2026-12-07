@@ -20,13 +20,13 @@ export interface FlowDoc {
   [other: string]: unknown;
 }
 
-/** The parts of an `sse.pack/1` manifest the editor reads. */
+/** The parts of an `sse.pack/2` manifest the editor reads. */
 export interface PackDoc {
   format: string;
   id: string;
   version: string;
   kind: string[];
-  kernel_range: string;
+  kernel_range?: string;
   licence: string;
   fictional?: boolean;
   replaces?: { flow: string; pack?: string; range?: string }[];
@@ -123,7 +123,7 @@ export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[]
     return { flow: f.id, pack: p.pack.id, range: `^${p.pack.version}` };
   });
   return {
-    format: "sse.pack/1",
+    format: "sse.pack/2",
     id: CAMPAIGN_PACK,
     version,
     kind: ["physics"],

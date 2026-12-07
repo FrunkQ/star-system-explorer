@@ -1942,7 +1942,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -3394,7 +3394,7 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     // A drafted table: worlds by mass alone (the shipped atlas also wants
     // makeup facts that formation does not publish yet).
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],

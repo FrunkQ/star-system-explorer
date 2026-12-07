@@ -26,7 +26,7 @@ fn block(pack: &str, key: &str) -> serde_json::Value {
 
 /// A campaign pack carrying one whole block.
 fn pack(id: &str, key: &str, value: serde_json::Value) -> serde_json::Value {
-    serde_json::json!({"format": "sse.pack/1", "id": id, "version": "0.1.0", "kind": ["physics"],
+    serde_json::json!({"format": "sse.pack/2", "id": id, "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0", "provides": {"other": {key: value}}})
 }
 

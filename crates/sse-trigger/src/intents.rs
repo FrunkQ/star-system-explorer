@@ -448,8 +448,8 @@ impl IntentRegistry {
             }
             "stack_packs" => {
                 for p in o["packs"].as_array().into_iter().flatten() {
-                    if !(p["id"].is_string() && p["format"] == "sse.pack/1") {
-                        return Err("each pack must be an sse.pack/1 document".into());
+                    if !(p["id"].is_string() && p["format"] == "sse.pack/2") {
+                        return Err("each pack must be an sse.pack/2 document".into());
                     }
                 }
             }
@@ -458,8 +458,8 @@ impl IntentRegistry {
                 if !p.is_null() && !(p.is_object() && p["id"].is_string()) {
                     return Err("physics pack must be a pack document".into());
                 }
-                if !p.is_null() && p["format"] != "sse.pack/1" {
-                    return Err("physics pack must be sse.pack/1".into());
+                if !p.is_null() && p["format"] != "sse.pack/2" {
+                    return Err("physics pack must be sse.pack/2".into());
                 }
             }
             _ => {}

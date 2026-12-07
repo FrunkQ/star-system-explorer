@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sample.warm-worlds",
  "version": "0.1.0",
  "kind": [
@@ -8,7 +8,7 @@
  "kernel_range": "^0.1",
  "fictional": true,
  "licence": "Apache-2.0",
- "description": "Sample fictional physics pack for trying the Packs screen: worlds keep more of their starlight than real physics allows (heat redistribution 0.6). Everything it touches is labelled fictional.",
+ "about": { "summary": "Sample fictional physics pack for trying the Packs screen: worlds keep more of their starlight than real physics allows (heat redistribution 0.6). Everything it touches is labelled fictional." },
  "replaces": [
   {
    "flow": "sse.base.planet-climate",

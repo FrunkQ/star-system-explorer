@@ -86,9 +86,11 @@ fn shipped_packs_read_their_titles_and_credits() {
     assert!(trav.summary.unwrap().starts_with("The Traveller pack"));
     assert!(trav.credits.iter().any(|c| c.url.is_some()));
     assert!(trav.notice.unwrap().text.contains("Mongoose"));
-    // A plain-sentence top-level `about` is not read into the manifest, so
-    // that pack's hash is what it was.
-    assert!(get("base-names").about.is_none());
+    // Contract sse.pack/2: base-names carries the one `about` block (its old
+    // plain sentence and stray `notice` list would now be refused).
+    let names = about_of(get("base-names"));
+    assert!(names.summary.unwrap().starts_with("SSE4's built-in name schemes"));
+    assert_eq!(names.credits.len(), 4);
 }
 
 #[test]
@@ -111,7 +113,7 @@ fn shipped_packs_say_what_they_touch() {
 #[test]
 fn an_about_block_reads_and_moves_no_hash_when_absent() {
     let base = serde_json::json!({
-        "format": "sse.pack/1", "id": "acme.yards", "version": "1.0.0", "kind": ["universe"],
+        "format": "sse.pack/2", "id": "acme.yards", "version": "1.0.0", "kind": ["universe"],
         "kernel_range": "^0.1", "licence": "CC-BY-4.0"
     });
     let plain = PackManifest::from_value(&base).unwrap();
@@ -161,7 +163,7 @@ struct LCases {
 
 fn lpack(p: &LPack) -> PackManifest {
     let mut v = serde_json::json!({
-        "format": "sse.pack/1", "id": p.id, "version": "1.0.0", "kind": ["universe"],
+        "format": "sse.pack/2", "id": p.id, "version": "1.0.0", "kind": ["universe"],
         "kernel_range": "^0.1", "licence": "CC-BY-4.0", "provides": {"other": p.other}
     });
     if !p.replaces.is_null() {

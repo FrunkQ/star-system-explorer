@@ -48,7 +48,7 @@ pub(crate) fn open_sol_with(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
     )
     .unwrap();
-    let sol = &pack["provides"]["other"]["sol"];
+    let sol = &pack["provides"]["other"]["systems"]["sol"];
     // The app's own way in (`reference::sol_batch`, as `ui-contract/src/sol.ts`
     // builds it): angles printed in degrees become radians. Writing the
     // sheet's values raw gave Earth a tilt of 23.44 radians (CS1).
@@ -604,7 +604,7 @@ fn earths_deposits_hold_its_porphyry_copper() {
 #[test]
 fn inventories_follow_the_makeup() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.resources", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.resources", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "whole"},
@@ -700,7 +700,7 @@ fn inventories_follow_the_makeup() {
 #[test]
 fn transfers_conserve_and_mining_draws_down_a_rock() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mining", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mining", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "crust"},
@@ -914,7 +914,7 @@ fn resource_labels_read_off_sol() {
 #[test]
 fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mine", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "resources": {"kinds": [
@@ -1016,7 +1016,7 @@ fn mining_out_a_rock_takes_its_label() {
 #[test]
 fn giants_are_mostly_envelope() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.gas", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.gas", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "hydrogen", "matter": "h", "reach": "envelope"},

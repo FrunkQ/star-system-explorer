@@ -1147,7 +1147,7 @@ RECORD = {"kept": [
 ]}
 
 pack = {
-    "format": "sse.pack/1",
+    "format": "sse.pack/2",
     "id": "sse.traveller",
     "version": "0.1.0",
     "kind": ["game-system"],

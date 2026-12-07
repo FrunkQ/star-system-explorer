@@ -646,7 +646,7 @@ fn build_pack() -> serde_json::Value {
         .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
         .collect();
     serde_json::json!({
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-physics",
         "version": "0.1.0",
         "kind": ["base-physics"],

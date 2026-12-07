@@ -1,7 +1,7 @@
 // One file for a pack that is kept as a folder (CM0, compound ships design section 13). A store pack such as Sol
 // today is written as a folder: `pack.json` names its data files under `provides.other.files` (a name for each, a
 // trailing `/` for a folder of them). The one door every pack comes in by (Open, a dropped file, an Explorers link,
-// then the stack) takes one `sse.pack/1` document, so the folder is bundled into one: every file the pack names is
+// then the stack) takes one `sse.pack/2` document, so the folder is bundled into one: every file the pack names is
 // held under `provides.other.contents`, by its path in the folder. Nothing else changes, so a screen reads a file
 // the same way whether the pack is a folder on a server or a document in the stack: `heldFiles(pack)("crews.json")`.
 // No imports: the bundling script (scripts/bundle-pack.mjs) runs this file directly under node.
@@ -42,7 +42,7 @@ export interface Bundled {
  */
 export function bundlePack(pack: unknown, read: (path: string) => Json | null, list: (dir: string) => string[]): Bundled {
   const problems: string[] = [];
-  if (!isObj(pack) || pack.format !== "sse.pack/1") return { pack: null, paths: [], problems: ["pack.json is not an sse.pack/1 document"] };
+  if (!isObj(pack) || pack.format !== "sse.pack/2") return { pack: null, paths: [], problems: ["pack.json is not an sse.pack/2 document"] };
   const named = namedFiles(pack);
   if (!named.length) problems.push("pack.json names no files under provides.other.files");
   const held: Record<string, Json> = {};

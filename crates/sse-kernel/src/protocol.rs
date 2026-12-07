@@ -254,7 +254,7 @@ pub enum JobSpec {
 pub enum Request {
     #[op(trivial, reads, answers = "hello")]
     Hello,
-    /// Packs bottom to top, as `sse.pack/1` documents.
+    /// Packs bottom to top, as `sse.pack/2` documents.
     #[op(light, writes, answers("stack_loaded", "stack_rejected"))]
     LoadStack {
         #[ts(type = "unknown[]")]

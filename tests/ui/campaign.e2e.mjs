@@ -117,7 +117,7 @@ try {
     assert.match(await od.locator("[data-offered-problem]").innerText(), /cannot be opened here: it belongs to u:elsewhere/);
     await give("world.ubox", "PK");
     await od.locator("[data-opened='other-app']").getByRole("link", { name: "Open the converter" }).waitFor();
-    await give("p.json", JSON.stringify({ format: "sse.pack/1", id: "base-physics", version: "9.9.9" }));
+    await give("p.json", JSON.stringify({ format: "sse.pack/2", id: "base-physics", version: "9.9.9" }));
     await od.locator("[data-opened='pack'] [data-pack-problem]").waitFor();
     // A paper's pack (ND6) says what it cites, what it fudges and whether it reproduces the paper, before it is added.
     await give("paper.json", readFileSync("packages/ui-contract/test/fixtures/paper.pack.json"));
