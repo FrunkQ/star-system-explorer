@@ -339,6 +339,14 @@
       "about": "Crews."
     },
     {
+      "key": "dates",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Which axis the pack's dates count on (count_from: present, TP2): the ships feed refuses a history pack that does not say so."
+    },
+    {
       "key": "difficulty",
       "rule": "whole",
       "physics": true,
