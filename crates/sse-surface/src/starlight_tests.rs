@@ -55,7 +55,11 @@ fn outside_a_call_the_climate_reads_the_shipped_physics() {
     let env = envelope(&s, &b);
     let (c, assumed) = climate::conditions(&s, &b, &env, &Default::default());
     let (inside, _) = conditions_of(&b);
-    assert!(c.flux_w_m2 < 0.1 * sse_core::sheet::S_SUN, "{}", c.flux_w_m2);
+    assert!(
+        c.flux_w_m2 < 0.1 * sse_core::sheet::S_SUN,
+        "{}",
+        c.flux_w_m2
+    );
     assert!(
         (c.flux_w_m2 / inside.flux_w_m2 - 1.0).abs() < 1e-9,
         "{} outside, {} inside",

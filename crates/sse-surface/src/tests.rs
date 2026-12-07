@@ -380,7 +380,10 @@ fn starlight_is_known_outside_a_physics_call() {
         })
         .last()
         .expect("a world");
-    assert!(sse_physics::now().is_none(), "this test runs outside a call");
+    assert!(
+        sse_physics::now().is_none(),
+        "this test runs outside a call"
+    );
     let light = crate::starlight::starlight_w_m2(&b, b.age_gyr).expect("starlight known");
     assert!(light > 0.0, "{light}");
     // Grown on into a Jupiter: its own heat and its starlight add as
