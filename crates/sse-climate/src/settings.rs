@@ -617,6 +617,11 @@ pub struct ForcingSettings {
     pub probe_obliquity_deg: f64,
     /// Inclinations not published for a sibling are drawn up to this, degrees.
     pub drawn_inclination_deg: f64,
+    /// Onsets of ice on different ground within this many years of the first
+    /// are one ice age (half of Earth's climatic precession, about 21 kyr):
+    /// neighbouring ground crosses its snow line a sample or two apart.
+    #[serde(default = "onset_window_default")]
+    pub onset_window_yr: f64,
     pub source: String,
 }
 
@@ -845,4 +850,8 @@ impl ClimateSettings {
     pub fn substance(&self, name: &str) -> Option<&Substance> {
         self.substances.iter().find(|s| s.name == name)
     }
+}
+
+fn onset_window_default() -> f64 {
+    10_000.0
 }
