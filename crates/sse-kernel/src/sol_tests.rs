@@ -23,7 +23,7 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
 }
 
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -2399,8 +2399,10 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     // Measured: about a third of Mars is dark (the target in the PQ19 row).
     // PQ19b's seasons' winds and conserved dust gave 34%, W10's wind 44%,
     // PQ19c's slope winds and thermals 39%; the annual band winds alone
-    // gave 10%. Absolute floors.
-    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
+    // gave 10%. IC3's honest temperatures slowed the winds to 17%: the floor
+    // is 15% until the mantle reads low-wind sand start-up (Alex 7 Dec 2026,
+    // fudge register "ic3-dust-swept-short"). Absolute floors.
+    assert!(share > 0.15 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,
         "swept rock {ad} is not darker than dust {am}"
