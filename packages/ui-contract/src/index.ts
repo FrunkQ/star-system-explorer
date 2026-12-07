@@ -43,7 +43,7 @@ export { describeFact, wordsFor, fact, subjectName, parentOf, sentence, checkPla
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
 export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
-export { layeringOf } from "./pack-layering.ts";
+export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
 export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
@@ -53,6 +53,7 @@ export { showReference } from "./reference.ts";
 export { escapeHtml, safeHref, wordsText, type Words, type WordPart } from "./safe-text.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
+export * from "./scout.ts";
 export * from "./view-controls.ts";
 export * from "./wire-look.ts";
 export * from "./flight-hud.ts";

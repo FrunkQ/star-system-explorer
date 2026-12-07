@@ -64,7 +64,7 @@ export function packSummary(p: PackDoc): PackSummary {
     licence: p.licence,
     flows: (prov.flows ?? []).map((f) => f.id),
     quantity_kinds: (prov.quantity_kinds ?? []).length,
-    replaces: (p.replaces ?? []).map((r) => `${r.flow} from ${r.pack} ${r.range}`),
+    replaces: (p.replaces ?? []).map((r) => (r.pack ? `${r.flow} from ${r.pack} ${r.range}` : `${r.flow} wherever a lower pack has it`)),
     other: Object.keys(prov.other ?? {}).filter((k) => k !== "notice"),
     ...(about.notice ? { notice: about.notice } : noticeOf(prov.other) ? { notice: noticeOf(prov.other)! } : {}),
   };

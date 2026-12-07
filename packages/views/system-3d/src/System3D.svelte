@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, tree, type Camera, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, tree, type Camera, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -64,6 +64,8 @@
     long = false,
     ev = 0,
     onground,
+    groundDown = false,
+    ondown,
     oncamera,
     aim = null,
     onaimed,
@@ -141,6 +143,10 @@
     ev?: number;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
+    /** DN5: Zoom in at the nearest the camera comes over the world at the centre goes on down to its ground (Land). */
+    groundDown?: boolean;
+    /** DN5: where the camera stands over the world at the centre when a zoom goes on down: the chart opens Land there. */
+    ondown?: (at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) => void;
     /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
      * postcard made here; null when the camera has slid off it or the centre is the star. */
     oncamera?: (c: { about: string; dir: Vec3; radii: number; fov_deg: number; look?: Vec3; up?: Vec3 } | null) => void;
@@ -342,7 +348,7 @@
   let groundSent: string | null = null;
   $effect(() => {
     if (!onground) return;
-    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height) : null;
+    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
     const now = performance.now();
     const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
@@ -592,7 +598,22 @@
     onselect(back);
   }
   // At the nearest the camera may come, with nothing chosen to enter, Zoom in has nothing left to do.
-  const atFloor = $derived(lookingAround ? fovDeg <= FOV_NARROW * (1 + 1e-9) : dist <= MIN * (1 + 1e-9) && !canEnterNow());
+  const atFloor = $derived(lookingAround ? fovDeg <= FOV_NARROW * (1 + 1e-9) : dist <= MIN * (1 + 1e-9) && !canEnterNow() && !canGoDown());
+  // DN5 (Alex, 7 Dec 2026): at the floor over a world whose ground the chart can open, Zoom in goes on down to it, at
+  // the point under the camera and the same height, looking the same way; the camera here does not move.
+  function canGoDown(): boolean {
+    return closeUp && groundDown && !!ondown && !!centreBody && !centreStar && !!centreBody.radius_m;
+  }
+  let wentDown = $state(0);
+  function goDown(): boolean {
+    const b = centreBody;
+    if (!canGoDown() || !b?.radius_m) return false;
+    const at = standOver(cam.eye, cam.look, [0, 0, 0], centreR, b.radius_m, ownAxes(b));
+    if (!at) return false;
+    wentDown++;
+    ondown!({ body: b.id, ...at });
+    return true;
+  }
   function canEnterNow(): boolean {
     const sel = byId(selection);
     return !!sel && sel.id !== centreId && hasChildren(bodies, sel.id);
@@ -604,6 +625,7 @@
     // Looking around the eye stays put: the wheel and + and − change the Zoom instead (design 4.2).
     if (lookingAround) return setZoomFov(fovDeg * f);
     const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
+    if (next < MIN && dist <= MIN * (1 + 1e-9) && goDown()) return;
     const sel = byId(selection);
     if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
     if (next > MAX && centreId !== root) return leave();
@@ -977,6 +999,15 @@
       out.push([Math.fround(r * Math.cos(a) - cam.eye[0]), Math.fround(r * Math.sin(a) - cam.eye[1]), Math.fround(-cam.eye[2])]);
     }
     return out;
+  }
+  // The axes a world's globe is drawn turned to, as the items below give them to the drawing (gpu.ts): its spin frame;
+  // else its pole when it is drawn flattened or stretched along it; else unturned. Its ground's tiles are on these.
+  function ownAxes(b: (typeof bodies)[number]): Axes {
+    if (b.axes) return spinFrame(b.axes);
+    const a = airs.get(b.id);
+    // A locked moon is turned long axis to its host (P10b), unless it has its own figure (as true-body.ts).
+    if (a?.stretch && b.parent && !b.small && !b.figure) return towardBasis(poleOf(b.tilt_rad), towardHost(b.id, b.parent));
+    return globeAxes(null, a?.flatten ? poleOf(b.tilt_rad) : null);
   }
   // A world with a spin model is turned by its real axes (RW17 part 3): x to longitude 0, z its pole, y = z × x.
   function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
@@ -1801,6 +1832,8 @@
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}
+  data-zoom-down={wentDown || undefined}
+  data-ground-down={canGoDown() ? "yes" : undefined}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
