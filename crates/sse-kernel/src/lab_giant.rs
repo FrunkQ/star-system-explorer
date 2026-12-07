@@ -105,7 +105,11 @@ fn one(
                     (mix, source)
                 }
                 None => {
-                    let d = crate::weather::rule_block().settings.climate.defaults;
+                    let d = crate::weather::kept_rule_block()
+                        .settings
+                        .climate
+                        .defaults
+                        .clone();
                     (d.giant_gases, d.giant_gases_source)
                 }
             };
@@ -275,7 +279,7 @@ pub(crate) fn lab_giants(
         Some(v) => serde_json::to_value(v)
             .and_then(serde_json::from_value)
             .map_err(|e| err("bad_settings", format!("weather_giants settings: {e}")))?,
-        None => crate::weather::rule_block().giants,
+        None => crate::weather::kept_rule_block().giants.clone(),
     };
     let mut out = vec![];
     let mut refused = vec![];
