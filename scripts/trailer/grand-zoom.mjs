@@ -52,8 +52,9 @@ const cpuRate = Number(arg("--cpu", phone ? "4" : "1"));
 const zoomMs = Number(arg("--zoom-ms", "3000"));
 
 /** The grand zoom's levels, top to bottom: one chain from the cosmic web down to a cave on the Moon (rung ids from
- * ladder-rungs.mjs). The descent from orbit to the ground has no view yet, so world to ground is a cut. */
-const LEVELS = list("--levels", "cosmic-web,galaxies-nearby,galaxy,local-stars,system,earth,moon,cave-mouth,cave-inside");
+ * ladder-rungs.mjs). "descent" is the GM's zoom on down from System True onto Earth's ground (PR 1060); it is drawn
+ * in True whatever the style, and its hand-over into Land is marked on the timeline and gets a join of its own. */
+const LEVELS = list("--levels", "cosmic-web,galaxies-nearby,galaxy,local-stars,system,descent,earth,moon,cave-mouth,cave-inside");
 
 let base = arg("--base", "");
 let server = null;
@@ -168,6 +169,7 @@ async function walk(page, ctx, style, tl, v0, pass) {
     if (!rung || rung.missing) continue;
     const row = { level: id, title: rung.title, pass, style };
     const t0 = now();
+    ctx.mark = (kind) => tl.push({ t: (now() - v0) / 1000, kind, level: id, pass });
     tl.push({ t: (t0 - v0) / 1000, kind: "level", level: id, pass });
     try {
       row.how = await goTo(page, rung.hash(ctx));
@@ -202,7 +204,7 @@ async function walk(page, ctx, style, tl, v0, pass) {
       row.build_s = Math.round(((now() - t0) / 1000) * 10) / 10;
       tl.push({ t: (now() - v0) / 1000, kind: "failed", level: id, pass });
     }
-    console.log(`  ${pass} ${style} ${id}: ${row.error ? `FAILED ${row.error}` : `${row.build_s} s${row.timed_out ? " (timed out)" : ""}, style ${row.style_state}`}${row.note ? ` [${row.note}]` : ""}`);
+    console.log(`  ${pass} ${style} ${id}: ${row.error ? `FAILED ${row.error}` : `${row.build_s} s${row.timed_out ? " (timed out)" : ""}, style ${row.style_state}`}${row.note ? ` [${row.note}]` : ""}${row.down_handover_s ? ` [zoom down: hand-over ${row.down_handover_s} s, arrived ${row.down_arrived_s} s, waited on ground ${row.down_ground_wait_s} s, ${row.down_presses} presses]` : ""}`);
     rows.push(row);
   }
   return rows;
@@ -233,6 +235,28 @@ function findJoins(video, tl, dir) {
   const joins = [];
   mkdirSync(join(dir, "joins"), { recursive: true });
   const ev = tl.filter((e) => e.pass === "cold" || e.pass === "warm");
+  // The descent's hand-over into Land: the two seconds round it, as a join of its own.
+  for (const h of ev.filter((e) => e.kind === "handover")) {
+    const a = Math.max(0, Math.floor((h.t - 2) * fps));
+    const b = Math.min(frames.length - 1, Math.ceil((h.t + 2) * fps));
+    let worst = { d: 0, k: a };
+    let blank = 0;
+    for (let k = a + 1; k <= b; k++) {
+      if (mean(frames[k] ?? [0]) < 0.03) blank++;
+      const d = pictureDiff(frames[k], frames[k - 1]);
+      if (d > worst.d) worst = { d, k };
+    }
+    const name = `${h.pass}-handover-${h.level}`;
+    frameAt(video, h.t - 1, join(dir, "joins", `${name}-a-before.png`));
+    frameAt(video, worst.k / fps, join(dir, "joins", `${name}-b-worst.png`));
+    frameAt(video, h.t + 1.5, join(dir, "joins", `${name}-c-after.png`));
+    joins.push({
+      pass: h.pass, from: `${h.level} (System True)`, to: `${h.level} (Land)`, video_t: Math.round(h.t * 10) / 10, wait_s: 0,
+      blank_s: Math.round((blank / fps) * 10) / 10, biggest_jump: Math.round(worst.d * 100) / 100, jump_at: Math.round((worst.k / fps) * 10) / 10,
+      brightness_before: frames[a] ? Math.round(mean(frames[a]) * 100) / 100 : null, brightness_after: frames[b] ? Math.round(mean(frames[b]) * 100) / 100 : null,
+      failed: false, frames: ["a-before", "b-worst", "c-after"].map((s) => `joins/${name}-${s}.png`),
+    });
+  }
   for (let i = 0; i < ev.length; i++) {
     if (ev[i].kind !== "level") continue;
     const prevEnd = [...ev.slice(0, i)].reverse().find((e) => e.kind === "zoomed" || e.kind === "failed");
