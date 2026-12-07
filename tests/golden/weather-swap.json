@@ -10,7 +10,7 @@
     "Earth: rain 0.843 -> 0.843 m/yr (+0 %, within tolerance of ±25 %).",
     "Locked temperate world: cloud 0.22 -> 0.22 (+0.00, within tolerance of ±0.10).",
     "Locked temperate world: rain 0.118 -> 0.118 m/yr (+0 %, within tolerance of ±25 %).",
-    "Mars: cloud 0.04 -> 0.04 (+0.00, within tolerance of ±0.10).",
+    "Mars: cloud 0.03 -> 0.03 (+0.00, within tolerance of ±0.10).",
     "Mars: rain 0.000 -> 0.000 m/yr (within tolerance; the old block has none).",
     "Venus: cloud 1.00 -> 1.00 (+0.00, within tolerance of ±0.10).",
     "Venus: rain 0.000 -> 0.000 m/yr (within tolerance; the old block has none).",
@@ -37,10 +37,10 @@
       "world": "Earth"
     },
     {
-      "climate": "8a17ad1f24ec2378e8fc0cf27136c04ea64ea249f1806d470aafa1c448fca19a",
+      "climate": "e4536d12a4b2b128d90c9982ad33e5ebd7c67cd53754b00e33cfc3b886398b2c",
       "cloud": [
-        0.04079260889665079,
-        0.04079260889665079
+        0.03463302924268794,
+        0.03463302924268794
       ],
       "precip_m_yr": [
         0.0,

@@ -14,16 +14,16 @@
       "world": "Earth"
     },
     {
-      "climate": "8a17ad1f24ec2378e8fc0cf27136c04ea64ea249f1806d470aafa1c448fca19a",
+      "climate": "e4536d12a4b2b128d90c9982ad33e5ebd7c67cd53754b00e33cfc3b886398b2c",
       "condensate": "water",
-      "field": "df55a0aee65180f5133810f77f822c6b91bbc7a44c680363cbc13dd5a49fb5c3",
+      "field": "b2335161d4c62dd741467e48722ecee93e4d1eef21a30971d7666b29b9593fbb",
       "regime": "thin-air",
       "world": "Mars"
     },
     {
       "climate": "e3f6a0772cd63cb905d9e6327bc92409ee5c00cef1edd16eca938f0b47a9686f",
       "condensate": "sulphuric acid",
-      "field": "6e7f414ab8179e7d86e4b1b179576cd7e6a70ef545364253604ad4d674b51943",
+      "field": "0f8c326e9b82acac4f7ce6de84e1ba442e6c9f143400121e1be103eaaa48e195",
       "regime": "slow-rotator",
       "world": "Venus"
     },
