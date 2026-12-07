@@ -10,8 +10,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildShape, drawUp, readFuelRecipes, freePoints, fromLayout, designShip, needsFrom, shipViews, startBuilder, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type ShipStyle } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ShipNeeds, type ShipSums, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
+  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -531,21 +531,37 @@
   let box = $state({ w: 800, h: 500 });
   const PRESET = { above: { yaw: -90, pitch: 89 }, tilted: { yaw: -62, pitch: 24 }, edge: { yaw: -90, pitch: 0 } } as const;
   let cam = $state({ yaw: -62, pitch: 24, zoom: 1, pan: [0, 0] as [number, number] });
+  // The 3D: a layer on the world stage (step D), clear so the blueprint room's page shows through. The stage owns the
+  // renderer, its size and the frames; the build's scene is made again only when the skin changes.
+  let world = $state.raw<Stage | null>(null);
   $effect(() => {
-    if (!canvas || !style?.skin || viewStyle === "flat") return;
-    const c = canvas;
-    const skin = style.skin;
-    let gone = false;
-    void startBuilder(c, skin, { segments: 24 }).then((m) => {
-      if (gone) return m?.dispose();
-      scene = m;
-      noGpu = !m;
+    if (!canvas || !stage || viewStyle === "flat") return;
+    const s = createStage({
+      host: stage,
+      canvas,
+      layer: SHIP_DEVICE,
+      clear: true,
+      fallback: "none",
+      onnogpu: () => (noGpu = true),
+      drawLayer: (f) => {
+        if (!scene) return false;
+        scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
+        return true;
+      },
     });
+    world = s;
     return () => {
-      gone = true;
-      scene?.dispose();
+      s.dispose();
+      world = null;
       scene = null;
     };
+  });
+  $effect(() => {
+    const w = world;
+    if (!w || !style?.skin) return;
+    void w.setLayer(builderLayer(style.skin, { segments: 24 })).then((m) => {
+      if (world === w) scene = m;
+    });
   });
   $effect(() => {
     if (!stage) return;
@@ -583,7 +599,12 @@
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
     s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
-    s.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, box.w, box.h);
+    world?.invalidate();
+  });
+  // Turning, sliding or zooming only draws again: the build's scene stays as shown.
+  $effect(() => {
+    void [cam.yaw, cam.pitch, cam.zoom, cam.pan];
+    world?.invalidate();
   });
   // "Seen from": a short turn to the preset; a drag makes it Free.
   let tween = 0;

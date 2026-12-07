@@ -20,6 +20,8 @@ const port = 9700 + Math.floor(Math.random() * 90);
 const base = `http://localhost:${port}/`;
 const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 400));
+// Black space measures under 1 and the stars with the glow about 13 (Kestrel, eyes, at the star): a clear gain, still night.
+const SKY_GAIN = 5;
 const shot = async (page, n, full = false) => {
   if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: full }));
 };
@@ -38,6 +40,10 @@ try {
     assert.match(await win.locator("[data-lede]").innerText(), /The star is a disc, blinding/);
     const rows = await win.locator("[data-seen]").count();
     assert.ok(rows >= 2, `the star and at least one world seen (${rows})`);
+    // The window is True: the stars behind are on from the start, read in the background, and the space between the
+    // lights is black, never the chart's ground. Off for the light counts below, so stars arriving midway cannot move them.
+    assert.equal(await win.getByLabel("Stars behind").isChecked(), true, "the stars behind are on from the start");
+    await win.getByLabel("Stars behind").uncheck();
     const ink = () => gm.evaluate(() => { const c = document.querySelector("[data-sky]"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[0]) > 40) n++; return n; });
     assert.ok((await ink()) > 50, "the star is drawn");
     await shot(gm, "v8-window");
@@ -131,12 +137,14 @@ try {
         for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2];
         return t / (d.length / 4) / 3;
       });
-      const chartMean = await mean();
+      // With the stars off the picture is black space and the lights (a cream chart ground means over 200).
+      const spaceMean = await mean();
+      assert.ok(spaceMean < 5, `black space between the lights, not the chart's ground (${spaceMean.toFixed(1)})`);
       await win.getByLabel("Stars behind").check();
       await gm.waitForSelector("[data-stars-behind=on]", { timeout: 180000 });
       await gm.waitForTimeout(300);
       const skyMean = await mean();
-      assert.ok(skyMean < chartMean - 40, `the night sky replaces the chart ground (${skyMean.toFixed(0)} against ${chartMean.toFixed(0)})`);
+      assert.ok(skyMean < 60 && skyMean > spaceMean + SKY_GAIN, `the stars and the glow brighten black space, and it stays night (${skyMean.toFixed(1)} against ${spaceMean.toFixed(1)})`);
       const words = await win.locator("[data-stars-behind-words]").innerText();
       assert.match(words, /^[\d,]+ stars to magnitude [\d.]+( \(the kernel's list stops there, so some faint stars are missing\))? and the Milky Way's glow, in true colour\. This system's plane is drawn at random/, words);
       await win.locator("canvas[data-sky]").scrollIntoViewIfNeeded();

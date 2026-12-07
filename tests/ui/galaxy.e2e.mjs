@@ -10,7 +10,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
@@ -51,7 +51,11 @@ try {
     assert.equal(await gal.locator("circle.ring").count(), 24, "24 rings");
     assert.ok((await gal.locator("path.arm").count()) >= 2, "arms");
     assert.equal(await gal.locator("circle.green").count(), 1, "a green band now");
-    assert.match(await gal.locator(".lede").innerText(), /barred spiral/);
+    // Kestrel's home (cell 1.2.2, halo 3) is an unbarred spiral disc: v_max 223 km/s, disc 3.2e10 solar masses, scale
+    // length 3.96 kpc give Efstathiou, Lake and Negroponte's epsilon 1.20, above the 1.1 bar line (worked natively,
+    // 6 Dec 2026). The lede says what the kernel answered; the barred case is the Milky-Way-like galaxy below.
+    assert.equal(await gal.getAttribute("data-morphology"), "disc", "Kestrel's home galaxy is not barred");
+    assert.match(await gal.locator(".lede").innerText(), /^A spiral disc of /);
     assert.ok((await gal.locator("path.curve").count()) === 3, "three history curves");
     assert.match(await gal.locator(".ledger h3").innerText(), /at the Sun's distance/);
     assert.match(await gal.locator(".ledger").innerText(), /Neutron-star mergers/);
@@ -98,6 +102,9 @@ try {
     await gal.locator("[data-halo]").selectOption("milky-way-like");
     await gm.waitForFunction(() => /halo:milky-way-like$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 30000 });
     await gal.locator("[data-green]").waitFor({ timeout: 20000 });
+    // The bar rule in the browser: the Milky-Way-like galaxy's disc is bar-unstable (epsilon below 1.1).
+    assert.equal(await gal.getAttribute("data-morphology"), "barred", "the Milky-Way-like galaxy is barred");
+    assert.match(await gal.locator(".lede").innerText(), /barred spiral/);
 
     // Ink history (G6): a major merger at 8 Gyr redraws the galaxy from then on, with a ghost of the past.
     assert.equal(await gal.locator("[data-inked]").count(), 0);
@@ -117,6 +124,19 @@ try {
     await shot(gm, "u6-galaxy-inked");
     await gal.locator("[data-ink-clear]").click();
     await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]") && !document.querySelector(".gal path.ghost"), null, { timeout: 30000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "preview", "a reference galaxy is only previewed");
+    // On the Edit desk our own galaxy's history is one authored fact: inked into the campaign, and undone like any edit.
+    await desk(gm, "Edit");
+    await gal.locator("[data-halo]").selectOption("home");
+    await gm.waitForFunction(() => /\/cell:[^/]+\/halo:\d+$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 60000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "campaign");
+    await gal.locator("[data-ink-kind]").selectOption("starburst");
+    await gal.locator("[data-ink-t]").fill("9");
+    await gal.locator("[data-ink-add]").click();
+    await gal.locator("[data-inked]").waitFor({ timeout: 60000 });
+    await gm.keyboard.press("Control+z");
+    await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]"), null, { timeout: 60000 });
+    await desk(gm, "Explore");
 
     await more(gm, "Night chart");
     await gm.waitForTimeout(300);

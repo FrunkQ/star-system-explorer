@@ -15,9 +15,15 @@ export interface GalaxyAsk {
   at_gyr?: number;
   place_kpc?: number;
   place_phi?: number;
-  /** History edits to preview (G6), applied from their own times on. */
+  /** History edits to preview (G6), applied from their own times on; absent, the chart reads the edits in the record. */
   edits?: GalaxyEdit[];
 }
+
+/**
+ * The authored field on a catalogued halo that holds its history edits (G6, kernel `cosmos::GALAXY_EDITS`): one fact,
+ * written with set_value like any edit, read by every view of that galaxy. Null or an empty list is the galaxy as grown.
+ */
+export const GALAXY_EDITS = "galaxy.history_edits";
 
 /** An authored change to a galaxy's history (galaxy design 11, kernel G6). */
 export type GalaxyEdit =

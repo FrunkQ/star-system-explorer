@@ -15,10 +15,12 @@
 //
 // The picture is linear light into the shared finish (VP1). Visible is natural colour, dimmed so the disc's
 // brightest point reads white (the note says by how much); every other band is its own brightness, mapped; Composite
-// lays the bands in their colours, each scaled to its own brightest (XO17). Presentation only: nothing here reaches
-// the kernel or the state hash.
+// lays the bands in their colours, each scaled to its own brightest (XO17). A layer of the world stage (step D): the
+// stage makes the canvas's renderer, sizes it and runs the frames. Presentation only: nothing here reaches the kernel
+// or the state hash.
 import { DataTexture, FloatType, HalfFloatType, LinearFilter, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, Scene, Vector2, Vector3, Vector4, DataUtils, ClampToEdgeWrapping, RepeatWrapping } from "three";
-import { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import type { StageDevice } from "./stage/stage.ts";
 import { Fn, If, abs, asin, atan, clamp, cos, dot, exp2, float, floor, int, ivec2, log, max, min, mix, normalize, select, sin, sqrt, tan, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 import { startFinish, type Finish } from "./finish.ts";
 import { B_CRIT, B_MAX, CAPTURED_ROWS, COLS, LOG_T0, LOG_T1, PHI_MAX, PICTURE_BANDS, RAMP, ROW_LENGTH, ROWS, U_HORIZON, bandTable, type BendTable, type Disc, type HoleView, type PictureBand } from "./light-path.ts";
@@ -51,6 +53,7 @@ export interface HoleFrame {
   skyGain: number;
   /** Image orders drawn: 2 with the thin ring, 1 without (the degrade order's second step). */
   orders: 1 | 2;
+  /** The stage's drawing size (its renderer is already this size). */
   width: number;
   height: number;
   /** Drawn at this fraction of the canvas's pixels and enlarged (the tier's knob). */
@@ -73,16 +76,8 @@ const LAYERS = PICTURE_BANDS.length;
 
 
 
-/** The picture on `canvas`, or null where this device has no GPU for True. */
-export async function startHolePicture(canvas: HTMLCanvasElement): Promise<HolePicture | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: false, alpha: false });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+/** The picture as a layer stage's scene (`stage.setLayer(holePicture)`; one full-screen pass, so the stage asks no antialias). */
+export function holePicture({ renderer, backend }: StageDevice): HolePicture {
   const finish: Finish = startFinish(renderer);
 
   // The bend table: one float per texel, a row per impact parameter (b, captured, end angle, turn, then the cells).
@@ -268,7 +263,6 @@ export async function startHolePicture(canvas: HTMLCanvasElement): Promise<HoleP
   const quad = new PlaneGeometry(2, 2);
   scene.add(new Mesh(quad, material));
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const size = new Vector2();
 
   const upload = (f: HoleFrame) => {
     const dt = f.disc?.table;
@@ -320,8 +314,6 @@ export async function startHolePicture(canvas: HTMLCanvasElement): Promise<HoleP
       upload(f);
       const w = Math.max(1, Math.round(f.width));
       const h = Math.max(1, Math.round(f.height));
-      renderer.getSize(size);
-      if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
       uD.value = f.view.distance;
       uTilt.value = Math.min(Math.max(f.view.tilt, 0), Math.PI / 2 - 1e-4);
       uHalf.value = f.view.half;
@@ -357,7 +349,6 @@ export async function startHolePicture(canvas: HTMLCanvasElement): Promise<HoleP
       bandTex.dispose();
       patchTex.dispose();
       wholeTex.dispose();
-      renderer.dispose();
     },
   };
 }

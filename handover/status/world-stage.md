@@ -8,4 +8,4 @@ Only the owner thread edits this file. One row per package, updated in the same 
 |---|---|---|
 | STG1 the stage, steps A and B | built: `renderer/src/stage/` (stage, camera control, projection and picking, generic 2D painter, one shared still layer); Galaxy 3D, Web 3D, Sizes, the star galleries, the card's True globe, class stills and System 3D draw through it | packages/STG1.md |
 | STG2 step C, the Body globe | built: the Body globe, players' orbit, card globe without True and photographs draw through the stage (`globe-scene.ts`); True wears the shared store's look; `gpu-globe.ts` and `gpu-air.ts` deleted | packages/STG2.md |
-| STG3 step D, other scenes | not started: ship, station, builder, ground, light path, black hole in the stage shell | none |
+| STG3 step D, other scenes | built: one renderer door (`stage/device.ts`) for every live view and off-screen GPU work; ship, station, builder, Land (ground, caves), the way down and the black hole are layer stages with no renderer, size or loop of their own | packages/STG3.md |
