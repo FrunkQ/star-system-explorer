@@ -354,3 +354,13 @@ fn crust_never_exceeds_its_lid_or_the_melt_made() {
         );
     }
 }
+
+#[test]
+fn iron_melts_on_anzellinis_lines() {
+    // Anzellini et al. 2013: the triple point at 98.5 GPa and 3,712 K, and
+    // hexagonal iron melting at 6,230 K at the inner core boundary's 330 GPa.
+    let t = |p: f64| crate::core::iron_melt_k(p);
+    assert!((t(98.5) - 3712.0).abs() < 5.0, "{}", t(98.5));
+    assert!((t(330.0) - 6230.0).abs() < 30.0, "{}", t(330.0));
+    assert!(t(364.0) > t(330.0) && t(50.0) < t(98.5));
+}
