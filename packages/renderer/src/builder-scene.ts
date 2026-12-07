@@ -21,7 +21,7 @@ export interface BuilderMarker {
 }
 
 export interface BuilderShow {
-  layout: ShipLayout;
+  layout: Pick<ShipLayout, "pieces">;
   /** The build's parts where they sit: each drawn as what it is (builder-shapes.ts). Without them, the layout's pieces. */
   placed?: readonly PlacedPart[];
   /** The ship's name, lettered along its biggest crew or tank part. */

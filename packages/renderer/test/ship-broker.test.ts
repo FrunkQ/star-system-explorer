@@ -1,46 +1,46 @@
-// The ship broker (CM16 part 1): the year's best drive with every figure known, the rocket equation worked backwards over
-// the legs, and a drawn-up ship whose propellant matches its own ledger's masses. When the sums run away it says so
+// The ship broker (CM16 part 1): the year's best drive with every figure known, the kernel's rocket law worked backwards
+// over the legs (SS1 ship_sums), and a drawn-up ship whose propellant matches the kernel's sums of its own masses. When the sums run away it says so
 // and offers ways out; it never refuses.
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildTotals, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
-import { brokerDrives, drawUp, driveFor, legsPropellant, readFuelRecipes, waysOut, type BrokerDoors, type BrokerJob } from "../src/ship-broker.ts";
-import { readAlloys, readTankWalls, trussMass, type TankWall, type WallReader } from "../src/ship-walls.ts";
-import { readPropellants } from "../src/ship.ts";
-import type { PartsPalette } from "../../ui-contract/src/index.ts";
-import type { DesignRules } from "../src/ship-design.ts";
+import type { BuildRecipe } from "../src/ship-build.ts";
+import { brokerDrives, drawUp, driveFor, readFuelRecipes, waysOut, type BrokerDoors, type BrokerJob } from "../src/ship-broker.ts";
+import type { MatterReader, PartsPalette } from "../../ui-contract/src/index.ts";
+import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
 
 const PARTS = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other;
 const PALETTE = PARTS.palette as PartsPalette;
-const RULES = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8")).provides.other.ship_design as DesignRules;
 const SHEET = JSON.parse(readFileSync(new URL("../../../packs/base-reference/pack.json", import.meta.url), "utf8")).provides.reference;
 
-const reader: WallReader = {
+const reader: MatterReader = {
   async readMatter({ table, id }) {
     if (!id) return { ok: true, value: { [table!]: (SHEET[table!] as { id: string }[]).map((r) => r.id) } as never };
     const row = (SHEET[table!] as { id: string }[]).find((r) => r.id === id);
     return row ? { ok: true, value: { id, table, row, packs: [], sources: [], used_by: [] } as never } : { ok: false, code: "unknown", message: "no row" };
   },
-  async derive(ref) {
-    const v = (n: string) => (ref.inputs[n] as { value: number }).value;
-    return { ok: true, values: { "ship.wall_mass": { value: (v("vessel_shape") * v("tank_pressure") * v("stowed_volume") * v("wall_density")) / v("wall_stress") } } };
-  },
 };
+let k: ShipKernel;
+before(async () => (k = await shipKernel()));
+after(async () => await k.close());
 
 const job = (o: Partial<BrokerJob> = {}): BrokerJob => ({ name: "Tester", what: "supplies", cargo_t: 20, crew: 3, from: "a", to: "b", back: true, loaded: "out", reuse: true, refuel: false, pace: "cheap", year: 1975, ...o });
 
-test("the rocket equation backwards over two legs, the cargo dropped at the far end", () => {
-  // 10 t dry, 4 km/s exhaust, 10% reserve: out 3 km/s with 20 t aboard, back 3 km/s empty.
-  const k = Math.exp(3000 / (4000 * 0.9));
-  const back = 10 * (k - 1);
-  const out = (10 + back + 20) * (k - 1);
-  const got = legsPropellant(10, 4000, [{ dv_m_s: 3000, cargo_t: 20 }, { dv_m_s: 3000, cargo_t: 0 }], false, 0.1);
-  assert.ok(Math.abs(got.tank_t - (out + back)) < 1e-9, `${got.tank_t} vs ${out + back}`);
-  assert.ok(Math.abs(got.per_leg_t[1]! - back) < 1e-9);
+test("the rocket law backwards over two legs, the cargo dropped at the far end", async () => {
+  // 10 t dry, 4 km/s exhaust, 10% reserve: out 3 km/s with 20 t aboard, back 3 km/s empty. At 4 km/s the relativistic
+  // law is Tsiolkovsky's to a part in ten million.
+  const ship = { name: "legs", accel_g: 0.1, sustained: false, exhaust_km_s: 4, wet_t: 20, dry_t: 10 };
+  const legs = [{ dv_m_s: 3000, cargo_t: 20 }, { dv_m_s: 3000, cargo_t: 0 }];
+  const g = Math.exp(3000 / (4000 * 0.9));
+  const back = 10 * (g - 1);
+  const out = (10 + back + 20) * (g - 1);
+  const got = (await k.sums({ ship, legs, refuel: false, reserve: 0.1 })).legs!;
+  assert.ok(Math.abs(got.tank_t! - (out + back)) < 1e-5 * (out + back), `${got.tank_t} vs ${out + back}`);
+  assert.ok(Math.abs(got.per_leg_t[1]! - back) < 1e-5 * back);
+  assert.equal(got.block, "sse.ship.mass_ratio");
   // Refuelled at the far end, the tanks hold only the heavier leg.
-  const re = legsPropellant(10, 4000, [{ dv_m_s: 3000, cargo_t: 20 }, { dv_m_s: 3000, cargo_t: 0 }], true, 0.1);
-  assert.ok(Math.abs(re.tank_t - 30 * (k - 1)) < 1e-9);
+  const re = (await k.sums({ ship, legs, refuel: true, reserve: 0.1 })).legs!;
+  assert.ok(Math.abs(re.tank_t! - 30 * (g - 1)) < 1e-5 * 30 * (g - 1));
 });
 
 test("the drive is the year's best with thrust, exhaust, mass and a storable fuel all known", async () => {
@@ -56,34 +56,22 @@ test("the drive is the year's best with thrust, exhaust, mass and a storable fue
   assert.deepEqual(outs, ["refuel", "later", "cheap", "lighter"]);
 });
 
-async function doors(dv: number): Promise<{ doors: BrokerDoors; store: Awaited<ReturnType<typeof readPropellants>> }> {
-  const store = await readPropellants(reader as never, ["hydrogen-oxygen"]);
-  const have: Record<string, TankWall> = {};
-  const truss = trussMass(PALETTE.structure!, await readAlloys(reader, PALETTE.structure!), 1975);
+function doors(dv: number): BrokerDoors {
   return {
-    store,
-    doors: {
-      async route(from, to) {
-        return { ok: true, course: { from, to, dv_m_s: dv, days: 100, label: "coast" }, reserve: 0.1 };
-      },
-      async ledger(r: BuildRecipe) {
-        const { placed } = placeBuild(r, PALETTE);
-        Object.assign(have, await readTankWalls(reader, placed, have));
-        const t = buildTotals(r, placed, store, have, PALETTE.mass_by_kind ?? [], truss);
-        return { dry_t: t.dry_t, propellant_t: t.propellant_t, unmassed: t.unmassed };
-      },
+    async route(from, to) {
+      return { ok: true, course: { from, to, dv_m_s: dv, days: 100, label: "coast" }, reserve: 0.1 };
     },
+    sums: (r: BuildRecipe, legs, refuel, reserve, engine_n) => k.sums({ build: r, year: 1975, legs: [...legs], refuel, reserve, engine_n }),
   };
 }
 
 test("a drawn-up ship carries the propellant its own ledger's masses need, and engines for the push", async () => {
   const drives = brokerDrives(PALETTE, await readFuelRecipes(reader));
-  const { doors: d, store } = await doors(3000);
-  const r = await drawUp(job(), PALETTE, RULES, PALETTE.broker!, drives, store, d);
+  const r = await drawUp(job(), PALETTE, PALETTE.broker!, drives, doors(3000));
   assert.ok(r.ok, r.ok ? "" : r.why);
   if (!r.ok) return;
-  const L = await d.ledger(r.recipe);
-  // Settled: the tanks hold what the rocket equation asks of the ledger's dry mass, within half a percent.
+  const L = (await k.sums({ build: r.recipe, year: 1975 })).totals!;
+  // Settled: the tanks hold what the rocket law asks of the kernel's dry mass, within half a percent.
   assert.ok(Math.abs(L.propellant_t - r.propellant_t) <= 0.005 * r.propellant_t, `tanks ${L.propellant_t} t vs needed ${r.propellant_t} t`);
   assert.ok(r.propellant_t > 10, `${r.propellant_t} t`);
   assert.equal(L.unmassed.length, 0, `unmassed: ${L.unmassed.join(", ")}`);
@@ -96,8 +84,7 @@ test("a drawn-up ship carries the propellant its own ledger's masses need, and e
 
 test("a job past what the year's drive can do says why and offers ways out, never a ship", async () => {
   const drives = brokerDrives(PALETTE, await readFuelRecipes(reader));
-  const { doors: d, store } = await doors(40000);
-  const r = await drawUp(job(), PALETTE, RULES, PALETTE.broker!, drives, store, d);
+  const r = await drawUp(job(), PALETTE, PALETTE.broker!, drives, doors(40000));
   assert.equal(r.ok, false);
   if (r.ok) return;
   assert.match(r.why, /grow faster than the push/);
@@ -106,8 +93,7 @@ test("a job past what the year's drive can do says why and offers ways out, neve
 
 test("a 100,000 t hauler on 1975 engines needs more of them than fit round her stern, and says so", async () => {
   const drives = brokerDrives(PALETTE, await readFuelRecipes(reader));
-  const { doors: d, store } = await doors(5500);
-  const r = await drawUp(job({ cargo_t: 100000, loaded: "back" }), PALETTE, RULES, PALETTE.broker!, drives, store, d);
+  const r = await drawUp(job({ cargo_t: 100000, loaded: "back" }), PALETTE, PALETTE.broker!, drives, doors(5500));
   assert.equal(r.ok, false);
   if (r.ok) return;
   assert.match(r.why, /would need \d+ RL10A-3 engines .* only 22 fit round her stern/);
