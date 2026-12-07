@@ -110,21 +110,21 @@ try {
     assert.equal(await add.locator("[data-role-knows]").inputValue(), "fog", "fog of war is the first choice when the campaign has it");
     await add.locator("[data-role-name]").fill("Empire: Vesh");
     await add.locator("[data-role-add]").click();
-    await gm.locator("[data-role-open='empire-vesh']").click();
-    const panel = gm.locator("[data-role-card='empire-vesh']");
+    await gm.locator("[data-role-open^='empire-vesh-']").click();
+    const panel = gm.locator("[data-role-card^='empire-vesh-']");
     assert.match(await panel.locator("[data-role-knows]").innerText(), /fog of war/);
     await panel.locator("summary").click();
     // Adding a fog-of-war seat chronicles its starting view (one event); the table's scene does not change.
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, named);
     const seated = await gmHash();
-    const veshLink = await panel.locator("[data-seat-link='empire-vesh']").getAttribute("href");
-    assert.match(veshLink, /join=[a-z0-9]+&seat=empire-vesh$/);
+    const veshLink = await panel.locator("[data-seat-link^='empire-vesh-']").getAttribute("href");
+    assert.match(veshLink, /join=[a-z0-9]+&seat=empire-vesh-[0-9a-f]{6}$/);
     const veshWindow = async (label) => {
       const p = await context.newPage();
       await p.setViewportSize({ width: 1280, height: 900 });
       p.on("pageerror", (e) => errors.push(`${label}: ${e.message}`));
       await p.goto(relay ? `${veshLink}&via=relay` : veshLink);
-      await p.waitForSelector("footer[data-link='live'][data-audience='empire-vesh']", { timeout: 30000 });
+      await p.waitForSelector("footer[data-link='live'][data-audience^='empire-vesh-']", { timeout: 30000 });
       return p;
     };
     const vesh1 = await veshWindow("vesh-1");
@@ -148,10 +148,10 @@ try {
     await add.locator("[data-role-name]").fill("Empire: Orun");
     await add.locator("[data-role-sealed]").check();
     await add.locator("[data-role-add]").click();
-    await gm.locator("[data-role-open='empire-orun']").click();
-    const orunCard = gm.locator("[data-role-card='empire-orun']");
-    const orunLink = await orunCard.locator("[data-seat-link='empire-orun']").getAttribute("href");
-    assert.match(orunLink, /players\.html\?sealed=[a-z0-9]+&seat=empire-orun$/);
+    await gm.locator("[data-role-open^='empire-orun-']").click();
+    const orunCard = gm.locator("[data-role-card^='empire-orun-']");
+    const orunLink = await orunCard.locator("[data-seat-link^='empire-orun-']").getAttribute("href");
+    assert.match(orunLink, /players\.html\?sealed=[a-z0-9]+&seat=empire-orun-[0-9a-f]{6}$/);
     assert.ok(!orunLink.includes(new URL(link).searchParams.get("join")), "a sealed seat's link does not name the shared room");
     orun = await context.newPage();
     await orun.setViewportSize({ width: 1280, height: 900 });
@@ -159,7 +159,7 @@ try {
     const fetched = [];
     orun.on("request", (r) => fetched.push(r.url()));
     await orun.goto(relay ? `${orunLink}&via=relay` : orunLink);
-    await orun.waitForSelector("footer[data-link='live'][data-sealed][data-audience='empire-orun']", { timeout: 30000 });
+    await orun.waitForSelector("footer[data-link='live'][data-sealed][data-audience^='empire-orun-']", { timeout: 30000 });
     assert.doesNotMatch(await shows(orun), /Haven|Vault/, "Orun starts knowing nothing");
     const orunScene0 = await orun.getAttribute("footer", "data-scene-hash");
     await orunCard.locator("summary").click();

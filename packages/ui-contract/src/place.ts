@@ -47,11 +47,28 @@ export interface Place {
   /**
    * A site on the world to land at (the Land screen; Voyages' "Land here"): `~surface?site=lat,lon` in the link, with
    * the hour (`&time=dawn|midday|dusk|night`, on the world's own clock) and the lander (`&lander=party` or a stock id)
-   * when they were chosen, so a bookmark or a Playbook preset brings back the whole landing (LR5).
+   * when they were chosen, so a bookmark or a Playbook preset brings back the whole landing (LR5). With `arrive`
+   * (`&over=<m>` in the link) there is no descent: the eye is put over the site at once (DN5, `groundPlace`).
    */
-  site?: { lat_deg: number; lon_deg: number; time?: LandingTime; lander?: string };
+  site?: { lat_deg: number; lon_deg: number; time?: LandingTime; lander?: string; arrive?: Arrive };
   /** Its name, or a world's name, when the place was visited, for the Recent list (not part of the link). */
   label?: string;
+}
+
+/**
+ * DN5, the one way onto a world's ground without landing: over the site at `height_m` above the ground (0: standing
+ * at eye height), looking toward `heading_deg` (clockwise from north) and `pitch_deg` (negative is down). The zoom down
+ * from System True and a press on a map both arrive this way; who may is `mayScout` (scout.ts).
+ */
+export interface Arrive {
+  height_m: number;
+  heading_deg?: number;
+  pitch_deg?: number;
+}
+
+/** The place that puts the eye over a site on a world's ground (Land), without the descent: see `Arrive`. */
+export function groundPlace(system: string, world: string, lat_deg: number, lon_deg: number, arrive: Arrive): Place {
+  return { scale: "world", system, world, screen: "surface", site: { lat_deg, lon_deg, arrive } };
 }
 
 /** The hours a landing can be set at with one press (the Land screen's Dawn, Midday, Dusk and Night). */
@@ -128,7 +145,7 @@ export function placeHash(p: Place): string {
     if (third) parts.push(encodeURIComponent(third));
   }
   const s = p.site;
-  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}` : "";
+  const site = p.screen && s ? `?site=${+s.lat_deg.toFixed(4)},${+s.lon_deg.toFixed(4)}${s.time ? `&time=${s.time}` : ""}${s.lander ? `&lander=${encodeURIComponent(s.lander)}` : ""}${s.arrive ? `&over=${Math.round(Math.max(0, s.arrive.height_m))}` : ""}` : "";
   return `#${parts.join("/")}${p.screen ? `~${encodeURIComponent(p.screen)}${site}` : ""}`;
 }
 
@@ -168,6 +185,8 @@ export function parsePlaceHash(hash: string): Place | null {
       if (time && (LANDING_TIMES as readonly string[]).includes(time)) p.site.time = time as LandingTime;
       const lander = dec(/(?:^|&)lander=([^&]+)/.exec(query ?? "")?.[1]);
       if (/^[\w.-]{1,64}$/.test(lander)) p.site.lander = lander;
+      const over = /(?:^|&)over=(\d+(?:\.\d+)?)(?:&|$)/.exec(query ?? "")?.[1];
+      if (over !== undefined && Number.isFinite(Number(over))) p.site.arrive = { height_m: Number(over) };
     }
   }
   return p;

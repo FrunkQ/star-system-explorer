@@ -11,7 +11,8 @@ import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, memoryRoom, type Manifest } from "../src/p2p.ts";
-import { checkCampaignSave, makeCampaignSave, publicExport, saveFileName, savedEvents } from "../src/campaign.ts";
+import { campaignVersion, checkCampaignSave, makeCampaignSave, publicExport, saveFileName, savedEvents } from "../src/campaign.ts";
+import { creditId, creditsFrom } from "../src/credits.ts";
 import type { Json } from "../src/json.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -107,4 +108,29 @@ test("saves that are not saves, or belong to another universe, are refused befor
   } finally {
     k.close();
   }
+});
+
+test("campaign file /2: a newer file is refused in words, /1 still reads, ids and seats and pictures are checked", () => {
+  const ok = { schema: "sse.campaign-save/2", campaign: { id: "c-1" }, root: "u:x", state_hash: "h", export: { format: "sse.chronicle-export/1", root: "u:x", events: [] }, workspace: { undo: [], redo: [] } };
+  assert.deepEqual(checkCampaignSave(ok), []);
+  assert.deepEqual(checkCampaignSave({ ...ok, schema: "sse.campaign-save/1", campaign: undefined }), [], "a /1 file still reads");
+  const newer = checkCampaignSave({ ...ok, schema: "sse.campaign-save/3" });
+  assert.equal(newer.length, 1);
+  assert.match(newer[0]!, /saved by a newer SSE4 .*version 3.*reads up to 2/);
+  assert.equal(campaignVersion("sse.campaign-save/12"), 12);
+  assert.equal(campaignVersion("sse.postcard/1"), null);
+  assert.match(checkCampaignSave({ ...ok, campaign: { id: "" } }).join(), /campaign id/);
+  assert.match(checkCampaignSave({ ...ok, seats: { schema: "sse.seats/0" } }).join(), /seat plan/);
+  assert.match(checkCampaignSave({ ...ok, assets: { format: "sse.assets/1" } }).join(), /pictures/);
+  const made = makeCampaignSave({ title: "T", root: "u:x", state_hash: "h", export: ok.export as Json, workspace: ok.workspace as never, saved_at: "2026-12-07T00:00:00Z", campaign: { id: "c-1" }, seats: { schema: "sse.seats/0", audiences: [], seats: [] } });
+  assert.equal(made.schema, "sse.campaign-save/2");
+  assert.equal(made.campaign?.id, "c-1");
+  assert.deepEqual(made.seats?.seats, []);
+});
+
+test("credits: readable ones kept, unreadable ones counted, never dropped silently", () => {
+  const { credits, unreadable } = creditsFrom([{ id: "credit-1", kind: "content", title: "Map", creator: "A. Maker", subjects: ["u:x/sys:1"] }, { kind: "system" }, "x"]);
+  assert.deepEqual(credits.map((c) => c.id), ["credit-1"]);
+  assert.equal(unreadable, 2);
+  assert.match(creditId(), /^credit-[0-9a-f-]{36}$/);
 });

@@ -246,6 +246,9 @@ fn packs_add_replace_and_are_refused_by_form() {
     let mut k = crate::Kernel::new();
     let mut top = pack("packs/base-time/pack.json");
     top["id"] = json!("test.pace-top");
+    // Replacing a lower pack's process by id is said out loud (the by-id rule, SD1).
+    top["replaces"] =
+        json!([{"flow": "processes/list/star.activity", "pack": "sse.base-time", "range": "^0.1"}]);
     top["provides"]["other"] = json!({"processes": {"list": [
         {"id": "star.activity", "says": "Flares, as this setting has them", "shape": "stream",
          "anchor": "system.birth_s", "tau": {"marks": "the setting's own flare tables"},
