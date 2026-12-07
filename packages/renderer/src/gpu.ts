@@ -3,12 +3,13 @@
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
 import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
+import { openDevice } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
@@ -261,14 +262,9 @@ export interface Gpu {
 }
 
 export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean; /** The canvas can be clear where nothing is drawn (GpuDraw `clear`). */ alpha?: boolean } = {}): Promise<Gpu | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: !!opts.alpha, trackTimestamp: !!opts.timing });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+  const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
+  if (!device) return null;
+  const { renderer, backend } = device;
   // Frame timing: each frame's timestamp queries are read back after it (a frame late), so the pool never fills.
   const timed = !!opts.timing && !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
   let gpuMs: number | null = null;
