@@ -1956,61 +1956,70 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("top_rgb", 2, false),
 ];
 
 /// KR5: a tile with its channels as packed numbers (see the `packed` field
 /// of `resolved_system`): the channel arrays leave the JSON and a `packed`
-/// object carries each as base64 of its little-endian values. A channel
-/// the plain tile leaves out (empty) is left out here too.
+/// object carries each as its little-endian values ([`crate::lane::bytes`]:
+/// base64 text, or raw bytes on the binary lane). A channel the plain tile
+/// leaves out (empty) is left out here too.
 pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Value {
-    fn le<T: Copy, const N: usize>(xs: &[T], f: impl Fn(T) -> [u8; N]) -> String {
-        base64(&xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>())
+    fn le<T: Copy, const N: usize>(xs: &[T], f: impl Fn(T) -> [u8; N]) -> Vec<u8> {
+        xs.iter().flat_map(|&x| f(x)).collect()
     }
     let t = &mut tile;
-    let chans: [(&str, String, bool); 14] = [
-        ("elevation_dm", le(&t.elevation_dm, i32::to_le_bytes), false),
-        ("material", base64(&t.material), false),
-        ("cover", base64(&t.cover), false),
-        ("slope_ddeg", le(&t.slope_ddeg, u16::to_le_bytes), false),
+    let take = std::mem::take::<Vec<u8>>;
+    let chans: [(&str, Vec<u8>); 15] = [
+        (
+            "elevation_dm",
+            le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
+        ),
+        ("material", take(&mut t.material)),
+        ("cover", take(&mut t.cover)),
+        (
+            "slope_ddeg",
+            le(&std::mem::take(&mut t.slope_ddeg), u16::to_le_bytes),
+        ),
         (
             "surface_age_myr",
-            le(&t.surface_age_myr, u32::to_le_bytes),
-            false,
+            le(&std::mem::take(&mut t.surface_age_myr), u32::to_le_bytes),
         ),
-        ("albedo", le(&t.albedo, u16::to_le_bytes), false),
-        ("flow", base64(&t.flow), t.flow.is_empty()),
-        ("wetness", base64(&t.wetness), t.wetness.is_empty()),
-        ("deposit", base64(&t.deposit), t.deposit.is_empty()),
-        ("structure", base64(&t.structure), t.structure.is_empty()),
+        (
+            "albedo",
+            le(&std::mem::take(&mut t.albedo), u16::to_le_bytes),
+        ),
+        ("flow", take(&mut t.flow)),
+        ("wetness", take(&mut t.wetness)),
+        ("deposit", take(&mut t.deposit)),
+        ("structure", take(&mut t.structure)),
         (
             "colour",
-            le(&t.colour, u32::to_le_bytes),
-            t.colour.is_empty(),
+            le(&std::mem::take(&mut t.colour), u32::to_le_bytes),
         ),
-        ("maturity", base64(&t.maturity), t.maturity.is_empty()),
-        ("snow", base64(&t.snow), t.snow.is_empty()),
-        ("dust", base64(&t.dust), t.dust.is_empty()),
+        ("maturity", take(&mut t.maturity)),
+        ("snow", take(&mut t.snow)),
+        ("dust", take(&mut t.dust)),
+        (
+            "top_rgb",
+            le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
+        ),
     ];
     let mut packed = serde_json::Map::new();
-    for (k, v, empty) in chans {
-        if !empty {
-            packed.insert(k.to_string(), serde_json::Value::String(v));
+    for ((k, bytes), (name, width, signed)) in chans.into_iter().zip(PACKED_CHANNELS) {
+        debug_assert_eq!(k, *name);
+        // The six channels every tile carries are sent even when empty, as before.
+        let always = matches!(
+            k,
+            "elevation_dm" | "material" | "cover" | "slope_ddeg" | "surface_age_myr" | "albedo"
+        );
+        if always || !bytes.is_empty() {
+            packed.insert(
+                k.to_string(),
+                crate::lane::bytes(crate::lane::dtype(*width, *signed), bytes),
+            );
         }
     }
-    for v in [&mut t.material, &mut t.cover, &mut t.flow, &mut t.wetness] {
-        *v = vec![];
-    }
-    for v in [
-        &mut t.deposit,
-        &mut t.structure,
-        &mut t.maturity,
-        &mut t.snow,
-        &mut t.dust,
-    ] {
-        *v = vec![];
-    }
-    (t.elevation_dm, t.slope_ddeg, t.surface_age_myr) = (vec![], vec![], vec![]);
-    (t.albedo, t.colour) = (vec![], vec![]);
     let mut v = serde_json::to_value(&tile).expect("plain data");
     let o = v.as_object_mut().expect("a tile is an object");
     for (k, _, _) in PACKED_CHANNELS {
