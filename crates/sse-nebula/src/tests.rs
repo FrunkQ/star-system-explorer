@@ -1,25 +1,5 @@
+use crate::scenario::{ring, seed, snr, RSUN};
 use crate::*;
-
-fn seed() -> Seed {
-    Seed::from_text("nebula-tests")
-}
-
-const RSUN: f64 = 6.957e8;
-
-fn ring(companion: bool) -> PnInput {
-    PnInput {
-        address: "u:t/sys:0/star:0/nebula:0".into(),
-        star: "u:t/sys:0/star:0".into(),
-        died_at_s: 1e17,
-        core_teff_k: 100_000.0,
-        core_radius_m: 0.05 * RSUN,
-        envelope_kg: 0.3 * MSUN_KG,
-        ambient_h_m3: 1e6,
-        companion,
-        fast_spin: false,
-        axis: None,
-    }
-}
 
 #[test]
 fn planetary_nebula_grows_as_age_times_speed_and_fades() {
@@ -88,19 +68,6 @@ fn halo_rings_lie_outside_the_shell() {
         for sh in &d.shells[1..] {
             assert!(sh.radius_m > d.shells[0].radius_m);
         }
-    }
-}
-
-fn snr(cc: bool, n_cc: f64) -> SnrInput {
-    SnrInput {
-        address: "u:t/sys:1/nebula:0".into(),
-        star: "u:t/sys:1/star:0".into(),
-        exploded_at_s: 0.0,
-        core_collapse: cc,
-        energy_j: 1e44,
-        ejecta_kg: if cc { 5.0 } else { 1.4 } * MSUN_KG,
-        ambient_h_m3: n_cc * 1e6,
-        remnant: cc.then(|| "u:t/sys:1/star:0".to_string()),
     }
 }
 
@@ -176,28 +143,7 @@ fn counts_follow_rates_times_lifetimes() {
 /// Same descriptor on every device: pinned descriptors hash to the golden file.
 #[test]
 fn golden() {
-    let pn = planetary_nebula(
-        &seed(),
-        &ring(true),
-        &PnSettings::default(),
-        1e17 + 4000.0 * YEAR_S,
-    )
-    .unwrap();
-    let rem = supernova_remnant(
-        &seed(),
-        &snr(true, 1.0),
-        &SnrSettings::default(),
-        20_000.0 * YEAR_S,
-    )
-    .unwrap();
-    let ia = supernova_remnant(
-        &seed(),
-        &snr(false, 0.1),
-        &SnrSettings::default(),
-        400.0 * YEAR_S,
-    )
-    .unwrap();
-    let g = serde_json::json!({ "pn": pn, "cc": rem, "ia": ia });
+    let g = crate::scenario::golden();
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/golden/nebulae.json"

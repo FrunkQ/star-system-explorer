@@ -46,7 +46,7 @@
   let busy = $state(false);
   let gen = 0;
   // Inked history (G6): previewed by the kernel, kept in this browser per galaxy.
-  const EDIT_KEY = (h: string) => `sse.galaxy.edits.${h}`;
+  const EDIT_KEY = (h: string) => `sse4.galaxy.edits.${h}`;
   function loadEdits(h: string): GalaxyEdit[] {
     try {
       const v = JSON.parse(localStorage.getItem(EDIT_KEY(h)) ?? "[]");
