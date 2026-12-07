@@ -48,6 +48,7 @@
     handle,
     facts,
     surfaces,
+    fresh = true,
     cls,
     depth,
     editable,
@@ -65,6 +66,8 @@
     /** The kernel's facts for every body of the system. */
     facts: Record<string, Record<string, Json>>;
     surfaces: unknown;
+    /** The results were read at the workspace's revision (false between an Undo and the read after it). */
+    fresh?: boolean;
     cls: string;
     depth: Depth;
     editable: boolean;
@@ -274,7 +277,7 @@
     {#if chipProblem || chipSaid}<p class="chip-said" class:problem={!!chipProblem} aria-live="polite" data-chip-said>{chipProblem ?? chipSaid}</p>{/if}
   {/if}
   {#if handle.reach?.length && !ws.branch && editable && !!ws.desk && deskKeeps(ws.desk) && scene.system && num(handle.part.field) !== null}
-    <Reach {ctx} system={scene.system} address={subject.address} {handle} value={handleValue(handle, mine)!} results={kernelSays} {cls} {depth} {commit} />
+    <Reach {ctx} system={scene.system} address={subject.address} {handle} value={handleValue(handle, mine)!} results={kernelSays} {fresh} {cls} {depth} {commit} />
   {/if}
   {#if ws.branch && box.results.length}<p class="chip-said" data-box-branch>The year and the verdict follow once it is kept.</p>{/if}
   {#if results.length}

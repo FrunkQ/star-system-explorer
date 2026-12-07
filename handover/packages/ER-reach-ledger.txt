@@ -5,6 +5,7 @@
 still atmosphere_advice
 quiet branch # opens a story branch of the record
 quiet calendar # a calendar is campaign or pack data, no physics
+quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
 still class_sample
 still describe_star
 still elements_in

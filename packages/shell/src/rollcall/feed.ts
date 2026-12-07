@@ -28,13 +28,18 @@ export interface RollFeed {
   span?: { from_s: number; to_s: number };
 }
 
-/** The `?spaceflight=` folder, or null. */
+/** The `?spaceflight=` folder, or null. Only a folder on this site: a link must never load a pack from another host. */
 export function packFolder(): string | null {
   if (typeof location === "undefined") return null;
-  const raw = new URLSearchParams(location.search).get("spaceflight");
+  return spaceflightFolder(new URLSearchParams(location.search).get("spaceflight"), document.baseURI);
+}
+
+/** A `?spaceflight=` value as a folder address on the page's own origin, or null for any other host or scheme. */
+export function spaceflightFolder(raw: string | null, base: string): string | null {
   if (!raw) return null;
   try {
-    const u = new URL(raw, document.baseURI);
+    const u = new URL(raw, base);
+    if (u.origin !== new URL(base).origin) return null;
     return u.href.endsWith("/") ? u.href : `${u.href}/`;
   } catch {
     return null;

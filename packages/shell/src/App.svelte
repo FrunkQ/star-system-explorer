@@ -1441,6 +1441,19 @@
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
+  // The bar slides in under a pointer that has not moved, so a browser that only works out what is under the pointer when
+  // it moves (Firefox) never sees the pointer enter the bar, and then never sees it leave: peek stayed on (7 Dec 2026,
+  // stepper e2e). While peeking, any move below the bar ends it, whatever the bar's own pointer events did.
+  let barEl = $state<HTMLElement | undefined>();
+  $effect(() => {
+    if (!(filled && peek)) return;
+    // The bar's place once shown (offset ignores the slide's transform: mid-slide its box is still above the window).
+    const away = (e: PointerEvent) => {
+      if (barEl && e.clientY > barEl.offsetTop + barEl.offsetHeight) peek = false;
+    };
+    window.addEventListener("pointermove", away);
+    return () => window.removeEventListener("pointermove", away);
+  });
   let fillNote = $state(false);
   let fillTimer: ReturnType<typeof setTimeout> | undefined;
   const canFill = $derived(partShows("fill-screen", desk));
@@ -2312,7 +2325,7 @@
     {#if fillNote}<p class="fill-note" role="status" data-fill-note>The picture alone. F or Esc brings everything back; the bar is at the top edge.</p>{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
-  <header class="bar" onpointerleave={() => (peek = false)}>
+  <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
     <!-- Where (top-level design 2.1): the place line is the title, from the largest scale shown to the one in view. -->
     <PlaceLine
       {railScale}
