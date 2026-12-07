@@ -82,6 +82,7 @@ export interface ScreenSeat {
   theme(): void;
   fill(on: boolean): void;
   perf(): void;
+  pictureNotes(): void;
   openViewMore(): void;
   sound(): void;
   // Doors and dialogs that stay in the page.
@@ -238,6 +239,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     why: (st) => (st.canFill ? null : "Fill the screen is on the Play desk"),
     run: (s, a) => s.fill(a.on === undefined ? !s.state().filled : (a.on as boolean)),
   },
+  { id: "picture_notes", words: "Show how each picture is drawn on every picture, or only behind its About this picture press.", args: [], run: (s) => s.pictureNotes() },
   { id: "perf", words: "Turn the performance readout on or off.", args: [], run: (s) => s.perf() },
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },

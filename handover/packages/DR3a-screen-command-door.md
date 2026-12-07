@@ -6,7 +6,7 @@ Facts it was built from: project files `sse4/audits/drive-api-reads/shell-verbs.
 
 ## What it built
 
-- **One table**, `packages/ui-contract/src/screen-commands.ts`: 72 commands. 55 are the screen's own (place and
+- **One table**, `packages/ui-contract/src/screen-commands.ts`: 73 commands. 56 are the screen's own (place and
   navigation, desk, depth, lens and look, doors and dialogs that stay in the page, changes, bookmarks and postcards);
   17 are the object menu's actions as `object.<id>` with one argument, the object. Each row has an id, one sentence of
   words, typed arguments (address, text, number, boolean, a place, a bookmark, or a choice of words), the keys that

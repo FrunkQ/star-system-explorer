@@ -353,7 +353,7 @@ agreed changes to this note: `op`, `arg` and `kind` on errors move to DR2 with t
 op table and permission threads before typed arguments land.
 
 **DR3a as built (screen thread "Build the screen command door", 7 Dec, log `handover/packages/DR3a-screen-command-door.md`).**
-One table, `ui-contract/src/screen-commands.ts`: 72 screen commands (55 of the screen's own, plus the object menu's 17
+One table, `ui-contract/src/screen-commands.ts`: 73 screen commands (56 of the screen's own, plus the object menu's 17
 actions as `object.<id>`), each with words, typed arguments, keys, why-not and `run`. `run` is written against
 `ScreenSeat`, the shell's small set of moves (go to a screen, select, frame, choose a desk...), which App.svelte
 implements once. One door, `driveCommand(seat, id, args, caller)`, returns `done` or `refused { why, arg }`; it starts the
