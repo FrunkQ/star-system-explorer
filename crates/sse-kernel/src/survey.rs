@@ -96,6 +96,15 @@ impl Kept {
         sse_surface::kept::register(&ask)
     }
 
+    /// The register's key in the store (none with keeping off, outside a
+    /// call, or for a refused atlas), for a later stage's record to name it
+    /// by (`ground.site`).
+    pub fn register_key(&self) -> Option<sse_kept::Key> {
+        let ask =
+            sse_surface::kept::RegisterAsk::of(&self.survey, &self.names, &self.renames).ok()?;
+        sse_kept::key::<sse_surface::kept::FeatureRegister>(&ask)
+    }
+
     /// The kept atlas itself, with its key (for readers that cut their own
     /// floor tiles from the store: the ground character's landforms).
     pub fn keyed(&self) -> &sse_kept::Keyed<Result<Survey, String>> {

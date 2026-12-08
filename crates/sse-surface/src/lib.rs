@@ -33,6 +33,7 @@ pub mod named;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
+pub mod rays;
 pub mod regimes;
 pub mod scenario;
 pub mod site;

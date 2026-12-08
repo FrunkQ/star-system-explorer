@@ -10,7 +10,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { SEEN_ELEVATION, constant, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -275,7 +275,7 @@
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
-  const KPC_M = 3.0856775814913673e19;
+  const KPC_M = constant("pc") * 1e3;
   const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
 
   const bandWords = $derived(
