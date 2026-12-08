@@ -33,7 +33,7 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onpopstate fromHash", 1],
   ["onhashchange fromHash", 1],
   ["onpointerdown (e) => moreOpen && !(e.target as HTMLElement).closest(\".more\") && (moreOpen = false)", 1],
-  ["onclose () => (journeyOpen = false)", 1],
+  ["onclose () => ((journeyOpen = false), (journeyGoes = null))", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],
   ["onpointerenter () => (peek = true)", 1],
