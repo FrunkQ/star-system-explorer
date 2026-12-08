@@ -31,7 +31,7 @@ export type { StageCamera } from "./project.ts";
  * What a level hands the stage each frame: the world layer's scene (gpu.ts `GpuDraw` without camera, size and
  * jitter) and its look. True draws through the finish; "shaded" is the chart's 3D style and "lines" Wireframe.
  */
-export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter"> & {
+export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter" | "centre"> & {
   look: "true" | "shaded" | "lines";
 };
 
@@ -63,6 +63,17 @@ export interface StageFrame {
   quality: TrueSettings | null;
   /** True for a frame drawn to sharpen the picture at rest (the controller's still passes). */
   atRest: boolean;
+  /** How far in from each side something lies over the picture (the side card), CSS pixels: the view's camera puts
+   * the line of sight through the middle of the rest (project.ts `clearCentre`) and frames for its shape. */
+  covered: Insets;
+}
+
+/** Distances in from a picture's sides, CSS pixels. */
+export interface Insets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface StageStatus {
@@ -141,6 +152,9 @@ export interface StageOptions {
   restLayer?: boolean;
   /** The canvas can be clear where nothing is drawn, for scenes that ask (`clear`): a globe over its card. */
   clear?: boolean;
+  /** What lies over the picture, as insets from its sides (the screen's side card): handed to each frame as `covered`.
+   * A property of the screen, not of the shot (a pose's `keep` is fitted inside what is left). Absent: nothing. */
+  covered?: () => Insets | null | undefined;
   /** Ask the GPU for frame timing (the governor's signal, where the device has timestamp queries). */
   timing?: boolean;
   onstatus?(s: StageStatus): void;
@@ -192,6 +206,13 @@ const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(pre
 const MOST_PX = 8192;
 
 /** Start a stage. It draws its first frame as soon as its backend is ready and its level has a scene. */
+/** The live camera without the screen's offset centre: what a still of the shot is drawn with. */
+function shotCamera(c: StageCamera): StageCamera {
+  if (!c.centre) return c;
+  const { centre: _centre, ...rest } = c;
+  return rest;
+}
+
 export function createStage(o: StageOptions): Stage {
   let disposed = false;
   let held = false;
@@ -368,6 +389,7 @@ export function createStage(o: StageOptions): Stage {
       backend: backend === "webgpu" || backend === "webgl2" ? backend : "canvas2d",
       quality: run ? run.settings(atRest) : null,
       atRest,
+      covered: o.covered?.() ?? { left: 0, top: 0, right: 0, bottom: 0 },
     };
   }
 
@@ -402,6 +424,7 @@ export function createStage(o: StageOptions): Stage {
         ...(camera.ortho ? { ortho: camera.ortho } : {}),
         ...(camera.near !== undefined ? { near: camera.near } : {}),
         ...(camera.far !== undefined ? { far: camera.far } : {}),
+        ...(camera.centre ? { centre: camera.centre } : {}),
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       });
@@ -452,14 +475,34 @@ export function createStage(o: StageOptions): Stage {
     return true;
   }
 
+  // The last frame drawn while moving that asked for the next one straight away: the time to the next is the frame's
+  // whole period as the person sees it, GPU included.
+  let runningSince: number | null = null;
+  // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
+  let rested = 0;
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
   function tick(now: number) {
     raf = 0;
     if (disposed || held) return;
     const moving = running();
+    // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
+    const afterRest = rested > 0;
+    const period = runningSince === null || afterRest ? 0 : now - runningSince;
+    runningSince = null;
+    rested = 0;
     const drew = drawOne(now, null);
     if (drew) {
-      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
-      if (run) run.frame(gpu?.gpuMs ?? workMs, now);
+      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
+      // GPU's where the device can say (timestamp queries), else the work handed to it; but where frames come far
+      // slower than the budget allows (twice over it), the period is what the person sees and is what the governor
+      // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
+      // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
+      // e2e: 14 s to open the Show chip, 7 Dec 2026).
+      if (run && afterRest) run.rest.moved(now);
+      else if (run) {
+        const took = gpu?.gpuMs ?? workMs;
+        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, now);
+      }
       ownRest.moved(now);
       stopRest();
       layer?.hide();
@@ -467,7 +510,19 @@ export function createStage(o: StageOptions): Stage {
       if (!moving) scheduleRest();
     }
     tell();
-    if (moving) kick();
+    if (moving) {
+      if (drew) runningSince = now;
+      // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
+      // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
+      // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
+      // an idle wait of two of their periods.
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow ? Math.min(1500, 2 * period) : 0;
+      if (wait > 0) {
+        rested = wait;
+        if (slowTimer) clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => ((slowTimer = null), kick()), wait);
+      } else kick();
+    }
   }
 
   const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
@@ -672,7 +727,8 @@ export function createStage(o: StageOptions): Stage {
       const scene = lastFrame?.scene;
       const camera = lastFrame?.camera;
       if (!scene || !camera) return null;
-      const got = await drawStill(scene, camera, { width: s.width, height: s.height });
+      // A still is the shot, not the screen: the side card is not over it, so it is drawn centred (no `centre`).
+      const got = await drawStill(scene, shotCamera(camera), { width: s.width, height: s.height });
       return got ? { canvas: got.canvas, backend: got.backend } : null;
     },
     onpose(cb) {
@@ -698,7 +754,7 @@ export function createStage(o: StageOptions): Stage {
     last: () => lastFrame,
     still(s) {
       const scene = s.scene ?? lastFrame?.scene;
-      const camera = s.camera ?? lastFrame?.camera;
+      const camera = s.camera ?? (lastFrame ? shotCamera(lastFrame.camera) : undefined);
       if (!scene || !camera) return Promise.resolve(null);
       return drawStill(scene, camera, s);
     },
@@ -740,6 +796,7 @@ export function createStage(o: StageOptions): Stage {
       settleWaiters = [];
       if (settlePoll) clearTimeout(settlePoll);
       if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      if (slowTimer) clearTimeout(slowTimer);
       stopRest();
       ro?.disconnect();
       run?.dispose();

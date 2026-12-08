@@ -25,7 +25,7 @@ import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
-import { disposeWireEdges, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
+import { disposeWireEdges, VECTOR_SPOTS_FROM_PX, type WireSpots, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
 const CLOUD_LIFT = 1.002;
@@ -234,7 +234,8 @@ export interface WireDraw {
    * faces for Flat and Flat lit, and the lines drawn in every look. */
   shapes?: WireShape[];
   /** Many lines in one ink, drawn as one set (a cosmic web's threads): camera-relative, like the rings. */
-  lines?: { lines: readonly (readonly Vec3[])[]; colour: string }[];
+  /** Line sets, and where Vector spots them (wire-look.ts `WireSpots`; default at every corner). */
+  lines?: { lines: readonly (readonly Vec3[])[]; colour: string; spots?: WireSpots }[];
 }
 /** A shape for Wireframe alone: its faces and its own lines in its own frame, placed at `at` (camera-relative).
  * Built once per key and version. */
@@ -248,7 +249,7 @@ export interface WireShape {
   colour: string;
 }
 /** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
-export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw };
+export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -703,8 +704,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (!wireLamps || wireLamps.at !== at) wireLamps = { at, lamps: wireLights(w.light) };
       for (const l of wireLamps.lamps) scene.add(l);
     }
+    // A globe's size on screen in pixels (Vector spots its corners only where they read apart: about 40 pixels across).
+    const px = (it: GpuItem) => (o.ortho ? (it.radius * o.height) / o.ortho.height : (it.radius / Math.max(1e-9, Math.hypot(it.rel[0], it.rel[1], it.rel[2]))) * (o.height / 2 / Math.tan(o.fovY / 2)));
     for (const it of o.items) {
-      const g = wireMesh(it.mesh ? meshGeom(it.mesh) : wireGlobe, w.look, it.colour, ground);
+      const g = wireMesh(it.mesh ? meshGeom(it.mesh) : wireGlobe, w.look, it.colour, ground, { spots: px(it) >= VECTOR_SPOTS_FROM_PX });
       g.position.set(it.rel[0], it.rel[1], it.rel[2]);
       g.scale.setScalar(it.radius);
       if (it.frame) {
@@ -748,7 +751,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.add(g);
     }
     for (const ring of o.rings) scene.add(wireLines([ring.points], w.look, ring.colour, ground));
-    for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground));
+    for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground, false, set.spots));
     // A galaxy's sheet: a polar grid on its plane, bent by its warp where it has one.
     for (const sh of o.sheets ?? []) {
       if (sh.weight <= 0) continue;
@@ -1052,14 +1055,18 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       cam.up.set(o.up[0], o.up[1], o.up[2]);
       cam.lookAt(new Vector3(o.forward[0], o.forward[1], o.forward[2]));
       // A sub-pixel shift of the projection for the running mean at rest; cleared otherwise.
-      if (o.jitter && (o.jitter[0] !== 0 || o.jitter[1] !== 0)) cam.setViewOffset(o.width, o.height, -o.jitter[0], o.jitter[1], o.width, o.height);
+      // The line of sight moved off the middle (stage/project.ts `centre`): the picture slides, the field stays.
+      const jx = (o.jitter?.[0] ?? 0) + ((o.centre?.[0] ?? 0.5) - 0.5) * o.width;
+      const jy = (o.jitter?.[1] ?? 0) - ((o.centre?.[1] ?? 0.5) - 0.5) * o.height;
+      if (jx !== 0 || jy !== 0) cam.setViewOffset(o.width, o.height, -jx, jy, o.width, o.height);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
       renderer.setSize(o.width, o.height, false);
       if (o.finish && !o.wire) (finish ??= startFinish(renderer)).render(scene, cam, { ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
       else renderer.render(scene, cam);
       resolveTiming();
-      scene.traverse((x) => (x instanceof Line || x instanceof Points) && x !== starPoints && !x.userData[WIRE_KEEP] && x.geometry.dispose());
+      // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
+      scene.traverse((x) => (x instanceof Line || x instanceof Points || (x instanceof Sprite && x.userData.wireSpots)) && x !== starPoints && !x.userData[WIRE_KEEP] && x.geometry.dispose());
     },
     dispose() {
       sphere.dispose();
