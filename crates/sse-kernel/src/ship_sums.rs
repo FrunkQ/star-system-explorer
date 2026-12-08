@@ -74,6 +74,8 @@ pub(crate) struct Ask<'a> {
     pub refuel: bool,
     pub reserve: Option<f64>,
     pub engine_n: Option<f64>,
+    /// What the craft has aboard now (SD1).
+    pub aboard: Option<&'a sse_nav::design::Aboard>,
 }
 
 pub(crate) fn answer(
@@ -82,10 +84,16 @@ pub(crate) fn answer(
     a: Ask,
 ) -> Result<J, Response> {
     let bad = |m: String| err("bad_value", m);
-    let recipe: Option<build::Recipe> = match a.build {
+    let mut recipe: Option<build::Recipe> = match a.build {
         Some(b) => Some(serde_json::from_value(b.clone()).map_err(|e| bad(format!("build: {e}")))?),
         None => None,
     };
+    if let Some(k) = a.aboard {
+        k.check().map_err(bad)?;
+        if let Some(r) = recipe.as_mut() {
+            k.onto_recipe(r);
+        }
+    }
     let given = match (a.ship, &recipe) {
         (Some(s), None) => Some(nav::ship(&nav::nav_settings(), s)?),
         (None, Some(_)) => None,
@@ -122,6 +130,10 @@ pub(crate) fn answer(
         }
         (None, None) => unreachable!("one of ship or build"),
     };
+    let mut ship = ship;
+    if let Some(k) = a.aboard {
+        k.onto_ship(&mut ship);
+    }
     // A build with no shield fitted carries none (its record falls back to
     // the planner's default areal density, which is not a fitted shield).
     let unshielded = recipe
@@ -198,25 +210,68 @@ impl crate::Kernel {
             refuel,
             reserve,
             engine_n,
+            design,
+            at_s,
+            aboard,
         }: crate::protocol::args::ShipSums,
     ) -> Result<Response, Response> {
-        Ok(Response::ShipSumsAre {
-            sums: answer(
-                &sse_physics::read::<ShipParts>(),
-                &self.observe.reference,
-                Ask {
-                    ship: ship.as_ref(),
-                    build: build.as_ref(),
-                    year,
-                    shell_m2,
-                    waste_per_jet,
-                    legs: legs.as_deref(),
-                    refuel: refuel.unwrap_or(false),
-                    reserve,
-                    engine_n,
-                },
-            )?,
-        })
+        // A kept design stands in for `ship` or `build`.
+        let kept = match design {
+            Some(id) => {
+                if ship.is_some() || build.is_some() {
+                    return Err(err("bad_value", "give one of ship, build or design"));
+                }
+                Some(self.design_in(&id, at_s)?)
+            }
+            None => None,
+        };
+        let (ship, build) = match &kept {
+            Some(d) => match &d.made {
+                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
+                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
+                sse_nav::design::Made::Of(id) => (Some(J::String(id.clone())), None),
+            },
+            None => (ship, build),
+        };
+        let mut sums = answer(
+            &sse_physics::read::<ShipParts>(),
+            &self.observe.reference,
+            Ask {
+                ship: ship.as_ref(),
+                build: build.as_ref(),
+                year,
+                shell_m2,
+                waste_per_jet,
+                legs: legs.as_deref(),
+                refuel: refuel.unwrap_or(false),
+                reserve,
+                engine_n,
+                aboard: aboard.as_ref(),
+            },
+        )?;
+        if let Some(d) = &kept {
+            sums["design"] = d.about();
+        }
+        Ok(Response::ShipSumsAre { sums })
+    }
+
+    /// The design `id` the campaign keeps, as in force at `at_s` (absent: now).
+    pub(crate) fn design_in(
+        &mut self,
+        id: &str,
+        at_s: Option<i64>,
+    ) -> Result<sse_nav::design::Design, Response> {
+        let u = self.universe()?;
+        let at = sse_chronicle::UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let r = sse_record::designs::design_at(u.chronicle.events(), at, id).ok_or_else(|| {
+            err(
+                "unknown_design",
+                format!("no ship design {id:?} kept by then"),
+            )
+        })?;
+        let v: J = serde_json::from_str(&r.design)
+            .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
+        sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))
     }
 }
 
