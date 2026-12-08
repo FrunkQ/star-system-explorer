@@ -63,6 +63,9 @@ export interface Camera {
   /** Roll about the line of sight, radians (free camera FC5): positive turns the camera anticlockwise as it looks, so
    * the picture turns clockwise. Absent or 0: the system's pole is up, as always. */
   roll?: number;
+  /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts
+   * `centre`); absent, the middle. */
+  centre?: readonly [number, number];
 }
 
 /** Screen position in pixels (origin top left), or null behind the camera. */
@@ -93,7 +96,9 @@ function projectRel(rel: Vec3, cam: Camera, num: (x: number) => number): Pixel {
   const z = dot(rel, B(f));
   if (!(z > 0)) return null;
   const k = num(cam.height / 2 / Math.tan(cam.fovY / 2));
-  return { x: num(cam.width / 2 + num(num(dot(rel, B(r)) * k) / z)), y: num(cam.height / 2 - num(num(dot(rel, B(u)) * k) / z)), depth: z };
+  const cx = cam.centre ? cam.width * cam.centre[0] : cam.width / 2;
+  const cy = cam.centre ? cam.height * cam.centre[1] : cam.height / 2;
+  return { x: num(cx + num(num(dot(rel, B(r)) * k) / z)), y: num(cy - num(num(dot(rel, B(u)) * k) / z)), depth: z };
 }
 
 /**

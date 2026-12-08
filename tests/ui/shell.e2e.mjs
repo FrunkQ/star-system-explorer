@@ -8,31 +8,25 @@
 // state hash); ruler keyboard steps; mode and theme keys; phone layout has no
 // sideways scroll; screenshots at desktop and phone widths in both modes.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { decide, gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 import { enterFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { readFileSync } from "node:fs";
+import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
 const doc = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
 
 // Playwright is installed outside the lockfile (CI: npm install --no-save), as for the harness.
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8090 + Math.floor(Math.random() * 500);
+const { screens, engines } = cli();
+const server = await serve();
+const port = server.port;
 const url = `http://localhost:${port}/`;
 const TARN = "u:kestrel/sys:1/body:3";
 const NOW = 4_610_000_000;
 
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 
 async function playerEvent() {
   const k = nodeKernel();
@@ -71,7 +65,7 @@ try {
 
     // Desktop, keyboard only.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await desk(page, "Edit");
@@ -278,7 +272,7 @@ try {
         const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
         await ctx.addInitScript((t) => localStorage.setItem("sse4.theme", t), theme);
         const p = await ctx.newPage();
-        p.on("pageerror", (e) => errors.push(e.message));
+        collectErrors(p, errors);
         await p.goto(url + "#chart");
         await p.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
         await desk(p, "Edit");

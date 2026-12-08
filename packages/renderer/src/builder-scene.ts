@@ -58,6 +58,9 @@ export interface BuilderScene {
   show(s: BuilderShow): void;
   /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
   draw(c: BuilderCamera, width: number, height: number): void;
+  /** The sphere the camera frames and how far it stands (radii at a zoom of 1), as the last draw placed it: for the
+   * camera's port (stage/port.ts `ModelFrame`). */
+  framing(): { radius_m: number; dist_k: number; fovY: number };
   /** What is under a point of the canvas (CSS pixels): a connection point first, then a part. */
   pick(x: number, y: number, width: number, height: number): { marker: number | null; part: string | null };
   /** Where a point of the build falls on the canvas, in CSS pixels. */
@@ -525,6 +528,11 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
         marks.add(sp);
         markers.push(sp);
       });
+    },
+    framing() {
+      const half = (cam.fov * Math.PI) / 360;
+      const fit = Math.min(half, Math.atan(Math.tan(half) * cam.aspect));
+      return { radius_m: radius, dist_k: 1.15 / Math.sin(fit), fovY: (cam.fov * Math.PI) / 180 };
     },
     draw(c, width, height) {
       size = { w: width, h: height };

@@ -5,20 +5,17 @@
 // disagree, and the low must have moved at least a tenth of them (so a fold left out shows).
 // Usage: node tests/ui/deck-folds.e2e.mjs [--screens <dir>]
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const screens = process.argv.includes("--screens") ? process.argv[process.argv.indexOf("--screens") + 1] : null;
 const dir = mkdtempSync(join(tmpdir(), "deck-folds-"));
 await build({ root: "tests/ui/deck-folds", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
-const port = 9600 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 let failed = false;
 try {
   for (const [q, label, args, required] of [

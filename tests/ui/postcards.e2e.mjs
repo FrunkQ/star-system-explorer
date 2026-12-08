@@ -7,11 +7,10 @@
 // as a visit, read-only, marked as one; a damaged link is refused in plain words. A sent postcard that carries its world,
 // pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 // A 24 by 24 grey thumbnail of a canvas, 0 to 1, for comparing two drawings of the same picture.
 const thumb = (c) => {
@@ -25,20 +24,13 @@ const thumb = (c) => {
   return out;
 };
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 async function openEarth(page) {
-  await page.goto(base + "#chart");
+  await startAt(page, base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
   await more(page, "Make a system");
   const dlg = page.getByRole("dialog", { name: "Make a system" });
@@ -62,7 +54,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const errors = [];
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await openEarth(gm);
 
   // Turn the globe by keyboard to a camera of our own, then photograph it and keep it as a postcard.
@@ -158,7 +150,7 @@ try {
   };
   const b64 = Buffer.from(JSON.stringify(card)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const visitor = await context.newPage();
-  visitor.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(visitor, errors);
   await visitor.goto(`${base}#postcard=${b64}`);
   await visitor.waitForSelector("[data-postcard-wall] [data-postcard]", { timeout: 30000 });
   await visitor.locator("[data-postcard-turn]").click();
@@ -175,7 +167,7 @@ try {
   // Someone else's browser: nothing of the sender's campaign is kept there.
   const elsewhere = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const guest = await elsewhere.newPage();
-  guest.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(guest, errors);
   await guest.goto(base);
   await guest.waitForSelector("[data-start] button, [data-chart]", { timeout: 30000 }).catch(() => {});
   await guest.keyboard.press("Escape");
