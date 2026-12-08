@@ -275,7 +275,7 @@
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
-  const KPC_M = constant("pc") * 1e3;
+  const KPC_M = 1e3 * constant("pc");
   const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
 
   const bandWords = $derived(

@@ -1865,6 +1865,44 @@ fn orbit_ground(
     )
 }
 
+/// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
+/// key in the store (the record [`orbit_ground`] asks with: settings, seed,
+/// snapped date and options), its surface record `v`, and its facts and
+/// those of every body it goes round (its star's light reaches its ground).
+/// None outside a call or with keeping off.
+#[allow(clippy::too_many_arguments)]
+fn picture_key(
+    s: &sse_surface::SurfaceSettings,
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+    shift_gyr: f64,
+    v: &serde_json::Value,
+) -> Option<String> {
+    let mut opts = sse_surface::survey::SurveyOptions::default();
+    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
+    let atlas =
+        sse_kept::key::<sse_surface::kept::GroundAtlas>(&sse_surface::kept::AtlasAsk::new(
+            s,
+            sse_surface::detail::Level::Orbit,
+            b,
+            seed,
+            (b.age_gyr + shift_gyr).max(0.0),
+            &opts,
+        ))?;
+    let mut h = sse_kept::Hashing::new("sse-kernel.picture");
+    h.bytes(&atlas.0);
+    h.value(v).expect("plain data");
+    let mut at = Some(b.address.clone());
+    while let Some(a) = at {
+        h.value(&facts.get(&a)).expect("plain data");
+        at = a.parent();
+    }
+    Some(h.finish().hex())
+}
+
 /// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
 pub(crate) fn belt_of(
     facts: &Facts,
@@ -1966,6 +2004,8 @@ pub(crate) struct TileAsk {
     /// draws it (the Energy flow card reads it from `survey_surface`; audit
     /// `slow-work-2026-12-06` item 2).
     pub core_steps: bool,
+    /// KR2c: each surface record's `kept.picture` key.
+    pub picture_keys: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2495,6 +2535,16 @@ pub(crate) fn resolved_system(
                             }
                             v["top_layer"] = rec;
                         }
+                    }
+                }
+                // KR2c: a screen keeps a world's picture until this key moves:
+                // an edit to one world redraws that world alone. The season is
+                // the screen's to add until the grain rows snap it here.
+                if ask.picture_keys {
+                    if let Some(k) =
+                        picture_key(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr, &v)
+                    {
+                        v["kept"] = serde_json::json!({ "picture": k });
                     }
                 }
                 // What stains its ground (TRUE4), when this read asks for its

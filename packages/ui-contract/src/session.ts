@@ -184,6 +184,18 @@ export interface GroundCharacterRead {
 export interface ViewSession {
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
+  /**
+   * KR2c, the door's stamp: what the universe was when an answer was read (the pack stack and the door's era, moved by
+   * every request that may write). A screen keeps a kernel answer under the stamp it was read at and asks again when the
+   * stamp moves; it never invents an invalidation rule of its own (drive API design 4.1).
+   */
+  stamp?(): string;
+  /** Called after each request that may write has finished, with the new stamp. Returns a function that stops watching. */
+  watch?(listener: (stamp: string) => void): () => void;
+  /** How many asks are queued or running at the door now (drive API `settled`). */
+  readonly asking?: number;
+  /** Called whenever `asking` changes. Returns a function that stops watching. */
+  watchAsking?(listener: (asking: number) => void): () => void;
   send(intent: Intent): Promise<IntentResult>;
   /** The events at an address, oldest first; with `changes`, each event's fact changes at exactly that address. */
   history(address: string, opts?: { changes?: boolean }): Promise<HistoryEvent[]>;
@@ -217,7 +229,12 @@ export interface ViewSession {
   /** A body's world stack (P4) with the kernel's ladder and physics notes, by body address or fixture name. */
   readWorldStack(by: { body?: string; stack?: unknown }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }>;
   /** A world's six level-0 surface tiles (S1, at the GM's disclosure), through resolved_system. Heavy: about 8 MB and a second or more. With `branch`, the world as that what-if holds it (a class sample's). */
-  surfaceTiles(system: string, body: string, branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
+  surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
+  /**
+   * KR2c: the key of what a world's picture is drawn from (the kernel's `kept.picture` on the system read): the same key,
+   * the same picture, whatever else in the universe changed. Undefined where the kernel gives none.
+   */
+  pictureKey?(system: string, body: string): Promise<string | undefined>;
   /**
    * How far a world's level-0 ground read has got (background pictures): `waiting` while it is queued behind other
    * reads, `half` once the first three faces are in; undefined when no read of it is under way (kept, or never asked).
@@ -377,6 +394,9 @@ export interface ViewSession {
   /** A station's figures from the kernel's station blocks (SS2 `station_sums`): ask once for what its shape is sized
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
+  keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }>;
   /** A ship's power books (RK9 kernel `ship_power`), for the Power card (RK13). */
   shipPower(ask: { ship: string | Json; flux_w_m2?: number; at_s?: bigint; radiator?: import("./power.ts").RadiatorRule }): Promise<{ ok: true; power: import("./power.ts").PowerBooks } | { ok: false; code: string; message: string }>;
   planVoyage(ask: import("./voyage.ts").VoyageAsk): Promise<{ ok: true; plan: import("./voyage.ts").VoyagePlan | import("./voyage.ts").SystemVoyagePlan } | { ok: false; code: string; message: string }>;
@@ -703,6 +723,11 @@ export class Session implements ViewSession {
    * record can change what a system read says without moving the state hash, so a kept read never outlives a write.
    */
   #era = 0;
+  /** The era last told to watchers: they hear once per finished write, never for a read. */
+  #told = 0;
+  readonly #watchers: ((stamp: string) => void)[] = [];
+  #asking = 0;
+  readonly #askWatchers: ((asking: number) => void)[] = [];
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
   readonly #groundStages = new Map<string, "waiting" | "half">();
   /** How many worlds' ground is kept (`keepGround`). */
@@ -738,6 +763,45 @@ export class Session implements ViewSession {
     s.#opening = structuredClone(packs) as PackDoc[];
     s.#stackHash = hash;
     return s;
+  }
+
+  stamp(): string {
+    return `${this.#stackHash}|${this.#era}`;
+  }
+
+  watch(listener: (stamp: string) => void): () => void {
+    this.#watchers.push(listener);
+    return () => void this.#watchers.splice(this.#watchers.indexOf(listener) >>> 0, 1);
+  }
+
+  get asking(): number {
+    return this.#asking;
+  }
+
+  watchAsking(listener: (asking: number) => void): () => void {
+    this.#askWatchers.push(listener);
+    return () => void this.#askWatchers.splice(this.#askWatchers.indexOf(listener) >>> 0, 1);
+  }
+
+  /** Tell watchers the stamp moved, once a request that may write has finished (its answer is in, so a re-read sees it). */
+  #moved(): void {
+    if (this.#told === this.#era) return;
+    this.#told = this.#era;
+    const s = this.stamp();
+    for (const l of [...this.#watchers]) l(s);
+  }
+
+  /** Count an ask from when it is queued until its answer is in (`asking`). */
+  #track<T>(p: () => Promise<T>): Promise<T> {
+    this.#asking++;
+    for (const l of [...this.#askWatchers]) l(this.#asking);
+    const done = () => {
+      this.#asking--;
+      for (const l of [...this.#askWatchers]) l(this.#asking);
+    };
+    const r = p();
+    r.then(done, done);
+    return r;
   }
 
   /** Run `f` after every request already queued, and before any queued after it. */
@@ -776,13 +840,19 @@ export class Session implements ViewSession {
     const op = (request as { op?: unknown } | null)?.op;
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
-    if (typeof op !== "string" || way !== "read" || !readsOnly(op)) this.#era++;
-    return this.#serial(() => call(this.#client, request, lane));
+    const writes = typeof op !== "string" || way !== "read" || !readsOnly(op);
+    if (writes) this.#era++;
+    const r = this.#track(() => this.#serial(() => call(this.#client, request, lane)));
+    if (writes) {
+      const tell = () => this.#moved();
+      r.then(tell, tell);
+    }
+    return r;
   }
 
   /** A read-only ask, behind every click and edit when it only feeds a picture (`#picture`), else in its turn. */
   #read(request: Json, behind: boolean): Promise<Raw> {
-    return behind ? this.#picture(() => call(this.#client, request)) : this.#call(request);
+    return behind ? this.#track(() => this.#picture(() => call(this.#client, request))) : this.#call(request);
   }
 
   flows(): readonly string[] {
@@ -929,6 +999,7 @@ export class Session implements ViewSession {
   #apply(intent: Intent): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
       const r = await this.#applyRaw(intent);
+      this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
     });
@@ -1092,9 +1163,25 @@ export class Session implements ViewSession {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
 
-  async surfaceTiles(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
+  async pictureKey(system: string, body: string): Promise<string | undefined> {
+    if (this.seat.authority !== "gm") return undefined;
+    const rs = await this.resolvedSystem(system);
+    if (!rs.ok) return undefined;
+    const k = (rs.result.surfaces as { address?: string; kept?: { picture?: unknown } }[]).find((x) => x.address === body)?.kept?.picture;
+    return typeof k === "string" ? k : undefined;
+  }
+
+  /**
+   * A world's level-0 ground, kept under what its picture is drawn from (KR2c): the kernel's picture key for the world
+   * and the season it is drawn for (`season`, the caller's season key, ground-season.ts; without one, the campaign's now),
+   * so an edit elsewhere in the universe keeps it. A branch's world, or a seat that cannot read the system, is kept
+   * under the state hash as before.
+   */
+  async surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<SurfaceAnswer> {
     if (branch !== undefined ? this.seat.authority !== "gm" : !this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
-    const state = `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
+    const picture = branch === undefined ? await this.pictureKey(system, body) : undefined;
+    const when = picture === undefined ? "" : (season ?? (await this.campaignNow().then((n) => (n.ok ? String(n.at_s ?? "present") : ""))));
+    const state = picture !== undefined ? `picture|${picture}|${when}` : `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
     const key = `${branch ?? ""}|${system}|${body}`;
     const hit = this.#ground.get(key);
     if (hit && hit.state === state) {
@@ -1146,7 +1233,7 @@ export class Session implements ViewSession {
     // full answer's tiles byte for byte, kernel test `tiles_alone_are_the_full_answers_tiles`). Halves, not single
     // faces: each ask carries a system resolve of its own (about 0.1 s natively).
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0 });
-    const first = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), packed: true, ...on }, true));
+    const first = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), packed: true, ...on }, true)));
     if (first.type !== "system_resolved") return { ok: false, code: String(first.code ?? "unexpected"), message: String(first.message ?? JSON.stringify(first)) };
     const x = first as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
     // Tiles come packed (KR5, about a quarter less text and kernel time), their channels as raw bytes on the binary lane
@@ -1154,7 +1241,7 @@ export class Session implements ViewSession {
     const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
     const refused = [...(x.refused ?? [])];
     halfway?.();
-    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), packed: true, ...on }, true));
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), packed: true, ...on }, true)));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const y = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
     tiles.push(...(y.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)));
@@ -1176,7 +1263,7 @@ export class Session implements ViewSession {
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
-    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true));
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
     return { ok: true, tiles: (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)), refused: x.refused ?? [] };
@@ -1604,6 +1691,24 @@ export class Session implements ViewSession {
     return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** SD1: keep a ship design in the campaign (shared, logged); a later keep of the same id replaces it. */
+  async keepDesign(design: import("./ship-design.ts").ShipDesign, opts: { reason?: string; source?: string } = {}): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
+    const w = await this.#write("keep_design", { design: JSON.parse(JSON.stringify(design)) as Json, ...opts, at_s: 0 });
+    return w.ok ? { ok: true } : w;
+  }
+
+  async withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
+    const w = await this.#write("keep_design", { id, withdraw: true, at_s: 0 });
+    return w.ok ? { ok: true } : w;
+  }
+
+  async designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "designs" });
+    return r.type === "designs_listed" ? { ok: true, designs: (r as unknown as { designs: import("./ship-design.ts").KeptDesign[] }).designs } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   /** A ship's power books (RK9 kernel `ship_power`): what it makes, what takes it, where it ends up. A ship is an id or a record; `flux_w_m2` is the starlight where it is. */
   async shipPower(ask: { ship: string | Json; flux_w_m2?: number; at_s?: bigint; radiator?: import("./power.ts").RadiatorRule }): Promise<{ ok: true; power: import("./power.ts").PowerBooks } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "ship_power", ...ask } as unknown as Json);
@@ -1856,7 +1961,7 @@ export class Session implements ViewSession {
   }
 
   async #readSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
-    const text = await this.#serial(() => this.#client.callRaw(encodeRequest({ op: "resolved_system", system, ...(at_s !== undefined ? { at_s } : {}), ...(branch ? { branch } : {}) })));
+    const text = await this.#serial(() => this.#client.callRaw(encodeRequest({ op: "resolved_system", system, picture_keys: true, ...(at_s !== undefined ? { at_s } : {}), ...(branch ? { branch } : {}) })));
     const r = JSON.parse(text) as Raw;
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     // A birth second is past 2^53: read from the reply's own digits, not through a double (it would be 32 s coarse).
