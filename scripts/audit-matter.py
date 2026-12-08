@@ -564,6 +564,7 @@ NOT_MATTER = [
      r"strength_u|strength_m_s)$", "a weather model setting"),
     ("packs/base-weather/", r"/impact/density_kg_m3$", "an assumed impactor, a model setting"),
     ("packs/base-ships/", r"/scoop/skim_density_kg_m3$", "the air a scoop skims, a designer setting"),
+    ("packs/base-ships/", r"/built_materials/[^/]+/layers/\d+/strength$", "how strongly a texture layer shows in a look (YD9), presentation only"),
 ]
 
 # Pack key -> property on the sheet (the substance or mixture is the key's
