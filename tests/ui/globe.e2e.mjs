@@ -214,7 +214,9 @@ try {
       // leaves clear, so every planet is drawn beside the card and a press on it reaches the picture, not the card.
       for (const world of ["Uranus", "Neptune"]) {
         await rest();
-        const p = await pinOf(world);
+        // The picture's centre follows the card as it is measured (a moment after a selection changes), so the pin is
+        // read once it has stopped moving, as for the presses above.
+        const p = await steadyPin(world);
         assert.ok(p, `${world} has a place to press with a card open`);
         const hit = await sol.evaluate(({ x, y }) => {
           const e = document.elementFromPoint(x, y);
@@ -223,7 +225,9 @@ try {
         assert.ok(!hit.card && hit.chart, `${world} is drawn beside the open card, not under it (${JSON.stringify(hit)}, at ${Math.round(p.x)},${Math.round(p.y)})`);
         await sol.mouse.click(p.x, p.y);
         await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
-        assert.equal(await chosen(), world, `a press on ${world} with a card open selects it`);
+        const now = await pinOf(world);
+        const sight = await s3d.getAttribute("data-sight");
+        assert.equal(await chosen(), world, `a press on ${world} with a card open selects it (pressed ${Math.round(p.x)},${Math.round(p.y)}; its pin is now at ${now ? `${Math.round(now.x)},${Math.round(now.y)}` : "none"}; line of sight ${sight})`);
         await rest();
         const back = s3d.getByRole("button", { name: /^‹ / });
         if (await back.count()) await back.first().click();

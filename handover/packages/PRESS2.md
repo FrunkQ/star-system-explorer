@@ -42,3 +42,6 @@ part of the camera port agreed with PR 1059's thread, not a private tweak in one
 - The centre moves at once when a card opens; a press on a world flies the camera anyway, so it reads as one move.
   Easing it is a small follow-up if it shows.
 - Laying the card beside the view instead belongs to the UI overhaul Alex has planned.
+- After merge: the Uranus press went red once on PR 1094's CI (nothing selected). The outer-world presses read their
+  pin once, not once it had stopped moving; they now use the same steady read as the presses above, and a failure says
+  where the pin went and where the line of sight was.
