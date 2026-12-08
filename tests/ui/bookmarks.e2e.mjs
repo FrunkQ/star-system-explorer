@@ -2,10 +2,10 @@
 // Usage: node tests/ui/bookmarks.e2e.mjs [--screens <dir>]
 // The GM selects Tarn, bookmarks it beside Undo and names it, goes elsewhere, and the bookmark takes them back exactly
 // (the world selected, the instrument in front). The bookmark is kept with the campaign: it is still there after a
-// reload. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
+// reload, and it opens its own system from another one. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -60,6 +60,22 @@ try {
   await list.waitFor();
   assert.equal(await list.locator("[data-bookmark-go]").count(), 1);
   assert.equal(await list.locator("[data-bookmark-go]").first().innerText(), "Tarn, the approach");
+
+  // From another system of the campaign (the Solar System, by the start sheet's door), the bookmark opens its own system
+  // again (DR3b: a bookmark holds its system; before, it said "in another campaign" and stayed put).
+  await gm.keyboard.press("Escape");
+  await list.waitFor({ state: "detached" });
+  await more(gm, "Start sheet");
+  await gm.locator('[data-door="sol"]').click();
+  const bodyNamed = (re) => [...document.querySelectorAll(".area-chart .body")].some((b) => new RegExp(re).test(b.getAttribute("aria-label") ?? ""));
+  await gm.waitForFunction(bodyNamed, "^Earth\\b", { timeout: 30000 });
+  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await list.waitFor();
+  await list.locator("[data-bookmark-go]").first().click();
+  await list.waitFor({ state: "detached" });
+  await gm.waitForFunction(bodyNamed, "^Tarn\\b", { timeout: 30000 });
+  await gm.waitForSelector("section[aria-label='Tarn']", { timeout: 30000 });
+  assert.equal(await gm.locator("main.stage").getAttribute("data-screen"), screenNow, "back in its own system, on the same instrument");
 
   // A second, then drag it to the top, then remove the first.
   await gm.locator("[role=button][aria-label^='Kestrel'] circle.hit").first().click();

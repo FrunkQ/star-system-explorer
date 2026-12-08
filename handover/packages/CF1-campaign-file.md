@@ -54,3 +54,13 @@ Gzipped JSON (`.json.gz`), as since WD3. New or changed:
 A downloaded file of the shipped campaign fresh: 4.2 KB gzipped (17 KB of JSON, nearly all events). With the sample V3
 system added: 8.3 KB. A photograph adds about 0.3 MB (PNG as taken). A free pack is carried whole: the test paper pack
 adds about 1.5 KB; Sol today would add about 0.54 MB. The browser's own copy carries no picture or pack bytes.
+
+## CF1b: GM notes by choice (8 Dec 2026)
+
+Alex, 8 Dec 2026 ("Yes to all recs", via the V3 importer thread): a published or downloaded campaign may carry its GM
+notes by an explicit choice; players still never see them. The Campaign dialog's "Include GM notes" tick (off unless
+ticked, chosen per download) marks the downloaded file top-level `record_public: true`. Every downloaded file still holds
+`export.record` and `record_head` (it is the GM's own copy); Explorers keeps them on publish only when the mark is there
+(agreed with "Fix the store's pack ownership gaps"). Backups and the browser's kept copy never carry the mark. The shared
+table is unchanged: `publicExport` still strips the record. Gate: `tests/ui/campaign-file.e2e.mjs` (red with the mark
+removed, green with it).

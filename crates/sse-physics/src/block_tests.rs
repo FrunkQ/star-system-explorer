@@ -27,6 +27,7 @@ fn edit(pack: &str, id: &str, settings: &[(&str, f64)], from: &str, range: &str)
     p.provides.blocks = vec![BlockEdit {
         id: id.into(),
         settings: settings.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        working: None,
         replaces: BlockReplaces {
             pack: from.into(),
             range: range.into(),
@@ -243,4 +244,59 @@ fn bad_block_edits_are_refused_with_the_reason() {
     assert_eq!(d.param("n_1au").unwrap().1.default, 9.0);
     let by: Vec<&str> = both.edits().iter().map(|e| e.pack.as_str()).collect();
     assert_eq!(by, ["t.b", "t.a"]);
+}
+
+/// ER3c: every block's contract in one table, the published list of what a
+/// pack can give a new working at 4.0: its inputs and outputs by name, kind
+/// and dimension, whether its working is a formula or Rust, and whether a
+/// new working can replace it (only blocks of plain numbers can). Written
+/// from the library; set SSE_BLESS=1 to rewrite it.
+#[test]
+fn every_block_contract_is_in_the_table() {
+    let blocks = Blocks::shipped();
+    let formulas: std::collections::BTreeSet<&str> = sse_atoms::formulas::loaded()
+        .iter()
+        .map(|a| a.decl().id.as_str())
+        .collect();
+    let port = |p: &sse_flow::Port| {
+        let shape = p
+            .shape
+            .as_ref()
+            .map(|s| format!(" {s:?}").to_lowercase())
+            .unwrap_or_default();
+        format!("{} {} [{}]{shape}", p.name, p.kind, p.dim)
+    };
+    let mut out = String::from(
+        "# Block contracts (ER3c; block editing design 4.2 and 5.2). Written by the test\n\
+         # every_block_contract_is_in_the_table in crates/sse-physics; SSE_BLESS=1 rewrites it.\n\
+         # A pack may give a block a new working (provides.blocks, working: a box) only if the box\n\
+         # takes these inputs and gives these outputs, by name, in these dimensions. Blocks with a\n\
+         # port that is not a plain number keep their working.\n\
+         # id | working | replaceable | inputs | outputs\n",
+    );
+    for (id, a) in blocks.iter() {
+        let d = a.decl();
+        let plain = d.inputs.iter().chain(&d.outputs).all(|p| p.shape.is_none());
+        out += &format!(
+            "{id} | {} | {} | {} | {}\n",
+            if formulas.contains(id) {
+                "formula"
+            } else {
+                "rust"
+            },
+            if plain { "yes" } else { "no" },
+            d.inputs.iter().map(port).collect::<Vec<_>>().join(", "),
+            d.outputs.iter().map(port).collect::<Vec<_>>().join(", "),
+        );
+    }
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../handover/packages/block-contracts.txt");
+    if std::env::var("SSE_BLESS").is_ok() {
+        std::fs::write(&path, &out).unwrap();
+    }
+    let have = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        have == out,
+        "handover/packages/block-contracts.txt is out of date: run with SSE_BLESS=1 and read the diff"
+    );
 }

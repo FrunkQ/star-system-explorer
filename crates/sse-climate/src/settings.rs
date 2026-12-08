@@ -723,6 +723,9 @@ pub struct ShadeSettings {
     pub node_steps: u32,
     /// Points across the sunlit half of a day under a ring.
     pub hour_steps: u32,
+    /// GA2: below this share of the year's light taken, the shade is applied
+    /// as its year's share at every moment (the year's light stays right).
+    pub whole_year_below: f64,
     pub source: String,
 }
 

@@ -1604,6 +1604,33 @@ pub(crate) struct TileLayer {
     flood_caps: Vec<Cap>,
     deposit_caps: Vec<Cap>,
     built_caps: Vec<Cap>,
+    /// GA2: the sheet's colour of each material (bare ground) and each
+    /// cover, looked up once a tile instead of by name at every sample.
+    material_rgb: [[u8; 3]; MATERIALS.len()],
+    cover_rgb: [[u8; 3]; COVERS.len()],
+}
+
+/// GA2: per block of a tile's samples, which of the tile's floods, deposits
+/// and built places can hold any of its samples (a block is left out only
+/// where every sample lies outside the place's cap, so no answer changes).
+pub(crate) struct TileLayerBlocks {
+    floods: crate::atlas::NearBlocks,
+    deposits: crate::atlas::NearBlocks,
+    built: crate::atlas::NearBlocks,
+}
+
+impl TileLayer {
+    /// The blocks of the tile `key` with `s` samples a side.
+    pub(crate) fn blocks(&self, key: crate::atlas::TileKey, s: i64) -> TileLayerBlocks {
+        let of = |caps: &[Cap]| {
+            crate::atlas::near_blocks(key, s, caps.len(), |k| (caps[k].dir, caps[k].out_below))
+        };
+        TileLayerBlocks {
+            floods: of(&self.flood_caps),
+            deposits: of(&self.deposit_caps),
+            built: of(&self.built_caps),
+        }
+    }
 }
 
 /// KR5: whether a direction lies within `r_km` of a centre, answered as
@@ -1814,9 +1841,13 @@ impl Layers {
 
     /// A 0-255 grid value at a direction, 0 to 1 (bilinear, wrapping in longitude).
     fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
+        self.grid_at_deg(grid, lat_lon(v))
+    }
+
+    /// [`Self::grid_at`] at a latitude and longitude, degrees.
+    fn grid_at_deg(&self, grid: &[u8], (la, lo): (f64, f64)) -> f64 {
         let nlat = m::round(180.0 / self.grid_deg) as usize;
         let nlon = 2 * nlat;
-        let (la, lo) = lat_lon(v);
         let fi = ((la + 90.0) / self.grid_deg - 0.5).clamp(0.0, (nlat - 1) as f64);
         let fj = (lo + 180.0) / self.grid_deg - 0.5;
         let i0 = m::floor(fi) as usize;
@@ -1852,6 +1883,13 @@ impl Layers {
     ) -> TileLayer {
         let near = |d: [f64; 3], r_km: f64| angle(d, centre) <= half + r_km / rk;
         let mut t = TileLayer::default();
+        let rgb = |name: &str| self.colours.get(name).copied().unwrap_or([128, 128, 128]);
+        for (c, name) in t.material_rgb.iter_mut().zip(MATERIALS) {
+            *c = rgb(name);
+        }
+        for (c, name) in t.cover_rgb.iter_mut().zip(COVERS) {
+            *c = rgb(name);
+        }
         for f in &self.floods {
             if near(f.dir, f.radius_km) {
                 tags.push(f.id.clone());
@@ -1907,6 +1945,7 @@ impl Layers {
     pub(crate) fn sample(
         &self,
         t: &TileLayer,
+        near: (&TileLayerBlocks, usize, usize),
         v: [f64; 3],
         h: f64,
         material: u8,
@@ -1917,12 +1956,17 @@ impl Layers {
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
-        let wet = self.wetness(v);
-        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        // GA2: the place's latitude and longitude once, for every grid read.
+        let (lat, ll) = {
+            let lat = m::asin(v[2].clamp(-1.0, 1.0));
+            (lat, (lat.to_degrees(), m::atan2(v[1], v[0]).to_degrees()))
+        };
+        let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
+        let wet = grid(&self.wet).unwrap_or(0.0);
         if self.solid && MATERIALS[material as usize] != "ice" && self.climate.water {
             // PQ15: the air's share of land sets the place's own temperature
             // between the climate's land and sea columns.
-            let land = self.air_land_at(v);
+            let land = grid(&self.air_land);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
                 "water" if self.climate.t_local(lat, h, land, year_phase) < self.sea_ice_k => {
@@ -1965,13 +2009,19 @@ impl Layers {
             }
         }
         debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
-        for (f, cap) in t.floods.iter().zip(&t.flood_caps) {
+        // GA2: only the places that can hold a sample of this block, in the
+        // tile's order (the last flood that holds wins, the first deposit or
+        // built place that holds wins, as before).
+        let (blocks, gi, gj) = near;
+        for &k in blocks.floods.at(gi, gj) {
+            let (f, cap) = (&t.floods[k as usize], &t.flood_caps[k as usize]);
             if h < f.level_m && cap.holds(v) {
                 cov = f.cover;
             }
         }
         let mut deposit = 0u8;
-        for (dp, cap) in t.deposits.iter().zip(&t.deposit_caps) {
+        for &k in blocks.deposits.at(gi, gj) {
+            let (dp, cap) = (&t.deposits[k as usize], &t.deposit_caps[k as usize]);
             if cap.holds(v) {
                 deposit = DEPOSITS.iter().position(|k| *k == dp.kind).unwrap_or(0) as u8;
                 break;
@@ -1981,7 +2031,8 @@ impl Layers {
             deposit = self.cell_code(v);
         }
         let mut structure = 0u8;
-        for (b, cap) in t.built.iter().zip(&t.built_caps) {
+        for &k in blocks.built.at(gi, gj) {
+            let (b, cap) = (&t.built[k as usize], &t.built_caps[k as usize]);
             if cap.holds(v) {
                 structure = 1 + self
                     .built_kinds
@@ -2001,7 +2052,7 @@ impl Layers {
         let mut dust = 1.0;
         let mut albedo = albedo;
         if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
-            if let Some(d) = self.dust_at(v) {
+            if let Some(d) = grid(&self.dust) {
                 dust = d;
                 let go = crate::ice_ground::ground_optics();
                 let rock = self
@@ -2034,12 +2085,11 @@ impl Layers {
             self.ice_albedo,
             COVERS[cov as usize] == "ice",
         );
-        let name = if COVERS[cov as usize] == "none" {
-            MATERIALS[material as usize]
+        let base = if COVERS[cov as usize] == "none" {
+            t.material_rgb[material as usize]
         } else {
-            COVERS[cov as usize]
+            t.cover_rgb[cov as usize]
         };
-        let base = self.colours.get(name).copied().unwrap_or([128, 128, 128]);
         let k = if COVERS[cov as usize] == "none" {
             1.0 - self.wet_darkening * wet
         } else {
