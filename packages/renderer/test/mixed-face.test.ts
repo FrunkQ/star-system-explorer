@@ -55,3 +55,16 @@ test("each row of the mixed face is one colour, and a storm keeps its own face",
   assert.deepEqual([...kept.data.slice(o, o + 3)], [255, 0, 0], "inside the storm the face is its own");
   assert.notEqual(plain.data[o + 1], 0, "without the storm kept, the red spot is mixed away");
 });
+
+// PRESS1b (7 Dec 2026): the mixed face is made in the giant-detail worker, from a structured copy of what the page
+// sends. The copy must make the very same face.
+test("the worker's copy of the face and the profile makes the same mixed face", () => {
+  const j = fx.worlds["jupiter"]!;
+  const face = { width: 64, height: 32, data: striped(64, 32, 3), mean: [128, 128, 128] as [number, number, number] };
+  const storms = [{ lat_deg: -20, lon_deg: 0, size_km: 20000, aspect: 1.5 }];
+  const page = mixedFace(face, j.mixing, j.radius_m, storms);
+  const sent = structuredClone({ face, p: j.mixing, storms });
+  const worker = mixedFace(sent.face, sent.p, j.radius_m, sent.storms);
+  assert.deepEqual([...worker.data], [...page.data]);
+  assert.deepEqual(worker.mean, page.mean);
+});

@@ -2163,7 +2163,7 @@ pub(crate) fn resolved_system(
             format!("at most {MAX_TILES} tiles per request"),
         ));
     }
-    let s = sse_surface::scenario::settings();
+    let s = sse_surface::settings();
     let Worlds {
         source,
         spec,

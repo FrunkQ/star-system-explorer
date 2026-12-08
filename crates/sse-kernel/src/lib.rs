@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+pub mod block_maker;
+#[cfg(test)]
+mod block_maker_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;
@@ -136,6 +139,9 @@ mod reach_gate_tests;
 mod reference;
 mod scenario;
 mod sea;
+mod settings_door;
+#[cfg(test)]
+mod settings_door_tests;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -819,7 +825,6 @@ pub struct Kernel {
     /// SS1: the parts palette and ship rules in force (built-in base-parts
     /// and base-ships, then the stack's), for `ship_sums`. Moves behind the
     /// settings door (`sse_physics::read`) when it lands.
-    ship_parts: std::sync::Arc<sse_nav::build::ShipParts>,
     /// `reference_tiles`' private Solar System, kept until the stack loads again.
     reference: Option<Universe>,
     /// KR2: the one kept-results store (`sse_kept`), put in force for every
@@ -833,6 +838,10 @@ pub struct Kernel {
     /// Who asks (`sse_core::access`): the GM's until a player's session
     /// lowers it (`set_caller`); every request is let in as it (`admit`).
     caller: sse_core::access::Caller,
+    /// BK1: the flows and boxes the stack has under the campaign's own
+    /// physics pack, with who provides each, so drafted change sets are
+    /// laid over the base, in order, by one composer (`try_changes`).
+    base_physics: std::sync::Arc<block_maker::BasePhysics>,
 }
 
 impl Default for Kernel {
@@ -1413,7 +1422,6 @@ impl Kernel {
             codes: sse_codes::Codes::default(),
             universe: None,
             reports: vec![],
-            ship_parts: std::sync::Arc::new(ship_sums::parts_in(&[])),
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
@@ -1422,6 +1430,7 @@ impl Kernel {
             next_job: 1,
             time: None,
             water_zone: None,
+            base_physics: Default::default(),
         }
     }
 
@@ -1462,7 +1471,7 @@ impl Kernel {
                 u.runs.insert(system.to_string(), run);
             }
         }
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, &a, at_s, u.runs.get(system), &s)?;
         let b = w
             .bodies
@@ -1651,7 +1660,7 @@ impl Kernel {
                 u.runs.insert(key.clone(), run);
             }
         }
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, a, None, u.runs.get(&key), &s)?;
         w.spec.ok_or_else(|| {
             err(
@@ -3393,7 +3402,7 @@ impl Kernel {
             radiator,
         }: args::ShipPower,
     ) -> Result<Response, Response> {
-        let s = sse_nav::scenario::settings();
+        let s = sse_nav::settings();
         let ship = nav::ship(&s, &ship)?;
         let flux = flux_w_m2.unwrap_or(sse_core::sheet::S_SUN);
         let t = at_s.unwrap_or(0);

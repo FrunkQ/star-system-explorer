@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import type { ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
 import GalaxyChart from "./GalaxyChart.svelte";
 import YourSystems from "./YourSystems.svelte";
@@ -25,13 +25,17 @@ export const galaxyChart: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The turned disc's camera port (step E), handed up when 3D or True is showing.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(GalaxyChart, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };
