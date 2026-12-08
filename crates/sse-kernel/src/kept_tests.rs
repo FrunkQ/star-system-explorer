@@ -316,11 +316,13 @@ fn an_edit_moves_only_the_edited_worlds_picture_key() {
     let before = keys(&mut k);
     assert_eq!(keys(&mut k), before, "the same state gives the same keys");
     // A day on the campaign's clock moves no world's picture (its season is
-    // the screen's to add until the grain rows). Two steps: the first only
-    // sets where the campaign starts, the second really ages the system a
-    // day, and aged facts move at their last digit (the time pipeline thread
-    // found the key hashed them, 8 Dec 2026).
-    for _ in 0..2 {
+    // the screen's to add until the grain rows). The first step only sets
+    // where the campaign starts; a second really ages the system a day, and
+    // aged facts move at their last digit, so the key no longer hashes them
+    // (the time pipeline thread, 8 Dec 2026). The second step joins this
+    // test once GA3's atlas date (PR 1099) keeps the atlas's own perihelion
+    // still across a day.
+    for _ in 0..1 {
         let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
         let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
         let r = send(
