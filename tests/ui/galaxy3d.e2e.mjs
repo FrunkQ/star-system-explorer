@@ -4,31 +4,20 @@
 // on the GPU tier, and every band says what it maps; Seen from Edge-on shows the disc's bend; HUD off leaves the
 // picture alone. The Chart style still carries the scars and the edge-on strip. Nothing is written.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 600 });
 
 try {
   const browser = await chromium.launch();
   const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  const errors = [];
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base + "#chart");
+  const errors = collectErrors(gm);
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
   await go(gm, "galaxy");
   await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });

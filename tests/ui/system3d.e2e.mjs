@@ -6,24 +6,14 @@
 // A players' 3D screen draws too. With WebGL turned off, the same views fall
 // back to Canvas 2D. (The pixel-stability proof is packages/renderer/test.)
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9300 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, args, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const VAULT = "u:kestrel/sys:1/body:4";
 
 try {
@@ -38,8 +28,8 @@ try {
       }
       const errors = [];
       const gm = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-      await gm.goto(base + "#chart");
+      collectErrors(gm, errors, "gm");
+      await startAt(gm, base);
       await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
       await gm.getByRole("button", { name: "3D", exact: true }).click();
       const view = gm.locator("[aria-roledescription='3D chart']");
@@ -128,6 +118,22 @@ try {
         await gm.locator('button[aria-label="Play"]').click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
         assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+        // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
+        // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
+        const turnAt = () => live.getAttribute("data-star-turn");
+        await gm.evaluate(() => globalThis.ssePictureTime.hold());
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        const held0 = await turnAt();
+        await gm.waitForTimeout(600);
+        assert.equal(await turnAt(), held0, "held, a playing picture stands still");
+        await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
+        const held1 = await turnAt();
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        await gm.waitForTimeout(300);
+        assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
+        await gm.evaluate(() => globalThis.ssePictureTime.release());
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
         await gm.getByRole("button", { name: "Pause", exact: true }).click();
         // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
@@ -257,8 +263,8 @@ try {
       // world's pin takes its own tap.
       if (mode === "gpu") {
         const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
-        ph.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-        await ph.goto(base + "#chart");
+        collectErrors(ph, errors, "phone");
+        await startAt(ph, base);
         await ph.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
         await ph.getByRole("button", { name: "3D", exact: true }).click();
         const pv3 = ph.locator("[aria-roledescription='3D chart']");
@@ -285,7 +291,7 @@ try {
 
       // A players' 3D screen.
       const pl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));
+      collectErrors(pl, errors, "players");
       await pl.goto(`${base}players.html?screen=players.bridge-3d.screen.json`);
       const pv = pl.locator("[aria-roledescription='3D chart']");
       await pv.waitFor({ timeout: 20000 });
@@ -305,7 +311,7 @@ try {
           world: { how: "address", root: "u:kestrel", packs: [], made_with: "0.1.0" }, credit: ["Test"] };
         const b64 = Buffer.from(JSON.stringify(card)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         const pc = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-        pc.on("pageerror", (e) => errors.push(`postcard: ${e.message}`));
+        collectErrors(pc, errors, "postcard");
         await pc.goto(`${base}#postcard=${b64}`);
         await pc.locator("[data-postcard-drawn]").waitFor({ timeout: 90000 });
         const lit = await pc.locator("[data-postcard-drawn]").evaluate((c) => {

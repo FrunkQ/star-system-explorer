@@ -20,7 +20,7 @@
   in later parts; a level not drawn here is passed over and says why on the place line.
 -->
 <script lang="ts" module>
-  import { BuildTimes } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, BuildTimes } from "../../../ui-contract/src/index.ts";
   // How long each level's reads took on this device, for this visit only (design 6A: "it knows how long").
   const times = new BuildTimes();
 </script>
@@ -77,8 +77,9 @@
   const host = { hot: false, data_saver: typeof navigator !== "undefined" && !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData, memory_over: false, asked: true };
   let failed = $state<string | null>(null);
 
-  // The clock of the journey: real seconds, camera travel only (never the campaign's clock).
-  let raf = 0;
+  // The clock of the journey: the picture time's seconds (CLK4; real seconds unless held and stepped for film), camera
+  // travel only (never the campaign's clock).
+  let raf = () => {};
   let last = 0;
   let waiting = $state<number | null>(null);
   // The start level's slow turn while the way down gets ready, radians about the page's up (not under reduced motion).
@@ -96,10 +97,10 @@
     if (resting || turn !== 0) turn = startTurn(turn, dt, resting);
     if (now - clock > 250) clock = now;
     last = now;
-    raf = requestAnimationFrame(tick);
+    raf = pictureFrame(tick);
   }
-  raf = requestAnimationFrame(tick);
-  onDestroy(() => cancelAnimationFrame(raf));
+  raf = pictureFrame(tick);
+  onDestroy(() => raf());
 
   const frame = $derived(plan ? journeyAt(plan, t) : null);
   // The warm-up: the next level to read, one at a time in the order the journey needs them.
