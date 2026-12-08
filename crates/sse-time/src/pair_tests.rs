@@ -568,34 +568,97 @@ fn show_accretors() {
 
 /// BX4: a 5 + 2.2 solar mass pair 5 au apart. The 5 shares an envelope with
 /// its companion and leaves a white dwarf close by; when the companion swells
-/// it feeds the white dwarf, which saves gas for novae at first, then burns it
-/// steadily and with a wind as the flow grows, reaches the Chandrasekhar mass
-/// and explodes as a type Ia supernova, flinging its companion away.
+/// it feeds the white dwarf, which saves nothing for novae at first, then burns
+/// the gas steadily, then (as the flow passes the steady band) burns with a wind
+/// that throws most of it away, until the donor is stripped bare. The white
+/// dwarf never reaches the type Ia mass: with the transfer paced by its true
+/// rate the steady window is short (Nomoto et al. 2007; Hachisu, Kato and
+/// Nomoto 1999 need a heavier white dwarf or a longer steady phase). The
+/// single-degenerate channel is a logged model gap (`handover/status/binaries.md`);
+/// type Ia from two white dwarfs merging is tested below.
 #[test]
-fn a_fed_white_dwarf_flares_grows_and_explodes() {
+fn a_fed_white_dwarf_flares_burns_then_blows_a_wind() {
     let l = two(5.0, 2.2, 5.0, 0.0, 13_700.0, &[]);
     let kinds: Vec<&str> = l.events.iter().map(|e| e.kind.as_str()).collect();
-    for want in ["novae", "steady_burning", "type_ia"] {
+    for want in ["novae", "steady_burning", "wind_burning", "stripped"] {
         assert!(kinds.contains(&want), "{want} missing from {kinds:?}");
     }
+    let at = |k: &str| l.events.iter().find(|e| e.kind == k).unwrap().age_myr;
+    assert!(at("novae") <= at("steady_burning") && at("steady_burning") <= at("wind_burning"));
     let nova = l.events.iter().find(|e| e.kind == "novae").unwrap();
     let rec = nova.numbers["recurrence_yr"];
     assert!((10.0..1e7).contains(&rec), "{rec}");
     let mb = nova.numbers["peak_magnitude"];
     assert!((-10.0..-4.0).contains(&mb), "{mb}");
+    assert_eq!(nova.numbers["kept_share"], 0.0);
     // Each kind is told once.
     assert_eq!(kinds.iter().filter(|k| **k == "novae").count(), 1);
-    let ia = l.events.iter().find(|e| e.kind == "type_ia").unwrap();
-    assert!(ia.numbers["white_dwarf_mass"] >= 1.38);
-    assert!(ia.numbers["companion_speed_kms"] > 0.0);
-    // Nothing is left of the white dwarf: one star from then on.
-    let after: Vec<&PairRow> = l.rows.iter().filter(|r| r.age_myr > ia.age_myr).collect();
-    assert!(!after.is_empty() && after.iter().all(|r| r.b.is_none()));
+    // Steady burning keeps the gas; the wind throws most of it away.
+    let steady = l
+        .events
+        .iter()
+        .find(|e| e.kind == "steady_burning")
+        .unwrap();
+    assert_eq!(steady.numbers["kept_share"], 1.0);
+    let wind = l.events.iter().find(|e| e.kind == "wind_burning").unwrap();
+    assert!(wind.numbers["kept_share"] < 0.5, "{:?}", wind.numbers);
+    assert!(wind.numbers["transfer_msun_yr"] > steady.numbers["transfer_msun_yr"]);
+    // No explosion, and the white dwarf stays well under the type Ia mass.
+    assert!(!kinds.contains(&"type_ia"), "{kinds:?}");
+    let ia = PairSettings::default().type_ia_msun;
+    for r in &l.rows {
+        for s in std::iter::once(&r.a).chain(r.b.iter()) {
+            if s.phase == "white dwarf" {
+                assert!(s.mass_msun < ia, "{} at {} Myr", s.mass_msun, r.age_myr);
+            }
+        }
+    }
     // While fed, the rows say what the white dwarf does with the gas.
     assert!(l.rows.iter().any(|r| r
         .accretion
         .as_ref()
         .is_some_and(|a| a.kind == "novae" && a.recurrence_yr > 0.0)));
+}
+
+/// BX4 / remnant contact: two white dwarfs drawn together by gravitational
+/// waves are torn apart at contact; past the type Ia mass the merged white
+/// dwarf explodes and nothing is left, under it they merge into one. The
+/// 4.5 + 2.25 pair at 0.25 au shares two envelopes and leaves 1.11 solar
+/// masses of white dwarfs that touch at 532 Myr; read once with the type Ia
+/// mass at its 1.38 (a merger) and once with it set just under their total
+/// (the same contact explodes). Close double white dwarfs from this model top
+/// out near 1.3 solar masses, so the mass is moved rather than the pair.
+#[test]
+fn two_white_dwarfs_merge_or_explode_by_their_total() {
+    let run = |ia: f64| {
+        let set = PairSettings {
+            type_ia_msun: ia,
+            ..PairSettings::default()
+        };
+        two_with(4.5, 2.25, 0.25, 0.0, 13_700.0, &[], &set, "sse4")
+    };
+    let kinds = |l: &PairLine| -> Vec<String> { l.events.iter().map(|e| e.kind.clone()).collect() };
+    let merged = run(1.38);
+    assert!(
+        kinds(&merged).contains(&"merger".to_string()),
+        "{:?}",
+        kinds(&merged)
+    );
+    assert!(!kinds(&merged).contains(&"type_ia".to_string()));
+    let m = merged.events.iter().find(|e| e.kind == "merger").unwrap();
+    let blown = run(1.0);
+    let k = kinds(&blown);
+    assert!(k.contains(&"type_ia".to_string()), "{k:?}");
+    let ia = blown.events.iter().find(|e| e.kind == "type_ia").unwrap();
+    assert!(
+        (ia.age_myr - m.age_myr).abs() < 1.0,
+        "{} {}",
+        ia.age_myr,
+        m.age_myr
+    );
+    assert!(ia.numbers["total_mass"] >= 1.0 && ia.numbers["total_mass"] < 1.38);
+    // Nothing is left: no star at all after the explosion.
+    assert!(blown.rows.iter().all(|r| r.age_myr <= ia.age_myr + 1e-9));
 }
 
 /// BX4: a cataclysmic variable's white dwarf flares as classical novae and
@@ -771,6 +834,236 @@ fn a_fed_neutron_star_is_recycled_to_milliseconds() {
     assert!(ev.why.contains("spins it up"), "{}", ev.why);
 }
 
+/// Re-roll fault F6: the accretion torque turns over at equilibrium (Ghosh
+/// and Lamb 1979). Spin relaxes towards the equilibrium period with an
+/// e-folding mass of J_eq / sqrt(G M r_m), never jumping to it, and a star
+/// left faster than equilibrium as the feed weakens is spun down (Tauris 2012).
+#[test]
+fn the_accretion_torque_turns_over_at_equilibrium() {
+    let run = |p: f64, peq: f64, dm_msun: f64| {
+        sse_physics::run(
+            "sse.remnant.accretion_spin_up",
+            &[p, 1.8e38, 2.78e30, 25_000.0, peq, dm_msun * 1.989e30],
+        )
+        .unwrap()[0]
+    };
+    // Faster than equilibrium: spun down, not held.
+    let held = run(1.0e-3, 1.9e-3, 1.0e-3);
+    assert!(held > 1.0e-3 && held < 1.9e-3, "{held}");
+    // A tenth of a solar mass from a slow pulsar does not reach equilibrium;
+    // ten times that reaches it to within a part in a thousand.
+    let tenth = run(5.0, 1.9e-3, 0.1);
+    assert!(tenth > 1.2 * 1.9e-3, "{tenth}");
+    let whole = run(5.0, 1.9e-3, 1.0);
+    assert!((whole / 1.9e-3 - 1.0).abs() < 1e-3, "{whole}");
+    // Fed in many small steps or one large one, the same spin.
+    let mut p = 5.0;
+    for _ in 0..1000 {
+        p = run(p, 1.9e-3, 1.0e-4);
+    }
+    assert!((p / tenth - 1.0).abs() < 1e-9, "{p} {tenth}");
+}
+
+/// Gravitational waves from a slightly lopsided crust cap an accreting
+/// neutron star's spin where their torque equals the gas's (Bildsten 1998):
+/// near 730 Hz at 1e-9 solar masses a year (Chakrabarty et al. 2003), and no
+/// fed neutron star in a sweep of pairs spins past the cap at its own feed.
+#[test]
+fn gravitational_waves_cap_a_recycled_pulsars_spin() {
+    let limit = |rate_msun_yr: f64| {
+        sse_physics::run(
+            "sse.remnant.gravitational_wave_spin_limit",
+            &[
+                1.8e38,
+                2.78e30,
+                12_400.0,
+                rate_msun_yr * 1.989e30 / 3.155_76e7,
+            ],
+        )
+        .unwrap()[0]
+    };
+    let p = limit(1e-9);
+    assert!((1.0e-3..1.8e-3).contains(&p), "{p}");
+    // Steep in spin: a hundred times the feed is only 2.5 times the spin.
+    assert!((limit(1e-9) / limit(1e-7) - 2.512).abs() < 0.01);
+    let mut fed = 0;
+    for k in 0..12 {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: 15.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: 1.5,
+            }),
+            separation_au: 4.0,
+            eccentricity: 0.0,
+        };
+        let l = age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            13_700.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap();
+        for a in l.rows.iter().filter_map(|r| r.accretion.as_ref()) {
+            if a.spin_period_s <= 0.0 {
+                continue;
+            }
+            fed += 1;
+            // Never past the cap at the Eddington rate, the most it keeps.
+            assert!(a.spin_period_s > 0.8e-3, "sys:{k}: {} s", a.spin_period_s);
+        }
+    }
+    assert!(fed > 0, "no fed neutron star in the sweep");
+}
+
+/// Re-roll fault F7: a companion drawn inside a living star (a kick or the
+/// orbit's losses bringing its closest approach within the star's radius) is
+/// engulfed, a common envelope or a merger; the orbit never runs on inside
+/// a star until the step limit stops the line. The first 100 Myr hold every
+/// case (the kicked neutron star meets its companion at about 20 Myr).
+#[test]
+fn a_companion_inside_a_star_is_engulfed() {
+    for k in 0..80 {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: 12.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: 1.2,
+            }),
+            separation_au: 3.0,
+            eccentricity: 0.0,
+        };
+        let l = age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            100.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap();
+        assert!(
+            !l.why.iter().any(|w| w.contains("steps were needed")),
+            "sys:{k}: {:?}",
+            l.why
+        );
+        let r_au = |r: &SideRow| r.radius_rsun * 6.957e8 / 1.495_978_707e11;
+        for row in &l.rows {
+            let (a, Some(b)) = (&row.a, &row.b) else {
+                continue;
+            };
+            if row.separation_au <= 0.0 {
+                continue;
+            }
+            let peri = row.separation_au * (1.0 - row.eccentricity);
+            for s in [a, b] {
+                // A star that can fill its lobe (alive, not stripped bare).
+                let living = s.lobe_fill > 0.0;
+                assert!(
+                    !living || peri > r_au(s),
+                    "sys:{k} at {} Myr: a {} star of {} solar radii holds its companion at {} au",
+                    row.age_myr,
+                    s.phase,
+                    s.radius_rsun,
+                    peri
+                );
+            }
+        }
+    }
+}
+
+/// Two remnants drawn together by gravitational waves never run on to the
+/// orbit's floor: a white dwarf fills its lobe and gives steadily or is torn
+/// apart, two neutron stars or black holes merge on touching, and a pair with
+/// nothing alive left is not stepped at a dead star's main-sequence pace.
+#[test]
+fn remnants_drawn_together_meet_their_end() {
+    let pair = |k: u32, m1: f64, m2: f64, a: f64| {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: m1,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: m2,
+            }),
+            separation_au: a,
+            eccentricity: 0.0,
+        };
+        age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            13_700.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap()
+    };
+    let lines = [
+        ("two white dwarfs", two(3.0, 1.5, 0.08, 0.0, 13_700.0, &[])),
+        ("a white dwarf and a neutron star", pair(32, 12.0, 1.2, 3.0)),
+        ("two black holes", pair(7, 25.0, 22.0, 3.0)),
+        (
+            "a neutron star and a black hole flung apart",
+            pair(6, 20.0, 15.0, 2.0),
+        ),
+    ];
+    let au = 6.957e8 / 1.495_978_707e11;
+    for (what, l) in &lines {
+        assert!(
+            !l.why.iter().any(|w| w.contains("steps were needed")),
+            "{what}: {:?}",
+            l.why
+        );
+        assert_eq!(l.rows.last().unwrap().age_myr, 13_700.0, "{what}");
+        for r in &l.rows {
+            let Some(b) = &r.b else { continue };
+            let dead = |p: &str| matches!(p, "white dwarf" | "neutron star" | "black hole");
+            if r.separation_au <= 0.0 || !dead(&r.a.phase) || !dead(&b.phase) {
+                continue;
+            }
+            let peri = r.separation_au * (1.0 - r.eccentricity);
+            assert!(
+                peri > (r.a.radius_rsun + b.radius_rsun) * au,
+                "{what} at {} Myr: {} au between a {} and a {}",
+                r.age_myr,
+                peri,
+                r.a.phase,
+                b.phase
+            );
+        }
+    }
+    let kinds =
+        |i: usize| -> Vec<&str> { lines[i].1.events.iter().map(|e| e.kind.as_str()).collect() };
+    assert!(kinds(0).contains(&"merger"), "{:?}", kinds(0));
+    assert!(
+        kinds(1).contains(&"ultracompact-x-ray-binary"),
+        "{:?}",
+        kinds(1)
+    );
+    let bh = lines[2].1.rows.last().unwrap();
+    assert!(
+        bh.b.is_none() && bh.a.phase == "black hole" && bh.a.mass_msun > 14.0,
+        "{bh:?}"
+    );
+}
+
 /// BX-reach: a brown dwarf feeding a neutron star after the period bounce
 /// gives from its whole (degenerate) mass, so the feed runs to the end of
 /// the line instead of creeping at 1e-8 solar masses a step until the step
@@ -828,4 +1121,33 @@ fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
         "{}",
         donor.mass_msun
     );
+}
+
+/// A donor's rate follows the star: each step is paced by what the donor
+/// would give, so a capped step is followed by a shorter one. (Paced by the
+/// rate the capped step let through, the rate froze at its first step's
+/// value: this subgiant gave 1.5e-7 M☉/yr from first touch to its last
+/// envelope, while it swelled to nine times its Roche lobe.)
+#[test]
+fn a_donor_gives_as_fast_as_it_overfills() {
+    let l = two(5.0, 2.2, 5.0, 0.0, 900.0, &[]);
+    let fed: Vec<&PairRow> = l
+        .rows
+        .iter()
+        .filter(|r| r.donor.as_deref() == Some("u:t/sys:0/star:1") && r.transfer_msun_yr > 0.0)
+        .collect();
+    assert!(fed.len() > 10, "{}", fed.len());
+    let rates: Vec<f64> = fed.iter().map(|r| r.transfer_msun_yr).collect();
+    let hi = rates.iter().copied().fold(0.0, f64::max);
+    let fill = fed
+        .iter()
+        .map(|r| r.b.as_ref().map_or(0.0, |b| b.lobe_fill))
+        .fold(0.0, f64::max);
+    // The 2 M☉ subgiant gives on its thermal timescale, about 1e-6 to 1e-5
+    // M☉/yr at its height, and the flow keeps it within a few times its lobe.
+    assert!(hi > 1e-6 && hi < 1e-4, "{hi}");
+    assert!(fill < 6.0, "fill {fill}");
+    // Its rate rises and falls with it rather than holding one value.
+    let lo_late = fed.last().unwrap().transfer_msun_yr;
+    assert!(hi > 10.0 * lo_late, "{hi} then {lo_late}");
 }

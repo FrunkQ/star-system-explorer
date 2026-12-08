@@ -2226,11 +2226,17 @@ impl Kernel {
             let t = now_myr + elapsed_myr;
             let xyz = st.at(&pin, t).xyz_pc;
             let in_home = star.to_string().starts_with(&format!("{}/", st.galaxy));
+            // The cell that lists it now: a cell's systems are those in it at
+            // its frame's start (`Stars::cell`), so the slot's cell is read
+            // there too, or a star that crossed a cell face since would be
+            // named in one cell and listed in its neighbour.
+            let t0 = st.frame_of(t) as f64 * st.params.frame_myr;
+            let cell = st.cell_at(st.at(&pin, t0).xyz_pc, t0);
             Ok((
                 serde_json::json!({
                     "galaxy": st.galaxy.to_string(),
                     "in_home": in_home,
-                    "cell": st.cell_at(xyz, t),
+                    "cell": cell,
                     "xyz_pc": xyz,
                 }),
                 t / 1000.0,
