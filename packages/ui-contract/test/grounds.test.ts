@@ -44,7 +44,7 @@ const pose = poseOfGlobe("u:sol/mars", 30, 20, 3.39e6);
 const at: Whereabouts = {
   scope: "u:sol",
   now_yr: 4.6e9,
-  instrument: "body",
+  instrument: "sse.workspace.gm.body",
   scale: "world",
   view: { style: "true", seen: "free", band: "visible" },
   selected: "u:sol/mars",

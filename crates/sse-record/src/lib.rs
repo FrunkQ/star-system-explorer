@@ -51,6 +51,9 @@ pub const ACTOR_KIND: &str = "actor.kind";
 pub const MISC_PREFIX: &str = "misc.";
 /// The writer that is always allowed for `misc.*` and listed by default.
 pub const GM_WRITER: &str = "gm";
+/// The default ladder's lowest rung (`sse_observe::view::Ladder`): what a
+/// holding or link read with no data view to hand is shown at.
+pub const LOWEST_TIER: &str = "obvious";
 /// Longest note text, bytes.
 pub const MAX_NOTE_BYTES: usize = 16_384;
 
@@ -134,15 +137,18 @@ impl Audience {
             }
         })
     }
-    /// Does `audience` (a seat's audience id) get to see it? The GM always does.
-    pub fn includes(&self, audience: &str) -> bool {
-        if audience == GM_WRITER {
-            return true;
-        }
+    /// The audience as names (`["everyone"]`, `["gm"]` or a list), as
+    /// `sse_core::access::sees` reads it.
+    pub fn names(&self) -> Vec<String> {
         match self {
-            Audience::Named(n) => n == "everyone",
-            Audience::Only(v) => v.iter().any(|a| a == audience),
+            Audience::Named(n) => vec![n.clone()],
+            Audience::Only(v) => v.clone(),
         }
+    }
+    /// Does `audience` (a seat's audience id) get to see it? The GM always
+    /// does (`sse_core::access::sees`, untiered).
+    pub fn includes(&self, audience: &str) -> bool {
+        sse_core::access::sees(audience, &self.names(), None, None)
     }
     fn to_value(&self) -> Value {
         match self {
@@ -213,14 +219,12 @@ impl Note {
     /// May `audience` see it, given the tiers its data view shows at the
     /// note's address (`None`: no view applies, so only untiered notes)?
     pub fn visible_to(&self, audience: &str, shown_tiers: Option<&[String]>) -> bool {
-        if audience == GM_WRITER {
-            return true;
-        }
-        self.audience.includes(audience)
-            && match &self.tier {
-                None => true,
-                Some(t) => shown_tiers.is_some_and(|s| s.iter().any(|x| x == t)),
-            }
+        sse_core::access::sees(
+            audience,
+            &self.audience.names(),
+            self.tier.as_deref(),
+            shown_tiers,
+        )
     }
 }
 

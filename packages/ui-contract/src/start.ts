@@ -82,3 +82,39 @@ export function checkStartLines(doc: StartLinesDoc): string[] {
   }
   return out;
 }
+
+/** One step of what a start line does: a screen command (screen-commands.ts) and its arguments. */
+export interface StartStep {
+  command: string;
+  args: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * What a start line (or a walk's opening) does, as screen commands run in order through the shell's one door (DR3a).
+ * `onWorkshop` says whether a screen belongs to the Workshop's rail; `world` is the world a world screen opens on
+ * (the selected one, else the first planet). "Carry on" and a walk are the shell's own (they wait for the campaign
+ * and for the door), so they give no steps here; a line naming nothing this build does gives none either.
+ */
+export function startSteps(a: StartOpens | { door: "starter"; starter: string }, o: { onWorkshop: (screen: string) => boolean; world?: string }): StartStep[] {
+  const step = (command: string, args: Record<string, unknown> = {}): StartStep => ({ command, args });
+  if ("door" in a) {
+    if (a.door === "sol") return [step("sol", a.then ? { then: a.then } : {})];
+    if (a.door === "starter" && "starter" in a) return [step("starter", { id: a.starter })];
+    if (a.door === "grow") return [step("make", { tab: "generate" })];
+    if (a.door === "bring") return [step("campaign")];
+    return [];
+  }
+  if ("desk" in a) return [step("desk", { desk: a.desk })];
+  if ("screen" in a) return [step(o.onWorkshop(a.screen) ? "workshop" : "system"), step("screen", { screen: a.screen })];
+  if ("world" in a) return [step("world", o.world ? { address: o.world } : {}), step("screen", { screen: a.world })];
+  if ("dialog" in a) {
+    if (a.dialog === "ask") return [step("agents", a.orac ? { orac: a.orac } : {})];
+    if (a.dialog === "grow") return [step("make", { tab: "generate" })];
+    if (a.dialog === "bring") return [step("campaign")];
+    if (a.dialog === "share") return [step("share")];
+    return [];
+  }
+  if ("control" in a) return [step(a.control === "light" ? "view_more" : "sound")];
+  if ("link" in a) return [step("link", { url: a.link })];
+  return [];
+}
