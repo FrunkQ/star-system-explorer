@@ -140,7 +140,14 @@ try {
     await shot(gm, `held-${vp}`);
     await gm.mouse.up();
     await followed.waitFor({ timeout: 20000 });
-    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash1);
+    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash1).catch(async (e) => {
+      // Said if it fails: where the strip and the screen were when the change never landed.
+      const said = await gm.evaluate(() => {
+        const st = document.querySelector('[data-strip="orbit"]');
+        return { app: { ...(document.querySelector(".app"))?.dataset }, strip: st?.getAttribute("aria-label"), figure: st?.querySelector("[data-strip-figure]")?.className, text: (st)?.innerText.slice(0, 300), followed: (document.querySelector("[data-followed]"))?.innerText.slice(0, 200) };
+      });
+      throw new Error(`${e.message}\n${JSON.stringify(said)}`);
+    });
     const hash2 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await strip.locator("[data-strip-mark]").focus();
     await gm.keyboard.press("ArrowRight");
