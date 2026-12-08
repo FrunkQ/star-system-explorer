@@ -227,8 +227,9 @@ pub fn events(
 }
 
 /// A place in the galaxy's frame (kpc): radius from an exponential disc (the
-/// sum of two exponentials, r e^(-r/rd)), azimuth uniform, height from a
-/// two-sided exponential of the kind's layer; a sphere of the same scale for a
+/// sum of two exponentials, r e^(-r/rd)), azimuth uniform, height from the
+/// kind's layer (core collapse in the young stars' Gaussian, the rest a
+/// two-sided exponential); a sphere of the same scale for a
 /// galaxy with no disc.
 fn place(g: &Galaxy, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> u64) -> [f64; 3] {
     let rd = g.now.disc_kpc.max(0.1);
@@ -242,11 +243,17 @@ fn place(g: &Galaxy, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> u64) -> 
         let sz = m::sqrt((1.0 - cz * cz).max(0.0));
         return [r * sz * m::cos(az), r * sz * m::sin(az), r * cz];
     }
+    let v = d.unit(q(4));
+    if k == Kind::CoreCollapse {
+        // Young stars' Gaussian layer (the envelope's vertical law at its floor).
+        let sd = b.envelope.vertical_sd_pc(0.0);
+        let z = crate::event_tree::normal_draw(sd, -8.0 * sd, 8.0 * sd, v) / 1000.0;
+        return [r * m::cos(az), r * m::sin(az), z];
+    }
     let h_pc = match k {
-        Kind::CoreCollapse | Kind::GammaRayBurst => b.envelope.gas_height_pc,
+        Kind::GammaRayBurst => b.envelope.gas_height_pc,
         _ => b.envelope.thin_height_pc,
     };
-    let v = d.unit(q(4));
     let z = if v < 0.5 {
         h_pc * m::ln(2.0 * v.max(1.0e-300))
     } else {

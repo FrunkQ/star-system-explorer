@@ -171,11 +171,14 @@ pub fn shell(d: i64) -> Vec<[i64; 3]> {
 /// best fit in a few dozen cells (grand zoom design 6.6), so a universe's
 /// home sits where its wish is best met, not merely nearest the origin. With no fit anywhere
 /// searched, the halo nearest the middle of the range is taken and marked.
-/// A halo's disc scale length today by G3's rule (`galaxy.rs`: the disc
-/// factor times spin over root 2 times the virial radius), kpc.
+/// A halo's disc scale length today, kpc, without growing its galaxy: the
+/// scale its gas lands with, spin over root 2 times the virial radius (Mo,
+/// Mao and White 1998). The stellar disc G3 measures comes out about a
+/// fifth shorter (it grew inside-out), the same for every halo, so the
+/// ranking of fits is the same.
 pub fn disc_kpc_of(hs: &Haloes, gp: &crate::galaxy::GalaxyParams, h: &Halo) -> f64 {
     let (r_vir, _) = gp.virial(hs.cosmo, h.mass, 1.0);
-    gp.disc_factor * h.spin / m::sqrt(2.0) * r_vir
+    h.spin / m::sqrt(2.0) * r_vir
 }
 
 pub fn choose(

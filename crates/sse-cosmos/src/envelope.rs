@@ -36,7 +36,7 @@ use sse_core::{Address, Seed};
 /// Pack settings (`provides.other.cosmology.envelope`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct EnvelopeParams {
-    /// Scale heights, pc: gas and young stars, thin disc, thick disc.
+    /// Scale heights, pc: gas (and the stars forming in it), thin disc, thick disc.
     pub gas_height_pc: f64,
     pub thin_height_pc: f64,
     pub thick_height_pc: f64,
@@ -57,6 +57,20 @@ pub struct EnvelopeParams {
     pub texture_cell_pc: f64,
     /// Velocity dispersion of disc stars at the Sun's radius (km/s), rising inward as exp(-R / 2 R_d).
     pub sigma_kms: f64,
+    /// The disc's vertical heating: stars' vertical dispersion at 10 Gyr
+    /// (km/s), its growth exponent with age, and the floor young stars
+    /// are born with; the midplane density they oscillate in (solar masses
+    /// per pc^3). Stars of one age stand in a Gaussian of spread
+    /// sigma_z / nu, nu = sqrt(4 pi G rho_0): the star draws' heights and
+    /// the young stars whose deaths make the local supernova rate.
+    #[serde(default = "sigma_z_10_default")]
+    pub sigma_z_10: f64,
+    #[serde(default = "sigma_floor_default")]
+    pub sigma_floor: f64,
+    #[serde(default = "sigma_exponent_default")]
+    pub sigma_exponent: f64,
+    #[serde(default = "midplane_density_default")]
+    pub midplane_density: f64,
     /// Hazard distances: sterilising supernova (pc), close passage (pc), lethal gamma-ray burst (kpc).
     pub sterilising_pc: f64,
     pub encounter_pc: f64,
@@ -68,6 +82,48 @@ pub struct EnvelopeParams {
     /// Active-nucleus dose: black hole mass gained in the last `agn_window_gyr`, per 1e6
     /// solar masses, times (1 kpc / R)^2.
     pub agn_window_gyr: f64,
+}
+
+fn sigma_z_10_default() -> f64 {
+    25.0
+}
+fn sigma_floor_default() -> f64 {
+    5.0
+}
+fn sigma_exponent_default() -> f64 {
+    0.35
+}
+fn midplane_density_default() -> f64 {
+    0.1
+}
+
+/// km/s in pc per Myr, and G in pc^3 per solar mass per Myr^2.
+const KMS_PC_MYR: f64 = 1e3 * 1e6 * sse_core::sheet::YR_JULIAN / sse_core::sheet::PC;
+const G_PC3: f64 = sse_core::sheet::GM_SUN
+    * (1e6 * sse_core::sheet::YR_JULIAN)
+    * (1e6 * sse_core::sheet::YR_JULIAN)
+    / (sse_core::sheet::PC * sse_core::sheet::PC * sse_core::sheet::PC);
+
+impl EnvelopeParams {
+    /// Vertical velocity dispersion of stars of an age, km/s.
+    pub fn sigma_z_kms(&self, age_gyr: f64) -> f64 {
+        let grow = m::pow((age_gyr / 10.0).max(1.0e-3), self.sigma_exponent);
+        (self.sigma_z_10 * grow).max(self.sigma_floor)
+    }
+
+    /// Vertical oscillation frequency in the midplane, per Myr.
+    pub fn nu_per_myr(&self) -> f64 {
+        m::sqrt(4.0 * m::PI * G_PC3 * self.midplane_density)
+    }
+
+    /// Height spread of stars of an age, pc: in the harmonic well each
+    /// star's height is A cos(phase) with a Rayleigh amplitude of scale
+    /// sigma_z / nu, so the stars of one age stand in a Gaussian of that
+    /// spread. Young stars hug the plane, old ones spread wide (re-roll
+    /// fault F17's second part: every age had stood at 300 pc).
+    pub fn vertical_sd_pc(&self, age_gyr: f64) -> f64 {
+        self.sigma_z_kms(age_gyr) * KMS_PC_MYR / self.nu_per_myr()
+    }
 }
 
 impl Default for EnvelopeParams {
@@ -86,6 +142,10 @@ impl Default for EnvelopeParams {
             texture_sigma_dex: 0.2,
             texture_cell_pc: 50.0,
             sigma_kms: 35.0,
+            sigma_z_10: sigma_z_10_default(),
+            sigma_floor: sigma_floor_default(),
+            sigma_exponent: sigma_exponent_default(),
+            midplane_density: midplane_density_default(),
             sterilising_pc: 10.0,
             encounter_pc: 0.1,
             grb_kpc: 2.0,
@@ -400,7 +460,11 @@ impl GalaxyEnvelope<'_> {
             * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
                 + e.thick_share * vz(e.thick_height_pc));
         let sfr = s.sfr * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
-        let cc = s.cc_rate * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
+        // Core-collapse progenitors die within tens of Myr, at the young
+        // stars' height spread (the floor), not the gas's.
+        let sd = e.vertical_sd_pc(0.0);
+        let young = m::exp(-0.5 * (p.z_pc / sd) * (p.z_pc / sd)) / (m::sqrt(2.0 * m::PI) * sd);
+        let cc = s.cc_rate * 1.0e9 * young * arm * tex;
         let ia = s.ia_rate
             * 1.0e9
             * ((1.0 - e.thick_share) * vz(e.thin_height_pc)

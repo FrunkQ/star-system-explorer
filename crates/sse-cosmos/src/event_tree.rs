@@ -125,6 +125,44 @@ fn laplace_share(h: f64, a: f64, b: f64) -> f64 {
     (cdf(b) - cdf(a)).max(0.0)
 }
 
+/// The error function (Abramowitz and Stegun 1964, 7.1.26: within 1.5e-7).
+fn erf(x: f64) -> f64 {
+    let t = 1.0 / (1.0 + 0.3275911 * x.abs());
+    let poly = t
+        * (0.254829592
+            + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    let y = 1.0 - poly * m::exp(-x * x);
+    if x >= 0.0 {
+        y
+    } else {
+        -y
+    }
+}
+
+/// Share of a Gaussian layer of spread sd (pc) between heights a and b.
+fn normal_share(sd: f64, a: f64, b: f64) -> f64 {
+    let k = 1.0 / (m::sqrt(2.0) * sd);
+    (0.5 * (erf(b * k) - erf(a * k))).max(0.0)
+}
+
+/// A height between a and b from a Gaussian layer of spread sd, by its
+/// inverse CDF at u in [0, 1) (bisection: the same answer everywhere).
+pub(crate) fn normal_draw(sd: f64, a: f64, b: f64, u: f64) -> f64 {
+    let k = 1.0 / (m::sqrt(2.0) * sd);
+    let (fa, fb) = (erf(a * k), erf(b * k));
+    let want = fa + u * (fb - fa);
+    let (mut lo, mut hi) = (a, b);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if erf(mid * k) < want {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    (0.5 * (lo + hi)).clamp(a, b)
+}
+
 /// A height between a and b from a two-sided exponential profile of scale h, by its
 /// inverse CDF at u in [0, 1).
 fn laplace_draw(h: f64, a: f64, b: f64, u: f64) -> f64 {
@@ -201,7 +239,9 @@ impl Events<'_> {
         }
         // Per year per pc^2 summed over the lattice, times the cell area and 1e6 yr per Myr.
         let area = dx * dy * 1.0e6;
-        let vc = laplace_share(e.gas_height_pc, lo[2], hi[2]);
+        // Core-collapse progenitors stand in the young stars' layer (the
+        // envelope's vertical law at its floor).
+        let vc = normal_share(e.vertical_sd_pc(0.0), lo[2], hi[2]);
         let vi = (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2])
             + e.thick_share * laplace_share(e.thick_height_pc, lo[2], hi[2]);
         let (cc, ia) = (cc * area * vc, ia * area * vi);
@@ -396,7 +436,7 @@ impl Events<'_> {
                 ];
                 let v = |q: u64| (bits[q as usize] as f64 + 0.5) / 33_554_432.0;
                 let z = match kind {
-                    Kind::CoreCollapse => laplace_draw(e.gas_height_pc, lo[2], hi[2], v(0)),
+                    Kind::CoreCollapse => normal_draw(e.vertical_sd_pc(0.0), lo[2], hi[2], v(0)),
                     _ => {
                         let thin =
                             (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2]);

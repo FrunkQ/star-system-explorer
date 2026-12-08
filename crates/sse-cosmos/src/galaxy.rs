@@ -27,8 +27,9 @@
 //! - Black hole: seeded, grows steadily with its galaxy and in merger-driven
 //!   bursts; a big black hole in a big halo stops the hot halo cooling
 //!   (radio-mode feedback, Croton et al. 2006), smoothly, with no threshold.
-//! - Shape: disc scale length from spin and virial radius (Mo, Mao and White
-//!   1998, simplified); a major merger moves stars into a bulge and triggers
+//! - Shape: gas lands with the scale length spin and virial radius give it
+//!   (Mo, Mao and White 1998), and the disc's scale length is measured off
+//!   the stars the rings hold; a major merger moves stars into a bulge and triggers
 //!   a starburst; a disc heavy for its halo grows a bar (Efstathiou, Lake and
 //!   Negroponte 1982). Morphology is a classification rule over these numbers.
 
@@ -97,8 +98,6 @@ pub struct GalaxyParams {
     pub quench_black_hole: f64,
     /// A galaxy counts as quenched below this specific star formation rate, per year.
     pub quenched_ssfr: f64,
-    /// Disc scale length = f (spin / sqrt 2) R_vir.
-    pub disc_factor: f64,
     /// Bar instability below this Efstathiou-Lake-Negroponte value.
     pub bar_threshold: f64,
     /// Steps between stored history points.
@@ -144,7 +143,6 @@ impl Default for GalaxyParams {
             quench_halo_slope: 2.0,
             quench_black_hole: 3.0e7,
             quenched_ssfr: 1.0e-11,
-            disc_factor: 0.6,
             bar_threshold: 1.1,
             history_every: 5,
             structure: Default::default(),
@@ -201,6 +199,9 @@ pub struct Galaxy {
     /// Length of a ring step, Gyr.
     #[serde(default, skip_serializing)]
     pub ring_step_gyr: f64,
+    /// The scale length the rings are laid out on (the landing scale today), kpc.
+    #[serde(default, skip_serializing)]
+    pub ring_rd_kpc: f64,
     pub step_gyr: f64,
     pub t_start_gyr: f64,
     /// DM4: the circular speed now, (r kpc, v km/s) on log-spaced radii
@@ -402,14 +403,15 @@ pub fn evolve_feeding(
     let rd_now = {
         let a_n = a_of_t(&table, t0 + dt * f64::from(n.max(1) - 1) + dt);
         let (r_vir, _) = p.virial(c, halo.mass_at(1.0 / a_n - 1.0), a_n);
-        p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir
+        halo.spin / m::sqrt(2.0) * r_vir
     };
     let geo = crate::rings::Geometry::new(&p.rings, rd_now);
     let mut rings = crate::rings::DiscGas::new(&geo, &p.rings, ring_dt);
     let mut disc_steps = Vec::with_capacity((n / every) as usize);
     // Gas landed since the last ring step (and its metals and fallen-back
     // share), and the factor bursts have taken off the rings' gas since.
-    let (mut pot, mut pot_metals, mut pot_back, mut ring_scale) = (0.0_f64, 0.0_f64, 0.0_f64, 1.0_f64);
+    let (mut pot, mut pot_metals, mut pot_back, mut ring_scale) =
+        (0.0_f64, 0.0_f64, 0.0_f64, 1.0_f64);
     let mut sfr_gyr = 0.0_f64;
     // Baryons the stand-in mergers brought that the supply still owes.
     let mut owed = 0.0_f64;
@@ -617,7 +619,12 @@ pub fn evolve_feeding(
         let z1 = 1.0 / a1 - 1.0;
         let mh1 = halo.mass_at(z1);
         let (r_vir1, v_c1) = p.virial(c, mh1, a1);
-        let disc = p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir1;
+        // The disc's scale length: measured off its stars (an exponential
+        // disc's mass-weighted mean radius is twice its scale length), or,
+        // before it has any, the length its gas lands with.
+        let disc = rings
+            .scale_length(&geo)
+            .unwrap_or(halo.spin / m::sqrt(2.0) * r_vir1);
         let st = GalaxyState {
             t_gyr: t + dt,
             z: z1,
@@ -662,6 +669,7 @@ pub fn evolve_feeding(
         active_nuclei: agn,
         disc: disc_steps,
         ring_step_gyr: ring_dt,
+        ring_rd_kpc: rd_now,
         step_gyr: dt,
         t_start_gyr: t0,
         rotation,

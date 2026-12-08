@@ -180,7 +180,10 @@ fn mass_metallicity_relation() {
         if stars > 1.0e8 {
             // Calibrations differ by up to 0.7 dex at low mass (Kewley and Ellison 2008); the
             // direct method used here is the high one, so a factor 3.
-            assert!(within(z, want, 3.0), "Z at 1e{lm}: {z:.4} against {want:.4}");
+            assert!(
+                within(z, want, 3.0),
+                "Z at 1e{lm}: {z:.4} against {want:.4}"
+            );
         }
         // Metallicity rises with mass, then flattens above about 1e10.5 stars
         // (Andrews and Martini 2013's turnover), where the relation's own
@@ -322,13 +325,56 @@ fn solar_neighbourhood_history() {
         .position(|r| mw_kpc(&g, r.outer_kpc) >= 8.2)
         .unwrap();
     let sun = &d.rings[si];
-    // The Sun formed 4.57 Gyr ago from gas of [Fe/H] = 0 by definition; within 0.2 dex.
-    let k = m::floor((c.p.now_gyr - 4.57 - d.t_start_gyr) / d.step_gyr) as usize;
-    let at_birth = d.feh_history[si][k];
-    println!("at birth {at_birth:.3}");
+    // The Sun formed 4.57 Gyr ago from gas of [Fe/H] = 0 by definition, and
+    // has since wandered: it is 0.17 +- 0.04 dex richer than the mean of
+    // today's local stars of its age, which says it was born further in,
+    // near 6.6 kpc (Wielen, Fuchs and Dettbarn 1996). Follow every ring's
+    // births within 0.5 Gyr of the Sun's through the migration to the
+    // Sun's ring now: their mean birth [Fe/H] must sit 0.17 below the Sun's
+    // (within 0.15 dex), and gas of the Sun's [Fe/H] must have been within
+    // two migration spreads inside the Sun's radius when it formed.
+    let gp = GalaxyParams::default();
+    let geo = crate::rings::Geometry::new(&gp.rings, g.ring_rd_kpc);
+    let n = sun.formed.len();
+    let born_at = c.p.now_gyr - 4.57;
+    let (mut w, mut wf) = (0.0, 0.0);
+    for k in 0..n {
+        if (d.time(k) - born_at).abs() > 0.5 {
+            continue;
+        }
+        for (j, r) in d.rings.iter().enumerate() {
+            if r.formed[k] <= 0.0 {
+                continue;
+            }
+            let mut v = vec![0.0; d.rings.len()];
+            v[j] = 1.0;
+            for rd in &d.disc_kpc[k..n] {
+                crate::rings::Migration::new(&geo, &gp.rings, d.step_gyr, *rd).apply(&mut v);
+            }
+            w += r.formed[k] * v[si];
+            wf += r.formed[k] * v[si] * r.feh[k];
+        }
+    }
+    let mean = wf / w;
+    let kb = m::floor((born_at - d.t_start_gyr) / d.step_gyr) as usize;
+    let solar_at = d
+        .rings
+        .windows(2)
+        .find(|p| p[0].feh[kb] >= 0.0 && p[1].feh[kb] < 0.0)
+        .map(|p| mw_kpc(&g, p[1].inner_kpc))
+        .unwrap_or(0.0);
+    let reach = 2.0 * 3.6 * m::sqrt(4.57 / 8.0);
+    println!(
+        "Sun's age-mates here: mean birth [Fe/H] {mean:.2} (born here {:.2}); solar gas then at {solar_at:.1} kpc (Milky Way scaled), reach {reach:.1}",
+        sun.feh[kb]
+    );
     assert!(
-        at_birth.abs() < 0.2,
-        "[Fe/H] at the Sun's birth {at_birth:.2}"
+        (mean + 0.17).abs() < 0.15,
+        "age-mates' mean birth [Fe/H] {mean:.2} against -0.17"
+    );
+    assert!(
+        solar_at < 8.2 && solar_at > 8.2 - reach,
+        "solar gas 4.57 Gyr ago at {solar_at:.1} kpc"
     );
     // No G-dwarf problem: under 5% of long-lived stars below [Fe/H] = -1 (observed about 1 to 2%).
     let tot: f64 = sun.formed.iter().sum();

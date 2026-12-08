@@ -78,13 +78,9 @@ pub struct StarParams {
     pub q_min: f64,
     pub triple_share: f64,
     pub feh_scatter: f64,
-    /// Velocity dispersions at 10 Gyr (km/s) and their growth exponent with age.
+    /// Radial velocity dispersion at 10 Gyr (km/s); it grows with age as
+    /// the vertical one does (the envelope's `sigma_exponent`, `sigma_floor`).
     pub sigma_r_10: f64,
-    pub sigma_z_10: f64,
-    pub sigma_floor: f64,
-    pub sigma_exponent: f64,
-    /// Midplane density for vertical oscillation, solar masses per pc^3.
-    pub midplane_density: f64,
     /// Birth cluster mass function ~ M^-2 between these (solar masses).
     pub cluster_min: f64,
     pub cluster_max: f64,
@@ -151,10 +147,6 @@ impl Default for StarParams {
             triple_share: 0.25,
             feh_scatter: 0.1,
             sigma_r_10: 40.0,
-            sigma_z_10: 25.0,
-            sigma_floor: 5.0,
-            sigma_exponent: 0.35,
-            midplane_density: 0.1,
             cluster_min: 50.0,
             cluster_max: 1.0e5,
             cell_rotation_kms_kpc: 26.83,
@@ -323,10 +315,6 @@ pub struct Stars<'a> {
 }
 
 const KMS_PC_MYR: f64 = 1e3 * 1e6 * sse_core::sheet::YR_JULIAN / sse_core::sheet::PC;
-const G_PC3: f64 = sse_core::sheet::GM_SUN
-    * (1e6 * sse_core::sheet::YR_JULIAN)
-    * (1e6 * sse_core::sheet::YR_JULIAN)
-    / (sse_core::sheet::PC * sse_core::sheet::PC * sse_core::sheet::PC);
 
 /// Share of a cumulative history's births by `t`.
 fn birth_share(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
@@ -562,25 +550,9 @@ impl<'a> Stars<'a> {
     }
 
     /// The disc's vertical frequency, per Myr (harmonic about the plane).
-    fn nu(&self) -> f64 {
-        m::sqrt(4.0 * m::PI * G_PC3 * self.params.midplane_density)
-    }
-
-    /// Vertical velocity dispersion of stars of an age, pc per Myr: the
-    /// disc's heating with age (`sigma_z_10`, `sigma_exponent`), with a floor.
-    fn sigma_z_pc_myr(&self, age_gyr: f64) -> f64 {
-        let p = &self.params;
-        let grow = m::pow((age_gyr / 10.0).max(1.0e-3), p.sigma_exponent);
-        (p.sigma_z_10 * grow).max(p.sigma_floor) * KMS_PC_MYR
-    }
-
-    /// Height spread of stars of an age, pc: in the harmonic well each
-    /// star's height is A cos(phase) with a Rayleigh amplitude of scale
-    /// σ_z/ν (`complete`), so the stars of one age stand in a Gaussian of
-    /// that spread. Young stars hug the plane, old ones spread wide
-    /// (re-roll fault F17's second part: every age had stood at 300 pc).
+    /// Height spread of stars of an age, pc (the envelope's vertical law).
     pub(crate) fn vertical_sd_pc(&self, age_gyr: f64) -> f64 {
-        self.sigma_z_pc_myr(age_gyr) / self.nu()
+        self.env.params.vertical_sd_pc(age_gyr)
     }
 
     /// Share per pc, at height `z_pc`, of the stars born at one age: the
@@ -944,15 +916,16 @@ impl<'a> Stars<'a> {
         let r0 = m::hypot(x, y);
         let phi_now = m::atan2(y, x);
         let age = (t_now_gyr - birth).max(0.0);
-        let grow = m::pow((age / 10.0).max(1.0e-3), p.sigma_exponent);
-        let sr = (p.sigma_r_10 * grow).max(p.sigma_floor) * KMS_PC_MYR;
-        let sz = (p.sigma_z_10 * grow).max(p.sigma_floor) * KMS_PC_MYR;
+        let ep = &self.env.params;
+        let grow = m::pow((age / 10.0).max(1.0e-3), ep.sigma_exponent);
+        let sr = (p.sigma_r_10 * grow).max(ep.sigma_floor) * KMS_PC_MYR;
+        let sz = ep.sigma_z_kms(age) * KMS_PC_MYR;
         // Angular and epicyclic frequencies from the galaxy's rotation
         // curve (DM4): κ² = 2 Ω² (1 + d ln v / d ln r).
         let (v_c, slope) = self.env.circular(r0 / 1000.0);
         let omega = v_c * KMS_PC_MYR / r0;
         let kappa = m::sqrt(2.0 * (1.0 + slope).max(0.05)) * omega;
-        let nu = m::sqrt(4.0 * m::PI * G_PC3 * p.midplane_density);
+        let nu = ep.nu_per_myr();
         let rayleigh = |u: f64| m::sqrt(-2.0 * m::ln(u.max(1.0e-300)));
         let amp_r = sr / kappa * rayleigh(d.unit(i(17)));
         let phase_r = 2.0 * m::PI * d.unit(i(18));
