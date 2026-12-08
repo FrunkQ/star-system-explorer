@@ -193,6 +193,8 @@
       if (phase !== "choose") takeOff();
       // DN5: arriving over the site (the zoom down from System True, a press on a map) has no descent.
       scout = !!asked.arrive;
+      if (asked.arrive) hover = asked.arrive.height_m > eyeM ? Math.min(hoverTop, asked.arrive.height_m) : null;
+      backUp = asked.arrive?.back ?? null;
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: near ? (near.name ?? near.original_name) : "" };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
@@ -253,6 +255,18 @@
    */
   let scout = $state(false);
   let hover = $state<number | null>(null);
+  /** Where the zoom came down from: wheeling up past the top of the hover goes back there. */
+  let backUp = $state.raw<NonNullable<Arrive["back"]> | null>(null);
+  /**
+   * DN5: an arrival over a site in hand (asked for, or its ground being read): the page says where it is coming down
+   * instead of the choosing map, which flashed up for a moment between the zoom and the ground (grand zoom timing, 7 Dec).
+   */
+  const arriving = $derived.by<{ lat: number; lon: number; height_m: number } | null>(() => {
+    const asked = watching ? null : ctx?.workspace.landing_site;
+    if (asked?.arrive && (!subject || asked.body === subject.address)) return { lat: asked.lat_deg, lon: asked.lon_deg, height_m: asked.arrive.height_m };
+    if (scout && phase !== "down" && site) return { lat: site.lat, lon: site.lon, height_m: hover ?? eyeM };
+    return null;
+  });
   // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>("capsule");
   const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : JSON.stringify(landerPick === "party" ? "capsule" : landerPick));
@@ -486,6 +500,13 @@
     if (!scout || phase !== "down" || watching) return;
     e.preventDefault();
     const h0 = hover ?? eyeM;
+    // At the top already and going up: back to where the zoom came down from, the camera as it was (DN5).
+    if (e.deltaY > 0 && h0 >= hoverTop * 0.999 && backUp && ctx?.goPlace) {
+      const b = backUp;
+      ctx.goPlace(b.place);
+      if (b.camera) ctx.workspace.aim = b.camera;
+      return;
+    }
     const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
     hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
   }
@@ -574,6 +595,7 @@
     phase = "choose";
     scout = false;
     hover = null;
+    backUp = null;
     openings = [];
     near = null;
     far = null;
@@ -1283,6 +1305,8 @@
     <GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} first={inside.first} />
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
+  {:else if arriving}
+    <p class="quiet" data-arriving>Coming down over {fmtLat(arriving.lat)}, {fmtLon(arriving.lon)} at {fmtM(arriving.height_m)}: reading the ground there…</p>
   {:else if !tiles}
     <p class="quiet">Reading {subject.label}'s surface…</p>
   {:else if phase === "choose" || phase === "loading"}
@@ -1378,7 +1402,7 @@
     </div>
     {#if phase === "flying" || phase === "down"}
     <p class="note quiet" data-ground-note>
-      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
+      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}{backUp ? ", and on up back to where you came down from" : ""}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
       {#if openings.length}{openings.length} stretch{openings.length === 1 ? "" : "es"} of fallen lava tube roof lie within 25 km (the kernel's cave survey): each is cut down to the tube's floor; going inside waits for interior sites.{/if}
       {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
       {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
