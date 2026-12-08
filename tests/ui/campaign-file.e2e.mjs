@@ -137,6 +137,16 @@ try {
   assert.ok(photo?.base64 && photo.sha256 && photo.subject, "the photograph is in the file, with its fingerprint and world");
   assert.deepEqual(file.workspace.made.lenses.map((l) => l.id), [mine.id], "another campaign's lens stays out of the file");
   assert.equal(file.state_hash, h1);
+  assert.equal(file.record_public, undefined, "GM notes are not marked for publishing unless chosen");
+  // "Include GM notes" marks the file so Explorers keeps the record when it is published (Alex 8 Dec 2026).
+  await cd.locator("[data-notes-travel]").check();
+  const [dl2] = await Promise.all([gm.waitForEvent("download"), cd.getByRole("button", { name: "Save campaign" }).click()]);
+  const npath = join(tmpdir(), `campaign-notes-${port}.json.gz`);
+  await dl2.saveAs(npath);
+  const noted = JSON.parse(gunzipSync(readFileSync(npath)).toString("utf8"));
+  assert.equal(noted.record_public, true, "the chosen download is marked");
+  assert.equal(noted.state_hash, h1);
+  assert.equal((await kept(gm)).record_public, undefined, "the browser's own copy is never marked");
 
   // Another browser opens it whole: same state, same campaign id, the role and the photograph back.
   const other = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
