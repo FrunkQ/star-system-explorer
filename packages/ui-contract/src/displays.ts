@@ -83,3 +83,59 @@ export function screenKey(room: string | null, part: string | null): string {
   const p = part && /^[1-4]$/.test(part) ? `.${part}` : "";
   return `sse4.screen.${room ?? "alone"}${p}`;
 }
+
+/**
+ * A screen kept on this computer: a name the GM gave it, the seat it shows, its split, and the display it sat on
+ * (where on the desktop, and the display's own label). Kept per computer (displays belong to the machine, not the
+ * campaign), so the next session reopens every screen in its place at one press.
+ */
+export interface KeptScreen {
+  name: string;
+  seat: string;
+  split: Split;
+  at: { label: string; left: number; top: number; width: number; height: number } | null;
+}
+
+/** The preference the kept screens live under (`sse4.screens.kept`). */
+export const KEPT_SCREENS = "screens.kept";
+
+/** The kept screens from their stored text; anything malformed is dropped, never fatal. */
+export function keptScreensFrom(raw: string | null): KeptScreen[] {
+  let v: unknown;
+  try {
+    v = JSON.parse(raw ?? "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(v)) return [];
+  const num = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  return v.flatMap((k): KeptScreen[] => {
+    if (!k || typeof k !== "object") return [];
+    const { name, seat, split, at } = k as Record<string, unknown>;
+    if (typeof name !== "string" || !name || typeof seat !== "string" || !seat || !isSplit(split)) return [];
+    const a = at as Record<string, unknown> | null;
+    const place = a && typeof a === "object" && typeof a.label === "string" && num(a.left) && num(a.top) && num(a.width) && num(a.height) ? { label: a.label, left: a.left as number, top: a.top as number, width: a.width as number, height: a.height as number } : null;
+    return [{ name: name.slice(0, 40), seat, split, at: place }];
+  });
+}
+
+/** Keep a screen: one per display (or per name, for a window with no display), the newest choice winning. */
+export function keepScreen(list: readonly KeptScreen[], s: KeptScreen): KeptScreen[] {
+  const same = (k: KeptScreen) => (s.at && k.at ? k.at.label === s.at.label && k.at.left === s.at.left && k.at.top === s.at.top : k.name === s.name);
+  return [...list.filter((k) => !same(k)), s];
+}
+
+/** Forget a kept screen by its name. */
+export function forgetScreen(list: readonly KeptScreen[], name: string): KeptScreen[] {
+  return list.filter((k) => k.name !== name);
+}
+
+/**
+ * The display a kept screen goes back to: the same label in the same place; else the same label (moved); else a
+ * display of the same size in the same place (relabelled). Null when none fits: the screen then opens a window to drag.
+ */
+export function placeKept(k: KeptScreen, displays: readonly Display[]): Display | null {
+  const a = k.at;
+  if (!a) return null;
+  return displays.find((d) => d.label === a.label && d.left === a.left && d.top === a.top) ?? displays.find((d) => d.label === a.label) ?? displays.find((d) => d.left === a.left && d.top === a.top && d.width === a.width && d.height === a.height) ?? null;
+}
