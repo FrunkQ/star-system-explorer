@@ -194,21 +194,13 @@ impl Kernel {
         let latest = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
-        let ev = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: vec![a.clone()],
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: u.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                ..Default::default()
-            },
-            evidence: Evidence::Authored,
-            publisher: Publisher::new("gm", "rehost", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let ev = author::seal(author_event(
+            kinds::AUTHORED_SET,
+            t,
+            u.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "rehost", "1"),
+        ))?;
         let id = u
             .chronicle
             .append(ev)

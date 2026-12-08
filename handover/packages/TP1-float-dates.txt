@@ -16,7 +16,7 @@
 # (three desks thread, with TM3b).
 1 crates/sse-cosmos/src/patch.rs
 1 crates/sse-formation/src/leftovers.rs
-2 crates/sse-kernel/src/lib.rs
+1 crates/sse-kernel/src/lib.rs
 1 crates/sse-kernel/src/nav.rs
 1 crates/sse-logic/src/blocks.rs
 2 crates/sse-sense/src/fog.rs
