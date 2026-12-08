@@ -338,6 +338,14 @@
       "about": "Crews."
     },
     {
+      "key": "designs",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Ship, station and land structure designs (sse.design/1)."
+    },
+    {
       "key": "difficulty",
       "rule": "whole",
       "physics": true,

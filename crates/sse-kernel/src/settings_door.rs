@@ -63,7 +63,14 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
     read::<sse_nav::build::ShipParts>(
-        &["palette", "ship_design", "builds", "station_design", "tech"],
+        &[
+            "palette",
+            "ship_design",
+            "builds",
+            "station_design",
+            "tech",
+            "designs",
+        ],
         false,
     ),
 ];

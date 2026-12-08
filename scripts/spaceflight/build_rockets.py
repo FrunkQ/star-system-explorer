@@ -198,9 +198,17 @@ for s, (sid, is_strap) in [(s, x) for s in used_stages.values() for x in stage_p
     n = int(num(s["NEng"]) or 0)
     if n:
         f["engine_count"] = fig(n, "")
+    if not (L and D):
+        L, D, unsized = 1, 1.0, True
+    else:
+        unsized = False
     shape = {"hint": "lathe", "length_m": L, "radius_m": D / 2}
     h = HAND.get(s["Stage_Name"])
-    if h:
+    if unsized:
+        # sse.part/1 refuses a shape with no size (YD0); GCAT leaves carriers and interstages unsized.
+        shape = {"hint": "lathe", "length_m": 1, "radius_m": 0.5, "profile": [[0, 1], [1, 1]],
+                 "shape_src": "estimated: GCAT gives no size (a carrier aircraft or an interstage); a 1 m stand-in so the shape reads"}
+    elif h:
         shape["profile"] = h["profile"] if "profile" in h else [[0, 1], [1, round(h["taper_to_m"] / D, 4)]]
         shape["shape_src"] = "checked by hand: " + h["why"]
     elif is_strap:

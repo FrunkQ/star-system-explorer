@@ -2682,7 +2682,7 @@ pub enum Request {
         #[ts(optional)]
         history: Option<bool>,
     },
-    /// SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it
+    /// SD1: keep a ship design in the campaign (`sse.design/1`: what it
     /// is made from: a build recipe, a ship record or a pack ship id), one
     /// dated universe event (a public fact about ships: it travels with a
     /// published campaign, unlike the GM's record) at

@@ -18,63 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// A figure on a part, with where it comes from.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Figure {
-    pub v: f64,
-    #[serde(default)]
-    pub unit: String,
-    #[serde(default)]
-    pub src: String,
-    #[serde(default)]
-    pub mark: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub why: Option<String>,
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Shape {
-    pub hint: String,
-    pub length_m: f64,
-    pub radius_m: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub profile: Option<Vec<[f64; 2]>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub span_m: Option<f64>,
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Scale {
-    pub law: String,
-    #[serde(default)]
-    pub stretch: bool,
-    #[serde(default)]
-    pub widen: bool,
-    #[serde(default)]
-    pub with_volume: Vec<String>,
-    #[serde(default)]
-    pub with_area: Vec<String>,
-    #[serde(default)]
-    pub src: String,
-}
-
-/// One part of the palette, as much of it as the sums read.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Part {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    #[serde(default)]
-    pub figures: BTreeMap<String, Figure>,
-    pub shape: Shape,
-    pub scale: Scale,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub advance: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wall_material: Option<String>,
-}
+// The part record itself is `sse.part/1` (crate::part, YD0); the sums
+// read it as it stands.
+pub use crate::part::{Figure, Part, Scale, Shape};
 
 /// What a part of a kind weighs per unit of one of its own figures.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -132,6 +78,12 @@ pub struct ShipParts {
     /// figures, for the station sums (None until a pack gives them).
     pub station: Option<crate::station::StationRules>,
     pub limits: Option<crate::station::StationLimits>,
+    /// YD0: the pack each part in force comes from (part id to pack id), so
+    /// a kept build can pin its parts packs.
+    pub from_pack: BTreeMap<String, String>,
+    /// YD0: the designs packs carry (`designs`, `sse.design/1`), by id, a
+    /// later pack's design of the same id winning.
+    pub designs: BTreeMap<String, crate::design::Design>,
 }
 
 impl ShipParts {
@@ -172,6 +124,16 @@ impl ShipParts {
                     }
                 }
             }
+            for d in other
+                .get("designs")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Ok(d) = crate::design::Design::read(d) {
+                    out.designs.insert(d.id.clone(), d);
+                }
+            }
             if let Some(r) = other.get("ship_design") {
                 if let Ok(r) = serde_json::from_value::<sums::DesignRules>(r.clone()) {
                     out.rules = r;
@@ -204,7 +166,13 @@ impl sse_physics::Settings for ShipParts {
         for (m, l) in stack.iter().zip(&layers) {
             check(l).map_err(|e| format!("{}: {e}", m.id))?;
         }
-        Ok(ShipParts::from_stack(layers.iter()))
+        let mut out = ShipParts::from_stack(layers.iter());
+        for (m, l) in stack.iter().zip(&layers) {
+            for id in part_ids(l) {
+                out.from_pack.insert(id, m.id.clone());
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -214,7 +182,14 @@ impl sse_physics::Settings for ShipParts {
 pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
     let o = &m.provides.other;
     let mut out = BTreeMap::new();
-    for k in ["palette", "ship_design", "builds", "station_design", "tech"] {
+    for k in [
+        "palette",
+        "ship_design",
+        "builds",
+        "station_design",
+        "tech",
+        "designs",
+    ] {
         if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
             out.insert(k.to_string(), v);
         }
@@ -234,6 +209,45 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
     out
 }
 
+/// Caps on what one pack carries (Yard design section 9.1; Sol today holds
+/// about 1,230 parts, so the parts cap sits above the design's 500).
+pub const MAX_PARTS: usize = 5000;
+pub const MAX_DESIGNS: usize = 500;
+
+/// The ids of the parts one pack's layer holds, in its palette and its held files.
+fn part_ids(other: &BTreeMap<String, Value>) -> Vec<String> {
+    let mut lists: Vec<&Value> = vec![];
+    if let Some(p) = other.get("palette") {
+        lists.push(&p["parts"]);
+    }
+    for f in held_files(other) {
+        if let Some(h) = other.get("contents").and_then(|c| c.get(&f)) {
+            lists.push(&h["parts"]);
+        }
+    }
+    lists
+        .into_iter()
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter_map(|x| x["id"].as_str().map(String::from))
+        .collect()
+}
+
+impl ShipParts {
+    /// The packs a build's parts come from, bottom of the stack first.
+    pub fn packs_of(&self, r: &Recipe) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for b in &r.parts {
+            if let Some(p) = self.from_pack.get(&b.part) {
+                if !out.contains(p) {
+                    out.push(p.clone());
+                }
+            }
+        }
+        out
+    }
+}
+
 fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
     match other.get("builds").map(|b| &b["parts"]) {
         Some(Value::String(s)) => vec![s.clone()],
@@ -248,14 +262,10 @@ fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
 /// Every part, held part file, ship and station rule block in one pack's
 /// layer reads.
 fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
-    let part = |x: &Value, at: &str| {
-        serde_json::from_value::<Part>(x.clone())
-            .map(|_| ())
-            .map_err(|e| {
-                let id = x["id"].as_str().unwrap_or("a part");
-                format!("{at} {id}: {e}")
-            })
-    };
+    let part = |x: &Value, at: &str| Part::read(x).map(|_| ()).map_err(|e| format!("{at}: {e}"));
+    if part_ids(other).len() > MAX_PARTS {
+        return Err(format!("a pack holds at most {MAX_PARTS} parts"));
+    }
     if let Some(p) = other.get("palette") {
         for x in p["parts"].as_array().into_iter().flatten() {
             part(x, "palette part")?;
@@ -271,6 +281,16 @@ fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
             .flatten()
         {
             part(x, &format!("{f} part"))?;
+        }
+    }
+    if let Some(d) = other.get("designs") {
+        let list = d.as_array().ok_or("designs must be a list")?;
+        if list.len() > MAX_DESIGNS {
+            return Err(format!("a pack carries at most {MAX_DESIGNS} designs"));
+        }
+        for x in list {
+            crate::design::Design::read(x)
+                .map_err(|e| format!("design {}: {e}", x["id"].as_str().unwrap_or("?")))?;
         }
     }
     if let Some(r) = other.get("station_design") {

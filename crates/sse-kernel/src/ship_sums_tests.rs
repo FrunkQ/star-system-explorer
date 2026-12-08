@@ -292,8 +292,8 @@ fn campaign() -> Kernel {
 /// design part.
 fn far_trader() -> J {
     json!({
-        "format": "sse.ship.design/1", "id": "far-trader", "name": "Far trader", "class": "ship",
-        "made": {"ship": {"name": "Far trader", "accel_g": 1.0, "exhaust_km_s": 4.4, "wet_t": 400.0, "dry_t": 250.0,
+        "format": "sse.design/1", "id": "far-trader", "name": "Far trader", "class": "ship",
+        "made": {"stated": {"name": "Far trader", "accel_g": 1.0, "exhaust_km_s": 4.4, "wet_t": 400.0, "dry_t": 250.0,
                           "fuels": ["hydrogen-oxygen"], "landing": {"legs": true, "max_touchdown_m_s": 3.0}}},
     })
 }
@@ -318,7 +318,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
     assert_eq!(full["type"], "ship_sums_are", "{full}");
     let s = &full["sums"];
     assert_eq!(s["design"]["name"], "Far trader");
-    assert_eq!(s["design"]["made"], "ship");
+    assert_eq!(s["design"]["made"], "stated");
     // Half the propellant aboard: less delta-v than full tanks, the design unchanged.
     let half = ask(
         &mut k,
@@ -338,7 +338,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
     assert_eq!(listed["type"], "designs_listed", "{listed}");
     assert_eq!(listed["designs"].as_array().unwrap().len(), 1);
     assert_eq!(
-        listed["designs"][0]["design"]["made"]["ship"]["wet_t"],
+        listed["designs"][0]["design"]["made"]["stated"]["wet_t"],
         400.0
     );
     assert_eq!(listed["designs"][0]["source"], "v3:test#7");
@@ -369,7 +369,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
 fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     let mut k = campaign();
     let b = example("kestrel");
-    let d = json!({"format": "sse.ship.design/1", "id": "my-hopper", "name": "My hopper", "made": {"build": b}});
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "name": "My hopper", "made": {"build": b}});
     assert_eq!(
         ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}))["type"],
         "design_kept"
@@ -379,8 +379,7 @@ fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     assert_eq!(by_design["sums"]["record"], by_build["sums"]["record"]);
     assert_eq!(by_design["sums"]["totals"], by_build["sums"]["totals"]);
 
-    let of =
-        json!({"format": "sse.ship.design/1", "id": "tug", "made": {"of": "chemical-transfer"}});
+    let of = json!({"format": "sse.design/1", "id": "tug", "made": {"of": "chemical-transfer"}});
     assert_eq!(
         ask(
             &mut k,
@@ -396,11 +395,80 @@ fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     assert_eq!(a["sums"]["record"], b["sums"]["record"]);
 }
 
+/// YD0: a kept build pins the packs its parts came from and keeps its year;
+/// a stated design's marks ride with it; a pack may carry designs.
+#[test]
+fn a_kept_build_pins_its_parts_packs_and_year() {
+    let mut k = Kernel::new();
+    let text = |p: &str| -> J { serde_json::from_str(sse_builtin::text(p)).unwrap() };
+    let mut set = json!({
+        "format": "sse.pack/1", "id": "acme.tugs", "version": "1.0.0", "kind": ["universe"], "kernel_range": ">=0.1",
+        "licence": "CC-BY-4.0",
+        "provides": {"other": {"designs": [{
+            "format": "sse.design/1", "id": "acme.hopper", "name": "Hopper", "year": 2040,
+            "made": {"build": example("kestrel")}
+        }]}}
+    });
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), text("packs/base-parts/pack.json"), set.clone()]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "yd", "seed": "yd0"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+
+    // A pack's design sums with no campaign copy, at its own year.
+    let s = ask(&mut k, json!({"op": "ship_sums", "design": "acme.hopper"}));
+    assert_eq!(s["type"], "ship_sums_are", "{s}");
+    assert_eq!(s["sums"]["design"]["year"], 2040);
+
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "year": 2061, "made": {"build": example("kestrel")}});
+    let r = ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}));
+    assert_eq!(r["type"], "design_kept", "{r}");
+    let kept = &ask(&mut k, json!({"op": "designs"}))["designs"][0]["design"];
+    assert_eq!(kept["year"], 2061);
+    let pin = &kept["parts_from"][0];
+    assert_eq!(pin["id"], "sse.base-parts", "{kept}");
+    assert!(
+        pin["fingerprint"]
+            .as_str()
+            .unwrap()
+            .starts_with("sse.base-parts@"),
+        "{pin}"
+    );
+
+    // Stated figures say whether they were imported; a wrong mark is refused.
+    let mut v3 = far_trader();
+    v3["made"]["stated"]["marks"] = json!({"exhaust_km_s": "imported", "wet_t": "authored"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    v3["made"]["stated"]["marks"] = json!({"wet_t": "measured"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["code"], "bad_design", "{r}");
+
+    // A pack design that does not read refuses its pack, in words.
+    set["provides"]["other"]["designs"][0]["made"] = json!({"wings": true});
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), set]}),
+    );
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    assert!(r["report"].as_str().unwrap().contains("acme.hopper"), "{r}");
+}
+
 #[test]
 fn a_design_that_does_not_sum_is_refused_when_kept() {
     let mut k = campaign();
-    let nowhere =
-        json!({"format": "sse.ship.design/1", "id": "ghost", "made": {"of": "no-such-ship"}});
+    let nowhere = json!({"format": "sse.design/1", "id": "ghost", "made": {"of": "no-such-ship"}});
     let r = ask(
         &mut k,
         json!({"op": "keep_design", "design": nowhere, "at_s": 0}),
