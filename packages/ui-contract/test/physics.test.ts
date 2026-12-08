@@ -1,15 +1,16 @@
-// U3 acceptance: open a real flow, change a parameter, see the diff and the
-// badge. Physics changes are documents (a campaign pack with an explicit
-// `replaces`), validated by the kernel before they can be adopted, and
-// adopted by one intent through the same session every seat uses.
+// U3 acceptance, on change sets (track BE): open a real flow, change a setting, see the effect and the badge.
+// Physics changes are items of one draft set, tried by the kernel (`try_changes`) before they can be adopted; a check
+// the change moves is shown and adopted only once the GM confirms it ("That is what I mean"), never re-based. The
+// campaign pack is built from the adopted sets and loaded by one intent through the same session every seat uses.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
-import { campaignPack, diffFlow, editFlow, flowColumns, packFor, providerOf, CAMPAIGN_PACK, type PackDoc } from "../src/physics.ts";
-import { adoptRequest, benchRef, declineRequest, draftId, draftParam, previewRequest, withdrawRequest } from "../src/physics-edit.ts";
+import { diffFlow, editFlow, flowColumns, providerOf, type PackDoc } from "../src/physics.ts";
+import { benchRef, declineRequest } from "../src/physics-edit.ts";
+import { adoptDraft, campaignPackId, campaignShell, confirmDeparture, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
 import type { SystemScene } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -29,19 +30,15 @@ test("flows draw left to right by depth", () => {
   assert.equal(flowColumns(star).flat().length, star.nodes.length);
 });
 
-test("a campaign pack replaces the base flow explicitly and diffs cleanly", () => {
+test("a flow edit never touches the base flow and diffs cleanly", () => {
   const f = providerOf([pack], CLIMATE)!.doc;
   const g = editFlow(f, [{ node: "teq", param: "redistribution", before: 0.25, after: 0.5 }]);
   assert.equal(f.nodes[1]!.params!.redistribution, 0.25, "the base flow is never touched");
   assert.deepEqual(diffFlow(f, g), { params: [{ node: "teq", param: "redistribution", before: 0.25, after: 0.5 }], structure: [] });
-  const c = campaignPack([pack], [g])!;
-  assert.equal(c.id, CAMPAIGN_PACK);
-  assert.deepEqual(c.replaces, [{ flow: CLIMATE, pack: "sse.base-physics", range: "^0.1.0" }]);
-  assert.equal(packFor([pack], []), null, "no requests: the base physics as shipped");
   assert.throws(() => editFlow(f, [{ node: "nope", param: "x", before: 0, after: 1 }]));
 });
 
-test("open a real flow, change a parameter, see diff and badge", async () => {
+test("open a real flow, change a setting, confirm the checks it moves, adopt, undo", async () => {
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), scene.universe, [pack], k.scratch);
@@ -60,37 +57,38 @@ test("open a real flow, change a parameter, see diff and badge", async () => {
     const bench = benchRef(shipped, ws, CLIMATE)!;
     assert.equal(s.flowDoc(CLIMATE)!.pack, "sse.base-physics");
 
-    // Change a parameter: a draft request with a diff; nothing changes yet.
-    const draft = draftParam(s, ws, CLIMATE, "teq", "redistribution", 0.5)!;
-    assert.equal(draft.id, draftId(CLIMATE));
-    assert.deepEqual(draft.edits, [{ node: "teq", param: "redistribution", before: 0.25, after: 0.5 }]);
-    assert.equal(s.stack().campaign, null);
-    const p = await previewRequest(s, ws, draft, bench.ref);
-    assert.ok(p.ok, p.problems.join("; "));
-    const teq = p.values.find((v) => v.kind === "planet.equilibrium_temperature")!;
-    assert.ok(teq.after!.value > teq.before!.value * 1.18 && teq.after!.value < teq.before!.value * 1.19, "f 1/4 → 1/2 raises T_eq by 2^¼");
-    assert.equal(teq.after!.publisher.split("/")[0], CAMPAIGN_PACK);
-    assert.equal((await s.derive(bench.ref)).ok && s.stack().hash, stack0, "a preview restores the stack in force");
-
-    // Out of the atom's range: the kernel rejects it, so it can never be adopted.
-    const bad = draftParam(s, ws, CLIMATE, "teq", "redistribution", 7)!;
-    const pb = await previewRequest(s, ws, bad, bench.ref);
-    assert.equal(pb.ok, false);
-    assert.match(pb.problems.join(" "), /redistribution/);
-    assert.equal((await adoptRequest(s, ws, bad.id)).status, "refused");
-    assert.equal(s.stack().campaign, null);
-
-    // Adopt: one intent, chronicled as one stack.adopt event; values are badged.
+    // Change a setting: one item of the draft set; nothing changes yet. Back to the value in force: no item.
+    assert.equal(draftParam(s, ws, CLIMATE, "teq", "redistribution", 0.5), true);
+    assert.deepEqual(ws.changes!.draft!.items, [{ flow: CLIMATE, edits: [{ do: "set_param", node: "teq", param: "redistribution", value: 0.5 }] }]);
+    assert.equal(draftParamValue(ws, CLIMATE, "teq", "redistribution"), 0.5);
+    draftParam(s, ws, CLIMATE, "teq", "redistribution", 0.25);
+    assert.equal(ws.changes!.draft, null, "the value in force again: the draft is empty");
     draftParam(s, ws, CLIMATE, "teq", "redistribution", 0.5);
-    const r = await adoptRequest(s, ws, draftId(CLIMATE));
-    assert.equal(r.status, "applied");
-    assert.equal(ws.requests.filter((x) => x.status === "adopted").length, 1);
-    assert.equal(ws.requests.find((x) => x.id === draftId(CLIMATE)), undefined, "the next edit starts a new draft");
+    assert.equal(s.stack().campaign, null);
+
+    const t = await tryDraft(s, ws, bench.ref);
+    assert.ok(t.ok, t.ok ? "" : t.message);
+    const teq = t.result.values.find((v) => v.flow === CLIMATE)!.values.find((v) => v.kind === "planet.equilibrium_temperature")!;
+    assert.ok(teq.after! > teq.before! * 1.18 && teq.after! < teq.before! * 1.19, "f 1/4 → 1/2 raises T_eq by 2^¼");
+    assert.equal(s.stack().hash, stack0, "trying restores nothing because it changes nothing");
+    assert.equal(await s.stateHash(), hash0, "trying chronicles nothing");
+
+    // The flow's own check against the real reference moves: shown, never re-based; adopting waits for the GM's word.
+    const set = t.result.sets.at(-1)!;
+    assert.ok(set.checks.length, "the climate flow's reference check moves");
+    assert.ok(set.checks.every((c) => c.departs), "each moved check offers its departure");
+    if (!set.applies) assert.equal((await adoptDraft(s, ws)).status, "refused", "an unconfirmed move is never adopted");
+    for (const c of set.checks) confirmDeparture(ws, c, "Tidally locked worlds keep the heat on the day side");
+    const t2 = await tryDraft(s, ws, bench.ref);
+    assert.ok(t2.ok && t2.result.sets.at(-1)!.applies, t2.ok ? JSON.stringify(t2.result.sets.at(-1)) : t2.message);
+
+    // Adopt: one intent, chronicled as one stack.adopt event; the campaign's own pack publishes the flow; values badged.
+    const r = await adoptDraft(s, ws, "Keep the heat on the day side");
+    assert.equal(r.status, "applied", r.status === "refused" ? r.reason : "");
+    assert.equal(ws.changes!.adopted.length, 1);
+    assert.equal(ws.changes!.draft, null, "the next edit starts a new draft");
     assert.notEqual(s.stack().hash, stack0);
-    assert.equal(s.flowDoc(CLIMATE)!.pack, CAMPAIGN_PACK);
-    // The kernel runs each flow's cases at load: the edited flow's cases are re-baselined, and say from what.
-    const cases = (s.flowDoc(CLIMATE)!.doc as { tests?: { name: string }[] }).tests ?? [];
-    assert.ok(cases.length && cases.some((c) => /re-baselined; reference was planet.equilibrium_temperature 254/.test(c.name)), cases.map((c) => c.name).join(" | "));
+    assert.equal(s.flowDoc(CLIMATE)!.pack, campaignPackId());
     assert.notEqual(await s.stateHash(), hash0, "adopting physics is chronicled");
     assert.equal(r.status === "applied" && (await s.history(s.universe.root)).some((e) => e.id === r.event_id && e.kind === "stack.adopt"), true);
     const changed = await deriveScene(s, scene, doc);
@@ -104,16 +102,20 @@ test("open a real flow, change a parameter, see diff and badge", async () => {
     const e = await s.explain(surf1.why!, "planet.equilibrium_temperature");
     assert.ok(e.ok && e.explanation.params.redistribution === 0.5);
 
-    // Withdraw: back to the base physics as shipped, same values as before.
-    const adoptedId = ws.requests.find((x) => x.status === "adopted")!.id;
-    assert.equal((await withdrawRequest(s, ws, adoptedId)).status, "applied");
+    // Out of the setting's range: the kernel says so, and it can never be adopted.
+    draftParam(s, ws, CLIMATE, "teq", "redistribution", 7);
+    const bad = await tryDraft(s, ws, bench.ref);
+    const badSet = bad.ok ? bad.result.sets.at(-1)! : null;
+    assert.ok(!bad.ok || !badSet!.applies || bad.result.problems.length, "7 is outside the setting's range");
+    assert.equal((await adoptDraft(s, ws)).status, "refused");
+    assert.equal(ws.changes!.adopted.length, 1);
+
+    // Undo: back to the shipped physics, same values as before.
+    assert.equal((await undoLastSet(s, ws)).status, "applied");
     assert.equal(s.stack().campaign, null);
     assert.equal(s.stack().hash, stack0);
     const back = await deriveScene(s, scene, doc);
     assert.equal(back.subjects.find((x) => x.address === TARN)!.facts.find((f) => f.field === "surface_k")!.display, surf0.display);
-
-    declineRequest(ws, adoptedId);
-    assert.equal(ws.requests.find((x) => x.id === adoptedId)!.status, "declined");
   } finally {
     await k.close();
   }
@@ -122,10 +124,12 @@ test("open a real flow, change a parameter, see diff and badge", async () => {
 test("players cannot change the physics: their request waits for the GM", async () => {
   const k = nodeKernel();
   try {
+    const gm = await Session.open(k.client, gmSeat(), scene.universe, [pack], k.scratch);
+    const built = await gm.tryChanges!({ adopted: [{ format: "sse.changes/1", said: "x", by: "gm", items: [{ flow: CLIMATE, edits: [{ do: "set_param", node: "teq", param: "redistribution", value: 0.2505 }] }] }] as never, campaign: campaignShell(gm) as never });
+    assert.ok(built.ok && built.result.pack, built.ok ? JSON.stringify(built.result.sets) : built.message);
     const seat = { ...tableSeat(), may_send: ["adopt_physics" as const], auto_approve: [{ intent: "adopt_physics" as const, scope: ["u:kestrel"] }] };
     const s = await Session.open(k.client, seat, scene.universe, [pack], k.scratch);
-    const c = packFor([pack], [{ flow: CLIMATE, edits: [{ node: "teq", param: "redistribution", before: 0.25, after: 0.5 }] }]);
-    const r = await s.send({ kind: "adopt_physics", pack: c as never, requests: ["x"] });
+    const r = await s.send({ kind: "adopt_physics", pack: (built.ok ? built.result.pack : null) as never, requests: ["x"] });
     assert.equal(r.status, "pending");
     assert.equal(s.stack().campaign, null);
     assert.equal((await Session.open(k.client, tableSeat(), scene.universe, [pack], k.scratch).then((t) => t.send({ kind: "adopt_physics", pack: null, requests: [] }))).status, "refused");
@@ -145,6 +149,13 @@ test("Orac's sample requests are valid and say they are samples", async () => {
       ws.fileRequest(r);
       const p = await previewRequest(s, ws, r, null);
       assert.ok(p.ok, `${r.id}: ${p.problems.join("; ")}`);
+      // Opened, it is the draft: the GM's to try, confirm and adopt like their own.
+      openRequest(ws, r);
+      assert.deepEqual(ws.changes!.draft!.items, [{ flow: r.flow, edits: r.edits.map((e: { node: string; param: string; after: number }) => ({ do: "set_param", node: e.node, param: e.param, value: e.after })) }]);
+      assert.equal(ws.changes!.draft!.by, "orac");
+      assert.equal(ws.requests.find((x) => x.id === r.id)!.status, "opened");
+      declineRequest(ws, r.id);
+      assert.equal(ws.requests.find((x) => x.id === r.id)!.status, "declined");
     }
   } finally {
     await k.close();

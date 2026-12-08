@@ -125,7 +125,8 @@
   import { keepSurfaces } from "../../views/body/src/surface.ts";
   import { mayReadAhead, noteInput } from "../../views/body/src/finer-tiles.ts";
   import { perf } from "../../ui-contract/src/index.ts";
-  import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
+  import type { ChangeRequest, ChangeSet, Json } from "../../ui-contract/src/index.ts";
+  import { buildPhysics } from "../../ui-contract/src/index.ts";
 
   const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
@@ -489,12 +490,20 @@
   }
   async function reopenSave(s: ViewSession, save: CampaignSave): Promise<Json | null> {
     if (save.stack?.added.length) await s.send({ kind: "stack_packs", packs: save.stack.added });
-    if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
+    // The campaign's own physics: built again from its adopted change sets (track BE), or a hand-made pack as saved.
+    const sets = (save.stack?.changes ?? []) as unknown as ChangeSet[];
+    // A set that no longer builds stays on the list (the Physics screen says why), never dropped at the next autosave.
+    ws.changes = { adopted: sets, draft: null };
+    if (sets.length) {
+      const built = await buildPhysics(s, sets);
+      if (built.status !== "applied") keptNote = `The campaign's own physics changes could not be built again (${built.status === "refused" ? built.reason : "not applied"}), so the shipped physics is in force. The changes are kept: see the Physics screen.`;
+    } else if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
     const im = await s.importChronicle(save.export);
     if (!im.ok) {
       setAside();
       recovery = true;
       keptNote = `The campaign kept in this browser could not be reopened (${im.message}). It is set aside, not lost, and a fresh campaign given.`;
+      ws.changes = { adopted: [], draft: null };
       if (save.stack) await s.send({ kind: "stack_packs", packs: [] }).then(() => s.send({ kind: "adopt_physics", pack: null, requests: [] }));
       return null;
     }
@@ -568,7 +577,16 @@
       export: ex.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
-      ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
+      ...(st.added.length || st.campaign || ws.changes?.adopted.length
+        ? {
+            stack: {
+              added: st.added as unknown as Json[],
+              // The adopted sets are the record; the pack built from them is not saved twice.
+              campaign: (ws.changes?.adopted.length ? null : (st.campaign ?? null)) as unknown as Json,
+              ...(ws.changes?.adopted.length ? { changes: ws.changes.adopted as unknown as Json[] } : {}),
+            },
+          }
+        : {}),
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same

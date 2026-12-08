@@ -229,3 +229,116 @@ fn a_measured_number_still_needs_its_source_and_an_assumed_one_does_not() {
         "{says}"
     );
 }
+
+/// Two adopted sets that both depart from the same shipped check build one
+/// fudge row for it (the later), still naming what the shipped check stood
+/// for, and the built pack loads.
+#[test]
+fn two_sets_departing_from_one_check_build_one_fudge() {
+    let mut k = kernel();
+    let flow_set = |v: f64| json!({"flow": FLOW, "edits": [{"do": "set_param", "node": "teq", "param": "redistribution", "value": v}]});
+    let confirmed = |k: &mut crate::Kernel, adopted: &Vec<Value>, v: f64| -> Value {
+        let draft = json!({"said": "d", "by": "gm", "items": [flow_set(v)]});
+        let r = send(
+            k,
+            json!({"op": "try_changes", "adopted": adopted, "draft": draft}),
+        );
+        let mut items = vec![flow_set(v)];
+        let last = r["sets"].as_array().unwrap().last().unwrap().clone();
+        items.extend(
+            last["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c["departs"].clone()),
+        );
+        json!({"said": format!("redistribution {v}"), "by": "gm", "items": items})
+    };
+    let first = confirmed(&mut k, &vec![], 0.5);
+    let second = confirmed(&mut k, &vec![first.clone()], 0.6);
+    let r = send(
+        &mut k,
+        json!({"op": "try_changes", "adopted": [first.clone(), second]}),
+    );
+    assert_eq!(r["type"], "changes_tried", "{r}");
+    let sets = r["sets"].as_array().unwrap();
+    assert!(sets.iter().all(|s| s["applies"] == true), "{r}");
+    let fudges = r["pack"]["fudges"].as_array().unwrap();
+    let ids: Vec<&str> = fudges.iter().map(|f| f["id"].as_str().unwrap()).collect();
+    let mut unique = ids.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    assert_eq!(ids.len(), unique.len(), "one fudge per check: {ids:?}");
+    // Each row still names the shipped value, the `was` of the first set's departure.
+    for d in first["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i.get("departs").is_some())
+    {
+        let id = format!(
+            "departs.{}.{}.{}",
+            d["departs"]["flow"].as_str().unwrap(),
+            d["departs"]["test"].as_str().unwrap(),
+            d["departs"]["kind"].as_str().unwrap()
+        );
+        let row = fudges.iter().find(|f| f["id"] == id.as_str()).unwrap();
+        assert!(
+            row["stands_in_for"]
+                .as_str()
+                .unwrap()
+                .ends_with(&format!("= {}", d["was"].as_f64().unwrap())),
+            "{row}"
+        );
+    }
+    let packs = json!([
+        pack("packs/base-physics/pack.json"),
+        pack("packs/base-reference/pack.json"),
+        r["pack"]
+    ]);
+    let l = send(&mut k, json!({"op": "load_stack", "packs": packs}));
+    assert_eq!(l["type"], "stack_loaded", "{l}");
+}
+
+/// Sets are tried on the base: with a campaign pack in force that gives a
+/// block a new working, trying the sets without it gives the shipped value
+/// (withdrawing the set takes the working away), not the working in force.
+#[test]
+fn withdrawing_a_working_tries_the_rest_on_the_shipped_library() {
+    let mut k = kernel();
+    let shipped = send(
+        &mut k,
+        json!({"op": "try_changes", "inputs": {FLOW: mars()}}),
+    );
+    let mut f = form(&mut k);
+    f["formula"] = json!("T = (11/10) * (f * S * (1 - A) / sigma) ^ (1/4)");
+    f["examples"] = json!([{"A": 0.3, "S": 1361.0}]);
+    let id = f["id"].as_str().unwrap().to_string();
+    let r = adopt_with_departures(
+        &mut k,
+        vec![
+            json!({"make": "block", "form": f}),
+            json!({"fill": BLOCK, "with": {"box": id}}),
+        ],
+    );
+    let packs = json!([
+        pack("packs/base-physics/pack.json"),
+        pack("packs/base-reference/pack.json"),
+        r["pack"]
+    ]);
+    let l = send(&mut k, json!({"op": "load_stack", "packs": packs}));
+    assert_eq!(l["type"], "stack_loaded", "{l}");
+    let warm = value(&r, "planet.equilibrium_temperature").1;
+    // Nothing adopted any more: the value is the shipped one again.
+    let r = send(
+        &mut k,
+        json!({"op": "try_changes", "inputs": {FLOW: mars()}}),
+    );
+    let (_, a, _) = value(&r, "planet.equilibrium_temperature");
+    let s = value(&shipped, "planet.equilibrium_temperature").1;
+    assert!(
+        (a - s).abs() < 1e-9 * s,
+        "after {a}, shipped {s}, warm {warm}"
+    );
+    assert!((warm - 1.1 * s).abs() < 1e-6 * s, "{warm} {s}");
+}

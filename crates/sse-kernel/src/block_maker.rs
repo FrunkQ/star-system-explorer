@@ -1389,6 +1389,26 @@ impl Kernel {
                         number,
                         table,
                     } => {
+                        // A Number or Table is said by its name, value and grade: the person's own words.
+                        let said = match (number, table) {
+                            (Some(n), _) => Some(format!(
+                                "a Number, \"{}\", {}{}, {}",
+                                n.name,
+                                n.value,
+                                if n.unit.is_empty() || n.unit == "1" {
+                                    String::new()
+                                } else {
+                                    format!(" {}", n.unit)
+                                },
+                                n.grade
+                            )),
+                            (_, Some(t)) => Some(format!(
+                                "a Table, \"{}\", {} rows",
+                                t.table.get("name").and_then(J::as_str).unwrap_or(&t.id),
+                                t.table.get("rows").and_then(J::as_array).map_or(0, Vec::len)
+                            )),
+                            _ => None,
+                        };
                         let block = match (make.as_str(), form, doc, number, table) {
                             ("block", Some(f), None, None, None) => {
                                 let mut f = (**f).clone();
@@ -1423,9 +1443,9 @@ impl Kernel {
                             Ok(b) => {
                                 let revised = b2.contains_key(&b.id);
                                 lines.push(format!(
-                                    "{} block {}.",
+                                    "{} {}.",
                                     if revised { "Revised" } else { "Made" },
-                                    b.id
+                                    said.clone().unwrap_or_else(|| format!("block {}", b.id))
                                 ));
                                 touched_boxes.insert(b.id.clone());
                                 b2.insert(b.id.clone(), b);
@@ -1615,10 +1635,22 @@ impl Kernel {
                             "{} {words}, so it goes on the pack's fudge list",
                             d.flow
                         ));
+                        // A later set departing from the same check again replaces the
+                        // earlier row (one fudge per check), which keeps what the shipped
+                        // check stood for.
+                        let id = format!("departs.{}.{}.{}", d.flow, d.test, d.kind);
+                        let mut stands =
+                            format!("{source}'s check that {} gives {} = {was}", d.test, d.kind);
+                        if let Some(k) = d2.iter().position(|x| x["id"] == id.as_str()) {
+                            if let Some(s) = d2[k]["stands_in_for"].as_str() {
+                                stands = s.to_string();
+                            }
+                            d2.remove(k);
+                        }
                         d2.push(json!({
-                            "id": format!("departs.{}.{}.{}", d.flow, d.test, d.kind),
+                            "id": id,
                             "what": format!("{} expects {} = {now} for {}{why}", d.flow, d.kind, d.test),
-                            "stands_in_for": format!("{source}'s check that {} gives {} = {was}", d.test, d.kind),
+                            "stands_in_for": stands,
                             "flows": [d.flow],
                         }));
                         checks.remove(i);
@@ -1852,7 +1884,11 @@ impl Kernel {
 
     /// The kernel's blocks with `fills` (block to box id) given new
     /// workings from `boxes`, on the library below the campaign's pack;
-    /// None when there are no fills (the library in force serves).
+    /// None when that is the library in force (no fills, and the campaign's
+    /// pack in force gives no block a new working). With no fills but a
+    /// campaign pack in force that does, the library below: sets are always
+    /// tried on the base, so withdrawing the set that gave a working takes it
+    /// away.
     fn library_with(
         &self,
         base: &BasePhysics,
@@ -1860,7 +1896,11 @@ impl Kernel {
         boxes: &BTreeMap<String, BoxDoc>,
     ) -> Result<Option<sse_flow::AtomRegistry>, Vec<String>> {
         if fills.is_empty() {
-            return Ok(None);
+            return Ok(base
+                .blocks
+                .as_ref()
+                .filter(|b| !std::sync::Arc::ptr_eq(b, self.physics.blocks()))
+                .map(|b| crate::kernel_atoms_in_force(b)));
         }
         let (stack, _) = self.stack.as_ref().expect("checked");
         let below = base

@@ -506,6 +506,8 @@ export interface ViewSession {
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
   flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
+  formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
   checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
   /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
@@ -650,6 +652,7 @@ export type TrialResult<T> = { ok: true; stack_hash: string; result: T } | { ok:
 type Raw = { type: string; [k: string]: unknown };
 
 /** The kernel's answer to `check_block`: the drafted box, whether it passes, and why not, in words. */
+export type BlockFormAnswer = Extract<Answer<"form_of_block">, { type: "block_form" }>;
 export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
 /** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
 export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
@@ -921,6 +924,12 @@ export class Session implements ViewSession {
   async derive(ref: DeriveRef) {
     const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs });
     if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
+    const r = await this.#call({ op: "form_of_block", ...ask });
+    if (r.type === "block_form") return { ok: true as const, result: r as unknown as BlockFormAnswer };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 

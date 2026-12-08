@@ -1,30 +1,32 @@
 <!--
   Flow editor: a real flow from the pack stack drawn as ink on the chart
   ground, inputs on the left, atoms by depth, published quantities on the
-  right, with the values of one real subject. Changing a parameter writes the
-  GM's draft change request; nothing changes in the physics until the draft
-  is adopted in the change-request panel. The selected node explains itself
-  in the three lenses.
+  right, with the values of one real subject. Changing a setting writes an item
+  of the GM's draft change set (changes.ts); nothing changes in the physics
+  until the Draft card adopts it. The selected node explains itself in the
+  three lenses, and a node whose block is a formula opens as a block page
+  ("Change this block", track BE) in place of the flow.
 -->
 <script lang="ts">
   import {
     benchRef,
     diffFlow,
-    draftId,
     draftParam,
+    draftParamValue,
     flowColumns,
     paramText,
-    previewRequest,
     siText,
+    tryDraft,
+    type ChangesTried,
     type Derived,
     type Explanation,
     type FlowDoc,
     type Json,
-    type Preview,
     type SystemScene,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
   import { Lenses, References, Stamp } from "../../../chart-grammar/src/index.ts";
+  import BlockPage from "./BlockPage.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const ws = $derived(ctx.workspace);
@@ -55,7 +57,7 @@
   });
   const changedFromShipped = $derived(doc && shipped ? diffFlow(shipped, doc).params : []);
   const isBase = $derived(!!inForce && session.stack().base.some((p) => p.id === inForce.pack));
-  const draft = $derived(ws.requests.find((r) => r.id === draftId(flow) && r.status === "draft"));
+  const draftItems = $derived(JSON.stringify(ws.changes?.draft?.items ?? []));
   const bench = $derived(benchRef(scene, ws, flow));
   const editable = $derived(ws.mode === "edit" && session.seat.authority === "gm");
 
@@ -67,12 +69,12 @@
 
   // Values now, and with the draft, for the bench's subject.
   let now = $state<Record<string, Derived> | null>(null);
-  let preview = $state<Preview | null>(null);
+  let preview = $state<ChangesTried | null>(null);
   let gen = 0;
   $effect(() => {
     void ws.revision;
     const b = bench;
-    const d = draft;
+    const d = draftItems;
     const g = ++gen;
     if (!b) {
       now = null;
@@ -80,10 +82,32 @@
       return;
     }
     session.derive(b.ref).then((r) => g === gen && (now = r.ok ? r.values : null));
-    if (d && d.edits.length) previewRequest(session, ws, d, b.ref).then((p) => g === gen && (preview = p));
+    if (d !== "[]") tryDraft(session, ws, b.ref).then((p) => g === gen && (preview = p.ok ? p.result : null));
     else preview = null;
   });
-  const after = (kind: string) => preview?.values.find((v) => v.kind === kind)?.after ?? null;
+  const after = (kind: string) => {
+    const v = preview?.values.find((x) => x.flow === flow)?.values.find((x) => x.kind === kind)?.after;
+    return v === undefined ? null : { value: v };
+  };
+
+  // A node whose block is a formula can be opened as a block page.
+  let openable = $state<string | null>(null);
+  $effect(() => {
+    const atom = node?.atom;
+    openable = null;
+    if (atom && session.formOfBlock) session.formOfBlock({ block: atom }).then((r) => node?.atom === atom && (openable = r.ok && r.result.form ? atom : null));
+  });
+  const blockOpen = $derived(ws.bench?.flow === flow && ws.bench.block ? ws.bench.block : null);
+  const blockNode = $derived(doc?.nodes.find((n) => n.atom === blockOpen && (!ws.bench?.node || n.id === ws.bench.node)) ?? doc?.nodes.find((n) => n.atom === blockOpen));
+  function openBlock(n: { id: string; atom: string }) {
+    ws.bench = { ...(ws.bench ?? { flow }), flow, node: n.id, block: n.atom };
+  }
+  function closeBlock() {
+    if (ws.bench) {
+      const { block: _, ...rest } = ws.bench;
+      ws.bench = rest;
+    }
+  }
 
   // Explanation of the selected node, through the first quantity it publishes.
   let explained = $state<Explanation | null>(null);
@@ -167,7 +191,10 @@
   // Fit the drawing to the room the screen leaves it (never enlarged); scroll below 60 %.
   let room = $state(0);
   const fit = $derived(layout && room ? Math.max(0.6, Math.min(1, room / layout.width)) : 1);
-  const draftValue = (n: string, p: string) => draft?.edits.find((e) => e.node === n && e.param === p)?.after;
+  const draftValue = (n: string, p: string) => {
+    void draftItems;
+    return draftParamValue(ws, flow, n, p);
+  };
   const shippedValue = (n: string, p: string) => changedFromShipped.find((e) => e.node === n && e.param === p)?.before;
 
   let errors = $state<Record<string, string>>({});
@@ -202,6 +229,8 @@
 
   {#if !doc || !layout}
     <p class="muted pad">The stack has no flow {flow}.</p>
+  {:else if blockOpen && blockNode}
+    <BlockPage {ctx} block={blockOpen} node={blockNode.id} {doc} {bench} onback={closeBlock} />
   {:else}
     <div class="canvas" role="group" aria-label="Flow {flow}">
       <div class="room" bind:clientWidth={room}></div>
@@ -278,6 +307,7 @@
           <span class="k">Explain</span>
           <span class="nid">{node.id}</span>
           <span class="atom">{node.atom}</span>
+          {#if openable === node.atom}<button type="button" class="change" onclick={() => openBlock(node)}>{editable ? "Change this block" : "Open this block"}</button>{/if}
         </div>
         {#if explained}
           <p class="formula">{explained.formula_display}</p>
@@ -516,6 +546,17 @@
   }
   .ehead .k {
     color: var(--sse-accent-ink);
+  }
+  .change {
+    margin-left: auto;
+    font: inherit;
+    font-size: 13px;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: transparent;
+    color: var(--sse-ink);
+    cursor: pointer;
   }
   .formula {
     margin: 6px 0 0;
