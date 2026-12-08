@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, PICTURE_FIELDS, FUEL_FIELDS, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, secondsToYears, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { BOOKKEEPING, PICTURE_FIELDS, FUEL_FIELDS, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, secondsToYears, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -218,20 +218,26 @@
   });
   // A construct with a build kept on its Edit desk flies as that build (SS1): its ship record is the kernel's ship_sums
   // of the build, worked out from the parts' figures by the ship blocks, so every flight number follows what was built.
+  // One that points at a design the campaign keeps (SD1, `{ design: <id> }`) flies as that design with its own crew and
+  // propellant aboard.
   let built = $state.raw<Record<string, NavShip>>({});
   const builtKey: Record<string, string> = {};
   $effect(() => {
+    void ws.revision;
     for (const s of listed) {
-      const b = buildOf(factOf(s, DESIGN_FIELD));
-      const key = b ? JSON.stringify(b) : "";
+      const v = factOf(s, DESIGN_FIELD);
+      const ref = designRefOf(v);
+      const b = ref ? null : buildOf(v);
+      const ask = ref ? { design: ref, aboard: aboardOf(s.facts) } : b ? { build: b } : null;
+      const key = ask ? JSON.stringify(ask) + (ref ? `@${ws.revision}` : "") : "";
       if (builtKey[s.address] === key) continue;
       builtKey[s.address] = key;
-      if (!b) {
+      if (!ask) {
         if (untrack(() => built)[s.address]) built = Object.fromEntries(Object.entries(untrack(() => built)).filter(([a]) => a !== s.address));
         continue;
       }
       const at = s.address;
-      void session.shipSums({ build: b }).then((r) => {
+      void session.shipSums(ask).then((r) => {
         if (builtKey[at] === key && r.ok) built = { ...untrack(() => built), [at]: r.sums.record as unknown as NavShip };
       });
     }

@@ -136,110 +136,188 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
                 format!("site min_size_m at least {}", table.classes.min_size_m),
             ));
         }
-        // The register, a reading of the atlas (stage `surface.register`): the
-        // names features carry. A refused one refuses the read, as before.
-        let register = sv.register();
-        let register = match register.as_ref() {
-            Some(Err(e)) => return Err(err("survey_refused", e.clone())),
-            Some(Ok(r)) => Some(r),
-            None => None,
+        let ask = SiteAsk {
+            from: sv.keyed().key(),
+            register: sv.register_key(),
+            survey: &sv,
+            world: &world,
+            settings: &gs,
+            table: &table,
+            lat_deg: site.lat_deg,
+            lon_deg: site.lon_deg,
+            radius_m: radius,
+            min_size_m: min,
+            scan,
+            stamped_from_m: stamped_from,
         };
-        let lab = Labeller::new(
-            &sv.settings.features,
-            &sv.seed,
-            &sv.envelope.address,
-            &table,
-        );
-        let named = |l: Label| -> serde_json::Value {
-            let mut l = l;
-            if let Some(reg) = register {
-                l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
-            }
-            serde_json::to_value(&l).expect("plain data")
-        };
-        let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
-        let stamp_label = |p: &sse_surface::atlas::stamps::Stamp| {
-            named(
-                lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
-                    "size_m" => Some(p.size_m),
-                    "height_m" => Some(p.height_m),
-                    _ => None,
-                }),
-            )
-        };
-        if scan {
-            let centre = dir(site.lat_deg, site.lon_deg);
-            let (stamps, region_cells, world_cells) = sv.atlas.stamps_in(centre, radius, min);
-            let mut list = serde_json::to_value(&stamps).expect("plain data");
-            for (k, p) in stamps.iter().enumerate() {
-                list[k]["label"] = stamp_label(p);
-            }
-            o["landforms"] = serde_json::json!({
-                "scan": true,
-                "lat_deg": site.lat_deg,
-                "lon_deg": site.lon_deg,
-                "radius_m": radius,
-                "min_size_m": min,
-                "stamped_from_m": stamped_from,
-                "stamped": list,
-                "work": {"region_cells": region_cells, "world_cells": world_cells},
-            });
-            // The register's own features (oceans, ranges, big craters...) in
-            // the window, with the names they carry.
-            let r_world = sv.atlas.radius_m;
-            let mut feats = vec![];
-            if let Some(reg) = register {
-                for f in &reg.features {
-                    let fd = dir(f.lat_deg, f.lon_deg);
-                    let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
-                    if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
-                        feats.push(serde_json::json!({
-                            "id": f.id, "address": f.address, "kind": f.kind,
-                            "name": reg.name_of(&f.id, None, reg.epoch_myr),
-                            "lat_deg": f.lat_deg, "lon_deg": f.lon_deg,
-                            "extent_km": f.extent_km, "notable": true,
-                        }));
-                    }
-                }
-            }
-            o["features"] = feats.into();
-        } else {
-            let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
-                .map_err(|e| err("bad_request", e))?;
-            o["landforms"] = serde_json::to_value(&placed).expect("plain data");
-            for (k, p) in placed.landforms.iter().enumerate() {
-                let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
-                    "size_m" => Some(p.size_m),
-                    "height_m" => Some(p.height_m),
-                    _ => None,
-                });
-                o["landforms"]["landforms"][k]["label"] = named(l);
-            }
-            for (k, p) in placed.stamped.iter().enumerate() {
-                o["landforms"]["stamped"][k]["label"] = stamp_label(p);
-            }
-        }
-        // GU3c: the channels the wear's drainage cuts across the window.
-        let rivers =
-            sse_surface::atlas::rivers::at_site(&world, site.lat_deg, site.lon_deg, radius);
-        o["rivers"] = serde_json::to_value(&rivers).expect("plain data");
-        for (k, r) in rivers.iter().enumerate() {
-            let most = |g: fn(&sse_surface::atlas::rivers::Vertex) -> f64| {
-                r.vertices.iter().map(g).fold(0.0, f64::max)
-            };
-            let l = lab.label("river", None, &r.key, |f| match f {
-                "channel_width_m" => Some(most(|v| v.channel_width_m)),
-                "channel_discharge_m3_s" => Some(most(|v| v.channel_discharge_m3_s)),
-                "width_m" => Some(most(|v| v.width_m)),
-                _ => None,
-            });
-            o["rivers"][k]["label"] = named(l);
+        // KR2: what the site holds, kept in the store (stage `ground.site`):
+        // asked again on every return to a place (the map, Land).
+        let found = sse_kept::get::<Site>(&ask);
+        let found = found.0.as_ref().map_err(|(code, e)| err(code, e.clone()))?;
+        for (k, v) in found {
+            o[k.as_str()] = v.clone();
         }
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }
     Ok(o)
+}
+
+/// The record of what a site holds (GU3 and GU3d: placed features or a region
+/// scan, the register's features and the rivers): the atlas it reads, named
+/// by its key in the store (the ground world is worked from the atlas and
+/// the ground settings, both in the record), the register's key (the GM's
+/// names), the ground settings, the landform table and the site. The survey
+/// and the world ride beside the record.
+#[derive(serde::Serialize)]
+struct SiteAsk<'a> {
+    from: Option<sse_kept::Key>,
+    register: Option<sse_kept::Key>,
+    #[serde(skip)]
+    survey: &'a crate::survey::Kept,
+    #[serde(skip)]
+    world: &'a GroundWorld<'a>,
+    settings: &'a ground::GroundSettings,
+    table: &'a landforms::LandformTable,
+    lat_deg: f64,
+    lon_deg: f64,
+    radius_m: f64,
+    min_size_m: f64,
+    scan: bool,
+    stamped_from_m: f64,
+}
+
+/// A site's answer: its fields, or the code and reason it is refused.
+type SiteFields = serde_json::Map<String, serde_json::Value>;
+struct Found(Result<SiteFields, (String, String)>);
+sse_kept::weigh_by_serde!(Found);
+
+impl serde::Serialize for Found {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+/// What a site holds (stage `ground.site`).
+struct Site;
+
+impl sse_kept::Stage for Site {
+    const ID: &'static str = "ground.site";
+    const VERSION: u32 = 1;
+    type Ask<'a> = SiteAsk<'a>;
+    type Out = Found;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| Found(site_of(a));
+}
+
+fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
+    let (sv, world, table, radius, min, scan, stamped_from) = (
+        a.survey,
+        a.world,
+        a.table,
+        a.radius_m,
+        a.min_size_m,
+        a.scan,
+        a.stamped_from_m,
+    );
+    let mut o = serde_json::Value::Object(Default::default());
+    // The register, a reading of the atlas (stage `surface.register`): the
+    // names features carry. A refused one refuses the read, as before.
+    let register = sv.register();
+    let register = match register.as_ref() {
+        Some(Err(e)) => return Err(("survey_refused".to_string(), e.clone())),
+        Some(Ok(r)) => Some(r),
+        None => None,
+    };
+    let lab = Labeller::new(&sv.settings.features, &sv.seed, &sv.envelope.address, table);
+    let named = |l: Label| -> serde_json::Value {
+        let mut l = l;
+        if let Some(reg) = register {
+            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+        }
+        serde_json::to_value(&l).expect("plain data")
+    };
+    let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
+    let stamp_label = |p: &sse_surface::atlas::stamps::Stamp| {
+        named(
+            lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
+                "size_m" => Some(p.size_m),
+                "height_m" => Some(p.height_m),
+                _ => None,
+            }),
+        )
+    };
+    if scan {
+        let centre = dir(a.lat_deg, a.lon_deg);
+        let (stamps, region_cells, world_cells) = sv.atlas.stamps_in(centre, radius, min);
+        let mut list = serde_json::to_value(&stamps).expect("plain data");
+        for (k, p) in stamps.iter().enumerate() {
+            list[k]["label"] = stamp_label(p);
+        }
+        o["landforms"] = serde_json::json!({
+            "scan": true,
+            "lat_deg": a.lat_deg,
+            "lon_deg": a.lon_deg,
+            "radius_m": radius,
+            "min_size_m": min,
+            "stamped_from_m": stamped_from,
+            "stamped": list,
+            "work": {"region_cells": region_cells, "world_cells": world_cells},
+        });
+        // The register's own features (oceans, ranges, big craters...) in
+        // the window, with the names they carry.
+        let r_world = sv.atlas.radius_m;
+        let mut feats = vec![];
+        if let Some(reg) = register {
+            for f in &reg.features {
+                let fd = dir(f.lat_deg, f.lon_deg);
+                let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
+                if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
+                    feats.push(serde_json::json!({
+                        "id": f.id, "address": f.address, "kind": f.kind,
+                        "name": reg.name_of(&f.id, None, reg.epoch_myr),
+                        "lat_deg": f.lat_deg, "lon_deg": f.lon_deg,
+                        "extent_km": f.extent_km, "notable": true,
+                    }));
+                }
+            }
+        }
+        o["features"] = feats.into();
+    } else {
+        let placed = landforms::place(world, table, a.lat_deg, a.lon_deg, radius, min)
+            .map_err(|e| ("bad_request".to_string(), e))?;
+        o["landforms"] = serde_json::to_value(&placed).expect("plain data");
+        for (k, p) in placed.landforms.iter().enumerate() {
+            let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
+                "size_m" => Some(p.size_m),
+                "height_m" => Some(p.height_m),
+                _ => None,
+            });
+            o["landforms"]["landforms"][k]["label"] = named(l);
+        }
+        for (k, p) in placed.stamped.iter().enumerate() {
+            o["landforms"]["stamped"][k]["label"] = stamp_label(p);
+        }
+    }
+    // GU3c: the channels the wear's drainage cuts across the window.
+    let rivers = sse_surface::atlas::rivers::at_site(world, a.lat_deg, a.lon_deg, radius);
+    o["rivers"] = serde_json::to_value(&rivers).expect("plain data");
+    for (k, r) in rivers.iter().enumerate() {
+        let most = |g: fn(&sse_surface::atlas::rivers::Vertex) -> f64| {
+            r.vertices.iter().map(g).fold(0.0, f64::max)
+        };
+        let l = lab.label("river", None, &r.key, |f| match f {
+            "channel_width_m" => Some(most(|v| v.channel_width_m)),
+            "channel_discharge_m3_s" => Some(most(|v| v.channel_discharge_m3_s)),
+            "width_m" => Some(most(|v| v.width_m)),
+            _ => None,
+        });
+        o["rivers"][k]["label"] = named(l);
+    }
+    match o {
+        serde_json::Value::Object(m) => Ok(m),
+        _ => unreachable!("built as an object"),
+    }
 }
 
 fn dir(lat: f64, lon: f64) -> [f64; 3] {

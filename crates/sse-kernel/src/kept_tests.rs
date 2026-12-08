@@ -40,6 +40,16 @@ fn tile_of(k: &mut crate::Kernel, body: &str) -> serde_json::Value {
 #[test]
 fn an_edited_world_draws_new_ground() {
     let mut k = crate::sol_tests::open_sol(&[]);
+    // A plain read carries no keys: its answer is the one the goldens hold.
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    assert!(plain["surfaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s.get("kept").is_none()));
     let mars = address_of(&mut k, "Mars");
     let before = tile_of(&mut k, &mars);
     let mass = 6.4171e23 * 4.0;
@@ -238,4 +248,100 @@ fn a_quick_survey_and_a_full_one_share_the_envelope() {
     }
     // The full survey also reuses the quick one's ice ages (same climate).
     assert!(hits(&k, "climate.ice_ages") > 0);
+}
+
+/// KR2c: each world's surface record carries the key of what its picture is
+/// drawn from, so a screen redraws a world only when that key moves. An edit
+/// to Mars moves Mars's key and leaves worlds it cannot touch alone.
+#[test]
+fn an_edit_moves_only_the_edited_worlds_picture_key() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let keys = |k: &mut crate::Kernel| -> std::collections::BTreeMap<String, String> {
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"picture_keys":true}),
+        );
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                (
+                    s["address"].as_str().unwrap().to_string(),
+                    s["kept"]["picture"]
+                        .as_str()
+                        .expect("a picture key")
+                        .to_string(),
+                )
+            })
+            .collect()
+    };
+    let mars = address_of(&mut k, "Mars");
+    let earth = address_of(&mut k, "Earth");
+    let venus = address_of(&mut k, "Venus");
+    let before = keys(&mut k);
+    assert_eq!(keys(&mut k), before, "the same state gives the same keys");
+    // A day on the campaign's clock moves no world's picture (its season is
+    // the screen's to add until the grain rows).
+    let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
+    let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_campaign_now","at_s":at}),
+    );
+    assert!(r["type"] != "error", "{r}");
+    assert_eq!(keys(&mut k), before, "a clock step keeps every picture");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+            "edits":[{"address":mars,"field":"body.radius","value":3_389_500.0 * 1.2}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    // A radius, not a mass: Mars's mass is in its siblings' orbit wobble
+    // (their ice ages), so a mass edit rightly moves their pictures too.
+    let after = keys(&mut k);
+    assert_ne!(
+        before[&mars], after[&mars],
+        "the edited world's picture moves"
+    );
+    for w in [&earth, &venus] {
+        assert_eq!(before[w], after[w], "{w}'s picture does not move");
+    }
+    // The key is the world's, not the kernel's history: a fresh kernel with
+    // the same edit gives the same keys.
+    let mut fresh = crate::sol_tests::open_sol(&[]);
+    send(
+        &mut fresh,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+            "edits":[{"address":mars,"field":"body.radius","value":3_389_500.0 * 1.2}]}),
+    );
+    assert_eq!(keys(&mut fresh), after);
+}
+
+/// What a site holds and the caves round a landing are asked again on every
+/// return to a place (on-planet navigation, 7 Dec 2026): the second ask is
+/// the kept answer, the same answer.
+#[test]
+fn sites_and_caves_are_kept() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let site = serde_json::json!({"op":"read_ground_character","fixture":"Moon","quick":true,
+        "points":[[0,0]],"site":{"lat_deg":20,"lon_deg":60,"radius_m":1500.0,"min_size_m":10.0}});
+    let caves = serde_json::json!({"op":"survey_caves","fixture":"Moon","quick":true,
+        "lat_deg":-5.862,"lon_deg":-171.954,"radius_km":25.0});
+    for ask in [&site, &caves] {
+        let a = k.handle_json(&ask.to_string());
+        assert!(!a.contains("\"type\":\"error\""), "{a}");
+        assert_eq!(
+            k.handle_json(&ask.to_string()),
+            a,
+            "the kept answer is the answer"
+        );
+    }
+    let c = k.kept().counts();
+    for stage in ["ground.site", "surface.caves"] {
+        assert!(
+            c.get(stage).is_some_and(|x| x.hits > 0),
+            "{stage} reused: {c:?}"
+        );
+    }
 }

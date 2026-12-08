@@ -452,14 +452,34 @@ export function createStage(o: StageOptions): Stage {
     return true;
   }
 
+  // The last frame drawn while moving that asked for the next one straight away: the time to the next is the frame's
+  // whole period as the person sees it, GPU included.
+  let runningSince: number | null = null;
+  // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
+  let rested = 0;
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
   function tick(now: number) {
     raf = 0;
     if (disposed || held) return;
     const moving = running();
+    // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
+    const afterRest = rested > 0;
+    const period = runningSince === null || afterRest ? 0 : now - runningSince;
+    runningSince = null;
+    rested = 0;
     const drew = drawOne(now, null);
     if (drew) {
-      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
-      if (run) run.frame(gpu?.gpuMs ?? workMs, now);
+      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
+      // GPU's where the device can say (timestamp queries), else the work handed to it; but where frames come far
+      // slower than the budget allows (twice over it), the period is what the person sees and is what the governor
+      // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
+      // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
+      // e2e: 14 s to open the Show chip, 7 Dec 2026).
+      if (run && afterRest) run.rest.moved(now);
+      else if (run) {
+        const took = gpu?.gpuMs ?? workMs;
+        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, now);
+      }
       ownRest.moved(now);
       stopRest();
       layer?.hide();
@@ -467,7 +487,19 @@ export function createStage(o: StageOptions): Stage {
       if (!moving) scheduleRest();
     }
     tell();
-    if (moving) kick();
+    if (moving) {
+      if (drew) runningSince = now;
+      // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
+      // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
+      // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
+      // an idle wait of two of their periods.
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow ? Math.min(1500, 2 * period) : 0;
+      if (wait > 0) {
+        rested = wait;
+        if (slowTimer) clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => ((slowTimer = null), kick()), wait);
+      } else kick();
+    }
   }
 
   const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
@@ -740,6 +772,7 @@ export function createStage(o: StageOptions): Stage {
       settleWaiters = [];
       if (settlePoll) clearTimeout(settlePoll);
       if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      if (slowTimer) clearTimeout(slowTimer);
       stopRest();
       ro?.disconnect();
       run?.dispose();

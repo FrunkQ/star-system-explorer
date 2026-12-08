@@ -12,7 +12,7 @@ no golden change. DN is a code only, never shown in the product.
 | DN2 aim ahead and the speed cap | core built (PR after 1016): the cap from the measured kernel rate, aim ahead, the note line; still to do: screen-centre order, cancel when stale, edge detail deferred, haze, motion blur, Fly's speed, pre-fill on a known path |
 | DN3 one sky top to bottom | not started (with the air thread, after PR 999) |
 | DN4 decks on the way down | waits on GU6 |
-| DN5 no cut | part 1 done (PR after 1052's branch, 7 Dec): Zoom in at System True's lowest point goes on down into Land over the same spot, same height, same look, no descent (GM only, `mayScout`); the wheel in Land moves the hover height. Still to do: wheel up past the top back into System True, one drawing for both (stage step D), the morph between them |
+| DN5 no cut | part 1 done (PR after 1052's branch, 7 Dec): Zoom in at System True's lowest point goes on down into Land over the same spot, same height, same look, no descent (GM only, `mayScout`); the wheel in Land moves the hover height. Part 1b (7 Dec): wheel up past the top goes back into System True with the camera as it was; Land says where it is coming down while it reads, instead of flashing the landing map. Still to do: one drawing for both (stage step D, which also removes the cut and the brightness step the grand zoom timing measured: 0.83 to 0.68 on the RTX 4070), the morph between them |
 | DN6 a ship's descent rides it | not started; with the flight thread |
 | DN7 3D and Wireframe on the way down | not started; needs the wire module (thread "Build Wireframe looks for every level") |
 | DN8 Chart on the way down | not started |
@@ -42,6 +42,10 @@ not allow it by default - they need to land)... for GMs 'scouting for locations'
   3000 m over 53.87 N 22.75 E 6.9 s later, the wheel brings it to eye height. Shots
   `sse4/handover-screens/DN-screens/DN5/`. Lever for later (DN2): stand on the near and far ground first and read the
   clip tiles after (a map hop measured 8.5 to 9 s headless, 2 to 3 s of it kernel work).
+- Part 1b: `Arrive.back` (the place and the System True camera, never in a link) lets Land's wheel go back up past
+  the top of the hover; while an arrival is read the page says "Coming down over ..." (`data-arriving`). Grand zoom
+  timing on the RTX 4070 (thread "Record the grand zoom in every view", Earth, main d3ae42ab): hand-over at 49.9 s
+  into the descent, standing at 51.5 s.
 
 ## DN1 part 1 (6 Dec 2026)
 
