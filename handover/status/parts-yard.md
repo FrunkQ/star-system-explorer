@@ -8,7 +8,7 @@ Design questions: thread "Design a ship parts creator site".
 |---|---|---|
 | YD0 | `sse.part/1` strict, shared cases; `sse.design/1` one record (stated form, year, pinned parts packs); pack key `designs` | built (`packages/YD0-YD1-part-and-design-formats.md`) |
 | YD1 | `check_part`, `check_set`: Real, Plausible, Fictional from base-tech's marks and balances | built with YD0 |
-| YD2 | The Yard's shell and the bench (`packages/yard/`) | next |
+| YD2 | The bench in the Shipyard, beside the ship builder in SSE4's Workshop (ruling 8 Dec, design 7.0; no separate shell) | next |
 | YD3 | Sets: pack sheet, builder on a draft set's palette, Keep in this set, Save the file | after YD2 |
 | YD4 | Proving flights; Try it in SSE4 | after YD3 |
 | YD5 | Inner system set, built in the Yard | after YD4 |

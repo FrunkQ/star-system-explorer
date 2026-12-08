@@ -82,4 +82,4 @@ for SN1's sensor parts) and "Make the V3 importer carry GM content" (the rename;
 
 - After SN1 merges: its `Part.sensor` becomes `does.sense` (agreed with "Give ships one design record").
 - Tell the V3 importer when this merges (it writes `made.stated` with `imported` marks and a `year`).
-- YD2: the Yard's shell and bench (`packages/yard/`), reading `check_part` live.
+- YD2: the bench in the Shipyard inside SSE4's Workshop, beside the ship builder (design 7.0; no separate shell), reading `check_part` live.

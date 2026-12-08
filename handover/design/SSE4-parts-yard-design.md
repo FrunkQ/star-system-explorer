@@ -138,6 +138,17 @@ maker.set-name  1.0.0
 
 ## 7. The Yard itself
 
+### 7.0 Ruling, 8 Dec 2026 14:55 UTC: one Shipyard inside SSE4, no second program
+
+Alex: "should we build this all into SSE as the 'new bit' is quite small. keep it as 'the ship yard' within SSE... this seems like that 'extra bit' is not worth a whole new program"; and 14:56: "This was just to model 'the blocks' used to build the ships - but no point in duping 'building ships' from these between apps."
+
+So this wins over 7.1 and answer 1 of 14A where they differ:
+
+- **There is no separate front door, address or shell.** The Shipyard is one place in SSE4's Workshop. It holds the ship builder that exists (the only place ships are built), and adds the block modeller (the bench, Shape and look, Skins) and Sets and Publish.
+- **Ships are never built anywhere else**, and SSE4 keeps seeing the parts, since flights, staging, mounts, power, sensors and the cutaway read them.
+- A link (from the store's "Open in the Shipyard", or shared) opens the app straight into it. Its screens load only when opened.
+- "The Yard" in this note now reads "the Shipyard". `packages/yard/` is not a second shell: the new screens live with the builder's views.
+
 ### 7.1 What it is and where it lives
 
 **Recommended: the SSE4 builder opened in a maker mode, behind its own front door.**
