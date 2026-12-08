@@ -117,3 +117,20 @@ formation (upheaval, pipeline, leftovers), time, time-generated, surface, travel
 ### Open
 - The crossing date is an estimate of when the phases first add up, not read from the analytic path.
 - Tilt pumping of tiny inner worlds to about 50 degrees is kept: the n-body integrator shows it too.
+
+## T1c, part 2 (8 Dec 2026): judge the pair, and a phase-free settling
+
+- **Pairs, not worlds.** The first T1c rule judged each world at its own largest eccentricity. Neighbours
+  share modes and swing together, so that overstated crossings: the median period ratio of the formation
+  population (`population_spacing_and_eccentricities`) went from 2.11 to 2.61 against Kepler's 1.9 to 2.2.
+  Two orbits cross (to first order in e) only where |a_o e_o - a_i e_i| passes a_o - a_i; `Secular::
+  pair_reach` gives its largest value, each mode's share added in size, and `violent.rs` judges the pair by
+  it. Population median now 2.134 (growth alone leaves 2.00); the gate checks the same pair condition.
+- **Phase-free settling.** `Secular::new` started its mean-square passes from the present e and tilt, so
+  every rebuild depended on where the orbits were in their cycle. The ageing engine rebuilds the modes at
+  every step, and that walked a 0.01 Earth-mass world (sunlike 3, 0.197 au) to e 0.87, where the theory
+  with fixed modes never takes it past 0.27. The passes now start from the linear answer (sizes of modes
+  only): four plain passes, then the running mean. Twelve sunlike systems aged: largest e 0.55, tilt 41.
+- **Open, for a ruling:** `solar_system_secular_frequencies` s1 reads -5.0955 against Brouwer and van
+  Woerkom's -5.20 (2.01 percent; main already 1.98). Without the tilt own-rate term every s mode agrees to
+  0.2 to 0.6 percent; the term lowers each rate by about a factor cos I, which their linear theory omits.

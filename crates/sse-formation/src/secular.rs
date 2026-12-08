@@ -420,21 +420,17 @@ impl Secular {
         let (xs, ys) = canonical(ps);
         let c = c_au_per_yr();
         // Mean squared amplitude of each world (and mutual tilt of each pair)
-        // over its cycle, settled from the present orbits by a fixed number
-        // of passes, each moving 1/(pass + 2) of the way: the running mean of
-        // the answers, which settles where plain repetition swings about a
-        // resonance.
-        let mut x2: Vec<f64> = xs.iter().map(|(k, h)| k * k + h * h).collect();
-        let mut y2: Vec<Vec<f64>> = (0..n)
-            .map(|j| {
-                (0..n)
-                    .map(|k| {
-                        let (dq, dp) = (ys[j].0 - ys[k].0, ys[j].1 - ys[k].1);
-                        dq * dq + dp * dp
-                    })
-                    .collect()
-            })
-            .collect();
+        // over its cycle, settled by a fixed number of passes, each moving
+        // 1/(pass + 1) of the way: the running mean of the answers, which
+        // settles where plain repetition swings about a resonance. The first
+        // pass has no own-rate shift, so the answer reads only the size of
+        // each mode, never where the orbits are in their cycle: starting from
+        // the present e (as T1b did) made each rebuild of the modes depend on
+        // the phase, and the ageing engine, which rebuilds them every step,
+        // walked a 0.01 Earth-mass world to e 0.87 that the theory itself
+        // never takes past 0.27 (sunlike 3).
+        let mut x2: Vec<f64> = vec![0.0; n];
+        let mut y2: Vec<Vec<f64>> = vec![vec![0.0; n]; n];
         let mut out = (vec![], vec![], vec![], vec![]);
         for pass in 0..=SETTLE_PASSES {
             let mut ae = a.clone();
@@ -455,7 +451,13 @@ impl Secular {
             let (g, ve) = jacobi(sym(&ae));
             let (f, vi) = jacobi(sym(&bi));
             if pass < SETTLE_PASSES {
-                let step = 1.0 / (pass as f64 + 2.0);
+                // Four plain passes from the linear answer, then the running
+                // mean of the rest (the early answers would weigh it down).
+                let step = if pass < 4 {
+                    1.0
+                } else {
+                    1.0 / (pass as f64 - 2.0)
+                };
                 let ux = mode_shares(&w, &ve, &xs);
                 let uy = mode_shares(&w, &vi, &ys);
                 for j in 0..n {
@@ -537,6 +539,31 @@ impl Secular {
                 } else {
                     m::sqrt(xx * (1.0 - 0.25 * xx))
                 }
+            })
+            .collect()
+    }
+
+    /// For each neighbour pair (j, j + 1) in the order given, the largest the
+    /// difference of their eccentricity vectors, each times its semi-major
+    /// axis, can grow: |a_o e_o - a_i e_i| (au), every mode's share of it
+    /// added in size. Two orbits cross only where this passes a_o - a_i (to
+    /// first order in e): neighbours that share a mode swing together, so a
+    /// pair can be safe though each world alone reaches far (Laskar and Petit
+    /// 2017 judge crossing the same way, by the pair).
+    pub fn pair_reach(&self, ps: &[Planet]) -> Vec<f64> {
+        let (xs, _) = canonical(ps);
+        let sh = mode_shares(&self.weights, &self.ve, &xs);
+        (0..ps.len().saturating_sub(1))
+            .map(|j| {
+                let (ai, ao) = (ps[j].a, ps[j + 1].a);
+                sh[j]
+                    .iter()
+                    .zip(&sh[j + 1])
+                    .map(|(i, o)| {
+                        let (r, im) = (ao * o.0 - ai * i.0, ao * o.1 - ai * i.1);
+                        m::sqrt(r * r + im * im)
+                    })
+                    .sum()
             })
             .collect()
     }

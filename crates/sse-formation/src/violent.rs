@@ -783,8 +783,9 @@ impl Ctx<'_> {
             * (a.a_au + b.a_au);
         (b.a_au * (1.0 - b.e) - a.a_au * (1.0 + a.e)) / rh
     }
-    /// How far secular change takes each orbit, with the time its modes need
-    /// to line up (`secular::Secular::reach`, `line_up_years`): a pair whose
+    /// How far secular change swings each neighbour pair's orbits against each
+    /// other, with the time each world's modes need to line up
+    /// (`secular::Secular::pair_reach`, `line_up_years`): a pair whose
     /// orbits are apart today can be brought to cross by the rest of the
     /// system's pull (sunlike 36's inner worlds, thread "Fix orbits pumped past
     /// their valid range", 7 Dec 2026). Worlds in today's order.
@@ -802,16 +803,17 @@ impl Ctx<'_> {
             })
             .collect();
         let s = crate::secular::Secular::new(self.host, &ps);
-        (s.reach(&ps), s.line_up_years(&ps))
+        (s.pair_reach(&ps), s.line_up_years(&ps))
     }
-    /// The gap of pair (i, i + 1) in mutual Hill radii with each orbit at
-    /// eccentricities `e`.
-    fn hill_at(&self, i: usize, e: &[f64]) -> f64 {
+    /// The closest pair (i, i + 1) can come under secular change, in mutual
+    /// Hill radii: the gap in a less the largest swing of their orbits'
+    /// difference (`pair_reach`, au).
+    fn hill_at(&self, i: usize, swing: &[f64]) -> f64 {
         let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
         let rh = m::cbrt((a.mass_earth() + b.mass_earth()) / (3.0 * MSUN_IN_EARTH * self.host))
             * 0.5
             * (a.a_au + b.a_au);
-        (b.a_au * (1.0 - e[i + 1]) - a.a_au * (1.0 + e[i])) / rh
+        (b.a_au - a.a_au - swing[i]) / rh
     }
     fn protected(&self, i: usize) -> bool {
         matches!(&self.worlds[i + 1].resonance, Some((id, _, _)) if *id == self.worlds[i].id)
