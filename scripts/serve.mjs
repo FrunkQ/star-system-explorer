@@ -3,10 +3,22 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, extname, normalize, resolve } from "node:path";
+import { appendFileSync } from "node:fs";
+import { CSP } from "./site-csp.mjs";
 const root = resolve(process.argv[2] ?? ".");
 const port = Number(process.argv[3] ?? 8080);
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jsonl": "text/plain", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff" };
+// Every answer carries the live site's content security policy. With CSP_LOG=<file>, each violation the browser
+// reports is appended to that file as one JSON line, for a sweep of the screens under the policy.
+const log = process.env.CSP_LOG;
+const policy = log ? `${CSP}; report-uri /__csp-report` : CSP;
 const server = createServer(async (req, res) => {
+  if (log && req.method === "POST" && req.url === "/__csp-report") {
+    let b = "";
+    req.on("data", (c) => (b += c));
+    req.on("end", () => (appendFileSync(log, b.replace(/\n/g, " ") + "\n"), res.writeHead(204).end()));
+    return;
+  }
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
   const p = normalize(join(root, path));
   // A folder's address (ending in "/") serves its index.html; on Windows `normalize` turns that slash into a backslash.
@@ -14,6 +26,6 @@ const server = createServer(async (req, res) => {
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   let body;
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
-  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(body);
+  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "content-security-policy": policy }).end(body);
 });
 server.listen(port, () => console.log(`serving ${root} at http://localhost:${server.address().port}/`));

@@ -91,3 +91,19 @@ test("at the plainest setting and still over budget, the badge says so", () => {
   assert.match(b.detail.join(" "), /still slower than the budget/);
   assert.equal(badge({ reductions: ["Drawn at a quarter of full resolution."], ewma_ms: 30, budget_ms: 33.3, at_floor: true }).short, "Reduced: Drawn at a quarter of full resolution");
 });
+
+// 7 Dec 2026: on a GPU working in software the land view's frames took half a second; counted in frames, each step down
+// took fourteen of them (seven seconds) and the page waited on every one. Slow frames count by their time.
+test("frames far over budget step down in the same wall time as frames at budget would", () => {
+  const g = new Governor(5, { budget_ms: 33.3 });
+  let frames = 0;
+  let ms = 0;
+  while (g.level < 5 && frames < 200) (g.sample(500), frames++, (ms += 500));
+  assert.equal(g.level, 5);
+  assert.ok(frames <= 17, `${frames} frames (${ms} ms) to the floor`);
+  // Just over the budget nothing changes: ten frames over make a step, as before.
+  const h = new Governor(5, { budget_ms: 33.3 });
+  let n = 0;
+  while (h.level === 0 && n < 100) (h.sample(34), n++);
+  assert.equal(n, 10);
+});
