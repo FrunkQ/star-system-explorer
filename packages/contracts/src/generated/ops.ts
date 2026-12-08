@@ -78,6 +78,7 @@ export const OPS = {
   read_nebulae: { cost: "light", reads: true, gm: false, answers: ["nebulae_read"] },
   adopt: { cost: "medium", reads: false, gm: true, answers: ["adopted"] },
   resolved_system: { cost: "medium", reads: true, gm: false, answers: ["system_resolved"] },
+  body_result: { cost: "light", reads: true, gm: false, answers: ["body_result"] },
   reference_tiles: { cost: "medium", reads: true, gm: false, answers: ["reference_tiles"] },
   classify_preview: { cost: "light", reads: true, gm: true, answers: ["classify_previewed"] },
   elements_in: { cost: "trivial", reads: true, gm: false, answers: ["elements_converted"] },

@@ -201,7 +201,10 @@ cls("surface/ocean-covered", S, [n("pressure", 0.006, 1000, 0.005, 1200), n("tsu
     summary="Water from pole to pole.")
 cls("surface/cold-desert", S, [n("pressure", 0.001, 100, 0.0008, 120), n("tsurf", 0, 260, 0, 270), n("ice_cover", 0, 0.5, 0, 0.55), LOW_LIQ], gate=SOLID,
     summary="Cold, dry, thin-aired: Mars.")
-cls("surface/ice-open-equator", S, [n("pressure", 0.001, 100, 0.0008, 120), n("tsurf", 0, 273, 0, 280), n("ice_cover", 0.5, 0.95, 0.45, 0.97), cat("liquid", "water", "none")], gate=SOLID,
+# An open equator is water or bare ground at the equator of a world mostly under
+# ice, so the equator reaches melting: a mostly frozen world's mean sits well below
+# its equator's, but not at Kuiper belt cold (re-roll sweep F15, 7 Dec 2026).
+cls("surface/ice-open-equator", S, [n("pressure", 0.001, 100, 0.0008, 120), n("tsurf", 220, 273, 200, 280), n("ice_cover", 0.5, 0.95, 0.45, 0.97), cat("liquid", "water", "none")], gate=SOLID,
     summary="Ice-covered except for a band of open water or bare ground at the equator.")
 cls("surface/frozen", S, [n("ice_cover", 0.95, 1, 0.9, 1), flag("subsurface_ocean", False), n("tsurf", 0, 273, 0, 280), LOW_LIQ], gate=SOLID,
     summary="Frozen solid from pole to pole: Pluto, Triton.")

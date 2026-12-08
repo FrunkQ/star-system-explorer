@@ -21,6 +21,10 @@ export const KEY_LOOK_SHARE = 0.1;
 /** A drag counts as one (not a press) past this many pixels, summed across both axes. */
 export const DRAG_SLOP_PX = 3;
 /** Fly's keys (free camera design 4.2): forward, right and up in the head's frame. */
+/** Walking (Land): a pixel of drag turns the head this far, radians, the head following the hand. */
+export const WALK_TURN_PER_PX = 0.004;
+/** The keys a walker holds: arrows and W A S D walk and turn, Shift hurries. */
+export const WALK_KEYS: readonly string[] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "Shift"];
 export const FLY_KEYS: Readonly<Record<string, readonly [number, number, number]>> = { w: [1, 0, 0], s: [-1, 0, 0], d: [0, 1, 0], a: [0, -1, 0], e: [0, 0, 1], q: [0, 0, -1] };
 
 /** The head's turn: yaw about the frame's pole, pitch above its plane (free-camera.ts `headOf`). */
@@ -73,6 +77,13 @@ export function slideCam(from: OrbitCam, dx: number, dy: number, height_px: numb
   const c = Math.cos(from.yaw);
   const s = Math.sin(from.yaw);
   return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k] };
+}
+
+/** Slide across the screen (a model's camera, whose `pan` is in framed radii across the picture, scaled by the zoom
+ * where it is drawn): the picture follows the hand, a framed radius for half the view's height. */
+export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px: number): OrbitCam {
+  const k = 2 / Math.max(1, height_px);
+  return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
 }
 
 /** Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height). */
@@ -228,6 +239,10 @@ export interface CamInput {
   onpress?(e: PointerEvent): void;
   /** Elements a drag never starts on (buttons, notes, menus over the picture). */
   ignore?: string;
+  /** False: the wheel is the page's (a view with no zoom, so it never traps a scroll). */
+  wheel?: boolean;
+  /** How a slide moves the camera: across the frame's plane (an orbit view), or across the screen (a model). */
+  slide?: "plane" | "screen";
   /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
   scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
@@ -241,6 +256,13 @@ export interface CamInput {
   /** Fly (design 4.2): keys move the held eye while this says so; speed in display units a second, and where an eye
    * may not go (inside a world) put back outside. */
   fly?: { on(): boolean; speed(o: OrbitCam, fast: boolean): number; keep?(eye: Vec3): Vec3 };
+  /**
+   * Walk (Land, a person on the ground): while this says so, a drag turns the held head the way a walker's does, the
+   * head following the hand (drag right looks right, drag down looks down), `turnPerPx` radians a pixel; and the walk
+   * keys are held here for the view, which steps the walker over its own ground each frame (`held()`). `onkeys` hears
+   * each change, so the view can draw.
+   */
+  walk?: { on(): boolean; turnPerPx?: number; onkeys?(held: ReadonlySet<string>): void };
 }
 
 /** The controller on an element: detach it, the stick (phones, anyone without keys) for Fly, and a key as if pressed. */
@@ -250,6 +272,10 @@ export interface CamControl {
   stick(v: [number, number] | null): void;
   /** A key handled as if pressed on the element (arrows with nothing focused); true when taken. */
   key(e: KeyboardEvent): boolean;
+  /** Walk: the walk keys held now (keyboard and the on-screen pad). */
+  held(): ReadonlySet<string>;
+  /** Walk: an on-screen button pressed or let go, as its key. */
+  press(key: string, on: boolean): void;
 }
 
 /**
@@ -274,6 +300,17 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   let raf = 0;
   let last = 0;
   const flying = () => !!io.fly?.on() && !!io.get().held;
+  // Walk: the keys the walker holds (the view reads them each frame).
+  const walkHeld = new Set<string>();
+  const walking = () => !!io.walk?.on();
+  const walkKey = (k: string, on: boolean) => {
+    if (!WALK_KEYS.includes(k)) return false;
+    if (on === walkHeld.has(k)) return true;
+    if (on) walkHeld.add(k);
+    else walkHeld.delete(k);
+    io.walk?.onkeys?.(walkHeld);
+    return true;
+  };
   const stopFly = () => {
     held.clear();
     push = null;
@@ -308,14 +345,31 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       if (io.touchTurns && !io.touchTurns()) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || touches.size >= 2, moved: false };
+    // Shift, two fingers or the middle button slide.
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
       // A synthetic event has no live pointer; the drag works without capture.
     }
   };
+  const span = () => {
+    const p = [...touches.values()];
+    return p.length === 2 ? Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) : 0;
+  };
   const move = (e: PointerEvent) => {
+    // Two fingers apart or together zoom (and slide, below, as they move together).
+    if (e.pointerType === "touch" && touches.has(e.pointerId)) {
+      const before = span();
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const after = span();
+      if (from && before > 0 && after > 0 && before !== after) {
+        const o = io.get();
+        zoom(o, before / after);
+        from = { ...from, o: { ...from.o, dist: io.get().dist, ...(io.get().fov !== undefined ? { fov: io.get().fov } : {}) } };
+        if (e.pointerId !== [...touches.keys()][0]) return;
+      }
+    }
     if (!from) return;
     const dx = e.clientX - from.x;
     const dy = e.clientY - from.y;
@@ -324,8 +378,12 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       io.onturned?.();
     }
     if (!from.moved) return;
+    if (walking()) {
+      const k = io.walk!.turnPerPx ?? WALK_TURN_PER_PX;
+      return io.set(turnHead(from.o, -dx * k, -dy * k));
+    }
     if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height()));
-    if (from.slide || touches.size >= 2) return io.set(slideCam(from.o, dx, dy, io.height()));
+    if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };
   const up = (e: PointerEvent) => {
@@ -336,7 +394,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   };
   const wheel = (e: WheelEvent) => {
     // A notes panel over the picture scrolls itself.
-    if (off() || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
+    if (off() || io.wheel === false || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
     e.preventDefault();
     zoom(io.get(), e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
   };
@@ -344,6 +402,12 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     if (off()) return false;
     // Typing in a box over the picture (the camera's typed distance) is typing, never a camera key.
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return false;
+    // Walk: the walk keys are held for the view; nothing else the keyboard does moves a walker.
+    if (walking() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!walkKey(e.key.length === 1 ? e.key.toLowerCase() : e.key, true)) return false;
+      if (e.key !== "Shift") e.preventDefault();
+      return true;
+    }
     const k = e.key.toLowerCase();
     // Fly: only while the picture has the keyboard, and kept from the page's own one-letter keys.
     if (flying() && FLY_KEYS[k] && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -367,12 +431,17 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     return true;
   };
   const keyUp = (e: KeyboardEvent) => {
+    walkKey(e.key.length === 1 ? e.key.toLowerCase() : e.key, false);
     fast = e.shiftKey;
     if (held.delete(e.key.toLowerCase()) && flying()) e.stopPropagation();
   };
   const onKey = (e: KeyboardEvent) => void key(e);
   // Keys let go elsewhere never arrive: losing the keyboard lets go of them all.
-  const blur = () => (held.clear(), (fast = false));
+  const blur = () => {
+    held.clear();
+    fast = false;
+    if (walkHeld.size) (walkHeld.clear(), io.walk?.onkeys?.(walkHeld));
+  };
   el.addEventListener("pointerdown", down);
   el.addEventListener("pointermove", move);
   el.addEventListener("pointerup", up);
@@ -398,5 +467,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       if (v) kickFly();
     },
     key,
+    held: () => walkHeld,
+    press: (k, on) => void walkKey(k, on),
   };
 }

@@ -9,24 +9,15 @@
 // shows in a lens with evidence stamps off. A lens made here survives a
 // reload, leaves as a pack, and comes back from that pack identical.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { depth, desk } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9600 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const TARN = "Tarn";
 
 try {
@@ -36,8 +27,8 @@ try {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     const gm = await ctx.newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const lensOf = () => gm.locator("main.stage").getAttribute("data-lens");
@@ -163,8 +154,8 @@ try {
 
     // Phone: the switcher is there and nothing scrolls sideways.
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors, "phone");
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.getByRole("combobox", { name: "Lens", exact: true }).isVisible(), "the lens switcher is on a phone");
     const sw = await phone.evaluate(() => document.documentElement.scrollWidth);

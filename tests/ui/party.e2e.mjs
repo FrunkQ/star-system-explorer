@@ -3,20 +3,15 @@
 // Earth the voyage's start; a far trader added at Earth becomes the party's ship; Voyages flies it from Earth to
 // Mars ("Fly … there" moves it) and offers "Land here", which opens Land on Mars. Voyages' names never overlap.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk as toDesk, go, pinClock, orbitsInALine } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const port = server.port;
 const shot = async (page, n) => {
   if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: true }));
 };
@@ -36,10 +31,8 @@ try {
   const errors = [];
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-  await gm.locator('[data-door="sol"]').click();
+  collectErrors(gm, errors);
+  await startAt(gm, base, "sol");
   const earthDot = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
   await earthDot.waitFor({ timeout: 20000 });
   await go(gm, "packs");
@@ -84,7 +77,7 @@ try {
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();
   const pl = await context.newPage();
-  pl.on("pageerror", (e) => errors.push(`player: ${e.message}`));
+  collectErrors(pl, errors, "player");
   await pl.goto(await gm.getAttribute("[data-players-link]", "data-players-link"));
   await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   const aboard = pl.locator("header [data-party-ship]");
