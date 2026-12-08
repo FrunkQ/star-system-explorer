@@ -47,9 +47,9 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // The one world stage (architecture review row 1): every view of worlds, stars, galaxies and the web hands it a scene
 // and a camera each frame; it owns the canvas, the GPU or plain 2D picture, the frame loop, quality, rest, picking and
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
-export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 import type { StageDevice } from "./stage/stage.ts";
-export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
+export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
 export { paintScene } from "./stage/paint2d.ts";
 export { modelOfPose, orbitOfPose, poseOfModel, poseOfOrbit, type ModelFrame, type OrbitAsk, type OrbitFrame } from "./stage/port.ts";
