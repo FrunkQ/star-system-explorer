@@ -1083,6 +1083,11 @@ export class Session implements ViewSession {
   }
 
   async send(intent: Intent): Promise<IntentResult> {
+    // A GM-authority seat never waits on the GM: the kernel judges as it carries the intent out (one call, in turn).
+    if (this.seat.authority === "gm") {
+      const bad = checkIntent(intent);
+      return bad ? { status: "refused", reason: bad } : this.#apply(intent);
+    }
     const d = await this.judge(intent);
     if (d.action === "refuse") return { status: "refused", reason: d.reason };
     if (d.action === "ask_gm") {
