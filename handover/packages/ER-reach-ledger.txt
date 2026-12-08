@@ -35,8 +35,10 @@ still step_job
 quiet tech_of # reads the tech level recorded
 quiet who_holds # reads the record
 quiet withdraw # withdraws a record entry
+quiet replay # runs one logged request as the GM's; the request itself is gated on its own
+quiet set_caller # says which seat asks; reads no physics
 untested add_actor
-untested add_note
+quiet add_note # writes a note to the record
 untested adopt_dressing
 untested atoms
 untested attach_program
