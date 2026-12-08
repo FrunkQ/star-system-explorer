@@ -35,13 +35,21 @@ rays, frost laid over) reads what the season changed, so it stays seasonal.
 | Earth register after its six globe faces | 0.82 s | 0.50 s |
 | Mars six globe faces on a clock step (120 days) | 3.4 to 3.6 s | 3.2 to 3.8 s (no change, see below) |
 
-## Found: a clock step rebuilds the whole atlas
+## Fixed: a clock step rebuilt the whole atlas
 
-Every clock step misses `surface.atlas` once per visited world, plus `climate.ice_ages` and about 35 envelopes, so the
-kept grounds start again with a fresh atlas. Two Mars atlas records 120 days apart differ in one field only:
-`body.perihelion_ls_deg` (251.0436 to 251.0951 degrees). `adopt.rs` fills it from `orbits::perihelion_seasons` at the
-raw date, and for Sol that reads the measured series' osculating elements. This breaks the promise of
-`detail::orbit_epoch_gyr` that nothing an Orbit atlas holds moves within a thousand years. Snapping that date to the
-atlas's grain moves core golden lines, so it goes with the kept-results store's grain rows (told to "Build the one
-kept-results store", 8 Dec). Once it is closed, a clock step pays only the seasonal pass: about half a tile's work,
-the rest being the cover layers' snow year and the tile's SHA-256.
+Every clock step missed `surface.atlas` once per visited world, plus `climate.ice_ages` and about 35 envelopes, so
+the kept grounds started again with a fresh atlas (Mars about 3.5 s, Earth about 1.4 s for six globe faces). Two
+Mars atlas records 120 days apart differed in one field only: `body.perihelion_ls_deg` (251.0436 to 251.0951
+degrees). `adopt.rs` filled it from `orbits::perihelion_seasons` at the raw date, and for Sol that reads the
+measured series' osculating elements, which wobble from day to day. That broke the promise of
+`detail::orbit_epoch_gyr` that nothing an Orbit atlas holds moves within a thousand years.
+
+- `adopt::atlas_date` gives the calendar second at which a world's epoch is its atlas's snapped epoch, worked from
+  the snapped epoch alone (never by moving the asked date, which left a few seconds of float noise and still moved
+  the key), with the same rule the atlas record snaps with. A system with no spec snaps the date to the thousand
+  years itself. `perihelion_seasons` is read at that second, once per distinct second.
+- Test `a_step_inside_the_grain_keeps_every_worlds_atlas` (kept tests): Mars's and Earth's globes read 120 and 240
+  days on work no atlas out again, and ten thousand years on do. Seen red with the raw date put back.
+- No golden moved: within the thousand years nearest the present the snapped perihelion lands where the goldens
+  already were to their stored precision. Agreed with "Build the one kept-results store": when its grain rows land,
+  this snap becomes the atlas's row and the test stays.
