@@ -71,6 +71,17 @@ pub fn water_share(b: &Body) -> f64 {
     }
 }
 
+/// The thickness, m, of a spherical shell of `volume_m3` laid on the outside
+/// of a world of radius `r`: r - cbrt(r³ - 3V/4π). (A thin sheet, V / 4πr²,
+/// overshoots once the shell is a fair share of the radius.)
+pub fn shell_thickness_m(volume_m3: f64, r: f64) -> f64 {
+    let inner3 = r * r * r - 3.0 * volume_m3 / (4.0 * m::PI);
+    if inner3 <= 0.0 {
+        return r;
+    }
+    r - m::pow(inner3, 1.0 / 3.0)
+}
+
 /// `b`'s ice ground; None for a world with no ground.
 pub fn ice_ground(
     s: &SurfaceSettings,
@@ -98,7 +109,7 @@ pub fn ice_ground(
         let rho = mass / (4.0 / 3.0 * m::PI * r * r * r);
         why.push(format!("its mean density of {rho:.0} kg/m³ is lighter than rock: about {:.0}% of it is ice (Showman and Malhotra 1999)", 100.0 * share));
     }
-    let shell_m = share * mass / (ri * 4.0 * m::PI * r * r);
+    let shell_m = shell_thickness_m(share * mass / ri, r);
     let t = e.t_surface_now_k;
     let mut lost_m = 0.0;
     let ice = if share <= 0.0 {
@@ -264,6 +275,21 @@ pub fn ground_optics() -> GroundOptics {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_ice_shell_is_a_spherical_shell_not_a_sheet() {
+        use sse_core::math as m;
+        let r = 2.0e6;
+        let ball = 4.0 / 3.0 * m::PI * r * r * r;
+        // All of the world's volume is the shell: it reaches the centre.
+        assert!((super::shell_thickness_m(ball, r) - r).abs() < 1.0e-4 * r);
+        // Seven eighths of the volume leaves a core of half the radius.
+        assert!((super::shell_thickness_m(0.875 * ball, r) - 0.5 * r).abs() < 1.0);
+        // A thin shell is the sheet: V / 4πr².
+        let v = 4.0 * m::PI * r * r * 10.0;
+        let d = super::shell_thickness_m(v, r);
+        assert!((d - 10.0).abs() < 0.01, "{d}");
+    }
+
     #[test]
     fn ice_ground_reads_the_sheets_measured_ice() {
         // MP37: ice's reflectance comes from the sheet's measured fine-grained

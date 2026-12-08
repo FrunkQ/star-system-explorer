@@ -340,3 +340,33 @@ fn params() -> sse_life::world_life::FromWorldParams {
     sse_life::world_life::FromWorldParams::from_packs(&[sse_life::scenario::base_life_pack()])
         .unwrap()
 }
+
+#[test]
+fn a_deep_ice_layer_still_makes_a_whole_layer_stack() {
+    // Any icy world: the mantle runs from under its water down to its own iron
+    // core (or the centre), so a layer of ice deeper than half the radius still
+    // gives a stack whose every shell has its top above its bottom.
+    let mut k = open_sol(&[]);
+    let a = address(&mut k, "Ganymede");
+    let (r, _) = k.body_reading(&a).unwrap();
+    let rad = r.conditions.radius_m;
+    assert!(r.ice_water_m.is_some(), "Ganymede's ground is ice");
+    let p = params();
+    let cs = sse_surface::scenario::settings().climate;
+    let (st, _) = sse_life::world_life::stack(&r, &p, &cs);
+    let mantle = st.shells.iter().find(|s| s.key == "mantle").unwrap();
+    let core = r.core_radius_m.unwrap_or(0.0);
+    assert!(
+        (mantle.bottom_m + (rad - core)).abs() < 1.0,
+        "mantle bottom {} vs core {}",
+        mantle.bottom_m,
+        core
+    );
+    for depth in [0.6, 0.9, 1.0] {
+        let mut w = r.clone();
+        w.ice_water_m = Some(depth * rad);
+        let (st, _) = sse_life::world_life::stack(&w, &p, &cs);
+        let issues = st.validate();
+        assert!(issues.is_empty(), "ice {depth} of the radius: {issues:?}");
+    }
+}

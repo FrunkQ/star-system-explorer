@@ -173,6 +173,7 @@ impl crate::Kernel {
             regime: env.regime_now.clone(),
             oceans: b.oceans,
             ice_water_m: ice.filter(|i| i.ice).map(|i| i.shell_km * 1000.0),
+            core_radius_m: env.core.as_ref().map(|h| h.core_radius_km * 1000.0),
             has_water,
             birth_year,
             heat_history,
