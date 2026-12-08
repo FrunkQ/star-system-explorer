@@ -5,20 +5,14 @@
 // everyone audience before and after the GM's Scanned tap (stand-in control); unknown facts keep their placeholders; selection is shared; the
 // table sorts; keyboard reaches the chart; no sideways scroll on a phone.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8600 + Math.floor(Math.random() * 300);
+const { screens, engines } = cli();
+const server = await serve();
+const port = server.port;
 const url = `http://localhost:${port}/players.html`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 
 const text = async (loc) => (await loc.innerText()).replace(/\s+/g, " ").trim();
 try {
@@ -26,7 +20,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     await page.goto(url);
     const card = page.locator("[data-view='sse.view.card'] article");
     await card.waitFor();
@@ -73,7 +67,7 @@ try {
     await page.close();
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    phone.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(phone, errors);
     await phone.goto(url);
     await phone.locator("[data-view='sse.view.card'] article").waitFor();
     await phone.getByRole("button", { name: "Scanned" }).click();

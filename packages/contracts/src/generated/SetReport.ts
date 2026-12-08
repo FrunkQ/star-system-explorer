@@ -21,4 +21,9 @@ checks: Array<CheckMove>,
 /**
  * Its fitted and assumed numbers and tables, for the fudge list.
  */
-fudges: Array<string>, };
+fudges: Array<string>, 
+/**
+ * Each block it gives a new working: "Follows" or "Does not reach
+ * yet: " and the reason, for the kernel's own working of it.
+ */
+reach: Array<string>, };

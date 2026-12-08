@@ -28,7 +28,7 @@
   import { galaxyFace, glowPicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -187,11 +187,12 @@
   const PLAY_S = 24;
   let playT = $state<number | null>(null);
   let playing = $state(false);
-  let raf = 0;
+  // Played on the picture time (CLK4): a held picture plays a step per step.
+  let raf = () => {};
   const t0 = $derived(read ? firstInfall(read.paths) : null);
   const tShown = $derived(playT ?? read?.t_gyr ?? 0);
   function step(prev: number) {
-    raf = requestAnimationFrame((now) => {
+    raf = pictureFrame((now) => {
       if (!playing || !read || t0 === null) return;
       const next = (playT ?? t0) + (((now - prev) / 1000) * (read.t_gyr - t0)) / PLAY_S;
       if (next >= read.t_gyr) {
@@ -204,19 +205,19 @@
     });
   }
   function play() {
-    if (playing) return void ((playing = false), cancelAnimationFrame(raf));
+    if (playing) return void ((playing = false), raf());
     if (t0 === null) return;
     if (playT === null) playT = t0;
     playing = true;
-    step(performance.now());
+    step(pictureNow());
   }
   const scrub = (v: number) => {
     playing = false;
-    cancelAnimationFrame(raf);
+    raf();
     // The slider snaps to 0.01 Gyr steps from the first infall, so its last step may fall just short of the date.
     playT = read && v > read.t_gyr - 0.0101 ? null : v;
   };
-  onDestroy(() => cancelAnimationFrame(raf));
+  onDestroy(() => raf());
   const shownPaths = $derived(read && R <= 2 ? read.paths : []);
   // While playing (or held at a past time) the satellites are drawn from their paths; at the sky's date they are the
   // sky's own galaxies, and the paths give only streams and the picked one's orbit.

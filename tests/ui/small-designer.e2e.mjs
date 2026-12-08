@@ -4,32 +4,23 @@
 // past its barrier is kept and says what it would take; a comet close to its star is awake. Nothing is written.
 // (Phobos on the Body globe is not checked here: in the RW16a run its surface did not finish building in headless Chromium.)
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = await chromium.launch();
     const gm = await (await browser.newContext({ viewport, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     const shot = async (n, sel = "[data-small-designer]") => {
       if (screens) (mkdirSync(screens, { recursive: true }), await gm.locator(sel).first().screenshot({ path: `${screens}/${n}-${vp}.png` }));
     };
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    await startAt(gm, base, "sol");
     await gm.locator(".area-chart .body").first().waitFor({ timeout: 20000 });
 
     // The Workshop door at the foot of the rail (once the system has settled), then its "Small bodies" entry. The Sol

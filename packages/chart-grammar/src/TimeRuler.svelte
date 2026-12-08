@@ -14,7 +14,7 @@
   import { untrack } from "svelte";
   import { fraction, keyStep, labelRows, type RulerEvent } from "./ruler.ts";
   import { motionMs } from "./motion.ts";
-  import { constant, drawn } from "../../ui-contract/src/index.ts";
+  import { constant, drawn, pictureFrame, pictureNow, pictureTime } from "../../ui-contract/src/index.ts";
   import { around, between, calendarTicks, defaultCalendar, spanWords, steps, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
 
   let {
@@ -247,22 +247,21 @@
     const from_yr = untrack(() => now);
     let t = from_yr;
     const move = linked;
-    let raf = 0;
+    let cancel = () => {};
     // The time is the start plus the time played, worked out afresh each frame: adding each frame's step to a year
     // near a star's age loses up to half of it to rounding (a year then resolves about 30 s), so the ruler ran slow
-    // or fast at an hour a second and the picture's clock (CLK1) would have parted from it.
+    // or fast at an hour a second and the picture's clock (CLK1) would have parted from it. Played on the picture
+    // time (CLK4), so a held picture plays exactly a step's worth per step.
+    first = pictureNow();
     const frame = (ms: number) => {
-      if (first === null) first = ms;
-      else {
-        t = from_yr + ((ms - first) / 1000) * stepYr;
-        if (t >= to) ((t = to), (playing = false));
-        // Ten updates a second is plenty for the chart and keeps the kernel calm.
-        if (ms - sent >= 100 || !playing) ((sent = ms), set(t, move));
-      }
-      if (playing) raf = requestAnimationFrame(frame);
+      t = from_yr + ((ms - first!) / 1000) * stepYr;
+      if (t >= to) ((t = to), (playing = false));
+      // Ten updates a second is plenty for the chart and keeps the kernel calm; every step while held.
+      if (ms - sent >= 100 || !playing || pictureTime.held()) ((sent = ms), set(t, move));
+      if (playing) cancel = pictureFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(frame);
+    return () => cancel();
   });
   const nowWords = $derived(timeWords(now, cal, span, nowS));
   const campaignWords = $derived(campaignNow === undefined ? "" : timeWords(campaignNow, cal, Math.min(span, 1e4 - 1), campaignNowS));

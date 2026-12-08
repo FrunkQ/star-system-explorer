@@ -1713,6 +1713,25 @@ pub enum Request {
         #[ts(optional)]
         picture_keys: Option<bool>,
     },
+    /// One world's result from a system read, by its key in the surface
+    /// record (`locked`, `core.dynamo_now`, `t_surface_now_k`): the value
+    /// `resolved_system` gives there, on the main line or a what-if `branch`,
+    /// working out only what that key needs (a key its heat history never
+    /// changes skips the history). Reach it asks one at every try.
+    #[op(
+        light,
+        reads,
+        answers = "body_result",
+        edge = "the world's heat history only for a key that reads it; a key outside its envelope reads the whole system"
+    )]
+    BodyResult {
+        system: String,
+        body: String,
+        key: String,
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
     /// entered from `packs/base-sol` into a private reference universe,
@@ -2308,7 +2327,10 @@ pub enum Request {
     /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
-    /// size; deposits by size. Totals are always given.
+    /// size; deposits by size. Totals are always given. `register` false
+    /// leaves the feature register out (track GA2: the climate and heat
+    /// panels read none, and a world's first register reads its six whole
+    /// faces at the year's mean, about 1 s).
     #[op(
         heavy,
         reads,
@@ -2340,6 +2362,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        register: Option<bool>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -4825,8 +4850,11 @@ pub enum Request {
     /// words. A set that does not apply (a problem, or one of the flow's
     /// own checks no longer holding) is reported and left out of the pack,
     /// never dropped from the list. `inputs` (by flow) give each
-    /// published value before any set and after them all, with whether the
-    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// published value before any set and after them all (the draft
+    /// counted, applying or not, so the values preview it), with whether
+    /// the world's own fact follows. A `fill` item gives a block a new
+    /// working (a box keeping its contract): every flow is then checked
+    /// against the library as the set leaves it. Read-only: the pack in the answer is what
     /// adopting would load.
     #[op(
         light,
@@ -4843,6 +4871,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
+        /// The campaign's own pack as saved (`local.c-<campaign>`): the
+        /// sets' physics is built into it. Absent: a pack `local.campaign`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        campaign: Option<serde_json::Value>,
     },
     /// ATMOS: advice on a world's air (editing design 11A). What the rock
     /// gives off from the mantle's redox ("the science expects"), how the
@@ -6258,6 +6291,15 @@ pub enum Response {
         #[ts(type = "unknown")]
         frame: serde_json::Value,
     },
+    /// One world's result from a system read (`body_result`): `value` is
+    /// what `resolved_system` gives at `key` in the world's surface record (a
+    /// number or a yes or no), null where the record has none.
+    BodyResult {
+        body: String,
+        key: String,
+        #[ts(type = "number | boolean | null")]
+        value: serde_json::Value,
+    },
     /// `reference_tiles`: the body's address in the reference Solar System,
     /// its tiles (as `system_resolved` gives them), the tiles refused with
     /// why, and its surface regime's label.
@@ -6582,8 +6624,11 @@ pub enum Response {
     /// `try_changes`: each set in words, the pack adopting would load, and
     /// the values before and after.
     ChangesTried {
-        /// The draft applies (or, with no draft, every adopted set does).
+        /// The draft applies (or, with no draft, every adopted set does),
+        /// and the campaign's pack takes the sets' physics.
         ok: bool,
+        /// Problems with the campaign's pack itself, in words.
+        problems: Vec<crate::block_maker::Problem>,
         sets: Vec<crate::block_maker::SetReport>,
         /// `campaign.physics` as the sets that apply build it; absent when
         /// none changes anything.

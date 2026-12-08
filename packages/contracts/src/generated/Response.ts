@@ -123,7 +123,7 @@ birth_s?: bigint, surfaces: unknown[], tiles: unknown[], refused: unknown[], clo
  * zero_l_deg, zero_b_deg, node_l_deg, to_galactic (3x3 rows),
  * evidence ("drawn"), source, model}`.
  */
-frame: unknown, } | { "type": "reference_tiles", body: string, address: string, tiles: unknown[], refused: unknown[], regime_label?: string, } | { "type": "classify_previewed", scheme: string, atlas_hash: string, at_s?: number, bodies: unknown[], unclassified: number, failing_examples: Array<string>, } | { "type": "elements_converted", address: string, elements: unknown, } | { "type": "expected", address: string, fields: unknown[], } | { "type": "lab_giants", base: string, cells: unknown[], refused: unknown[], } | { "type": "class_sampled", branch: string, atlas_hash: string, samples: unknown[], refused: unknown[], } | { "type": "codes", sheet: string, readings: unknown[], } | { "type": "sector_import", import: unknown, summary: string, events: Array<string>, state_hash?: string, 
+frame: unknown, } | { "type": "body_result", body: string, key: string, value: number | boolean | null, } | { "type": "reference_tiles", body: string, address: string, tiles: unknown[], refused: unknown[], regime_label?: string, } | { "type": "classify_previewed", scheme: string, atlas_hash: string, at_s?: number, bodies: unknown[], unclassified: number, failing_examples: Array<string>, } | { "type": "elements_converted", address: string, elements: unknown, } | { "type": "expected", address: string, fields: unknown[], } | { "type": "lab_giants", base: string, cells: unknown[], refused: unknown[], } | { "type": "class_sampled", branch: string, atlas_hash: string, samples: unknown[], refused: unknown[], } | { "type": "codes", sheet: string, readings: unknown[], } | { "type": "sector_import", import: unknown, summary: string, events: Array<string>, state_hash?: string, 
 /**
  * The metadata's routes: each with its ends' systems and, once
  * applied, its link and event; or why it was left out.
@@ -151,9 +151,14 @@ fudges: Array<string>, } | { "type": "flow_edited", ok: boolean, problems: Array
  */
 checks: Array<CheckMove>, } | { "type": "changes_tried", 
 /**
- * The draft applies (or, with no draft, every adopted set does).
+ * The draft applies (or, with no draft, every adopted set does),
+ * and the campaign's pack takes the sets' physics.
  */
-ok: boolean, sets: Array<SetReport>, 
+ok: boolean, 
+/**
+ * Problems with the campaign's pack itself, in words.
+ */
+problems: Array<Problem>, sets: Array<SetReport>, 
 /**
  * `campaign.physics` as the sets that apply build it; absent when
  * none changes anything.

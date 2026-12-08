@@ -4,24 +4,14 @@
 // and keeps the campaign and agent keys; Clear everything forgets the campaign too, and the start sheet then offers the
 // sample campaign rather than "Carry on". A campaign that entered the Solar System keeps the fingerprint of the sheet it
 // came from; one kept from another sheet says so, with Start fresh beside it.
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, pinDate, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
@@ -44,7 +34,9 @@ try {
       };
     });
     const gm = await context.newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    // The Solar System on the pinned sky date, as every other test that opens it (the device's own date moves it daily).
+    await pinDate(gm);
+    collectErrors(gm, errors);
     const store = () => gm.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("sse4.")).map((k) => [k, localStorage.getItem(k)])));
     const kept = () => gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null"));
 
