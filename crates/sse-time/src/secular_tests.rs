@@ -118,3 +118,59 @@ fn secular_change_keeps_the_angular_momentum_deficit() {
         );
     }
 }
+
+#[test]
+fn ring_potential_is_the_direct_sum() {
+    // The arithmetic-geometric mean form against the ring summed point by point.
+    for (r, z, rho) in [
+        (1.0, 0.0, 2.0),
+        (1.0, 0.3, 0.6),
+        (0.7, -0.2, 0.71),
+        (3.0, 1.0, 1.0),
+    ] {
+        let n = 4096;
+        let mut s = 0.0;
+        for k in 0..n {
+            let psi = 2.0 * m::PI * k as f64 / n as f64;
+            s += 1.0 / m::sqrt(r * r + rho * rho - 2.0 * r * rho * m::cos(psi) + z * z);
+        }
+        let direct = -s / n as f64;
+        let agm = crate::secular::ring_potential(r, z, rho);
+        assert!(
+            (agm / direct - 1.0).abs() < 1.0e-9,
+            "{r} {z} {rho}: {agm} vs {direct}"
+        );
+    }
+}
+
+#[test]
+fn all_order_averages_start_as_the_fourth_order_terms() {
+    // At small amplitude the all-orders averages are the fourth-order series:
+    // in Poincare's variables R = c2 x^2 + (c4 - c2/4) x^4 (the same for the
+    // tilt with d2, d4 and y^2 = 4 sin^2(I/2)).
+    use crate::secular::{ring_on_ecc, ring_on_tilt};
+    for (aj, ak) in [(1.0, 2.0), (10.0, 4.85), (0.39, 0.72), (0.233, 0.342)] {
+        let (c2, c4, d2, d4) = crate::secular::ring_terms(aj, ak);
+        // ring_terms is per au with the world at aj; the averages at radius 1.
+        let (c2, c4, d2, d4) = (c2 * aj, c4 * aj, d2 * aj, d4 * aj);
+        let rho = ak / aj;
+        let v = 0.001;
+        let q2 = |f: &dyn Fn(f64) -> f64| (f(2.0 * v) - 2.0 * f(v) + f(0.0)) / (2.0 * v * v);
+        let q1 = |f: &dyn Fn(f64) -> f64| (4.0 * f(v) - f(2.0 * v) - 3.0 * f(0.0)) / (2.0 * v);
+        let fe = |x: f64| ring_on_ecc(rho, x);
+        let ft = |y: f64| ring_on_tilt(rho, y);
+        println!(
+            "{aj} {ak}: c2 {:.5} {c2:.5} q {:.5} {:.5}; d2 {:.5} {d2:.5} q {:.5} {:.5}",
+            q1(&fe),
+            q2(&fe),
+            c4 - 0.25 * c2,
+            q1(&ft),
+            q2(&ft),
+            d4 - 0.25 * d2
+        );
+        assert!((q1(&fe) / c2 - 1.0).abs() < 0.01);
+        assert!((q1(&ft) / d2 - 1.0).abs() < 0.01);
+        assert!((q2(&fe) / (c4 - 0.25 * c2) - 1.0).abs() < 0.02);
+        assert!((q2(&ft) / (d4 - 0.25 * d2) - 1.0).abs() < 0.02);
+    }
+}

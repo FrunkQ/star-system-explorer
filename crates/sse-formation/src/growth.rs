@@ -810,6 +810,7 @@ pub fn protoplanets(g: &Growth, system: &Address) -> Vec<crate::early::Protoplan
                 by_group: by,
                 gas: b.gas as f64 * k,
                 giant_share: 0.0,
+                angles: None,
             }
         })
         .collect()
