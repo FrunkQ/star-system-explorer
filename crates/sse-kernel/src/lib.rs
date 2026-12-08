@@ -122,6 +122,9 @@ mod pace;
 mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
+mod part_check;
+#[cfg(test)]
+mod part_check_tests;
 #[cfg(test)]
 mod perihelion_tests;
 #[cfg(test)]

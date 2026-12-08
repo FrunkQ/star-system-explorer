@@ -52,6 +52,7 @@ const STACK: &[&str] = &[
     "packs/base-life/pack.json",
     "packs/base-time/pack.json",
     "packs/base-place/pack.json",
+    "packs/base-tech/pack.json",
 ];
 
 const NUDGE: f64 = 1.001;
@@ -79,8 +80,10 @@ fn nudge_numbers(v: &mut Value) {
 }
 
 /// Keys whose numbers are counts or bookkeeping that must balance, not
-/// physics a GM would tune: a reaction's terms, a formula's atoms.
-const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons"];
+/// physics a GM would tune: a reaction's terms, a formula's atoms, and a
+/// block's worked examples (test vectors the load checks the block against;
+/// base-tech's balance blocks carry them, YD1).
+const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons", "examples"];
 
 /// The nudged copy of a pack: its settings blocks' numbers, and on the data
 /// sheet every constant that is not a unit or convention, and every value

@@ -62,6 +62,7 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_surface::landforms::LandformTable>(&["landforms"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
+    read::<crate::tech::Tech>(&["tech"], false),
     read::<sse_nav::build::ShipParts>(
         &[
             "palette",

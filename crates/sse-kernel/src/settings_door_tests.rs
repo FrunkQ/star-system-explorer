@@ -204,8 +204,9 @@ fn every_typed_read_names_keys_the_table_knows() {
                 .unwrap_or_else(|| panic!("{k} has no row in pack-contents.json keys"));
             assert!(
                 // time is read only when a pack carries it; builds only adds
-                // held parts to a palette the floor already gives.
-                row.floor.is_some() || *k == "time" || *k == "builds",
+                // held parts to a palette the floor already gives; designs
+                // are read only from a pack that carries them (YD0).
+                row.floor.is_some() || *k == "time" || *k == "builds" || *k == "designs",
                 "{k}: a typed read with no floor fails on a stack without it"
             );
         }

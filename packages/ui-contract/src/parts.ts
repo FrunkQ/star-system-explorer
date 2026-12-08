@@ -10,7 +10,11 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "shell" | "decoration";
+
+/** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
+ * tests/formats/sse.part-1.json. Unknown fields are refused. */
+export const PART_FORMAT = "sse.part/1";
 
 /** Where a figure comes from: read in a cited source, set for play, predicted from a trend (CM15), worked out here from
  * cited ones, or a stand-in until read. */
@@ -80,8 +84,9 @@ export interface PartScale {
 
 /** A drive's need on the rest of the ship (ruling 14A.5), read by the builder, which warns and offers, never refuses. */
 export interface ShapeRule {
-  kind: "keep_away" | "shadow_cone" | "pusher_plate" | "radiator_area" | "clear_view";
-  /** keep_away: metres the crew must be kept from it; shadow_cone: half angle in degrees; radiator_area: m2. */
+  kind: "keep_away" | "shadow_cone" | "pusher_plate" | "radiator_area" | "clear_view" | "couches_past_g";
+  /** keep_away: metres the crew must be kept from it; shadow_cone: half angle in degrees; radiator_area: m2;
+   * couches_past_g: the push in g past which the crew must lie in couches. */
   v: number;
   why: string;
   src: string;
@@ -122,6 +127,23 @@ export interface Part {
   /** A tank's wall material, by the master data sheet's mixtures id: the thin-wall block sizes the wall from its
    * density and strength (CM14c part 3). */
   wall_material?: string;
+  /** What a part with a function does, by reference to the table that holds it (YD0): a sensor kind from a pack's
+   * `sensors.kinds`, or a fitting from the palette's `fittings` and how many. */
+  does?: { sense?: string; fitting?: string; count?: number };
+  /** Paint areas, a finish, where a name and a logo may go: presentation only. */
+  surface?: { paint_areas?: string[]; finish?: string; name_at?: [number, number, number]; logo_at?: [number, number, number] };
+  /** A price in a named unit of account: shown, never summed (Yard question 6). */
+  cost?: { v: number; unit: string };
+  /** Overrides the pack's licence where it differs. */
+  licence?: string;
+  /** A fictional part's answers to base-tech's `fictional_where` questions (light, heat, momentum, energy). */
+  where?: Record<string, string>;
+  check?: "unverified";
+  size_src?: string;
+  energy_from?: string;
+  /** A stage's engine, by part id. */
+  engine?: string;
+  format?: typeof PART_FORMAT;
 }
 
 export interface PortSize {

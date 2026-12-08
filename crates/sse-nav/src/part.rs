@@ -47,7 +47,7 @@ pub const KINDS: &[&str] = &[
 ];
 
 /// Shape hints the renderer draws and the geometry reads.
-pub const HINTS: &[&str] = &["box", "dish", "lathe", "panel", "truss", "wedge"];
+pub const HINTS: &[&str] = &["box", "dish", "lathe", "panel", "truss"];
 
 /// Where a connection point sits.
 pub const PLACES: &[&str] = &["bay", "behind", "front", "hull", "port"];
@@ -55,9 +55,10 @@ pub const PLACES: &[&str] = &["bay", "behind", "front", "hull", "port"];
 /// What a connection carries.
 pub const LINES: &[&str] = &["air", "people", "power", "propellant"];
 
-/// How a figure is known: `cited` (a source says it), `derived` (worked
-/// out, `why` says how), `authored` (the maker's own claim).
-pub const MARKS: &[&str] = &["authored", "cited", "derived"];
+/// How a figure is known (the app's `FigureMark`): `cited` (a source says
+/// it), `derived` (worked out, `why` says how), `authored` (the maker's own
+/// claim), `predicted` (from a trend, CM15), `estimated` (a stand-in until read).
+pub const MARKS: &[&str] = &["authored", "cited", "derived", "estimated", "predicted"];
 
 /// Caps on untrusted parts (design section 9.1).
 pub const MAX_POINTS: usize = 64;
@@ -150,19 +151,33 @@ pub struct Point {
     pub facing: [f64; 3],
 }
 
-/// What a part demands of the ship it is on (design section 3, ruling
-/// 14A.5): the builder warns, never refuses. `rule` names it; the other
-/// keys are its numbers (`{"rule": "crew_clear_m", "m": 50}`,
-/// `{"rule": "couches_past_g", "g": 3}`, `{"rule": "shadow_cone", "half_angle_deg": 15}`).
-/// Every key but `rule` and `why` must be a finite number ([`Part::check`]).
+/// What a part demands of the ship it is on (compound ships ruling 14A.5,
+/// the Yard design section 3; the app's `ShapeRule`): the builder warns
+/// and offers, never refuses.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PartRule {
-    pub rule: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub why: Option<String>,
-    #[serde(flatten)]
-    pub terms: BTreeMap<String, Value>,
+    /// One of [`RULES`].
+    pub kind: String,
+    /// keep_away: metres the crew must be kept from it; shadow_cone: half
+    /// angle in degrees; radiator_area: m2; couches_past_g: the push in g
+    /// past which the crew must lie in couches.
+    pub v: f64,
+    #[serde(default)]
+    pub why: String,
+    #[serde(default)]
+    pub src: String,
 }
+
+/// The part rules the builder knows.
+pub const RULES: &[&str] = &[
+    "clear_view",
+    "couches_past_g",
+    "keep_away",
+    "pusher_plate",
+    "radiator_area",
+    "shadow_cone",
+];
 
 /// What a part with a function does, by reference to the tables that hold
 /// the function itself, so a sensor on a ship really senses (one place).
@@ -440,17 +455,9 @@ impl Part {
             return Err(format!("at most {MAX_RULES} part rules"));
         }
         for r in &self.rules {
-            if r.rule.is_empty() {
-                return Err("a part rule needs its name".into());
-            }
-            for (k, v) in &r.terms {
-                if !v.as_f64().is_some_and(f64::is_finite) {
-                    return Err(format!("rules: {} {k} must be a finite number", r.rule));
-                }
-            }
-            if let Some(w) = &r.why {
-                text("rules why", w, MAX_TEXT)?;
-            }
+            one_of("rule", &r.kind, RULES)?;
+            finite(&format!("rule {}", r.kind), r.v)?;
+            text("rule why", &r.why, MAX_TEXT)?;
         }
         if let Some(c) = &self.cost {
             finite("cost", c.v)?;

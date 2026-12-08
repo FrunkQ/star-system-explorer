@@ -10,7 +10,7 @@
     "shape": {"hint": "lathe", "length_m": 3, "radius_m": 1.5, "profile": [[0, 1], [0.7, 0.5], [1, 0.4]]},
     "scale": {"law": "fixed", "stretch": false, "widen": false, "src": "maker"},
     "advance": "fusion-torch", "year": 2110,
-    "rules": [{"rule": "crew_clear_m", "m": 60, "why": "neutrons"}],
+    "rules": [{"kind": "keep_away", "v": 60, "why": "neutrons", "src": "maker"}],
     "does": {"fitting": "couch", "count": 2},
     "surface": {"paint_areas": ["bell"], "finish": "matte"},
     "cost": {"v": 12, "unit": "MCr"},
@@ -38,6 +38,7 @@
     {"name": "does refuses an unknown function", "set": {"does": {"teleport": true}}, "error": "unknown field"},
     {"name": "a sensor names its kind through does", "set": {"kind": "sensor", "does": {"sense": "visual"}}, "ok": true},
     {"name": "a name with a control character is refused", "set": {"name": "Torch\u0007"}, "error": "control character"},
-    {"name": "a rule term must be a number", "set": {"rules": [{"rule": "couches_past_g", "g": "three"}]}, "error": "rules"}
+    {"name": "a rule the builder does not know is refused", "set": {"rules": [{"kind": "warp_bubble", "v": 1}]}, "error": "rule"},
+    {"name": "a rule with an extra key is refused", "set": {"rules": [{"kind": "couches_past_g", "v": 3, "g": 3}]}, "error": "unknown field"}
   ]
 }

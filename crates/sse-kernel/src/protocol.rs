@@ -2794,6 +2794,39 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
+    /// YD1: judge one part (`sse.part/1`) against the setting's technology:
+    /// every figure's source (geometry, worked out, stated), each stated
+    /// figure against its cited marks (Real, Plausible, Fictional), the
+    /// balance checks on its own quantities, its year against the eras and
+    /// its volume and area against its shape. Nothing is refused.
+    #[op(
+        light,
+        reads,
+        answers = "part_checked",
+        edge = "one part: its figures against their marks and a handful of balance blocks"
+    )]
+    CheckPart {
+        #[ts(type = "unknown")]
+        part: serde_json::Value,
+        /// The year to read it at (else the part's own).
+        #[serde(default)]
+        #[ts(optional)]
+        year: Option<i64>,
+    },
+    /// YD1: judge a whole set (a pack's parts and designs): every part as
+    /// `check_part`, each design summed with the set's parts on the stack in
+    /// force, verdict counts, the Fictional physics badge, and format
+    /// problems (names outside the maker's segment, caps).
+    #[op(
+        medium,
+        reads,
+        answers = "set_checked",
+        edge = "linear in the set's parts and designs (at most 5,000 and 500)"
+    )]
+    CheckSet {
+        #[ts(type = "unknown")]
+        pack: serde_json::Value,
+    },
     /// What one audience may be sent of the record at `at_s` (record design
     /// 8A): per subject, the notes it may see (already arrived) and the kept
     /// values its view shows, at that view's precision. No event ids, no
@@ -5709,6 +5742,17 @@ pub enum Response {
         holder: String,
         #[ts(type = "unknown")]
         reading: serde_json::Value,
+    },
+    /// `check_part`: `{part, name, kind, verdict, fuel, figures, judged,
+    /// balances, unchecked, shape, year, rules, where?}`.
+    PartChecked {
+        #[ts(type = "unknown")]
+        check: serde_json::Value,
+    },
+    /// `check_set`: `{pack, counts, fictional_physics, parts, designs, problems}`.
+    SetChecked {
+        #[ts(type = "unknown")]
+        check: serde_json::Value,
     },
     /// `disclosures`: `items` are `{subject, notes?: [{id, at_s, text, tags?,
     /// by, links?}], kept?: [{field, value?, band?}]}`, where `kept` holds the

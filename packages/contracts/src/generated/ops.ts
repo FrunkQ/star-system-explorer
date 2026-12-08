@@ -115,6 +115,8 @@ export const OPS = {
   set_tech: { cost: "trivial", reads: false, gm: true, answers: ["tech_set"] },
   tech_of: { cost: "trivial", reads: true, gm: false, answers: ["tech_read"] },
   tech_reading: { cost: "light", reads: true, gm: false, answers: ["tech_availability"] },
+  check_part: { cost: "light", reads: true, gm: false, answers: ["part_checked"] },
+  check_set: { cost: "medium", reads: true, gm: false, answers: ["set_checked"] },
   disclosures: { cost: "light", reads: true, gm: false, answers: ["disclosed"] },
   rules_step: { cost: "light", reads: false, gm: true, answers: ["rules_stepped"] },
   rules_pending: { cost: "trivial", reads: true, gm: true, answers: ["rules_pending"] },

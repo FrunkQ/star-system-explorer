@@ -1,0 +1,17 @@
+# The Yard: parts, sets and ships for the store (track YD)
+
+Owner thread: "Build the Yard's part and design formats" (Opus, from 8 Dec 2026). Design
+`handover/design/SSE4-parts-yard-design.md`, accepted by Alex 8 Dec 2026 01:00 UTC ("Yes to all recs"; section 14A).
+Design questions: thread "Design a ship parts creator site".
+
+| Package | What | State |
+|---|---|---|
+| YD0 | `sse.part/1` strict, shared cases; `sse.design/1` one record (stated form, year, pinned parts packs); pack key `designs` | built (`packages/YD0-YD1-part-and-design-formats.md`) |
+| YD1 | `check_part`, `check_set`: Real, Plausible, Fictional from base-tech's marks and balances | built with YD0 |
+| YD2 | The Yard's shell and the bench (`packages/yard/`) | next |
+| YD3 | Sets: pack sheet, builder on a draft set's palette, Keep in this set, Save the file | after YD2 |
+| YD4 | Proving flights; Try it in SSE4 | after YD3 |
+| YD5 | Inner system set, built in the Yard | after YD4 |
+| YD6 | Fusion, Interstellar, Past the limits sets | after YD5 |
+| YD7 | Explorers: checker reads parts and designs, covers, set page | any time after YD0 |
+| YD8 | Connect and Publish from the Yard | with SP8 |

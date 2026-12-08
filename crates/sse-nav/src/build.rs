@@ -63,6 +63,30 @@ pub struct Palette {
     pub parts: BTreeMap<String, Part>,
     pub mass_by_kind: Vec<KindMass>,
     pub structure: Option<StructureRule>,
+    /// The eras (years and the tech level each reaches), for a part's year.
+    pub eras: Vec<Era>,
+}
+
+/// An era of building: its years and the ladder level it reaches.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Era {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub from: Option<i64>,
+    #[serde(default)]
+    pub to: Option<i64>,
+    pub level: i64,
+}
+
+impl Palette {
+    /// The era a year falls in.
+    pub fn era_of(&self, year: i64) -> Option<&Era> {
+        self.eras
+            .iter()
+            .find(|e| e.from.is_none_or(|f| year >= f) && e.to.is_none_or(|t| year <= t))
+    }
 }
 
 /// The parts and ship rules in a stack: the built-in base-parts and
@@ -102,6 +126,9 @@ impl ShipParts {
                 }
                 if let Ok(s) = serde_json::from_value::<StructureRule>(p["structure"].clone()) {
                     out.palette.structure = Some(s);
+                }
+                if let Ok(e) = serde_json::from_value::<Vec<Era>>(p["eras"].clone()) {
+                    out.palette.eras = e;
                 }
             }
             // Parts a pack holds as files (`builds.parts`, Sol today's).
