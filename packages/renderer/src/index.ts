@@ -53,7 +53,7 @@ export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamer
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
 export { paintScene } from "./stage/paint2d.ts";
 export { modelOfPose, orbitOfPose, poseOfModel, poseOfOrbit, type ModelFrame, type OrbitAsk, type OrbitFrame } from "./stage/port.ts";
-export { betweenCams, bindCam, DRAG_SLOP_PX, FLY_KEYS, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
+export { betweenCams, bindCam, DRAG_SLOP_PX, FLY_KEYS, WALK_KEYS, WALK_TURN_PER_PX, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
 export type { GpuDraw } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
