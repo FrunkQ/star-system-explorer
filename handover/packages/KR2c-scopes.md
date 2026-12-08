@@ -17,7 +17,10 @@ app" (drive API design 4.1, 4.2): scopes `system`, `clock`, `sky`, `flights`, `s
   write touching them lands (the first at once, then at most one a quarter second, so a run of writes such as rolling
   every world of a sector redraws a few times, not once a write). A clock step, a held flight, a branch or a job moves
   no revision: each has its own follow (`ws.time`, the ships feed, the what-if panel, the job's progress).
-- **24 hand bumps removed** where they followed a write the watch now covers: body card and Aboard and Constructs
+- **A player's replayed change moves their stamps** as its own op says (`#call`'s replay path), so a player's screens
+  redraw after the GM's edit; the p2p test checks the phone's system stamp moves. New ops from the permission check
+  declare theirs: `set_caller` and `replay` touch every scope.
+- **21 hand bumps removed** where they followed a write the watch now covers: body card and Aboard and Constructs
   known (set and undo), construct add, design, facts and retire, ship build kept, the ship builder's design, pictures,
   Orac's reveals, your systems (grow, place, link, unlink), sector import and rolls, world sheet rolls, App's adopted.
 - **The kernel store's budget by device** (kept-results design 3.5): the worker sets it from `navigator.deviceMemory`
@@ -44,6 +47,23 @@ The bumps left are not after a write the watch covers: the what-if branch edits 
 `branches`), the campaign's date (`clock`, kept out of the revision),
 choosing a system, the Solar System sheet read, the table port's change, the physics bench, the roll call's own
 counter and the test workspace.
+
+## Measured
+
+Headless Chromium, the shell build, Sol, Mars's mass edited (probe `sse4/perf-probe/kr2c/measure.mjs` in project
+files, results beside it: `base.json` main before the picture keys, `scopes.json` this branch before the orbit-track
+stage and the single refresh, `after.json` this branch).
+
+| | asks | kernel time | until quiet |
+|---|---|---|---|
+| Edit, main before picture keys | 24 | 0.33 s | |
+| Edit, picture keys as on main (track worked out afresh), doubled refresh | 33 | 1.9 s | 3.5 to 3.8 s |
+| Edit, this branch | 27 | 0.6 s | 2.0 to 2.3 s |
+| Clock step, before and after | 8 | 35 ms | 0.67 s |
+
+The system read after a mass edit is 0.55 s: a mass is a real input to every sibling's orbit wobble, so their tracks
+are worked out again (a radius edit keeps them: 83 ms natively). The three asks more than before picture keys are two
+state hashes and a calendar read.
 
 ## Checks
 

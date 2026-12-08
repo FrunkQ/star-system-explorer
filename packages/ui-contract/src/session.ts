@@ -932,7 +932,14 @@ export class Session implements ViewSession {
     const op = (request as { op?: unknown } | null)?.op;
     // The one permission check: what the op table says the op needs, against this session's seat. A change the GM's
     // machine already decided and logged is replayed as the GM's (`replay`), never re-judged here.
-    if (replay) return this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+    if (replay) {
+      // The replayed change moves this screen's stamps as its own op says (KR2c), or the player's screens never redraw.
+      this.#touch(op);
+      const r = this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+      const tell = () => this.#moved();
+      r.then(tell, tell);
+      return r;
+    }
     const no = typeof op === "string" ? mayNot(this.#caller, op, needsOf(op)) : null;
     if (no) return Promise.resolve({ type: "error", code: "not_permitted", message: no });
     const way = doorFor(request);
