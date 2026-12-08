@@ -138,12 +138,12 @@ fn intrigue_is_optional_seeded_and_gm_only() {
     let view = "survey";
     let r = send(
         &mut k,
-        serde_json::json!({"op": "grant", "address": earth, "audience": "players", "view": view, "at_s": 0}),
+        serde_json::json!({"op": "grant", "address": earth, "audience": "crew", "view": view, "at_s": 0}),
     );
     assert_eq!(r["type"], "granted", "{r}");
     let r = send(
         &mut k,
-        serde_json::json!({"op": "scene", "audience": "players", "scope": sys, "at_s": 0}),
+        serde_json::json!({"op": "scene", "audience": "crew", "scope": sys, "at_s": 0}),
     );
     assert_eq!(r["type"], "scene", "{r}");
     assert!(!r["scene"]["subjects"].as_array().unwrap().is_empty());

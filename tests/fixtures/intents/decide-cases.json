@@ -6,7 +6,7 @@
    "seat": {
     "id": "gm",
     "label": "Game master",
-    "audience": "all",
+    "audience": "gm",
     "authority": "gm",
     "may_send": [
      "set_value",
@@ -31,7 +31,7 @@
    "seat": {
     "id": "gm",
     "label": "Game master",
-    "audience": "all",
+    "audience": "gm",
     "authority": "gm",
     "may_send": [
      "set_value",
@@ -58,7 +58,7 @@
    "seat": {
     "id": "gm",
     "label": "Game master",
-    "audience": "all",
+    "audience": "gm",
     "authority": "gm",
     "may_send": [
      "set_value",
@@ -547,6 +547,115 @@
     "at_yr": 0
    },
    "action": "ask_gm"
+  },
+  {
+   "name": "a player never reveals, even with auto-approve (gate gm)",
+   "seat": {
+    "id": "vesh",
+    "label": "Vesh",
+    "audience": "vesh",
+    "authority": "player",
+    "may_send": [
+     "set_known",
+     "undo_known",
+     "set_value"
+    ],
+    "auto_approve": [
+     {
+      "intent": "set_known",
+      "scope": [
+       "u:tarn"
+      ]
+     },
+     {
+      "intent": "set_value",
+      "scope": [
+       "u:tarn"
+      ]
+     }
+    ],
+    "sealed": false
+   },
+   "intent": {
+    "kind": "set_known",
+    "address": "u:tarn/sys:1/body:0",
+    "audience": "vesh",
+    "landmark": "known",
+    "at_yr": 0
+   },
+   "action": "refuse"
+  },
+  {
+   "name": "a player never undoes a reveal (gate gm)",
+   "seat": {
+    "id": "vesh",
+    "label": "Vesh",
+    "audience": "vesh",
+    "authority": "player",
+    "may_send": [
+     "set_known",
+     "undo_known",
+     "set_value"
+    ],
+    "auto_approve": [
+     {
+      "intent": "set_known",
+      "scope": [
+       "u:tarn"
+      ]
+     },
+     {
+      "intent": "set_value",
+      "scope": [
+       "u:tarn"
+      ]
+     }
+    ],
+    "sealed": false
+   },
+   "intent": {
+    "kind": "undo_known",
+    "undo": "abc",
+    "at_yr": 0
+   },
+   "action": "refuse"
+  },
+  {
+   "name": "a player never sets what an audience sees, even with auto-approve (gm field)",
+   "seat": {
+    "id": "vesh",
+    "label": "Vesh",
+    "audience": "vesh",
+    "authority": "player",
+    "may_send": [
+     "set_known",
+     "undo_known",
+     "set_value"
+    ],
+    "auto_approve": [
+     {
+      "intent": "set_known",
+      "scope": [
+       "u:tarn"
+      ]
+     },
+     {
+      "intent": "set_value",
+      "scope": [
+       "u:tarn"
+      ]
+     }
+    ],
+    "sealed": false
+   },
+   "intent": {
+    "kind": "set_value",
+    "address": "u:tarn/sys:1/body:0",
+    "field": "observe.view.vesh",
+    "value": "top",
+    "at_yr": 0
+   },
+   "action": "refuse"
   }
  ]
 }

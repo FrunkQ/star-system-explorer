@@ -40,7 +40,7 @@ export interface Entry {
 }
 
 /** Orac is for the GM. A player seat never runs it. */
-export const oracMay = (seat: { authority: string; audience: string }): boolean => seat.authority === "gm" && seat.audience === "all";
+export const oracMay = (seat: { authority: string; audience: string }): boolean => seat.authority === "gm" && seat.audience === "gm";
 
 const SHORT_LIMIT = 60;
 

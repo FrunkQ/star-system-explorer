@@ -14,7 +14,7 @@ import type { SkyCone } from "./SkyCone";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 
-export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
+export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
 /**
  * Also give each event's fact changes at exactly this address (the ship's Log names what a refit
  * changed). Off by default, so the plain answer is unchanged.
