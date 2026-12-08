@@ -243,8 +243,8 @@ fn the_dust_sits_in_clouds() {
     // a nearer one (the fog's arithmetic, and now the clouds', grow with
     // the line).
     let mut checked = 0;
-    for i in 0..200 {
-        let phi = 0.0314 * i as f64;
+    for i in 0..400 {
+        let phi = 0.0157 * i as f64;
         let dir = [sse_core::math::cos(phi), sse_core::math::sin(phi), 0.02];
         let at = |r: f64| {
             [
@@ -253,11 +253,13 @@ fn the_dust_sits_in_clouds() {
                 sun[2] + r * dir[2],
             ]
         };
-        let a1 = st.dust_av(sun, at(30.0), now_myr, &cloudy);
-        let a2 = st.dust_av(sun, at(30.0 * 1.04), now_myr, &cloudy);
-        if a1 > 0.0 {
-            checked += 1;
-            assert!(a2 >= a1, "{a1} then {a2}");
+        for (r, k) in [(30.0, 1.04), (30.0, 1.3), (120.0, 1.02), (400.0, 1.1)] {
+            let a1 = st.dust_av(sun, at(r), now_myr, &cloudy);
+            let a2 = st.dust_av(sun, at(r * k), now_myr, &cloudy);
+            if a1 > 0.0 {
+                checked += 1;
+                assert!(a2 >= a1, "{r} pc: {a1}, then {a2} at {k} times");
+            }
         }
     }
     assert!(checked > 0);
