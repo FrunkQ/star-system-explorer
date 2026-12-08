@@ -118,6 +118,22 @@ try {
         await gm.locator('button[aria-label="Play"]').click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
         assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+        // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
+        // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
+        const turnAt = () => live.getAttribute("data-star-turn");
+        await gm.evaluate(() => globalThis.ssePictureTime.hold());
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        const held0 = await turnAt();
+        await gm.waitForTimeout(600);
+        assert.equal(await turnAt(), held0, "held, a playing picture stands still");
+        await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
+        const held1 = await turnAt();
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        await gm.waitForTimeout(300);
+        assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
+        await gm.evaluate(() => globalThis.ssePictureTime.release());
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
         await gm.getByRole("button", { name: "Pause", exact: true }).click();
         // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
         assert.match(await live.innerText(), /glare/, "the glow says what it is");

@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable } from "../../../renderer/src/index.ts";
-  import { say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { pictureNow, say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let { session, system, body, label, day, first, sunRadius = 0.001 }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number } = $props();
 
@@ -63,7 +63,7 @@
     target = q;
     if (!flying) {
       flying = true;
-      lastT = performance.now();
+      lastT = pictureNow();
     }
   }
   /** The flown descent, a frame's worth: the stage runs frames on while it flies (`animate`). */
