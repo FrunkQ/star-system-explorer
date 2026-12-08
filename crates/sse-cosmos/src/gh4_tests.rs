@@ -6,7 +6,6 @@ use crate::galaxy::GalaxyParams;
 use crate::gh3_tests::{fed, world, World};
 use crate::infall::OrbitParams;
 use crate::remains::RemainsParams;
-use crate::rings::RingParams;
 use crate::stars::{StarParams, Stars};
 use sse_core::math as m;
 use sse_core::{Address, Seed};
@@ -17,7 +16,6 @@ pub(crate) fn fed_remains(w: &World, seed: &str, mass: f64, name: &str) -> Fed {
         &mut f,
         &GalaxyParams::default(),
         &OrbitParams::default(),
-        &RingParams::default(),
         &RemainsParams::default(),
         Seed::from_text(seed),
     );
@@ -28,7 +26,6 @@ fn disc_of(f: &Fed) -> crate::rings::Disc {
     crate::rings::evolve(
         &f.galaxy,
         &GalaxyParams::default(),
-        &RingParams::default(),
         Seed::from_text("gh4"),
         &Address::universe("gh4").unwrap(),
     )
@@ -61,7 +58,6 @@ fn explore() {
                 &mut f,
                 &GalaxyParams::default(),
                 &OrbitParams::default(),
-                &RingParams::default(),
                 &RemainsParams::default(),
                 Seed::from_text("gh3"),
             );

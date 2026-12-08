@@ -593,7 +593,8 @@ impl Feeding<'_> {
                     let heated = self.heat(pl, fh);
                     // The burst, and the holes merge.
                     let before = *pl.gas;
-                    let burst = (gp.burst_fraction * mu.min(1.0) * *pl.gas).min(*pl.gas);
+                    let burst =
+                        (gp.burst_fraction * mu.min(1.0) * (1.0 - f_gas) * *pl.gas).min(*pl.gas);
                     if *pl.gas > 0.0 {
                         *pl.metals -= *pl.metals * burst / *pl.gas;
                     }
@@ -759,11 +760,10 @@ pub fn with_remains(
     fed: &mut Fed,
     gp: &GalaxyParams,
     op: &OrbitParams,
-    rings: &crate::rings::RingParams,
     rp: &crate::remains::RemainsParams,
     seed: sse_core::Seed,
 ) {
-    let comps = crate::remains::components(&fed.members, &fed.arrivals, gp, rings, rp, seed);
+    let comps = crate::remains::components(&fed.members, &fed.arrivals, gp, rp, seed);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.components = comps;
         a.shapes_with = Some((op.clone(), rp.clone()));

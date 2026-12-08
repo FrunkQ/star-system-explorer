@@ -245,7 +245,6 @@ pub(crate) fn milky_way_like(c: &Cosmology, w: &Web) -> (Galaxy, crate::rings::D
     let d = crate::rings::evolve(
         &g,
         &GalaxyParams::default(),
-        &crate::rings::RingParams::default(),
         Seed::from_text("g3"),
         &Address::universe("g3").unwrap(),
     );
@@ -382,7 +381,6 @@ fn r_process_is_lumpy() {
     let d = crate::rings::evolve(
         &g,
         &GalaxyParams::default(),
-        &crate::rings::RingParams::default(),
         Seed::from_text("g3"),
         &Address::universe("g3").unwrap(),
     );
@@ -408,7 +406,6 @@ fn r_process_is_lumpy() {
     let again = crate::rings::evolve(
         &g,
         &GalaxyParams::default(),
-        &crate::rings::RingParams::default(),
         Seed::from_text("g3"),
         &Address::universe("g3").unwrap(),
     );
@@ -419,6 +416,6 @@ fn pack_settings_are_the_defaults_and_golden_holds() {
     let cp = crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
         .unwrap();
     assert_eq!(cp.galaxy, GalaxyParams::default());
-    assert_eq!(cp.rings, crate::rings::RingParams::default());
+    assert_eq!(cp.galaxy.rings, crate::rings::RingParams::default());
     crate::golden::check("galaxy.json", &crate::scenario::galaxy_golden());
 }

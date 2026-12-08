@@ -25,7 +25,6 @@
 use crate::feed::{Arrival, Member};
 use crate::galaxy::GalaxyParams;
 use crate::infall::OrbitParams;
-use crate::rings::RingParams;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Seed};
@@ -167,8 +166,6 @@ pub struct RemainsParams {
     pub length_k: f64,
     /// A shell's opening: e-folding of its cap in 1 − cos(angle).
     pub shell_cap: f64,
-    /// Rings a member's own galaxy runs with for its births.
-    pub member_rings: u32,
     /// Time bins of a component's births.
     pub birth_bins: u32,
     /// Smallest stream width, kpc.
@@ -183,7 +180,6 @@ impl Default for RemainsParams {
             edge_share: 0.2,
             length_k: 1.0,
             shell_cap: 0.5,
-            member_rings: 4,
             birth_bins: 40,
             min_width_kpc: 0.05,
             min_stars_msun: 1.0e3,
@@ -197,7 +193,6 @@ pub fn components(
     members: &[Member],
     arrivals: &[Arrival],
     gp: &GalaxyParams,
-    rings: &RingParams,
     rp: &RemainsParams,
     seed: Seed,
 ) -> Vec<Component> {
@@ -281,7 +276,7 @@ pub fn components(
             continue;
         }
         let stop = f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr);
-        let births = births_of(mb, gp, rings, rp, seed, stop);
+        let births = births_of(mb, gp, rp, seed, stop);
         out.push(Component {
             from: from.clone(),
             fell_gyr: mb.progenitor.t_infall_gyr,
@@ -302,11 +297,10 @@ pub fn components(
     out
 }
 
-/// A member's births from its own rings (coarse: `member_rings` rings).
+/// A member's births from its own rings.
 fn births_of(
     mb: &Member,
     gp: &GalaxyParams,
-    rings: &RingParams,
     rp: &RemainsParams,
     seed: Seed,
     stop: f64,
@@ -315,11 +309,7 @@ fn births_of(
         Ok(a) => a,
         Err(_) => return vec![],
     };
-    let p = RingParams {
-        rings: rp.member_rings.max(1),
-        ..rings.clone()
-    };
-    let d = crate::rings::evolve(&mb.galaxy, gp, &p, seed, &addr);
+    let d = crate::rings::evolve(&mb.galaxy, gp, seed, &addr);
     let steps = d.states.first().map_or(0, |s| s.len());
     let t_first = d.t_start_gyr;
     let span = (stop - t_first).max(1.0e-3);

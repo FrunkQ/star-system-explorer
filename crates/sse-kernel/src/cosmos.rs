@@ -205,7 +205,6 @@ pub(crate) fn fed_galaxy(
         &mut fed,
         &cp.galaxy,
         &cp.sky.satellites.orbits,
-        &cp.rings,
         &cp.sky.satellites.remains,
         hs.seed,
     );
@@ -620,7 +619,7 @@ fn galaxy_chart_of(
         .address
         .parse()
         .map_err(|e| err("bad_address", format!("{e:?}")))?;
-    let d = rings::evolve(g, &cp.galaxy, &cp.rings, *a.seed, &addr);
+    let d = rings::evolve(g, &cp.galaxy, *a.seed, &addr);
     let env = GalaxyEnvelope {
         galaxy: g,
         disc: &d,
@@ -670,7 +669,7 @@ fn galaxy_chart_of(
                 "outer_kpc": r.outer_kpc,
                 "radius_kpc": r.radius_kpc,
                 "gas": r.gas,
-                "stars": r.stars(),
+                "stars": r.stars,
                 "abundances": ab,
                 "deaths": r.deaths,
                 "cc_per_century": r.cc_rate * 100.0,
@@ -1135,7 +1134,7 @@ pub(crate) fn cell_events(a: CellEventsAsk) -> Result<serde_json::Value, Respons
     });
     list.truncate(a.galaxies);
     let blocks = ge::Blocks {
-        rings: &cp.rings,
+        rings: &cp.galaxy.rings,
         envelope: &cp.envelope,
         events: &cp.events,
     };
@@ -1288,7 +1287,7 @@ pub(crate) fn reconstruct_origin(
         .address
         .parse()
         .map_err(|e| err("bad_address", format!("{e:?}")))?;
-    let d = rings::evolve(g, &cp.galaxy, &cp.rings, *seed, &addr);
+    let d = rings::evolve(g, &cp.galaxy, *seed, &addr);
     let env = GalaxyEnvelope {
         galaxy: g,
         disc: &d,
@@ -1386,7 +1385,7 @@ pub(crate) fn with_world<R>(
         .address
         .parse()
         .map_err(|e| err("bad_address", format!("{e:?}")))?;
-    let d = rings::evolve(g, &cp.galaxy, &cp.rings, *seed, &addr);
+    let d = rings::evolve(g, &cp.galaxy, *seed, &addr);
     let env = GalaxyEnvelope {
         galaxy: g,
         disc: &d,

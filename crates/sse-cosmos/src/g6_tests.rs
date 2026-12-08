@@ -45,23 +45,8 @@ fn setup() -> Setup {
 
 fn grow(s: &Setup, edits: &[Edit]) -> (Galaxy, Disc) {
     let g = galaxy::evolve_with(&s.c, &s.cp.galaxy, &s.halo, edits);
-    let base = galaxy::evolve(&s.c, &s.cp.galaxy, &s.halo);
-    let clock = crate::rings::inflow_clock(&base, &s.cp.rings);
     let addr: Address = s.halo.address.parse().unwrap();
-    let d = crate::rings::evolve_clocked(
-        &g,
-        &s.cp.galaxy,
-        &s.cp.rings,
-        Seed::from_text("g6"),
-        &addr,
-        Some(clock),
-    );
-    if edits.is_empty() {
-        assert_eq!(
-            d,
-            crate::rings::evolve(&g, &s.cp.galaxy, &s.cp.rings, Seed::from_text("g6"), &addr)
-        );
-    }
+    let d = crate::rings::evolve(&g, &s.cp.galaxy, Seed::from_text("g6"), &addr);
     (g, d)
 }
 
@@ -175,9 +160,9 @@ fn g6_edits_change_only_what_follows() {
         );
         assert!(!before(&g0).is_empty());
         assert_ne!(g0.history, g1.history, "{edits:?} changes something");
-        let k_edit = ((t - g0.t_start_gyr) / g0.step_gyr) as usize;
-        let steps = |x: &[f64]| x[..k_edit].to_vec();
-        assert_eq!(steps(&g0.inflow), steps(&g1.inflow));
+        // Ring steps that end before the edit are the same steps.
+        let k_edit = ((t - g0.t_start_gyr) / g0.ring_step_gyr) as usize;
+        assert_eq!(g0.disc[..k_edit], g1.disc[..k_edit]);
         // Rings: every ring state stamped before the edit is identical.
         for (a, b) in d0.states.iter().zip(&d1.states) {
             // State k is the ring at the end of step k.

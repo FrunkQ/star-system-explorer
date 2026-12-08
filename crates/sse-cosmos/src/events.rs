@@ -1013,12 +1013,9 @@ pub fn run_manifest(
     let mut ch = sse_chronicle::Chronicle::new();
     let mut out = vec![];
     let mut galaxies = vec![];
-    let mut clock = None;
     for edits in [&[][..], &man.edits[..]] {
         let g = galaxy::evolve_with(&c, &cp.galaxy, &halo, edits);
-        let clock_total = *clock.get_or_insert_with(|| crate::rings::inflow_clock(&g, &cp.rings));
-        let d =
-            crate::rings::evolve_clocked(&g, &cp.galaxy, &cp.rings, seed, &addr, Some(clock_total));
+        let d = crate::rings::evolve(&g, &cp.galaxy, seed, &addr);
         let env = GalaxyEnvelope {
             galaxy: &g,
             disc: &d,
@@ -1083,7 +1080,7 @@ pub fn run_manifest(
         * 1000.0;
     // Locality: every hit drawn from a bin that ends before the earliest edit is the
     // same hit (less one ring step: the envelope interpolates to the end of the step).
-    let ring_step = cp.galaxy.step_myr * f64::from(cp.rings.every.max(1));
+    let ring_step = cp.galaxy.step_myr * f64::from(cp.galaxy.rings.every.max(1));
     let cut = cp.events.before_bin(earliest - ring_step);
     let early = |x: &Exposure| -> Vec<Hit> {
         x.hits

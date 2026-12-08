@@ -68,8 +68,6 @@ pub struct CosmologyPack {
     #[serde(default)]
     pub galaxy: crate::galaxy::GalaxyParams,
     #[serde(default)]
-    pub rings: crate::rings::RingParams,
-    #[serde(default)]
     pub envelope: crate::envelope::EnvelopeParams,
     #[serde(default)]
     pub green: crate::envelope::GreenParams,
@@ -272,7 +270,7 @@ pub fn galaxy_golden() -> serde_json::Value {
             let g = crate::galaxy::evolve(&c, &cp.galaxy, &h);
             crate::galaxy::record(&mut ch, &g).expect("record");
             let addr: Address = h.address.parse().expect("address");
-            let d = crate::rings::evolve(&g, &cp.galaxy, &cp.rings, Seed::from_text("g3"), &addr);
+            let d = crate::rings::evolve(&g, &cp.galaxy, Seed::from_text("g3"), &addr);
             let r8 = d.ring_at(8.2 * g.now.disc_kpc / 2.6);
             serde_json::json!({
                 "halo": h.address,
@@ -320,7 +318,7 @@ pub fn envelope_golden() -> serde_json::Value {
     let h = hs.median(1.0e12, "milky-way-like");
     let g = crate::galaxy::evolve(&c, &cp.galaxy, &h);
     let addr: Address = h.address.parse().expect("address");
-    let d = crate::rings::evolve(&g, &cp.galaxy, &cp.rings, Seed::from_text("g3"), &addr);
+    let d = crate::rings::evolve(&g, &cp.galaxy, Seed::from_text("g3"), &addr);
     let e = GalaxyEnvelope {
         galaxy: &g,
         disc: &d,
@@ -395,7 +393,7 @@ pub fn stars_golden() -> serde_json::Value {
     let h = hs.median(1.0e12, "milky-way-like");
     let g = crate::galaxy::evolve(&c, &cp.galaxy, &h);
     let addr: Address = h.address.parse().expect("address");
-    let d = crate::rings::evolve(&g, &cp.galaxy, &cp.rings, Seed::from_text("g3"), &addr);
+    let d = crate::rings::evolve(&g, &cp.galaxy, Seed::from_text("g3"), &addr);
     let e = crate::envelope::GalaxyEnvelope {
         galaxy: &g,
         disc: &d,

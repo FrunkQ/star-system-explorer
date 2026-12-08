@@ -1,18 +1,35 @@
 //! R: rings and what died here before (galaxy design section 6, stage G3).
 //!
+//! The rings are where every galaxy forms its disc stars: the galaxy
+//! (`galaxy.rs`) steps their gas (`DiscGas`) inside its own loop, so there
+//! is one star formation law, one wind and one return of wind gas, ring by
+//! ring. `evolve` steps the same rings again from the steps the galaxy
+//! recorded, adding the elements and the deaths (too costly for the
+//! thousands of galaxies a sky draws, and they never feed back on the gas).
+//!
 //! A disc split into radial rings (default 24, log-spaced in units of the
 //! disc scale length), classic multi-zone chemical evolution with no
 //! particles (Matteucci and Francois 1989; Chiappini et al. 1997, 2001).
 //! Per ring, per step (default 50 Myr, five galaxy steps):
 //! - infall: the galaxy's inflow shared out with weights
-//!   area x exp(-R/R_d) x exp(-t/tau(R)) / tau(R), tau growing with radius
-//!   (inside-out; Chiappini et al. 2001 use tau = 1.033 R/kpc - 1.267 Gyr);
+//!   area x exp(-R/R_d) x exp(-x/x(R)) / x(R), x the galaxy's inside-out
+//!   clock and x(R) growing with radius (inside-out; Chiappini et al. 2001
+//!   use tau = 1.033 R/kpc - 1.267 Gyr);
 //!   infall is primordial except for the share that is earlier wind
 //!   material falling back, which carries the disc's mean abundances;
-//! - star formation: Kennicutt-Schmidt, Sigma_SFR = A Sigma_gas^1.4
-//!   (Kennicutt 1998), dropping steeply below a threshold density
-//!   (Martin and Kennicutt 2001);
-//! - winds: the galaxy's mass loading at that time;
+//! - star formation from molecular gas: Sigma_SFR = f_H2 Sigma_gas / t_dep
+//!   with t_dep about 2 Gyr today (Bigiel et al. 2008; Leroy et al. 2008),
+//!   shorter in the past as (1+z)^-0.62 (Tacconi et al. 2018), the molecular
+//!   share set by the midplane pressure, Sigma_H2 / Sigma_HI = (P / P0)^alpha
+//!   (Blitz and Rosolowsky 2006), the pressure from the gas and the stars'
+//!   weight P = (pi/2) G Sigma_gas (Sigma_gas + (sigma_g / sigma_*) Sigma_*)
+//!   (Elmegreen 1989), the stars' dispersion from their scale height
+//!   h_* = R_d / 7.3 (Kregel et al. 2002), as Leroy et al. 2008 sec. 3.3 do.
+//!   Thin gas is mostly atomic and forms few stars, so no threshold is
+//!   needed, and small galaxies are slow to form stars by the same rule;
+//! - winds: the galaxy's mass loading at that time, rising outwards; the
+//!   wind gas joins the galaxy's ejected reservoir and falls back by the
+//!   galaxy's reincorporation law;
 //! - element groups, each a conserved budget in solar units (mass / solar
 //!   mass fraction, Asplund et al. 2009), so [X/H] = log10(units / gas):
 //!   alpha (oxygen as tracer) from core-collapse supernovae, prompt;
@@ -58,21 +75,28 @@ pub struct RingParams {
     pub tau0_gyr: f64,
     pub tau1_gyr: f64,
     pub tau_min_gyr: f64,
-    /// Kennicutt-Schmidt: A (solar masses per year per kpc^2 at 1 solar mass per pc^2) and n.
-    pub ks_a: f64,
-    pub ks_n: f64,
-    /// Below this gas density (solar masses per pc^2) star formation falls as (Sigma / Sigma_th)^k extra.
-    pub threshold: f64,
-    pub threshold_slope: f64,
-    pub return_fraction: f64,
+    /// Depletion time of molecular gas today, Gyr (Bigiel et al. 2008: about
+    /// 2 Gyr; Leroy et al. 2008: 1.9 Gyr), and its fall with redshift,
+    /// t_dep times (1+z)^-k (Tacconi et al. 2018, Table 3: k = 0.62 +- 0.13).
+    pub h2_depletion_gyr: f64,
+    pub h2_depletion_z_slope: f64,
+    /// Blitz and Rosolowsky 2006: the pressure (P / k, K cm^-3) at which
+    /// the gas is half molecular, and the power of the ratio.
+    pub h2_pressure_k: f64,
+    pub h2_pressure_power: f64,
+    /// The gas's velocity dispersion, km/s (Leroy et al. 2008: 11).
+    pub gas_dispersion_kms: f64,
+    /// Stellar disc flattening, scale length over scale height (Kregel,
+    /// van der Kruit and de Grijs 2002: 7.3).
+    pub disc_flattening: f64,
     /// Share of the disc's mean abundances that fallback gas carries (it mixes with
     /// pristine gas in the halo on the way back).
     pub fallback_metals: f64,
-    /// Winds leave the thin outer disc more easily: ring mass loading is the
-    /// galaxy's times exp(k (R/R_d - R_ref/R_d)) (radially rising loading is what
-    /// observed gradients need, Belfiore et al. 2019).
+    /// Winds leave the thin outer disc more easily: ring mass loading rises as
+    /// exp(k R/R_d), shared so the rings' outflow over their star formation is
+    /// the galaxy's loading (radially rising loading is what observed
+    /// gradients need, Belfiore et al. 2019).
     pub eta_radial: f64,
-    pub eta_ref_rd: f64,
     /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
     /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
     /// innermost ring feeds the nucleus.
@@ -109,14 +133,14 @@ impl Default for RingParams {
             tau0_gyr: -1.267,
             tau1_gyr: 2.686,
             tau_min_gyr: 0.5,
-            ks_a: 2.5e-4,
-            ks_n: 1.4,
-            threshold: 4.0,
-            threshold_slope: 2.0,
-            return_fraction: 0.4,
+            h2_depletion_gyr: 2.0,
+            h2_depletion_z_slope: 0.62,
+            h2_pressure_k: 4.3e4,
+            h2_pressure_power: 0.92,
+            gas_dispersion_kms: 11.0,
+            disc_flattening: 7.3,
             fallback_metals: 0.5,
             eta_radial: 0.6,
-            eta_ref_rd: 3.15,
             drift_kms: 1.0,
             yield_alpha: 2.0,
             yield_fe_cc: 0.7,
@@ -153,6 +177,8 @@ pub struct Ring {
     pub outer_kpc: f64,
     pub radius_kpc: f64,
     pub gas: f64,
+    /// Stars formed here, less the share returned to the gas.
+    pub stars: f64,
     /// Gas abundances in solar units (see the module notes), by group.
     pub units: [f64; 6],
     /// Stars formed in each ring step (solar masses).
@@ -174,9 +200,6 @@ impl Ring {
         } else {
             -9.0
         }
-    }
-    pub fn stars(&self) -> f64 {
-        (1.0 - 0.4) * self.formed.iter().sum::<f64>()
     }
 }
 
@@ -245,53 +268,265 @@ fn dtd_weights(lo: f64, hi: f64, dt: f64, n: usize) -> Vec<f64> {
         .collect()
 }
 
-/// Run the rings of one galaxy (`address` is its halo's, for the lumpy draws).
-pub fn evolve(
-    gal: &Galaxy,
-    gp: &GalaxyParams,
-    p: &RingParams,
-    seed: Seed,
-    address: &Address,
-) -> Disc {
-    evolve_clocked(gal, gp, p, seed, address, None)
+/// The rings of a disc of scale length `rd` kpc: edges, middles, areas and
+/// each ring's inside-out time scale.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Geometry {
+    pub rd: f64,
+    pub edges: Vec<f64>,
+    pub mid: Vec<f64>,
+    /// Ring areas, pc^2.
+    pub area: Vec<f64>,
+    pub tau: Vec<f64>,
 }
 
-/// The inside-out clock's total: all the gas a galaxy takes in over its life.
-/// An edited history keeps the unedited galaxy's clock (`evolve_clocked`), so
-/// the rings before an edit are bit-identical; with its own total, a later
-/// change in inflow would reshape the whole inside-out profile back to the start.
-pub fn inflow_clock(gal: &Galaxy, p: &RingParams) -> f64 {
-    let every = p.every.max(1) as usize;
-    let n = gal.inflow.len() / every;
-    gal.inflow[..n * every].iter().sum::<f64>().max(1.0e-30)
+impl Geometry {
+    pub fn new(p: &RingParams, rd_kpc: f64) -> Self {
+        let rd = rd_kpc.max(0.1);
+        let nr = p.rings.max(1) as usize;
+        let edges: Vec<f64> = (0..=nr)
+            .map(|i| rd * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
+            .collect();
+        let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edges[i] * edges[i + 1])).collect();
+        let area: Vec<f64> = (0..nr)
+            .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
+            .collect();
+        let tau: Vec<f64> = mid
+            .iter()
+            .map(|r| (p.tau0_gyr + p.tau1_gyr * r / rd).max(p.tau_min_gyr))
+            .collect();
+        Geometry {
+            rd,
+            edges,
+            mid,
+            area,
+            tau,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.mid.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.mid.is_empty()
+    }
+
+    /// Inside-out shares of gas landing now. The clock x runs from 0 to 1 as
+    /// the halo brings in its own share of cosmic gas (`GalaxyParams` clock);
+    /// a ring with time scale tau receives exp(-x / x_i) / x_i of its total
+    /// per unit of x, x_i = tau / span (Chiappini et al. 2001, in the galaxy's
+    /// own clock rather than in years, so a late-assembling galaxy still
+    /// grows inside-out). Evaluated at the step's middle, so gas falling
+    /// back while the halo has stopped growing still lands somewhere.
+    pub fn landing(&self, x: f64, span_gyr: f64) -> Vec<f64> {
+        (0..self.len())
+            .map(|i| {
+                let xi = self.tau[i] / span_gyr.max(1.0e-9);
+                self.area[i] * m::exp(-self.mid[i] / self.rd) * m::exp(-x / xi)
+                    / (xi * (1.0 - m::exp(-1.0 / xi)))
+            })
+            .collect()
+    }
+
+    /// Share of each ring's gas that drifts one ring in per step of `dt` Gyr.
+    pub fn drift(&self, p: &RingParams, dt: f64) -> Vec<f64> {
+        let reach = p.drift_kms * 1.0227 * dt; // kpc per step (1 km/s = 1.0227 kpc/Gyr)
+        (0..self.len())
+            .map(|i| (reach / (self.edges[i + 1] - self.edges[i])).min(0.5))
+            .collect()
+    }
 }
 
-/// `evolve` with the inside-out clock's total given (None: the galaxy's own).
-pub fn evolve_clocked(
-    gal: &Galaxy,
-    gp: &GalaxyParams,
-    p: &RingParams,
-    seed: Seed,
-    address: &Address,
-    clock_total: Option<f64>,
-) -> Disc {
-    let every = p.every.max(1) as usize;
-    let n = gal.inflow.len() / every;
-    let dt = gal.step_gyr * every as f64;
-    let rd = gal.now.disc_kpc.max(0.1);
-    let nr = p.rings.max(1) as usize;
-    let edges: Vec<f64> = (0..=nr)
-        .map(|i| rd * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
-        .collect();
-    let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edges[i] * edges[i + 1])).collect();
-    // Area in pc^2 (for densities) and the infall profile weights.
-    let area: Vec<f64> = (0..nr)
-        .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
-        .collect();
-    let tau: Vec<f64> = mid
-        .iter()
-        .map(|r| (p.tau0_gyr + p.tau1_gyr * r / rd).max(p.tau_min_gyr))
-        .collect();
+/// One ring step's inputs as the galaxy recorded them: everything the rings
+/// need to be stepped again, bit for bit, with the elements (`evolve`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct DiscStep {
+    /// Every ring's gas was multiplied by this since the last step (gas
+    /// taken by bursts in mergers, fly-bys and authored starbursts).
+    pub scale: f64,
+    /// Gas landing this step (fresh, fallen back and brought by mergers), and
+    /// its metals; `back` is the part that is earlier wind material.
+    pub inflow: f64,
+    pub inflow_metals: f64,
+    pub back: f64,
+    /// The inside-out clock at the step's middle (0 to 1).
+    pub clock: f64,
+    /// The galaxy's wind mass loading and redshift at the step.
+    pub eta: f64,
+    pub z: f64,
+}
+
+/// What one ring step did to each ring (the gas side).
+pub struct StepOut {
+    pub added: Vec<f64>,
+    /// Each ring's gas after landing, before stars and winds.
+    pub gas_in: Vec<f64>,
+    pub formed: Vec<f64>,
+    /// Share of each ring's gas kept after stars and winds took theirs.
+    pub keep: Vec<f64>,
+    pub ejected: f64,
+    pub ejected_metals: f64,
+}
+
+/// The share of a ring's gas that is molecular, from its midplane pressure
+/// (Blitz and Rosolowsky 2006; Leroy et al. 2008 sec. 3.3): gas and stars in
+/// solar masses per pc^2, the disc's scale length in kpc.
+pub fn molecular_share(p: &RingParams, gas_pc2: f64, stars_pc2: f64, rd_kpc: f64) -> f64 {
+    if gas_pc2 <= 0.0 {
+        return 0.0;
+    }
+    use sse_core::sheet::{GM_SUN, K_B, PC};
+    // G in pc (km/s)^2 per solar mass.
+    let g = GM_SUN / PC / 1.0e6;
+    // Solar masses (km/s)^2 per pc^3 as P / k in K cm^-3.
+    let m_sun_kg = GM_SUN / sse_core::sheet::G;
+    let k_per = m_sun_kg * 1.0e6 / (PC * PC * PC) / K_B * 1.0e-6;
+    let h_star = rd_kpc * 1000.0 / p.disc_flattening.max(1.0e-6);
+    let sigma_star = m::sqrt(2.0 * m::PI * g * h_star * stars_pc2.max(0.0));
+    let stars = if sigma_star > 0.0 {
+        p.gas_dispersion_kms / sigma_star * stars_pc2
+    } else {
+        0.0
+    };
+    let pressure = 0.5 * m::PI * g * gas_pc2 * (gas_pc2 + stars) * k_per;
+    let ratio = m::pow(pressure / p.h2_pressure_k, p.h2_pressure_power);
+    ratio / (1.0 + ratio)
+}
+
+/// The gas side of a disc's rings: what the galaxy steps every ring step,
+/// and the only place any galaxy forms its disc stars.
+#[derive(Clone, PartialEq, Debug)]
+pub struct DiscGas {
+    pub gas: Vec<f64>,
+    /// All metals, solar masses (the galaxy's gas metallicity).
+    pub metals: Vec<f64>,
+    /// Stars formed here and still shining or left as remnants (less the returned share).
+    pub stars: Vec<f64>,
+    drift: Vec<f64>,
+}
+
+impl DiscGas {
+    pub fn new(geo: &Geometry, p: &RingParams, dt: f64) -> Self {
+        let n = geo.len();
+        DiscGas {
+            gas: vec![0.0; n],
+            metals: vec![0.0; n],
+            stars: vec![0.0; n],
+            drift: geo.drift(p, dt),
+        }
+    }
+
+    pub fn gas_total(&self) -> f64 {
+        self.gas.iter().sum()
+    }
+
+    pub fn metals_total(&self) -> f64 {
+        self.metals.iter().sum()
+    }
+
+    /// One ring step of `dt` Gyr: scale, landing, star formation from
+    /// molecular gas, winds, prompt metals, inward drift.
+    pub fn step(
+        &mut self,
+        geo: &Geometry,
+        gp: &GalaxyParams,
+        s: &DiscStep,
+        dt: f64,
+        span_gyr: f64,
+    ) -> StepOut {
+        let p = &gp.rings;
+        let n = geo.len();
+        for i in 0..n {
+            self.gas[i] *= s.scale;
+            self.metals[i] *= s.scale;
+        }
+        let wts = geo.landing(s.clock, span_gyr);
+        let wsum: f64 = wts.iter().sum();
+        let t_h2 = p.h2_depletion_gyr * m::pow(1.0 + s.z, -p.h2_depletion_z_slope);
+        let mut out = StepOut {
+            added: vec![0.0; n],
+            gas_in: vec![0.0; n],
+            formed: vec![0.0; n],
+            keep: vec![1.0; n],
+            ejected: 0.0,
+            ejected_metals: 0.0,
+        };
+        // Land the gas, then each ring's rate from its molecular gas.
+        let mut rate = vec![0.0; n];
+        for i in 0..n {
+            let share = if wsum > 0.0 { wts[i] / wsum } else { 0.0 };
+            let add = s.inflow * share;
+            out.added[i] = add;
+            self.gas[i] += add;
+            self.metals[i] += s.inflow_metals * share;
+            out.gas_in[i] = self.gas[i];
+            let f_h2 = molecular_share(
+                p,
+                self.gas[i] / geo.area[i],
+                self.stars[i] / geo.area[i],
+                geo.rd,
+            );
+            rate[i] = f_h2 * self.gas[i] / t_h2; // solar masses per Gyr
+        }
+        // Winds: the galaxy's loading (total outflow over total star formation),
+        // shared out rising as exp(k R / R_d) and normalised on this step's star
+        // formation, so the rings throw out what the galaxy's law says in all.
+        let rise: Vec<f64> = (0..n)
+            .map(|i| m::exp(p.eta_radial * geo.mid[i] / geo.rd))
+            .collect();
+        let rsum: f64 = rate.iter().sum();
+        let mean_rise = if rsum > 0.0 {
+            (0..n).map(|i| rate[i] * rise[i]).sum::<f64>() / rsum
+        } else {
+            1.0
+        };
+        for i in 0..n {
+            let gas = self.gas[i];
+            let eta = (s.eta * rise[i] / mean_rise).min(gp.eta_max);
+            let loss = 1.0 - gp.return_fraction + eta;
+            let sf = (rate[i] * dt).min(gas / loss * 0.9);
+            out.formed[i] = sf;
+            // Gas leaves into stars and winds, carrying its metals.
+            let keep = if gas > 0.0 {
+                (1.0 - loss * sf / gas).max(0.0)
+            } else {
+                0.0
+            };
+            out.keep[i] = keep;
+            let zg = if gas > 0.0 { self.metals[i] / gas } else { 0.0 };
+            out.ejected += eta * sf;
+            out.ejected_metals += zg * eta * sf;
+            self.gas[i] *= keep;
+            self.metals[i] = self.metals[i] * keep + gp.yield_z * sf;
+            self.stars[i] += (1.0 - gp.return_fraction) * sf;
+        }
+        // Inward drift: a share of each ring's gas moves one ring in; out of the
+        // innermost ring it feeds the nucleus.
+        for i in 0..n {
+            let moved = self.gas[i] * self.drift[i];
+            let mz = self.metals[i] * self.drift[i];
+            self.gas[i] -= moved;
+            self.metals[i] -= mz;
+            if i > 0 {
+                self.gas[i - 1] += moved;
+                self.metals[i - 1] += mz;
+            }
+        }
+        out
+    }
+}
+
+/// The rings of one galaxy with their elements and what died there, from
+/// the ring steps the galaxy recorded (`address` is its halo's, for the
+/// lumpy draws). The gas and the stars are the galaxy's own, bit for bit.
+pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) -> Disc {
+    let p = &gp.rings;
+    let geo = Geometry::new(p, gal.now.disc_kpc);
+    let n = gal.disc.len();
+    let dt = gal.ring_step_gyr;
+    let span = gal.clock_span_gyr;
+    let nr = geo.len();
     let ia_w = dtd_weights(p.ia_min_gyr, 13.8, dt, n);
     let agb_w = dtd_weights(p.agb_min_gyr, 13.8, dt, n);
     let nsm_w = dtd_weights(p.nsm_min_gyr, 13.8, dt, n);
@@ -301,8 +536,8 @@ pub fn evolve_clocked(
         address.clone(),
         Stream::new("cosmos.rings.nsm.v1").expect("stream"),
     );
-
-    let mut gas = vec![0.0; nr];
+    let rf = gp.return_fraction;
+    let mut disc = DiscGas::new(&geo, p, dt);
     let mut units = vec![[0.0f64; 6]; nr];
     let mut formed = vec![vec![0.0f64; n]; nr];
     let mut feh = vec![vec![-9.0f64; n]; nr];
@@ -311,60 +546,33 @@ pub fn evolve_clocked(
     let mut rates = vec![(0.0, 0.0); nr];
     let mut feh_hist = vec![vec![]; nr];
     let mut states: Vec<Vec<RingState>> = vec![Vec::with_capacity(n); nr];
-    let mut stars_so_far = vec![0.0f64; nr];
-    let total: f64 = clock_total.unwrap_or_else(|| inflow_clock(gal, p));
-    let span = dt * n as f64;
-    let mut cum = 0.0;
-    for k in 0..n {
-        let hist =
-            &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
-        let eta = gp.eta(hist.v_c, hist.z);
-        let inflow: f64 = gal.inflow[k * every..(k + 1) * every].iter().sum();
-        let back: f64 = gal.returned[k * every..(k + 1) * every].iter().sum();
+    for (k, s) in gal.disc.iter().enumerate() {
+        for u in units.iter_mut() {
+            for x in u.iter_mut() {
+                *x *= s.scale;
+            }
+        }
         // Mean abundances of the disc's gas, for the fallback share.
-        let gsum: f64 = gas.iter().sum();
+        let gsum: f64 = disc.gas.iter().map(|g| g * s.scale).sum();
         let mut mean = [0.0f64; 6];
         if gsum > 0.0 {
             for g in 0..6 {
                 mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
             }
         }
-        // Inside-out in the galaxy's own clock: x = share of all inflow so far, so a
-        // ring with tau has received (1 - e^(-x/x_i)) / (1 - e^(-1/x_i)) of its total.
-        let x0 = cum / total;
-        cum += inflow;
-        let x1 = cum / total;
-        let wts: Vec<f64> = (0..nr)
-            .map(|i| {
-                let xi = tau[i] / span;
-                let f = |x: f64| (1.0 - m::exp(-x / xi)) / (1.0 - m::exp(-1.0 / xi));
-                area[i] * m::exp(-mid[i] / rd) * (f(x1) - f(x0))
-            })
-            .collect();
-        let wsum: f64 = wts.iter().sum();
+        let o = disc.step(&geo, gp, s, dt, span);
+        let drift = geo.drift(p, dt);
         for i in 0..nr {
-            let add = if wsum > 0.0 {
-                inflow * wts[i] / wsum
-            } else {
-                0.0
-            };
-            gas[i] += add;
-            if inflow > 0.0 {
+            if s.inflow > 0.0 {
                 for g in 0..6 {
-                    units[i][g] += add * (back / inflow) * p.fallback_metals * mean[g];
+                    units[i][g] += o.added[i] * (s.back / s.inflow) * p.fallback_metals * mean[g];
                 }
             }
-            // Star formation this step.
-            let sigma = gas[i] / area[i];
-            let mut rate = p.ks_a * m::pow(sigma, p.ks_n) * area[i] / 1.0e6; // per year
-            if sigma < p.threshold {
-                rate *= m::pow(sigma / p.threshold, p.threshold_slope);
-            }
-            let eta = (eta * m::exp(p.eta_radial * (mid[i] / rd - p.eta_ref_rd))).min(gp.eta_max);
-            let sf = (rate * dt * 1.0e9).min(gas[i] / (1.0 - p.return_fraction + eta) * 0.9);
+            let sf = o.formed[i];
             formed[i][k] = sf;
-            feh[i][k] = if gas[i] > 0.0 && units[i][FE] > 0.0 {
-                m::log10(units[i][FE] / gas[i])
+            // [Fe/H] of the gas this step's stars formed from.
+            feh[i][k] = if o.gas_in[i] > 0.0 && units[i][FE] > 0.0 {
+                m::log10(units[i][FE] / o.gas_in[i])
             } else {
                 -9.0
             };
@@ -373,16 +581,8 @@ pub fn evolve_clocked(
             } else {
                 0.0
             };
-            // Gas leaves into stars and winds, carrying its abundances.
-            let out = (1.0 - p.return_fraction + eta) * sf;
-            let keep = if gas[i] > 0.0 {
-                (1.0 - out / gas[i]).max(0.0)
-            } else {
-                0.0
-            };
-            gas[i] *= keep;
             for u in units[i].iter_mut() {
-                *u *= keep;
+                *u *= o.keep[i];
             }
             // Prompt enrichment from this step's massive stars.
             units[i][ALPHA] += p.yield_alpha * sf;
@@ -404,61 +604,59 @@ pub fn evolve_clocked(
             units[i][CN] += p.yield_cn * agb;
             units[i][S] += p.yield_s * agb;
             deaths[i].type_ia += n_ia;
-            deaths[i].agb_returned += p.return_fraction * agb;
+            deaths[i].agb_returned += rf * agb;
             let lambda = p.nsm_per_mass * nsm;
             let events = poisson(&draws, (k * nr + i) as u64, lambda);
             units[i][R] += p.nsm_r * events as f64;
             deaths[i].neutron_star_mergers += events;
             units[i][K40] *= decay;
             rates[i] = (p.cc_per_mass * sf / (dt * 1.0e9), n_ia / (dt * 1.0e9));
+        }
+        // The elements drift with the gas.
+        for i in 0..nr {
+            let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * drift[i]);
+            for g in 0..6 {
+                units[i][g] -= mu[g];
+            }
+            if i > 0 {
+                for g in 0..6 {
+                    units[i - 1][g] += mu[g];
+                }
+            }
+        }
+        for i in 0..nr {
+            let gas = disc.gas[i];
             let ab = |g: usize| {
-                if gas[i] > 0.0 && units[i][g] > 0.0 {
-                    m::log10(units[i][g] / gas[i])
+                if gas > 0.0 && units[i][g] > 0.0 {
+                    m::log10(units[i][g] / gas)
                 } else {
                     -9.0
                 }
             };
             feh_hist[i].push(ab(FE));
-            stars_so_far[i] += (1.0 - p.return_fraction) * sf;
             states[i].push(RingState {
-                gas: gas[i],
-                stars: stars_so_far[i],
+                gas,
+                stars: disc.stars[i],
                 feh: ab(FE),
                 alpha_h: ab(ALPHA),
                 cn_h: ab(CN),
                 s_h: ab(S),
                 r_h: ab(R),
                 k40_h: ab(K40),
-                sfr: sf / (dt * 1.0e9),
+                sfr: formed[i][k] / (dt * 1.0e9),
                 cc_rate: rates[i].0,
                 ia_rate: rates[i].1,
                 nsm_so_far: deaths[i].neutron_star_mergers,
             });
         }
-        // Inward drift: a share v dt / width of each ring's gas moves one ring in.
-        let reach = p.drift_kms * 1.0227 * dt; // kpc per step (1 km/s = 1.0227 kpc/Gyr)
-        for i in 0..nr {
-            let share = (reach / (edges[i + 1] - edges[i])).min(0.5);
-            let moved = gas[i] * share;
-            let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * share);
-            gas[i] -= moved;
-            for g in 0..6 {
-                units[i][g] -= mu[g];
-            }
-            if i > 0 {
-                gas[i - 1] += moved;
-                for g in 0..6 {
-                    units[i - 1][g] += mu[g];
-                }
-            }
-        }
     }
     let rings = (0..nr)
         .map(|i| Ring {
-            inner_kpc: edges[i],
-            outer_kpc: edges[i + 1],
-            radius_kpc: mid[i],
-            gas: gas[i],
+            inner_kpc: geo.edges[i],
+            outer_kpc: geo.edges[i + 1],
+            radius_kpc: geo.mid[i],
+            gas: disc.gas[i],
+            stars: disc.stars[i],
             units: units[i],
             formed: formed[i].clone(),
             feh: feh[i].clone(),

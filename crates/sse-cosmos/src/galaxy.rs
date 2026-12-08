@@ -6,15 +6,20 @@
 //! - Gas supply = baryon fraction x halo growth x an efficiency that is zero
 //!   below the reionisation filtering mass after reionisation (Gnedin 2000)
 //!   and falls in hot haloes above about 1e12 solar masses.
-//! - Star formation = gas / depletion time, t_dep = t0 (1+z)^-k (Tacconi et
-//!   al. 2018 find depletion times fall towards the past).
+//! - Star formation happens only in the disc's rings (`rings.rs`), which the
+//!   galaxy steps inside its own loop: one law (from molecular gas), one
+//!   wind and one return, ring by ring; the galaxy's gas, stars, rate and
+//!   metals are the rings' sums.
 //! - Preventive feedback: small haloes heat their surroundings so less gas
 //!   falls in at all (Dave, Finlator and Oppenheimer 2012), which lets small
 //!   galaxies stay metal-rich enough while staying small.
 //! - Outflow = eta x star formation, eta = (v_c / v_eta)^-a (slope 2 is the
-//!   energy-driven-wind scaling; the (1+z) term after Muratov et al. 2015, tuned).
+//!   energy-driven-wind scaling; the (1+z) term after Muratov et al. 2015, tuned),
+//!   rising outwards ring by ring. Ejected gas falls back on
+//!   t = gamma (1e10 / M_h), gamma = 30 Gyr (Henriques et al. 2015, Table S1),
+//!   and must cool through the hot halo on the way.
 //! - Gas returned by dying stars: an instantaneous fraction R (the delays are
-//!   in the rings, section 6).
+//!   in the rings' elements, section 6).
 //! - Metals: a yield per mass formed; outflows carry gas-phase metals out.
 //! - Major mergers bring the incoming galaxy's stars into the bulge (ex-situ
 //!   growth, ratio^2 of the host's stars; in big haloes the smooth ex-situ
@@ -46,12 +51,6 @@ pub struct GalaxyParams {
     /// Hot-halo suppression of cooling: 1 / (1 + (M_h / M_hot)^k).
     pub hot_mass: f64,
     pub hot_slope: f64,
-    pub depletion_gyr: f64,
-    pub depletion_z_slope: f64,
-    /// Small galaxies are atomic-gas dominated and slow to form stars:
-    /// t_dep times (v_c / v_dep)^-k below v_dep (Leroy et al. 2008; Huang et al. 2012).
-    pub depletion_v: f64,
-    pub depletion_v_slope: f64,
     /// Preventive feedback: inflow times 1 / (1 + (v_c / v_prev)^-k) (Dave, Finlator and Oppenheimer 2012).
     pub prevent_v: f64,
     pub prevent_slope: f64,
@@ -60,9 +59,10 @@ pub struct GalaxyParams {
     pub eta_max: f64,
     /// Winds are stronger in the young universe: eta times (1+z)^k (Muratov et al. 2015 find k near 1.3).
     pub eta_z_slope: f64,
-    /// Ejected gas falls back on t = gamma (1e10 / M_h) (Henriques et al. 2013),
-    /// so small galaxies form their stars late, as observed.
-    pub return_gamma_gyr: f64,
+    /// Ejected gas falls back on t = gamma (1e10 / M_h) (Henriques et al. 2015,
+    /// Supplementary Material eq. S22 and Table S1: gamma = 3.0e10 yr, 2-sigma
+    /// 2.6 to 3.6e10), so small galaxies form their stars late, as observed.
+    pub reinc_gamma_gyr: f64,
     pub return_fraction: f64,
     /// Metal yield per mass of stars formed (all metals).
     pub yield_z: f64,
@@ -87,7 +87,8 @@ pub struct GalaxyParams {
     /// biggest galaxies get billion-sun holes.
     #[serde(default = "exsitu_black_hole_default")]
     pub exsitu_black_hole: f64,
-    /// Gas turned into stars in a major merger, times the mass ratio.
+    /// Gas turned into stars in a major merger, times the mass ratio and the
+    /// share of the disc that is not gas (Hopkins et al. 2009).
     pub burst_fraction: f64,
     /// Radio-mode feedback: cooling times 1 / (1 + (M_h / M_q)^k (M_bh / M_bh,q)),
     /// so a big black hole in a big halo shuts off the gas supply (Croton et al. 2006).
@@ -105,6 +106,9 @@ pub struct GalaxyParams {
     /// DM4: the dark matter profile and the rotation curve.
     #[serde(default)]
     pub structure: crate::structure::StructureParams,
+    /// The disc's rings, where all its stars form.
+    #[serde(default)]
+    pub rings: crate::rings::RingParams,
 }
 
 fn exsitu_black_hole_default() -> f64 {
@@ -120,17 +124,13 @@ impl Default for GalaxyParams {
             filtering_mass: 1.0e9,
             hot_mass: 5.0e11,
             hot_slope: 2.0,
-            depletion_gyr: 1.5,
-            depletion_z_slope: 1.0,
-            depletion_v: 150.0,
-            depletion_v_slope: 1.5,
             prevent_v: 60.0,
             prevent_slope: 3.0,
             eta_v: 200.0,
             eta_slope: 2.0,
             eta_max: 60.0,
             eta_z_slope: 1.0,
-            return_gamma_gyr: 60.0,
+            reinc_gamma_gyr: 30.0,
             return_fraction: 0.4,
             yield_z: 0.02,
             exsitu_fraction: 0.3,
@@ -148,6 +148,7 @@ impl Default for GalaxyParams {
             bar_threshold: 1.1,
             history_every: 5,
             structure: Default::default(),
+            rings: Default::default(),
         }
     }
 }
@@ -193,10 +194,15 @@ pub struct Galaxy {
     pub barred: bool,
     /// Active-nucleus episodes (universe time, Gyr; black hole mass gained).
     pub active_nuclei: Vec<(f64, f64)>,
-    /// Gas inflow per step (for the rings), solar masses, and the part of it
-    /// that is earlier wind material falling back (enriched).
-    pub inflow: Vec<f64>,
-    pub returned: Vec<f64>,
+    /// Every ring step's inputs, so `rings::evolve` can step the rings
+    /// again with their elements; not carried on the wire.
+    #[serde(default, skip_serializing)]
+    pub disc: Vec<crate::rings::DiscStep>,
+    /// Length of a ring step and the span of the inside-out clock, Gyr.
+    #[serde(default, skip_serializing)]
+    pub ring_step_gyr: f64,
+    #[serde(default, skip_serializing)]
+    pub clock_span_gyr: f64,
     pub step_gyr: f64,
     pub t_start_gyr: f64,
     /// DM4: the circular speed now, (r kpc, v km/s) on log-spaced radii
@@ -371,9 +377,53 @@ pub fn evolve_feeding(
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut history = vec![];
-    let mut inflow_steps = vec![];
-    let mut returned_steps = vec![];
     let mut agn = vec![];
+    // The halo's own supply in step k, before radio-mode feedback: times,
+    // redshift, halo mass and growth, circular speed, the hot-halo factor and
+    // the share of new baryons that can fall in.
+    let supply = |k: u32| {
+        let t = t0 + dt * f64::from(k);
+        let a = a_of_t(&table, t);
+        let z = 1.0 / a - 1.0;
+        let a1 = a_of_t(&table, t + dt);
+        let mh = halo.mass_at(z);
+        let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
+        let (_, v_c) = p.virial(c, mh, a);
+        let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
+        let mut eps = hot;
+        eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
+        if z < p.z_reion && mh < p.filtering_mass {
+            eps = 0.0;
+        }
+        (t, a, z, a1, mh, dmh, v_c, hot, eps)
+    };
+    // The rings: fixed in kiloparsecs at today's disc scale length (the
+    // same number the last state carries), stepped every `every` steps.
+    let every = p.rings.every.max(1);
+    let ring_dt = dt * f64::from(every);
+    let rd_now = {
+        let a_n = a_of_t(&table, t0 + dt * f64::from(n.max(1) - 1) + dt);
+        let (r_vir, _) = p.virial(c, halo.mass_at(1.0 / a_n - 1.0), a_n);
+        p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir
+    };
+    let geo = crate::rings::Geometry::new(&p.rings, rd_now);
+    let mut rings = crate::rings::DiscGas::new(&geo, &p.rings, ring_dt);
+    let mut disc_steps = Vec::with_capacity((n / every) as usize);
+    let span = ring_dt * f64::from(n / every);
+    // The inside-out clock: the share of the halo's own supply of cosmic gas
+    // so far (a pure function of the halo, so edits and feedback never move it).
+    let clock_total = (0..n)
+        .map(|k| {
+            let s = supply(k);
+            fb * s.5 * s.8
+        })
+        .sum::<f64>()
+        .max(1.0e-30);
+    let (mut clock_cum, mut clock_from) = (0.0_f64, 0.0_f64);
+    // Gas landed since the last ring step (and its metals and fallen-back
+    // share), and the factor bursts have taken off the rings' gas since.
+    let (mut pot, mut pot_metals, mut pot_back, mut ring_scale) = (0.0_f64, 0.0_f64, 0.0_f64, 1.0_f64);
+    let mut sfr_gyr = 0.0_f64;
     let mergers = if feed.is_some() {
         let mut inked: Vec<(f64, f64)> = edits
             .iter()
@@ -418,23 +468,13 @@ pub fn evolve_feeding(
     };
     let mut state = None;
     for k in 0..n {
-        let t = t0 + dt * f64::from(k);
-        let a = a_of_t(&table, t);
-        let z = 1.0 / a - 1.0;
-        let a1 = a_of_t(&table, t + dt);
-        let mh = halo.mass_at(z);
-        let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
-        let (_, v_c) = p.virial(c, mh, a);
-        let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
-        let mut eps = hot;
-        eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
-        if z < p.z_reion && mh < p.filtering_mass {
-            eps = 0.0;
-        }
+        let (t, a, z, a1, mh, dmh, v_c, hot, eps0) = supply(k);
+        let _ = a;
         let radio = 1.0
             / (1.0 + m::pow(mh / p.quench_halo, p.quench_halo_slope) * bh / p.quench_black_hole);
-        eps *= radio;
-        let t_ret = p.return_gamma_gyr * 1.0e10 / mh.max(1.0);
+        let eps = eps0 * radio;
+        clock_cum += fb * dmh * eps0;
+        let t_ret = p.reinc_gamma_gyr * 1.0e10 / mh.max(1.0);
         // Returning gas must cool through the hot halo too.
         let back = ejected * (dt / t_ret).min(1.0) * hot * radio;
         let back_metals = if ejected > 0.0 {
@@ -444,40 +484,22 @@ pub fn evolve_feeding(
         };
         ejected -= back;
         ejected_metals -= back_metals;
-        metals += back_metals;
         let mut inflow = fb * dmh * eps + back;
         if let Some(f) = feeding.as_mut() {
             inflow = f.pay(t + dt, inflow);
         }
-        let t_dep = p.depletion_gyr
-            * m::pow(1.0 + z, -p.depletion_z_slope)
-            * m::pow((v_c / p.depletion_v).min(1.0), -p.depletion_v_slope);
-        let eta = p.eta(v_c, z);
-        // Implicit step for the gas (stable at any dt): gas' = (gas + inflow) / (1 + dt (1 - R + eta) / t_dep).
-        let loss = (1.0 - p.return_fraction + eta) * dt / t_dep;
-        let new_gas = (gas + inflow) / (1.0 + loss);
-        let sfr_gyr = new_gas / t_dep; // solar masses per Gyr
-        let formed = sfr_gyr * dt;
-        let zg = if gas + inflow > 0.0 {
-            metals / (gas + inflow)
-        } else {
-            0.0
-        };
-        metals =
-            (metals + p.yield_z * formed - zg * (1.0 - p.return_fraction + eta) * formed).max(0.0);
-        ejected += eta * formed;
-        ejected_metals += zg * eta * formed;
-        gas = new_gas;
-        stars += (1.0 - p.return_fraction) * formed;
-        if !quiet(t) {
-            bh += p.black_hole_steady * formed;
-        }
+        pot += inflow;
+        pot_metals += back_metals;
+        pot_back += back.min(inflow);
+        gas += inflow;
+        metals += back_metals;
         if feeding.is_none() {
             let smooth = p.exsitu_fraction * p.exsitu_ratio * (1.0 - hot) * dmh;
             stars += smooth;
             bulge += smooth;
             bh += p.exsitu_black_hole * smooth;
         }
+        let (gas_before, metals_before) = (gas, metals);
         let mut fed_inflow = 0.0;
         if let Some(f) = feeding.as_mut() {
             let mut pools = crate::feed::Pools {
@@ -509,7 +531,10 @@ pub fn evolve_feeding(
             stars += accreted;
             bulge += accreted;
             bh += p.exsitu_black_hole * accreted;
-            let burst = (p.burst_fraction * ratio * gas).min(gas);
+            // Only gas that loses its angular momentum bursts: a gas-rich disc
+            // mostly survives (Hopkins et al. 2009, the burst scales as 1 - f_gas).
+            let f_gas = gas / (gas + stars).max(1.0);
+            let burst = (p.burst_fraction * ratio * (1.0 - f_gas) * gas).min(gas);
             // The burst's gas takes its metals with it into stars.
             if gas > 0.0 {
                 metals -= metals * burst / gas;
@@ -545,9 +570,49 @@ pub fn evolve_feeding(
             }
         }
         bulge = bulge.min(stars);
+        // Gas brought by mergers lands with the rest; what bursts took comes
+        // off every ring and the landing gas alike, metals with it.
+        let added = fed_inflow.max(gas - gas_before);
+        let base = gas_before + added;
+        let sc = if base > 0.0 { gas / base } else { 1.0 };
+        if added > 0.0 || sc != 1.0 {
+            let added_metals = if sc > 0.0 {
+                (metals / sc - metals_before).max(0.0)
+            } else {
+                0.0
+            };
+            pot = (pot + added) * sc;
+            pot_metals = (pot_metals + added_metals) * sc;
+            pot_back *= sc;
+            ring_scale *= sc;
+        }
+        // A ring step: the only star formation.
+        if (k + 1) % every == 0 {
+            let step = crate::rings::DiscStep {
+                scale: ring_scale,
+                inflow: pot,
+                inflow_metals: pot_metals,
+                back: pot_back,
+                clock: 0.5 * (clock_from + clock_cum) / clock_total,
+                eta: p.eta(v_c, z),
+                z,
+            };
+            let o = rings.step(&geo, p, &step, ring_dt, span);
+            let formed: f64 = o.formed.iter().sum();
+            ejected += o.ejected;
+            ejected_metals += o.ejected_metals;
+            stars += (1.0 - p.return_fraction) * formed;
+            if !quiet(t) {
+                bh += p.black_hole_steady * formed;
+            }
+            sfr_gyr = formed / ring_dt;
+            gas = rings.gas_total();
+            metals = rings.metals_total();
+            (pot, pot_metals, pot_back, ring_scale) = (0.0, 0.0, 0.0, 1.0);
+            clock_from = clock_cum;
+            disc_steps.push(step);
+        }
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
-        inflow_steps.push(inflow + fed_inflow);
-        returned_steps.push(back);
         // The state is the galaxy at the END of the step, after this step's
         // mergers and bursts, so it carries the end's time, redshift and halo
         // (re-roll fault F3: it was stamped with the step's start, so an
@@ -598,8 +663,9 @@ pub fn evolve_feeding(
         morphology,
         barred,
         active_nuclei: agn,
-        inflow: inflow_steps,
-        returned: returned_steps,
+        disc: disc_steps,
+        ring_step_gyr: ring_dt,
+        clock_span_gyr: span,
         step_gyr: dt,
         t_start_gyr: t0,
         rotation,
