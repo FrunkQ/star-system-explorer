@@ -1,6 +1,8 @@
 # SSE4: the Yard, where people make parts, sets and ships for the store (track YD)
 
-7 Dec 2026. Design only, no code. Thread "Design a ship parts creator site" (Fable). **ACCEPTED by Alex 8 Dec 2026 01:00 UTC ("Yes to all recs", cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP): all eight questions of section 14 answered yes as recommended.** Builders may take the packages of section 13 in order, starting with YD0 and YD1.
+7 Dec 2026. Design only, no code. Thread "Design a ship parts creator site" (Fable). **ACCEPTED by Alex 8 Dec 2026 01:00 UTC ("Yes to all recs", cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP): all eight questions of section 14 answered yes as recommended.** Builders may take the packages of section 13 in order, starting with YD0 and YD1. **Section 10 (what a part looks like) was rewritten on 8 Dec from Alex's words of 12:58 to 13:03 UTC and is proposed; its questions are 14B.**
+
+*Repo copy, corrected by the YD0 and YD1 builder (8 Dec 2026, thread "Build the Yard's part and design formats") to match what was agreed with the settings door, V3 importer, design record and SN1 threads: part ids follow the pack contract (bare inside an `sse.*` pack, `<maker>.` prefixed otherwise; not `maker.set/part`); the design record is `sse.design/1` and its no-parts form is `made.stated`; a part's function lives under `does` (a sensor is `does.sense`); a set is an `sse.pack/2`. `sse.part/1` already reserves the optional `form`, `materials` and `looks` fields of section 10, read as opaque objects until YD9 and YD10 give them their formats.*
 
 Mock-up to click through: https://claude.ai/artifact/VCYH2kZTQKLyPh1qJ33Wqf (its source is kept in project files at `sse4/mockups/parts-yard-mockup.dc.html`). Its bench sums are simple stand-ins for the kernel's blocks.
 
@@ -44,7 +46,7 @@ The record on main stays. It becomes `sse.part/1`, a named, strict format, with 
 
 | Piece | Holds | Who fills it |
 |---|---|---|
-| **Id and name** | `maker.set/part` under the pack's own id (the pack contract's rule); a plain name | the maker |
+| **Id and name** | by the pack contract: bare inside an `sse.*` pack, `<maker>.`-prefixed in anyone else's (no `set/part` path); a plain name | the maker |
 | **Kind** | what it is for: tank, engine, habitat, power, radiator, solar, dish, sensor, truss, node, bay, pod, shield, legs, weapon, shell, and `decoration` | the maker picks; a part with no figures is a decoration and says so |
 | **Shape** | built from shape hints: a lathe profile, box, wedge, panel, truss, dish. Later an uploaded model (section 10) | drawn on the bench |
 | **Connection points** | each with its place (front, behind, hull, port, bay mouth), size from the port size list, the lines it carries (propellant, power, air, people), position and facing | placed on the shape |
@@ -52,7 +54,7 @@ The record on main stays. It becomes `sse.part/1`, a named, strict format, with 
 | **Scaling** | fixed, by volume or by area, and which figures follow | the maker picks; the default follows the kind |
 | **Year, era, advance** | the year it first exists; the era it sits in; the tech advance it carries, if any (a fusion torch, a better alloy) | the maker; the advance comes from `base-tech` or the set's own |
 | **Part rules** (new) | what the part demands of the ship: keep crew so many metres away, a shadow cone, a clear field of view, a pusher plate behind | the maker; the builder warns, never refuses (ruling 14A.5) |
-| **What it does** (new, for parts with a function) | a sensor's band, aperture and method; a dish's link; a weapon's reach terms; a fitting's couch or berth | the maker; the same shapes the light and flight designs already read, so a sensor on a ship really senses |
+| **What it does** (new, for parts with a function), under `does` | `does.sense`: a sensor's band, aperture and method; a dish's link; a weapon's reach terms; a fitting's couch or berth | the maker; the same shapes the light and flight designs already read, so a sensor on a ship really senses |
 | **Surface** (new) | paint areas, a finish, where the name and a logo may go | painted on the bench |
 | **Cost** (new, optional) | a figure with a named unit of account, marked authored | the maker; shown, never summed by physics (question 6) |
 | **Licence and credit** | overrides the pack's where it differs | the maker |
@@ -104,7 +106,7 @@ The lock-in review and the V3 importer both found there is no single record for 
 | `fit_out` | crew count, fittings by count, shielding |
 | `compound` | for a ship of ships or a station of modules: the member designs and their mounts (CM templates) |
 | `paint` | colours, finishes, the name's place, a logo |
-| `stated` | for a design with no parts yet: the plain ship figures (wet and dry mass, exhaust speed, push, crew, cargo, sensors by kind), each marked authored or imported |
+| `stated` (`made.stated`) | for a design with no parts yet: the plain ship figures (wet and dry mass, exhaust speed, push, crew, cargo, sensors by kind), each marked authored or imported |
 
 - **Sums are never stored in it.** `ship_sums` reads the build at the design's year. A listing on the store may show figures "as published", stamped with the kernel build that worked them out.
 - **Old ships are the `stated` form.** V3's 104 shipped ships, Alex's real ones, and the six stock ships in `base-nav` become designs with stated figures and no parts. They fly at once, since flights read the ship record `ship_sums` gives. Each offers "Draw it up from parts", which hands the stated figures to the broker as the job ("Build it for me") and gives back a real build to adjust. V3 sensors become sensor parts with real function where V3's definition maps to a band and aperture, and stay a stated line where it does not.
@@ -113,7 +115,7 @@ The lock-in review and the V3 importer both found there is no single record for 
 
 ## 6. A set, as a pack
 
-A set is one `sse.pack/1`, labelled `universe` by its contents, on the **Constructs and parts** shelf.
+A set is one `sse.pack/2`, labelled `universe` by its contents, on the **Constructs and parts** shelf.
 
 ```
 maker.set-name  1.0.0
@@ -189,16 +191,100 @@ A pack is data, never code (store packs section 6). For parts and designs that m
 8. **Reports, holds and withdrawals** work as for any item. Removing anything published stays Alex's alone.
 9. **Uploaded 3D models, when they come** (section 10): one binary file type, parsed in a worker with no script, no outside addresses, a short list of allowed extensions, caps on triangles and texture size, textures re-made, stripped to geometry, materials and textures.
 
-## 10. Shapes: drawn first, uploaded later
+## 10. What a part looks like: shapes, materials, skins (added 8 Dec 2026, proposed)
 
-The first Yard has **no model upload**. A part's shape is drawn from the shape hints the renderer already has (lathe profile, box, panel, truss, dish), with a wedge and a taper added. Reasons:
+Alex, 8 Dec 2026, 12:58 to 13:03 UTC, after reading the first version: "i envisaged more of a 3d editor to 'create the shapes' - so a 'module' can be made universe specific. Also a means of simply texturing - using some simple procedural textures. All GPU friendly. Stuff you have now is very much about giving it its capability rather than what it looks like." Then: "ensure all those proc textures are available in teh main prog. And yes users should be able to add their own using this designer." Then: "shimerijg, metallic.... all teh matreials properties a modern GPU can provide... even transpatrent... The user will clip together the skeleton... and then the skinning can put a nice shell around all the raw tanks... even a spaceship built homogenously... will in fact look like a load of docked parts inside, because you will want to have bulkheads and areas to pressure off. But they may not be constrained by our nice, simple spheres. High-end technology means probably bulkheads can be made any shape... once you put the skin over the top, it can look like a sleek spaceship that can be painted and have its name put on." And: "bring in some of the stuff we've been playing around with in the main program around technology levels, effectively removing physics limits and getting smaller over time, like radiator capability... very closely associated with the date."
 
-- It is safe by construction: a profile is a short list of numbers.
-- The physics can read it: volume and area come straight from the profile, so the figures of section 4.1 stay honest. An arbitrary mesh needs its volume measured and its points placed by hand.
-- It is small, and it fits "a few small shared textures or clever paint".
-- Any-angle joins, shells and skins are already designed (ruling 14A.3) and are how a sleek or raked silhouette is made; they are builder work (CM16 later) that the Yard picks up when it lands.
+This section replaces the first version's "shapes drawn from profiles". It is proposed; its questions are in 14B. The mock-up's "Shape and look" and "Skin a ship" screens show it.
 
-Uploaded models and textures come after, as a later slice, under the rules of section 9.9. A model is then the look; the profile under it stays the shape physics reads.
+### 10.1 A part has two halves
+
+| Half | Holds | Who reads it |
+|---|---|---|
+| **What it does** | figures, connection points, year, rules (sections 3 and 4) | the kernel |
+| **What it looks like** | a form, materials, where a name may go (fields `form`, `materials`, `looks`, already reserved in `sse.part/1`) | the renderer |
+
+They meet in one place: **the room inside and the skin area are measured from the form**, by one piece of code, so a look can never claim room it does not have.
+
+**A look can be swapped without touching the figures.** A part may carry several looks, and a pack may bring looks for another pack's parts. That is how a module is made universe specific: the same 6-berth habitat with the same figures, drawn as a ribbed white can in one setting and a six-sided plated slab in another. The Yard's "hold the room" keeps the inside volume fixed while the shape changes (the length follows), which is Alex's "you got the volume, that is all that matters". A look that changes the room by more than a small tolerance is a new part, and the Yard says so.
+
+### 10.2 The form: a 3D editor made of a few numbers
+
+A form (`sse.form/1`) is built from up to eight **bodies**, each of one family:
+
+| Family | Made of | For |
+|---|---|---|
+| **Hull** | stations along a spine. Each station has a size, a cross-section (how squared off, how many flat sides, how flattened), an offset and a twist | tanks, cans, wedges, raked and swept hulls, pods, bells, nacelles |
+| **Panel** | an outline and a thickness | wings, radiators, arrays, fins, doors |
+| **Lattice** | a path and a bay rule | trusses, spines, booms, gantries |
+| **Ring** | a hull bent round a circle | spin habitats, hoops |
+| **Dish** | an aperture and a depth | antennas, mirrors, sails |
+
+Plus **details**, which are rules and not models: ribs every so many metres, bands, rows of windows, hatches, blocks of fittings, each repeated or mirrored by the renderer. And **mirror** and **array** on any body.
+
+The editor is the blueprint stage. Stations are dragged on the fixed side and top walls or by handles on the 3D model; the cross-section is picked or pulled; details are switched on and spaced. It is not a mesh sculptor, on purpose:
+
+- **GPU friendly.** A form is a few dozen numbers. The renderer builds its triangles at the detail the view needs (three levels), draws identical parts as instances, and merges a ship by material. Budgets: 24 stations a body, 8 bodies and 8 detail rules a part, about 4,000 triangles a part up close and a few hundred far away.
+- **Physics can read it.** Volume and area come from the stations exactly, by the code that today reads `shape_volume` and `shape_area`.
+- **Safe.** Numbers only, each with bounds.
+- **One mechanism.** The shapes the builder draws from a part's kind today (`builder-shapes.ts`: domed tanks, ribbed cans, bells) become default forms written as data, and the 68 parts on main get theirs from it.
+
+Uploaded models stay later, and are needed less.
+
+### 10.3 Materials: everything the graphics card offers
+
+A material (`sse.material/1`) is data:
+
+- **Surface:** colour, metallic, roughness, clear coat, sheen, shimmer (thin-film colour that shifts with angle), brushed direction, see-through (clear or tinted, with thickness), glow, and cut-out for meshes and grilles.
+- **Up to four pattern layers** on top (10.4).
+- **A coating**, picked from the data sheet's coating rows. This is the one part of a material that physics reads: sunlight absorbed and heat shed. Everything else is looks, and looks never fake a fact.
+
+Glow follows the power ledger where it is a light (windows dark when the ship is dark). Anything that moves in a material runs on the campaign's clock. A see-through wall is weighed as what it is made of, so a glass dome has glass's shielding. On a phone (WebGL2) see-through falls back to plain transparency and shimmer to a tint; nothing else changes.
+
+### 10.4 Patterns: one library for the whole app, and people can add their own
+
+**One pattern library in the renderer, used everywhere a built thing is drawn**: ships, stations, megastructures, land structures, cities, and the builder's Paint tab in the main program. It replaces the single panel texture ships have today. The list ships as pack data in a base pack, so it is on every palette without the Yard.
+
+- **The shipped patterns:** panels, staggered plating, hex plating, tiles, bands and chevrons, ribs and corrugation, ridged foil, rivets, weld seams, brushed streaks, wear and grime, solar cells, mesh, window rows, blotch camouflage.
+- **Worked out by the graphics card, in real metres**, on the surface of the form, so a stretched part keeps one-metre panels and never smears. No picture files. Edges are filtered so nothing shimmers at a distance, and far away a material folds to its average colour.
+- **One shared shader** with a small table of material rows, so a whole ship is a handful of draw calls.
+
+**People make their own in the Yard.** A user's pattern is a **recipe**, not shader code: up to 16 steps chosen from a fixed list of pieces (cells, stripes, rings, dots, bricks, hexes, noise) and ways to join them (mix, mask, multiply, bend, repeat). The app turns the recipe into the shader. It is bounded and it is data, so it is safe to publish, and it travels in the set as a Looks item that anyone who adds the set can use anywhere in SSE4. A picture is still allowed only as a logo or decal, re-made on the way in (section 9).
+
+### 10.5 Skins: a hull over the working parts
+
+A skin is the shell of ruling 14A.3, made to work across any skeleton.
+
+1. **Clip the skeleton together** from working parts, as now. It can look blocky; that is fine, and a tin can may stay bare.
+2. **Pick the parts a skin should cover.** The Yard measures them along the ship's axis, takes the outline that clears them all by a chosen gap, smooths it, and lofts a hull through it. A skin is therefore just a form (10.2) that fitted itself.
+3. **Give it a style:** sleek, faceted or slab, nose and tail, chines; then pull any station by hand. Styles are the set's, so a universe has its own hull language.
+4. **Several skins, joined.** A ship with pods on pylons gets a skin for each group and fairings between them, so swept and many-hulled silhouettes are made from the same tool.
+5. **Paint it and name it.** A skin takes materials like any form, and carries the ship's name and logo.
+
+What physics does with it:
+
+- Its mass is its area times its material's areal mass. An aero skin writes the ship's entry and landing figures; a heat shield face writes the shield.
+- **Things that must see space stay outside or get an opening**, cut automatically: engine bells, radiators, sensors and dishes, ports, bay doors. A radiator left inside a skin sheds nothing, and the builder says so. A hull that is itself the radiator is an advance, with a date.
+- The parts inside keep working and show through "See inside" and the cutaway.
+
+The same tool makes a station's hull or a dome over a surface base.
+
+### 10.6 Shaped rooms: bulkheads of any shape
+
+Inside a skin, the tanks, holds and cabins need not be balls and cans. A **shaped room** is a part whose form is a slice of the skin between two bulkheads (and decks). It is still a tank, a hold or a habitat on the bench, with the same figures and lines; its volume is the slice's.
+
+- No switch turns this on at a tech level. A pressure wall that is not round carries its load by bending and weighs more, by a cited block that reads the wall material's strength. With early materials a shaped tank is absurdly heavy and the Yard shows it; as the date advances and materials improve it becomes the sensible choice, with almost no wasted room. This is the future tech rule: an advance moves a figure, the block still runs.
+- So a sleek ship built as one piece still reads inside as a row of docked parts, which is what Alex described, and compartments still close off under damage rules later.
+
+### 10.7 The date drives the size
+
+The tech pack already holds, for each figure (radiator temperature, waste heat, exhaust speed, strength for weight, power per kilogram), what was built, what is allowed and where the ceiling is, and how an immature version is worse. The Yard makes the date the main control:
+
+- **Every set has a timeline**: its eras, the level each sits at, and from those each figure's value by date. The default is the base ladder. A set may bend it (fusion in 2050 in this universe), and the bend is marked on every part it touches.
+- **A part names its advance and its date, and the figures follow.** Drag the year on the bench and the same drive needs fewer radiators, thinner walls, a shorter spine. The mock-up's bench shows the radiators shrinking with the year.
+- **Past a ceiling is Fictional by arithmetic** (section 4), which is how "removing a physics limit" is said honestly: the heat sink that sends heat nowhere is a part with a date and a mark.
+- A **tech sheet** screen in the Yard shows a set's figures as lines across its dates, each point marked built, allowed, ceiling or past it.
+- This is the unbuilt CM15 (era and trend). It is brought into this track so the Yard and the main builder read one timeline.
 
 ## 11. The official future sets, built in the Yard
 
@@ -250,7 +336,15 @@ In the order Alex gave: the site first, then the sets made in it.
 | YD6 | Fusion, Interstellar and Past the limits sets | content | after YD5 |
 | YD7 | Explorers: checker reads parts and designs, covers, the set page, Open in the Yard | Explorers | any time after YD0 |
 | YD8 | Connect and Publish from the Yard | with SP8 | when SP8 lands |
-| Later | wedges at any angle, shells and skins with CM16; uploaded models and textures; paint as a real coating on the bench; sensor fields of view; a store-side physics checker; paid sets | | after the polish round |
+| YD9 | One material and pattern library: `sse.material/1`, the shipped patterns, one shared shader, ships and stations drawn through it, on the builder's Paint tab (10.3, 10.4) | renderer, own files | now, in parallel (question 14) |
+| YD10 | Forms: `sse.form/1`, the mesher at three levels of detail, volume and area from stations, default forms for today's parts (10.2) | renderer and the kernel's part reader | after YD0 |
+| YD11 | The shape studio in the Yard: stations, sections, details, looks and "hold the room"; the pattern maker (10.1, 10.2, 10.4) | Yard | with YD2, after YD9 and YD10 |
+| YD12 | Skins: fit to a skeleton, styles, openings, fairings, name and logo (10.5); with the builder thread's CM16 | builder and Yard | after YD10 |
+| YD13 | Shaped rooms and the bent-wall block (10.6) | kernel block and Yard | after YD12; core golden lane for the block |
+| YD14 | The set's timeline and the tech sheet (10.7, was CM15) | kernel read and Yard | after YD1 |
+| Later | uploaded models; sensor fields of view; a store-side physics checker; paid sets | | after the polish round |
+
+**YD0 keeps a place for the look**: `sse.part/1` reserves `form`, `materials` and `looks`, so section 10 adds to the format and never changes it.
 
 **First slice: YD0 to YD2.** It finishes two pieces of architecture the review already asked for, adds one read-only op, and gives a bench where one honest part can be made and judged. It touches no screen that the UI overhaul will move.
 
@@ -277,6 +371,17 @@ In the order Alex gave: the site first, then the sets made in it.
 6. Cost is an optional figure, shown and never summed, until the 4.1 economy.
 7. A maker may vary someone else's free published set where its licence allows, credit kept automatically; never a paid set.
 8. YD0 and YD1 start now, on Opus, beside the architecture work.
+
+### 14B. Questions on section 10 (the look), 8 Dec 2026, each with a recommendation
+
+Answer 3 above ("shapes from profiles") is replaced by question 9.
+
+9. **Is the 3D editor built from bodies, stations and detail rules (10.2), not free mesh sculpting, with uploaded models still later?** Recommended: yes. It is GPU friendly, safe, and physics can measure it.
+10. **One material and pattern library in the renderer for every built thing in the main program, with users' own patterns as bounded recipes and never shader code?** Recommended: yes.
+11. **May a pack bring new looks for another pack's parts, with the figures untouched?** Recommended: yes. It is how a module becomes universe specific without a second copy of its physics.
+12. **Are shaped rooms allowed at any date and simply heavier by the block, with no tech switch?** Recommended: yes.
+13. **Does each set own a timeline (figures by date), defaulting to the base ladder, read by both the Yard and the main builder?** Recommended: yes.
+14. **Start a second builder now for the material and pattern library (YD9), beside the formats and the check?** Recommended: yes. It is renderer work in its own files and the main program gains from it at once.
 
 ## 15. Not in this design
 

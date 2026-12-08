@@ -70,6 +70,11 @@ pub const MAX_NAME: usize = 120;
 pub const MAX_TEXT: usize = 2000;
 /// Largest length in metres a part may give (a kilometre spine is 1e3).
 pub const MAX_SIZE_M: f64 = 1.0e6;
+/// Caps on the reserved look fields (design section 10): `materials`
+/// entries, named `looks`, and bytes of one look record as JSON.
+pub const MAX_MATERIALS: usize = 16;
+pub const MAX_LOOKS: usize = 16;
+pub const MAX_LOOK_BYTES: usize = 64 * 1024;
 
 /// A figure on a part, with where it comes from.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -289,6 +294,16 @@ pub struct Part {
     /// questions (light, heat, momentum, energy), by question id.
     #[serde(rename = "where", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub r#where: BTreeMap<String, String>,
+    /// Reserved for what a part looks like (design section 10): an
+    /// `sse.form/1` record. Read as an opaque object until the look lands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<Value>,
+    /// Reserved: a list of `sse.material/1` records, opaque for now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<Value>,
+    /// Reserved: named alternative looks, each a form plus materials.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub looks: BTreeMap<String, Value>,
 }
 
 /// An entry id: `a-z`, `0-9`, `-` and `.`, starting with a letter or digit.
@@ -478,6 +493,24 @@ impl Part {
         for (k, s) in &self.r#where {
             text(&format!("where {k}"), s, MAX_TEXT)?;
         }
+        if let Some(f) = &self.form {
+            look_record("form", f)?;
+        }
+        if self.materials.len() > MAX_MATERIALS {
+            return Err(format!("at most {MAX_MATERIALS} materials"));
+        }
+        for m in &self.materials {
+            look_record("material", m)?;
+        }
+        if self.looks.len() > MAX_LOOKS {
+            return Err(format!("at most {MAX_LOOKS} looks"));
+        }
+        for (k, l) in &self.looks {
+            if !valid_entry_id(k) {
+                return Err(format!("look name {k:?} must be a-z, 0-9, '-' and '.'"));
+            }
+            look_record(&format!("look {k}"), l)?;
+        }
         for s in [
             &self.year_src,
             &self.era_src,
@@ -499,4 +532,18 @@ impl Part {
     pub fn is_decoration(&self) -> bool {
         self.kind == "decoration"
     }
+}
+
+/// A reserved look record: an object, at most [`MAX_LOOK_BYTES`] as JSON.
+fn look_record(what: &str, v: &Value) -> Result<(), String> {
+    if !v.is_object() {
+        return Err(format!("{what} must be an object"));
+    }
+    let n = serde_json::to_string(v)
+        .map(|t| t.len())
+        .unwrap_or(usize::MAX);
+    if n > MAX_LOOK_BYTES {
+        return Err(format!("{what} is {n} bytes, at most {MAX_LOOK_BYTES}"));
+    }
+    Ok(())
 }

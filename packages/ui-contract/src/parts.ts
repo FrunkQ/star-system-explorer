@@ -138,6 +138,12 @@ export interface Part {
   licence?: string;
   /** A fictional part's answers to base-tech's `fictional_where` questions (light, heat, momentum, energy). */
   where?: Record<string, string>;
+  /** Reserved for what a part looks like (design section 10): an `sse.form/1`
+   *  record, a list of `sse.material/1`, and named alternative looks. Opaque
+   *  objects until the look lands. */
+  form?: Record<string, unknown>;
+  materials?: Record<string, unknown>[];
+  looks?: Record<string, Record<string, unknown>>;
   check?: "unverified";
   size_src?: string;
   energy_from?: string;

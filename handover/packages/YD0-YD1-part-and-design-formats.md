@@ -33,6 +33,10 @@ for SN1's sensor parts) and "Make the V3 importer carry GM content" (the rename;
 - **Pack key `designs`** (pack-contents row, by id, physics, read by the kernel, no floor): a set's designs, read through
   `ShipParts` on the settings door (a design that does not read refuses its pack); `ship_sums {design}` falls back to a
   pack's design when the campaign keeps none of that id. `ShipParts.from_pack` maps each part to its pack.
+- **Look fields reserved** (design section 10, 8 Dec): `sse.part/1` takes optional `form` (an object), `materials`
+  (at most 16 objects) and `looks` (at most 16, named by entry id, each an object), each at most 64 KiB as JSON, read
+  as opaque until YD9 and YD10 give `sse.form/1` and `sse.material/1` their readers. So the look adds to the format
+  and never changes it. Three shared cases in `tests/formats/sse.part-1.json`.
 
 ## YD1: `check_part` and `check_set`
 

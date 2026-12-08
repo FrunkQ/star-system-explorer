@@ -39,6 +39,9 @@
     {"name": "a sensor names its kind through does", "set": {"kind": "sensor", "does": {"sense": "visual"}}, "ok": true},
     {"name": "a name with a control character is refused", "set": {"name": "Torch\u0007"}, "error": "control character"},
     {"name": "a rule the builder does not know is refused", "set": {"rules": [{"kind": "warp_bubble", "v": 1}]}, "error": "rule"},
-    {"name": "a rule with an extra key is refused", "set": {"rules": [{"kind": "couches_past_g", "v": 3, "g": 3}]}, "error": "unknown field"}
+    {"name": "a rule with an extra key is refused", "set": {"rules": [{"kind": "couches_past_g", "v": 3, "g": 3}]}, "error": "unknown field"},
+    {"name": "the reserved look fields are read as opaque objects", "set": {"form": {"format": "sse.form/1", "body": "hull"}, "materials": [{"format": "sse.material/1", "id": "brushed-steel"}], "looks": {"worn": {"form": {}, "materials": []}}}, "ok": true},
+    {"name": "a form that is not an object is refused", "set": {"form": "hull"}, "error": "form must be an object"},
+    {"name": "a look with a bad name is refused", "set": {"looks": {"Worn Out": {}}}, "error": "look name"}
   ]
 }
