@@ -1690,8 +1690,9 @@ pub(crate) fn atlas_date(
             m::round((now_year + (snapped - age_gyr - fixed_gyr) * 1.0e9) * yr) as i64
         }
         None => {
-            let grain = 1.0e3 * yr;
-            m::round(m::round(t as f64 / grain) * grain) as i64
+            // In whole seconds: a date is never held as a double (TP1).
+            let grain = m::round(1.0e3 * yr) as i64;
+            (t + grain / 2).div_euclid(grain) * grain
         }
     }
 }
