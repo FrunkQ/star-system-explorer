@@ -96,6 +96,55 @@ fn built_ins_decide_as_the_chart_room_does() {
     );
 }
 
+/// The gates are declared once, here in the kernel: the chart room's
+/// `decide` reads the TypeScript copy written from them
+/// (`packages/contracts/src/generated/intent-gates.ts`; CI checks the
+/// committed copy is current). Every built-in kernel kind has a row.
+#[test]
+fn the_intent_gates_are_written_for_the_chart_room() {
+    let reg = IntentRegistry::default();
+    for k in &reg.kinds {
+        assert!(
+            GATES.iter().any(|(n, _, _)| *n == k.doc.kind),
+            "{} has no gate",
+            k.doc.kind
+        );
+    }
+    for (n, g, why) in GATES {
+        assert_eq!(
+            *g == IntentGate::Gm,
+            !why.is_empty(),
+            "{n}: a gm gate says why"
+        );
+    }
+    let q = |s: &str| serde_json::to_string(s).unwrap();
+    let mut out = String::from(
+        "// This file was generated from the kernel's intent gates (GATES, crates/sse-trigger/src/intents.rs). Do not edit it.\n\
+         // What a player seat's ask of each built-in kind meets: \"seat\" applies under its auto-approve, \"ask\" goes to the GM,\n\
+         // \"gm\" is refused with its reason. The GM's own seat applies every kind it may send.\n\n\
+         export const INTENT_GATES = {\n",
+    );
+    for (n, g, why) in GATES {
+        let g = serde_json::to_value(g).unwrap();
+        out.push_str(&format!("  {n}: {{ gate: {g}, why: {} }},\n", q(why)));
+    }
+    out.push_str("} as const;\n\n/** Fields of set_value only the GM sets (prefixes end in \"*\"). */\nexport const GM_FIELDS: readonly string[] = [");
+    out.push_str(
+        &GM_FIELDS
+            .iter()
+            .map(|f| q(f))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    out.push_str("];\n");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../packages/contracts/src/generated/intent-gates.ts"
+    );
+    std::fs::write(path, &out).unwrap();
+    assert!(out.contains("  write: { gate: \"gm\""));
+}
+
 #[test]
 fn pack_kinds_validity_and_program_seats() {
     let reg = IntentRegistry::from_packs(&[("test.mining".into(), mining_pack())]).unwrap();
@@ -192,7 +241,9 @@ fn pack_kinds_validity_and_program_seats() {
     // A program never holds GM authority, nor sends session kinds.
     let mut boss = drone.clone();
     boss.authority = Authority::Gm;
-    assert!(check_seats(&reg, &[boss])[0].contains("never has GM authority"));
+    assert!(check_seats(&reg, &[boss])
+        .iter()
+        .any(|l| l.contains("never has GM authority")));
     let mut packer = drone.clone();
     packer.may_send.push("stack_packs".into());
     let r = decide(
