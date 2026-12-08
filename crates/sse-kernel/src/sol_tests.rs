@@ -1432,9 +1432,50 @@ fn airless_ground_weathers_with_exposure_age() {
     assert!(least < 200, "young craters stay fresher: {least}");
     // PQ9: young craters' rays lay fresh soil far past their blankets, so a
     // real share of the Moon looks fresher than mature ground (it was 2% of
-    // these samples with blankets alone).
-    let fresh = all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64;
-    assert!(fresh > 0.06, "rays reach past the blankets: {fresh}");
+    // these samples with blankets alone). How much is one drawn history's
+    // luck (its few young large craters): over ten universes it ran from
+    // 0.2% to 23% (8 Dec 2026), so this is a population claim, narrowed with
+    // Alex's yes: across eight universes' Moons the mean fresh share is
+    // twice the blankets-only share.
+    let fresh_of = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        let moon = r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == "Moon")
+            .map(|(a, _)| a.clone())
+            .unwrap();
+        let s = send(
+            k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":moon,"limit":0,"tiles":tiles}),
+        );
+        let all: Vec<u64> = s["survey"]["tiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|t| {
+                t["maturity"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_u64().unwrap())
+            })
+            .collect();
+        all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64
+    };
+    let shares: Vec<f64> = (0..8)
+        .map(|i| {
+            let seed = if i == 0 {
+                "home".to_string()
+            } else {
+                format!("home-{i}")
+            };
+            fresh_of(&mut open_sol_in(&seed, &[], &[]))
+        })
+        .collect();
+    let fresh = shares.iter().sum::<f64>() / shares.len() as f64;
+    assert!(fresh > 0.04, "rays reach past the blankets: {shares:?}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),

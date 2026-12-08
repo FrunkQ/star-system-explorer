@@ -383,17 +383,38 @@ mod tests {
         serde_json::from_str(&k.handle_json(req)).unwrap()
     }
 
+    /// A universe whose home cell's first star has another within 2 pc, and
+    /// that star's address. Searched, not pinned: where the stars fall is
+    /// drawn, and a pinned universe ("v8", then "v9") lost its neighbour at
+    /// each draw change.
+    fn home_with_a_neighbour() -> (Kernel, String) {
+        (9..60)
+            .find_map(|i| {
+                let mut k = Kernel::new();
+                let id = format!("v{i}");
+                let r = k.handle_json(&format!(
+                    r#"{{"op":"open_universe","id":"{id}","seed":"{id}"}}"#
+                ));
+                assert!(r.contains("universe_opened"), "{r}");
+                let cell = ask(&mut k, r#"{"op":"star_cell"}"#);
+                let systems = cell["cell"]["systems"].as_array()?;
+                if systems.len() <= 5 {
+                    return None;
+                }
+                let from = systems[0]["address"].as_str()?.to_string();
+                let req = serde_json::json!({
+                    "op": "plan_voyage", "from": from, "ship": "jump-courier",
+                    "visited": [from], "minimise": "legs"
+                });
+                let v = ask(&mut k, &req.to_string());
+                v["voyage"]["voyage"].is_object().then_some((k, from))
+            })
+            .expect("a home star with a neighbour within 2 pc in v9..v59")
+    }
+
     #[test]
     fn a_jump_courier_finds_the_nearest_unvisited_star_and_a_route_to_another() {
-        let mut k = Kernel::new();
-        // "v9" since the draw change (6 Dec 2026): in v8 the first star of the
-        // home cell now has no neighbour within 2 pc; v9 to v12 all do.
-        let r = k.handle_json(r#"{"op":"open_universe","id":"v9","seed":"v9"}"#);
-        assert!(r.contains("universe_opened"), "{r}");
-        let cell = ask(&mut k, r#"{"op":"star_cell"}"#);
-        let systems = cell["cell"]["systems"].as_array().unwrap();
-        assert!(systems.len() > 5, "{}", systems.len());
-        let from = systems[0]["address"].as_str().unwrap().to_string();
+        let (mut k, from) = home_with_a_neighbour();
         let req = serde_json::json!({
             "op": "plan_voyage", "from": from, "ship": "jump-courier",
             "visited": [from], "minimise": "legs"
@@ -560,15 +581,8 @@ mod tests {
             .as_object()
             .unwrap();
         assert_eq!(ships.len(), 18);
-        let mut k = Kernel::new();
-        // The universe of the courier test above (v9 since the draw change).
-        let r = k.handle_json(r#"{"op":"open_universe","id":"v9","seed":"v9"}"#);
-        assert!(r.contains("universe_opened"), "{r}");
-        let cell = ask(&mut k, r#"{"op":"star_cell"}"#);
-        let from = cell["cell"]["systems"][0]["address"]
-            .as_str()
-            .unwrap()
-            .to_string();
+        // The universe of the courier test above.
+        let (mut k, from) = home_with_a_neighbour();
         let mut jumped = 0;
         for (id, ship) in ships {
             if let Some(rating) = ship["jump"]["rating_pc"].as_f64() {
@@ -578,7 +592,7 @@ mod tests {
                 });
                 let v = ask(&mut k, &req.to_string());
                 assert_eq!(v["type"], "voyage_planned", "{id}: {v}");
-                // No star within a parsec here: a jump-1 ship has nowhere to go, and says so.
+                // Where no star is within a parsec, a jump-1 ship has nowhere to go, and says so.
                 match v["voyage"]["voyage"]["legs"].as_array() {
                     None => assert!(rating < 2.0, "{id}: {v}"),
                     Some(legs) => {
