@@ -705,7 +705,8 @@ fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for
         "{says:?}"
     );
     assert!(
-        says[3].starts_with("item 6: make number is not built yet"),
+        says[3]
+            .starts_with("item 6: make block takes a form, make box a doc, make number a number"),
         "{says:?}"
     );
     // Nothing applied, so there is no pack to load.
