@@ -47,6 +47,39 @@ jobs:
           echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "rust=$rust web=$web"
 
+  # The five "may only shrink" ledgers, on every push and every pull request, in their own job: Python and git only,
+  # about a minute. They used to be steps of the rust job, which a pull request touching only packages/ skips, though
+  # two of them read packages/ (typed copies, band lists): PR 1059 merged two typed parsecs green and main went red
+  # after (Alex, 8 Dec 2026: "Yes to all recs"). Each compares with HEAD^1, what this commit lands on: on a push to main
+  # its parent, on a pull request the first parent of GitHub's test merge, the main it merges into (Alex, 7 Dec 2026:
+  # "yes on teh ci check"). Each ledger stays as strict.
+  ledgers:
+    name: ledgers (may only shrink)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: no new typed constants or material numbers (MP22 ledger)
+        run: |
+          python3 scripts/test-audit-matter.py
+          python3 scripts/audit-matter.py --ledger handover/packages/MP0-typed-copies.txt --base HEAD^1
+      - name: no new physics side doors (ER ledger, may only shrink)
+        run: |
+          python3 scripts/test-audit-side-doors.py
+          python3 scripts/audit-side-doors.py --check --base HEAD^1
+      - name: no new code works out starlight for itself (LD1 light-door ledger, may only shrink)
+        run: |
+          python3 scripts/test-audit-light-door.py
+          python3 scripts/audit-light-door.py --check --base HEAD^1
+      - name: no new private band lists (LN1, one list of lenses; ledger may only shrink)
+        run: |
+          python3 scripts/test-audit-band-lists.py
+          python3 scripts/audit-band-lists.py --check --base HEAD^1
+      - name: no new Rust copies of formula blocks (ledger may only shrink)
+        run: |
+          python3 scripts/test-audit-block-copies.py
+          python3 scripts/audit-block-copies.py --check --base HEAD^1
+
   rust:
     name: rust (${{ matrix.os }})
     needs: changes
@@ -75,36 +108,6 @@ jobs:
       - if: matrix.os == 'ubuntu-latest'
         name: master data sheet is current with its sources
         run: python3 scripts/build-base-reference.py --check
-      - if: matrix.os == 'ubuntu-latest'
-        name: no new typed constants or material numbers (MP22 ledger)
-        run: |
-          git fetch --depth=1 origin main
-          python3 scripts/test-audit-matter.py
-          python3 scripts/audit-matter.py --ledger handover/packages/MP0-typed-copies.txt --base FETCH_HEAD
-      - if: matrix.os == 'ubuntu-latest'
-        name: no new physics side doors (ER ledger, may only shrink)
-        run: |
-          git fetch --depth=1 origin main
-          python3 scripts/test-audit-side-doors.py
-          python3 scripts/audit-side-doors.py --check --base FETCH_HEAD
-      - if: matrix.os == 'ubuntu-latest'
-        name: no new code works out starlight for itself (LD1 light-door ledger, may only shrink)
-        run: |
-          git fetch --depth=1 origin main
-          python3 scripts/test-audit-light-door.py
-          python3 scripts/audit-light-door.py --check --base FETCH_HEAD
-      - if: matrix.os == 'ubuntu-latest'
-        name: no new private band lists (LN1, one list of lenses; ledger may only shrink)
-        run: |
-          git fetch --depth=1 origin main
-          python3 scripts/test-audit-band-lists.py
-          python3 scripts/audit-band-lists.py --check --base FETCH_HEAD
-      - if: matrix.os == 'ubuntu-latest'
-        name: no new Rust copies of formula blocks (ledger may only shrink)
-        run: |
-          git fetch --depth=1 origin main
-          python3 scripts/test-audit-block-copies.py
-          python3 scripts/audit-block-copies.py --check --base FETCH_HEAD
       - run: cargo run -q -p sse-cli --release -- harness
       # SP9 (Alex, 30 Nov: "And the CI pack. Good to check."): every store pack's shape, files and kernel resolve,
       # using the sse binary the harness step just built. No npm install: the script needs only Node.
@@ -195,6 +198,7 @@ jobs:
       - run: node tests/ui/campaign.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/made.e2e.mjs chromium firefox
       - run: node tests/ui/saves.e2e.mjs chromium firefox
+      - run: node tests/ui/campaign-file.e2e.mjs
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
@@ -263,7 +267,7 @@ jobs:
             tests: landing-table mag page-turn party picker place-notes place playbook power reference replay
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer stirred-folds story surface switchboard system-edit table voyage window
+            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage window
             expected: ""
     steps:
       - uses: actions/checkout@v4

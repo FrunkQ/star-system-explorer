@@ -375,7 +375,7 @@ pub(crate) fn read(
         Some(b) => Some(b.parse().map_err(|e| err("bad_address", format!("{e}")))?),
         None => None,
     };
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let settings = Settings::default();
     let ratio = crate::composition::star_ratio(run, sheet)?;

@@ -275,14 +275,26 @@ impl LandformTable {
     }
 }
 
-/// The landform table in force: the stack's `landforms` settings block where
-/// a pack provides one (parsed and checked as the shipped file is), else the
-/// shipped table.
+/// SD3: the landform table through the settings door (key `landforms`,
+/// floor the built-in file `base-surface/landforms.json`).
+impl sse_physics::Settings for LandformTable {
+    const KEY: &'static str = "landforms";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let v = stack
+            .iter()
+            .rev()
+            .find_map(|p| p.provides.other.get("landforms"))
+            .ok_or("no pack provides a landform table")?;
+        let text = serde_json::to_string(v).map_err(|e| format!("landform table: {e}"))?;
+        LandformTable::from_json(&text)
+    }
+}
+
+/// The landform table in force (the settings door): the stack's `landforms`
+/// block where a pack provides one, else the built-in table. Parsed once per
+/// physics.
 pub fn table() -> std::sync::Arc<LandformTable> {
-    sse_physics::settings("landforms")
-        .and_then(|v| LandformTable::from_json(&serde_json::to_string(&v).ok()?).ok())
-        .map(std::sync::Arc::new)
-        .unwrap_or_else(crate::scenario::landform_table)
+    sse_physics::read::<LandformTable>()
 }
 
 /// A profile's height fraction at `x` half-sizes along the facing and `y`
@@ -445,7 +457,22 @@ impl<'w, 'a> Reader<'w, 'a> {
         let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
         let key = TileKey::new(f, level, x, y)?;
         if !self.tiles.contains_key(&key) {
-            let tile = atlas.tile(key, crate::SurveyState::Surveyed).ok()?;
+            // From the store when the atlas is kept (stage `surface.tile`),
+            // so the floor tiles of the landform read are the same ones the
+            // tiles and the ground character read.
+            let tile = match self.world.from {
+                Some(from) => crate::kept::tile(&crate::kept::TileAsk::cut(
+                    from,
+                    atlas,
+                    key,
+                    crate::SurveyState::Surveyed,
+                    None,
+                ))
+                .as_ref()
+                .clone()
+                .ok()?,
+                None => atlas.tile(key, crate::SurveyState::Surveyed).ok()?,
+            };
             let (lat, _) = crate::ground::tile_centre(&tile);
             let band = self.world.band(lat);
             self.tiles.insert(key, Kept { tile, band });

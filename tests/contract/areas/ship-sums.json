@@ -9,5 +9,11 @@
   {"op": "station_sums", "population": 10000, "living": "home"},
   {"op": "station_sums", "population": 10000, "living": "home", "port": true, "frame": {"spin_radius_m": 830, "reach_m": 895, "size_m": 2400}},
   {"op": "station_sums", "population": 2000000, "gravity_g": 1, "frame": {"height_m": 30000, "reach_m": 20000, "size_m": 40000}},
-  {"op": "station_sums", "population": -1}
+  {"op": "station_sums", "population": -1},
+  {"op": "keep_design", "design": {"format": "sse.ship.design/1", "id": "far-trader", "name": "Far trader", "class": "ship", "made": {"ship": {"name": "Far trader", "accel_g": 1, "exhaust_km_s": 4.4, "wet_t": 400, "dry_t": 250, "fuels": ["hydrogen-oxygen"]}}}, "source": "contract", "at_s": 0},
+  {"op": "designs"},
+  {"op": "ship_sums", "design": "far-trader", "aboard": {"crew": 5, "propellant_t": 75}},
+  {"op": "keep_design", "design": {"format": "sse.ship.design/1", "id": "ghost", "made": {"of": "no-such-ship"}}, "at_s": 0},
+  {"op": "keep_design", "id": "far-trader", "withdraw": true, "at_s": 100},
+  {"op": "ship_sums", "design": "far-trader"}
 ]

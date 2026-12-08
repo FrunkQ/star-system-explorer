@@ -180,6 +180,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/free-camera.md` | "Design the free camera for Explore" (Fable, design only, 30 Nov 2026); FC1 builder "Build one-press framing and navigation" | FC: one camera record for every view, Orbit, Look around and Fly, a lens separate from distance, the framing ladder, camera actions on the object menu, the picker in a tidied place line. ACCEPTED by Alex 30 Nov 2026. Design `design/SSE4-free-camera-design.md` |
 | `status/world-pictures.md` | "Draw each world once and reuse it" (Fable, design only, 1 Dec 2026) | WP: one shared store of world pictures in memory for every screen, rough first then sharper by size on screen, a byte budget, one relief rule. ACCEPTED by Alex 1 Dec 2026. Design `design/SSE4-world-pictures-design.md` |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
+| `status/settings-door.md` | "Build one settings door for packs" (Opus, 6 Dec 2026) | SD1 to SD6: one key table, three layering rules, the built-in packs as a declared floor, typed settings reads (`sse_physics::read`), so a loaded pack reaches every answer; ER6 given an owner |
 | `status/wireframe.md` | "Build Wireframe looks for every level" (Opus, 6 Dec 2026) | WF1, WF2 (photoreal ladder V1, V2): one Wireframe module with four looks (Lines, Vector, Flat, Flat lit) cycled by pressing Wireframe, on every level |
 | `status/names-and-life.md` | Build names gallery and life board | rest of NM6 (Classes, names gallery), U7 Life board |
 | `status/naming.md` | no live owner (NM design done) | NM |
@@ -196,6 +197,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/performance.md` | no live owner (thread finished) | PF |
 | `status/one-engine.md` | "Build the one collapse engine" (opened 6 Dec 2026) | R: one engine turning anything statistical into a kept thing at every level (level rows in packs, one `Thing` record, `keep_thing`, one test harness); R0 the engine and stars, R1 to R7 per `audits/one-collapse-logic-2026-12-06.md` |
 | `status/kept-results.md` | Assess speed for real-time pictures | KR: kept results and quick speed wins (the speed plan of 2 Dec 2026) |
+| `status/ground-atlas.md` | Build one ground atlas per world | GA: each world's one ground atlas in the kept-results store, read by the globe, the survey, the ground character, caves, descents, landforms and the weather |
 | `status/atlas.md` | Build star atlas and editions (design: "Design star atlas and reports") | AT: the Atlas view, editions, print, margin notes, letterhead and ASCII art, interface kits and the four starters; AT is a code only, never shown in the product |
 | `status/postcards.md` | Build postcards and hold backdrops (design: "Design saved views and hold backdrops") | PC: postcards (a bookmark that can travel and is drawn live as a still, with the reasons on its back), grounds and quotes on hold screens. ACCEPTED by Alex 25 Nov 01:27 UTC; builder thread "Build postcards and hold backdrops" (Opus) owns PC1, PC3, PC4, PC6; PC is a code only |
 | `status/from-here.md` | none yet: to be opened as "Build views and sounds from inside worlds" (design: "Design views and sounds from inside worlds") | FH: the standing view at any depth in any fluid (down through a gas giant), the "As lit" exposure, and the Aids (range markers, colour card, light meter, Listen). ACCEPTED by Alex 25 Nov 2026 12:15 UTC (rulings in the note's section 17A); FH is a code only |
@@ -224,7 +226,9 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/giant-lab.md` | "Build the giant gallery sweep rows" (1 Dec 2026) | GL: the giant lab (SSE3 parity P4, row A7): giants made from a gas mix and one dial by the kernel (`lab_giants`), six sweep rows on Sizes beside Portraits, each drawn through the one True door and copyable with Copy air |
 | `status/sky-backdrop.md` | "Build the shared starfield backdrop" (builder, from 2 Dec 2026; note by "Put the real starfield behind worlds") | The sky backdrop, the unbuilt half of Y5: one shared sky per place and date behind every True view (design `design/SSE4-sky-backdrop-design.md`, accepted 2 Dec). Y5b the sky store, Y5c stars behind the globe and stills, Y5d the band and galaxies as one dome picture (built, nebulae to come), Y5e press a star |
 | `status/world-stage.md` | "Build one world stage in the renderer" (Opus, opened 6 Dec 2026) | STG: one world stage every 3D view draws through (one world renderer, one frame loop, one camera controller, one 2D fallback, one still path); architecture review row 1; design `design/SSE4-world-stage-design.md` |
+| `status/drive-screen.md` | "Build the screen command door" (Opus, opened 7 Dec 2026) | DR3a, DR3b: the screen's half of the drive API, one table of screen commands and one door (`drive`), one view record and `go`; design `design/SSE4-drive-api-design.md` |
 | `status/way-down.md` | "Build the way down from orbit" (builder, from 6 Dec 2026; design by "Design the descent from orbit to ground") | Track DN, one continuous descent from orbit to the ground in every view (design `design/SSE4-way-down-design.md`, accepted 6 Dec): the stack of fact levels, aim ahead and the speed cap, one sky, decks, no cut, ship descents, 3D, Wireframe and Chart on the way down |
+| `status/on-planet-navigation.md` | "Build on-planet navigation by map" (Opus, from 7 Dec 2026) | NAV: points of interest from the kernel's own labelled features, the map on the ground (world and around here) and the jump to a place or a point; measured hop times |
 | `status/across-tracks.md` | each row names its owners | umbrella rows for MF, Y, GH, ND, TG, the converter module |
 
 Added after 18:15 UTC: "Verify every cited paper" (`status/citations.md`, PR 471; master citation list, daily Consensus batches), "Build quality tiers and speed probe" (`status/quality-tiers.md`, PR 470), "Build detail ladder and world textures" (`status/detail-ladder.md`, PR 467), "Build aurorae and night lights" (`status/aurora.md`, PR 469). Designs: "Design visual polish and flourishes" (accepted, note in `handover/design/`); the exotic objects note's section 15 adds pulsating stars (XO19) and clocks (XO20); outside models and the kernel as a module (track OM, PR 484) is banked, not accepted.
@@ -239,10 +243,21 @@ into `main`; its checks pass before merge. The old track branches are kept, not 
 Each track keeps to its own crates and folders. Integration points are listed at the end of each package log. UI work stays in `packages/ui-contract`, `packages/skins`, `packages/chart-grammar`, `packages/views`, `packages/shell`, `tests/ui`; it does not touch `/crates`, and a missing kernel op is reported in the package log.
 
 ## Deployment
-https://v4.starsystemx.com: Cloudflare Worker `star-system-explorer` (Workers Builds, set up by Alex 18 Nov 2026).
-Build `npm run build` (scripts/build-site.sh, writes dist/), deploy `npx wrangler deploy` (wrangler.jsonc),
-production branch: switch to `main` in Cloudflare (was `claude/project-thread-h9y77o`); other branches get preview versions.
-There is no deploy workflow in GitHub Actions: `ci.yml` only tests. Main checks only its latest head: a run on `main`
+**Beta and production (Alex 7 Dec 2026).** Two Workers from one `wrangler.jsonc`, both Workers Builds with build
+`npm run build` (scripts/build-site.sh, writes dist/):
+- beta: Worker `star-system-explorer`, deploy `npx wrangler deploy`, production branch `main`; other branches get
+  preview versions here. Serves https://v4.starsystemx.com until the cutover, then https://beta.starsystemx.com.
+- production: Worker `star-system-explorer-production`, deploy `npx wrangler deploy --env production`, production
+  branch `release`, no preview builds. Serves https://starsystemx.com from the cutover.
+- The cutover (Alex 7 Dec: "V3 will move to legacy.starsystemx.com leaving the root and beta URLs for V4"): V3
+  answers at legacy first; then the root and beta hostnames move to the two Workers; v4.starsystemx.com forwards
+  with path and fragment, so old links still open. Thread "Split beta and production deploys" holds the steps.
+Browsers keep storage per hostname and each Worker has its own rooms, so beta never opens a production save.
+**Cutting a release** (only on Alex's word): tag a main commit whose ci run on main went green, `v4.0.0-alpha.N`
+now and `v4.0.0` at launch (a GitHub release does the same). `.github/workflows/release.yml` refuses a tag off main
+or without a green main run, else moves `release` to it; tagging an older release rolls production back. Each build
+says what it is in `dist/build.json` and on the start sheet (scripts/build-stamp.mjs: channel, commit, tag). Links a
+build makes (postcards) point at the site the page is on, never a hard-coded host. `ci.yml` only tests. Main checks only its latest head: a run on `main`
 is never cancelled once started, but GitHub keeps one waiting run per concurrency group and drops the older waiting one
 when a newer push arrives (13 of 17 `main` runs on 26 Nov were dropped this way; the comment in `ci.yml` saying runs on
 `main` are never cancelled is wrong on this point). Left as it is on purpose (coordinator, 26 Nov 22:11 UTC): checking

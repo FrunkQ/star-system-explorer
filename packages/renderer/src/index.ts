@@ -22,7 +22,7 @@ export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, h
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
-export { flattenScale, readTrueShape, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
+export { flattenScale, readTrueShape, towardBasis, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
 // V10f: rings and belts in True, from the universe's ring and belt data.
 export { BELT_DUST, beltAt, beltHaze, beltParticles, kernelProfile, poleOf, RING_FALLBACK, RING_LOOK_SCALE, ringLook, ringProfile } from "./rings.ts";
 export type { BeltParticle } from "./rings.ts";
@@ -47,12 +47,13 @@ export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 // The one world stage (architecture review row 1): every view of worlds, stars, galaxies and the web hands it a scene
 // and a camera each frame; it owns the canvas, the GPU or plain 2D picture, the frame loop, quality, rest, picking and
 // stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
-export { createStage, type RestStep, type Stage, type StageBackend, type StageDevice, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+export { createStage, type RestStep, type Stage, type StageBackend, type StageCameraSpec, type StageDevice, type StageFrame, type Insets, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
 import type { StageDevice } from "./stage/stage.ts";
-export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
+export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
 export { paintScene } from "./stage/paint2d.ts";
-export { bindCam, DRAG_SLOP_PX, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, slideCam, turnCam, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, type CamInput, type CamLimits, type OrbitCam } from "./stage/control.ts";
+export { modelOfPose, orbitOfPose, poseOfModel, poseOfOrbit, type ModelFrame, type OrbitAsk, type OrbitFrame } from "./stage/port.ts";
+export { betweenCams, bindCam, DRAG_SLOP_PX, FLY_KEYS, WALK_KEYS, WALK_TURN_PER_PX, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
 export type { GpuDraw } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
@@ -198,7 +199,7 @@ export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";
 // Close-up: the camera down to a grazing orbit over a world in True, and the ground under it.
-export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
+export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, outlineRadius, grazeLook, groundUnder, globeAxes, intoAxes, fromAxes, standOver, type Axes, orbitEye, orbitOf, zoomNear, type GroundView, type Orbit } from "./close-up.ts";
 // The shared finish (VP1) and the sky's stars behind True (VP2).
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";

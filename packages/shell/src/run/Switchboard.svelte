@@ -11,8 +11,9 @@
   import RoleCard from "./RoleCard.svelte";
   import LayoutPicker from "./LayoutPicker.svelte";
   import OnThisComputer from "./OnThisComputer.svelte";
+  import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setSteer, steerOf, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setSteer, steerOf, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
@@ -36,6 +37,7 @@
   let lastCard = $state<HoldCard>("plain");
   // Screens on this computer (PB9): the displays panel, opened from the Screens heading.
   let otc = $state(false);
+  let myScreens = $state<string | null>(null);
 
   // The Playbook (PB3): kept with the campaign in the workspace; the open page and folded sections are this device's.
   const pb = $derived(ws?.playbook ?? emptyPlaybook());
@@ -107,7 +109,7 @@
   function keepSent(j: JustSent) {
     if (!ws || "off" in j.shown) return;
     const list = ws.bookmarks ?? [];
-    const b = makeBookmark(list, { scope: j.shown.scope, now_yr: ws.now_yr, instrument: "system", selected: j.shown.focus ?? null }, j.shown.title ?? "Sent", "");
+    const b = makeBookmark(list, { scope: j.shown.scope, now_yr: ws.now_yr, instrument: SYSTEM_INSTRUMENT, selected: j.shown.focus ?? null }, j.shown.title ?? "Sent", "");
     ws.bookmarks = addBookmark(list, b);
     const page = findPage(pb, pageId)?.page;
     const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];
@@ -404,9 +406,11 @@
           <button type="button" data-copy-link onclick={() => (navigator.clipboard?.writeText(st.link!).catch(() => {}), (copied = true), setTimeout(() => (copied = false), 1500))}>{copied ? "Link copied" : "Copy the players' link"}</button>
           <a href={st.link} target="_blank" rel="noopener" data-players-link={st.link}>Open a screen here</a>
           <button type="button" data-otc-toggle aria-expanded={otc} onclick={() => (otc = !otc)}>On this computer…</button>
+          {#if kept.length && !otc}<button type="button" data-open-my-screens title={kept.map((k) => k.name).join(", ")} onclick={async () => (myScreens = await openKept((r) => table.links(r)[0]?.href, (id) => st.roles.find((r) => r.id === id)?.label))}>Open my screens ({kept.length})</button>{/if}
         {/if}
         {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
       </header>
+      {#if myScreens && !otc}<p class="sub" data-my-screens-said>{myScreens}</p>{/if}
       {#if otc && st.link}<OnThisComputer roles={st.roles} linkOf={(r) => table.links(r)[0]?.href} onclose={() => (otc = false)} />{/if}
       {#if card === null && table.seats}<RoleCard {table} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
 

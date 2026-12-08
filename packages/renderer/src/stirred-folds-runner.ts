@@ -12,6 +12,7 @@ import type { CarryTable } from "./stirred-carry.ts";
 import { Folds, type FoldTable } from "./stirred-folds.ts";
 import { composeFolds, facePlaces, foldOnGpu } from "./stirred-folds-gpu.ts";
 import type { TrueTexture } from "./true-look.ts";
+import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 
 const KEPT = 32;
 /** The processor's picture width where there is no GPU to fold on (design 12.6: the canvas tier at 256). */
@@ -43,6 +44,50 @@ function shrink(face: TrueTexture, width: number): TrueTexture {
   return { width, height, data, mean: face.mean };
 }
 
+// The picture's composing, off the page's thread where the page has a worker (stirred-worker.ts): it reads the face at
+// every age's place for every pixel, seconds for a 1024-wide face on a laptop, and on the page's thread it held every
+// press and frame for all of it (AC-ProArt, 7 Dec 2026: a 2.5 s frame straight after a press in System True).
+let worker: Worker | null | undefined;
+let asked = 0;
+const waiting = new Map<number, (a: StirAnswer) => void>();
+function theWorker(): Worker | null {
+  if (worker !== undefined) return worker;
+  if (typeof Worker === "undefined" || typeof document === "undefined") return (worker = null);
+  try {
+    worker = new Worker(new URL("./stirred-worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (ev: MessageEvent<StirAnswer>) => {
+      waiting.get(ev.data.id)?.(ev.data);
+      waiting.delete(ev.data.id);
+    };
+    worker.onerror = () => {
+      for (const done of waiting.values()) done({ id: -1, error: "the worker failed" });
+      waiting.clear();
+      worker = null;
+    };
+  } catch {
+    worker = null;
+  }
+  return worker;
+}
+/** `composeFolds`, in the worker where there is one, else here; the same picture either way. */
+async function composeOff(folds: Folds, table: CarryTable, face: TrueTexture, mixed: TrueTexture | null, places: Float32Array[], width: number, height: number): Promise<TrueTexture> {
+  const w = theWorker();
+  if (w) {
+    const id = ++asked;
+    const a = await new Promise<StirAnswer>((done) => {
+      waiting.set(id, done);
+      try {
+        w.postMessage({ op: "folds", id, face, table, places, ...(mixed ? { mixed } : {}), width, height } satisfies StirWork & { id: number });
+      } catch (e) {
+        waiting.delete(id);
+        done({ id, error: String(e) });
+      }
+    });
+    if (a.still) return a.still;
+  }
+  return composeFolds(folds, face, mixed, places, width, height);
+}
+
 export const keptFolds = (key: string): TrueTexture | undefined => kept.get(key);
 
 /**
@@ -63,7 +108,7 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     let where: "gpu" | "processor";
     const read = r ? await foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height).catch(() => null) : null;
     if (read) {
-      tex = composeFolds(folds, face, mixed ?? null, read, face.width, face.height);
+      tex = await composeOff(folds, table, face, mixed ?? null, read, face.width, face.height);
       where = "gpu";
     } else {
       const small = shrink(face, PROCESSOR_W);

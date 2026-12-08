@@ -14,24 +14,14 @@
 //     the GM walks and the player follows; take off;
 //  7. a whole landing (site, hour, lander) comes back from its link, as a bookmark or a Playbook preset fires it (LR5).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, pinClock, orbitsInALine } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9300 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 const addressOf = (page, name) => page.evaluate((n) => [...document.querySelectorAll(".insys [data-place]")].find((e) => e.getAttribute("aria-label") === n)?.getAttribute("data-place"), name);
 
 try {
@@ -39,12 +29,10 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
+  collectErrors(gm, errors, "gm");
 
   // 1. The Solar System, the Traveller pack, a far trader at Earth as the party's ship.
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-  await gm.locator('[data-door="sol"]').click();
+  await startAt(gm, base, "sol");
   const earthDot = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
   await earthDot.waitFor({ timeout: 20000 });
   await go(gm, "packs");
@@ -80,7 +68,7 @@ try {
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();
   const pl = await context.newPage();
-  pl.on("pageerror", (e) => errors.push(`player: ${e.message}`));
+  collectErrors(pl, errors, "player");
   await pl.goto(await gm.getAttribute("[data-players-link]", "data-players-link"));
   await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   const aboard = pl.locator("header [data-party-ship]");
@@ -193,7 +181,12 @@ try {
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");
   await gm.locator("[data-walk-pad] [data-lamps]").check();
   await gm.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
-  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
+  // The table hears the switch with the GM's pose; if it stays dark, say what each screen holds (7 Dec 2026: a pose
+  // change whose one frame fell inside the 250 ms between sends was never sent).
+  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 }).catch(async (e) => {
+    const marks = (p) => p.locator("[data-surface]").evaluate((s) => ({ drawn: s.dataset.landerDrawn, verdict: s.dataset.verdict, tier: s.dataset.tier, phase: s.dataset.phase, walk: s.dataset.walk }));
+    throw new Error(`${e.message}\nGM screen: ${JSON.stringify(await marks(gm))}; table: ${JSON.stringify(await marks(pl))}`);
+  });
   await gm.waitForTimeout(800);
   await shot(gm, "rt-6b-gm-lander-night");
   await gm.locator('[data-walk-pad] [data-time="midday"]').click();

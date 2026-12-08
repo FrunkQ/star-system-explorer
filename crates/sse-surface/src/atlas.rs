@@ -227,7 +227,25 @@ pub struct Atlas {
     stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
     /// GU3b: coarse land and decided cells kept across tile builds.
     stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
+    /// GA2: each tile's craters, shields, plains and small craters, kept
+    /// across tile builds (a pure function of the atlas and the tile key, so
+    /// the same tile drawn at another season, or read by the register, finds
+    /// them worked out). Its own lock, held only to look up or put.
+    feature_cache: std::sync::Arc<std::sync::Mutex<FeatureCache>>,
 }
+
+/// GA2: tile features by tile key (see `Atlas::feature_cache`).
+#[derive(Default)]
+struct FeatureCache(std::collections::BTreeMap<TileKey, std::sync::Arc<TileFeatures>>);
+
+impl std::fmt::Debug for FeatureCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FeatureCache({} tiles)", self.0.len())
+    }
+}
+
+/// Most tiles' features kept before the cache starts again.
+const CACHE_FEATURE_TILES: usize = 256;
 
 /// S4's craters, plains and shields on an atlas.
 #[derive(Clone, Debug)]
@@ -251,6 +269,11 @@ struct PlateSurface {
     flow: Option<Vec<(bool, bool, bool, f64)>>,
     /// GU3c: the wear's drainage net, for channels (None unworn).
     net: Option<rivers::RiverNet>,
+    /// PQ17: per cell, the level of the lake in it or beside it (the
+    /// highest of its own and its four neighbours' lakes), metres from the
+    /// datum; empty unworn or without lakes. Water lies where the ground is
+    /// below it, so a shore follows the ground's contour, not the cell.
+    lake_level: Vec<Option<f64>>,
 }
 
 impl std::fmt::Debug for PlateSurface {
@@ -260,31 +283,51 @@ impl std::fmt::Debug for PlateSurface {
 }
 
 impl PlateSurface {
-    /// Bilinear height across the plate grid (across face edges too), and the
-    /// nearest cell's crust.
-    fn at(&self, d: [f64; 3]) -> (f64, usize) {
+    /// Bilinear height across the plate grid (across face edges too),
+    /// reusing the four corner cells of the last sample when this one falls
+    /// in the same square of the grid (GA2: neighbouring samples of a tile
+    /// mostly do; each corner is a pure function of the face and the square,
+    /// so no answer changes).
+    fn at_near(&self, d: [f64; 3], last: &mut PlateCorners) -> f64 {
         let (f, u, v) = face_of(d);
         let n = self.grid.n as f64;
         let ci = (u + 1.0) * 0.5 * n - 0.5;
         let cj = (v + 1.0) * 0.5 * n - 0.5;
         let (i0, j0) = (m::floor(ci), m::floor(cj));
         let (fx, fy) = (ci - i0, cj - j0);
-        let cell = |i: f64, j: f64| {
-            let uu = -1.0 + 2.0 * (i + 0.5) / n;
-            let vv = -1.0 + 2.0 * (j + 0.5) / n;
-            self.grid.cell_at(direction(f, uu, vv))
+        let square = (f, i0.to_bits(), j0.to_bits());
+        let (a, b, c, e) = match last.0 {
+            Some((sq, corners)) if sq == square => corners,
+            _ => {
+                let cell = |i: f64, j: f64| {
+                    let uu = -1.0 + 2.0 * (i + 0.5) / n;
+                    let vv = -1.0 + 2.0 * (j + 0.5) / n;
+                    self.grid.cell_at(direction(f, uu, vv))
+                };
+                let corners = (
+                    cell(i0, j0),
+                    cell(i0 + 1.0, j0),
+                    cell(i0, j0 + 1.0),
+                    cell(i0 + 1.0, j0 + 1.0),
+                );
+                last.0 = Some((square, corners));
+                corners
+            }
         };
-        let (a, b, c, e) = (
-            cell(i0, j0),
-            cell(i0 + 1.0, j0),
-            cell(i0, j0 + 1.0),
-            cell(i0 + 1.0, j0 + 1.0),
-        );
         let h0 = self.heights[a] + (self.heights[b] - self.heights[a]) * fx;
         let h1 = self.heights[c] + (self.heights[e] - self.heights[c]) * fx;
-        (h0 + (h1 - h0) * fy, self.grid.cell_at(d))
+        h0 + (h1 - h0) * fy
     }
 }
+
+/// A plate-grid square: its face and the bits of its first row and column.
+type Square = (u8, u64, u64);
+/// A square's four corner cells.
+type Corners = (usize, usize, usize, usize);
+
+/// GA2: the last grid square a plate height was read in, and its corners.
+#[derive(Default)]
+pub(crate) struct PlateCorners(Option<(Square, Corners)>);
 
 const FACES: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
     ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
@@ -440,6 +483,7 @@ impl Atlas {
             top_layer: None,
             stamp_kit: None,
             stamp_cache: Default::default(),
+            feature_cache: Default::default(),
         }
     }
 
@@ -489,6 +533,7 @@ impl Atlas {
             land_material: None,
             flow: None,
             net: None,
+            lake_level: vec![],
         });
         a
     }
@@ -552,6 +597,7 @@ impl Atlas {
                     .collect(),
             ),
             net: rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell),
+            lake_level: lake_levels(&crate::plates::grid_for(history), worn),
         });
         a
     }
@@ -566,6 +612,7 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
         self
@@ -580,6 +627,7 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.ice_ground = ice.is_some_and(|x| x.ice);
         self.airless = airless;
         // Ice ground is the crust: a regime's own deposits laid over it (a
@@ -607,6 +655,7 @@ impl Atlas {
     pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
         self
     }
@@ -625,6 +674,7 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.top_layer =
             crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
                 .map(|t| Box::new(t.with_plasma(plasma).table()));
@@ -637,6 +687,7 @@ impl Atlas {
     pub fn with_landforms(mut self, s: &SurfaceSettings, gravity_m_s2: f64) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.stamp_kit = Some(std::sync::Arc::new(stamps::StampKit {
             surf: s.clone(),
             gs: crate::ground::settings(),
@@ -693,6 +744,7 @@ impl Atlas {
     pub fn with_weathering(mut self, w: Option<crate::weathering::Weathering>) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.weathering = w.filter(|x| x.active);
         self
     }
@@ -703,6 +755,7 @@ impl Atlas {
     pub fn with_regime(mut self, rs: crate::regimes::RegimeSurface) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -714,6 +767,7 @@ impl Atlas {
     pub fn with_layers(mut self, mut l: crate::cover::Layers) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
         let pins = std::mem::take(&mut l.pins);
         let max = l.max_relief_m;
         self.layers = Some(Box::new(l));
@@ -1106,10 +1160,21 @@ impl Atlas {
 
     /// Height at a direction carrying `octaves` detail octaves, metres.
     pub fn height(&self, d: [f64; 3], octaves: u32) -> (f64, crate::sketch::Point) {
+        self.height_near(d, octaves, &mut PlateCorners::default())
+    }
+
+    /// [`Self::height`] for a run of neighbouring samples (GA2: the plate
+    /// grid's corner cells are reused while the samples stay in one square).
+    pub(crate) fn height_near(
+        &self,
+        d: [f64; 3],
+        octaves: u32,
+        last: &mut PlateCorners,
+    ) -> (f64, crate::sketch::Point) {
         // The plate history sets all three of the sketch's values, so a
         // plate world never works the sketch out (KR5).
         let p = if let Some(ps) = &self.plates {
-            let (h, _) = ps.at(d);
+            let h = ps.at_near(d, last);
             let [a_lo, a_hi] = self.model.def().albedo;
             let liquid = ps.oceans && h < 0.0;
             crate::sketch::Point {
@@ -1275,6 +1340,21 @@ impl Atlas {
         self.tile_features_in(key, key.level, true)
     }
 
+    /// [`Self::tile_features`], kept across tile builds (GA2).
+    fn tile_features_kept(&self, key: TileKey) -> std::sync::Arc<TileFeatures> {
+        let lock = || self.feature_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(f) = lock().0.get(&key) {
+            return f.clone();
+        }
+        let f = std::sync::Arc::new(self.tile_features(key));
+        let mut c = lock();
+        if c.0.len() >= CACHE_FEATURE_TILES {
+            c.0.clear();
+        }
+        c.0.insert(key, f.clone());
+        f
+    }
+
     /// [`Self::tile_features`] over the area of `key` for the features a
     /// finer `level` carries; without the keyed small craters unless `small`
     /// (GU3b's rows read the broad land: listed craters, shields, plains).
@@ -1327,6 +1407,30 @@ impl Atlas {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
+        }
+        // PQ9: rays of craters young enough that their soil still looks
+        // fresher than the mature ground around it (only where the ground
+        // weathers at all), whatever this level's smallest crater: a ray
+        // system is many times its crater's size.
+        if let Some(wx) = &self.weathering {
+            let spacing_km = self.spacing_m(key.level) / 1000.0;
+            for c in &f.craters {
+                if c.ghost {
+                    continue;
+                }
+                let fr = wx.factors(wx.maturity((self.epoch_myr as f64 - c.formed_myr).max(0.0)));
+                if fr[1] < crate::rays::FRESHER_THAN_MATURE * wx.mature_factor_rgb[1] {
+                    continue;
+                }
+                if let Some(r) = crate::rays::Rays::of(c, rk, fr) {
+                    let reach_km = m::acos(r.reach_cos.clamp(-1.0, 1.0)) * rk;
+                    if reach_km >= spacing_km && near(c.dir, reach_km) {
+                        tf.rays.push(r);
+                    }
+                }
+            }
+            tf.rays
+                .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
         }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min && near(sh.dir, sh.radius_km) {
@@ -1495,6 +1599,7 @@ impl Atlas {
     pub(crate) fn ground_base<'l>(
         &self,
         d: [f64; 3],
+        h: f64,
         liquid: bool,
         feats: &TileFeatures,
         regions: impl Iterator<Item = &'l crate::regimes::Landform>,
@@ -1514,7 +1619,16 @@ impl Atlas {
                     _ if ps.continental[pc] => 1u8,
                     _ => 0,
                 },
-                if liquid || ps.flow.as_ref().is_some_and(|f| f[pc].1) {
+                // PQ17: a lake fills its basin to its level on this fine
+                // ground, not its whole coarse cell.
+                if liquid
+                    || ps
+                        .lake_level
+                        .get(pc)
+                        .copied()
+                        .flatten()
+                        .is_some_and(|l| h < l)
+                {
                     1u8
                 } else {
                     0
@@ -1599,9 +1713,12 @@ impl Atlas {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
         let oct = self.octaves_at(key.level);
-        let mut feats = self.tile_features(key);
+        let mut feats = (*self.tile_features_kept(key)).clone();
         let lands = self.tile_landforms(key, &mut feats.tags);
         let blocks = feats.crater_blocks(key, s);
+        let ray_blocks = near_blocks(key, s, feats.rays.len(), |k| {
+            (feats.rays[k].dir, feats.rays[k].reach_cos)
+        });
         let rk = self.radius_m / 1000.0;
         let land_reach = |ls: &[crate::regimes::Landform]| {
             let cuts: Vec<f64> = ls
@@ -1625,19 +1742,22 @@ impl Atlas {
         let storms = deck.map_or(vec![], |c| c.storm_reach(rk));
         let tl = self.layers.as_ref().map(|ly| {
             let (centre, half) = self.centre_half(key);
-            ly.near_tile(centre, half, rk, &mut feats.tags)
+            let t = ly.near_tile(centre, half, rk, &mut feats.tags);
+            let b = t.blocks(key, s);
+            (t, b)
         });
         // One-sample border for slopes.
         let w = (s + 2) as usize;
         let mut hh = vec![0.0; w * w];
         let mut dirs = vec![[0.0; 3]; w * w];
         let mut pts = vec![];
+        let mut corners = PlateCorners::default();
         for j in -1..=s {
             for i in -1..=s {
                 let u = -1.0 + 2.0 * ((key.x as i64 * s + i) as f64 + 0.5) / total;
                 let v = -1.0 + 2.0 * ((key.y as i64 * s + j) as f64 + 0.5) / total;
                 let d = direction(key.face, u, v);
-                let (mut h, mut p) = self.height(d, oct);
+                let (mut h, mut p) = self.height_near(d, oct, &mut corners);
                 h += feats.height_of(blocks.at((i + 1) as usize, (j + 1) as usize), d, rk);
                 // Only the landforms that can reach this block (KR5): the
                 // rest add +0.0, which matters only to a -0.0 sum, so one
@@ -1704,6 +1824,7 @@ impl Atlas {
                 elevation_dm.push(m::round(h * 10.0) as i32);
                 let g = self.ground_base(
                     dirs[c],
+                    h,
                     p.liquid,
                     &feats,
                     region_blocks
@@ -1734,10 +1855,20 @@ impl Atlas {
                     }
                 }
                 let mut frost: Option<(f64, f64)> = None;
-                if let (Some(ly), Some(t)) = (&self.layers, &tl) {
+                if let (Some(ly), Some((t, tb))) = (&self.layers, &tl) {
                     let mat = *material.last().expect("pushed");
                     let cov = cover.last_mut().expect("pushed");
-                    let sl = ly.sample(t, dirs[c], h, mat, *cov, al, rk, year_phase);
+                    let sl = ly.sample(
+                        t,
+                        (tb, i + 1, j + 1),
+                        dirs[c],
+                        h,
+                        mat,
+                        *cov,
+                        al,
+                        rk,
+                        year_phase,
+                    );
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
@@ -1826,7 +1957,7 @@ impl Atlas {
                     } else {
                         0.0
                     };
-                    let f = match wf_last {
+                    let mut f = match wf_last {
                         Some((b, out)) if b == mt.to_bits() => out,
                         _ => {
                             let out = wx.factors(mt);
@@ -1834,6 +1965,31 @@ impl Atlas {
                             out
                         }
                     };
+                    let mut mt = mt;
+                    if bare {
+                        // PQ9: young craters' rays lay fresh soil over this
+                        // ground by the share each covers, mixed by area,
+                        // oldest first; maturity is then the mix's (at 550 nm).
+                        let mut rayed = false;
+                        for &r in ray_blocks.at(i + 1, j + 1) {
+                            let ray = &feats.rays[r as usize];
+                            let sh = ray.share(dirs[c], rk);
+                            if sh > 0.0 {
+                                rayed = true;
+                                for (x, y) in f.iter_mut().zip(ray.factors) {
+                                    *x = (1.0 - sh) * *x + sh * y;
+                                }
+                            }
+                        }
+                        if rayed {
+                            let k = wx.mature_factor_rgb[1];
+                            mt = if f[1] >= 1.0 {
+                                0.0
+                            } else {
+                                (m::ln(f[1]) / m::ln(k)).clamp(0.0, 1.0)
+                            };
+                        }
+                    }
                     al *= f[1];
                     if let Some(cl) = colour.last_mut() {
                         let ch = |x: u32, k: f64| m::round(x as f64 * k).clamp(0.0, 255.0) as u32;
@@ -1987,7 +2143,7 @@ pub(crate) struct NearBlocks {
 
 impl NearBlocks {
     /// The list for the sample at border-grid index (gi, gj).
-    fn at(&self, gi: usize, gj: usize) -> &[u32] {
+    pub(crate) fn at(&self, gi: usize, gj: usize) -> &[u32] {
         &self.lists[(gj / NEAR_BLOCK) * self.nb + gi / NEAR_BLOCK]
     }
 }
@@ -2000,7 +2156,7 @@ impl NearBlocks {
 /// below that cosine, with a margin far above rounding, so leaving it out
 /// changes no bit; a sample then visits a few features instead of all the
 /// tile's.
-fn near_blocks(
+pub(crate) fn near_blocks(
     key: TileKey,
     s: i64,
     n: usize,
@@ -2049,7 +2205,7 @@ fn near_blocks(
 }
 
 /// Features that can touch one tile (gathered once per tile build).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct TileFeatures {
     craters: Vec<crate::impacts::Crater>,
     /// Per crater, the cosine beyond which it adds nothing.
@@ -2060,6 +2216,8 @@ pub(crate) struct TileFeatures {
     /// outside the flood).
     plains_cut: Vec<f64>,
     tags: Vec<String>,
+    /// PQ9: young craters' rays that can reach the tile, oldest first.
+    rays: Vec<crate::rays::Rays>,
 }
 
 impl TileFeatures {
@@ -2137,6 +2295,27 @@ impl TileFeatures {
             .map(|p| p.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
     }
+}
+
+/// PQ17: each plate cell's lake level, from the wear: a lake cell's own
+/// filled level, or beside a lake the highest of its neighbours' (the water
+/// may stand over low ground just across a cell edge); None elsewhere.
+fn lake_levels(grid: &crate::plates::Grid, worn: &crate::wear::Wear) -> Vec<Option<f64>> {
+    let nc = worn.lake.len();
+    if worn.level_m.len() != nc || !worn.lake.iter().any(|x| *x) {
+        return vec![];
+    }
+    (0..nc)
+        .map(|c| {
+            let own = worn.lake[c].then_some(worn.level_m[c]);
+            grid.neighbours(c)
+                .iter()
+                .filter(|&&n| worn.lake[n])
+                .map(|&n| worn.level_m[n])
+                .chain(own)
+                .fold(None, |a: Option<f64>, x| Some(a.map_or(x, |y| y.max(x))))
+        })
+        .collect()
 }
 
 /// Steps of the mean-age sum over a world's life.

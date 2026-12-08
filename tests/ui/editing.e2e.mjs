@@ -10,24 +10,14 @@
 // TM4: on Explore the strip is live as a try: the first change opens a what-if by itself and the main line does not move; on
 // Build, Add a moon offers formation's own rules for the chosen planet, and Add round a star offers Kinds; Pluto's Orbit box shows its pair with Charon; on a phone the open strip docks above the ruler.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { depth, desk, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9500 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
@@ -35,9 +25,7 @@ try {
     const gm = await (await browser.newContext({ viewport })).newPage();
     const errors = [];
     gm.on("pageerror", (e) => (errors.push(e.message), console.log("PAGEERROR", e.stack?.slice(0, 600))));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    await startAt(gm, base, "sol");
     const mars = gm.locator('.area-chart .body[aria-label^="Mars,"]').first();
     await mars.waitFor({ timeout: 30000 });
     await mars.locator(".hit").click();
@@ -259,7 +247,9 @@ try {
       // A yes-or-no result: the lightest Mars that keeps a field of its own today.
       const dyn = gm.locator('[data-reach="core.dynamo_now"]');
       await dyn.waitFor({ timeout: 20000 });
-      assert.match(await dyn.innerText(), /no field of its own/);
+      // The row's own answer, read after the Undo: until that read lands it says "reading…" and its button waits, so a
+      // press never acts on the undone 1 g Mars (which has a field). The button's words alone would match either way.
+      await dyn.locator("span", { hasText: "Magnetic field: no field of its own." }).waitFor({ timeout: 20000 });
       await dyn.locator("[data-reach-go]").click();
       await gm.waitForFunction(() => /nearest that gives it a field of its own/.test(document.querySelector("[data-reach-said]")?.textContent ?? ""), null, { timeout: 90000 }).catch(async (e) => {
         throw new Error(`${e.message}\nreach says: ${await gm.locator("[data-reach-said]").allInnerTexts()}`);

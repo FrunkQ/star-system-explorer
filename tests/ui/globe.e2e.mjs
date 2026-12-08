@@ -2,25 +2,18 @@
 // first). Usage: node tests/ui/globe.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // Add the sample V3 save (Sol) to the campaign, pick Earth, open the Body
 // screen: the globe is drawn from the kernel's six surface tiles and says
-// Earth is mostly under water; arrow keys turn it. Tarn (a fixture world) says
-// it has no surface yet but keeps its Cutaway. On a phone the screen menu
+// Earth is mostly under water; arrow keys turn it. Tarn (a mock-up picture the
+// kernel does not resolve) says it has no surface and no cutaway yet, and why.
+// On a phone the screen menu
 // reaches the Body screen.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 /** Pixels of an element as the user sees them (works for 2D and GPU canvases alike). */
 const pixelsOf = async (page, loc) => {
   const b64 = (await loc.screenshot()).toString("base64");
@@ -43,25 +36,24 @@ const pixelsOf = async (page, loc) => {
     return { centre: at(img.width >> 1, img.height >> 1), corner: at(1, 1), middle };
   }, b64);
 };
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
-    // Tarn first: a fixture world has a Cutaway but no surface tiles.
+    // Tarn first: the mock-up's picture of a world has neither surface tiles nor a world stack.
     await gm.locator('.area-chart .body[aria-label^="Tarn"]').first().click();
     await go(gm, "body");
     await gm.waitForSelector('[data-body="no-surface"]', { timeout: 15000 });
     assert.match(await gm.locator("[data-body]").innerText(), /No surface for Tarn yet/);
-    await gm.waitForSelector('[data-cutaway="u:kestrel/sys:1/body:3"]');
+    await gm.waitForSelector('[data-cutaway="none"]');
+    assert.match(await gm.locator("[data-cutaway]").innerText(), /not a world the kernel resolves/);
 
     // Add the sample Sol, pick Earth, open the Body screen.
     await go(gm, "system");
@@ -125,9 +117,8 @@ try {
     // from the tiles and drew all four giants grey (7 Dec 2026). The face arrives after the tiles, so it is waited for.
     {
       const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-      sol.on("pageerror", (e) => errors.push(e.message));
-      await sol.goto(base);
-      await sol.locator('[data-door="sol"]').click();
+      collectErrors(sol, errors);
+      await startAt(sol, base, "sol", { timeout: 30000 });
       await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
       const disc = sol.locator("[data-body] [data-tier]");
       // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
@@ -155,10 +146,95 @@ try {
       await sol.context().close();
     }
 
+    // A press on a world in System True selects it (Alex, 7 Dec 2026: "I click - you can see the area react but it is
+    // never selected"). The Solar System's worlds read their faces after the view opens, so the first press lands while
+    // "Reading surfaces" is still under way; each press is made where the world is drawn now (the camera flies in on a
+    // press and back out on "‹ Sun"), and the next waits for the camera to rest. The speed of the answer is not
+    // checked here (CI draws in software, and speed targets are never a gate); that it comes, on the right world, is.
+    {
+      const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      sol.on("pageerror", (e) => errors.push(e.message));
+      await sol.goto(base);
+      await sol.locator('[data-door="sol"]').click();
+      await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
+      await view(sol, "View style", "True");
+      const s3d = sol.locator("[aria-roledescription='3D chart']");
+      const pinOf = async (w) => (await s3d.locator(".pin").evaluateAll((ps) => ps.map((e) => { const r = e.getBoundingClientRect(); return { name: e.getAttribute("aria-label"), x: r.x + r.width / 2, y: r.y + r.height / 2, r: parseFloat(e.style.getPropertyValue("--r")) || 7 }; }))).find((q) => q.name === w);
+      const chosen = () => s3d.locator(".pin[aria-pressed='true']").getAttribute("aria-label", { timeout: 1000 }).catch(() => null);
+      const rest = () => sol.waitForFunction(() => {
+        const v = document.querySelector("[aria-roledescription='3D chart']");
+        const w = /** @type {any} */ (window);
+        if (!v || v.hasAttribute("data-flying")) return (w.__restDist = null), false;
+        const d = v.getAttribute("data-dist");
+        if (w.__restDist !== d) return (w.__restDist = d), (w.__restN = 0), false;
+        // Still for 1.2 s, not a count of polls: on a slow runner one frame can outlast several polls, so the camera
+        // looked still while it was still easing back, and the press read a pin that then moved (PR 1065's CI, Saturn).
+        return ++w.__restN >= 8;
+      }, null, { timeout: 30000, polling: 150 });
+      // Where a world's pin is, once two reads a frame or more apart agree.
+      const steadyPin = async (w) => {
+        let a = await pinOf(w);
+        for (let i = 0; i < 20; i++) {
+          await sol.waitForTimeout(250);
+          const b = await pinOf(w);
+          if (a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1) return b;
+          a = b;
+        }
+        return a;
+      };
+      await sol.waitForFunction(() => !!document.querySelector("[aria-roledescription='3D chart'] .pin[aria-label='Earth']"), null, { timeout: 60000 });
+      const reading = /Reading surfaces/.test(await s3d.innerText());
+      for (const world of ["Jupiter", "Mars", "Saturn", "Venus"]) {
+        await rest();
+        const p = await steadyPin(world);
+        assert.ok(p, `${world} has a place to press in System True`);
+        // What lies under the press, said if it fails: the picture, a pin, or something over them.
+        const under = await sol.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${e.closest("[aria-label]")?.getAttribute("aria-label") ?? ""}` : "nothing"; }, p);
+        await sol.mouse.click(p.x, p.y);
+        await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
+        const now = await pinOf(world);
+        assert.equal(await chosen(), world, `a press on ${world} in System True selects it (pressed ${Math.round(p.x)},${Math.round(p.y)} on ${under}; its pin is now at ${now ? `${Math.round(now.x)},${Math.round(now.y)}` : "none"})`);
+        await rest();
+        const back = s3d.getByRole("button", { name: /^‹ / });
+        if (await back.count()) await back.first().click();
+      }
+      // With a world's card open, the outer worlds are still there to press (Alex's laptop, 7 Dec 2026: the card sat
+      // over Uranus and Neptune at 1440 by 900). The camera puts its line of sight through the middle of what the card
+      // leaves clear, so every planet is drawn beside the card and a press on it reaches the picture, not the card.
+      for (const world of ["Uranus", "Neptune"]) {
+        await rest();
+        const p = await pinOf(world);
+        assert.ok(p, `${world} has a place to press with a card open`);
+        const hit = await sol.evaluate(({ x, y }) => {
+          const e = document.elementFromPoint(x, y);
+          return { card: !!e?.closest(".area-card"), chart: !!e?.closest("[aria-roledescription='3D chart']") };
+        }, p);
+        assert.ok(!hit.card && hit.chart, `${world} is drawn beside the open card, not under it (${JSON.stringify(hit)}, at ${Math.round(p.x)},${Math.round(p.y)})`);
+        await sol.mouse.click(p.x, p.y);
+        await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
+        assert.equal(await chosen(), world, `a press on ${world} with a card open selects it`);
+        await rest();
+        const back = s3d.getByRole("button", { name: /^‹ / });
+        if (await back.count()) await back.first().click();
+      }
+      // A press on the Sun's drawn disc away from the middle of it (the pin is a small button at its centre) is the
+      // Sun's too: the view picks by the drawn disc, not only the button.
+      await rest();
+      const sun = await steadyPin("Sun");
+      assert.ok(sun, "the Sun has a place to press");
+      const off = Math.max(16, sun.r * 0.6);
+      await sol.mouse.click(sun.x + off, sun.y);
+      await sol.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === "Sun", null, { timeout: 20000 }).catch(() => {});
+      assert.equal(await chosen(), "Sun", `a press on the Sun's disc ${Math.round(off)} px from its middle selects it`);
+      console.log(`  ${name}: presses in System True select, the outer worlds beside the open card (first while surfaces were ${reading ? "still reading" : "already read"})`);
+      await shot(sol, `true-press-${name}`);
+      await sol.context().close();
+    }
+
     // Phone: the screen menu reaches the Body screen.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.locator(".rail").isVisible(), "the instruments show on a phone");
     await go(phone, "body");

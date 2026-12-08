@@ -14,6 +14,7 @@ use sse_flow::FlowDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod keys;
 pub mod label;
 pub mod layering;
 pub mod trust;
@@ -46,9 +47,15 @@ pub struct Requirement {
 pub struct Replacement {
     /// Id of the flow or box being replaced (they share one namespace).
     pub flow: String,
-    /// Pack that provides it.
+    /// Pack that provides it. A data thing (`observe/views/scanned`) may
+    /// leave it empty: the pack then replaces that thing in whichever lower
+    /// pack defines it, if any (a game pack that brings its own views does
+    /// not know which campaign it lands on). Flows and boxes always name it.
+    #[serde(default)]
     pub pack: String,
-    /// Versions of that pack this override is written against.
+    /// Versions of that pack this override is written against (empty with
+    /// an empty `pack`).
+    #[serde(default)]
     pub range: String,
 }
 
@@ -64,10 +71,27 @@ pub struct BlockEdit {
     /// The block's id, e.g. `sse.light.stellar_wind`.
     pub id: String,
     /// Setting name to its new value, in SI.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub settings: BTreeMap<String, f64>,
+    /// A new working for the block, keeping its contract (ER3c): the same
+    /// inputs, outputs, kinds and units, so every caller runs it unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working: Option<BlockWorking>,
     /// The pack whose version of the block this edit replaces, and the
     /// versions of it the edit is written against.
     pub replaces: BlockReplaces,
+}
+
+/// A block's new working (ER3c): a box in the stack, named by id, whose
+/// inputs and outputs are the block's own ports by name. `from` is the
+/// fingerprint of the working it was written against, so a later base that
+/// changes that working can say so.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct BlockWorking {
+    #[serde(rename = "box")]
+    pub box_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 /// What a block edit replaces: the pack the block comes from and its range.
@@ -103,6 +127,12 @@ pub struct Provides {
     /// out when empty, so a pack without them hashes as before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<BlockEdit>,
+    /// Formula blocks (ER3a): `sse.formulas/1` documents, each a family of
+    /// blocks whose maths is an Equation. The block library in force is
+    /// built from these (`sse-physics`), so the base pack's formulas are
+    /// its data, in its content hash. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub formulas: Vec<Value>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -370,6 +400,9 @@ pub fn resolve(
             // it says a clash is on purpose (`layering`). Its pack and range
             // are checked like any other.
             if layering::is_data_thing(&r.flow) {
+                if r.pack.is_empty() {
+                    continue;
+                }
                 match (VersionReq::parse(&r.range), seen.get(&r.pack)) {
                     (Err(e), _) => issue(pid, format!("replaces {}@{}: {e}", r.flow, r.range)),
                     (_, None) => issue(
@@ -614,3 +647,6 @@ pub fn json_numbers(v: &mut serde_json::Value) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod keys_tests;

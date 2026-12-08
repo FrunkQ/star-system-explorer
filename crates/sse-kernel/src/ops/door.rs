@@ -87,7 +87,18 @@ impl Kernel {
                 // ER2: the block library in force, each block with
                 // the settings this stack's `provides.blocks` give it.
                 // Flows compile against it, so they follow an edit.
-                let blocks = match sse_physics::Blocks::from_packs(&ms) {
+                // ER3a and ER3c: the formula blocks come from the stack,
+                // and a pack may give a block a new working (a box that
+                // keeps its contract), compiled with the stack's kinds,
+                // units and boxes, under the sheet for its Look ups.
+                let _sheet_for_blocks = sse_flow::sheet::Scope::new(sheet_of(&observe.reference));
+                let blocks = match sse_physics::Blocks::from_stack(
+                    &ms,
+                    &stack.kinds,
+                    &stack.units,
+                    &stack.boxes,
+                    &|r| sse_logic::register(r),
+                ) {
                     Ok(b) => std::sync::Arc::new(b),
                     Err(es) => {
                         let issues: Vec<sse_pack::StackIssue> = es
@@ -172,6 +183,15 @@ impl Kernel {
                     blocks,
                 ));
                 let _in_force = sse_physics::Scope::new(&physics);
+                // SD1: every block the door reads parses, and no by-id
+                // thing is redefined without `replaces`.
+                let refused = crate::settings_door::refusals(&physics, &ms);
+                if !refused.is_empty() {
+                    return Ok(Response::StackRejected {
+                        report: sse_pack::report(&refused),
+                        issues: refused.iter().map(|i| i.to_string()).collect(),
+                    });
+                }
                 let codes = match sse_codes::Codes::load(&ms) {
                     Ok(c) => c,
                     Err(problems) => {
@@ -203,11 +223,44 @@ impl Kernel {
                 self.atoms = atoms;
                 self.stack = Some((stack, flows));
                 self.reports = reports;
-                self.ship_parts = std::sync::Arc::new(crate::ship_sums::parts_in(&ms));
                 self.observe = observe;
                 self.codes = codes;
-                self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                // Read through the door; a block that does not read
+                // was refused above, so only an absent one is none.
+                self.time = if ms.iter().any(|p| p.provides.other.contains_key("time")) {
+                    self.physics
+                        .read::<sse_time::epoch::TimeSettings>()
+                        .ok()
+                        .map(|t| (*t).clone())
+                } else {
+                    None
+                };
                 self.water_zone = zones::from_packs(&ms);
+                let mut base = crate::block_maker::BasePhysics::from_packs(&ms);
+                // The library below the campaign's pack: the one in force
+                // unless the campaign's pack gives a block a new working.
+                base.blocks = if ms.iter().any(|m| {
+                    crate::block_maker::is_campaign_pack(&m.id) && !m.provides.blocks.is_empty()
+                }) {
+                    let below: Vec<sse_pack::PackManifest> = ms
+                        .iter()
+                        .filter(|m| !crate::block_maker::is_campaign_pack(&m.id))
+                        .cloned()
+                        .collect();
+                    let stack = &self.stack.as_ref().expect("just loaded").0;
+                    sse_physics::Blocks::from_stack(
+                        &below,
+                        &stack.kinds,
+                        &stack.units,
+                        &stack.boxes,
+                        &|r| sse_logic::register(r),
+                    )
+                    .ok()
+                    .map(std::sync::Arc::new)
+                } else {
+                    Some(self.physics.blocks().clone())
+                };
+                self.base_physics = std::sync::Arc::new(base);
                 r
             }
         })
