@@ -35,6 +35,13 @@ Follows SD1 (PR 1076), which kept sensors out of the design record until they we
 - **UI**: `ShipSums.sensors/bands` types; `sensorLimits(sums)` gives `BandLimits.seat`; `sensorWords(sums)`. The ship
   builder's footer says what the build's sensors see.
 
+## Check changed (Alex yes, 8 Dec 01:00)
+
+`scripts/audit-matter.py` PROP_KEY no longer reads `noise_density` (a detector's noise per root hertz, sse-sense) as a
+density of matter. Two new cases in `scripts/test-audit-matter.py`: a noise density passes; a real density beside it
+still fails (seen red with the regex change removed). The `sensors` pack key is now read by the kernel (pack-contents
+row, floor base-parts); the key table's "nothing reads" examples use `weapons` instead.
+
 ## New fields on widely built structs
 
 `sse_nav::Ship.sensors` (serde default empty), `sse_nav::build::Part.sensor`, `Totals.sensors`,
@@ -52,4 +59,6 @@ Follows SD1 (PR 1076), which kept sensors out of the design record until they we
 - `cargo test -p sse-kernel ship_sums_tests` (two new tests: build parts, Traveller suite and standard ship);
   `sse-sense` band test; `packages/ui-contract/test/ship-sensors.test.ts` (limits grey X-ray and radio for a
   camera plus magnetometer ship; no sensors leaves the switch unlimited).
-- Pack generators' `--check` pass; goldens moved: see the commit.
+- Pack generators' `--check` pass. The Traveller builder now carries SD3's `replaces` lines (the pack on main had them
+  by hand, so its `--check` failed on main). Golden moved: `tests/golden/traveller-codes.json` (the pack's own hash
+  only).

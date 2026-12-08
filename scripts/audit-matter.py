@@ -190,9 +190,11 @@ UNIT_HINTS = {
     "n_h2o": re.compile(r"refract|index|\bn_?(water|liquid|h2o)|ior", re.I),
 }
 
-# Keys (packs) and const-name fragments (Rust) that name a matter property.
+# Keys (packs) and const-name fragments (Rust) that name a matter property. An
+# instrument's `noise_density` (sse-sense: its noise per root hertz, SN1; Alex
+# yes 8 Dec) is a detector figure, not a density of matter.
 PROP_KEY = re.compile(
-    r"(molar|molar_mass|molecular_weight|density|rho\b|triple|critical|latent|"
+    r"(molar|molar_mass|molecular_weight|(?<!noise_)density|rho\b|triple|critical|latent|"
     r"melt|boil|condens|sublim|refractiv|king|heat_capacity|\bcp\b|cp_|"
     r"conductiv|half_life|halflife|decay|heat_w_kg|w_per_kg|abundance|"
     r"atomic_weight|vapou?r|freez|frost|ice_|_ice|viscos|strength|albedo_ice|"
