@@ -230,6 +230,13 @@ export interface ViewSession {
    */
   pictureKey?(system: string, body: string): Promise<string | undefined>;
   /**
+   * Run `f`, a few asks a person is waiting on (a held value's answer while dragging), ahead of every ask already
+   * queued: the kernel finishes the one it is on, then takes these before anything else, and holds back other asks
+   * between them until `f` is done. Asks made inside keep their own order. The kernel worker is one queue, so without
+   * this an interactive answer waited behind every background read queued before it.
+   */
+  urgently?<T>(f: () => Promise<T>): Promise<T>;
+  /**
    * How far a world's level-0 ground read has got (background pictures): `waiting` while it is queued behind other
    * reads, `half` once the first three faces are in; undefined when no read of it is under way (kept, or never asked).
    * Optional: a session that cannot say leaves it out, and the picture shows "Drawing" without steps.
@@ -681,6 +688,12 @@ export const GROUND_KEEP = 8;
  */
 export const SYSTEMS_KEEP = 6;
 
+/**
+ * How long the kernel waits, between the asks of an urgent run, for its next one before taking other work (`urgently`).
+ * An answer reaches the run's next line within a few tasks; this only bounds a run that pauses for something else.
+ */
+const URGENT_HOLD_MS = 50;
+
 export class Session implements ViewSession {
   readonly #client: KernelClient;
   /** A second kernel with no universe open, for trials: loading a candidate stack there chronicles nothing. */
@@ -696,8 +709,18 @@ export class Session implements ViewSession {
   #added: PackDoc[] = [];
   #campaign: PackDoc | null = null;
   #stackHash = "";
-  /** Requests run one after another, so a trial's temporary stack is never seen by another call. */
-  #queue: Promise<unknown> = Promise.resolve();
+  /**
+   * Requests run one after another, so a trial's temporary stack is never seen by another call. Three lanes, taken in
+   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, then
+   * picture reads (`#picture`). Each lane keeps its own order.
+   */
+  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
+  #running = false;
+  /** Open `urgently` calls: while any is open, its next ask goes first, and other lanes wait for it a moment. */
+  #urgent = 0;
+  #hold: ReturnType<typeof setTimeout> | undefined;
+  /** The moment is up: the other lanes go on until the urgent run asks again. */
+  #held = false;
   /**
    * World pictures, step one (WP1, world-pictures design): each world's level-0 ground as the kernel last answered it,
    * keyed by branch, system and world and filed under the state it was read from (the kernel's state hash and the pack
@@ -798,14 +821,11 @@ export class Session implements ViewSession {
     return r;
   }
 
-  /** Run `f` after every request already queued, and before any queued after it. */
+  /** Run `f` after every request already queued in its lane, and before any queued after it. */
   #serial<T>(f: () => Promise<T>): Promise<T> {
-    const next = this.#queue.then(f, f);
-    this.#queue = next.catch(() => undefined);
-    return next;
+    return this.#enqueue(this.#urgent > 0 ? 0 : 1, f);
   }
 
-  #pictures: Promise<unknown> = Promise.resolve();
   /**
    * Run a picture read (a world's ground tiles) behind every other request: it waits until nothing else is queued,
    * then takes its turn; a request made while it runs waits for that one read only. Picture reads keep their own order.
@@ -813,17 +833,61 @@ export class Session implements ViewSession {
    * "the kernel queue": one queue for all picture asks, behind clicks and edits, never in front).
    */
   #picture<T>(f: () => Promise<T>): Promise<T> {
-    const run = async () => {
-      for (;;) {
-        const q = this.#queue;
-        await q;
-        if (q === this.#queue) break;
+    return this.#enqueue(this.#urgent > 0 ? 0 : 2, f);
+  }
+
+  #enqueue<T>(lane: 0 | 1 | 2, f: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.#lanes[lane].push(() => {
+        Promise.resolve()
+          .then(f)
+          .then(resolve, reject)
+          .finally(() => {
+            this.#running = false;
+            this.#pump();
+          });
+      });
+      this.#pump();
+    });
+  }
+
+  /** Start the next ask, if the kernel is free: the first lane with one waiting. */
+  #pump(): void {
+    if (this.#running) return;
+    const [urgent, normal, pictures] = this.#lanes;
+    let next = urgent.shift();
+    if (next) this.#held = false;
+    else if (this.#urgent > 0 && !this.#held) {
+      // An urgent run is between asks (its next one comes once the last answer has reached it): give it a moment
+      // rather than start a long read in front of it. Never more than a moment, so nothing stalls.
+      if (this.#hold === undefined && (normal.length || pictures.length)) {
+        this.#hold = setTimeout(() => {
+          this.#hold = undefined;
+          this.#held = true;
+          this.#pump();
+        }, URGENT_HOLD_MS);
       }
-      return this.#serial(f);
-    };
-    const next = this.#pictures.then(run, run);
-    this.#pictures = next.catch(() => undefined);
-    return next;
+      return;
+    }
+    next ??= normal.shift() ?? pictures.shift();
+    if (!next) return;
+    if (this.#hold !== undefined) {
+      clearTimeout(this.#hold);
+      this.#hold = undefined;
+    }
+    this.#running = true;
+    next();
+  }
+
+  async urgently<T>(f: () => Promise<T>): Promise<T> {
+    this.#urgent++;
+    try {
+      return await f();
+    } finally {
+      this.#urgent--;
+      if (this.#urgent === 0) this.#held = false;
+      this.#pump();
+    }
   }
 
   /**
