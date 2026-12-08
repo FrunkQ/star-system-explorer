@@ -227,6 +227,7 @@ pub fn builtins() -> Vec<Kind> {
                 field("scope", Any, false),
                 field("from_yr", Number, false),
                 field("at_yr", Number, true),
+                field("at_s", Text, false),
             ],
             true,
             Kernel,
@@ -234,7 +235,77 @@ pub fn builtins() -> Vec<Kind> {
         builtin(
             "undo_known",
             "put back what one set_known changed",
-            vec![field("undo", Text, true), field("at_yr", Number, true)],
+            vec![
+                field("undo", Text, true),
+                field("at_yr", Number, true),
+                field("at_s", Text, false),
+            ],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "set_values",
+            "set many fields of many subjects as one authored event (a paste; one undo)",
+            vec![
+                field("edits", List, true),
+                field("at_yr", Number, true),
+                field("evidence", Text, false),
+                field("source", Text, false),
+            ],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "withdraw",
+            "take a subject and everything under it out of the universe from a time on",
+            vec![field("address", Address, true), field("at_yr", Number, true)],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "restore",
+            "bring a withdrawn subject back from a time on",
+            vec![field("address", Address, true), field("at_yr", Number, true)],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "rename",
+            "type a name for one layer of a thing (text null: take it away)",
+            vec![
+                field("address", Address, true),
+                field("layer", Text, true),
+                field("text", Any, true),
+                field("at_yr", Number, true),
+            ],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "set_naming",
+            "choose the scheme that names one layer here and beneath (scheme null: take it away)",
+            vec![
+                field("address", Address, true),
+                field("layer", Text, true),
+                field("scheme", Any, true),
+                field("of_kind", Text, false),
+                field("rename_fixed", Bool, false),
+                field("at_yr", Number, true),
+            ],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "adopt",
+            "add a system to the universe: an imported V3 save or one grown by formation",
+            vec![field("source", Any, true), field("occurred_at_s", Number, false)],
+            true,
+            Kernel,
+        ),
+        builtin(
+            "write",
+            "any other write to the shared universe, by kernel op (`op`, its fields in `ask`)",
+            vec![field("op", Text, true), field("ask", Any, true)],
             true,
             Kernel,
         ),
@@ -273,8 +344,8 @@ pub enum IntentGate {
 }
 
 /// Every built-in kind, the kernel's and the session's, with its gate and,
-/// for `gm`, what a player is told. Declared once: the TypeScript twin
-/// (`packages/contracts/src/generated/intent-gates.ts`) is written from it.
+/// for `gm`, what a player is told. Declared and judged only here (the
+/// screens ask `send_intent`).
 pub const GATES: &[(&str, IntentGate, &str)] = &[
     ("set_value", IntentGate::Seat, ""),
     ("add_note", IntentGate::Seat, ""),
@@ -504,6 +575,13 @@ impl IntentRegistry {
                     }
                 }
             }
+            "set_known" | "undo_known"
+                if o.get("at_s")
+                    .and_then(J::as_str)
+                    .is_some_and(|t| t.parse::<i64>().is_err()) =>
+            {
+                return Err("at_s is whole seconds, written out".into());
+            }
             "set_known" => {
                 if !audience_ok(o["audience"].as_str().unwrap_or("")) {
                     return Err("audience must be a lower-case name".into());
@@ -520,6 +598,79 @@ impl IntentRegistry {
                         .is_some_and(|a| a.iter().all(J::is_string));
                 if !ok {
                     return Err("scope must be this, children or {list: [addresses]}".into());
+                }
+            }
+            "set_values" => {
+                let edits = o["edits"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+                if edits.is_empty() {
+                    return Err("a batch needs at least one edit".into());
+                }
+                for e in edits {
+                    if !e["address"]
+                        .as_str()
+                        .is_some_and(|a| a.parse::<Address>().is_ok())
+                    {
+                        return Err("address must start with u:".into());
+                    }
+                    if !e["field"].as_str().is_some_and(lower_name) {
+                        return Err("field must be a lower-case name".into());
+                    }
+                }
+                let imp = edits
+                    .iter()
+                    .filter(|e| e["impossible"] == J::Bool(true))
+                    .count();
+                if imp != 0 && imp != edits.len() {
+                    return Err("impossible and possible values go in separate batches".into());
+                }
+                match o.get("evidence").and_then(J::as_str) {
+                    None | Some("authored") => {}
+                    Some("catalogued") => {
+                        let src = o.get("source").and_then(J::as_str).unwrap_or("").trim();
+                        if imp != 0 || src.is_empty() {
+                            return Err(
+                                "catalogued values need a source and cannot be impossible".into()
+                            );
+                        }
+                    }
+                    Some(_) => return Err("evidence must be authored or catalogued".into()),
+                }
+            }
+            "rename" | "set_naming" => {
+                let l = o["layer"].as_str().unwrap_or("");
+                if !l
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+                {
+                    return Err("a layer is lower-case letters, digits and _".into());
+                }
+                let named = |k: &str| {
+                    let v = &o[k];
+                    v.is_null() || v.as_str().is_some_and(|t| !t.trim().is_empty())
+                };
+                if kind == "rename" && !named("text") {
+                    return Err("a name needs some text, or null to take it away".into());
+                }
+                if kind == "set_naming" && !named("scheme") {
+                    return Err("a scheme id, or null to take the setting away".into());
+                }
+            }
+            "adopt" => {
+                let src = o["source"].as_object();
+                let ok = src.is_some_and(|m| {
+                    m.len() == 1
+                        && (m.get("import_v3").is_some_and(J::is_string)
+                            || m.get("formation").is_some_and(J::is_object))
+                });
+                if !ok {
+                    return Err(
+                        "adopt's source is one import_v3 save or one formation request".into(),
+                    );
+                }
+            }
+            "write" => {
+                if !o["ask"].is_object() {
+                    return Err("write: ask must be the op's fields".into());
                 }
             }
             "set_campaign_now" => {
@@ -793,14 +944,106 @@ pub fn validity(
     })
 }
 
+/// A lower-case name: a letter, then letters, digits and `._-`.
+fn lower_name(f: &str) -> bool {
+    let b = f.as_bytes();
+    !b.is_empty()
+        && b[0].is_ascii_lowercase()
+        && b.iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"._-".contains(c))
+}
+
+/// Years to universe seconds, as the chart room's `yearsToSeconds`: whole years exactly, the fraction to the nearest
+/// second (edits and the campaign clock can fall on a day or an hour).
+pub fn years_to_seconds(yr: f64) -> i64 {
+    let whole = sse_core::math::floor(yr);
+    whole as i64 * YEAR_S + sse_core::math::floor((yr - whole) * YEAR_S as f64 + 0.5) as i64
+}
+
 /// The kernel request (as JSON) an applied built-in intent becomes: the
 /// same translation as the chart room's `intentToRequest`. `by` names the
 /// sending seat for notes. None for session and record kinds.
 pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
-    // Math.round, as the chart room's yearsToSeconds.
-    let secs = |yr: &J| sse_core::math::floor(yr.as_f64().unwrap_or(0.0) + 0.5) as i64 * YEAR_S;
+    let secs = |yr: &J| years_to_seconds(yr.as_f64().unwrap_or(0.0));
     let o = intent.as_object()?;
+    // An exact time in whole seconds written out (`at_s`), when given, wins over `at_yr`: a year in floating point
+    // is only good to about half a minute.
+    let exact = || {
+        o.get("at_s")
+            .and_then(J::as_str)
+            .and_then(|t| t.parse::<i64>().ok())
+            .map(J::from)
+            .unwrap_or_else(|| secs(&o["at_yr"]).into())
+    };
+    let opt = |r: &mut J, from: &str, to: &str| {
+        if let Some(v) = o.get(from).filter(|v| !v.is_null()) {
+            r[to] = v.clone();
+        }
+    };
     Some(match o.get("kind")?.as_str()? {
+        "set_values" => {
+            let edits: Vec<J> = o["edits"]
+                .as_array()?
+                .iter()
+                .map(|e| {
+                    let mut x = serde_json::json!({"address": e["address"], "field": e["field"], "value": e["value"]});
+                    if e["impossible"] == J::Bool(true) {
+                        x["impossible"] = J::Bool(true);
+                    }
+                    x
+                })
+                .collect();
+            let mut r = serde_json::json!({"op": "set_authored_batch", "edits": edits, "occurred_at_s": secs(&o["at_yr"])});
+            opt(&mut r, "evidence", "evidence");
+            opt(&mut r, "source", "source");
+            r
+        }
+        // Undo of an add or a paste takes what went round it too; the kernel's own default (leave it round the host,
+        // Alex 24 Nov 2026) is for removing a body by hand.
+        "withdraw" => serde_json::json!({
+            "op": "withdraw", "address": o["address"], "at_s": secs(&o["at_yr"]), "others": "take"
+        }),
+        "restore" => serde_json::json!({
+            "op": "restore", "address": o["address"], "at_s": secs(&o["at_yr"])
+        }),
+        "rename" => {
+            let mut r = serde_json::json!({
+                "op": "rename", "address": o["address"], "layer": o["layer"], "at_s": secs(&o["at_yr"])
+            });
+            if let Some(t) = o["text"].as_str() {
+                r["text"] = J::String(t.trim().into());
+            }
+            r
+        }
+        "set_naming" => {
+            let mut r = serde_json::json!({
+                "op": "set_naming", "address": o["address"], "layer": o["layer"], "at_s": secs(&o["at_yr"])
+            });
+            opt(&mut r, "scheme", "scheme");
+            opt(&mut r, "of_kind", "kind");
+            if o.get("rename_fixed") == Some(&J::Bool(true)) {
+                r["rename_fixed"] = J::Bool(true);
+            }
+            r
+        }
+        "adopt" => {
+            let mut r = o["source"].clone();
+            r["op"] = "adopt".into();
+            opt(&mut r, "occurred_at_s", "occurred_at_s");
+            r
+        }
+        "write" => {
+            let mut r = o["ask"].clone();
+            if !r.is_object() {
+                return None;
+            }
+            // A universe second past 2^53 travels as exact digits (the campaign's now at cosmic dates).
+            if let Some(t) = r["at_s"].as_str().and_then(|t| t.parse::<i64>().ok()) {
+                r["at_s"] = t.into();
+            }
+            r["op"] = o["op"].clone();
+            r
+        }
         "set_value" => serde_json::json!({
             "op": "set_authored",
             "edit": {
@@ -829,7 +1072,7 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
         "set_known" => {
             let mut r = serde_json::json!({
                 "op": "set_known", "address": o["address"], "audience": o["audience"],
-                "landmark": o["landmark"], "at_s": secs(&o["at_yr"])
+                "landmark": o["landmark"], "at_s": exact()
             });
             for k in ["field", "scope"] {
                 if let Some(v) = o.get(k).filter(|v| !v.is_null()) {
@@ -842,7 +1085,7 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
             r
         }
         "undo_known" => serde_json::json!({
-            "op": "undo_known", "undo": o["undo"], "at_s": secs(&o["at_yr"])
+            "op": "undo_known", "undo": o["undo"], "at_s": exact()
         }),
         "set_campaign_now" => serde_json::json!({
             "op": "set_campaign_now", "at_s": o["now_s"].as_f64().unwrap_or(0.0) as i64

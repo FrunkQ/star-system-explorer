@@ -2246,6 +2246,86 @@ fn orbits_clock_and_calendar() {
     assert_eq!(n["event_id"], s2["event_id"]);
 }
 
+/// The one intent system at the kernel door: a `write` carries only a shared write (never a read or a door op); a
+/// player's kernel judges its own seat by the rules it was opened with, and only the GM's machine may name the seat a
+/// request comes from.
+#[test]
+fn the_one_intent_door() {
+    let mut k = crate::Kernel::new();
+    send(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"kestrel","seed":"k"}),
+    );
+    let note = serde_json::json!({"kind":"set_value","address":"u:kestrel/sys:1","field":"name","value":"x","at_yr":0});
+    for (op, ask) in [
+        ("state_hash", serde_json::json!({"at_s": 0})),
+        (
+            "set_caller",
+            serde_json::json!({"caller": {"seat":"gm","authority":"gm","audience":"gm"}}),
+        ),
+        (
+            "replay",
+            serde_json::json!({"request": {"op":"state_hash","at_s":0}}),
+        ),
+        (
+            "send_intent",
+            serde_json::json!({"seat":"gm","at_s":0,"intent":note}),
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,"intent":{"kind":"write","op":op,"ask":ask}}),
+        );
+        assert_eq!(r["code"], "bad_intent", "{op}: {r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value"],"auto_approve":[{"intent":"set_value","scope":["u:kestrel/sys:1"]}]}}),
+    );
+    assert_eq!(r["type"], "caller_set", "{r}");
+    let set = |a: &str| {
+        serde_json::json!({"op":"send_intent","seat":"helm","at_s":0,"check_only":true,
+        "intent":{"kind":"set_value","address":a,"field":"name","value":"x","at_yr":0}})
+    };
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:1/body:3"))["decision"]["action"],
+        "apply"
+    );
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:2"))["decision"]["action"],
+        "ask_gm"
+    );
+    let mut forged = set("u:kestrel/sys:2");
+    forged["for_seat"] = serde_json::json!({"id":"helm","audience":"everyone","authority":"gm","may_send":["set_value"]});
+    assert_eq!(send(&mut k, forged)["code"], "not_permitted");
+    let mut other = set("u:kestrel/sys:1/body:3");
+    other["seat"] = "gm".into();
+    assert_eq!(
+        send(&mut k, other)["code"],
+        "not_permitted",
+        "a player sends only as itself"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value","grant"]}}),
+    );
+    assert_eq!(
+        r["code"], "not_permitted",
+        "a player cannot widen its own rules: {r}"
+    );
+    // A change the GM's machine decided and logged replays as the GM's, whatever this seat's own rules say.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"replay","request":{"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":"u:kestrel/sys:1","layer":"common","text":"Kestrel","at_yr":0}}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
+}
+
 /// J5 through the API: the registry, a seat plan, built-ins applied by the
 /// kernel's own requests, a pack kind queued, approved and taken up by a rule.
 #[test]
@@ -2293,6 +2373,13 @@ fn intents_through_the_api() {
             "grant",
             "set_known",
             "undo_known",
+            "set_values",
+            "withdraw",
+            "restore",
+            "rename",
+            "set_naming",
+            "adopt",
+            "write",
             "add_note",
             "set_campaign_now",
             "hail"

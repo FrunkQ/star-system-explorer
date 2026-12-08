@@ -3,8 +3,7 @@
 import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
 import { GM } from "./access.ts";
-import { GM_FIELDS, INTENT_GATES } from "../../contracts/src/generated/intent-gates.ts";
-import { INTENT_KINDS, type Intent, type IntentKind } from "./intent.ts";
+import { INTENT_KINDS, type IntentKind } from "./intent.ts";
 
 /**
  * What the table is shown (the landing run-through, 23 Nov): the place the GM last sent, or screens off. Players'
@@ -128,31 +127,6 @@ export function sharedTableSeat(): Seat {
 /** `inner` is `outer` or lies inside it (address segments, not string prefixes). */
 export function within(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(outer + "/");
-}
-
-/**
- * The approval rule for one intent from one seat. The gates are the kernel's (`INTENT_GATES`, written from
- * `crates/sse-trigger/src/intents.rs` GATES), so the chart room and the kernel decide alike and the rule is said once:
- * a kind the seat may not send is refused; the GM applies; a field only the GM sets, or a kind gated "gm", is refused;
- * a kind gated "ask" goes to the GM; anything else applies inside the seat's auto-approve and goes to the GM outside it.
- */
-export function decide(seat: Seat, intent: Intent): Decision {
-  if (!seat.may_send.includes(intent.kind)) return { action: "refuse", reason: `seat ${seat.label} may not send ${intent.kind}` };
-  if (seat.authority === "gm") return { action: "apply" };
-  if (intent.kind === "set_value" && gmField(intent.field)) return { action: "refuse", reason: "what players know is set by the game master" };
-  const g = (INTENT_GATES as Record<string, { gate: string; why: string }>)[intent.kind] ?? { gate: "ask", why: "" };
-  if (g.gate === "gm") return { action: "refuse", reason: g.why };
-  if (g.gate === "ask") return { action: "ask_gm" };
-  const address = "address" in intent ? intent.address : undefined;
-  const ok = (seat.auto_approve ?? []).some(
-    (a) => a.intent === intent.kind && (address === undefined ? a.scope.length === 0 : a.scope.some((s) => within(address, s))) && (!a.fields || (intent.kind === "set_value" && a.fields.includes(intent.field))),
-  );
-  return ok ? { action: "apply" } : { action: "ask_gm" };
-}
-
-/** A set_value field only the GM sets (the kernel's GM_FIELDS). */
-function gmField(field: string): boolean {
-  return GM_FIELDS.some((p) => (p.endsWith("*") ? field.startsWith(p.slice(0, -1)) : field === p));
 }
 
 /** The kernel audience a seat sees as. */

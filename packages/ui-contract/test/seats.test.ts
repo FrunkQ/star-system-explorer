@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
-import { gmSeat, decide } from "../src/seat.ts";
+import { gmSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../src/p2p.ts";
 import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
@@ -65,7 +65,7 @@ test("full control: a role can become another GM screen and back, never the tabl
   assert.equal(s.authority, "gm");
   assert.equal(s.audience, "gm");
   assert.deepEqual(checkSeats(p), [], "a full-control role is a well-formed plan");
-  assert.equal(decide(s, { kind: "set_known", address: "u:x", view: "v", known: true } as never).action, "apply", "it decides as the GM");
+  assert.ok(s.may_send.includes("set_known"), "it may send what the GM sends (the kernel judges it as the GM: intent-parity.test.ts)");
   p = updateSeat(p, "second-gm", { fullControl: false });
   assert.equal(p.seats.find((x) => x.id === "second-gm")!.authority, "player");
   assert.equal(p.seats.find((x) => x.id === "second-gm")!.audience, "second-gm", "back to its own audience");
@@ -170,10 +170,11 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     const room = memoryRoom();
     const plan = addSeat(defaultPlan(), { label: "Survey ship", names: true, autoNames: [TARN] }, same);
     const seat = plan.seats.at(-1)!;
-    assert.deepEqual(decide(seat, { kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }), { action: "apply" }, "inside the scope (moons included)");
-    assert.equal(decide(seat, { kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }).action, "ask_gm");
-    assert.equal(decide(seat, { kind: "set_value", address: TARN, field: "mass_kg", value: 1, at_yr: 0 }).action, "ask_gm", "only the named fields");
-    assert.equal(decide({ ...seat, auto_approve: [{ intent: "set_value", scope: [SYS] }] }, { kind: "set_value", address: TARN, field: "observe.view", value: "survey", at_yr: 0 }).action, "refuse");
+    // The one intent rule, in the GM's kernel, for this seat.
+    assert.deepEqual(await gm.judge({ kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }, seat), { action: "apply" }, "inside the scope (moons included)");
+    assert.equal((await gm.judge({ kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }, seat)).action, "ask_gm");
+    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "mass_kg", value: 1, at_yr: 0 }, seat)).action, "ask_gm", "only the named fields");
+    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "observe.view", value: "survey", at_yr: 0 }, { ...seat, auto_approve: [{ intent: "set_value", scope: [SYS] }] })).action, "refuse");
 
     const host = new GmHost(gm, room.hub("gm"), { run: "ra", kernel: version, app: "a", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: 0, seats: plan.seats });
     const open = async (m: Manifest) => {

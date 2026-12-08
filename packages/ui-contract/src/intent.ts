@@ -1,7 +1,8 @@
 // Intents (H8.1, H8.8). Every change anyone makes, the GM included, is an
-// intent. An approved intent becomes exactly one authored event; the
-// translation below is the only one, so a GM edit and the same intent from a
-// player seat cannot produce different events.
+// intent. The kernel judges each one and carries it out (`send_intent`, the
+// one intent system: crates/sse-trigger/src/intents.rs decide and to_request),
+// so a GM edit and the same intent from a player seat cannot produce different
+// events. This file says what an intent is and whether it is well formed.
 import type { Json } from "./json.ts";
 import { checkWrite, type WriteOp } from "./writes.ts";
 
@@ -210,56 +211,29 @@ export function checkIntent(i: Intent): string | null {
 }
 
 /**
- * The kernel request an approved intent becomes. Internal to the session.
- * `stack` is the pack stack in force: the packs the session opened with,
- * the packs added above them, and the campaign's own physics pack.
+ * The universe second an intent is dated, for the kernel's `send_intent` (its rule and its physics read at that date):
+ * an exact `at_s` when given, else `at_yr`, else a write's own `at_s`, else "latest".
  */
-export function intentToRequest(i: Intent, stack: { opening: readonly unknown[]; added: readonly unknown[]; campaign: unknown } = { opening: [], added: [], campaign: null }) {
+export function intentSeconds(i: Intent): bigint {
+  if ("at_s" in i && typeof i.at_s === "string") return BigInt(i.at_s);
+  if ("at_yr" in i && typeof i.at_yr === "number") return yearsToSeconds(i.at_yr);
+  if (i.kind === "write") {
+    const t = (i.ask as { at_s?: Json } | null)?.at_s;
+    if (typeof t === "string" && /^-?\d+$/.test(t)) return BigInt(t);
+    if (typeof t === "number" && Number.isSafeInteger(t)) return BigInt(t);
+  }
+  if (i.kind === "adopt" && i.occurred_at_s !== undefined) return BigInt(Math.round(i.occurred_at_s));
+  return 9_223_372_036_854_775_807n;
+}
+
+/**
+ * The stack a pack intent the kernel approved loads (`adopt_physics`, `stack_packs`): the pack stack lives in the
+ * session, so these two are carried out here. Every other intent is judged and carried out by the kernel alone
+ * (`send_intent`, the one intent system).
+ */
+export function stackFor(i: Intent, stack: { opening: readonly unknown[]; added: readonly unknown[]; campaign: unknown }) {
   const top = (c: unknown) => (c === null || c === undefined ? [] : [c]);
   if (i.kind === "adopt_physics") return { op: "load_stack" as const, packs: [...stack.opening, ...stack.added, ...top(i.pack)] };
   if (i.kind === "stack_packs") return { op: "load_stack" as const, packs: [...stack.opening, ...i.packs, ...top(stack.campaign)] };
-  if (i.kind === "scan_toggle") return { op: "scan_toggle" as const, address: i.address, audience: i.audience, at_s: yearsToSeconds(i.at_yr) };
-  if (i.kind === "grant") return { op: "grant" as const, address: i.address, audience: i.audience, ...(i.view !== null ? { view: i.view } : {}), ...(i.default ? { default: true } : {}), at_s: yearsToSeconds(i.at_yr) };
-  if (i.kind === "set_values")
-    return {
-      op: "set_authored_batch" as const,
-      edits: i.edits.map((e) => ({ address: e.address, field: e.field, value: e.value, ...(e.impossible ? { impossible: true } : {}) })),
-      occurred_at_s: yearsToSeconds(i.at_yr),
-      ...(i.evidence ? { evidence: i.evidence } : {}),
-      ...(i.source ? { source: i.source } : {}),
-    };
-  // Undo of an add or a paste takes what went round it too; the kernel's own default (leave it round the host,
-  // Alex 24 Nov 2026) is for removing a body by hand, which the editing handles will ask for by name.
-  if (i.kind === "withdraw") return { op: "withdraw" as const, address: i.address, at_s: yearsToSeconds(i.at_yr), others: "take" as const };
-  if (i.kind === "restore") return { op: i.kind, address: i.address, at_s: yearsToSeconds(i.at_yr) };
-  if (i.kind === "rename") return { op: "rename" as const, address: i.address, layer: i.layer, ...(i.text !== null ? { text: i.text.trim() } : {}), at_s: yearsToSeconds(i.at_yr) };
-  if (i.kind === "set_naming")
-    return { op: "set_naming" as const, address: i.address, layer: i.layer, ...(i.scheme !== null ? { scheme: i.scheme } : {}), ...(i.of_kind ? { kind: i.of_kind } : {}), ...(i.rename_fixed ? { rename_fixed: true } : {}), at_s: yearsToSeconds(i.at_yr) };
-  // The campaign's now is a universe second past 2^53 at cosmic dates: it travels as exact digits, like undo_known's.
-  if (i.kind === "write" && i.op === "set_campaign_now") return { op: i.op, at_s: BigInt(String((i.ask as { at_s?: Json }).at_s)) };
-  if (i.kind === "write") return { op: i.op, ...(i.ask as Record<string, Json>) };
-  if (i.kind === "adopt") return { op: "adopt" as const, ...(i.source as Record<string, Json>), ...(i.occurred_at_s !== undefined ? { occurred_at_s: i.occurred_at_s } : {}) };
-  if (i.kind === "undo_known") return { op: "undo_known" as const, undo: i.undo, at_s: i.at_s !== undefined ? BigInt(i.at_s) : yearsToSeconds(i.at_yr) };
-  if (i.kind === "set_known")
-    return {
-      op: "set_known" as const,
-      address: i.address,
-      audience: i.audience,
-      landmark: i.landmark,
-      ...(i.field ? { field: i.field } : {}),
-      scope: i.scope,
-      ...(i.from_yr !== undefined ? { from_s: yearsToSeconds(i.from_yr) } : {}),
-      // Exact seconds when given (the campaign's now): a year in floating point is only good to about half a minute.
-      at_s: i.at_s !== undefined ? BigInt(i.at_s) : yearsToSeconds(i.at_yr),
-    };
-  return {
-    op: "set_authored" as const,
-    edit: {
-      address: i.address,
-      field: i.field,
-      value: i.value,
-      occurred_at_s: yearsToSeconds(i.at_yr),
-      impossible: i.impossible ?? false,
-    },
-  };
+  throw new Error(`${i.kind} is carried out by the kernel, not the session`);
 }

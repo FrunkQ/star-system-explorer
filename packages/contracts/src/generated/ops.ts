@@ -146,7 +146,7 @@ export const OPS = {
   calendar: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["calendar_is"] },
   intents: { cost: "light", reads: true, gm: true, needs: "gm", answers: ["intents_listed"] },
   set_seats: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["seats_set"] },
-  send_intent: { cost: "light", reads: false, gm: true, needs: "seat", answers: ["intent_sent"] },
+  send_intent: { cost: "light", reads: false, gm: false, needs: "seat", answers: ["intent_sent"] },
   templates: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["templates_listed"] },
   create: { cost: "light", reads: false, gm: true, needs: "gm", answers: ["created"] },
   retire: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["retired"] },
