@@ -7,29 +7,15 @@
 // under a picked line. Jupiter, which had no cutaway before, sits on its 1 bar
 // level. Nothing here changes the state hash.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
-const openSol = async (page) => {
-  await page.goto(base);
-  await page.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-  await page.locator('[data-door="sol"]').click();
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
+const openSol = (page) => startAt(page, base, "sol", { timeout: 30000 });
 const pick = async (page, name) => {
   const b = page.locator(`.area-chart .body[aria-label^="${name},"]`).first();
   await b.waitFor({ timeout: 30000 });
@@ -41,7 +27,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     await openSol(gm);
     await pick(gm, "Earth");
     await go(gm, "body");
@@ -89,7 +75,7 @@ try {
 
     // Phone width: no sideways scroll.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(phone, errors);
     await openSol(phone);
     await pick(phone, "Earth");
     await go(phone, "body");

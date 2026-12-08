@@ -51,6 +51,24 @@ impl Kernel {
         )
     }
 
+    pub(crate) fn body_result(
+        &mut self,
+        args::BodyResult {
+            system,
+            body,
+            key,
+            branch,
+        }: args::BodyResult,
+    ) -> Result<Response, Response> {
+        let a: Address = system
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e}")))?;
+        let value = self.on_system_line(&system, branch.as_deref(), |ch, seed, run| {
+            adopt::body_result(ch, seed, &a, &body, &key, run)
+        })?;
+        Ok(Response::BodyResult { body, key, value })
+    }
+
     pub(crate) fn run_formation(
         &mut self,
         args::RunFormation {

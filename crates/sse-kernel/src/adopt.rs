@@ -2203,6 +2203,69 @@ fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
     })
 }
 
+/// One world's result from a system read (`body_result`): the value at
+/// `key` (dotted, as `core.dynamo_now`) in the world's surface record, the
+/// same as `resolved_system` gives, working out only what the key needs. A
+/// key the heat history never changes reads the envelope before the history;
+/// another key of the envelope reads the kept envelope; any other key of
+/// the record reads the whole system. Null where the record has no number or
+/// yes or no there.
+pub(crate) fn body_result(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    body: &str,
+    key: &str,
+    run: Option<&SystemRun>,
+) -> Result<serde_json::Value, Response> {
+    let head = key.split('.').next().unwrap_or("");
+    let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
+        let s = sse_surface::settings();
+        let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
+        let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
+            return Ok(serde_json::Value::Null);
+        };
+        let env = if sse_surface::BEFORE_HISTORY.contains(&key) {
+            sse_surface::envelope_before(&s, b)
+        } else {
+            sse_surface::envelope(&s, b)
+        };
+        serde_json::to_value(env).expect("plain data")
+    } else {
+        let all = resolved_system(
+            ch,
+            seed,
+            system,
+            None,
+            &[],
+            TileAsk {
+                core_steps: true,
+                ..TileAsk::default()
+            },
+            run,
+        )?;
+        let Some(v) = all
+            .surfaces
+            .into_iter()
+            .find(|v| v.get("address").and_then(|a| a.as_str()) == Some(body))
+        else {
+            return Ok(serde_json::Value::Null);
+        };
+        v
+    };
+    let mut at = &record;
+    for part in key.split('.') {
+        match at.get(part) {
+            Some(v) => at = v,
+            None => return Ok(serde_json::Value::Null),
+        }
+    }
+    Ok(match at {
+        serde_json::Value::Number(_) | serde_json::Value::Bool(_) => at.clone(),
+        _ => serde_json::Value::Null,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,

@@ -2,6 +2,7 @@
   // Send a postcard (design section 7 and 12A point 8): write on the back (it opens holding "Wish you were here!"),
   // see what goes with it, then copy it, copy a link, or save a file. The message belongs to this sending only.
   import { onMount } from "svelte";
+  import { ownSite } from "../site.ts";
   import { DEFAULT_MESSAGE, FROM_MAX, MESSAGE_MAX, goesWith, makeMessage, postcardFile, postcardLink, postcardText, withMessage, type Postcard } from "../../../ui-contract/src/index.ts";
 
   let { card, stamp = null, onpack, onclose }: { card: Postcard; stamp?: string | null; onpack?: () => Promise<Postcard | string>; onclose: () => void } = $props();
@@ -17,7 +18,7 @@
   });
   const ready = $derived(packed ? withMessage(stamp && !packed.stamp ? { ...packed, stamp } : packed, text.trim() || from.trim() ? makeMessage(text, from) : null) : null);
   const goes = $derived(packed ? goesWith(packed) : null);
-  const link = $derived(ready ? postcardLink(ready) : null);
+  const link = $derived(ready ? postcardLink(ready, ownSite()) : null);
 
   async function copy(what: "text" | "link") {
     if (!ready) return;

@@ -9,7 +9,7 @@
 // Usage: node tests/ui/rollcall.e2e.mjs [chromium firefox] [--screens DIR]   (SSE_SHOTS=<dir> for screenshots)
 import "./chart-first.mjs";
 import { createHash } from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ import { pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { collectErrors, serve } from "./harness.mjs";
 
 const pw = createRequire(import.meta.url)("playwright");
 const PACK = "store-packs/sol-today";
@@ -26,9 +27,8 @@ if (!existsSync(join(PACK, "crews.json"))) {
 }
 const names = process.argv.slice(2).filter((a) => !a.startsWith("--") && ["chromium", "firefox", "webkit"].includes(a));
 const engines = names.length ? names : ["chromium"];
-const port = 9500 + Math.floor(Math.random() * 300);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 const shots = process.env.SSE_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const shot = async (page, n) => shots && (await page.screenshot({ path: `${shots}/${n}.png` }));
@@ -49,7 +49,7 @@ try {
     const browser = pinClock(await pw[engine].launch());
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1 });
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     await servePack(page);
     await page.goto(`http://localhost:${port}/?spaceflight=/sol-today/`);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
@@ -178,7 +178,7 @@ try {
       const browser = await pw[engine].launch();
       const errors = [];
       const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1 });
-      page.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(page, errors);
       const folderAsked = [];
       page.on("request", (r) => new URL(r.url()).pathname.startsWith("/sol-today/") && folderAsked.push(r.url()));
       const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
@@ -248,7 +248,7 @@ try {
         return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ sha256: sha, pack: { id: "sse.sol-today", version: "0.1.0" }, source: { site: "Explorers", title: "Sol today", url: link, creditChain: ["FrunkQ"] } }) });
       });
       const page = await context.newPage();
-      page.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(page, errors);
       const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
       await page.goto(`http://localhost:${port}/#chart`);
       await ready();
