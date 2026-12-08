@@ -69,7 +69,9 @@ pub struct GalaxyParams {
     /// 2.6 to 3.6e10), so small galaxies form their stars late, as observed.
     pub reinc_gamma_gyr: f64,
     pub return_fraction: f64,
-    /// Metal yield per mass of stars formed (all metals).
+    /// Metal yield per mass of stars formed (all metals): Weinberg et al.
+    /// 2017's oxygen yield 0.015 over oxygen's share of the Sun's metals,
+    /// 0.43 (Asplund et al. 2009).
     pub yield_z: f64,
     /// Smooth ex-situ growth in big haloes: satellites sinking by dynamical
     /// friction bring a fraction of the halo's new mass times a typical
@@ -140,7 +142,7 @@ impl Default for GalaxyParams {
             eta_max: 60.0,
             reinc_gamma_gyr: 30.0,
             return_fraction: 0.4,
-            yield_z: 0.02,
+            yield_z: 0.035,
             exsitu_fraction: 0.3,
             exsitu_ratio: 0.02,
             seed_black_hole: 1.0e5,
@@ -257,17 +259,15 @@ pub fn a_of_t(table: &[(f64, f64)], t: f64) -> f64 {
 }
 
 impl GalaxyParams {
-    /// Wind mass loading at circular speed v_c (km/s) and redshift z.
+    /// Wind mass loading at the dark halo's peak speed v_max (km/s).
     pub fn eta(&self, v_max: f64) -> f64 {
         (self.eta_reheat * (0.5 + m::pow(v_max.max(1.0) / self.eta_v, -self.eta_slope)))
             .min(self.eta_max)
     }
 
-    /// The dark halo's own NFW peak speed at scale factor `a`, from the
-    /// concentration its growth gives (DM4).
-    pub fn v_max(&self, c: &Cosmology, halo: &Halo, a: f64, v_200: f64) -> f64 {
-        let conc = crate::structure::concentration(c, &self.structure, &|zz| halo.mass_at(zz), a);
-        v_200 * m::sqrt(0.2162 * conc / crate::structure::mu(conc))
+    /// The NFW concentration the halo's own growth gives at scale factor `a` (DM4).
+    pub fn concentration(&self, c: &Cosmology, halo: &Halo, a: f64) -> f64 {
+        crate::structure::concentration(c, &self.structure, &|zz| halo.mass_at(zz), a)
     }
 
     /// Quasar-mode growth when `driven` suns of cold gas (the mass ratio
@@ -283,6 +283,11 @@ impl GalaxyParams {
         let r = m::cbrt(3.0 * mh / (4.0 * m::PI * 200.0 * rho_c));
         (r, m::sqrt(G_KPC * mh / r))
     }
+}
+
+/// The dark halo's own NFW peak speed for V_200 and concentration `conc`.
+pub fn v_max(v_200: f64, conc: f64) -> f64 {
+    v_200 * m::sqrt(0.2162 * conc / crate::structure::mu(conc))
 }
 
 /// An authored change to a galaxy's history (galaxy design section 11:
@@ -620,11 +625,12 @@ pub fn evolve_feeding(
         // 2016 section 9 likewise), sheds the excess into the bulge. V_max is
         // the dark halo's own NFW peak, as theirs is the subhalo's.
         let ring_now = (k + 1) % every == 0;
-        let v_max = if ring_now {
-            p.v_max(c, halo, a, v_c)
+        let conc = if ring_now {
+            p.concentration(c, halo, a)
         } else {
-            v_c
+            10.0
         };
+        let v_max = v_max(v_c, conc);
         if ring_now {
             if let Some(rd) = rings.scale_length(&geo) {
                 let m_crit = v_max * v_max * p.instability_radii * rd / G_KPC;
@@ -676,7 +682,7 @@ pub fn evolve_feeding(
                 scale: ring_scale,
                 inflow: pot,
                 inflow_metals: pot_metals,
-                rd_kpc: halo.spin / m::sqrt(2.0) * p.virial(c, mh, a).0,
+                rd_kpc: halo.spin / m::sqrt(2.0) * r_vir,
                 eta: p.eta(v_max),
                 z,
             };

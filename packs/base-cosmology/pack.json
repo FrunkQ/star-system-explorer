@@ -76,8 +76,8 @@
      "cooling_mass_z9": "virial temperature 1e4 K at z = 9 for mean molecular weight 0.6 (Barkana and Loeb 2001 eq. 26)",
      "reionisation_zeta": "tuned so reionisation is half way at z = 7.7 (Planck 2018) and complete near z = 6 (Fan et al. 2006)",
      "far_future": "Adams and Laughlin 1997, Rev. Mod. Phys. 69, 337; Hawking evaporation time from Page 1976. Speculative",
-     "galaxy": "Regulator model (Bouche et al. 2010; Lilly et al. 2013; Dave, Finlator and Oppenheimer 2012); depletion times Tacconi et al. 2018 and Leroy et al. 2008; winds Muratov et al. 2015; fallback Henriques et al. 2013; hot haloes and radio-mode feedback Croton et al. 2006; ex-situ growth Rodriguez-Gomez et al. 2016; ex-situ black holes at 1e-3 of the stars they arrive with, the bulge ratio of Kormendy and Ho 2013 (https://doi.org/10.1146/annurev-astro-082708-101811; holes track bulges, and bulgeless galaxies hold 1e5 to 1e6 Msun holes); against total stellar mass Reines and Volonteri 2015 find 2.5e-4 for local hosts (https://doi.org/10.1088/0004-637X/813/2/82), so this runs high for disc-rich arrivals; discs Mo, Mao and White 1998; bars Efstathiou, Lake and Negroponte 1982. Tuned against Behroozi et al. 2019, Renzini and Peng 2015, Andrews and Martini 2013 and Madau and Dickinson 2014 (package log G3)",
-     "rings": "Multi-zone chemical evolution (Matteucci and Francois 1989; Chiappini et al. 1997, 2001); Kennicutt 1998 star formation with a Martin and Kennicutt 2001 threshold; Ia rate Maoz and Mannucci 2012 and Maoz and Graur 2017; solar mass fractions Asplund et al. 2009; radial winds Belfiore et al. 2019; inward drift Spitoni and Matteucci 2011; yields are IMF-integrated net yields in solar units, tuned (package log G3)",
+     "galaxy": "Galaxy as the sum of its rings (G3 rings-only, package log G3R). Hot halo: cosmic baryons and returning wind gas join a hot reservoir that cools inside the radius where the cooling time, (3/2) n k T / (n_e n_t Lambda), equals the dynamical time (Henriques et al. 2015 supplement S3 to S7, https://doi.org/10.1093/mnras/stv705, and the L-Galaxies code's 0.28086 factor); cooling function Sutherland and Dopita 1993 (ApJS 88, 253) collisional equilibrium, lambda norm column; T = 35.9 V^2. Radio mode: Croton et al. 2006 eq. 10 form (https://doi.org/10.1111/j.1365-2966.2005.09675.x) on a settled hot halo only (cooling radius inside the virial radius; Croton section 3.4, Bower et al. 2006), efficiency 0.1; k_agn 5e-5 fitted to Behroozi et al. 2019 (Croton's own 6e-6), fudge register. Quasar mode: Croton 2006 eq. 8 (f 0.03, V 280 km/s), in mergers and disc instability. Disc instability: stellar disc above V_max^2 3 R_d / G moves to the bulge (Efstathiou, Lake and Negroponte 1982 in the form of Guo et al. 2011 and Henriques 2015 S1.13; Croton et al. 2016 section 9), V_max the dark halo's NFW peak. Supernova reheating loading eta = 2.6 (0.5 + (V_max / 480)^-0.72), Henriques 2015 S18 and Table S1; reincorporation time 3e10 yr x 1e10 Msun / M_vir into the hot halo (Henriques 2013 and 2015, Table S1). Preventive feedback Dave, Finlator and Oppenheimer 2012; ex-situ growth Rodriguez-Gomez et al. 2016; ex-situ black holes at 1e-3 of the stars they arrive with (Kormendy and Ho 2013 bulge ratio, https://doi.org/10.1146/annurev-astro-082708-101811); bursts scale as 1 - f_gas (Hopkins et al. 2009); discs land with Mo, Mao and White 1998's lambda / sqrt 2 R_vir and their measured scale is half the stars' mass-weighted mean radius; bars Efstathiou, Lake and Negroponte 1982. Checked against Behroozi et al. 2019, Renzini and Peng 2015, Andrews and Martini 2013 and Madau and Dickinson 2014 (package log G3R)",
+     "rings": "Multi-zone chemical evolution (Matteucci and Francois 1989; Chiappini et al. 1997, 2001); molecular star formation: H2 share from midplane pressure (Blitz and Rosolowsky 2006), 2 Gyr H2 depletion (Bigiel et al. 2008; Leroy et al. 2008) shortening as (1+z)^-0.62 (Tacconi et al. 2018); stellar migration as diffusion, 3.6 kpc in 8 Gyr in Milky Way units (Frankel et al. 2018); Ia rate Maoz and Mannucci 2012 and Maoz and Graur 2017; solar mass fractions Asplund et al. 2009; radial winds Belfiore et al. 2019; inward drift Spitoni and Matteucci 2011; oxygen and iron yields Weinberg, Andrews and Freudenburg 2017 (ApJ 837, 183, arXiv:1604.07435; Kroupa IMF: oxygen 0.015, core-collapse iron 0.0012, Ia iron 0.0017 at 0.77 per event after Iwamoto et al. 1999); total metals as oxygen over its 0.43 share of the Sun's; carbon, nitrogen and s-process keep their old ratio to oxygen (fudge register) (package log G3R)",
      "envelope": "Galaxy design section 7: rings interpolated in radius and time; log-spiral density wave (Lin and Shu 1964), pitch 12 degrees and pattern speed 25 km/s/kpc (rough Milky Way values); scale heights 100, 300 and 900 pc; sterilising distance 10 pc (Gehrels et al. 2003); lethal bursts within 2 kpc at low metallicity (Piran and Jimenez 2014; Graham and Fruchter 2013), burst yield tuned so the Sun now sees about 0.4 per Gyr; texture is keyed lognormal noise (sketch)",
      "green": "Galactic habitable zone (Lineweaver, Fenner and Gibson 2004) as editable criteria: [Fe/H] -0.5 to +0.3 (giant-planet dominance above, Fischer and Valenti 2005), at most 4 sterilising supernovae and 3 lethal bursts per Gyr (Earth has lived through several), 4 Gyr of quiet for complex life",
      "stars": "Kroupa 2001 IMF; lifetimes 10 Gyr M^-2.5; white dwarf masses Kalirai et al. 2008; multiplicity by primary mass Duchene and Kraus 2013; separations Raghavan et al. 2010 (log a about 1.7 +- 1.5 au); dispersions rising as age^0.40 (Holmberg, Nordstrom and Andersen 2009 section 6.3, total dispersion); midplane density 0.1 solar masses per pc^3 (McKee et al. 2015); cluster mass function M^-2 (Lada and Lada 2003, measured from 50 to 1000 solar masses with a drop below 50; used beyond that range as an extrapolation)",
@@ -126,7 +126,7 @@
      "reinc_gamma_gyr": 30.0,
      "seed_black_hole": 100000.0,
      "step_myr": 10.0,
-     "yield_z": 0.02,
+     "yield_z": 0.035,
      "z_reion": 7.7,
      "z_start": 20.0,
      "rings": {
@@ -137,9 +137,9 @@
       "mig_ref_gyr": 8.0,
       "eta_radial": 0.6,
       "every": 5,
-      "ia_fe": 540.0,
+      "ia_fe": 597.0,
       "ia_min_gyr": 0.04,
-      "ia_per_mass": 0.002,
+      "ia_per_mass": 0.0022,
       "h2_depletion_gyr": 2.0,
       "h2_depletion_z_slope": 0.62,
       "h2_pressure_k": 43000.0,
@@ -153,11 +153,11 @@
       "nsm_r": 150000.0,
       "outer_rd": 4.8,
       "rings": 24,
-      "yield_alpha": 2.0,
-      "yield_cn": 1.5,
-      "yield_fe_cc": 0.7,
+      "yield_alpha": 2.62,
+      "yield_cn": 1.97,
+      "yield_fe_cc": 0.93,
       "yield_k40": 1.5,
-      "yield_s": 1.5
+      "yield_s": 1.97
      }
     },
     "envelope": {

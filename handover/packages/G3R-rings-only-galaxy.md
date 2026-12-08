@@ -1,0 +1,61 @@
+# G3R: the galaxy is the sum of its rings
+
+Thread "Make rings the galaxy's only star formation" (8 Dec 2026). Alex: "Do it right!" (full refactor). Branch
+`claude/project-thread-5pob8l`, off the re-roll branch `claude/project-thread-4rhxgj`.
+
+## What changed
+
+- **One star formation law.** The galaxy steps its rings (`rings::DiscGas`) every ring step; its gas, stars,
+  star formation and metals are the rings' sums. The bathtub law (Kennicutt 1998 on the whole disc) is gone.
+  Rings form stars by a molecular law: H2 share from midplane pressure (Blitz and Rosolowsky 2006), 2 Gyr H2
+  depletion shortening as (1+z)^-0.62 (Tacconi et al. 2018).
+- **Discs grow and stars move.** Gas lands in an exponential disc of Mo, Mao and White's lambda / sqrt 2 R_vir(t);
+  stars migrate by implicit diffusion (Frankel et al. 2018), one operator for the galaxy and for star draws. The
+  disc's scale length is measured off its stars (half their mass-weighted mean radius).
+- **Hot halo and cooling.** Cosmic baryons and returning wind gas join a hot reservoir. It cools inside the radius
+  where the cooling time, (3/2) n k T / (n_e n_t Lambda_N), equals the dynamical time (Henriques et al. 2015
+  S3 to S7; Sutherland and Dopita 1993 CIE table, `cooling.rs`). The tuned hot factor 1/(1+(M/5e11)^2) and the
+  tuned quench rule, which together capped every 1e12 to 3e12 halo near 3.5e10 stars, are gone.
+- **Black holes.** Radio mode in Croton et al. 2006's form heats a settled hot halo only; k_agn 5e-5 is the one
+  fitted number (fudge register). Quasar mode (Croton eq. 8) feeds in mergers and in disc instability.
+- **Bars.** A stellar disc above V_max^2 3 R_d / G moves its excess to the bulge (Guo et al. 2011; Henriques 2015
+  S1.13), which feeds the hole as a merger of that share (Croton et al. 2016). Without this, black holes grew only
+  in major mergers and quiet massive haloes never quenched (cosmic star formation 4.5x high today).
+- **Winds.** Henriques 2015 S18 reheating loading on the dark halo's NFW V_max replaces the tuned (v/200)^-2 law;
+  reincorporation 3e10 yr x 1e10 / M_vir (their Table S1) replaces the tuned 60 Gyr.
+- **Yields.** Weinberg, Andrews and Freudenburg 2017 (Kroupa IMF): oxygen 0.015, core-collapse iron 0.0012, Ia
+  iron 0.0017 at 0.77 per event. Kroupa 2001 yields with stars to 100 suns (Vincenzo et al. 2016, y_O 0.034) were
+  tried and dropped: they make [alpha/Fe] +0.3 at solar metallicity.
+- **Disc heights by age** (from the re-roll work): the vertical heating law lives in `EnvelopeParams`; core collapse
+  sits at the young stars' Gaussian height.
+- **Locality.** Places in the disc are read in `Galaxy::frame_kpc`, the measured disc as it is with no authored
+  edits, so an edit changes nothing before it (G6).
+
+## Numbers (medians of three histories, `GalaxyParams::default()`)
+
+Stars over halo mass against Behroozi et al. 2019:
+
+| Halo | 1e10.5 | 1e11 | 1e11.5 | 1e12 | 1e12.5 | 1e13 | 1e14 |
+|---|---|---|---|---|---|---|---|
+| Model | 0.0026 | 0.0078 | 0.021 | 0.034 | 0.020 | 0.0093 | 0.0064 |
+| Behroozi | 0.002 | 0.005 | 0.015 | 0.03 | 0.025 | 0.016 | 0.004 |
+
+A 1e12 halo grows about 3.2e10 stars, as abundance matching says a typical one does; the Milky Way (6e10) sits
+about 0.3 dex above the median. Milky Way-mass star formation today is 2.4 to 4.8 suns a year (the Milky Way's is
+1.65, Licquia and Newman 2015).
+
+## Bugs found on the way
+
+- The cooling radius was 2x too big: the cooling time had left out n_e n_t (checked against the L-Galaxies code's
+  0.28086 factor).
+- An authored merger changed events before it, because places were read in the edited galaxy's present disc.
+
+## Open gaps (not hidden)
+
+- Disc metals about 0.25 dex low near the Sun and the radial gradient too flat (-0.02 against -0.06 dex/kpc).
+- C/O low (carbon yields keep their old ratio to oxygen; fudge register).
+- A single quiet history at 1e12.5 to 1e13.5 can stay star-forming: its black hole never grows enough.
+- Satellites: under 80% of small survivors have stopped forming stars.
+- Kernel test `our_galaxy_s_satellites_are_its_surviving_subhaloes`: the 1.5 r200 bound is the splashback radius
+  in R_200m units applied to r_200c. The published bound is about 2.5 r_200c (Gill et al. 2005); a limit change is
+  Alex's call.

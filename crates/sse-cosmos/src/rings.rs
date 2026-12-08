@@ -105,13 +105,20 @@ pub struct RingParams {
     /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
     /// innermost ring feeds the nucleus.
     pub drift_kms: f64,
-    /// Yields in solar units per solar mass of stars formed.
+    /// Yields in solar units per solar mass of stars formed. Oxygen (alpha)
+    /// and core-collapse iron are Weinberg, Andrews and Freudenburg 2017's
+    /// IMF-averaged yields (Kroupa IMF, 0.1 to 100 suns): 0.015 and 0.0012
+    /// over the Sun's mass shares 0.00573 and 0.00129 (Asplund et al. 2009).
+    /// Carbon and nitrogen and the s-process keep their old ratio to oxygen
+    /// (fudge register: no published set read for them yet).
     pub yield_alpha: f64,
     pub yield_fe_cc: f64,
     pub yield_cn: f64,
     pub yield_s: f64,
     pub yield_k40: f64,
     /// Type Ia: events per solar mass formed, iron per event (solar units), delay range (Gyr).
+    /// Weinberg et al. 2017: 0.0017 suns of iron per sun formed at 0.77 per event
+    /// (Iwamoto et al. 1999 W70), so 2.2e-3 events and 597 solar units each.
     pub ia_per_mass: f64,
     pub ia_fe: f64,
     pub ia_min_gyr: f64,
@@ -144,13 +151,13 @@ impl Default for RingParams {
             mig_sigma_kpc: 3.6,
             mig_ref_gyr: 8.0,
             drift_kms: 1.0,
-            yield_alpha: 2.0,
-            yield_fe_cc: 0.7,
-            yield_cn: 1.5,
-            yield_s: 1.5,
+            yield_alpha: 2.62,
+            yield_fe_cc: 0.93,
+            yield_cn: 1.97,
+            yield_s: 1.97,
             yield_k40: 1.5,
-            ia_per_mass: 2.0e-3,
-            ia_fe: 540.0,
+            ia_per_mass: 2.2e-3,
+            ia_fe: 597.0,
             ia_min_gyr: 0.04,
             agb_min_gyr: 0.1,
             nsm_per_mass: 1.0e-5,
