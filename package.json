@@ -25,7 +25,7 @@
     "packages/views/story-finder",
     "packages/views/time-ruler",
     "packages/views/flow-editor",
-    "packages/views/change-requests",
+    "packages/views/physics-draft",
     "packages/views/player-stack",
     "packages/views/pack-stack",
     "packages/views/data-views",

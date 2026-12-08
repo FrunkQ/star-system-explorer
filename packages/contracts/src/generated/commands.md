@@ -2924,6 +2924,19 @@ ND6 (new-physics demo 2.5): each pack's sources, fudge list (declared, plus ever
 |---|---|---|---|
 | `pack` | `Option<String>` | optional |  |
 
+## `form_of_block`
+
+A shipped block as a form a person can change (block editing design 10): its formula, every letter with the line it comes in on, the ports it keeps, and what the form cannot carry, in words. A block written in Rust has no form and says so. `box` is the id the edited working will take (default `local.<block's last word>`). Read-only: the edited form goes into a change set as `make block` then `fill`.
+
+- light, reads
+- Answers: `block_form`
+- Edge: reads one block's formula entry; read only
+
+| argument | type | | what |
+|---|---|---|---|
+| `block` | `String` | required |  |
+| `r#box` | `Option<String>` | optional |  |
+
 ## `check_block`
 
 Draft one physics block from a form and check it (the block creator; drive API design 4.7). `form` is one Equation: its worded name, its formula, and every letter with the line it comes in on (an input of the block, a Look up on the data sheet, or a Model number with its grade and source). The kernel turns it into an `sse.box/1` box and checks it against the stack in force exactly as a load would: units through the formula, every letter wired, the worked examples, the box's own tests. `doc` checks a box written by hand (or by Orac) the same way. Its id is `local.<name>`: `sse.`, `campaign.`, another maker's first word and an id already in the stack are refused, with a free name offered. Every problem is answered in words. Read-only: the box goes into a change set (`try_changes`).

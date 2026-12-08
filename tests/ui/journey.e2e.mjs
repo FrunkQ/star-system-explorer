@@ -3,13 +3,15 @@
 // A link whose way in starts at the web opens the player; it rests at the web until the web is read, then Zoom in
 // travels down: the place line is the progress bar, the width line counts down, the seam draws both levels (the
 // web kept behind past the catalogue's reach), and it ends on the galaxies nearby. Back up returns to the start;
-// Escape leaves. More > "Zoom in from the cosmic web" opens it too.
+// Escape leaves. More > "Grand Zoom" opens it too.
 // Warming up (FL5): the levels read one at a time, the web first; Go says "Getting ready…" with the time left until
 // every level is in; a press before that goes early and, with no coarse picture of the galaxies nearby yet, holds
 // before the seam; a journey for film (film=1) never shows a coarse picture.
+// The Grand Zoom (More, on the Solar System): our galaxy on its camera port, closing in on the system's star cell when
+// it has one, then a fade onto the chart room behind, which was on the system all along.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { more } from "./nav.mjs";
+import { kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -76,7 +78,7 @@ try {
   // Escape leaves; More opens it again.
   await page.keyboard.press("Escape");
   await player.waitFor({ state: "detached" });
-  await more(page, "Zoom in from the cosmic web");
+  await more(page, "Grand Zoom");
   await player.waitFor();
   // Opened again in the same visit: the levels are in memory. The web is ready at once; the galaxies nearby answer
   // from memory too, once the kernel has finished what the chart room behind asked of it on closing.
@@ -119,6 +121,48 @@ try {
     else assert.ok(pics.includes("coarse"), "gone early, it travelled on the coarse picture");
     assert.equal(await p2.locator("[data-journey-layer=cluster]").getAttribute("data-picture"), "proper");
     await p2.context().close();
+  }
+
+  // The Grand Zoom down to a place (More > Grand Zoom on the Solar System): the web, the galaxies nearby, then our
+  // galaxy on its camera port, closing in on the star cell the system sits in when it has a star slot (GZ13), and at
+  // the end a fade onto the chart room behind, which was on the system all along. Without a slot it stops at the whole
+  // galaxy and says so, never inventing a place.
+  for (const slotted of [false, true]) {
+    const p3 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    p3.on("pageerror", (e) => errors.push(e.message));
+    const workers = [];
+    p3.on("worker", (w) => workers.push(w));
+    await p3.goto(base);
+    await p3.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 60000 });
+    await p3.locator('[data-door="sol"]').click();
+    await p3.waitForSelector("[data-motion]", { timeout: 120000 });
+    const sys = decodeURIComponent((await p3.evaluate(() => location.hash)).split("/")[2] ?? "");
+    if (slotted) assert.equal((await kernelAsk(workers, { op: "set_star_slot", system: sys })).type, "star_slot_set");
+    await more(p3, "Grand Zoom");
+    const pl = p3.locator("[data-journey-player]");
+    await pl.waitFor();
+    assert.equal(await p3.locator("[data-journey-step=galaxy]").getAttribute("data-state"), "coming", "our galaxy is on the way down");
+    await p3.waitForSelector("[data-journey-layer=galaxy][data-ready]", { timeout: 240000, state: "attached" });
+    const where = await p3.locator("[data-journey-galaxy]").getAttribute("data-journey-galaxy");
+    if (slotted) assert.match(where, /cell:\S+ -?[\d.]+ -?[\d.]+ -?[\d.]+$/, "closes in on the system's star cell");
+    else assert.match(where, /^none: .*no place in our galaxy/, "no slot: says so, and stops at the whole galaxy");
+    await p3.waitForFunction(() => /Zoom in/.test(document.querySelector("[data-journey-go]")?.textContent ?? ""), null, { timeout: 240000 });
+    let least = Infinity;
+    await p3.keyboard.press("Space");
+    while (await pl.count()) {
+      const w = await p3.locator("[data-journey-width]").getAttribute("data-journey-width").catch(() => null);
+      if (w !== null && Number(w) < least) least = Number(w);
+      if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
+      await p3.waitForTimeout(200);
+    }
+    // Closing in ends a few kiloparsecs across (about 1e20 m); without a place it rests at the galaxy's stop (~2e21 m).
+    if (slotted) assert.ok(least <= 20, `closed in to 1e${least} m`);
+    else assert.ok(least >= 21, `stayed at the whole galaxy (1e${least} m)`);
+    // Handed over: the player is gone and the chart room is on the system it was opened on.
+    assert.ok(decodeURIComponent(await p3.evaluate(() => location.hash)).includes(sys), "the chart room is on the system");
+    assert.ok(await p3.locator("[data-motion]").first().isVisible(), "the system's own screen, already drawn behind");
+    await shot(p3, slotted ? "7-grand-zoom-handed-over" : "6-grand-zoom-no-slot");
+    await p3.context().close();
   }
   assert.deepEqual(errors, []);
   await browser.close();

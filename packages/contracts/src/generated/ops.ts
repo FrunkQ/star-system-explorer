@@ -202,6 +202,7 @@ export const OPS = {
   rename: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["authored"], args: ["address", "layer", "text", "at_s"] },
   fix_names: { cost: "light", reads: false, gm: true, needs: "gm", door: "shared", answers: ["authored"], args: ["address", "at_s"] },
   pack_reports: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["pack_reports"], args: ["pack"] },
+  form_of_block: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["block_form"], args: ["block", "r#box"] },
   check_block: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["block_checked"], args: ["form", "doc"] },
   edit_flow: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["flow_edited"], args: ["flow", "edits", "boxes", "inputs"] },
   try_changes: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["changes_tried"], args: ["adopted", "draft", "inputs", "campaign"] },

@@ -1,0 +1,210 @@
+// The material library on the GPU (YD9): a material from library.ts as one three.js node material, its textures
+// built as TSL maths from their recipes (texture-recipe.ts, the same code the processor runs), worked out per pixel in
+// real metres on the surface. No picture files, so nothing to load and nothing that smears when a part is stretched.
+// One shader source for WebGPU and WebGL2; on WebGL2 (phones) see-through falls back to plain transparency and shimmer
+// to a slight tint (design 10.3), nothing else changes.
+//
+// Surfaces carry their texture coordinates in metres (`uv`: along and around), which every mesh of built things
+// gives (ship-mesh.ts, station-mesh.ts at a panel size of 1 m, builder-shapes.ts `metreUVs`).
+//
+// Edges of every piece are softened over the pixel's own footprint (fwidth), and where a texture's finest detail is
+// smaller than a pixel the layer folds to the texture's average, so nothing shimmers at a distance and a kilometre
+// radiator far away is its average colour.
+//
+// Materials sit in the one light system (track LT): the views light them with three.js lights as before, and a layer
+// may pass `extraLight(n, p)` (gpu-lights.ts `lightOn`: n the world-space unit normal, p the camera-relative world
+// position, in the drawing's units) whose result is added as albedo / π times it, beside the star's light and before
+// exposure. The lamp set stays the layer's; a material only reads it.
+import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
+import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
+import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, cos, sin, normalWorld, sign } from "three/tsl";
+import type { Library } from "./library.ts";
+import type { Material, Resolved } from "./material.ts";
+import { textureValue, type TOps } from "./texture-recipe.ts";
+
+// TSL nodes carry their maths as methods; three's types for them are loose, so the node type stays loose here too.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+/** The texture operations as TSL nodes (the ladder's set, plus division and the pixel's footprint). */
+export const TSL_T: TOps<N> = {
+  k: (v) => float(v),
+  add: (a, b) => a.add(b),
+  sub: (a, b) => a.sub(b),
+  mul: (a, b) => a.mul(b),
+  div: (a, b) => a.div(b),
+  floor: (a) => floor(a),
+  abs: (a) => abs(a),
+  min: (a, b) => min(a, b),
+  max: (a, b) => max(a, b),
+  step: (e, x) => step(e, x),
+  sqrt: (a) => sqrt(a),
+  sin: (a) => sin(a),
+  cos: (a) => cos(a),
+  fw: (a) => fwidth(a),
+};
+
+export interface MaterialOptions {
+  /** Draw both faces (thin sheets: arrays, wings, open shells). */
+  side?: "front" | "double";
+  /** A material only this caller holds (one it will change, as a selected part's highlight). */
+  own?: boolean;
+}
+
+/** A library material as drawn, with the few things a view changes after it is made. */
+export interface LibMaterial {
+  readonly material: MeshPhysicalNodeMaterial;
+  readonly resolved: Resolved;
+  /** Glow added by the view (a radiator's heat, a shield in a pass, a selected part), linear colour times strength,
+   * shaded by the material's own panel seams. */
+  addGlow(rgb: readonly [number, number, number] | null, strength?: number): void;
+}
+
+export interface MaterialMaker {
+  readonly library: Library;
+  make(m: Material | string, o?: MaterialOptions): LibMaterial;
+  /** The craft's power: lights (glow_is "light") go dark when off. */
+  setLightsOn(on: boolean): void;
+  /** Let go of an `own` material. */
+  release(m: LibMaterial): void;
+  dispose(): void;
+}
+
+/**
+ * One maker per drawing: materials with the same resolved look are made once and shared, so a ship is a handful of
+ * materials and draw calls. `white` is the light a white surface sends back under the view's star in the drawing's
+ * units, which a material's glow is measured against (design: glow 1 is as bright as a white surface in sunlight).
+ */
+export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2"; white?: number; extraLight?: (n: N, p: N) => N }): MaterialMaker {
+  const shared = new Map<string, LibMaterial>();
+  const owned = new Set<LibMaterial>();
+  const uLights = uniform(1);
+  const white = o.white ?? 1;
+  const phone = o.backend === "webgl2";
+
+  function build(m: Material | string, side: Side): LibMaterial {
+    const r = library.resolve(m);
+    const mat = new MeshPhysicalNodeMaterial({ side });
+    const coord = uv();
+    let colour: N = vec3(...r.colour);
+    let rough: N = float(r.roughness);
+    let metal: N = float(r.metallic);
+    let height: N = null;
+    let glowMask: N = float(1);
+    let seams: N = float(1);
+    let cut: N = null;
+    const footprint = length(fwidth(coord));
+    for (const l of r.layers) {
+      const t = library.texture(l.texture)!;
+      const st = library.textureStats(l.texture)!;
+      const p = coord.mul(1 / l.scale);
+      const raw = textureValue(TSL_T, t, p.x, p.y);
+      // Where the finest detail is under about a pixel, fold to the average.
+      const fold = clamp(footprint.div(st.finest_m * l.scale).sub(0.35).div(0.85), 0, 1);
+      const v = mix(raw, float(st.mean), fold);
+      const k = l.strength;
+      if (l.drives.includes("colour")) {
+        if (l.tint) colour = mix(colour, vec3(...l.tint), v.mul(k));
+        else {
+          const f = v.mul(k).add(1 - k);
+          colour = colour.mul(f);
+          seams = seams.mul(f);
+        }
+      }
+      if (l.drives.includes("rough")) rough = clamp(rough.add(float(st.mean).sub(v).mul(0.4 * k)), 0.02, 1);
+      if (l.drives.includes("metal")) metal = clamp(metal.add(v.sub(st.mean).mul(k)), 0, 1);
+      if (l.drives.includes("relief")) height = (height ?? float(0)).add(v.mul(l.relief_m * k));
+      if (l.drives.includes("glow")) glowMask = glowMask.mul(v.mul(k).add(1 - k));
+      if (l.drives.includes("cut")) cut = (cut ?? float(1)).mul(v.mul(k).add(1 - k));
+    }
+    // A shimmer on a phone: a slight cool tint where WebGPU would draw the thin film.
+    if (phone && r.shimmer > 0) colour = colour.mul(vec3(1 - 0.06 * r.shimmer, 1 + 0.02 * r.shimmer, 1 + 0.12 * r.shimmer));
+    mat.colorNode = colour;
+    mat.roughnessNode = rough;
+    mat.metalnessNode = metal;
+    if (height) mat.normalNode = perturbed(height);
+    if (r.clearcoat > 0) (mat.clearcoat = r.clearcoat), (mat.clearcoatRoughness = r.clearcoat_roughness);
+    if (r.sheen > 0) (mat.sheen = r.sheen), (mat.sheenColor = new Color(...r.sheen_colour)), (mat.sheenRoughness = 0.6);
+    if (r.shimmer > 0 && !phone) (mat.iridescence = r.shimmer), (mat.iridescenceIOR = 1.3), (mat.iridescenceThicknessMinimum = r.shimmer_nm[0]), (mat.iridescenceThicknessMaximum = r.shimmer_nm[1]);
+    if (r.brushed > 0) (mat.anisotropy = r.brushed), (mat.anisotropyRotation = (r.brushed_deg * Math.PI) / 180);
+    if (r.see_through > 0) {
+      if (phone) {
+        mat.transparent = true;
+        mat.opacity = 1 - 0.85 * r.see_through;
+        mat.colorNode = colour.mul(vec3(...r.tint));
+        mat.depthWrite = false;
+      } else {
+        mat.transmission = r.see_through;
+        mat.thickness = r.thickness_m;
+        mat.ior = r.ior;
+        mat.attenuationColor = new Color(...r.tint);
+        mat.attenuationDistance = Math.max(r.thickness_m, 1e-3) * 4;
+      }
+    }
+    if (cut) {
+      mat.opacityNode = cut;
+      mat.alphaTest = 0.5;
+    }
+    // Glow: the material's own (a light follows the craft's power), the view's added glow shaded by the seams, and
+    // the light system's lamps on the surface.
+    const uAdd = uniform(new Vector3(0, 0, 0));
+    const own = r.glow > 0 ? vec3(...r.glow_colour).mul(r.glow * white).mul(glowMask).mul(r.glow_is === "light" ? uLights : 1) : null;
+    let emissive: N = uAdd.mul(seams);
+    if (own) emissive = emissive.add(own);
+    if (o.extraLight) emissive = emissive.add(colour.mul(float(1).sub(metal)).mul(1 / Math.PI).mul(o.extraLight(normalWorld, positionWorld.sub(cameraPosition))));
+    mat.emissiveNode = emissive;
+    return {
+      material: mat,
+      resolved: r,
+      addGlow(rgb, strength = 1) {
+        uAdd.value.set(rgb ? rgb[0] * strength : 0, rgb ? rgb[1] * strength : 0, rgb ? rgb[2] * strength : 0);
+      },
+    };
+  }
+
+  return {
+    library,
+    make(m, opt = {}) {
+      const side = opt.side === "double" ? DoubleSide : FrontSide;
+      if (opt.own) {
+        const lm = build(m, side);
+        owned.add(lm);
+        return lm;
+      }
+      const key = `${opt.side ?? "front"}|${JSON.stringify(library.resolve(m))}`;
+      let lm = shared.get(key);
+      if (!lm) shared.set(key, (lm = build(m, side)));
+      return lm;
+    },
+    setLightsOn(on) {
+      uLights.value = on ? 1 : 0;
+    },
+    release(m) {
+      if (owned.delete(m)) m.material.dispose();
+    },
+    dispose() {
+      for (const m of shared.values()) m.material.dispose();
+      for (const m of owned) m.material.dispose();
+      shared.clear();
+      owned.clear();
+    },
+  };
+}
+
+/**
+ * The surface normal tilted by a height worked out per pixel (Mikkelsen 2010, bump mapping unparametrised surfaces:
+ * the height's screen derivatives against the surface's), in view space as three's normalNode wants it.
+ */
+function perturbed(h: N): Node {
+  const sx = normalize(positionView.dFdx());
+  const sy = normalize(positionView.dFdy());
+  const n = normalView;
+  const r1 = cross(sy, n);
+  const r2 = cross(n, sx);
+  const det = dot(sx, r1).mul(faceDirection);
+  // Heights are in metres and so are positions: scale the derivatives by the pixel's size so the tilt is the slope.
+  const px = max(length(positionView.dFdx()), 1e-9);
+  const py = max(length(positionView.dFdy()), 1e-9);
+  const grad = sign(det).mul(r1.mul(h.dFdx().div(px)).add(r2.mul(h.dFdy().div(py))));
+  return normalize(abs(det).mul(n).sub(grad));
+}

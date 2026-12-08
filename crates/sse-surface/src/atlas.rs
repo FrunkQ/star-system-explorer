@@ -232,6 +232,44 @@ pub struct Atlas {
     /// the same tile drawn at another season, or read by the register, finds
     /// them worked out). Its own lock, held only to look up or put.
     feature_cache: std::sync::Arc<std::sync::Mutex<FeatureCache>>,
+    /// GA3: each tile's ground before the season (heights, slopes, material,
+    /// cover, age, its own albedo), kept across tile builds: a pure function
+    /// of the atlas and the tile key, so a clock step, or the register's
+    /// year's-mean read of a globe face, lays only the season over it.
+    ground_cache: std::sync::Arc<std::sync::Mutex<GroundCache>>,
+}
+
+/// GA3: tile grounds by tile key (see `Atlas::ground_cache`).
+#[derive(Default)]
+struct GroundCache(std::collections::BTreeMap<TileKey, std::sync::Arc<TileGround>>);
+
+impl std::fmt::Debug for GroundCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GroundCache({} tiles)", self.0.len())
+    }
+}
+
+/// Most tile grounds kept before the cache starts again: a globe's six faces
+/// and a little more, at about 2 MB a tile of 256 x 256 samples.
+const CACHE_GROUND_TILES: usize = 8;
+
+/// GA3: a tile before the season ([`Atlas::tile_ground`]); per-sample
+/// vectors run row by row over the tile's samples (no border).
+struct TileGround {
+    oct: u32,
+    feats: TileFeatures,
+    blocks: NearBlocks,
+    ray_blocks: NearBlocks,
+    tl: Option<(crate::cover::TileLayer, crate::cover::TileLayerBlocks)>,
+    height: Vec<f64>,
+    /// Before the cover layers.
+    albedo: Vec<f64>,
+    elevation_dm: Vec<i32>,
+    slope: Vec<u16>,
+    material: Vec<u8>,
+    cover: Vec<u8>,
+    age: Vec<u32>,
+    flow: Vec<u8>,
 }
 
 /// GA2: tile features by tile key (see `Atlas::feature_cache`).
@@ -484,6 +522,7 @@ impl Atlas {
             stamp_kit: None,
             stamp_cache: Default::default(),
             feature_cache: Default::default(),
+            ground_cache: Default::default(),
         }
     }
 
@@ -613,6 +652,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
         self
@@ -628,6 +668,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.ice_ground = ice.is_some_and(|x| x.ice);
         self.airless = airless;
         // Ice ground is the crust: a regime's own deposits laid over it (a
@@ -656,6 +697,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
         self
     }
@@ -675,6 +717,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.top_layer =
             crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
                 .map(|t| Box::new(t.with_plasma(plasma).table()));
@@ -688,6 +731,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.stamp_kit = Some(std::sync::Arc::new(stamps::StampKit {
             surf: s.clone(),
             gs: crate::ground::settings(),
@@ -745,6 +789,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.weathering = w.filter(|x| x.active);
         self
     }
@@ -756,6 +801,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -768,6 +814,7 @@ impl Atlas {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
         self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         let pins = std::mem::take(&mut l.pins);
         let max = l.max_relief_m;
         self.layers = Some(Box::new(l));
@@ -1705,10 +1752,10 @@ impl Atlas {
         self.build_in(key, None)
     }
 
-    /// One tile at the phase of the year where the orbit that makes the
-    /// world's year has this mean anomaly (none: the year's mean).
-    pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
-        let year_phase = self.year_phase_of(mean_anomaly);
+    /// GA3: the season-free part of a tile: heights (with craters,
+    /// landforms, stamps and cloud tops), slopes, the ground's material,
+    /// cover, age and flow, and its albedo before the cover layers.
+    fn tile_ground(&self, key: TileKey) -> TileGround {
         let s = self.settings.tile_samples as i64;
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
@@ -1792,23 +1839,12 @@ impl Atlas {
         let mut slope = Vec::with_capacity(cnt);
         let mut age = Vec::with_capacity(cnt);
         let mut albedo = Vec::with_capacity(cnt);
+        let mut height = Vec::with_capacity(cnt);
         let mut flow: Vec<u8> = vec![];
-        let mut wetness: Vec<u8> = vec![];
-        let mut snow: Vec<u8> = vec![];
-        let mut dust: Vec<u8> = vec![];
-        let mut deposit: Vec<u8> = vec![];
-        let mut structure: Vec<u8> = vec![];
-        let mut colour: Vec<u32> = vec![];
-        let mut maturity: Vec<u8> = vec![];
-        let mut top_rgb: Vec<u16> = vec![];
         let dist = |a: [f64; 3], b: [f64; 3]| {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
         };
-        // KR5: the last ice-lag and maturity answers, with their inputs' bits.
-        let mut lag_last: Option<([u64; 4], f64)> = None;
-        let mut wx_last: Option<(u64, f64)> = None;
-        let mut wf_last: Option<(u64, [f64; 3])> = None;
         let mut k = 0;
         for j in 0..s as usize {
             for i in 0..s as usize {
@@ -1844,8 +1880,8 @@ impl Atlas {
                 // the regime's number stands, ice included: what settles out
                 // of the air onto the ground (Titan's organic haze) is not
                 // modelled yet, and bare ice there is not bare (fudge register).
-                let mat_now = MATERIALS[*material.last().expect("pushed") as usize];
-                if COVERS[*cover.last().expect("pushed") as usize] == "none" && self.airless {
+                let mat_now = MATERIALS[g.material as usize];
+                if COVERS[g.cover as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
                         "basalt" => al = go.basalt,
@@ -1854,21 +1890,94 @@ impl Atlas {
                         _ => {}
                     }
                 }
+                albedo.push(al);
+                height.push(h);
+            }
+        }
+        TileGround {
+            oct,
+            feats,
+            blocks,
+            ray_blocks,
+            tl,
+            height,
+            albedo,
+            elevation_dm,
+            slope,
+            material,
+            cover,
+            age,
+            flow,
+        }
+    }
+
+    /// GA3 tests: this atlas with no tile grounds kept (a clone shares them).
+    #[cfg(test)]
+    pub(crate) fn without_kept_grounds(mut self) -> Self {
+        self.ground_cache = Default::default();
+        self
+    }
+
+    /// GA3: [`Self::tile_ground`], kept across seasons and readers (the
+    /// register reads the year's mean, a globe the season now).
+    fn tile_ground_kept(&self, key: TileKey) -> std::sync::Arc<TileGround> {
+        let lock = || self.ground_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(g) = lock().0.get(&key) {
+            return g.clone();
+        }
+        let g = std::sync::Arc::new(self.tile_ground(key));
+        let mut c = lock();
+        if c.0.len() >= CACHE_GROUND_TILES {
+            c.0.clear();
+        }
+        c.0.insert(key, g.clone());
+        g
+    }
+
+    /// One tile at the phase of the year where the orbit that makes the
+    /// world's year has this mean anomaly (none: the year's mean).
+    pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        let year_phase = self.year_phase_of(mean_anomaly);
+        let s = self.settings.tile_samples as i64;
+        let total = s as f64 * (1u64 << key.level) as f64;
+        let g = self.tile_ground_kept(key);
+        let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
+        let rk = self.radius_m / 1000.0;
+        let oct = g.oct;
+        let cnt = (s * s) as usize;
+        let material = g.material.clone();
+        let mut cover = g.cover.clone();
+        let age = g.age.clone();
+        let mut albedo = Vec::with_capacity(cnt);
+        let flow = g.flow.clone();
+        let elevation_dm = g.elevation_dm.clone();
+        let slope = g.slope.clone();
+        let mut wetness: Vec<u8> = vec![];
+        let mut snow: Vec<u8> = vec![];
+        let mut dust: Vec<u8> = vec![];
+        let mut deposit: Vec<u8> = vec![];
+        let mut structure: Vec<u8> = vec![];
+        let mut colour: Vec<u32> = vec![];
+        let mut maturity: Vec<u8> = vec![];
+        let mut top_rgb: Vec<u16> = vec![];
+        // KR5: the last ice-lag and maturity answers, with their inputs' bits.
+        let mut lag_last: Option<([u64; 4], f64)> = None;
+        let mut wx_last: Option<(u64, f64)> = None;
+        let mut wf_last: Option<(u64, [f64; 3])> = None;
+        for j in 0..s as usize {
+            for i in 0..s as usize {
+                let k = j * s as usize + i;
+                // The direction exactly as the ground worked it out.
+                let u = -1.0 + 2.0 * ((key.x as i64 * s + i as i64) as f64 + 0.5) / total;
+                let v = -1.0 + 2.0 * ((key.y as i64 * s + j as i64) as f64 + 0.5) / total;
+                let dc = direction(key.face, u, v);
+                let h = g.height[k];
+                let mut al = g.albedo[k];
                 let mut frost: Option<(f64, f64)> = None;
-                if let (Some(ly), Some((t, tb))) = (&self.layers, &tl) {
-                    let mat = *material.last().expect("pushed");
-                    let cov = cover.last_mut().expect("pushed");
-                    let sl = ly.sample(
-                        t,
-                        (tb, i + 1, j + 1),
-                        dirs[c],
-                        h,
-                        mat,
-                        *cov,
-                        al,
-                        rk,
-                        year_phase,
-                    );
+                if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
+                    let mat = material[k];
+                    let cov = &mut cover[k];
+                    let sl = ly.sample(t, (tb, i + 1, j + 1), dc, h, mat, *cov, al, rk, year_phase);
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
@@ -1889,18 +1998,15 @@ impl Atlas {
                 // surface age and the youngest crater whose ejecta cover it.
                 let open_myr = || {
                     feats
-                        .youngest_crater_of(blocks.at(i + 1, j + 1), dirs[c], rk)
+                        .youngest_crater_of(blocks.at(i + 1, j + 1), dc, rk)
                         .map(|t| (self.epoch_myr as f64 - t).max(0.0))
-                        .map_or(*age.last().expect("pushed") as f64, |x| {
-                            x.min(*age.last().expect("pushed") as f64)
-                        })
+                        .map_or(age[k] as f64, |x| x.min(age[k] as f64))
                 };
                 // Ground under lying snow or frost is bare ground with the
                 // snow laid over it last (IC2): it weathers and stains as its
                 // open neighbours do, whether the snow hides part or all of it.
-                let bare_now =
-                    COVERS[*cover.last().expect("pushed") as usize] == "none" || frost.is_some();
-                let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
+                let bare_now = COVERS[cover[k] as usize] == "none" || frost.is_some();
+                let ice_now = MATERIALS[material[k] as usize] == "ice";
                 let mut top = [0u16; 3];
                 if let (true, Some(tl)) = (
                     bare_now && ice_now && self.airless,
@@ -1910,7 +2016,7 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dirs[c][1]);
+                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dc[1]);
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
                     for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
@@ -1973,7 +2079,7 @@ impl Atlas {
                         let mut rayed = false;
                         for &r in ray_blocks.at(i + 1, j + 1) {
                             let ray = &feats.rays[r as usize];
-                            let sh = ray.share(dirs[c], rk);
+                            let sh = ray.share(dc, rk);
                             if sh > 0.0 {
                                 rayed = true;
                                 for (x, y) in f.iter_mut().zip(ray.factors) {
@@ -2100,7 +2206,7 @@ impl Atlas {
             slope_ddeg: slope,
             surface_age_myr: age,
             albedo,
-            tags: feats.tags,
+            tags: feats.tags.clone(),
             pending,
             flow,
             wetness,
