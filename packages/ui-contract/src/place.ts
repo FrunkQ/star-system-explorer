@@ -64,6 +64,8 @@ export interface Arrive {
   height_m: number;
   heading_deg?: number;
   pitch_deg?: number;
+  /** Where the zoom came down from, to go back up to past the top of the hover (never in a link). */
+  back?: { place: Place; camera?: import("./pose.ts").Pose };
 }
 
 /** The place that puts the eye over a site on a world's ground (Land), without the descent: see `Arrive`. */

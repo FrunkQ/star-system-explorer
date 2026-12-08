@@ -955,7 +955,10 @@
   // world the stack reads (its ground worn from tiles), so a giant or a world with no surface stops at the floor as before.
   const groundDown = $derived(looksTrue && mayScout(ctx.session.seat) && !!ctx.goPlace && !!groundView && groundView.body === ctx.workspace.selection && stackBody === groundView.body);
   function goDown(at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) {
-    ctx.goPlace?.(groundPlace(scene.system, at.body, at.lat_deg, at.lon_deg, { height_m: at.height_m, heading_deg: at.heading_deg, pitch_deg: at.pitch_deg }));
+    // Wheeling up past the top of the hover in Land comes back here, the camera as it was (a bookmark's way back).
+    const camera = ctx.workspace.camera ? (JSON.parse(JSON.stringify(ctx.workspace.camera)) as NonNullable<typeof ctx.workspace.camera>) : undefined;
+    const back = { place: { scale: "system" as const, system: scene.system, ...(ctx.workspace.screen ? { screen: ctx.workspace.screen } : {}) }, ...(camera ? { camera } : {}) };
+    ctx.goPlace?.(groundPlace(scene.system, at.body, at.lat_deg, at.lon_deg, { height_m: at.height_m, heading_deg: at.heading_deg, pitch_deg: at.pitch_deg, back }));
   }
   // The living star (V10c): read once a star from the kernel (its facts and activity), on the GM's seat.
   let liveStar = $state.raw<LiveStar | null>(null); // raw: a deep proxy made every read of its prominences cost on each picture

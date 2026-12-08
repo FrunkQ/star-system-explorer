@@ -141,6 +141,17 @@ export class TrueRun {
     return { tier: p.tier, render_scale: atRest ? 1 : p.render_scale, params };
   }
 
+  /** The frame budget for the tier it is placed at, ms. */
+  get budget_ms(): number {
+    return this.#budget(this.#tier);
+  }
+
+  /** At its lowest level and still far over budget (twice over, smoothed): the device cannot draw this view moving at a
+   * frame rate, however little it draws. */
+  get floorSlow(): boolean {
+    return this.#gov.level >= this.#gov.max && Number.isFinite(this.#gov.ewma) && this.#gov.ewma > 2 * this.#budget(this.#tier);
+  }
+
   get plan(): Plan {
     return this.#plan;
   }
