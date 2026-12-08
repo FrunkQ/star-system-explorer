@@ -129,15 +129,6 @@ try {
     await track.scrollIntoViewIfNeeded();
     const box = await track.boundingBox();
     const hash1 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-    // Marked, so a failure below can say whether the card or the strip was drawn afresh under the drag.
-    await gm.evaluate(() => {
-      for (const sel of ['[data-handles="world"]', '[data-strip="orbit"] .track']) {
-        const el = document.querySelector(sel);
-        if (el) el.dataset.e2eMark = "drag";
-      }
-      window.__e2eUps = 0;
-      document.querySelector('[data-strip="orbit"] .track')?.addEventListener("pointerup", () => window.__e2eUps++);
-    });
     await gm.mouse.move(box.x + box.width * 0.5, box.y + 15);
     await gm.mouse.down();
     await gm.mouse.move(box.x + box.width * 0.7, box.y + 15, { steps: 5 });
@@ -153,7 +144,7 @@ try {
       // Said if it fails: where the strip and the screen were when the change never landed.
       const said = await gm.evaluate(() => {
         const st = document.querySelector('[data-strip="orbit"]');
-        return { card: document.querySelector('[data-handles="world"]')?.dataset.e2eMark ?? "drawn afresh", track: document.querySelector('[data-strip="orbit"] .track')?.dataset.e2eMark ?? "drawn afresh", ups: window.__e2eUps, selected: document.querySelector("section[aria-label]")?.getAttribute("aria-label"), app: { ...(document.querySelector(".app"))?.dataset }, strip: st?.getAttribute("aria-label"), figure: st?.querySelector("[data-strip-figure]")?.className, text: (st)?.innerText.slice(0, 300), followed: (document.querySelector("[data-followed]"))?.innerText.slice(0, 200) };
+        return { app: { ...(document.querySelector(".app"))?.dataset }, strip: st?.getAttribute("aria-label"), figure: st?.querySelector("[data-strip-figure]")?.className, text: (st)?.innerText.slice(0, 300), followed: (document.querySelector("[data-followed]"))?.innerText.slice(0, 200) };
       });
       throw new Error(`${e.message}\n${JSON.stringify(said)}`);
     });
