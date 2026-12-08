@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/gpu-lights.ts` `lightOn` (LT1) | A lamp's light reaches every surface facing it within reach: nothing between the lamp and the surface blocks it, so a lamp behind a hill lights the far slope and a lamp in one cave passage lights the next | The ground's one shadow lookup ("between here and the light", ground-up-close design GU6, photoreal audit L3) is the place for occlusion, so lamps and the sun share it, rather than a lamp-only shadow map | Lamps look up the same occlusion as the sun (LT2 with GU6) | until LT2 |
