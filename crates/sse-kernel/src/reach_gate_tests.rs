@@ -38,7 +38,7 @@ const LEDGER: &str = "handover/packages/ER-reach-ledger.txt";
 /// The shipped stack the gate runs on: the frozen base-physics of the
 /// contract, the master data sheet, and every base pack that provides a
 /// settings block a kernel op could read.
-pub(crate) const STACK: &[&str] = &[
+const STACK: &[&str] = &[
     "packs/base-physics/pack.json",
     "packs/base-reference/pack.json",
     "packs/base-climate/pack.json",
@@ -85,7 +85,7 @@ const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons"];
 /// The nudged copy of a pack: its settings blocks' numbers, and on the data
 /// sheet every constant that is not a unit or convention, and every value
 /// (`v`) of the other tables.
-pub(crate) fn nudged(pack: &Value) -> Value {
+fn nudged(pack: &Value) -> Value {
     let mut p = pack.clone();
     let provides = p.get_mut("provides").and_then(Value::as_object_mut);
     let Some(provides) = provides else { return p };
@@ -256,7 +256,9 @@ fn load_ok(stack: &[Value]) -> Result<(), Vec<String>> {
 }
 
 /// The gate's finding: by op, moved or not; and the ops no case runs.
-fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+/// The shipped stack and its nudged copy, the copy's derived sheet values
+/// repaired so it loads.
+pub(crate) fn shipped_and_nudged() -> (Vec<Value>, Vec<Value>) {
     let base: Vec<Value> = STACK.iter().map(|p| read(p)).collect();
     load_ok(&base).unwrap_or_else(|e| panic!("the shipped stack loads: {e:?}"));
     let mut edited: Vec<Value> = base.iter().map(nudged).collect();
@@ -268,6 +270,11 @@ fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
             "the nudged stack loads: {issues:#?}"
         );
     }
+    (base, edited)
+}
+
+fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+    let (base, edited) = shipped_and_nudged();
     let a = run_areas(&base);
     let b = run_areas(&edited);
     assert_eq!(a.len(), b.len());
