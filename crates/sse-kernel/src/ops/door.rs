@@ -113,7 +113,18 @@ impl Kernel {
                 // ER2: the block library in force, each block with
                 // the settings this stack's `provides.blocks` give it.
                 // Flows compile against it, so they follow an edit.
-                let blocks = match sse_physics::Blocks::from_packs(&ms) {
+                // ER3a and ER3c: the formula blocks come from the stack,
+                // and a pack may give a block a new working (a box that
+                // keeps its contract), compiled with the stack's kinds,
+                // units and boxes, under the sheet for its Look ups.
+                let _sheet_for_blocks = sse_flow::sheet::Scope::new(sheet_of(&observe.reference));
+                let blocks = match sse_physics::Blocks::from_stack(
+                    &ms,
+                    &stack.kinds,
+                    &stack.units,
+                    &stack.boxes,
+                    &|r| sse_logic::register(r),
+                ) {
                     Ok(b) => std::sync::Arc::new(b),
                     Err(es) => {
                         let issues: Vec<sse_pack::StackIssue> = es
@@ -251,8 +262,31 @@ impl Kernel {
                     None
                 };
                 self.water_zone = zones::from_packs(&ms);
-                self.base_physics =
-                    std::sync::Arc::new(crate::block_maker::BasePhysics::from_packs(&ms));
+                let mut base = crate::block_maker::BasePhysics::from_packs(&ms);
+                // The library below the campaign's pack: the one in force
+                // unless the campaign's pack gives a block a new working.
+                base.blocks = if ms.iter().any(|m| {
+                    crate::block_maker::is_campaign_pack(&m.id) && !m.provides.blocks.is_empty()
+                }) {
+                    let below: Vec<sse_pack::PackManifest> = ms
+                        .iter()
+                        .filter(|m| !crate::block_maker::is_campaign_pack(&m.id))
+                        .cloned()
+                        .collect();
+                    let stack = &self.stack.as_ref().expect("just loaded").0;
+                    sse_physics::Blocks::from_stack(
+                        &below,
+                        &stack.kinds,
+                        &stack.units,
+                        &stack.boxes,
+                        &|r| sse_logic::register(r),
+                    )
+                    .ok()
+                    .map(std::sync::Arc::new)
+                } else {
+                    Some(self.physics.blocks().clone())
+                };
+                self.base_physics = std::sync::Arc::new(base);
                 r
             }
         })

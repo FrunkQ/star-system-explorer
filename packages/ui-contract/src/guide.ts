@@ -6,7 +6,7 @@
 //
 // Honest by construction: a walk or a step that `needs` a feature not built is held back or left out (as start lines
 // are), so a walk never promises what the app does not do.
-import type { Bookmark } from "./bookmark.ts";
+import type { ViewRecord } from "./bookmark.ts";
 import type { StartOpens } from "./start.ts";
 
 export const GUIDE_SCHEMA = "sse.guide/1";
@@ -60,8 +60,8 @@ export interface GuideStep {
   turn?: string;
   /** When the step is done. Absent: the person presses Next. */
   done?: GuideDone;
-  /** A saved place the step opens first (a tour of place marks). */
-  place?: Bookmark;
+  /** A place the step opens first (a tour of place marks): a record of where and how, as `go` takes it. */
+  place?: ViewRecord;
   /** Features the step needs; the step is left out until they are built. */
   needs?: string[];
   /** Only on a phone-sized screen, or only on a wider one (GW6): a control the phone keeps in More gets its own

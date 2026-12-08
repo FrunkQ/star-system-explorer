@@ -4779,8 +4779,11 @@ pub enum Request {
     /// words. A set that does not apply (a problem, or one of the flow's
     /// own checks no longer holding) is reported and left out of the pack,
     /// never dropped from the list. `inputs` (by flow) give each
-    /// published value before any set and after them all, with whether the
-    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// published value before any set and after them all (the draft
+    /// counted, applying or not, so the values preview it), with whether
+    /// the world's own fact follows. A `fill` item gives a block a new
+    /// working (a box keeping its contract): every flow is then checked
+    /// against the library as the set leaves it. Read-only: the pack in the answer is what
     /// adopting would load.
     #[op(
         light,
@@ -4797,6 +4800,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
+        /// The campaign's own pack as saved (`local.c-<campaign>`): the
+        /// sets' physics is built into it. Absent: a pack `local.campaign`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        campaign: Option<serde_json::Value>,
     },
     /// ATMOS: advice on a world's air (editing design 11A). What the rock
     /// gives off from the mantle's redox ("the science expects"), how the
@@ -6535,8 +6543,11 @@ pub enum Response {
     /// `try_changes`: each set in words, the pack adopting would load, and
     /// the values before and after.
     ChangesTried {
-        /// The draft applies (or, with no draft, every adopted set does).
+        /// The draft applies (or, with no draft, every adopted set does),
+        /// and the campaign's pack takes the sets' physics.
         ok: bool,
+        /// Problems with the campaign's pack itself, in words.
+        problems: Vec<crate::block_maker::Problem>,
         sets: Vec<crate::block_maker::SetReport>,
         /// `campaign.physics` as the sets that apply build it; absent when
         /// none changes anything.

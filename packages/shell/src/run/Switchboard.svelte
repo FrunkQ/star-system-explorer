@@ -12,7 +12,7 @@
   import LayoutPicker from "./LayoutPicker.svelte";
   import OnThisComputer from "./OnThisComputer.svelte";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setSteer, steerOf, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setSteer, steerOf, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
@@ -107,7 +107,7 @@
   function keepSent(j: JustSent) {
     if (!ws || "off" in j.shown) return;
     const list = ws.bookmarks ?? [];
-    const b = makeBookmark(list, { scope: j.shown.scope, now_yr: ws.now_yr, instrument: "system", selected: j.shown.focus ?? null }, j.shown.title ?? "Sent", "");
+    const b = makeBookmark(list, { scope: j.shown.scope, now_yr: ws.now_yr, instrument: SYSTEM_INSTRUMENT, selected: j.shown.focus ?? null }, j.shown.title ?? "Sent", "");
     ws.bookmarks = addBookmark(list, b);
     const page = findPage(pb, pageId)?.page;
     const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];

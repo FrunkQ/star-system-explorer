@@ -1,6 +1,6 @@
 # SSE4: editing physics blocks and flows by hand (track BE)
 
-Status: **PROPOSED, 7 Dec 2026. Not accepted. Design only.** Written by the Fable thread "Design editing physics
+Status: **ACCEPTED by Alex, 8 Dec 2026 01:00 UTC** ("Yes to all recs": all ten questions of section 13 as recommended; cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP). Design only. Written by the Fable thread "Design editing physics
 blocks by hand" for Alex's ask of 7 Dec 15:28 UTC. BE is a code only, never shown in the product. This file is in
 project files and enters the repo with the first code that builds it.
 
@@ -312,7 +312,8 @@ thing.
       "with": { "box": "…" } },
     { "flow": "sse.base.planet-climate", "edits": [ { "add_node": "…" }, { "wire": "…" } ] },
     { "set": "sse.surface.albedo_default", "value": 0.29 },
-    { "departs": "sse.base.planet-climate/test/earth", "was": 255.0, "now": 262.1 }
+    { "departs": { "flow": "sse.base.planet-climate", "test": "earth", "kind": "planet.equilibrium_temperature" },
+      "was": 255.0, "now": 262.1, "because": "Smith 2031 corrects for dim starlight" }
   ] }
 ```
 
@@ -324,8 +325,15 @@ thing.
 
 - **The campaign file holds the ordered list of adopted sets.** This is the record, and it fixes "change requests
   are not saved".
-- **`campaign.physics` is built from the base plus the sets** whenever the stack loads. It is one pack, top of the
-  stack. Boxes, tables and sheet rows that Orac makes today in separate `campaign.*` packs move into it: one home.
+- **One campaign pack** (ruled in this thread, 7 Dec 22:00 UTC, with the settings door thread). The stack sees a
+  single pack for the campaign, the GM pack `local.c-<uuid>`, top of the stack; the name `campaign.physics`
+  retires. The result of the sets is built into that pack's physics entries whenever the stack loads and is never
+  saved a second time. Physics entries enter the pack only through sets. Boxes, tables and sheet rows that Orac
+  makes today in separate `campaign.*` packs move into it: one home.
+- **Departures** (same ruling). One `departs` item per test and kind. `try_changes` answers with each check that
+  would move as a ready-made item. An item applies only if the value under the whole set equals its `now` within
+  the test's own tolerance; otherwise the set does not apply and says "the departure you agreed gave X; it now
+  gives Y". The new expectation lives only in the built pack; Withdraw restores the base check.
 - **Ids.** Everything a person makes is `local.<name>`. `sse.` is SSE4's, `campaign.` is the app's. All three are
   reserved (to the pack contract being frozen by "Build one settings door for packs"). New kinds of fact a person's
   block publishes are `local.<name>` too, declared with their dimension in the pack, and shown on a card under
@@ -568,7 +576,9 @@ a world that depends on none of it is the same to the last bit; Undo returns eve
 
 ---
 
-## 13. Questions for Alex
+## 13. Questions for Alex: all answered yes, 8 Dec
+
+Alex, 8 Dec 01:00 UTC: "Yes to all recs". Each recommendation below stands as the ruling.
 
 1. **The shape**: three ways in (a number, a block's working, something new), one change set saved in the campaign,
    one door out, honest reach in the preview? Recommended: yes.
