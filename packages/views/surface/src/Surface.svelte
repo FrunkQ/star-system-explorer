@@ -682,8 +682,9 @@
       fovY: () => LAND_FOV,
       wheel: false,
       ignore: GROUND_IGNORE,
-      enabled: () => phase === "down" && !watching,
-      walk: { on: () => phase === "down" && !watching, onkeys: () => groundStage?.invalidate() },
+      // Not while the map is open over the ground (it takes the keys and presses itself).
+      enabled: () => phase === "down" && !watching && !mapOpen,
+      walk: { on: () => phase === "down" && !watching && !mapOpen, onkeys: () => groundStage?.invalidate() },
       toPose: () => {
         if (!subject || !site || !world || (phase !== "down" && phase !== "flying")) return null;
         const f = siteFrame(site.lat, site.lon);
