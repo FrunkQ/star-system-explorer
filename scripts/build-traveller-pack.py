@@ -715,6 +715,37 @@ SENSORS = [
     sensor("visual_cam", "visual inspection camera", 50, ["construct"], "visual id, hull markings, damage", None),
     sensor("datalink", "datalink", 0.5, ["construct"], "everything it shares", None),
 ]
+# SN1 (Alex 7 Dec 2026: "traveller sensors - they are likely to be a combined
+# sensor pack (all things) and a range"): the setting's sensor suites. A suite
+# is one kind of several instruments, so a ship with it sees every lens its
+# instruments catch (the kernel works the lenses out from each instrument's
+# band); its reach is a Traveller range band, the furthest it reads, and `dm`
+# its sensor DM. Game defaults for play (fudge register), not quoted from a
+# rulebook; each tier adds instruments and reaches a band further.
+MAGNETOMETER = inst("magnetometer", from_m=1.0, to_m=1.0, aperture_m=0.01, method="magnetometer", noise_density=1e-11, stare_s=60.0)
+XRAY = inst("X-ray monitor", from_m=1e-10, to_m=1e-8, aperture_m=0.1, efficiency=0.3, dark_photons_s=0.1, stare_s=60.0)
+UV = inst("ultraviolet imager", from_m=0.135 * UM, to_m=0.28 * UM, aperture_m=0.3, efficiency=0.3, dark_photons_s=0.1, stare_s=60.0)
+BAND_M = {b["id"]: b["range_m"] for b in RANGE_BANDS}
+def suite(id_, label, band, dm, parts, reveals, up_to):
+    return {"id": id_, "label": label, "range_band": band, "range_m": BAND_M[band], "range_source": "band", "dm": dm,
+            "targets": ["anything in range"], "reveals": reveals, "up_to": up_to,
+            "source": "Traveller pack (SSE4): game defaults for play, fudge register",
+            "instruments": [INSTRUMENTS[p] if isinstance(p, str) else p for p in parts]}
+SENSORS += [
+    suite("suite_basic", "basic sensor suite", "long", -2, ["visual_cam", "search_radar"],
+          "visual id, construct basics", "long-range"),
+    suite("suite_civilian", "civilian sensor suite", "very_long", -1, ["visual_cam", "thermal_ir", "passive_rf", "search_radar"],
+          "visual id, drive plumes, transponders, construct basics", "scanned"),
+    suite("suite_military", "military sensor suite", "distant", 0,
+          ["telescope_2au", "thermal_ir", "passive_rf", "search_radar", "spectral_1au", MAGNETOMETER],
+          "planetary basics, air composition, fields, drive plumes, construct lock", "scanned"),
+    suite("suite_improved", "improved sensor suite", "very_distant", 1,
+          ["telescope_2au", "thermal_ir", "passive_rf", "search_radar", "spectral_1au", MAGNETOMETER, UV, "bio_scanner"],
+          "planetary basics to biosphere and settlements", "surveyed"),
+    suite("suite_advanced", "advanced sensor suite", "far", 2,
+          ["telescope_15au", "thermal_ir", "passive_rf", "search_radar", "spectral_5au", MAGNETOMETER, UV, XRAY, "bio_scanner", "gravimetric"],
+          "everything a survey reaches, across every band", "detailed"),
+]
 # RK12 (Atomic Rockets plan section 13, question 16): the ship weapons as
 # "effect at range". Each kind keeps the game's own line beside the physics:
 # tech level, optimum range band and damage dice, from the Cepheus Engine
@@ -993,7 +1024,8 @@ def std_ship(id_, label, explain, hull, jump, thrust, cargo, crew, berths, senso
 
 # The same ships for the voyage planner and the ship designer (sse-nav
 # `Ship`; any pack may list `nav_ships`). Their in-system drive is the
-# setting's: thrust held for days at the rated g, drawn as a fusion torch
+# setting's (each lists its sensors as kinds, SN1, so the kernel answers
+# which lenses its crew can use): thrust held for days at the rated g, drawn as a fusion torch
 # with its real waste heat until the future tech packs (FT7, FT8) let the
 # setting skip reaction mass and waste heat as marked fictions. The jump is
 # the setting's rule (fictional): a tenth of the hull's volume in liquid
@@ -1032,10 +1064,10 @@ NAV_SHIPS = {}
 STD_TEMPLATES = []
 for (id_, label, explain, hull, jump, thrust, cargo, crew, berths, sens, tags) in STARSHIPS:
     STD_TEMPLATES.append(std_ship(id_, label, explain, hull, jump, thrust, cargo, crew, berths, sens, tags, False))
-    NAV_SHIPS[f"traveller.{id_}"] = nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths)
+    NAV_SHIPS[f"traveller.{id_}"] = {**nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths), "sensors": [{"kind": k} for k in sens]}
 for (id_, label, explain, hull, thrust, cargo, crew, seats, sens, tags) in SMALL_CRAFT:
     STD_TEMPLATES.append(std_ship(id_, label, explain, hull, 0, thrust, cargo, crew, seats, sens, tags, True))
-    NAV_SHIPS[f"traveller.{id_}"] = nav_ship(id_, label, hull, 0, thrust, cargo, crew, seats)
+    NAV_SHIPS[f"traveller.{id_}"] = {**nav_ship(id_, label, hull, 0, thrust, cargo, crew, seats), "sensors": [{"kind": k} for k in sens]}
 
 TEMPLATES = [
     # Ships: the standard list, then one generic craft from V3.
@@ -1155,6 +1187,9 @@ pack = {
     # Policy asks of fan work (packs/traveller/LICENCE.md); the rest of the
     # repository, this script included, stays Apache-2.0.
     "licence": "CC-BY-NC-4.0",
+    # SD3 (6 Dec): the pack's own long-range and scanned data views replace a
+    # lower pack's out loud (a game pack cannot name the campaign it lands on).
+    "replaces": [{"flow": "observe/views/long-range"}, {"flow": "observe/views/scanned"}],
     "provides": {"units": UNITS, "other": {
         "about": ABOUT,
         "notice": {"text": NOTICE, "source": NOTICE_SOURCE},

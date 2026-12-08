@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
+  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -1037,6 +1037,8 @@
           <div class="bar fig"><div class="t"><span>Room aboard</span></div><div class="left">{m3(layout.totals.habitat_m3)}</div></div>
           <div class="bar fig"><div class="t"><span>Radiator</span></div><div class="left">{sayNumber(layout.totals.radiator_m2, 0, { decimals: 0 })} m²</div></div>
           <div class="bar fig"><div class="t"><span>Size</span></div><div class="left">{sayNumber(layout.length_m, 0, { decimals: 1 })} m long</div></div>
+          <!-- SN1: the lenses the build's sensor parts give, as the kernel's ship_sums works them out from each instrument's span. -->
+          <div class="bar fig" data-sensors title={sums?.sensors?.map((x) => x.label ?? x.kind).join(", ")}><div class="t"><span>Sensors see</span></div><div class="left" class:muted={!sums?.bands}>{sensorWords(sums) || "eyes only"}</div></div>
         {/if}
       </div>
       <div class="shop">

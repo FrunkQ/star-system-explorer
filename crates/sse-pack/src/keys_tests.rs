@@ -245,15 +245,17 @@ fn a_whole_block_key_is_never_a_clash_however_it_is_shaped() {
 fn unread_keys_are_reported_and_known_ones_are_not() {
     let a = manifest(
         "acme.a",
-        serde_json::json!({"sensors": {}, "tags": {}, "acme_mystery": 1}),
+        serde_json::json!({"weapons": {}, "tags": {}, "acme_mystery": 1}),
         serde_json::json!([]),
     );
     assert_eq!(
         keys::unread_words(&[a]),
         [
             "acme.a carries acme_mystery, which nothing reads",
-            "acme.a carries sensors, which nothing reads"
+            "acme.a carries weapons, which nothing reads"
         ]
     );
-    assert_eq!(keys::key("sensors").unwrap().read_by, ReadBy::Nobody);
+    assert_eq!(keys::key("weapons").unwrap().read_by, ReadBy::Nobody);
+    // SN1: ship_sums reads a pack's sensor kinds.
+    assert_eq!(keys::key("sensors").unwrap().read_by, ReadBy::Kernel);
 }
