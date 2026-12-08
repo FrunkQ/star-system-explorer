@@ -18,15 +18,32 @@
 //!   (Einstein 1915; in secular theory Adams and Laughlin 2006): it detunes
 //!   close-in worlds from the giants' modes, as it does Mercury (Laskar and
 //!   Gastineau 2009);
-//! - each world's own rates are taken at its own e and I, from the fourth-order
-//!   self terms of every other world's ring (`ring_terms`), settled by a fixed
-//!   number of passes. A first-order theory has no such shift, so a world near a
-//!   secular resonance is pumped without bound; with it, the resonance detunes
-//!   itself as e grows (the second fundamental model of resonance: Henrard and
-//!   Lemaitre 1983). Fudge register row `secular-self-detuning`.
+//! - each world's own rates are taken at its own e and I, from every other
+//!   world's ring pull averaged over the orbit at all orders (`SelfTable`, the
+//!   ring's potential in closed form by the arithmetic-geometric mean; its
+//!   lowest terms are the fourth-order `ring_terms`), settled by a fixed
+//!   number of passes. A first-order theory has no such shift, so a world near
+//!   a secular resonance is pumped without bound; with it, the resonance
+//!   detunes itself as e grows (the second fundamental model of resonance:
+//!   Henrard and Lemaitre 1983). Fudge register row `secular-self-detuning`.
+//!
+//! Secular change can still bring two orbits to cross, or carry one through
+//! e = 1, where the theory stops: formation judges each pair at the orbits
+//! secular change takes it to (`Secular::reach`, used by the violent phase),
+//! and the ageing engine sends an orbit carried past e = 1 into the star.
+//! This module lives with formation for that reason; `sse_time::secular`
+//! re-exports it.
+
+#![allow(clippy::needless_range_loop)] // matrix sums read clearest by index
 
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+/// G in au^3 per solar mass per year^2: 4 pi^2 by the choice of units
+/// (Kepler's third law), as `sse_time::kepler::G`.
+const G_AU: f64 = 4.0 * m::PI * m::PI; // not-sheet: fixed by the units, not a measured value
 
 /// Laplace coefficient b_s^(j)(alpha) = (1/pi) integral over 0..2pi of
 /// cos(j psi) / (1 - 2 alpha cos psi + alpha^2)^s, by the trapezoid rule on
@@ -57,7 +74,7 @@ fn c_au_per_yr() -> f64 {
 /// 3 (G M)^(3/2) / (c^2 a^(5/2) (1 - e^2)), with `one_minus_e2` = 1 - e^2
 /// and `c` in au per year.
 pub fn gr_precession(mass: f64, a: f64, one_minus_e2: f64, c: f64) -> f64 {
-    let gm = crate::kepler::G * mass;
+    let gm = G_AU * mass;
     3.0 * gm * m::sqrt(gm) / (c * c * a * a * m::sqrt(a) * one_minus_e2.max(1.0e-6))
 }
 
@@ -105,6 +122,179 @@ pub fn ring_terms(aj: f64, ak: f64) -> (f64, f64, f64, f64) {
     let d2 = -c2;
     let d4 = -(-a * p[1] / 8.0 + a2 * p[2] / 8.0 + a3 * p[3] / 8.0 + a4 * p[4] / 64.0);
     (c2, c4, d2, d4)
+}
+
+/// A ring's potential at (R, z) about its axis, for unit G m and the ring at
+/// radius `rho`: -1 / AGM(far, near), far and near the distances to the
+/// ring's farthest and nearest points in the meridian plane. This is the
+/// closed form -(2/pi) K(k) / far with K by the arithmetic-geometric mean
+/// (Gauss); twelve steps reach double precision unless the point sits on the
+/// ring itself, where the potential has its logarithmic spike.
+pub fn ring_potential(r: f64, z: f64, rho: f64) -> f64 {
+    let mut p = m::sqrt((r + rho) * (r + rho) + z * z);
+    let mut q = m::sqrt((r - rho) * (r - rho) + z * z);
+    for _ in 0..12 {
+        let (np, nq) = (0.5 * (p + q), m::sqrt(p * q));
+        p = np;
+        q = nq;
+    }
+    -1.0 / p
+}
+
+/// Grid of the own-rate tables: x^2 (eccentricity) over [0, 2) and y^2 (mutual
+/// tilt, y = 2 sin(I/2)) over [0, 4), each in this many steps, even in x and y.
+const SELF_NODES: usize = 32;
+const X2_TOP: f64 = 2.0;
+const Y2_TOP: f64 = 4.0;
+
+/// Each world's own rates from one other world's ring, at all orders in e and
+/// tilt: the orbit-averaged disturbing function R(x^2) = -<Phi> over an
+/// eccentric coplanar orbit (ring held circular), and R(y^2) over a circular
+/// orbit tilted by I against the ring, both for unit G m with the world at
+/// radius 1 and the ring at `rho`. `de[i]` and `dt[i]` are dR/d(x^2) and
+/// dR/d(y^2) at node i, less their value at zero amplitude (which is the
+/// first-order Laplace-Lagrange term, already in A and B).
+#[derive(Clone, Debug)]
+pub struct SelfTable {
+    pub de: [f64; SELF_NODES + 1],
+    pub dt: [f64; SELF_NODES + 1],
+}
+
+/// The disturbing function of a unit ring at `rho` on an orbit of radius 1
+/// with Poincare x^2 (eccentric, coplanar): the mean over the mean anomaly,
+/// taken as a sum over the eccentric anomaly E with weight 1 - e cos E.
+pub fn ring_on_ecc(rho: f64, x2: f64) -> f64 {
+    let e = m::sqrt((x2 * (1.0 - 0.25 * x2)).max(0.0));
+    let n = 256;
+    let mut s = 0.0;
+    for k in 0..n {
+        let ea = 2.0 * m::PI * (k as f64 + 0.5) / n as f64;
+        let w = 1.0 - e * m::cos(ea);
+        s += ring_potential(w, 0.0, rho) * w;
+    }
+    -s / n as f64
+}
+
+/// The same on a circular orbit of radius 1 tilted by I against the ring,
+/// y^2 = 4 sin^2(I/2): the mean over the orbit of the potential at
+/// R = sqrt(cos^2 u + sin^2 u cos^2 I), z = sin u sin I.
+pub fn ring_on_tilt(rho: f64, y2: f64) -> f64 {
+    let si2 = (0.25 * y2).clamp(0.0, 1.0);
+    // cos I = 1 - 2 sin^2(I/2); sin I = 2 sin(I/2) cos(I/2).
+    let ci = 1.0 - 2.0 * si2;
+    let sn = 2.0 * m::sqrt(si2 * (1.0 - si2));
+    let n = 64;
+    let mut s = 0.0;
+    for k in 0..n {
+        let u = 2.0 * m::PI * (k as f64 + 0.5) / n as f64;
+        let (cu, su) = (m::cos(u), m::sin(u));
+        let r = m::sqrt(cu * cu + su * su * ci * ci);
+        s += ring_potential(r, su * sn, rho);
+    }
+    -s / n as f64
+}
+
+/// d f / d v at `v` by a centred difference of step `h`, one-sided (second
+/// order) at the ends of [0, top].
+fn slope(f: &dyn Fn(f64) -> f64, v: f64, top: f64) -> f64 {
+    let h = 1.0e-3;
+    if v < h {
+        (-3.0 * f(v) + 4.0 * f(v + h) - f(v + 2.0 * h)) / (2.0 * h)
+    } else if v > top - h {
+        (3.0 * f(v) - 4.0 * f(v - h) + f(v - 2.0 * h)) / (2.0 * h)
+    } else {
+        (f(v + h) - f(v - h)) / (2.0 * h)
+    }
+}
+
+impl SelfTable {
+    fn build(rho: f64) -> Self {
+        let mut de = [0.0; SELF_NODES + 1];
+        let mut dt = [0.0; SELF_NODES + 1];
+        let fe = |v: f64| ring_on_ecc(rho, v);
+        let ft = |v: f64| ring_on_tilt(rho, v);
+        // Nodes in the square root of the amplitude, so they crowd at small e
+        // and tilt, where most worlds sit and the shift bends fastest for a
+        // near neighbour (a chord over even steps overstated Venus's own rate
+        // by 2 percent); the last sits just short of x^2 = 2 and y^2 = 4.
+        let ex = |i: usize| node(i, X2_TOP);
+        let ty = |i: usize| node(i, Y2_TOP);
+        let e0 = slope(&fe, 0.0, X2_TOP);
+        let t0 = slope(&ft, 0.0, Y2_TOP);
+        for i in 0..=SELF_NODES {
+            de[i] = slope(&fe, ex(i), X2_TOP) - e0;
+            dt[i] = slope(&ft, ty(i), Y2_TOP) - t0;
+        }
+        SelfTable { de, dt }
+    }
+
+    /// The own-rate shift per unit (G m / a) at eccentricity amplitude x^2.
+    pub fn ecc(&self, x2: f64) -> f64 {
+        lerp(&self.de, x2, X2_TOP)
+    }
+
+    /// The same for the mutual tilt, y^2.
+    pub fn tilt(&self, y2: f64) -> f64 {
+        lerp(&self.dt, y2, Y2_TOP)
+    }
+}
+
+/// Node i of a table over [0, top): even in the square root of the amplitude.
+fn node(i: usize, top: f64) -> f64 {
+    let u = i as f64 / (SELF_NODES as f64 + 0.5);
+    top * u * u
+}
+
+/// The table at amplitude `v`, straight between the nodes either side (in v).
+fn lerp(t: &[f64; SELF_NODES + 1], v: f64, top: f64) -> f64 {
+    let v = v.clamp(0.0, node(SELF_NODES, top));
+    let u = m::sqrt(v / top) * (SELF_NODES as f64 + 0.5);
+    let i = (m::floor(u) as usize).min(SELF_NODES - 1);
+    let (lo, hi) = (node(i, top), node(i + 1, top));
+    t[i] + (t[i + 1] - t[i]) * ((v - lo) / (hi - lo))
+}
+
+/// Step of the kept tables' grid in ln(rho): a part in a hundred of rho.
+const LN_RHO_STEP: f64 = 0.01;
+
+/// The table at grid point `key` (rho = exp(key LN_RHO_STEP)), built once and
+/// kept: it depends on nothing else. The keep is a cache of a pure function,
+/// so what it holds never changes an answer.
+fn grid_table(key: i64) -> Arc<SelfTable> {
+    static KEPT: Mutex<BTreeMap<i64, Arc<SelfTable>>> = Mutex::new(BTreeMap::new());
+    if let Some(t) = KEPT.lock().ok().and_then(|k| k.get(&key).cloned()) {
+        return t;
+    }
+    let t = Arc::new(SelfTable::build(m::exp(key as f64 * LN_RHO_STEP)));
+    if let Ok(mut k) = KEPT.lock() {
+        if k.len() >= 8192 {
+            k.clear();
+        }
+        k.insert(key, t.clone());
+    }
+    t
+}
+
+/// The table for a ring at `rho` (in units of the world's own radius): the
+/// kept grid tables either side, blended linearly in ln(rho). Every system
+/// draws on the same few thousand grid points, so formation's population
+/// runs and a star's mass loss (which widens every orbit alike) build almost
+/// nothing new; the tables vary smoothly with rho away from rho = 1, where
+/// the orbits would cross anyway.
+pub fn self_table(rho: f64) -> SelfTable {
+    let u = m::ln(rho) / LN_RHO_STEP;
+    let lo = m::floor(u);
+    let f = u - lo;
+    let (a, b) = (grid_table(lo as i64), grid_table(lo as i64 + 1));
+    let mut t = SelfTable {
+        de: [0.0; SELF_NODES + 1],
+        dt: [0.0; SELF_NODES + 1],
+    };
+    for i in 0..=SELF_NODES {
+        t.de[i] = a.de[i] + (b.de[i] - a.de[i]) * f;
+        t.dt[i] = a.dt[i] + (b.dt[i] - a.dt[i]) * f;
+    }
+    t
 }
 
 /// e^2 = x^2 (1 - x^2/4) and sqrt(1 - e^2) = 1 - x^2/2 for Poincare's x;
@@ -186,15 +376,12 @@ impl Secular {
         let n = ps.len();
         let mut a = vec![vec![0.0; n]; n];
         let mut b = vec![vec![0.0; n]; n];
-        // Each world's own-rate shift per unit x^2 (eccentricity) and y^2 (tilt).
-        let mut ke = vec![0.0; n];
-        // Tilt: by pair, on the mutual tilt, so the invariable plane stays a
-        // mode of zero frequency (the total angular momentum is kept).
-        let mut ki = vec![vec![0.0; n]; n];
+        // Each pair's own-rate table and its scale. The tilt terms go by pair,
+        // on the mutual tilt, so the invariable plane stays a mode of zero
+        // frequency (the total angular momentum is kept).
+        let mut selfs: Vec<Vec<Option<RingSelf>>> = vec![vec![None; n]; n];
         for j in 0..n {
-            let nj = m::sqrt(
-                crate::kepler::G * (star_mass + ps[j].mass) / (ps[j].a * ps[j].a * ps[j].a),
-            );
+            let nj = m::sqrt(G_AU * (star_mass + ps[j].mass) / (ps[j].a * ps[j].a * ps[j].a));
             for k in 0..n {
                 if j == k {
                     continue;
@@ -212,15 +399,11 @@ impl Secular {
                 a[j][k] = -f * b2;
                 b[j][j] -= f * b1;
                 b[j][k] = f * b1;
-                // Fourth-order self terms. In Poincare's variables (e^2 =
-                // x^2 (1 - x^2/4), s^2 = y^2 (1 - y^2/4) for a lone tilt)
-                // R = c2 x^2 + (c4 - c2/4) x^4, so the own rate is
-                // (2 c2 + (4 c4 - c2) x^2) / (n a^2); the same for the tilt.
-                let gm = crate::kepler::G * ps[k].mass;
-                let (c2, c4, d2, d4) = ring_terms(ps[j].a, ps[k].a);
+                // Own rates at all orders from this ring (`self_table`):
+                // the shift is 2 dR/d(x^2) / (n a^2), R per unit G m / a.
+                let gm = G_AU * ps[k].mass;
                 let na2 = nj * ps[j].a * ps[j].a;
-                ke[j] += gm * (4.0 * c4 - c2) / na2;
-                ki[j][k] = gm * (4.0 * d4 - d2) / na2;
+                selfs[j][k] = Some((self_table(ps[k].a / ps[j].a), 2.0 * gm / (ps[j].a * na2)));
             }
         }
         // Symmetrise with w_j = sqrt(m_j sqrt(a_j)): S = W A W^-1.
@@ -257,13 +440,13 @@ impl Secular {
             let mut ae = a.clone();
             let mut bi = b.clone();
             for j in 0..n {
-                let x2j = x2[j].min(2.0);
+                let x2j = x2[j].min(X2_TOP);
                 let s1e2 = 1.0 - 0.5 * x2j;
-                ae[j][j] +=
-                    ke[j] * x2j + gr_precession(star_mass + ps[j].mass, ps[j].a, s1e2 * s1e2, c);
+                ae[j][j] += gr_precession(star_mass + ps[j].mass, ps[j].a, s1e2 * s1e2, c);
                 for k in 0..n {
-                    if k != j {
-                        let t = ki[j][k] * y2[j][k].min(2.0);
+                    if let Some((tab, scale)) = &selfs[j][k] {
+                        ae[j][j] += scale * tab.ecc(x2j);
+                        let t = scale * tab.tilt(y2[j][k]);
                         bi[j][j] += t;
                         bi[j][k] -= t;
                     }
@@ -277,14 +460,14 @@ impl Secular {
                 let uy = mode_shares(&w, &vi, &ys);
                 for j in 0..n {
                     let mx: f64 = ux[j].iter().map(|(r, i)| r * r + i * i).sum();
-                    x2[j] += (mx.min(2.0) - x2[j]) * step;
+                    x2[j] += (mx.min(X2_TOP) - x2[j]) * step;
                     for k in 0..n {
                         let my: f64 = uy[j]
                             .iter()
                             .zip(&uy[k])
                             .map(|(a, b)| (a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1))
                             .sum();
-                        y2[j][k] += (my.min(2.0) - y2[j][k]) * step;
+                        y2[j][k] += (my.min(Y2_TOP) - y2[j][k]) * step;
                     }
                 }
             }
@@ -327,6 +510,79 @@ impl Secular {
         (0..n).map(|j| (out[j].0 / w[j], out[j].1 / w[j])).collect()
     }
 
+    /// Each world's share of each eccentricity mode, as a size in Poincare's
+    /// x (world by row, mode by column).
+    pub fn shares(&self, ps: &[Planet]) -> Vec<Vec<f64>> {
+        let (xs, _) = canonical(ps);
+        mode_shares(&self.weights, &self.ve, &xs)
+            .iter()
+            .map(|sh| sh.iter().map(|(r, i)| m::sqrt(r * r + i * i)).collect())
+            .collect()
+    }
+
+    /// The largest eccentricity each world reaches over its secular cycles:
+    /// its modes' shares add in size when their phases line up, which
+    /// quasi-periodic motion brings about in time (x_max = sum of |share|).
+    /// A world whose shares sum past x^2 = 2 has no orbit there: secular
+    /// change would take its angular momentum through zero, so it reaches
+    /// e = 1 (it crosses its neighbours or the star first).
+    pub fn reach(&self, ps: &[Planet]) -> Vec<f64> {
+        self.shares(ps)
+            .iter()
+            .map(|sh| {
+                let x: f64 = sh.iter().sum();
+                let xx = x * x;
+                if xx >= 2.0 {
+                    1.0
+                } else {
+                    m::sqrt(xx * (1.0 - 0.25 * xx))
+                }
+            })
+            .collect()
+    }
+
+    /// The largest tilt each world reaches to the reference plane, radians,
+    /// from its inclination modes' shares added in size (y = 2 sin(I/2) on a
+    /// near-circular orbit); pi where they would sum past y = 2.
+    pub fn tilt_reach(&self, ps: &[Planet]) -> Vec<f64> {
+        let (_, ys) = canonical(ps);
+        mode_shares(&self.weights, &self.vi, &ys)
+            .iter()
+            .map(|sh| {
+                let y: f64 = sh.iter().map(|(r, i)| m::sqrt(r * r + i * i)).sum();
+                if y >= 2.0 {
+                    m::PI
+                } else {
+                    2.0 * m::asin(0.5 * y)
+                }
+            })
+            .collect()
+    }
+
+    /// Years for each world's two largest eccentricity modes to come into
+    /// line from any start: half their beat period, pi / |g_a - g_b|. Zero
+    /// for a world one mode carries alone (its e hardly changes).
+    pub fn line_up_years(&self, ps: &[Planet]) -> Vec<f64> {
+        self.shares(ps)
+            .iter()
+            .map(|sh| {
+                let mut idx: Vec<usize> = (0..sh.len()).collect();
+                idx.sort_by(|a, b| sh[*b].total_cmp(&sh[*a]).then(a.cmp(b)));
+                match idx.as_slice() {
+                    [a, b, ..] if sh[*b] > 0.01 * sh[*a] => {
+                        let dg = (self.g[*a] - self.g[*b]).abs();
+                        if dg > 0.0 {
+                            m::PI / dg
+                        } else {
+                            f64::INFINITY
+                        }
+                    }
+                    _ => 0.0,
+                }
+            })
+            .collect()
+    }
+
     /// The planets after `dt` years (a and mass unchanged).
     pub fn advance(&self, ps: &[Planet], dt: f64) -> Vec<Planet> {
         let (xs, ys) = canonical(ps);
@@ -335,17 +591,31 @@ impl Secular {
         ps.iter()
             .zip(x2.iter().zip(&y2))
             .map(|(p, ((k, h), (q, pp)))| {
-                // x^2 <= 2 is e <= 1: the deficit cannot exceed Lambda.
-                let xx = (k * k + h * h).min(2.0);
-                let e = m::sqrt(xx * (1.0 - 0.25 * xx));
+                // A state past x^2 = 2, or with sin(I/2) past 1, has no orbit:
+                // linear theory has taken the angular momentum through zero.
+                // That orbit is radial, e = 1, and falls to the star (the
+                // ageing engine says so); its tilt is not read from the
+                // overflowing y, which is where a 180 degree tilt came from.
+                let xx = k * k + h * h;
+                let yy = q * q + pp * pp;
                 let s1e2 = 1.0 - 0.5 * xx;
                 // y = 2 sin(I/2) (1 - e^2)^(1/4).
-                let yy = q * q + pp * pp;
-                let si = (m::sqrt(yy) / (2.0 * m::sqrt(s1e2.max(1.0e-12)))).min(1.0);
+                let si2 = if s1e2 > 0.0 {
+                    yy / (4.0 * s1e2)
+                } else {
+                    f64::INFINITY
+                };
+                if si2 > 1.0 {
+                    return Planet {
+                        e: 1.0,
+                        varpi: m::atan2(*h, *k),
+                        ..*p
+                    };
+                }
                 Planet {
-                    e,
+                    e: m::sqrt(xx * (1.0 - 0.25 * xx)),
                     varpi: m::atan2(*h, *k),
-                    i: 2.0 * m::asin(si),
+                    i: 2.0 * m::asin(m::sqrt(si2)),
                     node: m::atan2(*pp, *q),
                     ..*p
                 }
@@ -353,6 +623,9 @@ impl Secular {
             .collect()
     }
 }
+
+/// A ring's own-rate table and its scale.
+type RingSelf = (SelfTable, f64);
 
 /// One (cos, sin) pair per world.
 type Pairs = Vec<(f64, f64)>;

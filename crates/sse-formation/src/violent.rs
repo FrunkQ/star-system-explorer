@@ -104,6 +104,9 @@ pub const CIRC_Q_AU: f64 = 0.05;
 /// How far ahead the cascade looks, Myr after the gas leaves (later instabilities are F7's).
 pub const HORIZON_MYR: f64 = 10_000.0;
 pub const MAX_EVENTS: u64 = 200;
+/// Mutual inclinations of compact multi-planet systems: Rayleigh with a
+/// scale of about 1.5 degrees (Fabrycky et al. 2014, ApJ 790, 146).
+pub const INCLINATION_SCALE_DEG: f64 = 1.5;
 
 pub type WaterFrom = Vec<(String, u64)>;
 
@@ -239,6 +242,10 @@ pub struct World {
     pub scattered: bool,
     pub spin_hours: f64,
     pub obliquity_deg: f64,
+    /// Longitude of pericentre, node and inclination to the system's plane,
+    /// radians (drawn when the violent phase starts; secular change reads them).
+    #[serde(default)]
+    pub angles: [f64; 3],
     #[serde(skip)]
     version: u64,
     #[serde(skip)]
@@ -793,6 +800,36 @@ impl Ctx<'_> {
             * (a.a_au + b.a_au);
         (b.a_au * (1.0 - b.e) - a.a_au * (1.0 + a.e)) / rh
     }
+    /// How far secular change takes each orbit, with the time its modes need
+    /// to line up (`secular::Secular::reach`, `line_up_years`): a pair whose
+    /// orbits are apart today can be brought to cross by the rest of the
+    /// system's pull (sunlike 36's inner worlds, thread "Fix orbits pumped past
+    /// their valid range", 7 Dec 2026). Worlds in today's order.
+    fn secular_reach(&self) -> (Vec<f64>, Vec<f64>) {
+        let ps: Vec<crate::secular::Planet> = self
+            .worlds
+            .iter()
+            .map(|w| crate::secular::Planet {
+                mass: w.mass_earth() / MSUN_IN_EARTH,
+                a: w.a_au,
+                e: w.e,
+                varpi: w.angles[0],
+                node: w.angles[1],
+                i: w.angles[2],
+            })
+            .collect();
+        let s = crate::secular::Secular::new(self.host, &ps);
+        (s.reach(&ps), s.line_up_years(&ps))
+    }
+    /// The gap of pair (i, i + 1) in mutual Hill radii with each orbit at
+    /// eccentricities `e`.
+    fn hill_at(&self, i: usize, e: &[f64]) -> f64 {
+        let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
+        let rh = m::cbrt((a.mass_earth() + b.mass_earth()) / (3.0 * MSUN_IN_EARTH * self.host))
+            * 0.5
+            * (a.a_au + b.a_au);
+        (b.a_au * (1.0 - e[i + 1]) - a.a_au * (1.0 + e[i])) / rh
+    }
     fn protected(&self, i: usize) -> bool {
         matches!(&self.worlds[i + 1].resonance, Some((id, _, _)) if *id == self.worlds[i].id)
     }
@@ -856,6 +893,7 @@ impl Ctx<'_> {
             return None;
         }
         let deltas: Vec<f64> = (0..n - 1).map(|i| self.hill(i)).collect();
+        let (reach, line_up) = self.secular_reach();
         let mut best: Option<(f64, usize)> = None;
         for i in 0..n - 1 {
             if self.protected(i) {
@@ -874,14 +912,20 @@ impl Ctx<'_> {
                 &b.version.to_be_bytes(),
             ]);
             let p_yr = m::pow(a.a_au, 1.5) / m::sqrt(self.host);
+            // Apart today but brought within Gladman's limit by secular
+            // change: the pair crosses once its modes line up.
+            let mut wait_myr = 0.0;
             let log_orbits = if multi {
                 0.951 * dl.max(0.0) - 1.202 + T_SCATTER_DEX * self.d.normal(key >> 2)
             } else if dl < 2.0 * m::sqrt(3.0) {
                 1.0 + 0.5 * self.d.unit(key)
+            } else if self.hill_at(i, &reach) < 2.0 * m::sqrt(3.0) {
+                wait_myr = line_up[i].max(line_up[i + 1]) * 1e-6;
+                1.0 + 0.5 * self.d.unit(key)
             } else {
                 continue;
             };
-            let start = a.changed_myr.max(b.changed_myr);
+            let start = a.changed_myr.max(b.changed_myr) + wait_myr;
             let t = start + p_yr * m::pow(10.0, log_orbits) * 1e-6;
             if best.is_none_or(|(bt, _)| t < bt) {
                 best = Some((t, i));
@@ -1701,6 +1745,19 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
             scattered: false,
             spin_hours: 0.0,
             obliquity_deg: 0.0,
+            angles: {
+                // Pericentre and node uniform, inclination Rayleigh, each
+                // world's own draws by its id.
+                let u = |s: &[u8]| {
+                    d.unit(fnv(&[b"angles", b.id.as_bytes(), s]))
+                        .clamp(1e-12, 1.0 - 1e-12)
+                };
+                [
+                    2.0 * m::PI * u(b"varpi"),
+                    2.0 * m::PI * u(b"node"),
+                    INCLINATION_SCALE_DEG * m::PI / 180.0 * m::sqrt(-2.0 * m::ln(u(b"i"))),
+                ]
+            },
             version: 0,
             changed_myr: t0,
             last_event: None,
@@ -2057,6 +2114,7 @@ pub fn protoplanets_of(worlds: &[World], system: &Address) -> Vec<crate::early::
                 by_group: by,
                 gas: w.gas as f64 * k,
                 giant_share: w.giant_share,
+                angles: Some(w.angles.map(|x| x * 180.0 / m::PI)),
             }
         })
         .collect()

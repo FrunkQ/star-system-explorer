@@ -251,6 +251,9 @@ impl sse_physics::Settings for TimeSettings {
     }
 }
 
+/// A world a detailed window set loose: address, name, semi-major axis before.
+type Lost = (String, String, f64);
+
 impl<'a> Ageing<'a> {
     pub fn new(settings: &'a TimeSettings, spec: &'a SystemSpec) -> Result<Self, String> {
         Ok(Ageing {
@@ -446,9 +449,6 @@ impl<'a> Ageing<'a> {
             if alive.len() >= 2 {
                 let next = Secular::new(mb, &alive).advance(&alive, (tb - ta) * 1.0e6);
                 for (lp, np) in live.iter_mut().filter(|x| x.here()).zip(next) {
-                    // First-order theory is linear in e and i; for crowded,
-                    // massive generated systems it can overshoot. Keep the last
-                    // good value if it fails, and stay bound.
                     if !(np.e.is_finite()
                         && np.i.is_finite()
                         && np.varpi.is_finite()
@@ -456,7 +456,27 @@ impl<'a> Ageing<'a> {
                     {
                         continue;
                     }
-                    lp.p.e = np.e.clamp(0.0, 0.99);
+                    // Secular change can carry an orbit through e = 1 (`Secular::
+                    // advance`): it falls into the star. Formation resolves pairs
+                    // that secular change brings to cross, so this is the rare
+                    // world the rest of the system drives straight inward.
+                    if np.e >= 1.0 {
+                        lp.engulfed = true;
+                        ev(
+                            &mut run,
+                            tb,
+                            "engulfed",
+                            vec![lp.spec.address.clone(), self.spec.star_address.clone()],
+                            format!(
+                                "the slow pull of the other worlds stretched {}'s orbit at {:.2} au until it plunged into {} (secular change near a secular resonance, as the nu6 resonance drives asteroids into the Sun: Farinella et al. 1994)",
+                                lp.spec.name, lp.p.a, self.spec.name
+                            ),
+                            "sketch",
+                            &[("orbit_au", lp.p.a), ("star_mass", mb)],
+                        );
+                        continue;
+                    }
+                    lp.p.e = np.e;
                     lp.p.varpi = np.varpi;
                     lp.p.i = np.i;
                     lp.p.node = np.node;
@@ -557,9 +577,20 @@ impl<'a> Ageing<'a> {
                 }
                 // Transitions open a detailed window.
                 let reason = format!("{kind}: check the orbits directly");
-                if let Some(wr) = self.window(tb, &mut live, &reason) {
+                if let Some((wr, lost)) = self.window(tb, &mut live, &reason) {
                     run.work += wr.steps;
                     run.windows.push(wr);
+                    for (who, name, a0) in lost {
+                        ev(
+                                &mut run,
+                                tb,
+                                "unbound",
+                                vec![who, self.spec.star_address.clone()],
+                                format!("a close passage in the detailed window threw {name} out of the system from {a0:.2} au"),
+                                "sketch",
+                                &[("orbit_au", a0)],
+                            );
+                    }
                 }
                 if ph == Phase::WhiteDwarf {
                     colour = sn.colour.clone();
@@ -574,9 +605,20 @@ impl<'a> Ageing<'a> {
                 if d < s.window_hill && last_hill.is_none_or(|h| d < 0.9 * h) {
                     last_hill = Some(d);
                     let reason = format!("{x} and {y} are {d:.2} mutual Hill radii apart");
-                    if let Some(wr) = self.window(tb, &mut live, &reason) {
+                    if let Some((wr, lost)) = self.window(tb, &mut live, &reason) {
                         run.work += wr.steps;
                         run.windows.push(wr);
+                        for (who, name, a0) in lost {
+                            ev(
+                                    &mut run,
+                                    tb,
+                                    "unbound",
+                                    vec![who, self.spec.star_address.clone()],
+                                    format!("a close passage in the detailed window threw {name} out of the system from {a0:.2} au"),
+                                    "sketch",
+                                    &[("orbit_au", a0)],
+                                );
+                        }
                     }
                 }
             }
@@ -750,7 +792,9 @@ impl<'a> Ageing<'a> {
     /// A detailed window at age `t`: the surviving planets integrated for
     /// the window's years with the star's mass following its wind table;
     /// the orbits are written back from the window's end.
-    fn window(&self, t: f64, live: &mut [Live], reason: &str) -> Option<WindowReport> {
+    /// Worlds the window ends on escaping orbits are set loose and returned
+    /// (address, name, semi-major axis before).
+    fn window(&self, t: f64, live: &mut [Live], reason: &str) -> Option<(WindowReport, Vec<Lost>)> {
         let s = self.settings;
         // A planet the giant's tide has dragged to the star in this step is
         // engulfed by the check that follows; it is not integrated.
@@ -810,9 +854,15 @@ impl<'a> Ageing<'a> {
         // with Jupiter swings its a by a few parts in a thousand), so the
         // mean orbits are kept unless the window found a real change.
         let written_back = max_da > s.window_rewrite_da;
+        let mut lost = vec![];
         for (el, &k) in els.iter().zip(&idx) {
             let lp = &mut live[k];
             lp.mean = el.mean;
+            if !(el.a > 0.0 && el.e < 1.0) {
+                lost.push((lp.spec.address.clone(), lp.spec.name.clone(), lp.p.a));
+                lp.unbound = true;
+                continue;
+            }
             if written_back {
                 lp.p.a = el.a;
                 lp.p.e = el.e;
@@ -821,16 +871,19 @@ impl<'a> Ageing<'a> {
                 lp.p.varpi = el.node + el.peri;
             }
         }
-        Some(WindowReport {
-            age_myr: t,
-            reason: reason.into(),
-            years: n as f64 * dt,
-            steps: n,
-            energy_error: ((e1 - e0) / e0).abs(),
-            max_da,
-            max_da_planet,
-            written_back,
-        })
+        Some((
+            WindowReport {
+                age_myr: t,
+                reason: reason.into(),
+                years: n as f64 * dt,
+                steps: n,
+                energy_error: ((e1 - e0) / e0).abs(),
+                max_da,
+                max_da_planet,
+                written_back,
+            },
+            lost,
+        ))
     }
 
     fn snapshot(&self, t: f64, live: &[Live]) -> Snapshot {

@@ -200,8 +200,11 @@ pub fn solve(
                     by_group: [0.32, 0.68, 0.0, 0.0, 0.0, 0.0],
                     gas: 0.0,
                     giant_share: 0.0,
+                    angles: None,
                 });
                 p.address = address.clone();
+                // A pinned world is its own: its angles are drawn by its address.
+                p.angles = None;
                 apply(&mut p, pin);
                 protos.push(p);
                 pinned_idx.push(protos.len() - 1);
