@@ -2067,11 +2067,11 @@ pub enum ChangeItem {
         /// `make: "number"`: a Number made on its own.
         #[serde(default)]
         #[ts(optional)]
-        number: Option<NumberForm>,
+        number: Option<Box<NumberForm>>,
         /// `make: "table"`: a Table made on its own.
         #[serde(default)]
         #[ts(optional)]
-        table: Option<TableForm>,
+        table: Option<Box<TableForm>>,
     },
     /// Edits to a flow, as a list, applied to it as the sets so far left it.
     Flow { flow: String, edits: Vec<FlowEdit> },

@@ -145,8 +145,9 @@ fn alexs_example_a_table_and_a_factor_on_bare_world_warmth_reaches_mars() {
     let (b, a, reach) = value(&r, "planet.equilibrium_temperature");
     // Mars's starlight is about 586 W/m², between the 500 and 700 rows.
     let s: f64 = 1361.0 / (1.523679f64 * 1.523679);
-    let kk = 1.05 + (s.ln() - 500f64.ln()) / (700f64.ln() - 500f64.ln()) * (1.03 - 1.05);
-    let want = b * (1.05 * kk).powf(0.25);
+    use sse_core::math::{ln, pow};
+    let kk = 1.05 + (ln(s) - ln(500.0)) / (ln(700.0) - ln(500.0)) * (1.03 - 1.05);
+    let want = b * pow(1.05 * kk, 0.25);
     assert!((a - want).abs() < 1e-3, "{b} -> {a}, want {want}");
     assert!(reach.contains("Follows"), "{reach}");
     // The pack carries the Number, the Table and the new working, and the
@@ -200,7 +201,7 @@ fn feeding_a_letter_from_a_table_lets_the_working_stop_reading_that_input() {
     let (b, a, _) = value(&r, "planet.equilibrium_temperature");
     // Mars's albedo is 0.25; read as 0.5, T scales by (0.5 / 0.75)^(1/4).
     assert!(
-        (a - b * (0.5f64 / 0.75).powf(0.25)).abs() < 1e-6 * b,
+        (a - b * sse_core::math::pow(0.5 / 0.75, 0.25)).abs() < 1e-6 * b,
         "{b} -> {a}"
     );
 }
