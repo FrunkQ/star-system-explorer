@@ -34,7 +34,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Galaxy3D from "../../../views/galaxy-3d/src/Galaxy3D.svelte";
-  import { journeyPose, type JourneyCamera, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, journeyPose, type JourneyCamera, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -54,7 +54,7 @@
   /** Galaxy3D's field of view, degrees (its FOV). */
   const FOV_DEG = 45;
   /** A kiloparsec in metres (IAU 2015 B2). */
-  const KPC_M = 3.0856775814913673e19;
+  const KPC_M = constant("pc") * 1e3;
   let chart = $state.raw<Chart | null>(null);
   let place = $state.raw<{ address: string; kpc: [number, number, number] } | null>(null);
   let read = $state(false);

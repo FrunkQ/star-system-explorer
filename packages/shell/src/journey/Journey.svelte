@@ -34,7 +34,7 @@
   import JourneyWeb from "./JourneyWeb.svelte";
   import JourneyGalaxy from "./JourneyGalaxy.svelte";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ZOOM_IN_FROM, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, constant, ZOOM_IN_FROM, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -63,7 +63,7 @@
   /** Handing over below the galaxy, the journey closes in on the system's neighbourhood before it fades: a few
    * kiloparsecs across, about as close as the galaxy's picture still says something (its face is drawn a few hundred
    * parsecs a pixel). Local stars, the level that would carry on from here, has no view yet. */
-  const HANDOVER_END_M = 3 * 3.0856775814913673e19;
+  const HANDOVER_END_M = 3e3 * constant("pc");
   /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
   let closeIn = $state(false);
   const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from: "web" }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
