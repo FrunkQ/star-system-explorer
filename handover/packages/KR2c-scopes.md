@@ -20,9 +20,9 @@ app" (drive API design 4.1, 4.2): scopes `system`, `clock`, `sky`, `flights`, `s
 - **A player's replayed change moves their stamps** as its own op says (`#call`'s replay path), so a player's screens
   redraw after the GM's edit; the p2p test checks the phone's system stamp moves. New ops from the permission check
   declare theirs: `set_caller` and `replay` touch every scope.
-- **21 hand bumps removed** where they followed a write the watch now covers: body card and Aboard and Constructs
+- **20 hand bumps removed** where they followed a write the watch now covers: body card and Aboard and Constructs
   known (set and undo), construct add, design, facts and retire, ship build kept, the ship builder's design, pictures,
-  Orac's reveals, your systems (grow, place, link, unlink), sector import and rolls, world sheet rolls, App's adopted.
+  Orac's reveals, your systems (grow, place, link, unlink), sector import and rolls, world sheet rolls. App's adopted keeps its bump: choosing a system must redraw even when the adopt landed before the watch was in place.
 - **The kernel store's budget by device** (kept-results design 3.5): the worker sets it from `navigator.deviceMemory`
   through the wasm `Kernel::set_budget`: 48 MB at 2 GB or less, 128 MB below 8 GB or unknown, 384 MB at 8 GB (the
   most Chromium reports). Nothing set it before, so every device ran at 128 MB, and a zoom across six or seven worlds

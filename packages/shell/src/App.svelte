@@ -1585,6 +1585,9 @@
     adoptedSystems = [...adoptedSystems.filter((x) => !systems.some((y) => y.system === x.system)), ...systems];
     whatNote = note;
     status = { ...status, hash };
+    // Choosing a system is not only a write: the screens read the new system now, even when the adopt landed before
+    // the session's watch was in place (a first visit's Sol door).
+    ws.revision++;
   }
   let branchHash = $state("");
   let whatNote = $state<string | null>(null);
