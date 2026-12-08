@@ -211,7 +211,9 @@
       return [{ i, l, d: `M ${x1} ${AXIS_Y} Q ${(x1 + x2) / 2} ${AXIS_Y - lift * 2} ${x2} ${AXIS_Y}` }];
     }),
   );
-  const nameOf = (a: string) => at(a)?.name ?? a;
+  // A place's name from the plan's places, else from the chart: a name never waits on a plan (the plan is asked again
+  // after a change to the flight and is gone a moment meanwhile, so "Put back" said the body's address, 8 Dec 2026).
+  const nameOf = (a: string) => at(a)?.name ?? scene.subjects.find((x) => x.address === a)?.label ?? a;
   // What the ship can do where the voyage ends: an adopted system's own record on the GM's seat (its air), else the chart's system.
   const atAsk = $derived.by((): ShipAtWorldAsk | null => {
     const dest = v?.to;
