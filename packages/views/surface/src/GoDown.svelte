@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type SkyTable } from "../../../renderer/src/index.ts";
+  import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable } from "../../../renderer/src/index.ts";
   import { say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let { session, system, body, label, day, first, sunRadius = 0.001 }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number } = $props();
@@ -113,12 +113,32 @@
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
     const img = g.createImageData(f.width, f.height);
-    drawInside(fh, table, { yaw, pitch, fov: 1.15, sun, sun_radius: sunRadius, exposure }, f.width, f.height, img.data);
+    drawInside(fh, table, { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure }, f.width, f.height, img.data);
     g.putImageData(img, 0, 0);
   }
   $effect(() => {
     if (!canvas || !viewEl) return;
-    const s = createStage({ host: viewEl, canvas2d: canvas, backend: "canvas2d", pixelRatio: (w) => (flying ? 320 : 640) / Math.max(1, w), animate: () => flying, paintPlain: paint });
+    const s = createStage({
+      host: viewEl,
+      canvas2d: canvas,
+      backend: "canvas2d",
+      pixelRatio: (w) => (flying ? 320 : 640) / Math.max(1, w),
+      animate: () => flying,
+      paintPlain: paint,
+      // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
+      // around (the picture follows the hand, the field across the height), its arrows too; no zoom, so the wheel stays
+      // the page's. The depth is the line's, not the camera's, so the port reports no pose yet and says why.
+      camera: {
+        target: canvas,
+        get: camNow,
+        set: camTake,
+        limits: () => ({ pitch: 1.45, near: 1, far: 1 }),
+        fovY: () => FOV,
+        wheel: false,
+        toPose: () => null,
+        fromPose: () => "the way down is placed by its depth on the line, not by a pose yet",
+      },
+    });
     stage = s;
     return () => {
       s.dispose();
@@ -126,22 +146,21 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, yaw, pitch, exposure, sun, flying];
+    void [fh, station, mu0, exposure, sun, flying];
     untrack(() => stage)?.invalidate();
   });
-  let dragging: { x: number; y: number; yaw: number; pitch: number } | null = null;
-  function down(e: PointerEvent) {
-    dragging = { x: e.clientX, y: e.clientY, yaw, pitch };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent) {
-    if (!dragging || !canvas) return;
-    const k = 1.15 / canvas.clientHeight;
-    yaw = dragging.yaw - (e.clientX - dragging.x) * k;
-    pitch = Math.max(-1.45, Math.min(1.45, dragging.pitch + (e.clientY - dragging.y) * k));
-  }
-  function up() {
-    dragging = null;
+  $effect(() => {
+    void [yaw, pitch];
+    untrack(() => stage)?.moved();
+  });
+  // The look about as the one controller sees it (renderer stage/control.ts): the eye held where the line hangs, the
+  // head turned (its yaw the other way round from this view's, which turns clockwise), the march's field.
+  const FOV = 1.15;
+  const camNow = (): OrbitCam => ({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [0, 0, 0], head: { yaw: -yaw, pitch } }, fov: FOV });
+  function camTake(o: OrbitCam) {
+    if (!o.held) return;
+    yaw = -o.held.head.yaw;
+    pitch = Math.max(-1.45, Math.min(1.45, o.held.head.pitch));
   }
 
   // ── The sounding line ─────────────────────────────────────────────────────────────────────
@@ -196,7 +215,7 @@
   {:else}
     <div class="stage">
       <div class="view" bind:this={viewEl}>
-        <canvas bind:this={canvas} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
+        <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
           <p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>

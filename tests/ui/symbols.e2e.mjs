@@ -7,33 +7,23 @@
 // theme; the state hash never moves; the players' chart draws the same
 // symbols under their theme (no colour under the one-colour theme).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
 import { ALL_THEMES } from "../../packages/skins/player/src/index.ts";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8900 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(base + "#chart");
+    collectErrors(page, errors);
+    await startAt(page, base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     const hash = await page.getAttribute("[data-state-hash]", "data-state-hash");
     const chartMark = (body) => page.locator(`.area-chart [role=button][aria-label^='${body}'] [data-mark]`).getAttribute("data-mark");
@@ -127,8 +117,8 @@ try {
 
     // Phone width: no sideways scroll.
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     await go(phone, "symbols");
     const pw = await phone.evaluate(() => document.scrollingElement.scrollWidth);
@@ -138,7 +128,7 @@ try {
 
     // The players' chart: the same symbols under the player's theme.
     const players = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    players.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(players, errors);
     await players.goto(`${base}players.html`);
     await players.locator("[data-view='sse.view.card'] article").waitFor();
     await players.getByRole("group", { name: "Sensor data" }).getByRole("button", { name: "Scanned" }).click();

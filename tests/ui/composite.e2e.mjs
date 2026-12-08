@@ -5,24 +5,14 @@
 // drawn once per band and laid into one picture. Unticking a band takes its layer away; a preset sets the mix. The
 // flat chart lists Composite quiet with its reason. On a phone at most two bands are laid. Choosing writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go } from "./nav.mjs";
+import { chromium, devices, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 600 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
 
 try {
@@ -30,7 +20,7 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
@@ -91,7 +81,7 @@ try {
   // A phone lays at most two bands, and says why on the third.
   const phone = await browser.newContext({ ...devices["Pixel 7"] });
   const p = await phone.newPage();
-  p.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(p, errors);
   await p.goto(root + "#chart");
   await ready(p);
   const pvc = p.locator(".viewbar [data-view-controls]");

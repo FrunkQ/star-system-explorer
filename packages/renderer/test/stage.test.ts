@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { betweenCams, flyCam, holdCam, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, slideCam, turnCam, wheelCam, zoomCam, KEY_TURN, TURN_PER_PX, WHEEL_STEP, type OrbitCam } from "../src/stage/control.ts";
-import { cameraAxes, discPx, pickItem, projectPoint, type StageCamera } from "../src/stage/project.ts";
+import { cameraAxes, clearCentre, coverOf, discPx, pickItem, projectPoint, sameCover, type StageCamera } from "../src/stage/project.ts";
 
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} against ${b}`);
 const o0: OrbitCam = { yaw: 0, pitch: 0.2, dist: 10, pan: [0, 0] };
@@ -124,4 +124,25 @@ test("a press picks the item whose drawn disc it lands on, else the nearest with
   const sx = 100 + (3 / 10) * 50;
   assert.equal(pickItem(persp, 200, 100, items, sx + 5, 50), "small");
   assert.equal(pickItem(persp, 200, 100, items, sx + 30, 90), null);
+});
+
+// PRESS2 (7 Dec 2026): the side card covered Uranus and Neptune at a laptop's size; the line of sight now goes through
+// the middle of what the card leaves clear, the same way in the live picture, the labels and presses.
+test("a card over the picture moves the line of sight to the middle of what it leaves clear", () => {
+  const pic = { left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600 };
+  const card = { left: 596, top: 24, right: 976, bottom: 500, width: 380, height: 476 };
+  const cover = coverOf(pic, card)!;
+  assert.deepEqual(cover, { left: 0, top: 0, right: 416, bottom: 0 });
+  const c = clearCentre(1000, 600, cover);
+  near(c[0], 0.292), near(c[1], 0.5);
+  // The camera's axis lands there, so a world straight ahead is drawn left of the card.
+  const p = projectPoint({ ...persp, centre: c }, 1000, 600, [0, 0, -1])!;
+  near(p.x, 292), near(p.y, 300);
+  assert.ok(p.x < card.left);
+  // A phone's sheet up from the foot, a card off the picture, and a card past half the width (held at half).
+  assert.deepEqual(coverOf(pic, { left: 0, top: 400, right: 1000, bottom: 600, width: 1000, height: 200 }), { left: 0, top: 0, right: 0, bottom: 212 });
+  assert.equal(coverOf(pic, { left: 1010, top: 0, right: 1300, bottom: 600, width: 290, height: 600 }), null);
+  near(clearCentre(1000, 600, { left: 0, top: 0, right: 900, bottom: 0 })[0], 0.25);
+  assert.deepEqual(clearCentre(1000, 600, null), [0.5, 0.5]);
+  assert.ok(sameCover(cover, { ...cover, right: 416.3 }) && !sameCover(cover, null) && sameCover(null, undefined));
 });

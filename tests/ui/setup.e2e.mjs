@@ -12,21 +12,15 @@
 // and from a file, a bad one refused, and a composed screen handed to the
 // players page, which also loads a report by name.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8300 + Math.floor(Math.random() * 300);
+const { screens, engines } = cli();
+const server = await serve();
+const port = server.port;
 const url = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 const squash = (t) => t.replace(/\s+/g, " ").trim();
 
 try {
@@ -34,7 +28,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     const stateHash = await page.getAttribute("[data-state-hash]", "data-state-hash");
@@ -142,7 +136,7 @@ try {
     await pp.locator("[data-screen-id='sse.screen.players.flow-test'][data-layout='flow']").waitFor();
     assert.equal(await pp.locator("[data-screen-id] [data-view]").count(), 2);
     const report = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    report.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(report, errors);
     await report.goto(`${url}players.html?screen=players.survey.screen.json`);
     await report.locator("[data-screen-id='sse.screen.players.tarn-survey'][data-layout='page']").waitFor();
     assert.match(await report.locator(".kicker").innerText(), /seen through survey/i);
