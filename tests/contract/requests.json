@@ -1251,8 +1251,7 @@
   "save": "not json"
  },
  {
-  "op": "read_world_stack",
-  "fixture": "tarn"
+  "op": "read_world_stack"
  },
  {
   "op": "read_world_stack",
@@ -1278,7 +1277,7 @@
  },
  {
   "op": "read_world_stack",
-  "fixture": "pluto"
+  "body": "u:kestrel/sys:1/body:3"
  },
  {
   "op": "read_light",

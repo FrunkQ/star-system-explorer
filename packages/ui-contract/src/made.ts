@@ -6,9 +6,12 @@
 // campaign (proved by running: a lens, a style, a symbology, a recipe and a composed screen were all missing from the
 // save). A new kind is one line in MADE_KINDS.
 //
-// Each kind is a list of documents with an `id`. They live in this browser's storage under `sse4.made.<kind>`; "Reset
-// settings" keeps them (your-data.ts), "Clear everything" does not.
+// Each kind is a list of documents with an `id`. They belong to the open campaign (launch review 3.6, 7 Dec 2026: before,
+// everything a GM ever made on the device was copied into every campaign file, so campaign B's file carried campaign A's
+// things) and live in this browser's storage under `sse4.made.<campaign id>.<kind>`; "Reset settings" keeps them
+// (your-data.ts), "Clear everything" does not, and starting fresh forgets the old campaign's (`forgetMade`).
 import type { Json } from "./json.ts";
+import { campaignId } from "./campaign-id.ts";
 
 export const MADE_KINDS = {
   /** View lenses the user made (`sse.lens/1` documents, view-lens.ts). */
@@ -40,22 +43,36 @@ function storage(): Storage | null {
   }
 }
 
-/** The documents of one kind on this device (an empty list when none, or storage is blocked). */
+/** Where one kind of the open campaign's things is kept. */
+export const madeKey = (kind: MadeKind, campaign = campaignId()): string => `${MADE_PREFIX}${campaign}.${kind}`;
+
+// Things kept before they belonged to a campaign (`sse4.made.<kind>`) are moved into the open campaign once.
+function adopt(kind: MadeKind, s: Storage): void {
+  const old = MADE_PREFIX + kind;
+  const was = s.getItem(old);
+  if (was === null) return;
+  if (s.getItem(madeKey(kind)) === null) s.setItem(madeKey(kind), was);
+  s.removeItem(old);
+}
+
+/** The open campaign's documents of one kind (an empty list when none, or storage is blocked). */
 export function readMade(kind: MadeKind): Json[] {
   try {
-    const raw = JSON.parse(storage()?.getItem(MADE_PREFIX + kind) ?? "[]") as unknown;
+    const s = storage();
+    if (s) adopt(kind, s);
+    const raw = JSON.parse(s?.getItem(madeKey(kind)) ?? "[]") as unknown;
     return Array.isArray(raw) ? (raw.filter(isDoc) as unknown as Json[]) : [];
   } catch {
     return [];
   }
 }
 
-/** Keep the documents of one kind on this device; null when kept, else why not. Everyone watching hears of it. */
+/** Keep the open campaign's documents of one kind; null when kept, else why not. Everyone watching hears of it. */
 export function writeMade(kind: MadeKind, docs: readonly unknown[]): string | null {
   const s = storage();
   if (!s) return "this browser does not allow storage here";
   try {
-    s.setItem(MADE_PREFIX + kind, JSON.stringify(docs.filter(isDoc)));
+    s.setItem(madeKey(kind), JSON.stringify(docs.filter(isDoc)));
   } catch (e) {
     return /quota/i.test(String(e)) ? "this browser's storage is full" : "this browser does not allow storage here";
   }
@@ -63,7 +80,7 @@ export function writeMade(kind: MadeKind, docs: readonly unknown[]): string | nu
   return null;
 }
 
-/** Everything the user made, by kind, for the campaign file (kinds with nothing are left out). */
+/** Everything made for the open campaign, by kind, for its file (kinds with nothing are left out). */
 export function allMade(): Made {
   const out: Made = {};
   for (const k of Object.keys(MADE_KINDS) as MadeKind[]) {
@@ -73,8 +90,11 @@ export function allMade(): Made {
   return out;
 }
 
-/** The campaign's documents beside this device's: same id, the campaign's copy; this device's others stay. */
-export function mergeMade(kept: Made | undefined): void {
+/**
+ * A reopened campaign's things put back as its own: same id, the save's copy; anything kept here for this campaign
+ * since its last save (made just before the page closed) stays.
+ */
+export function takeMade(kept: Made | undefined): void {
   if (!kept || typeof kept !== "object") return;
   for (const k of Object.keys(MADE_KINDS) as MadeKind[]) {
     const theirs = Array.isArray(kept[k]) ? kept[k]!.filter(isDoc) : [];
@@ -82,6 +102,13 @@ export function mergeMade(kept: Made | undefined): void {
     const ids = new Set(theirs.map((d) => (d as { id: string }).id));
     writeMade(k, [...readMade(k).filter((d) => !ids.has((d as unknown as { id: string }).id)), ...theirs]);
   }
+}
+
+/** Forget a campaign's things on this device (it was started over, or forgotten). */
+export function forgetMade(campaign: string): void {
+  const s = storage();
+  if (!s) return;
+  for (const k of Object.keys(MADE_KINDS) as MadeKind[]) s.removeItem(madeKey(k, campaign));
 }
 
 /** Hear when a kind changes on this page (written, or put back from a campaign); returns the way to stop. */

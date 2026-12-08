@@ -1,0 +1,7 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "kestrel", "seed": "kestrel"},
+ {"op": "adopt", "formation": {"seed": "kernel-form-6", "system": "u:kestrel/sys:40", "star_pins": {"primary_mass": 1.0}}},
+ {"op": "read_world_stack", "body": "u:kestrel/sys:40/body:0"},
+ {"op": "read_world_stack", "body": "u:kestrel/sys:40/body:99"}
+]

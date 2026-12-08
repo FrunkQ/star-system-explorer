@@ -35,3 +35,16 @@ test("the card's flat map is laid from the very faces True wears, the same way r
   assert.ok(lit > n * 0.03 && lit < n * 0.4, `the bright quarter shows on the map: ${lit} of ${n}`);
   assert.ok(agree > n * 0.97, `pixels agreeing with True's flat picture: ${agree} of ${n}`);
 });
+
+// PRESS1b (7 Dec 2026): a rocky world's ground picture is made in the giant-detail worker from a structured copy of
+// its tiles and stains; the copy must make the very same picture and face pictures.
+test("the worker's copy of the tiles makes the same ground picture", () => {
+  const tiles = [0, 1, 2, 3, 4, 5].map((f) => tile(f));
+  const page = trueSurface(tiles, 64, 32)!;
+  const worker = trueSurface(structuredClone(tiles), 64, 32)!;
+  assert.deepEqual([...worker.data], [...page.data]);
+  assert.deepEqual(worker.faces!.faces.map((f) => f && [...f.rgb]), page.faces!.faces.map((f) => f && [...f.rgb]));
+  assert.equal(worker.faces!.signature, page.faces!.signature);
+  // And what comes back crosses again whole (the worker posts it to the page).
+  assert.deepEqual([...structuredClone(worker).data], [...page.data]);
+});

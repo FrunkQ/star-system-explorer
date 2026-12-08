@@ -23,7 +23,7 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
 }
 
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -1415,6 +1415,11 @@ fn airless_ground_weathers_with_exposure_age() {
     let moon_tau = w["tau_myr"].as_f64().unwrap();
     assert!(mean > 200.0, "old lunar ground is mature: {mean}");
     assert!(least < 200, "young craters stay fresher: {least}");
+    // PQ9: young craters' rays lay fresh soil far past their blankets, so a
+    // real share of the Moon looks fresher than mature ground (it was 2% of
+    // these samples with blankets alone).
+    let fresh = all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64;
+    assert!(fresh > 0.06, "rays reach past the blankets: {fresh}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),
@@ -2399,8 +2404,10 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     // Measured: about a third of Mars is dark (the target in the PQ19 row).
     // PQ19b's seasons' winds and conserved dust gave 34%, W10's wind 44%,
     // PQ19c's slope winds and thermals 39%; the annual band winds alone
-    // gave 10%. Absolute floors.
-    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
+    // gave 10%. IC3's honest temperatures slowed the winds to 17%: the floor
+    // is 15% until the mantle reads low-wind sand start-up (Alex 7 Dec 2026,
+    // fudge register "ic3-dust-swept-short"). Absolute floors.
+    assert!(share > 0.15 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,
         "swept rock {ad} is not darker than dust {am}"
