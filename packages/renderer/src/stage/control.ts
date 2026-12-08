@@ -75,6 +75,13 @@ export function slideCam(from: OrbitCam, dx: number, dy: number, height_px: numb
   return { ...from, pan: [from.pan[0] + (dx * s + dy * c) * k, from.pan[1] + (-dx * c + dy * s) * k] };
 }
 
+/** Slide across the screen (a model's camera, whose `pan` is in framed radii across the picture, scaled by the zoom
+ * where it is drawn): the picture follows the hand, a framed radius for half the view's height. */
+export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px: number): OrbitCam {
+  const k = 2 / Math.max(1, height_px);
+  return { ...from, pan: [from.pan[0] - dx * k, from.pan[1] + dy * k] };
+}
+
 /** Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height). */
 export function lookCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
   const k = fovY / Math.max(1, height_px);
@@ -228,6 +235,10 @@ export interface CamInput {
   onpress?(e: PointerEvent): void;
   /** Elements a drag never starts on (buttons, notes, menus over the picture). */
   ignore?: string;
+  /** False: the wheel is the page's (a view with no zoom, so it never traps a scroll). */
+  wheel?: boolean;
+  /** How a slide moves the camera: across the frame's plane (an orbit view), or across the screen (a model). */
+  slide?: "plane" | "screen";
   /** Elements over the picture that scroll themselves: the wheel passes them by (it still zooms over a pin). */
   scrolls?: string;
   /** The hand may move the camera now (false while a journey or the port carries it): drag, wheel and keys pass by. */
@@ -308,14 +319,31 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       if (io.touchTurns && !io.touchTurns()) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || touches.size >= 2, moved: false };
+    // Shift, two fingers or the middle button slide.
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
       // A synthetic event has no live pointer; the drag works without capture.
     }
   };
+  const span = () => {
+    const p = [...touches.values()];
+    return p.length === 2 ? Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) : 0;
+  };
   const move = (e: PointerEvent) => {
+    // Two fingers apart or together zoom (and slide, below, as they move together).
+    if (e.pointerType === "touch" && touches.has(e.pointerId)) {
+      const before = span();
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const after = span();
+      if (from && before > 0 && after > 0 && before !== after) {
+        const o = io.get();
+        zoom(o, before / after);
+        from = { ...from, o: { ...from.o, dist: io.get().dist, ...(io.get().fov !== undefined ? { fov: io.get().fov } : {}) } };
+        if (e.pointerId !== [...touches.keys()][0]) return;
+      }
+    }
     if (!from) return;
     const dx = e.clientX - from.x;
     const dy = e.clientY - from.y;
@@ -325,7 +353,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     }
     if (!from.moved) return;
     if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height()));
-    if (from.slide || touches.size >= 2) return io.set(slideCam(from.o, dx, dy, io.height()));
+    if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };
   const up = (e: PointerEvent) => {
@@ -336,7 +364,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   };
   const wheel = (e: WheelEvent) => {
     // A notes panel over the picture scrolls itself.
-    if (off() || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
+    if (off() || io.wheel === false || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
     e.preventDefault();
     zoom(io.get(), e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
   };
