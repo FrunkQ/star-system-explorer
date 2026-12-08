@@ -6,24 +6,14 @@
 // makes a preset from where the GM is. Key 1 fires the first preset. A folded section hides its presets. The Playbook
 // is kept with the campaign: it is all still there after a reload.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9500 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 600 });
 const cardIs = (p, name) => p.waitForFunction((n) => document.querySelector("[data-view='sse.view.card'] article")?.getAttribute("aria-label") === n, name, { timeout: 15000 });
 const playerCard = () => document.querySelector("[data-view='sse.view.card'] article")?.getAttribute("aria-label");
 
@@ -33,8 +23,8 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 1000 });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await desk(gm, "Play");
 
@@ -61,7 +51,7 @@ try {
   const link = await gm.getAttribute("[data-players-link]", "data-players-link");
   const pl = await context.newPage();
   await pl.setViewportSize({ width: 1280, height: 860 });
-  pl.on("pageerror", (e) => errors.push(`player: ${e.message}`));
+  collectErrors(pl, errors, "player");
   await pl.goto(`${link}&name=Wall`);
   await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await pl.waitForFunction(playerCard, null, { timeout: 20000 });

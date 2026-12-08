@@ -6,20 +6,17 @@
 // free pack all go into its downloaded file (packs whole); another browser opens it with all of them; another campaign's
 // lens stays out; and the rescue file of a set-aside campaign carries its events and packs.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const port = 9900 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const base = server.base;
+const port = server.port;
 const paper = readFileSync("packages/ui-contract/test/fixtures/paper.pack.json");
 const paperId = JSON.parse(paper.toString("utf8")).id;
 const mine = { schema: "sse.lens/1", id: "mine.file-check", name: "File check", origin: "mine" };
@@ -58,7 +55,7 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
+  collectErrors(gm, errors, "gm");
   await gm.goto(`${base}#chart`);
   await ready(gm);
 
@@ -140,7 +137,7 @@ try {
 
   // Another browser opens it whole: same state, same campaign id, the role and the photograph back.
   const other = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  other.on("pageerror", (e) => errors.push(`other: ${e.message}`));
+  collectErrors(other, errors, "other");
   await other.goto(`${base}#chart`);
   await ready(other);
   await more(other, "Campaign…");

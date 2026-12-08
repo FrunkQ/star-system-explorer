@@ -7,21 +7,13 @@
 // On a phone the screen menu
 // reaches the Body screen.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 /** Pixels of an element as the user sees them (works for 2D and GPU canvases alike). */
 const pixelsOf = async (page, loc) => {
   const b64 = (await loc.screenshot()).toString("base64");
@@ -44,17 +36,15 @@ const pixelsOf = async (page, loc) => {
     return { centre: at(img.width >> 1, img.height >> 1), corner: at(1, 1), middle };
   }, b64);
 };
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
     // Tarn first: the mock-up's picture of a world has neither surface tiles nor a world stack.
@@ -127,9 +117,8 @@ try {
     // from the tiles and drew all four giants grey (7 Dec 2026). The face arrives after the tiles, so it is waited for.
     {
       const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-      sol.on("pageerror", (e) => errors.push(e.message));
-      await sol.goto(base);
-      await sol.locator('[data-door="sol"]').click();
+      collectErrors(sol, errors);
+      await startAt(sol, base, "sol", { timeout: 30000 });
       await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
       const disc = sol.locator("[data-body] [data-tier]");
       // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
@@ -244,8 +233,8 @@ try {
 
     // Phone: the screen menu reaches the Body screen.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.locator(".rail").isVisible(), "the instruments show on a phone");
     await go(phone, "body");
