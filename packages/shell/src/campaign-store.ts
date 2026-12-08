@@ -65,10 +65,14 @@ export function clearStored(): void {
 
 /**
  * Offer a save as a file download: gzipped (save size, 6 Dec 2026), with its free packs whole and its pictures inline
- * (`fileSave`), so it opens on any device. The Open door unzips it (zip.ts fileText).
+ * (`fileSave`), so it opens on any device. The Open door unzips it (zip.ts fileText). The file always holds the GM's
+ * notes (it is their copy); `notes` marks it `record_public` so Explorers keeps them when it is published.
  */
-export async function download(save: CampaignSave, name: string): Promise<void> {
-  offerBytes(await gzipText(JSON.stringify(await fileSave(save))), name);
+export async function download(save: CampaignSave, name: string, notes = false): Promise<void> {
+  const file: CampaignSave = { ...(await fileSave(save)) };
+  delete file.record_public;
+  if (notes) file.record_public = true;
+  offerBytes(await gzipText(JSON.stringify(file)), name);
 }
 
 function offerBytes(bytes: Uint8Array, name: string): void {
