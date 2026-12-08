@@ -10,7 +10,7 @@ in `handover/packages/`.
 | Package | State | Log |
 |---|---|---|
 | DR3a the screen's command table and door | built: `ui-contract/src/screen-commands.ts` (73 commands, keys, why-nots, `run` on `ScreenSeat`); `drive` in App.svelte; every key, More entry, object menu item, start sheet line, place line and rail press, tool, bookmark, walk place and wall event runs through it; no behaviour change | packages/DR3a-screen-command-door.md |
-| DR3b one view record and `go` | next: the bookmark gains the system; `goPlace` and `goBookmark` become one path; a place link is a way of writing the record; on the camera port from PR 1059 | |
+| DR3b one view record and `go` | built: `ViewRecord` and `sse.bookmark/2` (system by full address, instrument by screen document id, region, landing site); one `go` (place links, bookmarks, postcards, walks); refusals in words; "." is the menu's Frame; the construct tool round the selected world; `sse.drive` in the page, every command unsettled; three tests start through the door | packages/DR3b-one-view-record.md |
 
 Left for later packages (not this thread's yet): `where()` and `settled()` (DR3c, after PR 1059 and KR2c), the clock
 commands and a chainable open (DR3d, after PR 1027), the caller check (after PR 1052), scripts on screen (DR6).

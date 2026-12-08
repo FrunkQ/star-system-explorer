@@ -364,6 +364,21 @@ context's `showSystem` and `describe` all call `drive`. The caller is the GM's o
 Not yet: the clock commands (DR3d), the five doors that reload the page, the browser's own copy, cut and paste events,
 Help's hand-written key list, and any hook outside the app (question 9).
 
+**DR3b as built (same thread, 8 Dec, log `handover/packages/DR3b-one-view-record.md`).** The record of where and how is
+`ViewRecord` in `bookmark.ts`; a bookmark (`sse.bookmark/2`) is one, kept. `scope` is the system's full address (the
+universe is its first part), so a bookmark of another system of the campaign opens that system; another universe's is
+refused in words. The instrument is kept as the screen document's own id (`sse.workspace.gm.body`), not the shell's
+key, and the shell finds the screen (launch review 3.11); the record also keeps the region above a system (`above`)
+and a landing site. One `go(record)` in App.svelte; `goPlace` is now `go(placeRecord(p))`, so a place link is a way of
+writing the record and `ctx.goPlace` is unchanged for views. `go` refuses before anything moves: a system not in the
+campaign, another universe, an instrument this version lacks. The table's `bookmark` command is now `go`. "." is the
+object menu's Frame on the selection (flat chart to 3D first), and every `object.*` command takes the selection when
+the address is left out and refuses what the menu would not offer. "Put a ship or station here" goes round the world
+selected, else the star, decided once in the table (`constructHost`). `sse.drive(command, args)` and `sse.commands()`
+are in the page as the person's own seat; every command is `unsettled` (the stability column). Tests reach a start
+through `drive()` in `tests/ui/harness.mjs` (playbook, delivery, galaxy3d; each seen to fail with the door not asked). The camera still goes by
+`workspace.aim`, which each view hands to its own port; calling the mounted view's port from `go` waits for DR3c.
+
 **DR4 as being built (world stage thread, 7 Dec, PR 1059, in CI).** `ViewPort` in
 `ui-contract/src/view-port.ts` on `ViewHandle.port`: settled levels, `aim` refusing in words, per-view ports
 with two live at once. On System 3D, Galaxy 3D, Web 3D and the Body globe. `JourneyPort` is removed and

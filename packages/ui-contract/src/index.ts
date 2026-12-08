@@ -90,8 +90,8 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, steerOf, setSteer, drive, driveTo } from "./board.ts";
-export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
-export type { Bookmark, Whereabouts } from "./bookmark.ts";
+export { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, addBookmark, bookmarkRefusal, universeOf, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
+export type { Bookmark, ViewRecord, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";

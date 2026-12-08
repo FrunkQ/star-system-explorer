@@ -12,8 +12,8 @@
 // DR3d, after the time pipeline), the five doors that reload the page (open a campaign file, start fresh, reset
 // settings, clear everything, recover a set-aside campaign), and any door outside the app (design question 9).
 
-import { OBJECT_ACTIONS, type ActionState, type ActionTarget } from "./actions.ts";
-import type { Bookmark } from "./bookmark.ts";
+import { OBJECT_ACTIONS, appliesTo, type ActionState, type ActionTarget } from "./actions.ts";
+import type { ViewRecord } from "./bookmark.ts";
 import type { Depth } from "./depth.ts";
 import { DESKS, type Desk } from "./desk.ts";
 import { PLACE_SCALES, type Place, type PlaceScale } from "./place.ts";
@@ -61,7 +61,8 @@ export interface ScreenSeat {
   system(): void;
   workshop(): void;
   scale(scale: PlaceScale): void;
-  place(p: Place): void;
+  /** Go to a place as a link names it: the record `go` takes, written as a link. Why not, in words. */
+  place(p: Place): Ran;
   upAStep(): void;
   railBack(): void;
   showSystem(system: string): void;
@@ -107,10 +108,12 @@ export interface ScreenSeat {
   /** Offer a clip's text for pasting, on the Edit desk. */
   keepClip(text: string): void;
   add(): void;
+  /** The construct tool, round this world, or round the star when left out. */
   addConstruct(at?: string): void;
   typeAdd(): void;
   // Bookmarks and postcards.
-  bookmark(b: Bookmark): void;
+  /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
+  go(to: ViewRecord): Ran;
   openBookmarks(): void;
   takePostcard(): void;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
@@ -121,7 +124,7 @@ export interface ScreenSeat {
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
-export type ArgKind = "address" | "text" | "number" | "boolean" | "place" | "bookmark" | readonly string[];
+export type ArgKind = "address" | "text" | "number" | "boolean" | "place" | "record" | readonly string[];
 
 export interface ArgSpec {
   name: string;
@@ -148,8 +151,16 @@ export interface CommandKey {
   clipboard?: true;
 }
 
+/**
+ * How far a command can be relied on from outside the screen (Alex, 7 Dec 2026, question 9): "unsettled" may change
+ * name, arguments or behaviour in any version; "settled" (none yet) keeps them, and a change goes through a new name.
+ */
+export type Stability = "unsettled" | "settled";
+
 export interface ScreenCommand {
   id: string;
+  /** Left out: unsettled. Every screen command is unsettled until the UI overhaul has passed. */
+  stability?: Stability;
   /** One sentence a GM would understand. */
   words: string;
   args: readonly ArgSpec[];
@@ -175,6 +186,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "workshop", words: "Open the Workshop's rail.", args: [], run: (s) => s.workshop() },
   { id: "scale", words: "Out or in to a scale: the cosmic web, the galaxies nearby, the galaxy, a system, a world.", args: [pick("scale", PLACE_SCALES, "The scale.")], run: (s, a) => s.scale(a.scale as PlaceScale) },
   { id: "place", words: "Go to a place, as a link names it: the system, the scale, the world or region, the screen, a landing site.", args: [{ name: "place", kind: "place", words: "The place (place.ts)." }], run: (s, a) => s.place(a.place as Place) },
+  {
+    id: "go",
+    words: "Go to a record of where and how (a bookmark, a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
+    args: [{ name: "to", kind: "record", words: "The record (bookmark.ts ViewRecord): scope is the system's address; the rest may be left out." }],
+    run: (s, a) => s.go(a.to as ViewRecord),
+  },
   { id: "up", words: "Up one scale; from a world, up to its system.", args: [], run: (s) => s.upAStep() },
   { id: "rail_back", words: "Back to where the rail last came from.", args: [], run: (s) => s.railBack() },
   { id: "show_system", words: "Put another system on the chart.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => s.showSystem(str(a, "system")) },
@@ -193,7 +210,6 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     id: "frame",
     words: "Frame a body in the 3D view in front; again for the next step of its framing (with moons, alone, with its parent).",
     args: [address("address", "The body; left out: the one selected.", { optional: true }), text("step", "A named step of the framing strip.", { optional: true })],
-    keys: [{ key: "." }],
     why: (st, a) => (a.address === undefined && !st.selection ? "Select something to frame" : null),
     run: (s, a) => s.frame(opt(a, "address") ?? s.state().selection!, opt(a, "step")),
   },
@@ -282,14 +298,27 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "paste", words: "Paste a copied body here.", args: [], keys: [{ key: "Control+V", clipboard: true }], run: (s) => s.paste() },
   { id: "keep_clip", words: "Offer a copied system for pasting, on the Edit desk (a postcard's Keep this system).", args: [text("text", "The clip, as text.")], run: (s, a) => s.keepClip(str(a, "text")) },
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
-  { id: "add_construct", words: "Put a ship, station or site from the packs here.", args: [address("at", "The world it goes at; left out: round the star.", { optional: true })], run: (s, a) => s.addConstruct(opt(a, "at")) },
+  {
+    id: "add_construct",
+    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is.",
+    args: [address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true })],
+    run: (s, a) => s.addConstruct(opt(a, "at") ?? constructHost(s.state())),
+  },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
-  { id: "bookmark", words: "Go back to a bookmark: its place, date, instrument, view and camera.", args: [{ name: "bookmark", kind: "bookmark", words: "The bookmark." }], run: (s, a) => s.bookmark(a.bookmark as Bookmark) },
   { id: "bookmarks", words: "Open the Bookmarks list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
   { id: "take_postcard", words: "Take a postcard: this view, its camera, lens and date, kept on a card.", args: [], run: (s) => s.takePostcard() },
   { id: "postcard", words: "Make a bookmark a postcard (its date fixed) and open the wall on it.", args: [text("id", "The bookmark's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];
+
+/** Keys that run an object action on the selection: "." is the menu's Frame, flat chart to 3D first and all (DR3b). */
+const OBJECT_KEYS: Readonly<Record<string, readonly CommandKey[]>> = { frame: [{ key: "." }] };
+
+/** Where "Put a ship or station here" puts it: round the world selected (anything but a star or an area), else the star. */
+export function constructHost(st: SeatState): string | undefined {
+  const t = st.selection ? st.target(st.selection) : undefined;
+  return t && t.kind !== "star" && t.kind !== "belt" && t.kind !== "zone" ? t.address : undefined;
+}
 
 /**
  * The object menu's actions as commands (`object.<id>`, one argument, the object): the menu's words, desks, kinds and
@@ -298,14 +327,21 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
 const OBJECT_COMMANDS: readonly ScreenCommand[] = OBJECT_ACTIONS.map((d) => ({
   id: `object.${d.id}`,
   words: `${d.label({ address: "", kind: "", label: "it" })}: the object menu's action on one object.`,
-  args: [address("address", "The object.")],
+  args: [address("address", "The object; left out: the one selected.", { optional: true })],
+  ...(OBJECT_KEYS[d.id] ? { keys: OBJECT_KEYS[d.id] } : {}),
   why: (st: SeatState, a: CommandArgs) => {
-    const t = st.target(str(a, "address"));
-    return d.why && t ? d.why(t, st.action(t.address)) : null;
+    const at = opt(a, "address") ?? st.selection;
+    if (!at) return "Select something first";
+    const t = st.target(at);
+    if (!t) return null;
+    // What the menu would not offer on it, the command does not do either (a key and the menu are one action).
+    if (!appliesTo(d, t)) return `Not on ${t.label}'s menu`;
+    return d.why ? d.why(t, st.action(t.address)) : null;
   },
   run: (seat: ScreenSeat, a: CommandArgs) => {
-    seat.select(str(a, "address"));
-    return d.run(seat, str(a, "address")) as Ran | Promise<Ran>;
+    const at = opt(a, "address") ?? seat.state().selection!;
+    seat.select(at);
+    return d.run(seat, at) as Ran | Promise<Ran>;
   },
 }));
 
@@ -335,7 +371,7 @@ export function commandForKey(key: string): { command: ScreenCommand; args: Comm
 }
 
 const isPlace = (v: unknown) => !!v && typeof v === "object" && PLACE_SCALES.includes((v as Place).scale) && typeof (v as Place).system === "string";
-const isBookmark = (v: unknown) => !!v && typeof v === "object" && typeof (v as Bookmark).id === "string" && typeof (v as Bookmark).instrument === "string";
+const isRecord = (v: unknown) => !!v && typeof v === "object" && typeof (v as ViewRecord).scope === "string" && ((v as ViewRecord).instrument === undefined || typeof (v as ViewRecord).instrument === "string");
 
 /** What is wrong with the arguments for this command, in words, and which argument; null when they fit. */
 export function checkArgs(c: ScreenCommand, a: CommandArgs): { why: string; arg: string } | null {
@@ -351,7 +387,7 @@ export function checkArgs(c: ScreenCommand, a: CommandArgs): { why: string; arg:
       continue;
     }
     const k = x.kind;
-    const ok = Array.isArray(k) ? k.includes(v as string) : k === "address" || k === "text" ? typeof v === "string" : k === "number" ? typeof v === "number" && Number.isFinite(v) : k === "boolean" ? typeof v === "boolean" : k === "place" ? isPlace(v) : k === "bookmark" ? isBookmark(v) : false;
+    const ok = Array.isArray(k) ? k.includes(v as string) : k === "address" || k === "text" ? typeof v === "string" : k === "number" ? typeof v === "number" && Number.isFinite(v) : k === "boolean" ? typeof v === "boolean" : k === "place" ? isPlace(v) : k === "record" ? isRecord(v) : false;
     if (!ok) return { why: `${c.id}: ${x.name} must be ${Array.isArray(k) ? `one of ${k.join(", ")}` : `a ${k}`}`, arg: x.name };
   }
   return null;
@@ -380,10 +416,11 @@ export async function driveCommand(seat: ScreenSeat, id: string, args: CommandAr
 }
 
 /** The table as data, for Help, the command reference and (later) the agents' tools. */
-export function describeCommands(): { id: string; words: string; args: { name: string; kind: string; optional: boolean; words: string }[]; keys: string[] }[] {
+export function describeCommands(): { id: string; words: string; stability: Stability; args: { name: string; kind: string; optional: boolean; words: string }[]; keys: string[] }[] {
   return SCREEN_COMMANDS.map((c) => ({
     id: c.id,
     words: c.words,
+    stability: c.stability ?? "unsettled",
     args: c.args.map((x) => ({ name: x.name, kind: Array.isArray(x.kind) ? x.kind.join(" | ") : (x.kind as string), optional: !!x.optional, words: x.words })),
     keys: (c.keys ?? []).map((k) => k.key),
   }));

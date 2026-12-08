@@ -58,14 +58,14 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { MOTION_STEP_S, anchorOf, axesFrom, drawnSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, screenYears, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
   import { EVERYONE, allLenses, tableLenses, checkLens, defaultLens, hasTool, lensAudience, type Lens, type Vocab } from "../../ui-contract/src/index.ts";
   import { OBJECT_ACTIONS, actionById, keyWords, menuFor, type ActionTarget } from "../../ui-contract/src/index.ts";
-  import { commandForKey, driveCommand, keyName, startSteps, type CommandArgs, type DriveResult, type FrameAsk, type ScreenSeat, type SeatState } from "../../ui-contract/src/index.ts";
+  import { commandForKey, describeCommands, driveCommand, isPlaceScale, keyName, startSteps, type CommandArgs, type DriveResult, type FrameAsk, type ScreenSeat, type SeatState } from "../../ui-contract/src/index.ts";
   import ObjectMenu from "./ObjectMenu.svelte";
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
@@ -227,7 +227,7 @@
       if (on.length && !on.includes(railScale)) railScale = on[0]!;
     });
   });
-  function go(id: string) {
+  function toScreen(id: string) {
     ws.screen = id;
   }
   /** Down a step: the world selected (or the one given), on a world instrument. */
@@ -285,25 +285,72 @@
       lastCameraScreen = ws.screen;
     }
   });
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentNow(), scale: railScale, ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
+  /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
+  const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
+  const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
   function markHere(): Bookmark {
     const words = SCREENS[instrumentNow()]?.label ?? instrumentNow();
     return makeBookmark(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
   }
   ws.markHere = markHere;
-  function goBookmark(b: Bookmark) {
-    ws.select(b.selected);
-    if (b.scale) railScale = b.scale as RailScale;
-    ws.screen = b.instrument;
-    if (b.at_yr !== null) ws.setTime(b.at_yr);
-    if (b.view) setView({ ...b.view, framed: (ws.view?.framed ?? 0) + 1 });
-    ws.aim = b.pose ?? null;
+  /**
+   * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
+   * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
+   * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
+   * cannot be reached from here.
+   */
+  function go(to: ViewRecord): string | void {
+    // The system as the place line names it: "" is the campaign's own first system.
+    const sys = to.scope === base.system ? "" : to.scope;
+    if (!bookmarkReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
+    if (sys && sys !== (viewing?.system ?? "") && !adoptedSystems.some((x) => x.system === sys)) return "That system is not in this campaign";
+    const key = to.instrument === undefined ? undefined : screenOf(to.instrument);
+    if (to.instrument !== undefined && !key) return "That instrument is not in this version of SSE4";
+    const scale = to.scale && (to.scale === "workshop" || isPlaceScale(to.scale)) ? (to.scale as RailScale) : undefined;
+    // Exact (a bookmark): its selection and camera are set, not kept.
+    const exact = to.selected !== undefined;
+    if (sys !== (viewing?.system ?? "")) showSystem(sys);
+    if (exact) ws.select(to.selected ?? null);
+    const world = to.world ?? (scale === "world" ? (to.selected ?? undefined) : undefined);
+    if (scale === "workshop") toWorkshop();
+    else if (scale === "world") toWorld(world);
+    else if (scale) {
+      // A place above a system that its view is not on yet: open the view on it.
+      if (to.above && to.above !== notes[scale]?.id) {
+        opening = { ...opening, [scale]: to.above };
+        if (railScale === scale) openings++;
+      }
+      toScale(scale);
+      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
+      if (scale === "galaxy" && !key && ws.screen === LOCAL_GALAXY_SCREEN) {
+        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
+        if (first) ws.screen = first;
+      }
+    }
+    // The instrument, where the scale has it (a screen on another scale's rail is not opened at this one).
+    if (key) {
+      const on = scalesOf(SCREENS[key]!);
+      if (!scale || scale === "workshop" || !on.length || on.includes(scale)) ws.screen = key;
+    }
+    // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
+    if (to.site && world) ws.landing_site = { body: world, ...to.site };
+    if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
+    if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
+    // The camera, through the view's camera port (the view takes the aim when it can).
+    if (exact) ws.aim = to.pose ?? null;
   }
+  /** A place, as the record it writes: its screen (the shell's key, as a link writes it) becomes the instrument. */
+  const placeRecord = (p: Place): ViewRecord => {
+    const scope = p.system || base.system;
+    const instrument = p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale) ? instrumentOf(p.screen) : undefined;
+    return { scope, scale: p.scale, ...(p.world ? { world: p.world } : {}), ...(p.id ? { above: p.id } : {}), ...(instrument ? { instrument } : {}), ...(p.site ? { site: p.site } : {}) };
+  };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
     const go = (e: Event) => {
       const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) void drive("bookmark", { bookmark: r.postcard.bookmark });
+      if (r.ok) void drive("go", { to: r.postcard.bookmark });
     };
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
@@ -530,6 +577,9 @@
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
+    // A bookmark from another version says which way it differs, in words (launch review 3.11).
+    const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
+    if (markWhy) keptNote += ` A bookmark there is ${markWhy}.`;
     return save.export;
   }
   let keptSeats: SeatPlan | null = null;
@@ -1425,29 +1475,9 @@
       else history.pushState(history.state, "", h);
     });
   });
-  /** Go to a place: its system on the chart, its scale, its world and its instrument. */
-  function goPlace(p: Place) {
-    if (p.system !== (viewing?.system ?? "")) {
-      if (p.system && !adoptedSystems.some((x) => x.system === p.system)) return;
-      showSystem(p.system);
-    }
-    if (p.scale === "world") toWorld(p.world);
-    else {
-      // A place above a system that its view is not on yet: open the view on it.
-      if (p.id && p.id !== notes[p.scale]?.id) {
-        opening = { ...opening, [p.scale]: p.id };
-        if (railScale === p.scale) openings++;
-      }
-      toScale(p.scale);
-      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
-      if (p.scale === "galaxy" && !p.screen && ws.screen === LOCAL_GALAXY_SCREEN) {
-        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
-        if (first) ws.screen = first;
-      }
-    }
-    if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
-    // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (p.site && p.world) ws.landing_site = { body: p.world, ...p.site };
+  /** Go to a place: the record a link writes, through the one `go`. */
+  function goPlace(p: Place): string | void {
+    return go(placeRecord(p));
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
@@ -2097,7 +2127,8 @@
   function openAddConstruct(at?: string) {
     const star = primaryOf(scene);
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
-    const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
+    // Where it goes is the command's to say (round the world selected, else the star): `at` is that world, or none.
+    const sel = at ? scene.subjects.find((x) => x.address === at) : undefined;
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
     const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
@@ -2234,7 +2265,7 @@
         return sub ? { address: sub.address, kind: sub.kind, label: sub.label } : null;
       },
     }),
-    screen: go,
+    screen: toScreen,
     world: toWorld,
     system: toSystem,
     workshop: toWorkshop,
@@ -2298,7 +2329,7 @@
     add: openAdd,
     addConstruct: openAddConstruct,
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
-    bookmark: goBookmark,
+    go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     takePostcard: () => {
       // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
@@ -2318,10 +2349,18 @@
     copyLink,
     sendToPlayers,
   };
-  /** The construct tool puts it round the star whatever is selected (an object's own menu puts it at the object). */
-  const ROUND_THE_STAR = "";
   /** The one door: run a command of the screen's table as the GM's own seat. */
   const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
+  // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
+  // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
+  // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
+  $effect(() => {
+    const w = window as unknown as { sse?: Record<string, unknown> };
+    w.sse = { ...(w.sse ?? {}), drive: (command: string, args?: CommandArgs) => drive(command, args ?? {}), commands: describeCommands };
+    return () => {
+      if (w.sse) (delete w.sse.drive, delete w.sse.commands);
+    };
+  });
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
@@ -2372,7 +2411,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
-{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("bookmark", { bookmark: b })} onend={endWalk} />{/key}{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
@@ -2407,7 +2446,7 @@
       onframe={(step) => ws.framing && void drive("frame", { address: ws.framing.subject, step })}
       pickBody={(a) => void drive("pick", { address: a })}
       postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
-      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) void drive("bookmark", { bookmark: b }); }}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) void drive("go", { to: b }); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
@@ -2522,13 +2561,13 @@
         undo={(back) => void drive(back ? "undo" : "redo")}
         copyBody={() => void drive("copy")}
         openAdd={() => void drive("add")}
-        openAddConstruct={() => void drive("add_construct", { at: ROUND_THE_STAR })}
+        openAddConstruct={() => void drive("add_construct")}
         typeAdd={() => void drive("type_add")}
         cutBody={() => void drive("cut")}
         openKeys={() => void drive("help", { page: "keys" })}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
-        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("bookmark", { bookmark: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
+        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
       {/key}
     </div>

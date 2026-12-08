@@ -68,7 +68,8 @@ test("the keys are the chart room's keys as they were before the table (no key c
     l: ["lens"],
     b: ["bookmarks"],
     f: ["fill"],
-    ".": ["frame"],
+    // DR3b: "." is the menu's Frame on the selection (it was the framing strip's step, which a flat chart ignored).
+    ".": ["object.frame"],
     "/": ["find"],
     "?": ["help", { page: "keys" }],
     Escape: ["back"],
@@ -103,7 +104,7 @@ test("every key the object menu prints is a key of the table", () => {
   for (const a of OBJECT_ACTIONS) if (a.key) assert.ok(all.includes(a.key.toLowerCase()), `${a.id}'s key ${a.key}`);
 });
 
-test("every object action is a command, object.<id>, with the object as its one argument", () => {
+test("every object action is a command, object.<id>, with the object (or the selection) as its one argument", () => {
   for (const a of OBJECT_ACTIONS) {
     const c = commandById(`object.${a.id}`);
     assert.ok(c, a.id);
@@ -198,9 +199,51 @@ test("a start line is the commands its presses were", () => {
   }
 });
 
-test("the table describes itself as data", () => {
+test("\".\" does exactly what the menu's Frame does, on the selection, and refuses where the menu would not offer it", async () => {
+  const k = commandForKey(".")!;
+  assert.equal(k.command, commandById("object.frame"));
+  const none = fakeSeat();
+  assert.deepEqual(await driveCommand(none.seat, k.command.id, k.args), { status: "refused", why: "Select something first" });
+  const sel = fakeSeat({ selection: "u:k/sys:1/body:3" });
+  assert.deepEqual(await driveCommand(sel.seat, k.command.id, k.args), { status: "done" });
+  // The same moves the menu's Frame makes: select, then the camera's frame (which turns a flat chart to 3D first).
+  assert.deepEqual(sel.calls, ['select("u:k/sys:1/body:3")', 'camera("u:k/sys:1/body:3","frame")']);
+  const belt = fakeSeat({ selection: "u:k/sys:1/belt:1", target: (a) => ({ address: a, kind: "belt", label: "The belt" }) });
+  assert.deepEqual(await driveCommand(belt.seat, k.command.id, k.args), { status: "refused", why: "Not on The belt's menu" });
+  assert.deepEqual(belt.calls, []);
+});
+
+test("Put a ship or station here goes round the world selected, else round the star", async () => {
+  const world = fakeSeat({ selection: "u:k/sys:1/body:3" });
+  await driveCommand(world.seat, "add_construct");
+  assert.deepEqual(world.calls, ['addConstruct("u:k/sys:1/body:3")']);
+  const star = fakeSeat({ selection: "u:k/sys:1/star:a", target: (a) => ({ address: a, kind: "star", label: "Kestrel" }) });
+  await driveCommand(star.seat, "add_construct");
+  assert.deepEqual(star.calls, ["addConstruct()"]);
+  const nothing = fakeSeat();
+  await driveCommand(nothing.seat, "add_construct");
+  assert.deepEqual(nothing.calls, ["addConstruct()"]);
+  const at = fakeSeat({ selection: "u:k/sys:1/body:3" });
+  await driveCommand(at.seat, "add_construct", { at: "u:k/sys:1/body:5" });
+  assert.deepEqual(at.calls, ['addConstruct("u:k/sys:1/body:5")'], "an object's own menu puts it at the object");
+});
+
+test("go takes a record of where and how; a place is one; a refusal from the shell comes back in words", async () => {
+  const { seat, calls } = fakeSeat();
+  const to = { scope: "u:k/sys:1", scale: "world", instrument: "sse.workspace.gm.body", selected: "u:k/sys:1/body:3" };
+  assert.deepEqual(await driveCommand(seat, "go", { to }), { status: "done" });
+  assert.deepEqual(calls, [`go(${JSON.stringify(to)})`]);
+  assert.equal((await driveCommand(seat, "go", { to: { scale: "world" } })).status, "refused", "a record names its system");
+  assert.equal((await driveCommand(seat, "go", { to: { scope: "u:k/sys:1", instrument: 3 } })).status, "refused");
+  assert.equal(commandById("bookmark"), undefined, "one go, not a bookmark door beside it");
+  const refusing = { ...seat, state: seat.state, go: () => "That system is not in this campaign" } as typeof seat;
+  assert.deepEqual(await driveCommand(refusing, "go", { to }), { status: "refused", why: "That system is not in this campaign" });
+});
+
+test("the table describes itself as data, every command unsettled", () => {
   const d = describeCommands();
   assert.equal(d.length, SCREEN_COMMANDS.length);
+  assert.ok(d.every((c) => c.stability === "unsettled"), "nothing is settled before the UI overhaul (Alex, 7 Dec, question 9)");
   const desk = d.find((c) => c.id === "desk")!;
   assert.deepEqual(desk.keys, ["v", "e", "r"]);
   assert.equal(desk.args[0]!.kind, "explore | build | run");
