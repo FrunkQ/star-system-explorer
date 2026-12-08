@@ -12,7 +12,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, constant, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { constant, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -247,7 +247,7 @@
           items: [],
           rings,
           dots: marks.map((m) => ({ points: m.points.map(rel), colour: m.name === "galaxy" ? ink : knot, size: m.size })),
-          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot }] },
+          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink, spots: "none" }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot, spots: "none" }] },
           ground,
         },
         camera: { forward: fw, up: u, fovY: FOV },
@@ -309,7 +309,7 @@
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (spinning = false));
   /** A megaparsec in metres (IAU 2015 B2). */
-  const MPC_M = constant("pc") * 1e6;
+  const MPC_M = 1e6 * constant("pc");
   const camFrame = () => ({ about: webId(cube.volume.extent), m_per_unit: MPC_M, fovY: FOV, frame: "still" as const });
 </script>
 

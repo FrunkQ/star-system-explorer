@@ -174,7 +174,6 @@ export const RUNGS = [
 // `read_ground_character` with a site and `min_size_m`) round each centre list every labelled feature there; the
 // shoot picks up to `per` of them (`radius_m` only places the stand-off point), notable first and one per kind, and stands south of each looking north (Land faces
 // north on arrival), on the ground and from the drone. Centres are just places to look, not real landmarks.
-export const POI_SCAN = { radius_m: 60000, min_size_m: 400 };
 export const POI_WORLDS = [
   { id: "mars", name: "Mars", body: "body:3", radius_m: 3389.5e3, per: 4, centres: [[18, -133], [-5, -75], [-14, 175]] },
   { id: "moon", name: "The Moon", body: "body:2/body:0", radius_m: 1737.4e3, per: 3, centres: [[8.5, 31.4], [-43, -11], [14.1, -56.8]] },

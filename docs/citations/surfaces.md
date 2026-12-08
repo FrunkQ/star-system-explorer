@@ -104,6 +104,13 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 | plumes.rs height | energy conservation in a point-mass field, h = R v² / (v_esc² − v²) | rise of a grain launched straight up | textbook | the law |
 | plumes.rs pole | Nimmo and Pappalardo 2006, Nature 441, 614, doi:10.1038/nature04821 | a polar hot spot by reorientation | unverified | not read in this pass |
 
+## Crater rays (PQ9, `crates/sse-surface/src/rays.rs`)
+
+| Where | Reference | Relied on | Status | Checked |
+|---|---|---|---|---|
+| rays.rs `ejecta_thickness_m` | McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226, doi:10.1016/0012-821X(73)90162-3 | ejecta thickness T = 0.14 R^0.74 (r/R)^-3.0 m, R the rim radius in metres | unverified | from memory; a search found the paper's later comments (USGS, "Ejecta from large craters on the Moon: comments on the geometric model of McGetchin et al.") but not the equation's page; check the coefficient and exponent |
+| rays.rs fading by weathering | Grier, J. A., McEwen, A. S., Lucey, P. G., Milazzo, M. and Strom, R. G. 2001, JGR 106(E12), 32847, doi:10.1029/1999JE001160 | rays of young craters fade as their soil matures (the SW1 rate already cites it) | unverified | from memory |
+
 ## Surface stains (TRUE4, `crates/sse-surface/src/stains.rs`, renderer `sheet-optics.ts`, `stain-look.ts`)
 
 | Where | Reference | Relied on | Status | Checked |
