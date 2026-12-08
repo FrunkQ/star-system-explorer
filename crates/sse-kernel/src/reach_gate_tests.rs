@@ -38,7 +38,7 @@ const LEDGER: &str = "handover/packages/ER-reach-ledger.txt";
 /// The shipped stack the gate runs on: the frozen base-physics of the
 /// contract, the master data sheet, and every base pack that provides a
 /// settings block a kernel op could read.
-const STACK: &[&str] = &[
+pub(crate) const STACK: &[&str] = &[
     "packs/base-physics/pack.json",
     "packs/base-reference/pack.json",
     "packs/base-climate/pack.json",
@@ -85,7 +85,7 @@ const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons"];
 /// The nudged copy of a pack: its settings blocks' numbers, and on the data
 /// sheet every constant that is not a unit or convention, and every value
 /// (`v`) of the other tables.
-fn nudged(pack: &Value) -> Value {
+pub(crate) fn nudged(pack: &Value) -> Value {
     let mut p = pack.clone();
     let provides = p.get_mut("provides").and_then(Value::as_object_mut);
     let Some(provides) = provides else { return p };
