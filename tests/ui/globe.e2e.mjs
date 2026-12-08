@@ -199,9 +199,12 @@ try {
         await rest();
         const p = await steadyPin(world);
         assert.ok(p, `${world} has a place to press in System True`);
+        // What lies under the press, said if it fails: the picture, a pin, or something over them.
+        const under = await sol.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${e.closest("[aria-label]")?.getAttribute("aria-label") ?? ""}` : "nothing"; }, p);
         await sol.mouse.click(p.x, p.y);
         await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
-        assert.equal(await chosen(), world, `a press on ${world} in System True selects it`);
+        const now = await pinOf(world);
+        assert.equal(await chosen(), world, `a press on ${world} in System True selects it (pressed ${Math.round(p.x)},${Math.round(p.y)} on ${under}; its pin is now at ${now ? `${Math.round(now.x)},${Math.round(now.y)}` : "none"})`);
         await rest();
         const back = s3d.getByRole("button", { name: /^‹ / });
         if (await back.count()) await back.first().click();
