@@ -180,9 +180,11 @@ export interface Workspace {
   /** The screen document in front of the GM ("system", "physics", ...). */
   screen: string;
   /** The flow on the bench in the flow editor, with the values it was opened for. */
-  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string } | null;
+  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; block?: string } | null;
   /** Physics change requests: drafts, adopted, declined. */
   requests: ChangeRequest[];
+  /** The campaign's physics changes by hand (track BE): the adopted sets, saved with the campaign, and the open draft. */
+  changes?: import("./changes.ts").PhysicsChanges;
   /**
    * The open what-if branch (U4), or null. While one is open, edits go to it
    * and the main line does not move until the GM keeps it.
@@ -210,7 +212,7 @@ export interface Workspace {
   lensScene?: PlayerScene | null;
   select(address: string | null): void;
   /** Put a flow on the bench and show the physics screen. */
-  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string }): void;
+  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string; block?: string }): void;
   /** Add a request, or replace the one with the same id. */
   fileRequest(r: ChangeRequest): void;
   /** The physics in force changed: re-derive everything. */

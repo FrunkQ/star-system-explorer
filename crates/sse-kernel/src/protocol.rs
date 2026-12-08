@@ -4766,6 +4766,25 @@ pub enum Request {
         #[ts(optional)]
         pack: Option<String>,
     },
+    /// A shipped block as a form a person can change (block editing
+    /// design 10): its formula, every letter with the line it comes in on,
+    /// the ports it keeps, and what the form cannot carry, in words. A
+    /// block written in Rust has no form and says so. `box` is the id the
+    /// edited working will take (default `local.<block's last word>`).
+    /// Read-only: the edited form goes into a change set as `make block`
+    /// then `fill`.
+    #[op(
+        light,
+        reads,
+        answers = "block_form",
+        edge = "reads one block's formula entry; read only"
+    )]
+    FormOfBlock {
+        block: String,
+        #[serde(rename = "box", default)]
+        #[ts(optional)]
+        r#box: Option<String>,
+    },
     /// Draft one physics block from a form and check it (the block
     /// creator; drive API design 4.7). `form` is one Equation: its worded
     /// name, its formula, and every letter with the line it comes in on
@@ -6565,6 +6584,18 @@ pub enum Response {
     PackReports {
         #[ts(type = "unknown")]
         reports: serde_json::Value,
+    },
+    /// `form_of_block`: the block's form, the pack its formula is from, and
+    /// what the form cannot carry, in words.
+    BlockForm {
+        block: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pack: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        form: Option<crate::block_maker::BlockForm>,
+        says: Vec<String>,
     },
     /// `check_block`: the drafted box, whether it passes, and why not.
     BlockChecked {

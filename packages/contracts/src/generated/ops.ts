@@ -197,6 +197,7 @@ export const OPS = {
   rename: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["authored"] },
   fix_names: { cost: "light", reads: false, gm: true, needs: "gm", answers: ["authored"] },
   pack_reports: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["pack_reports"] },
+  form_of_block: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["block_form"] },
   check_block: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["block_checked"] },
   edit_flow: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["flow_edited"] },
   try_changes: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["changes_tried"] },
