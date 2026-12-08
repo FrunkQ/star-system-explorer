@@ -1049,9 +1049,7 @@ fn a_donor_gives_as_fast_as_it_overfills() {
     let fed: Vec<&PairRow> = l
         .rows
         .iter()
-        .filter(|r| {
-            r.donor.as_deref() == Some("u:t/sys:0/star:1") && r.transfer_msun_yr > 0.0
-        })
+        .filter(|r| r.donor.as_deref() == Some("u:t/sys:0/star:1") && r.transfer_msun_yr > 0.0)
         .collect();
     assert!(fed.len() > 10, "{}", fed.len());
     let rates: Vec<f64> = fed.iter().map(|r| r.transfer_msun_yr).collect();
