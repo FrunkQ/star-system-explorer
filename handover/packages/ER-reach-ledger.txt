@@ -4,7 +4,9 @@
 # untested <op>: no area contract case runs it yet.
 still atmosphere_advice
 quiet branch # opens a story branch of the record
+quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
 still class_sample
+quiet designs # lists the ship designs recorded
 still describe_star
 still elements_in
 still expects
@@ -12,6 +14,7 @@ still formation_record
 quiet hold # records who holds a thing
 quiet hold_flights # holds a pack's flight logs in memory beside the record; says only how many
 quiet holdings_in # lists what a holder holds
+quiet keep_design # records a ship design; its sum check answers only yes or no
 quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
 quiet links_in # lists the space highways recorded
