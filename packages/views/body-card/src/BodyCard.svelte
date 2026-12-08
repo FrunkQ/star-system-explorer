@@ -98,12 +98,12 @@
   async function setKnown(c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> {
     if (!subject) return { ok: false, why: "nothing selected" };
     const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt() });
-    if (r.status === "applied") return (ws.revision++, { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) });
+    if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: failed(r) };
   }
   async function undoKnown(undo: string): Promise<string | null> {
     const r = await ctx.session.send({ kind: "undo_known", undo, ...knownAt() });
-    return r.status === "applied" ? (ws.revision++, null) : failed(r);
+    return r.status === "applied" ? null : failed(r);
   }
   // Pencil on the card (secrets design 4): the lines the table is not sent are drawn quieter, each with its own eye.
   const tableKnows = $derived(eye && known ? tableOf(known) : null);

@@ -129,6 +129,8 @@
 
   const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
+  /** KR2c: the least time between two moves of the screens' revision from writes (see the session watch below). */
+  const REVISION_GAP_MS = 250;
   const ws = createWorkspace(base.now_yr);
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
@@ -380,6 +382,28 @@
   });
 
   let session = $state<ViewSession | null>(null);
+  // KR2c: the screens' revision moves when a write lands that touches what they draw from: the universe's facts, the
+  // galaxy and star map, the packs, or what players know (the op table's `touches`). The clock has its own follow
+  // (`ws.time`), flights their own feed, branches and jobs their own panels, so a clock step or a held flight moves no
+  // revision. Views no longer bump it by hand after a write.
+  // At most one move a quarter second (the first at once, the last when the quarter is up), so a run of writes (rolling
+  // every world of a sector) redraws the screens a few times, not once a write.
+  $effect(() => {
+    let last = 0;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    const bump = () => {
+      trailing = undefined;
+      last = performance.now();
+      ws.revision++;
+    };
+    const stop = session?.watch?.(() => {
+      if (trailing !== undefined) return;
+      const wait = REVISION_GAP_MS - (performance.now() - last);
+      if (wait <= 0) bump();
+      else trailing = setTimeout(bump, wait);
+    }, ["system", "sky", "stack", "known"]);
+    return () => (stop?.(), clearTimeout(trailing));
+  });
   // The grand zoom (GZ3/GZ8 first part): a journey from the cosmic web down, played over the chart room. Opened from
   // More, or by a link whose way in starts at the web (`#chart/cluster?from=web`).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
@@ -1538,7 +1562,6 @@
     adoptedSystems = [...adoptedSystems.filter((x) => !systems.some((y) => y.system === x.system)), ...systems];
     whatNote = note;
     status = { ...status, hash };
-    ws.revision++;
   }
   let branchHash = $state("");
   let whatNote = $state<string | null>(null);

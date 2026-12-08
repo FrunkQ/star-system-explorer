@@ -100,7 +100,6 @@ export function revealTarget(session: ViewSession, ws: Workspace, places: () => 
         const r = await session.send(i);
         if (r.status !== "applied") return r.status === "refused" ? r.reason : r.status === "error" ? r.message : "waiting for approval";
       }
-      ws.revision++;
       return null;
     },
   };

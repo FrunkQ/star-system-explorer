@@ -59,7 +59,7 @@ export interface PackCalendar {
   format: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
-import { readsOnly, type Answer, type Ask } from "../../contracts/src/index.ts";
+import { readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
@@ -189,9 +189,12 @@ export interface ViewSession {
    * every request that may write). A screen keeps a kernel answer under the stamp it was read at and asks again when the
    * stamp moves; it never invents an invalidation rule of its own (drive API design 4.1).
    */
-  stamp?(): string;
-  /** Called after each request that may write has finished, with the new stamp. Returns a function that stops watching. */
-  watch?(listener: (stamp: string) => void): () => void;
+  stamp?(scope?: Scope): string;
+  /**
+   * Called after each request that may write has finished, with the new stamp and the scopes it touched (the op table's
+   * `touches`). With `scopes`, only when the write touched one of them. Returns a function that stops watching.
+   */
+  watch?(listener: (stamp: string, touched: readonly Scope[]) => void, scopes?: readonly Scope[]): () => void;
   /** How many asks are queued or running at the door now (drive API `settled`). */
   readonly asking?: number;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
@@ -748,7 +751,11 @@ export class Session implements ViewSession {
   #era = 0;
   /** The era last told to watchers: they hear once per finished write, never for a read. */
   #told = 0;
-  readonly #watchers: ((stamp: string) => void)[] = [];
+  /** Each scope's own era (KR2c): moved only by a write that touches it (the op table's `touches`). */
+  readonly #scopeEras = new Map<Scope, number>();
+  /** Scopes touched since watchers were last told. */
+  readonly #touched = new Set<Scope>();
+  readonly #watchers: { listener: (stamp: string, touched: readonly Scope[]) => void; scopes?: readonly Scope[] }[] = [];
   #asking = 0;
   readonly #askWatchers: ((asking: number) => void)[] = [];
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
@@ -788,13 +795,24 @@ export class Session implements ViewSession {
     return s;
   }
 
-  stamp(): string {
-    return `${this.#stackHash}|${this.#era}`;
+  stamp(scope?: Scope): string {
+    return scope ? `${this.#stackHash}|${scope}:${this.#scopeEras.get(scope) ?? 0}` : `${this.#stackHash}|${this.#era}`;
   }
 
-  watch(listener: (stamp: string) => void): () => void {
-    this.#watchers.push(listener);
-    return () => void this.#watchers.splice(this.#watchers.indexOf(listener) >>> 0, 1);
+  watch(listener: (stamp: string, touched: readonly Scope[]) => void, scopes?: readonly Scope[]): () => void {
+    const w = { listener, ...(scopes ? { scopes } : {}) };
+    this.#watchers.push(w);
+    return () => void this.#watchers.splice(this.#watchers.indexOf(w) >>> 0, 1);
+  }
+
+  /** A request that may write is on its way: move the eras of the scopes it touches (every scope for an op unknown here). */
+  #touch(op: unknown): void {
+    this.#era++;
+    const t = typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
+    for (const sc of t.length ? t : ALL_SCOPES) {
+      this.#scopeEras.set(sc, (this.#scopeEras.get(sc) ?? 0) + 1);
+      this.#touched.add(sc);
+    }
   }
 
   get asking(): number {
@@ -811,7 +829,9 @@ export class Session implements ViewSession {
     if (this.#told === this.#era) return;
     this.#told = this.#era;
     const s = this.stamp();
-    for (const l of [...this.#watchers]) l(s);
+    const touched = [...this.#touched];
+    this.#touched.clear();
+    for (const w of [...this.#watchers]) if (!w.scopes || w.scopes.some((x) => touched.includes(x))) w.listener(s, touched);
   }
 
   /** Count an ask from when it is queued until its answer is in (`asking`). */
@@ -905,7 +925,7 @@ export class Session implements ViewSession {
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
     const writes = typeof op !== "string" || way !== "read" || !readsOnly(op);
-    if (writes) this.#era++;
+    if (writes) this.#touch(op);
     const r = this.#track(() => this.#serial(() => call(this.#client, request, lane)));
     if (writes) {
       const tell = () => this.#moved();
