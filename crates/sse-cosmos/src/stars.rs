@@ -542,16 +542,84 @@ impl<'a> Stars<'a> {
         self.density_at(g, t0) * c * c * c
     }
 
-    /// Systems per pc³ at a point of the grid (pc) at `t0` (Myr).
+    /// Systems per pc³ at a point of the grid (pc) at `t0` (Myr): the
+    /// column's systems spread in height by age (`vertical_share`).
     pub(crate) fn density_at(&self, g: [f64; 3], t0: f64) -> f64 {
         let [x, y, z] = self.from_grid(g, t0);
         let t_gyr = t0 / 1000.0;
-        self.env.systems_pc3(Place {
-            r_kpc: m::hypot(x, y) / 1000.0,
-            phi: m::atan2(y, x),
-            z_pc: z,
-            t_gyr,
-        })
+        let r = m::hypot(x, y) / 1000.0;
+        let (_, at_z) = self.birth_cdf_at_height(r, z, t_gyr);
+        let (_, all) = self.birth_cdf_at(r, t_gyr);
+        if all <= 0.0 {
+            return 0.0;
+        }
+        self.column_pc2(r, t_gyr) * at_z / all
+    }
+
+    /// Systems per pc² of the disc's column at radius `r_kpc`.
+    pub(crate) fn column_pc2(&self, r_kpc: f64, t_gyr: f64) -> f64 {
+        self.env.surface(r_kpc, t_gyr).stars / self.env.params.mean_star_msun
+    }
+
+    /// The disc's vertical frequency, per Myr (harmonic about the plane).
+    fn nu(&self) -> f64 {
+        m::sqrt(4.0 * m::PI * G_PC3 * self.params.midplane_density)
+    }
+
+    /// Vertical velocity dispersion of stars of an age, pc per Myr: the
+    /// disc's heating with age (`sigma_z_10`, `sigma_exponent`), with a floor.
+    fn sigma_z_pc_myr(&self, age_gyr: f64) -> f64 {
+        let p = &self.params;
+        let grow = m::pow((age_gyr / 10.0).max(1.0e-3), p.sigma_exponent);
+        (p.sigma_z_10 * grow).max(p.sigma_floor) * KMS_PC_MYR
+    }
+
+    /// Height spread of stars of an age, pc: in the harmonic well each
+    /// star's height is A cos(phase) with a Rayleigh amplitude of scale
+    /// σ_z/ν (`complete`), so the stars of one age stand in a Gaussian of
+    /// that spread. Young stars hug the plane, old ones spread wide
+    /// (re-roll fault F17's second part: every age had stood at 300 pc).
+    pub(crate) fn vertical_sd_pc(&self, age_gyr: f64) -> f64 {
+        self.sigma_z_pc_myr(age_gyr) / self.nu()
+    }
+
+    /// Share per pc, at height `z_pc`, of the stars born at one age: the
+    /// thin disc's Gaussian for that age, and the thick disc's share
+    /// (`thick_share`, an older heated population the rings do not tell
+    /// apart) in its own exponential layer.
+    pub(crate) fn vertical_share(&self, age_gyr: f64, z_pc: f64) -> f64 {
+        let e = &self.env.params;
+        let sd = self.vertical_sd_pc(age_gyr);
+        let thin = m::exp(-0.5 * (z_pc / sd) * (z_pc / sd)) / (m::sqrt(2.0 * m::PI) * sd);
+        let h = e.thick_height_pc;
+        let thick = m::exp(-z_pc.abs() / h) / (2.0 * h);
+        (1.0 - e.thick_share) * thin + e.thick_share * thick
+    }
+
+    /// The ring's births at radius `rc` up to `t_now_gyr`, each weighted by
+    /// the share of its age at height `z_pc`: the birth history of the
+    /// stars found there, and (as its total over `birth_cdf_at`'s) the
+    /// share per pc of the column's systems at that height.
+    pub(crate) fn birth_cdf_at_height(
+        &self,
+        rc: f64,
+        z_pc: f64,
+        t_now_gyr: f64,
+    ) -> (Vec<(f64, f64)>, f64) {
+        let steps = 200;
+        let t_first = self.env.disc.t_start_gyr;
+        let mut cdf = Vec::with_capacity(steps + 1);
+        let mut acc = 0.0;
+        cdf.push((t_first, 0.0));
+        let dt = (t_now_gyr - t_first) / steps as f64;
+        for k in 1..=steps {
+            let t = t_first + dt * k as f64;
+            // The step's births are dated at its middle for their height.
+            let age = (t_now_gyr - (t - 0.5 * dt)).max(0.0);
+            acc += self.env.found_rate(rc, t - 0.5 * dt).max(0.0) * self.vertical_share(age, z_pc);
+            cdf.push((t, acc));
+        }
+        (cdf, acc)
     }
     /// GH4: whether this galaxy holds the remains of others.
     pub(crate) fn has_remains(&self) -> bool {
@@ -814,9 +882,10 @@ impl<'a> Stars<'a> {
         let mut cdf = Vec::with_capacity(steps + 1);
         let mut acc = 0.0;
         cdf.push((t_first, 0.0));
+        let dt = (t_now_gyr - t_first) / steps as f64;
         for k in 1..=steps {
-            let t = t_first + (t_now_gyr - t_first) * k as f64 / steps as f64;
-            acc += self.env.surface(rc, t).sfr.max(0.0);
+            let t = t_first + dt * k as f64;
+            acc += self.env.found_rate(rc, t - 0.5 * dt).max(0.0);
             cdf.push((t, acc));
         }
         (cdf, acc)

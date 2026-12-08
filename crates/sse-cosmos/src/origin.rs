@@ -26,9 +26,6 @@ use sse_core::math as m;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OriginParams {
-    /// Spread of the guide-radius drift after `mig_ref_gyr`, kpc (Frankel et al. 2018).
-    pub mig_sigma_kpc: f64,
-    pub mig_ref_gyr: f64,
     /// Scatter of a star's [Fe/H] about the gas it formed from, dex.
     pub feh_sd: f64,
     /// A kept composition further than this many `feh_sd` from the gas at
@@ -43,8 +40,6 @@ pub struct OriginParams {
 impl Default for OriginParams {
     fn default() -> Self {
         OriginParams {
-            mig_sigma_kpc: 3.6,
-            mig_ref_gyr: 8.0,
             feh_sd: 0.1,
             unusual_sd: 3.0,
             step_kpc: 0.05,
@@ -276,7 +271,8 @@ pub fn reconstruct(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Ori
 
 fn disc_origin(env: &GalaxyEnvelope, p: &OriginParams, a: &OriginAsk) -> Origin {
     let t_b = a.now_gyr - a.age_gyr;
-    let sigma = p.mig_sigma_kpc * m::sqrt((a.age_gyr / p.mig_ref_gyr).max(0.0));
+    // The disc's own migration (`rings::Migration`), the one the star counts use.
+    let sigma = env.disc.mig_sigma_kpc * m::sqrt((a.age_gyr / env.disc.mig_ref_gyr).max(0.0));
     let rings = &env.disc.rings;
     let r_in = rings.first().map_or(0.5, |g| g.inner_kpc.max(p.step_kpc));
     let r_out = rings.last().map_or(20.0, |g| g.outer_kpc);

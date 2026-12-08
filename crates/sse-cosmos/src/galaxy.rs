@@ -198,11 +198,9 @@ pub struct Galaxy {
     /// again with their elements; not carried on the wire.
     #[serde(default, skip_serializing)]
     pub disc: Vec<crate::rings::DiscStep>,
-    /// Length of a ring step and the span of the inside-out clock, Gyr.
+    /// Length of a ring step, Gyr.
     #[serde(default, skip_serializing)]
     pub ring_step_gyr: f64,
-    #[serde(default, skip_serializing)]
-    pub clock_span_gyr: f64,
     pub step_gyr: f64,
     pub t_start_gyr: f64,
     /// DM4: the circular speed now, (r kpc, v km/s) on log-spaced radii
@@ -409,21 +407,12 @@ pub fn evolve_feeding(
     let geo = crate::rings::Geometry::new(&p.rings, rd_now);
     let mut rings = crate::rings::DiscGas::new(&geo, &p.rings, ring_dt);
     let mut disc_steps = Vec::with_capacity((n / every) as usize);
-    let span = ring_dt * f64::from(n / every);
-    // The inside-out clock: the share of the halo's own supply of cosmic gas
-    // so far (a pure function of the halo, so edits and feedback never move it).
-    let clock_total = (0..n)
-        .map(|k| {
-            let s = supply(k);
-            fb * s.5 * s.8
-        })
-        .sum::<f64>()
-        .max(1.0e-30);
-    let (mut clock_cum, mut clock_from) = (0.0_f64, 0.0_f64);
     // Gas landed since the last ring step (and its metals and fallen-back
     // share), and the factor bursts have taken off the rings' gas since.
     let (mut pot, mut pot_metals, mut pot_back, mut ring_scale) = (0.0_f64, 0.0_f64, 0.0_f64, 1.0_f64);
     let mut sfr_gyr = 0.0_f64;
+    // Baryons the stand-in mergers brought that the supply still owes.
+    let mut owed = 0.0_f64;
     let mergers = if feed.is_some() {
         let mut inked: Vec<(f64, f64)> = edits
             .iter()
@@ -469,11 +458,9 @@ pub fn evolve_feeding(
     let mut state = None;
     for k in 0..n {
         let (t, a, z, a1, mh, dmh, v_c, hot, eps0) = supply(k);
-        let _ = a;
         let radio = 1.0
             / (1.0 + m::pow(mh / p.quench_halo, p.quench_halo_slope) * bh / p.quench_black_hole);
         let eps = eps0 * radio;
-        clock_cum += fb * dmh * eps0;
         let t_ret = p.reinc_gamma_gyr * 1.0e10 / mh.max(1.0);
         // Returning gas must cool through the hot halo too.
         let back = ejected * (dt / t_ret).min(1.0) * hot * radio;
@@ -487,6 +474,13 @@ pub fn evolve_feeding(
         let mut inflow = fb * dmh * eps + back;
         if let Some(f) = feeding.as_mut() {
             inflow = f.pay(t + dt, inflow);
+        } else {
+            // The stand-in's arrivals came with their share of the halo's
+            // growth, whose baryons the supply above already counts: they
+            // are paid for out of it, as a tree's infall is (`Feeding::pay`).
+            let paid = owed.min(inflow);
+            owed -= paid;
+            inflow -= paid;
         }
         pot += inflow;
         pot_metals += back_metals;
@@ -497,6 +491,7 @@ pub fn evolve_feeding(
             let smooth = p.exsitu_fraction * p.exsitu_ratio * (1.0 - hot) * dmh;
             stars += smooth;
             bulge += smooth;
+            owed += smooth;
             bh += p.exsitu_black_hole * smooth;
         }
         let (gas_before, metals_before) = (gas, metals);
@@ -528,6 +523,9 @@ pub fn evolve_feeding(
             // hot-halo mass M* ~ M_h^2, so it brings ratio^2 of the host's stars; in big
             // haloes the smooth ex-situ term already counts the satellites.
             let accreted = stars * m::pow(ratio, 2.0) * hot;
+            if feeding.is_none() {
+                owed += accreted;
+            }
             stars += accreted;
             bulge += accreted;
             bh += p.exsitu_black_hole * accreted;
@@ -593,11 +591,11 @@ pub fn evolve_feeding(
                 inflow: pot,
                 inflow_metals: pot_metals,
                 back: pot_back,
-                clock: 0.5 * (clock_from + clock_cum) / clock_total,
+                rd_kpc: halo.spin / m::sqrt(2.0) * p.virial(c, mh, a).0,
                 eta: p.eta(v_c, z),
                 z,
             };
-            let o = rings.step(&geo, p, &step, ring_dt, span);
+            let o = rings.step(&geo, p, &step, ring_dt);
             let formed: f64 = o.formed.iter().sum();
             ejected += o.ejected;
             ejected_metals += o.ejected_metals;
@@ -609,7 +607,6 @@ pub fn evolve_feeding(
             gas = rings.gas_total();
             metals = rings.metals_total();
             (pot, pot_metals, pot_back, ring_scale) = (0.0, 0.0, 0.0, 1.0);
-            clock_from = clock_cum;
             disc_steps.push(step);
         }
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
@@ -665,7 +662,6 @@ pub fn evolve_feeding(
         active_nuclei: agn,
         disc: disc_steps,
         ring_step_gyr: ring_dt,
-        clock_span_gyr: span,
         step_gyr: dt,
         t_start_gyr: t0,
         rotation,

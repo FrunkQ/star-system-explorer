@@ -61,8 +61,6 @@
      "search_shells": 3
     },
     "origin": {
-     "mig_sigma_kpc": 3.6,
-     "mig_ref_gyr": 8.0,
      "feh_sd": 0.1,
      "unusual_sd": 3.0,
      "step_kpc": 0.05,
@@ -121,6 +119,8 @@
       "agb_min_gyr": 0.1,
       "cc_per_mass": 0.0118,
       "drift_kms": 1.0,
+      "mig_sigma_kpc": 3.6,
+      "mig_ref_gyr": 8.0,
       "eta_radial": 0.6,
       "every": 5,
       "fallback_metals": 0.5,
@@ -140,9 +140,6 @@
       "nsm_r": 150000.0,
       "outer_rd": 8.0,
       "rings": 24,
-      "tau0_gyr": -1.267,
-      "tau1_gyr": 2.686,
-      "tau_min_gyr": 0.5,
       "yield_alpha": 2.0,
       "yield_cn": 1.5,
       "yield_fe_cc": 0.7,

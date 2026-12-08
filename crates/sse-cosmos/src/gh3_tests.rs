@@ -163,7 +163,10 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
         bound_msun: 1.0e11,
         stars: 7.0e8,
         z_stars: 1.0e-3,
-        gas: 3.0e9,
+        // Gas-rich as dwarfs then were: Tacconi et al. 2018's molecular gas
+        // ratio at z about 1.7 and 7e8 stars is about 3, and dwarfs hold at
+        // least as much again in atomic gas.
+        gas: 5.0e9,
         z_gas: 1.0e-3,
         black_hole: 1.0e5,
         prograde: -0.3,
@@ -182,6 +185,7 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
     // tenth of a Gyr here, since the meal's gas arrives at once).
     let z_at = |g: &crate::galaxy::Galaxy, t: f64| crate::feed::state_at(g, t).z_gas;
     let before = z_at(&meal, t - 0.05);
+    for dt in [-0.1, -0.05, -0.01, 0.0, 0.01, 0.05, 0.1] { let s = crate::feed::state_at(&meal, t + dt); println!("GSE t{dt:+}: gas {:.3e} Z {:.5} stars {:.3e}", s.gas, s.z_gas, s.stars); }
     let after = z_at(&meal, t + 0.05);
     assert!(after < 0.8 * before, "{before} {after}");
     assert!(z_at(&quiet, t + 0.05) > z_at(&quiet, t - 0.05));

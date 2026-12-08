@@ -11,10 +11,11 @@
 //! disc scale length), classic multi-zone chemical evolution with no
 //! particles (Matteucci and Francois 1989; Chiappini et al. 1997, 2001).
 //! Per ring, per step (default 50 Myr, five galaxy steps):
-//! - infall: the galaxy's inflow shared out with weights
-//!   area x exp(-R/R_d) x exp(-x/x(R)) / x(R), x the galaxy's inside-out
-//!   clock and x(R) growing with radius (inside-out; Chiappini et al. 2001
-//!   use tau = 1.033 R/kpc - 1.267 Gyr);
+//! - infall: the galaxy's inflow lands in an exponential disc of the scale
+//!   length the halo gives it at that time, R_d = f (spin / sqrt 2) R_vir(t)
+//!   (Mo, Mao and White 1998), so the disc grows inside-out as its halo
+//!   grows (as in Dutton and van den Bosch 2009), on rings fixed at today's
+//!   disc;
 //!   infall is primordial except for the share that is earlier wind
 //!   material falling back, which carries the disc's mean abundances;
 //! - star formation from molecular gas: Sigma_SFR = f_H2 Sigma_gas / t_dep
@@ -71,10 +72,6 @@ pub struct RingParams {
     pub outer_rd: f64,
     /// Galaxy steps per ring step.
     pub every: u32,
-    /// Inside-out infall: tau = tau0 + tau1 (R / R_d), floored at tau_min (Gyr).
-    pub tau0_gyr: f64,
-    pub tau1_gyr: f64,
-    pub tau_min_gyr: f64,
     /// Depletion time of molecular gas today, Gyr (Bigiel et al. 2008: about
     /// 2 Gyr; Leroy et al. 2008: 1.9 Gyr), and its fall with redshift,
     /// t_dep times (1+z)^-k (Tacconi et al. 2018, Table 3: k = 0.62 +- 0.13).
@@ -97,6 +94,12 @@ pub struct RingParams {
     /// the galaxy's loading (radially rising loading is what observed
     /// gradients need, Belfiore et al. 2019).
     pub eta_radial: f64,
+    /// Stars' radial migration (churning at spiral corotation, Sellwood and
+    /// Binney 2002): guide radii spread by `mig_sigma_kpc` after `mig_ref_gyr`,
+    /// growing as sqrt(time) (Frankel et al. 2018, measured in the Milky Way;
+    /// in Milky Way kiloparsecs, scaled by disc length elsewhere).
+    pub mig_sigma_kpc: f64,
+    pub mig_ref_gyr: f64,
     /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
     /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
     /// innermost ring feeds the nucleus.
@@ -130,9 +133,6 @@ impl Default for RingParams {
             outer_rd: 8.0,
             every: 5,
             // Chiappini et al. 2001 in units of the Milky Way's R_d = 2.6 kpc.
-            tau0_gyr: -1.267,
-            tau1_gyr: 2.686,
-            tau_min_gyr: 0.5,
             h2_depletion_gyr: 2.0,
             h2_depletion_z_slope: 0.62,
             h2_pressure_k: 4.3e4,
@@ -141,6 +141,8 @@ impl Default for RingParams {
             disc_flattening: 7.3,
             fallback_metals: 0.5,
             eta_radial: 0.6,
+            mig_sigma_kpc: 3.6,
+            mig_ref_gyr: 8.0,
             drift_kms: 1.0,
             yield_alpha: 2.0,
             yield_fe_cc: 0.7,
@@ -177,8 +179,12 @@ pub struct Ring {
     pub outer_kpc: f64,
     pub radius_kpc: f64,
     pub gas: f64,
-    /// Stars formed here, less the share returned to the gas.
+    /// Stars here now (formed here or wandered in), less the share returned
+    /// to the gas.
     pub stars: f64,
+    /// Of those, the ones born in each ring step (solar masses): the birth
+    /// history of the stars found here now, migrants included.
+    pub found: Vec<f64>,
     /// Gas abundances in solar units (see the module notes), by group.
     pub units: [f64; 6],
     /// Stars formed in each ring step (solar masses).
@@ -212,6 +218,10 @@ pub struct Disc {
     pub feh_history: Vec<Vec<f64>>,
     /// Every ring at the end of every step: `states[ring][step]`.
     pub states: Vec<Vec<RingState>>,
+    /// The stars' migration in this disc: guide-radius spread (kpc, scaled
+    /// to the disc) after a time (Gyr).
+    pub mig_sigma_kpc: f64,
+    pub mig_ref_gyr: f64,
 }
 
 /// One ring at the end of one step (abundances as [X/H] in dex, rates per year).
@@ -268,8 +278,7 @@ fn dtd_weights(lo: f64, hi: f64, dt: f64, n: usize) -> Vec<f64> {
         .collect()
 }
 
-/// The rings of a disc of scale length `rd` kpc: edges, middles, areas and
-/// each ring's inside-out time scale.
+/// The rings of a disc of scale length `rd` kpc: edges, middles and areas.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Geometry {
     pub rd: f64,
@@ -277,7 +286,6 @@ pub struct Geometry {
     pub mid: Vec<f64>,
     /// Ring areas, pc^2.
     pub area: Vec<f64>,
-    pub tau: Vec<f64>,
 }
 
 impl Geometry {
@@ -291,16 +299,11 @@ impl Geometry {
         let area: Vec<f64> = (0..nr)
             .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
             .collect();
-        let tau: Vec<f64> = mid
-            .iter()
-            .map(|r| (p.tau0_gyr + p.tau1_gyr * r / rd).max(p.tau_min_gyr))
-            .collect();
         Geometry {
             rd,
             edges,
             mid,
             area,
-            tau,
         }
     }
 
@@ -312,20 +315,12 @@ impl Geometry {
         self.mid.is_empty()
     }
 
-    /// Inside-out shares of gas landing now. The clock x runs from 0 to 1 as
-    /// the halo brings in its own share of cosmic gas (`GalaxyParams` clock);
-    /// a ring with time scale tau receives exp(-x / x_i) / x_i of its total
-    /// per unit of x, x_i = tau / span (Chiappini et al. 2001, in the galaxy's
-    /// own clock rather than in years, so a late-assembling galaxy still
-    /// grows inside-out). Evaluated at the step's middle, so gas falling
-    /// back while the halo has stopped growing still lands somewhere.
-    pub fn landing(&self, x: f64, span_gyr: f64) -> Vec<f64> {
+    /// Shares of gas landing now in a disc of scale length `rd_kpc`: each
+    /// ring's area times exp(-R / R_d).
+    pub fn landing(&self, rd_kpc: f64) -> Vec<f64> {
+        let rd = rd_kpc.max(1.0e-3);
         (0..self.len())
-            .map(|i| {
-                let xi = self.tau[i] / span_gyr.max(1.0e-9);
-                self.area[i] * m::exp(-self.mid[i] / self.rd) * m::exp(-x / xi)
-                    / (xi * (1.0 - m::exp(-1.0 / xi)))
-            })
+            .map(|i| self.area[i] * m::exp(-self.mid[i] / rd))
             .collect()
     }
 
@@ -335,6 +330,70 @@ impl Geometry {
         (0..self.len())
             .map(|i| (reach / (self.edges[i + 1] - self.edges[i])).min(0.5))
             .collect()
+    }
+}
+
+/// Stars' radial migration over one ring step: diffusion of guide radii,
+/// sigma^2 growing linearly in time (Frankel et al. 2018), stepped
+/// implicitly (stable on the narrow inner rings), with no flux through the
+/// disc's inner and outer edges. Linear, so a population's migration is
+/// the sum of its parts': the galaxy moves all its stars at once, the
+/// elements pass each birth step's stars separately.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Migration {
+    /// Thomas-algorithm factors of the step's matrix on masses.
+    lower: Vec<f64>,
+    diag: Vec<f64>,
+    upper: Vec<f64>,
+}
+
+impl Migration {
+    pub fn new(geo: &Geometry, p: &RingParams, dt: f64) -> Self {
+        let n = geo.len();
+        let scale = geo.rd / 2.6;
+        let sig = p.mig_sigma_kpc * scale;
+        // sigma^2 = 2 D t, so D = sigma_ref^2 / (2 t_ref), kpc^2 per Gyr.
+        let d = sig * sig / (2.0 * p.mig_ref_gyr.max(1.0e-9));
+        let width: Vec<f64> = (0..n).map(|i| geo.edges[i + 1] - geo.edges[i]).collect();
+        // c at the face between ring i and i + 1.
+        let c: Vec<f64> = (0..n.saturating_sub(1))
+            .map(|i| d * dt / (geo.mid[i + 1] - geo.mid[i]))
+            .collect();
+        let mut lower = vec![0.0; n];
+        let mut diag = vec![1.0; n];
+        let mut upper = vec![0.0; n];
+        for i in 0..n {
+            if i + 1 < n {
+                diag[i] += c[i] / width[i];
+                upper[i] = -c[i] / width[i + 1];
+            }
+            if i > 0 {
+                diag[i] += c[i - 1] / width[i];
+                lower[i] = -c[i - 1] / width[i - 1];
+            }
+        }
+        // Forward elimination once: the same matrix every step.
+        for i in 1..n {
+            let w = lower[i] / diag[i - 1];
+            diag[i] -= w * upper[i - 1];
+            lower[i] = w;
+        }
+        Migration { lower, diag, upper }
+    }
+
+    /// Migrate masses per ring over one step, in place.
+    pub fn apply(&self, v: &mut [f64]) {
+        let n = v.len();
+        for i in 1..n {
+            v[i] -= self.lower[i] * v[i - 1];
+        }
+        if n == 0 {
+            return;
+        }
+        v[n - 1] /= self.diag[n - 1];
+        for i in (0..n - 1).rev() {
+            v[i] = (v[i] - self.upper[i] * v[i + 1]) / self.diag[i];
+        }
     }
 }
 
@@ -350,8 +409,8 @@ pub struct DiscStep {
     pub inflow: f64,
     pub inflow_metals: f64,
     pub back: f64,
-    /// The inside-out clock at the step's middle (0 to 1).
-    pub clock: f64,
+    /// The disc scale length the halo gives the landing gas, kpc.
+    pub rd_kpc: f64,
     /// The galaxy's wind mass loading and redshift at the step.
     pub eta: f64,
     pub z: f64,
@@ -401,9 +460,11 @@ pub struct DiscGas {
     pub gas: Vec<f64>,
     /// All metals, solar masses (the galaxy's gas metallicity).
     pub metals: Vec<f64>,
-    /// Stars formed here and still shining or left as remnants (less the returned share).
+    /// Stars here, formed here or wandered in (`Migration`), still shining
+    /// or left as remnants (less the returned share).
     pub stars: Vec<f64>,
     drift: Vec<f64>,
+    migration: Migration,
 }
 
 impl DiscGas {
@@ -414,6 +475,7 @@ impl DiscGas {
             metals: vec![0.0; n],
             stars: vec![0.0; n],
             drift: geo.drift(p, dt),
+            migration: Migration::new(geo, p, dt),
         }
     }
 
@@ -433,7 +495,6 @@ impl DiscGas {
         gp: &GalaxyParams,
         s: &DiscStep,
         dt: f64,
-        span_gyr: f64,
     ) -> StepOut {
         let p = &gp.rings;
         let n = geo.len();
@@ -441,7 +502,7 @@ impl DiscGas {
             self.gas[i] *= s.scale;
             self.metals[i] *= s.scale;
         }
-        let wts = geo.landing(s.clock, span_gyr);
+        let wts = geo.landing(s.rd_kpc);
         let wsum: f64 = wts.iter().sum();
         let t_h2 = p.h2_depletion_gyr * m::pow(1.0 + s.z, -p.h2_depletion_z_slope);
         let mut out = StepOut {
@@ -501,6 +562,8 @@ impl DiscGas {
             self.metals[i] = self.metals[i] * keep + gp.yield_z * sf;
             self.stars[i] += (1.0 - gp.return_fraction) * sf;
         }
+        // Stars wander in radius.
+        self.migration.apply(&mut self.stars);
         // Inward drift: a share of each ring's gas moves one ring in; out of the
         // innermost ring it feeds the nucleus.
         for i in 0..n {
@@ -525,7 +588,6 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
     let geo = Geometry::new(p, gal.now.disc_kpc);
     let n = gal.disc.len();
     let dt = gal.ring_step_gyr;
-    let span = gal.clock_span_gyr;
     let nr = geo.len();
     let ia_w = dtd_weights(p.ia_min_gyr, 13.8, dt, n);
     let agb_w = dtd_weights(p.agb_min_gyr, 13.8, dt, n);
@@ -546,6 +608,9 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
     let mut rates = vec![(0.0, 0.0); nr];
     let mut feh_hist = vec![vec![]; nr];
     let mut states: Vec<Vec<RingState>> = vec![Vec::with_capacity(n); nr];
+    // Each birth step's stars, ring by ring, as they wander.
+    let migration = Migration::new(&geo, p, dt);
+    let mut cohorts: Vec<Vec<f64>> = Vec::with_capacity(n);
     for (k, s) in gal.disc.iter().enumerate() {
         for u in units.iter_mut() {
             for x in u.iter_mut() {
@@ -560,7 +625,7 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
                 mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
             }
         }
-        let o = disc.step(&geo, gp, s, dt, span);
+        let o = disc.step(&geo, gp, s, dt);
         let drift = geo.drift(p, dt);
         for i in 0..nr {
             if s.inflow > 0.0 {
@@ -612,6 +677,12 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
             units[i][K40] *= decay;
             rates[i] = (p.cc_per_mass * sf / (dt * 1.0e9), n_ia / (dt * 1.0e9));
         }
+        for c in cohorts.iter_mut() {
+            migration.apply(c);
+        }
+        let mut born: Vec<f64> = (0..nr).map(|i| (1.0 - rf) * formed[i][k]).collect();
+        migration.apply(&mut born);
+        cohorts.push(born);
         // The elements drift with the gas.
         for i in 0..nr {
             let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * drift[i]);
@@ -657,6 +728,7 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
             radius_kpc: geo.mid[i],
             gas: disc.gas[i],
             stars: disc.stars[i],
+            found: cohorts.iter().map(|c| c[i]).collect(),
             units: units[i],
             formed: formed[i].clone(),
             feh: feh[i].clone(),
@@ -672,5 +744,7 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
         t_start_gyr: gal.t_start_gyr,
         feh_history: feh_hist,
         states,
+        mig_sigma_kpc: p.mig_sigma_kpc * geo.rd / 2.6,
+        mig_ref_gyr: p.mig_ref_gyr,
     }
 }

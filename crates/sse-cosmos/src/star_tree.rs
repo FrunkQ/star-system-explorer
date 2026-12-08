@@ -58,6 +58,9 @@ pub struct TreeWalk<'s, 'a> {
     pub frame: i64,
     pub layer: Layer,
     expect: RefCell<BTreeMap<Node, f64>>,
+    /// Expected systems of one class in a node (the disc's classes stand
+    /// at their own heights, so each splits by its own profile).
+    expect_class: RefCell<BTreeMap<(Node, usize), f64>>,
     shares: RefCell<BTreeMap<[i64; 3], ClassMix>>,
     /// Splits already made, by node and class (a split is keyed, so this
     /// only saves the work).
@@ -76,6 +79,12 @@ pub struct ClassMix {
     pub u_floor: Vec<f64>,
     /// Greatest age any member can have, Gyr, with a margin.
     pub age_ceiling_gyr: Vec<f64>,
+    /// The disc's mix by age: each age bin's mid age, and each class's
+    /// share of all the column's systems in that bin (summing to 1 over
+    /// classes and bins), so a class's spread in height is the sum of its
+    /// ages' spreads (`TreeWalk::class_profile`). Empty for the remains.
+    pub ages_gyr: Vec<f64>,
+    pub by_age: Vec<Vec<f64>>,
 }
 
 /// Share of a birth history's stars born by `t` (Gyr).
@@ -97,7 +106,7 @@ fn born_by(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
 impl TreeWalk<'_, '_> {
     /// Envelope reads made so far (the walk's cost).
     pub fn reads(&self) -> usize {
-        self.expect.borrow().len()
+        self.expect.borrow().len() + self.expect_class.borrow().len()
     }
 }
 
@@ -148,6 +157,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
             frame,
             layer,
             expect: RefCell::new(BTreeMap::new()),
+            expect_class: RefCell::new(BTreeMap::new()),
             shares: RefCell::new(BTreeMap::new()),
             splits: RefCell::new(BTreeMap::new()),
             class_grid: std::cell::OnceCell::new(),
@@ -257,13 +267,71 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         }
     }
 
-    /// A root block's expected systems: the sum of its children's, so the
-    /// first split is consistent with it.
-    fn root_expected(&self, root: [i64; 3]) -> f64 {
-        self.children((0, root))
+    /// A class's share per pc, at height `z_pc`, of a disc column's
+    /// systems: each of its ages at that age's spread
+    /// (`Stars::vertical_share`). Over all heights it is the class's share.
+    pub fn class_profile(&self, mix: &ClassMix, class: usize, z_pc: f64) -> f64 {
+        let st = self.stars;
+        mix.ages_gyr
             .iter()
-            .map(|c| self.expected(*c))
+            .zip(&mix.by_age[class])
+            .filter(|(_, w)| **w > 0.0)
+            .map(|(age, w)| w * st.vertical_share(*age, z_pc))
             .sum()
+    }
+
+    /// Expected systems of `class` in a node: for the disc, the column's
+    /// systems times the class's height profile over the node's height
+    /// (four-point Gauss-Legendre, as `expected`); for the remains, the
+    /// node's systems times the class's share.
+    pub fn expected_class(&self, n: Node, class: usize) -> f64 {
+        if let Some(v) = self.expect_class.borrow().get(&(n, class)) {
+            return *v;
+        }
+        let v = match self.layer {
+            Layer::Remains => {
+                let root = self.node_of_node(n);
+                self.expected(n) * self.class_shares(root)[class]
+            }
+            Layer::Disc => {
+                let st = self.stars;
+                let c = st.params.cell_pc;
+                let size = self.span(n.0) as f64 * c;
+                let t0 = self.frame as f64 * st.params.frame_myr;
+                let g = [
+                    (n.1[0] as f64 + 0.5) * size,
+                    (n.1[1] as f64 + 0.5) * size,
+                    (n.1[2] as f64 + 0.5) * size,
+                ];
+                let mix = self.class_mix(self.node_of_node(n));
+                let [x, y, _] = st.from_grid(g, t0);
+                let column = st.column_pc2(m::hypot(x, y) / 1000.0, t0 / 1000.0);
+                const GL: [(f64, f64); 4] = [
+                    (-0.861_136_311_594_052_6, 0.347_854_845_137_453_9),
+                    (-0.339_981_043_584_856_3, 0.652_145_154_862_546_1),
+                    (0.339_981_043_584_856_3, 0.652_145_154_862_546_1),
+                    (0.861_136_311_594_052_6, 0.347_854_845_137_453_9),
+                ];
+                let z0 = st.from_grid(g, t0)[2];
+                let mean: f64 = GL
+                    .iter()
+                    .map(|(xg, w)| 0.5 * w * self.class_profile(&mix, class, z0 + 0.5 * size * xg))
+                    .sum();
+                column * mean * size * size * size
+            }
+        };
+        self.expect_class.borrow_mut().insert((n, class), v);
+        v
+    }
+
+    /// The root block holding a node.
+    fn node_of_node(&self, n: Node) -> [i64; 3] {
+        let s = 1i64 << n.0;
+        [
+            n.1[0].div_euclid(s),
+            n.1[1].div_euclid(s),
+            n.1[2].div_euclid(s),
+        ]
     }
 
     /// Share of each class among a root block's systems: a quadrature over
@@ -346,17 +414,19 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         });
         let classes = p.class_edges_lsun.len() + 1;
         let mut w = vec![0.0; classes];
+        let mut by_age = vec![vec![0.0; bins.len()]; classes];
         let mut u_floor = vec![1.0f64; classes];
         let mut ceiling = vec![0.0f64; classes];
         // Three grids in the IMF's unit: the bulk, the brightest per cent and
         // the brightest per mille.
         for (u, du, cs) in grid.iter() {
-            for ((_, share, margin), c) in bins.iter().zip(cs) {
+            for (k, ((_, share, margin), c)) in bins.iter().zip(cs).enumerate() {
                 if *share <= 0.0 {
                     continue;
                 }
                 let c = *c;
                 w[c] += du * share;
+                by_age[c][k] += du * share;
                 // Two grid steps below, one age bin beyond.
                 u_floor[c] = u_floor[c].min(u - 2.5 * du);
                 ceiling[c] = ceiling[c].max(*margin);
@@ -367,7 +437,11 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
             for v in w.iter_mut() {
                 *v /= total;
             }
+            for v in by_age.iter_mut().flatten() {
+                *v /= total;
+            }
         }
+        let disc = self.layer == Layer::Disc;
         let mix = ClassMix {
             share: w,
             u_floor: u_floor.into_iter().map(|u| u.clamp(0.0, 1.0)).collect(),
@@ -375,6 +449,12 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
                 .into_iter()
                 .map(|a| if a > 0.0 { a } else { oldest })
                 .collect(),
+            ages_gyr: if disc {
+                bins.iter().map(|b| b.0).collect()
+            } else {
+                vec![]
+            },
+            by_age: if disc { by_age } else { vec![] },
         };
         self.shares.borrow_mut().insert(column, mix.clone());
         mix
@@ -404,7 +484,11 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
 
     /// Count of `class` in the root block.
     fn root_count(&self, root: [i64; 3], class: usize) -> Result<u64, String> {
-        let lambda = self.root_expected(root) * self.class_shares(root)[class];
+        let lambda: f64 = self
+            .children((0, root))
+            .iter()
+            .map(|c| self.expected_class(*c, class))
+            .sum();
         let d = self.counts_stream((0, root))?;
         let i = (self.frame as u64)
             .wrapping_mul(1 << 12)
@@ -429,7 +513,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         if count == 0 {
             return Ok(ch.into_iter().map(|c| (c, 0)).collect());
         }
-        let e: Vec<f64> = ch.iter().map(|c| self.expected(*c)).collect();
+        let e: Vec<f64> = ch.iter().map(|c| self.expected_class(*c, class)).collect();
         let total: f64 = e.iter().sum();
         let d = self.counts_stream(n)?;
         let mut left = count;
@@ -578,7 +662,18 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let addr = st.cell_address(cell)?;
         let t0 = frame as f64 * p.frame_myr;
         let t_now = t0 / 1000.0;
-        let (cdf, acc) = st.birth_cdf(cell, t_now);
+        // The births of the stars at this cell's height: the young stand
+        // near the plane, the old spread wide.
+        let c_pc = p.cell_pc;
+        let [x, y, z] = st.from_grid(
+            [
+                (cell[0] as f64 + 0.5) * c_pc,
+                (cell[1] as f64 + 0.5) * c_pc,
+                (cell[2] as f64 + 0.5) * c_pc,
+            ],
+            t0,
+        );
+        let (cdf, acc) = st.birth_cdf_at_height(m::hypot(x, y) / 1000.0, z, t_now);
         let classes = p.class_edges_lsun.len() + 1;
         let mix = self.class_mix(self.node_of(cell, 0).1);
         let mut out = vec![];

@@ -73,7 +73,15 @@ fn the_suns_neighbourhood_against_observation() {
     let born: Vec<&StarState> = states.iter().filter(|s| s.phase != "unborn").collect();
     let ms: Vec<&&StarState> = born.iter().filter(|s| s.phase == "main sequence").collect();
     let m_dwarfs = ms.iter().filter(|s| s.mass_msun < 0.6).count() as f64 / ms.len() as f64;
-    let wd = born.iter().filter(|s| s.phase == "white dwarf").count() as f64 / born.len() as f64;
+    // White dwarfs are about 20 of the 10 pc census, too few to judge a
+    // share by (Poisson scatter is a third of it): count them within 20 pc,
+    // where Hollands et al. 2018 find 139 (about 5.5% of systems).
+    let wide: Vec<StarState> = census(&st, sun, 20.0, now, &[])
+        .iter()
+        .map(|s| st.at(s, t).state)
+        .filter(|s| s.phase != "unborn")
+        .collect();
+    let wd = wide.iter().filter(|s| s.phase == "white dwarf").count() as f64 / wide.len() as f64;
     let multiple = all.iter().filter(|s| !s.companions.is_empty()).count() as f64 / n;
     let mean_age = born.iter().map(|s| s.age_gyr).sum::<f64>() / born.len() as f64;
     let g_type = ms
@@ -324,3 +332,4 @@ fn cells_drawn_together_are_the_cells_drawn_one_by_one() {
     }
     assert!(together.iter().map(Vec::len).sum::<usize>() > 1000);
 }
+

@@ -262,3 +262,43 @@ fn the_dust_sits_in_clouds() {
     }
     assert!(checked > 0);
 }
+
+/// Stars stand at the height of their age: the disc heats its stars as they
+/// age (`sigma_z_10`, `sigma_exponent`), so young bright stars hug the plane
+/// (B stars within about 60 to 100 pc of it, as observed) while old ones
+/// spread hundreds of pc. Before, every class stood in one 300 pc layer.
+#[test]
+fn young_stars_hug_the_plane() {
+    setup!(st, now, sun, now_myr);
+    let bright = 1 + st
+        .params
+        .class_edges_lsun
+        .iter()
+        .position(|e| *e == 1.0e3)
+        .unwrap();
+    let walk = TreeWalk::new(&st, now);
+    let c = st.params.cell_pc;
+    let found = walk.cells_within(bright, sun, 600.0).unwrap();
+    let mut z: Vec<f64> = vec![];
+    for (cell, n) in &found {
+        for _ in 0..*n {
+            z.push(((cell[2] as f64 + 0.5) * c - sun[2]).abs());
+        }
+    }
+    assert!(z.len() > 50, "{} bright stars", z.len());
+    z.sort_by(|a, b| a.total_cmp(b));
+    let median = z[z.len() / 2];
+    let near = z.iter().filter(|v| **v < 50.0).count();
+    let high = z.iter().filter(|v| **v > 200.0 && **v < 250.0).count();
+    println!(
+        "{} stars over 1000 Lsun, median |z| {median} pc, near {near}, 200-250 pc {high}",
+        z.len()
+    );
+    // In one 300 pc layer for every age it was 135 pc, with 203 near the
+    // plane against 95 at 200 to 250 pc.
+    assert!(median < 100.0, "median height {median} pc");
+    assert!(
+        near > 10 * high.max(1),
+        "{near} near the plane, {high} at 200 to 250 pc"
+    );
+}

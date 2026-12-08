@@ -247,6 +247,32 @@ impl GalaxyEnvelope<'_> {
         s
     }
 
+    /// Births per pc^2 per Gyr at time t of the stars found at radius r now
+    /// (the rings' `found`, migrants included), linear in r between ring
+    /// centres: the birth history star draws take their ages from.
+    pub fn found_rate(&self, r: f64, t: f64) -> f64 {
+        let rings = &self.disc.rings;
+        let at = |i: usize| {
+            let f = &rings[i].found;
+            if f.is_empty() {
+                return 0.0;
+            }
+            let k = (m::floor((t - self.disc.t_start_gyr) / self.disc.step_gyr).max(0.0) as usize)
+                .min(f.len() - 1);
+            f[k] / (self.disc.step_gyr * self.area_pc2(i))
+        };
+        let i = rings.partition_point(|g| g.radius_kpc < r);
+        if i == 0 {
+            return at(0);
+        }
+        if i >= rings.len() {
+            return at(rings.len() - 1);
+        }
+        let (a, b) = (rings[i - 1].radius_kpc, rings[i].radius_kpc);
+        let w = (r - a) / (b - a);
+        at(i - 1) * (1.0 - w) + at(i) * w
+    }
+
     /// Surface densities and abundances at radius r and time t, linear in r between ring centres.
     pub fn surface(&self, r: f64, t: f64) -> RingState {
         let rings = &self.disc.rings;

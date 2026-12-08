@@ -50,6 +50,33 @@ pub(crate) fn grid(c: &Cosmology, w: &Web, from: f64, to: f64, step: f64) -> Vec
     out
 }
 
+/// Galaxies in `n` median-mass haloes of 10^lm solar masses, each with its
+/// own merger history: a relation's median is a median over histories, and
+/// one halo's late major merger can double its galaxy.
+pub(crate) fn realisations(c: &Cosmology, w: &Web, lm: f64, n: u32) -> Vec<Galaxy> {
+    let hs = Haloes {
+        cosmo: c,
+        web: w,
+        params: HaloParams::default(),
+        seed: Seed::from_text("g3"),
+        universe: Address::universe("g3").unwrap(),
+    };
+    (0..n)
+        .map(|i| {
+            let h = hs.median(
+                m::pow(10.0, lm),
+                &format!("m{}-{i}", m::round(lm * 100.0) as i64),
+            );
+            gx::evolve(c, &GalaxyParams::default(), &h)
+        })
+        .collect()
+}
+
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
 fn within(x: f64, want: f64, factor: f64) -> bool {
     x > want / factor && x < want * factor
 }
@@ -67,24 +94,14 @@ fn stellar_to_halo_mass_follows_behroozi() {
         (14.0, 0.004),
     ];
     let (c, w) = world();
-    let hs = Haloes {
-        cosmo: &c,
-        web: &w,
-        params: HaloParams::default(),
-        seed: Seed::from_text("g3"),
-        universe: Address::universe("g3").unwrap(),
-    };
     let mut peak = (0.0, 0.0);
     for (lm, r) in want {
-        let g = gx::evolve(
-            &c,
-            &GalaxyParams::default(),
-            &hs.median(
-                m::pow(10.0, lm),
-                &format!("m{}", m::round(lm * 100.0) as i64),
-            ),
+        let ratio = median(
+            realisations(&c, &w, lm, 7)
+                .iter()
+                .map(|g| g.now.stars / g.now.halo)
+                .collect(),
         );
-        let ratio = g.now.stars / g.now.halo;
         println!("M*/Mh 1e{lm}: {ratio:.4}");
         assert!(
             within(ratio, r, 2.5),
@@ -144,25 +161,36 @@ fn star_forming_main_sequence_and_quenching() {
 fn mass_metallicity_relation() {
     // Andrews and Martini 2013 (direct method): 12 + log O/H = 8.798 - log(1 + (10^8.901 / M*)^0.64);
     // solar 12 + log O/H = 8.69 and protosolar Z = 0.0142 (Asplund et al. 2009; present-day photosphere 0.0134).
+    // Medians over seven histories per halo mass, star-forming galaxies only.
     let (c, w) = world();
     let mut last = 0.0;
-    for (lm, g) in grid(&c, &w, 10.5, 12.5, 0.5) {
-        let n = &g.now;
-        let oh = 8.798 - m::log10(1.0 + m::pow(m::pow(10.0, 8.901) / n.stars, 0.64));
+    for lm in [10.5, 11.0, 11.5, 12.0, 12.5] {
+        let sf: Vec<Galaxy> = realisations(&c, &w, lm, 7)
+            .into_iter()
+            .filter(|g| !g.now.quenched)
+            .collect();
+        if sf.len() < 4 {
+            continue;
+        }
+        let stars = median(sf.iter().map(|g| g.now.stars).collect());
+        let z = median(sf.iter().map(|g| g.now.z_gas).collect());
+        let oh = 8.798 - m::log10(1.0 + m::pow(m::pow(10.0, 8.901) / stars, 0.64));
         let want = 0.0142 * m::pow(10.0, oh - 8.69);
-        if n.stars > 1.0e8 {
+        println!("Z at 1e{lm}: {z:.4} against {want:.4}");
+        if stars > 1.0e8 {
             // Calibrations differ by up to 0.7 dex at low mass (Kewley and Ellison 2008); the
             // direct method used here is the high one, so a factor 3.
-            assert!(
-                within(n.z_gas, want, 3.0),
-                "Z at 1e{lm}: {:.4} against {want:.4}",
-                n.z_gas
-            );
+            assert!(within(z, want, 3.0), "Z at 1e{lm}: {z:.4} against {want:.4}");
         }
-        if !n.quenched {
-            assert!(n.z_gas > last, "metallicity rises with mass");
-            last = n.z_gas;
-        }
+        // Metallicity rises with mass, then flattens above about 1e10.5 stars
+        // (Andrews and Martini 2013's turnover), where the relation's own
+        // scatter is about 0.1 dex (Tremonti et al. 2004): no median falls
+        // below the one before by more than that.
+        assert!(
+            z > last * m::pow(10.0, -0.1),
+            "metallicity at 1e{lm}: {z:.4} after {last:.4}"
+        );
+        last = last.max(z);
     }
 }
 
