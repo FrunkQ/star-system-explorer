@@ -7,9 +7,11 @@
 // the menu, greyed, with the reason in words. Actions that belong to another desk are not listed one by one; the
 // menu ends with one quiet line per other desk ("On Edit: Paste here, Cut") that switches desk.
 //
-// Presentation only: this file says what is offered and why not. What each action does is the shell's, by id.
+// This file says what is offered, why not, and what each action does, written against the shell's seat
+// (screen-commands.ts). Each action is also a screen command, `object.<id>`, run through the shell's one door.
 
 import { DESKS, SHIPPED_DESKS, type Desk } from "./desk.ts";
+import type { ScreenSeat } from "./screen-commands.ts";
 export { DESKS, type Desk };
 
 /** The desks' names as the desk switch says them, from the desk records (desk.ts). */
@@ -55,6 +57,8 @@ export interface ActionDef {
   key?: string;
   /** Why it cannot be done now, in words; null when it can. */
   why?: (t: ActionTarget, s: ActionState) => string | null;
+  /** What it does to the object (already selected by the door), through the shell's seat. */
+  run: (seat: ScreenSeat, address: string) => void | Promise<unknown>;
 }
 
 /** Things that are places in a system rather than bodies with a surface or a close-up of their own. */
@@ -73,22 +77,23 @@ export const OBJECT_ACTIONS: readonly ActionDef[] = [
   // FC4, the camera's actions (free camera design 4.5, question 5): the GM's on every desk (question 9). Frame walks the
   // framing ladder as a press does (its steps are named on the strip); Orbit puts the camera round it; Look at turns
   // the head only; Look from puts the camera there, looking at what was in view. A view without a 3D camera turns to 3D.
-  { id: "frame", label: (t) => `Frame ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS, key: "." },
-  { id: "orbit", label: (t) => `Orbit ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS },
-  { id: "look_at", label: (t) => `Look at ${t.label} from here`, group: "camera", desks: DESKS, notKinds: AREAS },
-  { id: "look_from", label: (t) => `Look from ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS },
-  { id: "enter", label: (t) => `Enter ${t.label}`, group: "camera", desks: DESKS, kinds: ENTERABLE },
-  { id: "open", label: (t) => `Open ${t.label}`, group: "look", desks: DESKS, notKinds: AREAS },
+  { id: "frame", label: (t) => `Frame ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS, key: ".", run: (s, a) => s.camera(a, "frame") },
+  { id: "orbit", label: (t) => `Orbit ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS, run: (s, a) => s.camera(a, "orbit") },
+  { id: "look_at", label: (t) => `Look at ${t.label} from here`, group: "camera", desks: DESKS, notKinds: AREAS, run: (s, a) => s.camera(a, "look-at") },
+  { id: "look_from", label: (t) => `Look from ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS, run: (s, a) => s.camera(a, "look-from") },
+  { id: "enter", label: (t) => `Enter ${t.label}`, group: "camera", desks: DESKS, kinds: ENTERABLE, run: (s, a) => (s.world(a), s.screen("cutaway")) },
+  { id: "open", label: (t) => `Open ${t.label}`, group: "look", desks: DESKS, notKinds: AREAS, run: (s, a) => s.world(a) },
   {
     id: "describe",
     label: () => "Describe it",
     group: "look",
     desks: DESKS,
     why: (_t, s) => (s.canDescribe ? null : "Minerva needs an agent key: set one up under Ask"),
+    run: (s, a) => s.agents({ describe: a }),
   },
-  { id: "link", label: () => "Copy a link to it", group: "look", desks: DESKS, notKinds: AREAS },
+  { id: "link", label: () => "Copy a link to it", group: "look", desks: DESKS, notKinds: AREAS, run: (s, a) => s.copyLink(a) },
   // Atlas design AT2: the Atlas screen opens on the selected object's page.
-  { id: "atlas", label: () => "Open in the Atlas", group: "look", desks: DESKS },
+  { id: "atlas", label: () => "Open in the Atlas", group: "look", desks: DESKS, run: (s) => s.screen("atlas") },
   {
     id: "send",
     label: (t) => `Show the players ${t.label}`,
@@ -96,12 +101,13 @@ export const OBJECT_ACTIONS: readonly ActionDef[] = [
     desks: ["explore", "run"],
     notKinds: AREAS,
     why: (_t, s) => (s.sharing ? null : "Share with the players first (on the Play desk)"),
+    run: (s, a) => s.sendToPlayers(a),
   },
-  { id: "copy", label: () => "Copy", group: "change", desks: ["explore", "build"], key: "Control+C" },
-  { id: "paste", label: () => "Paste here", group: "change", desks: ["build"], key: "Control+V", why: (_t, s) => onBranch(s) },
-  { id: "add", label: () => "Add here…", group: "change", desks: ["build"], kinds: HOSTS, key: "A", why: (_t, s) => onBranch(s) },
+  { id: "copy", label: () => "Copy", group: "change", desks: ["explore", "build"], key: "Control+C", run: (s) => s.copy() },
+  { id: "paste", label: () => "Paste here", group: "change", desks: ["build"], key: "Control+V", why: (_t, s) => onBranch(s), run: (s) => s.paste() },
+  { id: "add", label: () => "Add here…", group: "change", desks: ["build"], kinds: HOSTS, key: "A", why: (_t, s) => onBranch(s), run: (s) => s.add() },
   // Add by hand (parity P5a): a stock ship, station or site from the packs, round a star (the ghost says how far) or at a world.
-  { id: "add_construct", label: () => "Put a ship or station here…", group: "change", desks: ["build"], kinds: [...HOSTS, ...LANDABLE], why: (_t, s) => onBranch(s) },
+  { id: "add_construct", label: () => "Put a ship or station here…", group: "change", desks: ["build"], kinds: [...HOSTS, ...LANDABLE], why: (_t, s) => onBranch(s), run: (s, a) => s.addConstruct(a) },
   {
     id: "cut",
     label: () => "Cut",
@@ -109,9 +115,10 @@ export const OBJECT_ACTIONS: readonly ActionDef[] = [
     desks: ["build"],
     key: "Control+X",
     why: (_t, s) => onBranch(s) ?? (s.canCut ? null : "Only a body added to this campaign can be cut; the sample's own come from its file"),
+    run: (s) => s.cut(),
   },
-  { id: "voyage", label: (t) => `Voyage from ${t.label}`, group: "ships", desks: ["run"], notKinds: AREAS },
-  { id: "land", label: (t) => `Land on ${t.label}`, group: "ships", desks: ["run", "explore"], kinds: LANDABLE },
+  { id: "voyage", label: (t) => `Voyage from ${t.label}`, group: "ships", desks: ["run"], notKinds: AREAS, run: (s) => s.screen("voyages") },
+  { id: "land", label: (t) => `Land on ${t.label}`, group: "ships", desks: ["run", "explore"], kinds: LANDABLE, run: (s, a) => (s.world(a), s.screen("surface")) },
 ];
 
 /** The action with this id. */

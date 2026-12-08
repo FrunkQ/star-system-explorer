@@ -24,6 +24,9 @@
 //! - one cost class: `trivial`, `light`, `medium` or `heavy`;
 //! - one of `reads` (changes nothing a later call can see) or `writes`;
 //! - `gm` when only the GM's machine may send it (players send intents);
+//! - `needs = "..."`: who may ask it (the one permission check,
+//!   `sse_core::access`): `gm`, `seat` (anyone at the table) or a role.
+//!   Left out: `gm` for a write or a `gm` op, else `seat`;
 //! - `answers = "type"` or `answers("a", "b")`: the response `type`s it gives
 //!   besides `error`;
 //! - `edge = "..."`: what a device below the cost class gets instead, or a
@@ -50,6 +53,7 @@ struct Row {
     cost: Ident,
     reads: bool,
     gm: bool,
+    needs: String,
     edge: String,
     answers: Vec<String>,
     /// Field names and types; `None` for a unit variant.
@@ -103,6 +107,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         let mut cost: Option<Ident> = None;
         let mut access: Option<bool> = None;
         let mut gm = false;
+        let mut needs: Option<String> = None;
         let mut edge: Option<String> = None;
         let mut answers: Vec<String> = Vec::new();
         let mut seen = false;
@@ -125,6 +130,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         access = Some(id == "reads");
                     }
                     "gm" => gm = true,
+                    "needs" => needs = Some(m.value()?.parse::<LitStr>()?.value()),
                     "edge" => edge = Some(m.value()?.parse::<LitStr>()?.value()),
                     "answers" => {
                         if m.input.peek(syn::Token![=]) {
@@ -138,7 +144,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                     }
                     _ => {
                         return Err(m.error(
-                            "expected a cost class, `reads` or `writes`, `gm`, `answers` or `edge`",
+                            "expected a cost class, `reads` or `writes`, `gm`, `needs`, `answers` or `edge`",
                         ))
                     }
                 }
@@ -167,6 +173,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 "#[op] needs `answers = \"type\"`: the response type it gives besides error",
             ));
         }
+        let needs = needs.unwrap_or_else(|| if gm || !reads { "gm" } else { "seat" }.to_string());
         let note = edge.unwrap_or_default();
         let edge = match (gm, note.is_empty()) {
             (true, true) => "GM machine only".to_string(),
@@ -192,6 +199,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             cost,
             reads,
             gm,
+            needs,
             edge,
             answers,
             fields,
@@ -199,7 +207,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     }
 
     let defs = rows.iter().map(|r| {
-        let (op, cost, reads, gm, edge) = (&r.op, &r.cost, r.reads, r.gm, &r.edge);
+        let (op, cost, reads, gm, needs, edge) = (&r.op, &r.cost, r.reads, r.gm, &r.needs, &r.edge);
         let answers = &r.answers;
         let fields: Vec<String> = r
             .fields
@@ -213,6 +221,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 cost: Cost::#cost,
                 reads: #reads,
                 gm: #gm,
+                needs: #needs,
                 edge: #edge,
                 answers: &[#(#answers),*],
                 fields: &[#(#fields),*],
@@ -260,6 +269,36 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             }
         }
     }
+    // The fields that say who is asking (`audience`, `writer`, `by`, `seat`), for the kernel door to set from the
+    // caller (`Request::caller_fields`): each as `Who::Text`, `Who::MaybeText` or `Who::Json` by its type.
+    let mut who_arms = Vec::new();
+    for r in &rows {
+        let v = &r.variant;
+        let Some(fs) = &r.fields else { continue };
+        let mut binds = Vec::new();
+        let mut sets = Vec::new();
+        for want in ["audience", "writer", "by", "seat"] {
+            let Some((f, t)) = fs.iter().find(|(f, _)| f == want) else {
+                continue;
+            };
+            let ty = quote!(#t).to_string().replace(' ', "");
+            let kind = match ty.as_str() {
+                "String" => quote!(Who::Text),
+                "Option<String>" => quote!(Who::MaybeText),
+                "Option<serde_json::Value>" => quote!(Who::Json),
+                _ => continue,
+            };
+            let slot = format_ident!("{}", want);
+            binds.push(quote!(#f));
+            sets.push(quote!(#slot: Some(#kind(#f))));
+        }
+        if binds.is_empty() {
+            continue;
+        }
+        who_arms.push(quote! {
+            #name::#v { #(#binds,)* .. } => CallerFields { #(#sets,)* ..CallerFields::default() }
+        });
+    }
     let n = rows.len();
 
     Ok(quote! {
@@ -283,6 +322,16 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 match self {
                     #(#at_arms,)*
                     _ => None,
+                }
+            }
+
+            /// The fields that say who is asking, for the kernel door to set
+            /// from the caller (the one permission check).
+            pub fn caller_fields(&mut self) -> CallerFields<'_> {
+                #[allow(unreachable_patterns)]
+                match self {
+                    #(#who_arms,)*
+                    _ => CallerFields::default(),
                 }
             }
 

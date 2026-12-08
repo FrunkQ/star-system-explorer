@@ -7,7 +7,7 @@
       "name": "Opening the app",
       "meaning": "Starting the kernel, loading the packs, opening the universe and measuring the device, once per visit.",
       "budget_ms": 5000,
-      "sources": ["hello", "load_stack", "open_universe", "job:benchmark"]
+      "sources": ["hello", "load_stack", "open_universe", "set_caller", "replay", "job:benchmark"]
     },
     {
       "id": "resolve",

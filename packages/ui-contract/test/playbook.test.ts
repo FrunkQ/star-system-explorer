@@ -5,7 +5,7 @@ import { addChapter, addPage, addPreset, addSection, emptyPlaybook, findPage, fi
 import { emptyBoard, resolve, send, type Board } from "../src/board.ts";
 import { makeBookmark } from "../src/bookmark.ts";
 
-const bm = [makeBookmark([], { scope: "u:k/sys:tarn", now_yr: 1, instrument: "globe", selected: "u:k/sys:tarn/iv" }, "Tarn IV", "Globe")];
+const bm = [makeBookmark([], { scope: "u:k/sys:tarn", now_yr: 1, instrument: "sse.workspace.gm.body", selected: "u:k/sys:tarn/iv" }, "Tarn IV", "Globe")];
 const title = (b: Board, role: string) => {
   const r = resolve(b, role);
   return r.held ? "held" : "off" in r.shown ? "off" : r.shown.title;

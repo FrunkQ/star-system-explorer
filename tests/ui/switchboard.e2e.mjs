@@ -204,6 +204,17 @@ try {
   await gm.locator("[data-otc-window] [data-otc-close]").click();
   await closed;
   assert.equal(await gm.locator("[data-otc-window]").count(), 0);
+  // The screen is kept on this computer with its role and split: "Open my screens" brings it back split, at a press.
+  await gm.locator('[data-otc-kept="This computer"]', { hasText: "Three" }).waitFor();
+  assert.match(await gm.evaluate(() => localStorage.getItem("sse4.screens.kept") ?? ""), /"split":"three"/);
+  const [again] = await Promise.all([context.waitForEvent("page"), gm.locator("[data-otc-open-kept]").click()]);
+  await again.locator('[data-split="three"] iframe[data-split-part="3"]').waitFor({ timeout: 30000 });
+  await gm.locator("[data-otc-said]", { hasText: "Opened 1 of 1." }).waitFor();
+  const closedAgain = again.waitForEvent("close", { timeout: 10000 });
+  await gm.locator("[data-otc-window] [data-otc-close]").click();
+  await closedAgain;
+  await gm.locator('[data-otc-kept="This computer"] [data-otc-forget]').click();
+  assert.equal(await gm.locator("[data-otc-kept]").count(), 0, "Forget drops it");
   await gm.locator("[data-otc-done]").click();
 
   // On a phone the board is one column, without the drawn lines.
