@@ -306,6 +306,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
+  lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
+  setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
@@ -1990,6 +1994,17 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "lights_in", ...ask });
+    return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_light", { ...d });
+    return !w.ok ? w : w.reply.type === "light_set" ? { ok: true, light: String(w.reply.light) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

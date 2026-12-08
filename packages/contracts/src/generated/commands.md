@@ -1685,6 +1685,49 @@ SD1: the campaign's ship designs in force at `at_s` (absent: all kept); with `hi
 | `at_s` | `Option<i64>` | optional |  |
 | `history` | `Option<bool>` | optional |  |
 
+## `set_light`
+
+Lights (track LT, one light design): a light someone placed, one dated record event. It hangs off `parent` (a world, a generated feature, a construct, a site) as `<parent>/light:<id>`. `at` is `{lat_deg, lon_deg, up_m}` on a world's ground or `{x_m, y_m, z_m}` in the parent's own frame; `aim` `{az_deg, el_deg}`. `flux_lm` is the light given out (lumens), `beam_deg` the beam's half-angle (180 all round), `colour_k` its colour temperature (absent: white), `spread_m` how wide many lamps rolled into one spread (a city). A later call for the same light replaces it (`on` false switches it off); `withdraw` takes it away.
+
+- trivial, writes (shared), GM only
+- Answers: `light_set`
+- Edge: GM machine only; one record event
+
+| argument | type | | what |
+|---|---|---|---|
+| `parent` | `String` | required |  |
+| `id` | `String` | required |  |
+| `kind` | `Option<String>` | optional |  |
+| `name` | `Option<String>` | optional |  |
+| `flux_lm` | `f64` | required |  |
+| `beam_deg` | `Option<f64>` | optional |  |
+| `colour_k` | `Option<f64>` | optional |  |
+| `spread_m` | `Option<f64>` | optional |  |
+| `at` | `serde_json::Value` | required |  |
+| `aim` | `Option<serde_json::Value>` | optional |  |
+| `on` | `Option<bool>` | optional |  |
+| `audience` | `Option<serde_json::Value>` | optional |  |
+| `writer` | `Option<String>` | optional |  |
+| `reason` | `Option<String>` | optional |  |
+| `source` | `Option<String>` | optional |  |
+| `withdraw` | `Option<bool>` | optional |  |
+| `at_s` | `i64` | required |  |
+
+## `lights_in`
+
+Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung under `bounds` (absent: the whole universe), that `audience` (absent: the GM) was told of; with `history`, every one by date.
+
+- light, reads
+- Answers: `lights_listed`
+- Edge: every placed light inside the bounds, linear in the record's lights
+
+| argument | type | | what |
+|---|---|---|---|
+| `bounds` | `Option<String>` | optional |  |
+| `at_s` | `Option<i64>` | optional |  |
+| `audience` | `Option<String>` | optional |  |
+| `history` | `Option<bool>` | optional |  |
+
 ## `set_tech`
 
 FT2: a civilisation's technology, one dated record event on an actor (or on the universe root, for the whole setting): a `level` on the setting's ladder, advances gained early (`gain`, "Develop it") or never taken up (`lose`). Plain data; nothing grows on its own.

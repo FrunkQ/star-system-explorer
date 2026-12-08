@@ -120,6 +120,8 @@ export const OPS = {
   links_in: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["links_listed"], args: ["bounds", "at_s", "audience", "history"] },
   keep_design: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["design_kept"], args: ["design", "id", "withdraw", "writer", "reason", "source", "at_s"] },
   designs: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["designs_listed"], args: ["at_s", "history"] },
+  set_light: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["light_set"], args: ["parent", "id", "kind", "name", "flux_lm", "beam_deg", "colour_k", "spread_m", "at", "aim", "on", "audience", "writer", "reason", "source", "withdraw", "at_s"] },
+  lights_in: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["lights_listed"], args: ["bounds", "at_s", "audience", "history"] },
   set_tech: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["tech_set"], args: ["holder", "level", "gain", "lose", "writer", "reason", "at_s"] },
   tech_of: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["tech_read"], args: ["holder", "at_s"] },
   tech_reading: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["tech_availability"], args: ["holder", "parts", "at_s"] },
