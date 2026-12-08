@@ -6,6 +6,7 @@
 
 pub mod assembly;
 pub mod birth;
+pub mod cooling;
 pub mod cosmology;
 pub mod envelope;
 pub mod epochs;

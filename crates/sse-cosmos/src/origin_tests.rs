@@ -53,7 +53,7 @@ fn an_old_star_beside_the_sun_came_from_the_inner_disc() {
     }
     // The drift spread grows as the square root of age: 3.6 kpc at 8 Gyr in
     // the Milky Way (Frankel et al. 2018), scaled by this disc's length.
-    let sigma8 = 3.6 * env.galaxy.now.disc_kpc / 2.6;
+    let sigma8 = 3.6 * env.galaxy.frame_kpc() / 2.6;
     assert!((old.sigma_kpc - sigma8 * (10.0f64 / 8.0).sqrt()).abs() < 1e-9);
     // A young star was born near its orbit; an old one further in, where the
     // early disc was forming stars, and from poorer gas than the young one.

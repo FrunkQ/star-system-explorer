@@ -172,7 +172,7 @@ fn green_band_and_its_drift() {
     let (g, d) = milky_way_like(&c, &w);
     let e = env(&g, &d);
     let gp = GreenParams::default();
-    let s = g.now.disc_kpc / 2.6; // Milky Way kpc
+    let s = g.frame_kpc() / 2.6; // Milky Way kpc
     let now = e.green_band(13.8, &gp, true, 0.25).expect("a band now");
     let (a, b) = (now.0 / s, now.1 / s);
     println!("band now {a:.2} to {b:.2} kpc (Milky Way scaled)");
@@ -287,7 +287,7 @@ fn arms_trail_the_disc_turning() {
     let (g, d) = milky_way_like(&c, &w);
     let e = env(&g, &d);
     let p = &e.params;
-    let rd = g.now.disc_kpc.max(0.1);
+    let rd = g.frame_kpc().max(0.1);
     let tan_pitch = sse_core::math::tan(p.pitch_deg * sse_core::math::PI / 180.0);
     let t = 13.8;
     // The crest's phi at a radius: the azimuth (of 720) where the arm term peaks,

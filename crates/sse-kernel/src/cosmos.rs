@@ -694,7 +694,7 @@ fn galaxy_chart_of(
     // Arm crests at `at` (where the envelope's arm term peaks), as (r, phi) polylines.
     // Trailing: the crest falls back against the disc's turning (+phi) as r grows.
     let e = &cp.envelope;
-    let rd = g.now.disc_kpc.max(0.1);
+    let rd = g.frame_kpc().max(0.1);
     let outer = d.rings.last().map(|r| r.outer_kpc).unwrap_or(rd * 8.0);
     let tan_pitch = m::tan(e.pitch_deg * m::PI / 180.0);
     let omega_p = e.pattern_kms_kpc * 1.0227;

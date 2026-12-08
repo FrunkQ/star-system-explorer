@@ -330,11 +330,11 @@ pub fn nucleus(
             class: np.class(peak, 1.0),
         });
     }
-    // The history: steady accretion from star formation plus any episode under way.
+    // The history: radio-mode accretion of hot gas plus any episode under way.
     let eps = np.radiative_efficiency;
-    let point = |t: f64, mass_g3: f64, sfr: f64| -> NucleusPoint {
+    let point = |t: f64, mass_g3: f64, radio: f64| -> NucleusPoint {
         let mut mass = mass_g3;
-        let mut mdot = gp.black_hole_steady * sfr / (1.0 - eps);
+        let mut mdot = radio / (1.0 - eps);
         for e in &episodes {
             if t >= e.start_gyr && t < e.end_gyr {
                 // G3 booked the whole feed at once; part of it is still to come.
@@ -358,9 +358,9 @@ pub fn nucleus(
     let history: Vec<NucleusPoint> = g
         .history
         .iter()
-        .map(|s| point(s.t_gyr, s.black_hole, s.sfr))
+        .map(|s| point(s.t_gyr, s.black_hole, s.radio_accretion))
         .collect();
-    let now = point(g.now.t_gyr, g.now.black_hole, g.now.sfr);
+    let now = point(g.now.t_gyr, g.now.black_hole, g.now.radio_accretion);
     // Mergers: the incoming galaxy's hole, in proportion to the mass ratio.
     let now_gyr = g.now.t_gyr;
     let mergers = mergers_with(halo, edits)

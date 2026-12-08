@@ -232,7 +232,7 @@ pub fn events(
 /// two-sided exponential); a sphere of the same scale for a
 /// galaxy with no disc.
 fn place(g: &Galaxy, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> u64) -> [f64; 3] {
-    let rd = g.now.disc_kpc.max(0.1);
+    let rd = g.frame_kpc().max(0.1);
     let u = |x: u64| (1.0 - d.unit(q(x))).max(1.0e-300);
     let r = -rd * (m::ln(u(1)) + m::ln(u(2)));
     let az = 2.0 * m::PI * d.unit(q(3));

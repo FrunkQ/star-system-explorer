@@ -185,7 +185,6 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
     // tenth of a Gyr here, since the meal's gas arrives at once).
     let z_at = |g: &crate::galaxy::Galaxy, t: f64| crate::feed::state_at(g, t).z_gas;
     let before = z_at(&meal, t - 0.05);
-    for dt in [-0.1, -0.05, -0.01, 0.0, 0.01, 0.05, 0.1] { let s = crate::feed::state_at(&meal, t + dt); println!("GSE t{dt:+}: gas {:.3e} Z {:.5} stars {:.3e}", s.gas, s.z_gas, s.stars); }
     let after = z_at(&meal, t + 0.05);
     assert!(after < 0.8 * before, "{before} {after}");
     assert!(z_at(&quiet, t + 0.05) > z_at(&quiet, t - 0.05));

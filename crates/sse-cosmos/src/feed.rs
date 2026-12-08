@@ -6,7 +6,7 @@
 //! - stars it loses along the way join the **stellar halo** at the slice
 //!   they leave;
 //! - gas pushed out by the host's hot gas joins the host's **hot reservoir**
-//!   when its star formation stops, and cools back in through G3's return;
+//!   when its star formation stops, and cools in with the rest of it;
 //! - what is left when it reaches the centre (stars, gas and its black hole)
 //!   arrives in one **merger**, which the host answers by its ratios:
 //!   bulge growth, a burst, fresh gas, disc heating;
@@ -480,8 +480,8 @@ pub(crate) struct Pools<'a> {
     pub bulge: &'a mut f64,
     pub metals: &'a mut f64,
     pub bh: &'a mut f64,
-    pub ejected: &'a mut f64,
-    pub ejected_metals: &'a mut f64,
+    pub hot: &'a mut f64,
+    pub hot_metals: &'a mut f64,
     pub inflow: &'a mut f64,
     pub agn: &'a mut Vec<(f64, f64)>,
 }
@@ -530,6 +530,7 @@ impl Feeding<'_> {
         &mut self,
         t_end: f64,
         mh: f64,
+        v_c: f64,
         gp: &GalaxyParams,
         quiet: &dyn Fn(f64) -> bool,
         pl: &mut Pools,
@@ -553,8 +554,8 @@ impl Feeding<'_> {
                     gas,
                     z,
                 } => {
-                    *pl.ejected += gas;
-                    *pl.ejected_metals += gas * z;
+                    *pl.hot += gas;
+                    *pl.hot_metals += gas * z;
                     self.mark("gas_trail", &from, t_gyr, gas / pl.gas.max(1.0), &[]);
                 }
                 Arrival::Merge {
@@ -604,7 +605,7 @@ impl Feeding<'_> {
                     *pl.bulge += born;
                     *pl.bh += black_hole;
                     if !quiet(t_gyr) {
-                        let feed = gp.black_hole_feed * burst;
+                        let feed = gp.quasar(mu.min(1.0) * before, v_c);
                         *pl.bh += feed;
                         pl.agn.push((t_gyr, feed));
                     }

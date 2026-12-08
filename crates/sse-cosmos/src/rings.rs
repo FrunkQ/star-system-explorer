@@ -16,8 +16,8 @@
 //!   (Mo, Mao and White 1998), so the disc grows inside-out as its halo
 //!   grows (as in Dutton and van den Bosch 2009), on rings fixed at today's
 //!   disc;
-//!   infall is primordial except for the share that is earlier wind
-//!   material falling back, which carries the disc's mean abundances;
+//!   landing gas has the hot halo's metal fraction and the disc's mean
+//!   abundance pattern (its metals are earlier wind material);
 //! - star formation from molecular gas: Sigma_SFR = f_H2 Sigma_gas / t_dep
 //!   with t_dep about 2 Gyr today (Bigiel et al. 2008; Leroy et al. 2008),
 //!   shorter in the past as (1+z)^-0.62 (Tacconi et al. 2018), the molecular
@@ -29,8 +29,8 @@
 //!   Thin gas is mostly atomic and forms few stars, so no threshold is
 //!   needed, and small galaxies are slow to form stars by the same rule;
 //! - winds: the galaxy's mass loading at that time, rising outwards; the
-//!   wind gas joins the galaxy's ejected reservoir and falls back by the
-//!   galaxy's reincorporation law;
+//!   wind gas joins the galaxy's ejected reservoir, falls back into the hot
+//!   halo by the galaxy's reincorporation law and cools from there;
 //! - element groups, each a conserved budget in solar units (mass / solar
 //!   mass fraction, Asplund et al. 2009), so [X/H] = log10(units / gas):
 //!   alpha (oxygen as tracer) from core-collapse supernovae, prompt;
@@ -88,9 +88,6 @@ pub struct RingParams {
     /// Stellar disc flattening, scale length over scale height (Kregel,
     /// van der Kruit and de Grijs 2002: 7.3).
     pub disc_flattening: f64,
-    /// Share of the disc's mean abundances that fallback gas carries (it mixes with
-    /// pristine gas in the halo on the way back).
-    pub fallback_metals: f64,
     /// Winds leave the thin outer disc more easily: ring mass loading rises as
     /// exp(k R/R_d), R_d the scale the halo gives the landing gas (on the
     /// stars' own, shorter scale the outer winds strip the disc ever
@@ -143,7 +140,6 @@ impl Default for RingParams {
             h2_pressure_power: 0.92,
             gas_dispersion_kms: 11.0,
             disc_flattening: 7.3,
-            fallback_metals: 0.5,
             eta_radial: 0.6,
             mig_sigma_kpc: 3.6,
             mig_ref_gyr: 8.0,
@@ -414,11 +410,10 @@ pub struct DiscStep {
     /// Every ring's gas was multiplied by this since the last step (gas
     /// taken by bursts in mergers, fly-bys and authored starbursts).
     pub scale: f64,
-    /// Gas landing this step (fresh, fallen back and brought by mergers), and
-    /// its metals; `back` is the part that is earlier wind material.
+    /// Gas landing this step (cooled from the hot halo, and brought by
+    /// mergers), and its metals.
     pub inflow: f64,
     pub inflow_metals: f64,
-    pub back: f64,
     /// The disc scale length the halo gives the landing gas, kpc.
     pub rd_kpc: f64,
     /// The galaxy's wind mass loading and redshift at the step.
@@ -556,7 +551,9 @@ impl DiscGas {
         // shared out rising as exp(k R / R_d) and normalised on this step's star
         // formation, so the rings throw out what the galaxy's law says in all.
         let rise: Vec<f64> = (0..n)
-            .map(|i| m::exp(p.eta_radial * geo.mid[i] / s.rd_kpc))
+            // (capped: rings far outside a young, small disc form no stars,
+            // and an overflow would poison the normalisation)
+            .map(|i| m::exp((p.eta_radial * geo.mid[i] / s.rd_kpc.max(1.0e-3)).min(50.0)))
             .collect();
         let rsum: f64 = rate.iter().sum();
         let mean_rise = if rsum > 0.0 {
@@ -641,21 +638,24 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
                 *x *= s.scale;
             }
         }
-        // Mean abundances of the disc's gas, for the fallback share.
+        // Landing gas carries the disc's mean abundance pattern, scaled to
+        // its own metal fraction: its metals are the disc's, thrown out by
+        // winds and mixed with fresh gas in the hot halo (fresh gas is
+        // pristine).
         let gsum: f64 = disc.gas.iter().map(|g| g * s.scale).sum();
+        let zsum: f64 = disc.metals.iter().map(|z| z * s.scale).sum();
         let mut mean = [0.0f64; 6];
-        if gsum > 0.0 {
+        if gsum > 0.0 && zsum > 0.0 && s.inflow > 0.0 {
+            let k = (s.inflow_metals / s.inflow) / (zsum / gsum);
             for g in 0..6 {
-                mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
+                mean[g] = k * units.iter().map(|u| u[g]).sum::<f64>() / gsum;
             }
         }
         let o = disc.step(&geo, gp, s, dt);
         let drift = geo.drift(p, dt);
         for i in 0..nr {
-            if s.inflow > 0.0 {
-                for g in 0..6 {
-                    units[i][g] += o.added[i] * (s.back / s.inflow) * p.fallback_metals * mean[g];
-                }
+            for g in 0..6 {
+                units[i][g] += o.added[i] * mean[g];
             }
             let sf = o.formed[i];
             formed[i][k] = sf;
@@ -769,7 +769,7 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
         t_start_gyr: gal.t_start_gyr,
         feh_history: feh_hist,
         states,
-        mig_sigma_kpc: p.mig_sigma_kpc * gal.now.disc_kpc / 2.6,
+        mig_sigma_kpc: p.mig_sigma_kpc * gal.frame_kpc() / 2.6,
         mig_ref_gyr: p.mig_ref_gyr,
         disc_kpc,
     }

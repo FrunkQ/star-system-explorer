@@ -332,4 +332,3 @@ fn cells_drawn_together_are_the_cells_drawn_one_by_one() {
     }
     assert!(together.iter().map(Vec::len).sum::<usize>() > 1000);
 }
-

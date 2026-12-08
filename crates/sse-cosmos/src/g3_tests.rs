@@ -284,7 +284,7 @@ pub(crate) fn milky_way_like(c: &Cosmology, w: &Web) -> (Galaxy, crate::rings::D
 
 /// Milky Way kpc for a radius in this galaxy (scaled by disc length, R_d = 2.6 kpc).
 fn mw_kpc(g: &Galaxy, r: f64) -> f64 {
-    r * 2.6 / g.now.disc_kpc
+    r * 2.6 / g.frame_kpc()
 }
 
 #[test]

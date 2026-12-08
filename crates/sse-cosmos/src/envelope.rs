@@ -356,7 +356,7 @@ impl GalaxyEnvelope<'_> {
     /// crest falls back in phi as r grows: phi_arm = w_p t - ln(r/r_d)/tan(pitch).
     pub fn arm(&self, p: &Place) -> f64 {
         let e = &self.params;
-        let rd = self.galaxy.now.disc_kpc.max(0.1);
+        let rd = self.galaxy.frame_kpc().max(0.1);
         let tan_pitch = m::tan(e.pitch_deg * m::PI / 180.0);
         let omega_p = e.pattern_kms_kpc * 1.0227; // radians per Gyr
         let phase = f64::from(e.arms)
@@ -471,7 +471,7 @@ impl GalaxyEnvelope<'_> {
                 + e.thick_share * vz(e.thick_height_pc));
         let d = e.sterilising_pc;
         let sterilising = (cc + ia) * 4.0 / 3.0 * m::PI * d * d * d;
-        let rd = self.galaxy.now.disc_kpc.max(0.1);
+        let rd = self.galaxy.frame_kpc().max(0.1);
         let sigma = e.sigma_kms * m::exp(-(p.r_kpc - 3.15 * rd) / (2.0 * rd));
         let n = stars / e.mean_star_msun;
         let v_pc_myr = m::sqrt(2.0) * sigma * 1.022_712;
@@ -670,7 +670,7 @@ impl GalaxyEnvelope<'_> {
     /// Radius scale against the Milky Way (R_d = 2.6 kpc), so "the Sun's radius" means
     /// the same place in any disc: 8.2 kpc x R_d / 2.6.
     pub fn sun_radius_kpc(&self) -> f64 {
-        8.2 * self.galaxy.now.disc_kpc / 2.6
+        8.2 * self.galaxy.frame_kpc() / 2.6
     }
 
     /// The galaxy's circular speed (km/s) and its log slope at r, from its
@@ -734,7 +734,7 @@ impl GalaxyEnvelope<'_> {
         pm.enrichment.tau_gyr = crate::patch::tidy(m::exp(0.5 * (lo + hi)));
         pm.alpha_fe.now = crate::patch::tidy(s_now.alpha_h - s_now.feh);
         pm.sfr.galaxy_msun_per_yr = crate::patch::tidy(self.galaxy.now.sfr);
-        pm.sfr.scale_length_kpc = crate::patch::tidy(self.galaxy.now.disc_kpc);
+        pm.sfr.scale_length_kpc = crate::patch::tidy(self.galaxy.frame_kpc());
         pm
     }
 }

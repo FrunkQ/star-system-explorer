@@ -71,7 +71,7 @@ impl Default for StructureParams {
 }
 
 /// μ(x) = ln(1 + x) − x / (1 + x): NFW enclosed mass in units of 4π ρ_s r_s³.
-fn mu(x: f64) -> f64 {
+pub(crate) fn mu(x: f64) -> f64 {
     m::ln(1.0 + x) - x / (1.0 + x)
 }
 
@@ -634,6 +634,7 @@ mod tests {
             sfr: 1.65,
             z_gas: 0.014,
             black_hole: 4.0e6,
+            radio_accretion: 0.0,
             quenched: false,
             v_c: 0.0,
             disc_kpc: 2.6,

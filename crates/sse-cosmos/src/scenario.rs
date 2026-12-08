@@ -271,7 +271,7 @@ pub fn galaxy_golden() -> serde_json::Value {
             crate::galaxy::record(&mut ch, &g).expect("record");
             let addr: Address = h.address.parse().expect("address");
             let d = crate::rings::evolve(&g, &cp.galaxy, Seed::from_text("g3"), &addr);
-            let r8 = d.ring_at(8.2 * g.now.disc_kpc / 2.6);
+            let r8 = d.ring_at(8.2 * g.frame_kpc() / 2.6);
             serde_json::json!({
                 "halo": h.address,
                 "morphology": g.morphology,
