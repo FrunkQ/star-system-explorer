@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -643,7 +643,8 @@
     if (s === "free") return;
     const to = PRESET[s];
     const from = { ...cam };
-    const t0 = performance.now();
+    // On the picture time (CLK4).
+    const t0 = pictureNow();
     const id = ++tween;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const step = (t: number) => {
@@ -651,9 +652,9 @@
       const k = reduce ? 1 : Math.min(1, (t - t0) / 240);
       const e = 1 - (1 - k) ** 3;
       cam = { yaw: from.yaw + (to.yaw - from.yaw) * e, pitch: from.pitch + (to.pitch - from.pitch) * e, zoom: from.zoom + (1 - from.zoom) * e, pan: [from.pan[0] * (1 - e), from.pan[1] * (1 - e)] };
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) pictureFrame(step);
     };
-    requestAnimationFrame(step);
+    pictureFrame(step);
   }
 
   // --- pointer: turn, slide, pick, place, stretch ---

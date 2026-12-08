@@ -208,6 +208,12 @@ export interface ViewSession {
   /** Apply a set_value on a branch only. The main chronicle and its state hash do not move. */
   branchSend(branch: string, intent: Intent): Promise<IntentResult>;
   branchStateHash(branch: string, at_yr?: number): Promise<string>;
+  /**
+   * One world's result from a system read, by its key in the surface record (`locked`, `core.dynamo_now`), on the
+   * main line or a what-if branch: what `resolvedSystem` gives there as a number (a yes or no as 1 or 0), null where
+   * the record has none. The kernel works out only what the key needs (GM only).
+   */
+  bodyResult(system: string, body: string, key: string, branch?: string): Promise<number | null>;
   /** Drop a branch and everything on it. */
   discardBranch(branch: string): Promise<boolean>;
   /** Read a V3 save into facts and a difference report; writes nothing (GM only). */
@@ -1079,6 +1085,13 @@ export class Session implements ViewSession {
     return r.type === "state_hash" ? String(r.hash) : "";
   }
 
+  async bodyResult(system: string, body: string, key: string, branch?: string): Promise<number | null> {
+    if (this.seat.authority !== "gm") return null;
+    const r = await this.#call({ op: "body_result", system, body, key, ...(branch ? { branch } : {}) });
+    if (r.type !== "body_result") return null;
+    return typeof r.value === "number" ? r.value : typeof r.value === "boolean" ? (r.value ? 1 : 0) : null;
+  }
+
   async discardBranch(branch: string): Promise<boolean> {
     const r = await this.#call({ op: "discard", branch });
     return r.type === "discarded";
@@ -1284,8 +1297,8 @@ export class Session implements ViewSession {
 
   async surveyClimate(system: string, body: string): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
-    // quick: the Orbit level, the same world the globe shows; limit 1: the feature register is not wanted here.
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1 });
+    // quick: the Orbit level, the same world the globe shows; register false: the feature register is not wanted here.
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1, register: false });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const c = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary } }).survey?.climate;
     return c ? { ok: true, climate: c } : { ok: false, code: "no_climate", message: "this world has no climate in its survey" };
@@ -1294,7 +1307,7 @@ export class Session implements ViewSession {
   async surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // The same quick survey the climate reads (cached by the kernel): its envelope carries the core history.
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1 });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1, register: false });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const sv = (r as unknown as { survey?: { envelope?: import("./heat-flow.ts").HeatEnvelope; climate?: { sunlight?: import("./heat-flow.ts").Sunlight } } }).survey;
     const e = sv?.envelope;
