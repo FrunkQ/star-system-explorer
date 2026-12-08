@@ -11,7 +11,7 @@
 //! ends it. Links live in the event's `data` only, never in the fold's facts,
 //! so no physics flow can read them.
 
-use crate::{field, kinds, Audience, RecordError, GM_WRITER};
+use crate::{field, kinds, Audience, RecordError};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
@@ -72,12 +72,22 @@ pub struct LinkRecord {
 }
 
 impl LinkRecord {
-    /// May this audience see it? The GM sees all; others need the audience
-    /// and an untiered or `obvious` link, as holdings (SV1 refines this).
+    /// May this audience see it, where its data view shows `shown` tiers?
+    /// The one rule for every record item (`sse_core::access::sees`): the GM
+    /// sees all; others need the audience, and a tiered link needs a tier
+    /// their view shows.
+    pub fn visible_through(&self, audience: &str, shown: &[String]) -> bool {
+        sse_core::access::sees(
+            audience,
+            &self.audience.names(),
+            self.tier.as_deref(),
+            Some(shown),
+        )
+    }
+    /// As [`Self::visible_through`] with only the ladder's lowest rung shown
+    /// (`crate::LOWEST_TIER`): what an audience sees with no view of its own.
     pub fn visible_to(&self, audience: &str) -> bool {
-        audience == GM_WRITER
-            || (self.audience.includes(audience)
-                && self.tier.as_deref().is_none_or(|t| t == "obvious"))
+        self.visible_through(audience, &[crate::LOWEST_TIER.to_string()])
     }
 }
 
