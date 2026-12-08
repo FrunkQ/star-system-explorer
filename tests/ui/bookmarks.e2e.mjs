@@ -4,24 +4,14 @@
 // (the world selected, the instrument in front). The bookmark is kept with the campaign: it is still there after a
 // reload. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9400 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 
 try {
   const browser = await chromium.launch();
@@ -29,8 +19,8 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 900 });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
 
   // Select Tarn and open the Bookmarks list beside the tools (B does the same).

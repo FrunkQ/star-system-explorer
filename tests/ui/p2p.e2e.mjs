@@ -7,27 +7,17 @@
 // read-only banner on the last state.
 // (Scanned, data-view grants, version mismatch and snapshot repair are proved in ui-contract/test/p2p.test.ts.)
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk as chooseDesk } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
+const { screens, args, engines } = cli();
 // --relay <url>: run against the Worker (e.g. `wrangler dev`) and join players through its relay.
 const ri = args.indexOf("--relay");
 const relay = ri >= 0 ? args.splice(ri, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8900 + Math.floor(Math.random() * 300);
-const base = relay ?? `http://localhost:${port}/`;
-const server = relay ? { kill() {} } : spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const server = relay ? { kill() {} } : await serve();
+const base = relay ?? server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
@@ -36,8 +26,8 @@ try {
     const errors = [];
     const gm = await context.newPage({ viewport: { width: 1440, height: 1000 } });
     gm.setViewportSize({ width: 1440, height: 1000 });
-    gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors, "gm");
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     await chooseDesk(gm, "Edit");
     const gmHash = () => gm.getAttribute("[data-state-hash]", "data-state-hash");
@@ -55,7 +45,7 @@ try {
     const join = async (label, viewport) => {
       const p = await context.newPage();
       await p.setViewportSize(viewport);
-      p.on("pageerror", (e) => errors.push(`${label}: ${e.message}`));
+      collectErrors(p, errors, label);
       await p.goto(relay ? `${link}&via=relay` : link);
       await p.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
       return p;
@@ -122,7 +112,7 @@ try {
     const veshWindow = async (label) => {
       const p = await context.newPage();
       await p.setViewportSize({ width: 1280, height: 900 });
-      p.on("pageerror", (e) => errors.push(`${label}: ${e.message}`));
+      collectErrors(p, errors, label);
       await p.goto(relay ? `${veshLink}&via=relay` : veshLink);
       await p.waitForSelector("footer[data-link='live'][data-audience^='empire-vesh-']", { timeout: 30000 });
       return p;
@@ -155,7 +145,7 @@ try {
     assert.ok(!orunLink.includes(new URL(link).searchParams.get("join")), "a sealed seat's link does not name the shared room");
     orun = await context.newPage();
     await orun.setViewportSize({ width: 1280, height: 900 });
-    orun.on("pageerror", (e) => errors.push(`orun: ${e.message}`));
+    collectErrors(orun, errors, "orun");
     const fetched = [];
     orun.on("request", (r) => fetched.push(r.url()));
     await orun.goto(relay ? `${orunLink}&via=relay` : orunLink);
