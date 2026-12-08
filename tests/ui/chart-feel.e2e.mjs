@@ -4,20 +4,14 @@
 // overlap; no name, world or scale figure sits under the view controls, tools, card, key or zoom; resting on a world
 // lifts its orbit and its mark. The same on a phone, where the system is drawn above the key and the zoom.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 const boxes = (page, sel) => page.locator(sel).evaluateAll((es) => es.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent?.trim() ?? "", x: b.left, y: b.top, w: b.width, h: b.height }; }).filter((b) => b.w > 0 && b.h > 0));
 const hit = (a, b, m = 0) => a.x + m < b.x + b.w && b.x + m < a.x + a.w && a.y + m < b.y + b.h && b.y + m < a.y + a.h;
@@ -27,7 +21,7 @@ try {
   const errors = [];
   for (const [vp, size] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: screens ? 2 : 1, ...(vp === "phone" ? { isMobile: true, hasTouch: true } : {}) });
-    page.on("pageerror", (e) => errors.push(`${vp}: ${e.message}`));
+    collectErrors(page, errors, vp);
     await page.goto(base);
     await page.locator('[data-door="sol"]').click();
     await page.locator('.area-chart .body[aria-label^="Neptune"]').first().waitFor({ timeout: 30000 });

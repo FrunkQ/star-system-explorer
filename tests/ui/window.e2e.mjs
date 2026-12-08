@@ -5,34 +5,24 @@
 // table lists only what is seen. The telescope looking at a giant resolves
 // its lit disc; the GM can list what the eyes miss. Night chart and phone too.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 // Black space measures under 1 and the stars with the glow about 13 (Kestrel, eyes, at the star): a clear gain, still night.
 const SKY_GAIN = 5;
-const shot = async (page, n, full = false) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: full }));
-};
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "window");
     await gm.waitForSelector(".win[data-window^='eye:']", { timeout: 30000 });
@@ -161,8 +151,8 @@ try {
     await shot(gm, "v8-window-night");
 
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-    phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors, "phone");
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "window");
     await phone.waitForSelector(".win[data-window^='eye:']", { timeout: 30000 });

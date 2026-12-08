@@ -1049,6 +1049,21 @@ One system as resolved now (or at `at_s`): its facts, a `SystemSpec` for `look_a
 | `core_steps` | `Option<bool>` | optional | Each surface record's core history step by step (`core.steps`), left out unless this is true: it was 93% of a system's answer and the Energy flow card reads it from `survey_surface` instead. |
 | `picture_keys` | `Option<bool>` | optional | KR2c: each surface record carries `kept.picture`, the key of what the world's picture is drawn from (its Orbit atlas's store key, its surface record, its facts and its hosts'). A screen keeps a world's picture until this key moves. Left out unless asked, so a plain read's answer is unchanged. |
 
+## `body_result`
+
+One world's result from a system read, by its key in the surface record (`locked`, `core.dynamo_now`, `t_surface_now_k`): the value `resolved_system` gives there, on the main line or a what-if `branch`, working out only what that key needs (a key its heat history never changes skips the history). Reach it asks one at every try.
+
+- light, reads
+- Answers: `body_result`
+- Edge: the world's heat history only for a key that reads it; a key outside its envelope reads the whole system
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | `String` | required |  |
+| `body` | `String` | required |  |
+| `key` | `String` | required |  |
+| `branch` | `Option<String>` | optional |  |
+
 ## `reference_tiles`
 
 A catalogued Solar System body's surface tiles without a campaign: `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is entered from `packs/base-sol` into a private reference universe, never the campaign's, and read as `resolved_system` reads tiles.
@@ -1354,7 +1369,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 
 ## `survey_surface`
 
-S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the world's one ground atlas, the same one its globe is drawn from (track GA), the coarse plate run a full survey refines. `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given.
+S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the world's one ground atlas, the same one its globe is drawn from (track GA), the coarse plate run a full survey refines. `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given. `register` false leaves the feature register out (track GA2: the climate and heat panels read none, and a world's first register reads its six whole faces at the year's mean, about 1 s).
 
 - heavy, reads
 - Answers: `surface_surveyed`
@@ -1370,6 +1385,7 @@ S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no u
 | `tiles` | `Option<Vec<SurfaceTile>>` | optional |  |
 | `quick` | `Option<bool>` | optional |  |
 | `limit` | `Option<u32>` | optional |  |
+| `register` | `Option<bool>` | optional |  |
 
 ## `systems`
 

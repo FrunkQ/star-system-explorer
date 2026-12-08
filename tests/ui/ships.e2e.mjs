@@ -6,14 +6,12 @@
 // drawn too. No position is checked here: the kernel's tests pin those. Only that the chart draws what it is given.
 // Usage: node tests/ui/ships.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, pinClock } from "./nav.mjs";
+import { chromium, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const PACK = "store-packs/sol-today";
 if (!existsSync(join(PACK, "logs/index.json"))) {
   console.log("ships e2e: no logs/index.json in the pack; nothing to check");
@@ -24,16 +22,15 @@ const si = args.indexOf("--screens");
 const screens = si >= 0 ? args[si + 1] : null;
 if (screens) mkdirSync(screens, { recursive: true });
 const shot = async (page, n) => screens && (await page.screenshot({ path: `${screens}/${n}.png` }));
-const port = 9700 + Math.floor(Math.random() * 200);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 
 let failed = false;
 try {
   const browser = pinClock(await chromium.launch());
   const errors = [];
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
-  page.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(page, errors);
   await page.route((u) => u.pathname.startsWith("/sol-today/"), async (route) => {
     const rel = new URL(route.request().url()).pathname.slice("/sol-today/".length);
     const file = join(PACK, rel);

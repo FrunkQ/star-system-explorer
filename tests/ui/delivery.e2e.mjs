@@ -4,23 +4,14 @@
 // finishes a delivery at once. With reduced motion it is a plain fade. Held by the GM from the Switchboard, the picture
 // collapses to a dot before the holding card; released, it warms up again. A look without deliveries (Chart) just shows.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const look = (id) => `try { localStorage.setItem("sse4.player-theme", ${JSON.stringify(id)}); } catch {}`;
 // Every delivery a page plays, in order, even the quick ones.
 const WATCH = `addEventListener("DOMContentLoaded", () => { window.__played = []; new MutationObserver((ms) => { for (const m of ms) { const v = m.target.getAttribute?.("data-delivering"); if (v) window.__played.push(v); } }).observe(document.body, { attributes: true, attributeFilter: ["data-delivering"], subtree: true }); });`;
@@ -35,7 +26,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: screens ? 2 : 1 });
   await ctx.addInitScript(look("phosphor"));
   const p = await ctx.newPage();
-  p.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(p, errors);
   await p.goto(base + "players.html");
   await p.locator('main.grid[data-delivering="warm_up"]').waitFor({ timeout: 30000 });
   await p.waitForTimeout(700);
@@ -57,7 +48,7 @@ try {
   await calm.addInitScript(look("phosphor"));
   await calm.addInitScript(WATCH);
   const q = await calm.newPage();
-  q.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(q, errors);
   await q.goto(base + "players.html");
   await q.locator("main.grid").waitFor({ timeout: 30000 });
   await q.waitForFunction(() => (window.__played ?? []).length > 0, null, { timeout: 5000 });
@@ -80,8 +71,8 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: screens ? 2 : 1 });
   await context.addInitScript(look("phosphor"));
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await desk(gm, "Play");
   await go(gm, "switchboard"); // On Run the rail is folded into the view controls (three desks design 3.1).
@@ -91,7 +82,7 @@ try {
   const link = await gm.locator("[data-switchboard] [data-players-link]").getAttribute("data-players-link");
   const wall = await context.newPage();
   await wall.setViewportSize({ width: 1024, height: 700 });
-  wall.on("pageerror", (e) => errors.push(`wall: ${e.message}`));
+  collectErrors(wall, errors, "wall");
   await wall.goto(`${link}&name=Wall`);
   await wall.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await wall.locator('main.grid[data-delivering="warm_up"]').waitFor({ timeout: 30000 });

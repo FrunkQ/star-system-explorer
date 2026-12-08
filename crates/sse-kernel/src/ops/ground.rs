@@ -147,9 +147,11 @@ impl Kernel {
             tiles,
             quick,
             limit,
+            register,
         }: args::SurveySurface,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
+        let register = register.unwrap_or(true);
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
         let w = self.world_ask(fixture, system, body, at_s)?;
@@ -159,6 +161,7 @@ impl Kernel {
             tiles: &tiles,
             quick,
             limit,
+            register,
             reference: &self.observe.reference,
         })?;
         Ok(Response::SurfaceSurveyed { survey })
