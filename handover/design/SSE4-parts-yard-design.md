@@ -1,6 +1,6 @@
 # SSE4: the Yard, where people make parts, sets and ships for the store (track YD)
 
-7 Dec 2026. Design only, no code. Thread "Design a ship parts creator site" (Fable). **ACCEPTED by Alex 8 Dec 2026 01:00 UTC ("Yes to all recs", cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP): all eight questions of section 14 answered yes as recommended.** Builders may take the packages of section 13 in order, starting with YD0 and YD1. **Section 10 (what a part looks like) was rewritten on 8 Dec from Alex's words of 12:58 to 13:03 UTC and is proposed; its questions are 14B.**
+7 Dec 2026. Design only, no code. Thread "Design a ship parts creator site" (Fable). **ACCEPTED by Alex 8 Dec 2026 01:00 UTC ("Yes to all recs", cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP): all eight questions of section 14 answered yes as recommended.** Builders may take the packages of section 13 in order, starting with YD0 and YD1. The repo copy at `handover/design/SSE4-parts-yard-design.md` (PR 1097) is the one builders follow; it carries the builder's corrections (pack-contract ids, `sse.design/1` with `made.stated`, `does.sense`, sets as `sse.pack/2`). **Section 10 (what a part looks like) was rewritten on 8 Dec from Alex's words of 12:58 to 13:03 UTC and is proposed; its questions are 14B.**
 
 *Repo copy, corrected by the YD0 and YD1 builder (8 Dec 2026, thread "Build the Yard's part and design formats") to match what was agreed with the settings door, V3 importer, design record and SN1 threads: part ids follow the pack contract (bare inside an `sse.*` pack, `<maker>.` prefixed otherwise; not `maker.set/part`); the design record is `sse.design/1` and its no-parts form is `made.stated`; a part's function lives under `does` (a sensor is `does.sense`); a set is an `sse.pack/2`. `sse.part/1` already reserves the optional `form`, `materials` and `looks` fields of section 10, read as opaque objects until YD9 and YD10 give them their formats.*
 
@@ -46,7 +46,7 @@ The record on main stays. It becomes `sse.part/1`, a named, strict format, with 
 
 | Piece | Holds | Who fills it |
 |---|---|---|
-| **Id and name** | by the pack contract: bare inside an `sse.*` pack, `<maker>.`-prefixed in anyone else's (no `set/part` path); a plain name | the maker |
+| **Id and name** | an id by the pack contract's rule (`<maker>.` in front for a maker's pack, bare inside `sse.*`); a plain name | the maker |
 | **Kind** | what it is for: tank, engine, habitat, power, radiator, solar, dish, sensor, truss, node, bay, pod, shield, legs, weapon, shell, and `decoration` | the maker picks; a part with no figures is a decoration and says so |
 | **Shape** | built from shape hints: a lathe profile, box, wedge, panel, truss, dish. Later an uploaded model (section 10) | drawn on the bench |
 | **Connection points** | each with its place (front, behind, hull, port, bay mouth), size from the port size list, the lines it carries (propellant, power, air, people), position and facing | placed on the shape |
@@ -166,6 +166,9 @@ It should sit on the same origin as the app, so a draft set is in the app's own 
 ### 7.2 Its five places
 
 1. **Sets** (the front door). The maker's sets as cards, each with its parts and ships counted, its worked-out marks, and its state: draft, published, update ready. "New set" asks a name, a year or era and a licence, nothing else. "Start from" offers the generic tin cans and, where the licence allows, any set from the shelf.
+   **View a set, and copy it** (Alex, 8 Dec 15:04 UTC: "sets should have the option to 'view a set' and the ships made in it... see all the parts. Allow a copy to clone and make your own by editing an old one (best way to learn)"). Any set, yours, an official one or one from the shelf, opens as a page: its ships and stations as pictures, and every part by use with its mark. Any ship opens in the builder to be taken apart; any part opens to show its shape, surface and figures. **Copy to make your own** makes a whole draft copy under the maker's own id, on their device, free to edit. The credit to the original is kept automatically and travels with the copy. A copy is offered where the licence allows (the default CC BY 4.0 does, and all official sets do) and never for a paid set (answer 7). Single parts and ships can be copied the same way.
+   **Default blocks, and many designs of one kind** (Alex, 8 Dec 15:05 UTC: "We can have a set of 'default blocks' - simplest they can be for every basic component - a sensor array, a fuel tank. A user can make MULTIPLE fuel tank designs to use on their ship"). One plain default block exists for every basic kind of part: a tank, an engine, a radiator, a sensor array, a crew room, a truss, a dock, and so on. Each is the simplest shape that does the job, with a plain surface and figures straight from the blocks at the set's date. They are the base parts the builder already ships with, kept complete so that no kind is missing; they are always in the palette, and a set never has to restate them. "New part: say what it is" (section 10.2) starts from the default block of that kind. A kind is not a slot: a set holds as many designs of one kind as the maker wants (a long tank, a drop tank, a tank shaped to sit under a skin), each with its own id, name, shape, look and figures, and a ship may use any mix of them. In the palette, designs of one kind sit together under that kind, the default first.
+   **The default blocks are also the checklist** (Alex, 8 Dec 15:05 UTC: "That means the user KNOWS what they need (as a minimum) to actually WORK in SSE. They can always pick blocks from other packs - but this is a 'completeness' for a particular 'look'. Also a user may create several 'tanks' - each with different specs"). The list of default blocks is the list of kinds a working ship needs. A set's page shows it as a completeness line for its look: "Your look covers 9 of 14 basic kinds", with the missing kinds named and one press to start each from its default block. Completeness is advice, never a gate: a set that covers three kinds is a valid set, its ships simply use default blocks or another pack's parts for the rest, and the listing says which. A set that covers every kind earns a "Complete look" line on its listing. Several designs of one kind may differ in specification as well as shape (a small light tank and a big cold one); each is judged on its own by `check_part`.
 2. **The bench** (one part). The blueprint stage with the part on it. Left: the shape, drawn as a profile with handles, and the connection points, placed by pressing the shape. Right: the figures, in three groups as section 4.1, each saying where it came from, with the verdict live beside each stated figure. A year slider shows how the part reads across eras. Paint and name areas are a tab. "Clip it on a test rig" puts it on a standard test ship in one press.
 3. **Ships** (the builder, unchanged). The palette is the set's parts plus what it requires. "Keep in this set" saves a design record. Stations and land structures are built here too.
 4. **Proving flights.** A fixed list of plain jobs in Sol, each the spec sentence ("carry 20 tonnes from Earth orbit to Mars orbit and back with 2060 technology"), run for every ship in the set by `ship_sums` with legs, and where built, by `can_fly`. One table: which ship does which job, with what to spare, and what it cannot do and why. This is the maker's test, and it is also what the store listing shows.
@@ -240,6 +243,22 @@ The editor is the blueprint stage. Stations are dragged on the fixed side and to
 - **Safe.** Numbers only, each with bounds.
 - **One mechanism.** The shapes the builder draws from a part's kind today (`builder-shapes.ts`: domed tanks, ribbed cans, bells) become default forms written as data, and the 68 parts on main get theirs from it.
 
+**Where a shape starts** (Alex, 8 Dec 15:02 UTC: "How do you create the initial shape?"). Nobody starts from an empty stage. There are five ways in, and all end in the same editable form:
+
+1. **From what it is.** Say the kind and one size ("a tank for 85 m3", "a habitat for 6", "an engine with a 2 m bell"). The Shipyard gives the set's usual shape for that kind, already the right size, in the set's style. This is the default.
+2. **From a starter shape:** can, ball, box, wedge, cone, ring, panel, truss, dish.
+3. **By drawing its outline.** Press points on the blueprint's side wall to draw the profile; the Shipyard spins it into a hull. Draw on the top wall as well and it becomes flattened, waisted or swept to match.
+4. **From a part that exists:** copy one from this set or any set whose licence allows, and change it.
+5. **A skin starts by fitting itself** round the parts chosen for it (10.5).
+
+After that it is refined the same way whichever door was used: drag a station, press the outline to add one, change a cross-section, switch details on.
+
+**Smooth in True, polygons in Wireframe** (Alex, 8 Dec 15:01 UTC: "the real renderer should have smoothing to make these look less polygonal (in true) - use the polys in wireframe"). Because a form is a curve and not a mesh, the renderer knows the true surface:
+
+- In **True**, surface directions come from the form itself, so a round hull shades as round however few triangles it has, and the outline gets more segments as it fills the screen so the edge is never visibly stepped. An edge is hard only where the form says so: a flat side, a chine, a step. A six-sided hull keeps six crisp edges; a round one has none.
+- In **Wireframe** (all four looks: Lines, Vector, Flat, Flat lit) the same form is drawn as its stations and section lines, coarse on purpose, which is also what the editor's handles sit on.
+- The mock-up is faceted only because it is drawn without the real renderer.
+
 Uploaded models stay later, and are needed less.
 
 ### 10.3 Materials: everything the graphics card offers
@@ -260,7 +279,15 @@ Glow follows the power ledger where it is a light (windows dark when the ship is
 - **Worked out by the graphics card, in real metres**, on the surface of the form, so a stretched part keeps one-metre panels and never smears. No picture files. Edges are filtered so nothing shimmers at a distance, and far away a material folds to its average colour.
 - **One shared shader** with a small table of material rows, so a whole ship is a handful of draw calls.
 
-**People make their own in the Yard.** A user's pattern is a **recipe**, not shader code: up to 16 steps chosen from a fixed list of pieces (cells, stripes, rings, dots, bricks, hexes, noise) and ways to join them (mix, mask, multiply, bend, repeat). The app turns the recipe into the shader. It is bounded and it is data, so it is safe to publish, and it travels in the set as a Looks item that anyone who adds the set can use anywhere in SSE4. A picture is still allowed only as a logo or decal, re-made on the way in (section 9).
+**People make their own in the Yard.** A user's pattern is a **recipe**, not shader code: up to 16 steps chosen from a fixed list of pieces (cells, stripes, rings, dots, bricks, hexes, noise) and ways to join them (mix, mask, multiply, bend, repeat). The app turns the recipe into the shader. It is bounded and it is data, so it is safe to publish, and it travels in the set as a Looks item that anyone who adds the set can use anywhere in SSE4. **The texturizer is the front of the pattern maker** (Alex, 8 Dec 14:59 UTC: "even better offer a procgen texturizer - a few parameters that can make interesting textures themselves"). Nobody has to assemble a recipe step by step. The maker picks a family (plating, hull tiles, grown, woven, crystal, corroded, circuit, cloth) and moves a few sliders: size in metres, how regular, contrast, depth of relief, edge wear, colour spread, and a seed, with a "surprise me" press. Each setting writes a recipe, shown live on the part, and the recipe can be opened and edited by anyone who wants more. It is offered before a picture upload, because it costs no file size and never smears.
+
+A logo or decal is still a picture, re-made on the way in (section 9).
+
+**Small picture textures are allowed too** (Alex, 8 Dec 14:59 UTC: "we do let people upload 'textures' that can be put on flat panels or wrapped... encourage small files"). A picture can be laid on a flat panel or wrapped round a hull as one more layer of a material, tiled in real metres. To keep them small and safe:
+
+- each is decoded and encoded again by the app, so only pixels survive, and is stored once in the set however many parts use it;
+- at most 512 pixels a side and about 200 KB each, and about 2 MB of pictures in a set, as pack values; the Shipyard shows the set's size as pictures are added and says what a procedural pattern would cost instead (nothing);
+- the usual licence rule applies: a set with a picture that is not the maker's to share is not theirs to publish.
 
 ### 10.5 Skins: a hull over the working parts
 
