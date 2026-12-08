@@ -8,31 +8,21 @@
 // lines and the card rises from the foot. Names and Classes (the class gallery) read the shipped packs. Reading writes
 // nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { depth, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
+const { screens } = cli();
+const server = await serve();
+const port = server.port;
 const base = `http://localhost:${port}/#chart`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const shot = shooter(screens, { settle: 400 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = await chromium.launch();
     const gm = await (await browser.newContext({ viewport })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     await gm.goto(base);
     await gm.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
     const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");

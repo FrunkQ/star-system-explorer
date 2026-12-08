@@ -61,6 +61,7 @@ export * from "./composite.ts";
 export * from "./view-lens.ts";
 export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
+export * from "./picture-time.ts";
 export * from "./clock.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";

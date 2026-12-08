@@ -5,34 +5,21 @@
 // On Edit, Red giant is one change: the card says what was set, the Sun's light changes, and Undo puts it back. On
 // Explore, a kind is a try (TM4): the what-if opens by itself and the main line does not move.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 400 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = pinClock(await chromium.launch());
     const gm = await (await browser.newContext({ viewport })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    const errors = collectErrors(gm);
+    await startAt(gm, base, "sol");
     const sun = gm.locator('.area-chart .body[aria-label^="Sun"]').first();
     await sun.waitFor({ timeout: 30000 });
     await sun.locator(".hit").click();

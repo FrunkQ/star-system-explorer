@@ -10,29 +10,20 @@
 // The Grand Zoom (More, on the Solar System): our galaxy on its camera port, closing in on the system's star cell when
 // it has one, then a fade onto the chart room behind, which was on the system all along.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { kernelAsk, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   const browser = await chromium.launch();
   const errors = [];
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-  page.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(page, errors);
   await page.goto(base + "#chart/cluster?from=web");
   const player = page.locator("[data-journey-player]");
   await player.waitFor({ timeout: 30000 });
@@ -100,7 +91,7 @@ try {
   // travels on it, and settles onto the lit picture once at rest. For film it never shows the coarse picture.
   for (const film of [false, true]) {
     const p2 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-    p2.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(p2, errors);
     await p2.goto(base + `#chart/cluster?from=web${film ? "&film=1" : ""}`);
     await p2.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 120000, state: "attached" });
     assert.equal(await p2.locator("[data-journey-layer=cluster][data-ready]").count(), 0, "the galaxies nearby still reading");

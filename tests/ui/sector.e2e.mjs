@@ -6,16 +6,13 @@
 // Then the pack's sector grid as an overlay on Voyages (V3 gap 18), placed on a star and taken off again.
 // Usage: node tests/ui/sector.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const port = 8900 + Math.floor(Math.random() * 300);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 const shots = process.env.SSE_SHOTS; // a folder for screenshots, when set
 const five = readFileSync("tests/fixtures/sector/lanternfall.tab", "utf8").split("\n").slice(0, 5).join("\n") + "\n";
 
@@ -23,7 +20,7 @@ try {
   const browser = await chromium.launch();
   const errors = [];
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: shots ? 2 : 1 });
-  page.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(page, errors);
   await page.goto(`http://localhost:${port}/#chart`);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
   await go(page, "packs");

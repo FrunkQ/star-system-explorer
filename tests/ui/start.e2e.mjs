@@ -5,32 +5,21 @@
 // back with another line. "Grow a new system" opens Make on its grow tab; a verb opens the real screen; "Open
 // straight to the chart next time" is remembered; "#chart" skips it. On a phone nothing runs off the side.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { more, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(700);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 700 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = pinClock(await chromium.launch());
     const context = await browser.newContext({ viewport });
     const gm = await context.newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     await gm.goto(base);
     const sheet = gm.locator("[data-start]");
     await sheet.waitFor();
@@ -114,7 +103,7 @@ try {
 
     // "#chart" skips it on a fresh device too.
     const fresh = await (await browser.newContext({ viewport })).newPage();
-    await fresh.goto(base + "#chart");
+    await startAt(fresh, base);
     await fresh.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.equal(await fresh.locator("[data-start]").count(), 0);
 
