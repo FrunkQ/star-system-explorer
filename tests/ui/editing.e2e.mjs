@@ -25,6 +25,13 @@ try {
     const gm = await (await browser.newContext({ viewport })).newPage();
     const errors = [];
     gm.on("pageerror", (e) => (errors.push(e.message), console.log("PAGEERROR", e.stack?.slice(0, 600))));
+    // Caught up: the chart drawn from the latest change, and the card's own read of it in. Every change queues reads behind
+    // whatever the kernel is busy with (the sweep, a held value), so the next step waits for these, never a fixed pause.
+    const settled = () =>
+      gm.waitForFunction(() => {
+        const a = document.querySelector(".app");
+        return !!a && a.dataset.sceneRevision === a.dataset.revision && !document.querySelector("[data-handles][data-reading]");
+      }, null, { timeout: 20000 });
     await startAt(gm, base, "sol");
     const mars = gm.locator('.area-chart .body[aria-label^="Mars,"]').first();
     await mars.waitFor({ timeout: 30000 });
@@ -112,8 +119,9 @@ try {
     const hashEdited = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await gm.keyboard.press("Control+z");
     await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
-    // The card shows the value Undo put back at once; the state hash follows when the campaign's status is next read.
+    // The card shows the value Undo put back at once, and the state hash moves with the Undo itself (to the earlier state's).
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashEdited, { timeout: 20000 });
+    await settled();
 
     // Drag the mark and let go: one change. Esc during a drag writes nothing.
     if (!(await strip.isVisible())) await row.locator('[data-handle="orbit"]').click();
@@ -149,7 +157,7 @@ try {
       await gm.keyboard.press("Control+z");
       await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
       await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashDragged, { timeout: 20000 });
-      await gm.waitForTimeout(1000); // the chart redraws Mars back at 1.52 AU after the card
+      await settled(); // the chart redraws Mars back at 1.52 AU after the card
       const hit = gm.locator('.area-chart .body[aria-label^="Mars,"] .hit').first();
       const sun = gm.locator('.area-chart .body[aria-label^="Sun"] .hit').first();
       const mb = await hit.boundingBox();
@@ -182,8 +190,10 @@ try {
       await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
       await depth(gm, "Science");
       const hash = () => gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-      // Undo is a change of its own (the hash moves on); the figure it names comes back.
+      // Undo puts back the state before the box's change, so the hash moves (back to that state's); the figure it names
+      // comes back. Settled first, so the hash read is the change's own and not one still on its way.
       const undoTo = async (back) => {
+        await settled();
         const h = await hash();
         await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
         await gm.keyboard.press("Control+z");

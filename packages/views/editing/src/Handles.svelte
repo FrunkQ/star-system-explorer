@@ -93,6 +93,7 @@
   // it lands, while `seen` already shows the value put back. Whatever acts on a result (Reach it, Could be) waits for
   // a read at this revision: a press on the old answer would search the wrong way and say the wrong thing (7 Dec 2026,
   // Mars "set to 0.235 M⊕, the nearest that gives it no field" right after the 1 g reach was undone).
+  // Said on the row as `data-reading` while not, so a script or test waits for the card's read rather than guessing.
   const resultsFresh = $derived(!!scene.fixture || readAt >= ws.revision);
   // The reading chosen by pressing a unit anywhere (a card's figure, a strip's), per kind and scale class.
   const pick = (h: Handle) => chosenReading(ws.unit_choices, h.part.kind, aboutFor(h, cls));
@@ -284,7 +285,7 @@
 </script>
 
 {#if on && !scene.fixture}
-  <div class="handles" data-handles={on} role="toolbar" aria-label={editable ? "What you can set" : "What sets this world"}>
+  <div class="handles" data-handles={on} data-reading={resultsFresh ? undefined : ""} role="toolbar" aria-label={editable ? "What you can set" : "What sets this world"}>
     {#each handles as h (h.id)}
       {@const fig = handleFigure(h, mine, cls, { depth, reading: pick(h) })}
       {@const waits = h.part.scale === "bar" && h.id !== "makeup"}
