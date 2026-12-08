@@ -81,8 +81,10 @@
     inside = null;
     if (!sub || sub.kind === "star") return;
     if (!reads) return void (failed = "This screen cannot read the ground (it runs no kernel of its own).");
-    const key = `${sys}|${sub.address}`;
     (async () => {
+      // KR2c: kept by the kernel's key of what the world is drawn from, so an edit to it draws it again.
+      const key = `${sys}|${sub.address}|${(watching ? undefined : await ctx?.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+      if (g !== gen) return;
       const hit = globes.get(key);
       const t = hit ? { ok: true as const, tiles: hit } : await reads.surfaceTiles(sys, sub.address);
       if (g !== gen) return;
