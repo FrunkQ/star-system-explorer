@@ -299,6 +299,47 @@ export function multiplyIn(formula: string, outputs: readonly string[], letter: 
     .join("\n");
 }
 
+/** Add `letter` to every output line of the formula: `T = expr` becomes `T = (expr) + letter`. */
+export function addIn(formula: string, outputs: readonly string[], letter: string): string {
+  return formula
+    .split("\n")
+    .map((line) => {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(line);
+      if (!m || !outputs.includes(m[1]!)) return line;
+      return `${m[1]} = (${m[2]!.trim()}) + ${letter}`;
+    })
+    .join("\n");
+}
+
+/**
+ * Add a term (Alex's "+c"): a new letter added at each output, so it carries the output's own unit (the kernel's unit
+ * check refuses one that does not). Its line is a Number made on its own, set to 0 so nothing changes until the GM
+ * says what it is, or a constant on the data sheet. A Table can feed it afterwards (Feed from a table).
+ */
+export function addTerm(
+  ws: Workspace,
+  block: string,
+  form: BlockForm,
+  t: { letter: string; name: string; value: number; grade: string; source?: NumberForm["source"]; constant?: string },
+): void {
+  const out = Object.values(form.outputs)[0];
+  const unit = out?.unit ?? "1";
+  const kind = out?.kind ?? "model.number";
+  const formula = addIn(form.formula, Object.keys(form.outputs), t.letter);
+  if (t.constant) {
+    draftWorking(ws, block, keepExampleInputs({ ...form, formula, letters: { ...form.letters, [t.letter]: { name: t.name, kind, unit, from: { is: "lookup", what: `constants/${t.constant}`, property: "" } } } }));
+    return;
+  }
+  const id = `${form.id}-${t.letter.toLowerCase()}`;
+  const number: NumberForm = { id, name: t.name, kind, unit, value: t.value, grade: t.grade, ...(t.source ? { source: t.source } : {}) };
+  draftWorking(
+    ws,
+    block,
+    keepExampleInputs({ ...form, formula, letters: { ...form.letters, [t.letter]: { name: t.name, kind, unit, from: { is: "made", box: id } } } }),
+    [{ make: "number", number } as ChangeItem],
+  );
+}
+
 /**
  * Add a factor (design 10, action 2): a new letter, multiplied in at each output, fed by a Number made on its own,
  * set to 1 so nothing changes until the GM says what it is.
@@ -348,6 +389,12 @@ export function feedFromTable(
     ...form,
     letters: { ...form.letters, [t.letter]: { ...l, from: { is: "made", box: id, output: t.letter, reads: { [t.axis]: t.axis } } } },
   });
+  // A letter that a Number made here fed (an added factor or term) now reads the table: the Number goes.
+  if (l.from.is === "made") {
+    const old = l.from.box;
+    const d = draftOf(ws);
+    d.items = d.items.filter((it) => !("make" in it && it.number?.id === old));
+  }
   draftWorking(ws, block, next, [{ make: "table", table } as ChangeItem]);
 }
 

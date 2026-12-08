@@ -10,7 +10,7 @@ import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
 import { diffFlow, editFlow, flowColumns, providerOf, type PackDoc } from "../src/physics.ts";
 import { benchRef, declineRequest } from "../src/physics-edit.ts";
-import { adoptDraft, campaignPackId, campaignShell, confirmDeparture, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
+import { addTerm, adoptDraft, campaignPackId, campaignShell, changeNumber, confirmDeparture, draftForm, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
 import type { SystemScene } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -157,6 +157,33 @@ test("Orac's sample requests are valid and say they are samples", async () => {
       declineRequest(ws, r.id);
       assert.equal(ws.requests.find((x) => x.id === r.id)!.status, "declined");
     }
+  } finally {
+    await k.close();
+  }
+});
+
+test("add a term (+c): a Number at 0 carries the output's unit and changes nothing; at 10 K it adds 10 K", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), scene.universe, [pack, json("packs/base-reference/pack.json")], k.scratch);
+    const ws = plainWorkspace(scene.now_yr);
+    const block = "sse.climate.equilibrium_temperature";
+    const f = await s.formOfBlock!({ block });
+    assert.ok(f.ok && f.result.form);
+    const form = f.result.form as import("../src/changes.ts").BlockForm;
+    addTerm(ws, block, form, { letter: "c", name: "tidal heating", value: 0, grade: "assumed" });
+    const made = ws.changes!.draft!.items.find((it) => "make" in it && it.number) as { number: { unit: string; value: number } };
+    assert.equal(made.number.unit, Object.values(form.outputs)[0]!.unit, "the term takes the output's unit");
+    const ref = { flow: CLIMATE, inputs: { albedo: { unit: "one", value: 0.25 }, distance: { unit: "au", value: 1.523679 }, luminosity: { unit: "l_sun", value: 1 }, optical_depth: { unit: "one", value: 0 } } } as never;
+    const t0 = await tryDraft(s, ws, ref);
+    assert.ok(t0.ok && t0.result.sets.at(-1)!.problems.length === 0, t0.ok ? JSON.stringify(t0.result.sets.at(-1)!.problems) : t0.message);
+    const teq0 = t0.ok ? t0.result.values[0]!.values.find((v) => v.kind === "planet.equilibrium_temperature")! : null;
+    assert.ok(Math.abs(teq0!.after! - teq0!.before!) < 1e-9 * teq0!.before!, "at 0 nothing changes");
+    changeNumber(ws, block, draftForm(ws, block)!, "c", 10);
+    const t1 = await tryDraft(s, ws, ref);
+    const teq1 = t1.ok ? t1.result.values[0]!.values.find((v) => v.kind === "planet.equilibrium_temperature")! : null;
+    assert.ok(teq1 && Math.abs(teq1.after! - teq1.before! - 10) < 1e-6, JSON.stringify(teq1));
+    assert.match(draftForm(ws, block)!.formula, /\) \+ c$/);
   } finally {
     await k.close();
   }

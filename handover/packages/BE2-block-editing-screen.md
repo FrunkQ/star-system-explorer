@@ -37,7 +37,9 @@ flow.
 - **The block page** (flow editor, `BlockPage.svelte`), as the mock-up: a card per letter saying where its line comes
   from (From <subject>, Look up · the data sheet, Number · grade, Table · grade, yours marked), lined into the
   equation box (letters and formula), and the Gives card with the value before and with the draft. Change a number,
-  Add a factor, Feed from a table (paste rows from a spreadsheet, a small plot, even or by powers of ten), and under
+  Add a factor, Add a term (Alex's "+c": a letter added at each output, in the output's own unit so the kernel's unit
+  check holds it, its line a Number starting at 0 or a data-sheet constant; a table can feed it afterwards), Feed from
+  a table (paste rows from a spreadsheet, a small plot, even or by powers of ten), and under
   More: edit the formula's text, back to the shipped working. Opened by "Change this block" on a flow node or "Change
   this" on a value's why?. A logic form asks for no source.
 - **The Draft card** (`sse.view.physics-draft`, replaces the change-request panel): what you have changed in words,
@@ -61,6 +63,7 @@ flow.
 - `packages/ui-contract/test/physics.test.ts`: a setting drafted and taken back, tried, its moved checks confirmed,
   adopted (one stack.adopt event, badges, the campaign pack publishing the flow), refused out of range, undone to the
   shipped stack hash; a player's adoption waits for the GM; Orac's sample opens as the draft.
+- `physics.test.ts` also: "+c" at 0 changes nothing and takes the output's unit; at 10 K it adds 10 K.
 - `tests/ui/shell.e2e.mjs` (U3, CI already runs it): the setting path through the Draft card, then "Change this" on
   Tarn's surface temperature, a factor added, its checks confirmed, adopted as a second set and withdrawn.
 - `form_tests.rs` also: two sets departing from one check build one fudge row and load; withdrawing a working tries

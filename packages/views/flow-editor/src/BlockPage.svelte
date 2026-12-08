@@ -9,6 +9,8 @@
 <script lang="ts">
   import {
     addFactor,
+    addTerm,
+    constantIds,
     changeNumber,
     constant,
     draftForm,
@@ -145,7 +147,7 @@
   });
 
   // ---------------------------------------------------------------- actions, each in a sheet
-  type Sheet = "number" | "factor" | "table" | "formula" | null;
+  type Sheet = "number" | "factor" | "term" | "table" | "formula" | null;
   let sheet = $state<Sheet>(null);
   let more = $state(false);
   let note = $state<string | null>(null);
@@ -206,6 +208,48 @@
     sheet = null;
   }
 
+  // Add a term ("+c"): a Number starting at 0, or a constant on the data sheet; it takes the output's unit.
+  let cLetter = $state("c");
+  let cName = $state("");
+  let cFrom = $state<"number" | "constant">("number");
+  let cValue = $state("0");
+  let cConstant = $state("");
+  let cGrade = $state("assumed");
+  let cSource = $state("");
+  let cLink = $state("");
+  const constants = constantIds().sort();
+  const outUnit = $derived(form ? (Object.values(form.outputs)[0]?.unit ?? "1") : "1");
+  function startTerm() {
+    if (!form) return;
+    cLetter = freeLetter(form);
+    cName = "";
+    cFrom = "number";
+    cValue = "0";
+    cConstant = constants[0] ?? "";
+    cGrade = "assumed";
+    cSource = "";
+    cLink = "";
+    open("term");
+  }
+  function doTerm() {
+    const v = Number(cValue.trim());
+    if (!form) return;
+    if (!cName.trim()) return (note = "Say what the term is, in words.");
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(cLetter) || form.letters[cLetter] || form.outputs[cLetter]) return (note = `${cLetter} is taken or is not a letter.`);
+    if (cFrom === "number" && !Number.isFinite(v)) return (note = "Type a number for its value.");
+    if (cFrom === "constant" && !cConstant) return (note = "Pick a constant from the data sheet.");
+    const link = linkPart(cLink);
+    addTerm(ws, block, form, {
+      letter: cLetter,
+      name: cName.trim(),
+      value: v,
+      grade: link.doi || link.url ? cGrade : "assumed",
+      ...(cSource.trim() || link.doi || link.url ? { source: { text: cSource.trim() || "As given", ...link } } : {}),
+      ...(cFrom === "constant" ? { constant: cConstant } : {}),
+    });
+    sheet = null;
+  }
+
   // Feed from a table
   let tLetter = $state("");
   let tAxis = $state("");
@@ -216,7 +260,8 @@
   let tLink = $state("");
   let tScale = $state<"linear" | "log">("linear");
   const inputLetters = $derived(form ? Object.entries(form.letters).filter(([, l]) => l.from.is === "input").map(([k]) => k) : []);
-  const feedable = $derived(form ? Object.keys(form.letters).filter((k) => form.letters[k]!.from.is !== "made") : []);
+  // Any letter can be fed from a table, a made Number too (an added factor or term); one already read from a table not.
+  const feedable = $derived(form ? Object.keys(form.letters).filter((k) => !(form.letters[k]!.from.is === "made" && madeItem((form.letters[k]!.from as { box: string }).box)?.table)) : []);
   const parsed = $derived(pastedRows(tRows));
   function startTable() {
     if (!form) return;
@@ -309,6 +354,7 @@
         <div class="acts" role="toolbar" aria-label="Change this block">
           <button type="button" onclick={() => startNumber()} disabled={!changeable.length}>Change a number</button>
           <button type="button" onclick={startFactor}>Add a factor</button>
+          <button type="button" onclick={startTerm}>Add a term</button>
           <button type="button" onclick={startTable} disabled={!inputLetters.length}>Feed from a table</button>
           <div class="morewrap">
             <button type="button" class="more" aria-expanded={more} onclick={() => (more = !more)}>More</button>
@@ -324,7 +370,7 @@
     </header>
 
   {#if sheet && form}
-      <div class="sheet" use:reveal role="dialog" aria-label={sheet === "number" ? "Change a number" : sheet === "factor" ? "Add a factor" : sheet === "table" ? "Feed from a table" : "Edit the formula"}>
+      <div class="sheet" use:reveal role="dialog" aria-label={sheet === "number" ? "Change a number" : sheet === "factor" ? "Add a factor" : sheet === "term" ? "Add a term" : sheet === "table" ? "Feed from a table" : "Edit the formula"}>
         {#if sheet === "number"}
           <h3>Change a number</h3>
           <label>Which <select bind:value={numLetter}>{#each changeable as s (s.letter)}<option value={s.letter}>{s.letter}: {s.name}</option>{/each}</select></label>
@@ -345,7 +391,26 @@
             {/if}
           </div>
           <div class="sa"><button type="button" class="primary" onclick={doFactor}>Put in the draft</button><button type="button" onclick={() => (sheet = null)}>Cancel</button></div>
-        {:else if sheet === "table"}
+        {:else if sheet === "term"}
+        <h3>Add a term</h3>
+        <p class="hint">A new letter added on, <code>+ {cLetter}</code>. It carries the unit of what the block gives ({outUnit}); a Number starts at 0, so nothing changes until you say what it is. A table can feed it afterwards.</p>
+        <div class="grid">
+          <label>Letter <input bind:value={cLetter} maxlength="6" autocomplete="off" /></label>
+          <label>What it is <input bind:value={cName} placeholder="Tidal heating" autocomplete="off" /></label>
+          <label>Its line <select bind:value={cFrom}><option value="number">a Number</option><option value="constant">a constant on the data sheet</option></select></label>
+          {#if cFrom === "number"}
+            <label>Value, in {outUnit} <input inputmode="decimal" bind:value={cValue} autocomplete="off" /></label>
+            {#if !form.logic}
+              <label>How good <select bind:value={cGrade}><option value="assumed">assumed</option><option value="fitted">fitted</option><option value="measured">measured</option><option value="derived">derived</option></select></label>
+              <label>Source <input bind:value={cSource} placeholder="Optional in your own campaign" autocomplete="off" /></label>
+              <label class="wide">DOI or address <input bind:value={cLink} placeholder="Needed for any grade but assumed" autocomplete="off" /></label>
+            {/if}
+          {:else}
+            <label>Constant <select bind:value={cConstant}>{#each constants as c (c)}<option value={c}>{c}</option>{/each}</select></label>
+          {/if}
+        </div>
+        <div class="sa"><button type="button" class="primary" onclick={doTerm}>Put in the draft</button><button type="button" onclick={() => (sheet = null)}>Cancel</button></div>
+      {:else if sheet === "table"}
           <h3>Feed from a table</h3>
           <p class="hint">A letter's line replaced by a table, read by something the block already takes.</p>
           <div class="grid">
