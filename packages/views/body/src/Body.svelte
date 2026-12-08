@@ -11,13 +11,13 @@
   no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
   const climates = new Map<string, ClimateSummary>();
 </script>
 
 <script lang="ts">
-  import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
@@ -38,7 +38,7 @@
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
   import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
-  let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
+  let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
@@ -247,24 +247,57 @@
     const rs = f("radius_sun");
     return typeof re === "number" && re > 0 ? re * R_EARTH_M : typeof rs === "number" && rs > 0 ? rs * R_SUN_M : null;
   });
+  // The globe's port (step E): the camera as a pose about the world (turning with it), a pose taken as a turn. The
+  // globe keeps its own turn and drag (a turning world, not an orbit camera), so the port is the view's own state.
+  const port = statePort({
+    pose: () => {
+      const addr = subject?.address;
+      const r = radiusM;
+      return addr && r ? poseOfGlobe(addr, lon, lat, r) : null;
+    },
+    take: (p) => {
+      const addr = subject?.address;
+      if (!addr) return "this globe shows no world yet";
+      if (p.about !== addr) return `this globe is ${addr}, not ${p.about}`;
+      const g = globeOfPose(p);
+      lon = ((g.lon % 360) + 360) % 360;
+      lat = g.lat;
+      return null;
+    },
+    settled: (level) => {
+      const st = gs;
+      const rough = !!st && st.frames > 0;
+      if (level === "rough" || !rough) return rough;
+      const proper = has && !facing;
+      if (level === "proper" || !proper) return proper;
+      return st!.rest === "sharp" || (st!.backend === "canvas2d" && st!.rest !== "moving");
+    },
+  });
+  $effect(() => {
+    const cb = onport;
+    untrack(() => cb?.(port));
+    return () => untrack(() => cb?.(null));
+  });
+  // A bookmark's camera (the workspace's `aim`) through the port, cleared once taken; the camera kept current for a
+  // bookmark or postcard made here.
   $effect(() => {
     const a = ws.aim;
     const addr = subject?.address;
     if (!a || !addr || a.about !== addr) return;
-    untrack(() => {
-      const g = globeOfPose(a);
-      lon = ((g.lon % 360) + 360) % 360;
-      lat = g.lat;
-      ws.aim = null;
-    });
+    untrack(() => void port.aim(a).then((r) => r.ok && ws.aim === a && (ws.aim = null)));
   });
   $effect(() => {
-    const addr = subject?.address;
-    const lo = lon;
-    const la = lat;
-    const r = radiusM;
-    untrack(() => (ws.camera = addr && r ? poseOfGlobe(addr, lo, la, r) : null));
+    void [subject?.address, lon, lat, radiusM];
+    untrack(() => {
+      port.changed();
+      ws.camera = port.pose();
+    });
     return () => untrack(() => (ws.camera = null));
+  });
+  // The globe read or a storm faced: a wait on "proper" may be over (changed() checks the waits too).
+  $effect(() => {
+    void [has, facing];
+    untrack(() => port.changed());
   });
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;
@@ -547,6 +580,7 @@
     if (!h) return;
     const r = mountGlobe(h, untrack(() => runOpts), (st) => {
       gs = st;
+      port.drew();
       // Only a turn the runtime made itself (its spin) comes back: a late echo of any turn this view sent must not undo
       // a newer one (two quick key presses lost the second). The runtime can repeat its last status after a newer turn
       // is sent but before it is drawn, so every sent turn not yet seen back is remembered, not only the last.
