@@ -47,12 +47,17 @@ use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
 
-/// Every first-wave atom.
-/// Every atom in the library, for callers that merge it into another registry.
+/// Every atom in the library, for callers that merge it into another
+/// registry: the Rust blocks and the floor's formula blocks.
 pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
+    rust_atoms().into_iter().chain(formulas::atoms()).collect()
+}
+
+/// The blocks whose maths is Rust (`handover/packages/ND3b-rust-atoms.txt`).
+/// The formula blocks come from the stack in force (ER3a).
+pub fn rust_atoms() -> Vec<Box<dyn sse_flow::Atom>> {
     star::atoms()
         .into_iter()
-        .chain(formulas::atoms())
         .chain(orbit::atoms())
         .chain(planet::atoms())
         .chain(heat::atoms())

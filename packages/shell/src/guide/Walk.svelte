@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { GUIDE_PHONE_W, guideSteps, stepDone, type Bookmark, type GuideDoc, type GuideSeen, type GuideStep } from "../../../ui-contract/src/index.ts";
+  import { GUIDE_PHONE_W, guideSteps, stepDone, type ViewRecord, type GuideDoc, type GuideSeen, type GuideStep } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
   import { findTarget, shows } from "./find.ts";
 
@@ -26,7 +26,7 @@
     guide: GuideDoc;
     built: ReadonlySet<string>;
     seen: GuideSeen;
-    goPlace?: (b: Bookmark) => void;
+    goPlace?: (b: ViewRecord) => void;
     onend: (how: "done" | "left") => void;
   } = $props();
 

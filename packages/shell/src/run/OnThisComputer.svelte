@@ -4,20 +4,21 @@
   its real place. Press one and choose a role: SSE opens a window on it that fills it at a press (F does the same).
   Where the browser cannot list displays, one button opens a window to drag there. Each window opened from here is a
   screen on the board, marked "this computer"; Split (Whole, Two, Three, Four) is kept to the list of open windows, and
-  each part is then a screen of its own. Windows are this visit's: they are not kept with the campaign.
+  each part is then a screen of its own. Each screen opened here is also kept on this computer (its display, role and
+  split), so a later session reopens them all in their places at one press; Forget drops one.
 -->
 <script lang="ts">
-  import { SPLITS, displayLink, displayMap, displaysFrom, type Display, type Split } from "../../../ui-contract/src/index.ts";
-  import { closeDisplay, openDisplay, opened, resplit } from "./displays.svelte.ts";
+  import { SPLITS, displayLink, displayMap, type Display, type Split } from "../../../ui-contract/src/index.ts";
+  import { closeDisplay, findDisplays, forget, keep, keepSplit, kept, openDisplay, openKept, opened, resplit } from "./displays.svelte.ts";
 
   let { roles, linkOf, onclose }: { roles: readonly { id: string; label: string }[]; linkOf: (role: string) => string | undefined; onclose: () => void } = $props();
 
-  type ScreenDetails = { screens: { label?: string; left?: number; top?: number; availLeft?: number; availTop?: number; width: number; height: number; isPrimary?: boolean }[] };
   const canList = typeof window !== "undefined" && "getScreenDetails" in window;
   let displays = $state<Display[]>([]);
   let asked = $state(false);
   let failed = $state<string | null>(null);
   let chosen = $state<string | null>(null);
+  let said = $state<string | null>(null);
   let role = $state(untrackFirst());
   function untrackFirst() {
     return roles[0]?.id ?? "table";
@@ -27,19 +28,27 @@
   async function find() {
     failed = null;
     asked = true;
-    try {
-      const d = (await (window as unknown as { getScreenDetails: () => Promise<ScreenDetails> }).getScreenDetails()).screens;
-      displays = displaysFrom(d.map((s) => ({ ...s, left: s.left ?? s.availLeft, top: s.top ?? s.availTop })));
-      chosen = displays.find((x) => !x.primary)?.id ?? displays[0]?.id ?? null;
-    } catch {
+    const d = await findDisplays();
+    if (!d) {
       failed = "This browser did not say which displays are attached. Open a window and drag it there instead.";
+      return;
     }
+    displays = d;
+    chosen = displays.find((x) => !x.primary)?.id ?? displays[0]?.id ?? null;
   }
   function open(d: Display | null) {
     const join = linkOf(role);
     if (!join) return;
-    const name = d?.label ?? "This computer";
+    const name = d?.label ?? (kept.some((k) => k.name === "This computer" && !k.at) ? `Another window ${opened.length + 1}` : "This computer");
     openDisplay({ display: d, role, name, href: displayLink(join, name) });
+    keep(name, role, "whole", d);
+  }
+  function split(name: string, key: string, s: Split) {
+    resplit(key, s);
+    keepSplit(name, s);
+  }
+  async function openAll() {
+    said = await openKept(linkOf, (id) => roles.find((r) => r.id === id)?.label);
   }
   const roleName = (id: string) => roles.find((r) => r.id === id)?.label ?? id;
 </script>
@@ -69,11 +78,26 @@
       {#each opened as w (w.key)}
         <li data-otc-window={w.key}>
           <span><b>{w.name}</b> <span class="sub">{roleName(w.role)}</span></span>
-          <label class="sub">Split <select value={w.split} data-otc-split onchange={(e) => resplit(w.key, e.currentTarget.value as Split)}>{#each Object.entries(SPLITS) as [k, s] (k)}<option value={k}>{s.words}</option>{/each}</select></label>
+          <label class="sub">Split <select value={w.split} data-otc-split onchange={(e) => split(w.name, w.key, e.currentTarget.value as Split)}>{#each Object.entries(SPLITS) as [k, s] (k)}<option value={k}>{s.words}</option>{/each}</select></label>
           <button type="button" class="quiet" data-otc-close onclick={() => closeDisplay(w.key)}>Close</button>
         </li>
       {/each}
     </ul>
+  {/if}
+  {#if kept.length}
+    <div class="kept" data-otc-kept-list>
+      <p class="sub">Kept on this computer: they reopen in their places at a press, next session too.</p>
+      <ul class="open" aria-label="Screens kept on this computer">
+        {#each kept as k (k.name)}
+          <li data-otc-kept={k.name}>
+            <span><b>{k.name}</b> <span class="sub">{roleName(k.seat)}{k.split === "whole" ? "" : ` · ${SPLITS[k.split].words}`}{k.at ? "" : " · a window to drag"}</span></span>
+            <button type="button" class="quiet" data-otc-forget onclick={() => forget(k.name)}>Forget</button>
+          </li>
+        {/each}
+      </ul>
+      <button type="button" class="go" data-otc-open-kept onclick={openAll}>Open my screens</button>
+      {#if said}<p class="sub" data-otc-said>{said}</p>{/if}
+    </div>
   {/if}
   <button type="button" class="quiet" data-otc-done onclick={onclose}>Done</button>
 </div>
@@ -121,6 +145,12 @@
     border-color: var(--sse-accent);
     background: color-mix(in srgb, var(--sse-accent) 16%, var(--sse-ground));
     font-weight: 600;
+  }
+  .kept {
+    display: grid;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: var(--sse-line) solid var(--sse-rule);
   }
   .open {
     list-style: none;

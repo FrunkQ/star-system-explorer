@@ -78,6 +78,10 @@ pub struct OpDef {
     pub reads: bool,
     /// Only the GM's machine sends it; players send intents.
     pub gm: bool,
+    /// Who may ask it (the one permission check, `sse_core::access`): `gm`,
+    /// `seat` (anyone at the table, reads shown through their own audience)
+    /// or a role. The kernel door refuses a caller who does not hold it.
+    pub needs: &'static str,
     /// What a device below the cost class gets instead, or a note on the cost.
     pub edge: &'static str,
     /// The response `type`s it gives besides `error`.
@@ -114,6 +118,25 @@ impl OpDef {
     pub fn fields(&self) -> impl Iterator<Item = &'static str> {
         self.args.iter().map(|a| a.name)
     }
+}
+
+/// One field of a request that says who is asking (`Request::caller_fields`).
+pub enum Who<'a> {
+    Text(&'a mut String),
+    MaybeText(&'a mut Option<String>),
+    /// An item's audience (a note, holding or link): checked where it is written.
+    Json(&'a mut Option<serde_json::Value>),
+}
+
+/// The fields of one request that say who is asking: the audience a read is
+/// shown to or a grant is for, the writer or author it is recorded under, and
+/// the seat an intent is sent from. The kernel door sets them from the caller.
+#[derive(Default)]
+pub struct CallerFields<'a> {
+    pub audience: Option<Who<'a>>,
+    pub writer: Option<Who<'a>>,
+    pub by: Option<Who<'a>>,
+    pub seat: Option<Who<'a>>,
 }
 
 /// A request's `at_s` as a whole second on the campaign clock
@@ -332,6 +355,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         door = "opening",
         answers("stack_loaded", "stack_rejected")
     )]
@@ -343,8 +367,48 @@ pub enum Request {
     /// (any text), on the stack in force. Everything later in it is drawn from
     /// the seed and the authored chronicle, so the same seed and the same
     /// edits give the same universe on every device.
-    #[op(trivial, writes, door = "opening", answers = "universe_opened")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "opening",
+        answers = "universe_opened"
+    )]
     OpenUniverse { id: String, seed: String },
+    /// Who asks from here on (the one permission check, `sse_core::access`):
+    /// a seat `{seat, authority, audience, roles?}`. A kernel starts as the
+    /// game master's; a player's session lowers it after opening, and it
+    /// never goes back up: once lowered, only the same seat may be set again.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "caller_set"
+    )]
+    SetCaller {
+        #[ts(
+            type = "{ seat: string; authority: \"gm\" | \"player\"; audience: string; roles?: string[] }"
+        )]
+        caller: serde_json::Value,
+    },
+    /// Apply one change the game master's machine already decided and logged
+    /// (a player's screen replaying the GM's log, p2p.ts): `request` runs as
+    /// the GM's. On a player's own machine this is a trust point the room
+    /// guards (changes are taken from the GM's machine only); it gives no
+    /// more than that machine could already do to itself.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "authored",
+        edge = "the request's own cost"
+    )]
+    Replay {
+        #[ts(type = "Request")]
+        request: Box<Request>,
+    },
     /// Set one authored fact (`edit`: an address, a field, a value and the
     /// date it holds from), chronicled as one `authored.set` event. A tag set
     /// on keeps its exclusive group and joins the campaign's tags.
@@ -486,11 +550,17 @@ pub enum Request {
     /// Open a what-if branch of the universe named `label`, from the
     /// chronicle as it stands; edits on it (`branch_set`) change nothing else
     /// until it is committed or discarded. Gives the branch's id.
-    #[op(trivial, writes, door = "local", answers = "branch_opened")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "branch_opened"
+    )]
     Branch { label: String },
     /// Set one authored fact on the what-if branch `branch` (as `set_authored`
     /// on the main universe).
-    #[op(trivial, writes, door = "local", answers = "authored")]
+    #[op(trivial, writes, needs = "seat", door = "local", answers = "authored")]
     BranchSet { branch: String, edit: AuthoredEdit },
     /// The hash of the what-if branch `branch`'s state at `at_s` (as
     /// `state_hash`).
@@ -501,7 +571,7 @@ pub enum Request {
     #[op(trivial, writes, door = "shared", gm, answers = "committed")]
     Commit { branch: String, at_s: i64 },
     /// Throw away the what-if branch `branch` and everything on it.
-    #[op(trivial, writes, door = "local", answers = "discarded")]
+    #[op(trivial, writes, needs = "seat", door = "local", answers = "discarded")]
     Discard { branch: String },
     /// Start a long job (`job`: a benchmark or a sweep), to run in budgeted
     /// steps with `step_job`. Gives the job's id and its total work units.
@@ -509,6 +579,7 @@ pub enum Request {
         trivial,
         writes,
         door = "local",
+        needs = "seat",
         answers = "job_started",
         edge = "the job itself has a cost class by size"
     )]
@@ -518,12 +589,19 @@ pub enum Request {
         light,
         writes,
         door = "local",
+        needs = "seat",
         answers("job_done", "job_progress"),
         edge = "budget bounds the work per call, so a step never blocks for long"
     )]
     StepJob { job: u32, budget: u32 },
     /// Stop the job `job` and drop its work.
-    #[op(trivial, writes, door = "local", answers = "job_cancelled")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "job_cancelled"
+    )]
     CancelJob { job: u32 },
     /// The open universe's run manifest as it stands now (H5.6): the stack
     /// it runs on and the authored chronicle hash.
@@ -787,6 +865,7 @@ pub enum Request {
         writes,
         door = "shared",
         writes_when = "from_star",
+        needs = "seat",
         answers = "formation_ran",
         edge = "one formation pipeline run; with pins, one per candidate history"
     )]
@@ -2537,6 +2616,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "chronicle_exported",
         edge = "linear in the events"
     )]
@@ -2547,6 +2627,7 @@ pub enum Request {
         light,
         writes,
         door = "opening",
+        needs = "seat",
         answers = "chronicle_imported",
         edge = "linear in the events; replaces the open universe"
     )]
@@ -2692,6 +2773,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "record_read",
         edge = "linear in the record events"
     )]
@@ -3620,6 +3702,7 @@ pub enum Request {
         light,
         writes,
         door = "local",
+        needs = "seat",
         answers = "flights_held",
         edge = "parses the logs; solved on the first read in each system"
     )]
@@ -3715,6 +3798,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        needs = "seat",
         gm,
         answers = "intent_sent",
         edge = "one fold for a validity condition, then the intent's own request"
@@ -5009,8 +5093,11 @@ pub enum Request {
     /// words. A set that does not apply (a problem, or one of the flow's
     /// own checks no longer holding) is reported and left out of the pack,
     /// never dropped from the list. `inputs` (by flow) give each
-    /// published value before any set and after them all, with whether the
-    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// published value before any set and after them all (the draft
+    /// counted, applying or not, so the values preview it), with whether
+    /// the world's own fact follows. A `fill` item gives a block a new
+    /// working (a box keeping its contract): every flow is then checked
+    /// against the library as the set leaves it. Read-only: the pack in the answer is what
     /// adopting would load.
     #[op(
         light,
@@ -5027,6 +5114,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
+        /// The campaign's own pack as saved (`local.c-<campaign>`): the
+        /// sets' physics is built into it. Absent: a pack `local.campaign`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        campaign: Option<serde_json::Value>,
     },
     /// ATMOS: advice on a world's air (editing design 11A). What the rock
     /// gives off from the mantle's redox ("the science expects"), how the
@@ -5276,6 +5368,10 @@ pub enum Response {
     UniverseOpened {
         root: String,
         manifest_id: String,
+    },
+    CallerSet {
+        seat: String,
+        audience: String,
     },
     Authored {
         event_id: String,
@@ -6762,8 +6858,11 @@ pub enum Response {
     /// `try_changes`: each set in words, the pack adopting would load, and
     /// the values before and after.
     ChangesTried {
-        /// The draft applies (or, with no draft, every adopted set does).
+        /// The draft applies (or, with no draft, every adopted set does),
+        /// and the campaign's pack takes the sets' physics.
         ok: bool,
+        /// Problems with the campaign's pack itself, in words.
+        problems: Vec<crate::block_maker::Problem>,
         sets: Vec<crate::block_maker::SetReport>,
         /// `campaign.physics` as the sets that apply build it; absent when
         /// none changes anything.

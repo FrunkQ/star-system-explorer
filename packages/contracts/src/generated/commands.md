@@ -41,6 +41,30 @@ Open a new, empty universe named `id` (its root address) from `seed` (any text),
 | `id` | `String` | required |  |
 | `seed` | `String` | required |  |
 
+## `set_caller`
+
+Who asks from here on (the one permission check, `sse_core::access`): a seat `{seat, authority, audience, roles?}`. A kernel starts as the game master's; a player's session lowers it after opening, and it never goes back up: once lowered, only the same seat may be set again.
+
+- trivial, writes (local)
+- Answers: `caller_set`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `caller` | `serde_json::Value` | required |  |
+
+## `replay`
+
+Apply one change the game master's machine already decided and logged (a player's screen replaying the GM's log, p2p.ts): `request` runs as the GM's. On a player's own machine this is a trust point the room guards (changes are taken from the GM's machine only); it gives no more than that machine could already do to itself.
+
+- trivial, writes (local)
+- Answers: `authored`
+- Edge: the request's own cost
+
+| argument | type | | what |
+|---|---|---|---|
+| `request` | `Box<Request>` | required |  |
+
 ## `set_authored`
 
 Set one authored fact (`edit`: an address, a field, a value and the date it holds from), chronicled as one `authored.set` event. A tag set on keeps its exclusive group and joins the campaign's tags.
@@ -2930,7 +2954,7 @@ Add, remove and rewire the nodes of a physics flow, publish a kind from it, or s
 
 ## `try_changes`
 
-Check a whole change to the physics (`sse.changes/1` sets; block editing design 7.1). `adopted` are the sets already accepted, in order; `draft` is the one being written. The kernel builds `campaign.physics` from the packs below it plus the sets, one after another, exactly as a load will: each set's blocks and flow edits, then every drafted box and edited flow compiled, its examples and checks run, and one publisher per kind. Each set is answered in words. A set that does not apply (a problem, or one of the flow's own checks no longer holding) is reported and left out of the pack, never dropped from the list. `inputs` (by flow) give each published value before any set and after them all, with whether the world's own fact follows. Read-only: the pack in the answer is what adopting would load.
+Check a whole change to the physics (`sse.changes/1` sets; block editing design 7.1). `adopted` are the sets already accepted, in order; `draft` is the one being written. The kernel builds `campaign.physics` from the packs below it plus the sets, one after another, exactly as a load will: each set's blocks and flow edits, then every drafted box and edited flow compiled, its examples and checks run, and one publisher per kind. Each set is answered in words. A set that does not apply (a problem, or one of the flow's own checks no longer holding) is reported and left out of the pack, never dropped from the list. `inputs` (by flow) give each published value before any set and after them all (the draft counted, applying or not, so the values preview it), with whether the world's own fact follows. A `fill` item gives a block a new working (a box keeping its contract): every flow is then checked against the library as the set leaves it. Read-only: the pack in the answer is what adopting would load.
 
 - light, reads
 - Answers: `changes_tried`
@@ -2941,6 +2965,7 @@ Check a whole change to the physics (`sse.changes/1` sets; block editing design 
 | `adopted` | `Vec<crate::block_maker::ChangeSet>` | optional |  |
 | `draft` | `Option<crate::block_maker::ChangeSet>` | optional |  |
 | `inputs` | `Option<BTreeMap<String,BTreeMap<String,InputSpec>>>` | optional |  |
+| `campaign` | `Option<serde_json::Value>` | optional | The campaign's own pack as saved (`local.c-<campaign>`): the sets' physics is built into it. Absent: a pack `local.campaign`. |
 
 ## `atmosphere_advice`
 
