@@ -238,9 +238,16 @@ try {
       const sun = await steadyPin("Sun");
       assert.ok(sun, "the Sun has a place to press");
       const off = Math.max(16, sun.r * 0.6);
+      // What the press met, said if it fails: the element under it, the camera's state, and what the card shows.
+      const state = () => sol.evaluate(({ x, y }) => {
+        const e = document.elementFromPoint(x, y);
+        const v = document.querySelector("[aria-roledescription='3D chart']");
+        return `under ${e ? `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} "${e.closest("[aria-label]")?.getAttribute("aria-label") ?? ""}"` : "nothing"}; dist ${v?.getAttribute("data-dist")}${v?.hasAttribute("data-flying") ? " flying" : ""}; frame ${v?.getAttribute("data-frame")}; card "${document.querySelector(".area-card h2, .area-card h1")?.textContent?.trim() ?? ""}"`;
+      }, { x: sun.x + off, y: sun.y });
+      const before = await state();
       await sol.mouse.click(sun.x + off, sun.y);
       await sol.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === "Sun", null, { timeout: 20000 }).catch(() => {});
-      assert.equal(await chosen(), "Sun", `a press on the Sun's disc ${Math.round(off)} px from its middle selects it`);
+      assert.equal(await chosen(), "Sun", `a press on the Sun's disc ${Math.round(off)} px from its middle selects it (Sun r ${Math.round(sun.r)} px; before: ${before}; after: ${await state()})`);
       console.log(`  ${name}: presses in System True select, the outer worlds beside the open card (first while surfaces were ${reading ? "still reading" : "already read"})`);
       await shot(sol, `true-press-${name}`);
       await sol.context().close();
