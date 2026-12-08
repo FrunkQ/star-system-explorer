@@ -149,7 +149,9 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-camera-move]")?.getAttribute("data-camera-move") === "look");
   assert.equal(await num("data-dist"), dBefore, "Look at turns the head only");
   const vb = await view.locator(`[data-body='${VAULT}']`).boundingBox();
-  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + box.width / 2)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + box.height / 2)) < 3, "Vault is in the middle of the picture");
+  // The line of sight: the middle of what the side card leaves clear (PRESS2), said on the view as host pixels.
+  const [sx, sy] = (await view.getAttribute("data-sight")).split(",").map(Number);
+  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + sx)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + sy)) < 3, `Vault is on the line of sight (${sx},${sy})`);
   await view.locator("[data-camera-orbit]").click();
 
   // FC5: roll turns the picture; Level the horizon out among the worlds is no roll. Words say which way.
