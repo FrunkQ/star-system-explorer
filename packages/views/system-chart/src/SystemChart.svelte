@@ -26,7 +26,7 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
-  import { clockAt, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
@@ -535,21 +535,22 @@
     const waits = skyWaits;
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
-      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
       if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
       return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
     });
   });
   $effect(() => {
     const s = keptSky;
-    if (!s || typeof requestAnimationFrame !== "function") return;
-    let raf = 0;
+    if (!s) return;
+    // The sky's fade-in runs on the picture time (CLK4), so a stepped film steps it too.
+    let cancel = () => {};
     const tick = (t: number) => {
       skyNow = t;
-      if (!adaptingWeights(s, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+      if (!adaptingWeights(s, t, skyOpened).settled) cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}`, ...starsBehind(keptSky), ...(keptSky.galaxies ? { galaxies: galaxiesBehind(keptSky) } : {}) } : null);
   // Y5e: a star or galaxy pressed in the sky, for its card; let go when the system changes.
@@ -628,7 +629,7 @@
       const c0 = untrack(() => ctx.workspace.clock);
       const tm0 = untrack(() => ctx.workspace.time);
       // The kernel's date now, as the faces carry theirs.
-      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, performance.now()) : undefined;
+      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : undefined;
       if (T0 !== undefined)
         for (const w of worlds) {
           const key = `${sys}|${w.address}`;
@@ -682,7 +683,7 @@
             quick: !!cr && cr.rate !== 0,
             // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
             // from the campaign's now, is drawn for the date shown.
-            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, performance.now())) / 3600) * 3600 } : {}),
+            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, pictureNow())) / 3600) * 3600 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
@@ -712,7 +713,7 @@
     const timer = setInterval(() => {
       const tm = untrack(() => ctx.workspace.time);
       if (!tm) return;
-      const T = Number(tm.epoch_s) + clockAt(c, performance.now());
+      const T = Number(tm.epoch_s) + clockAt(c, pictureNow());
       for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && a.faceAt_s !== undefined && Math.abs(T - a.faceAt_s) >= GIANT_REKEY_S) return void giantTick++;
     }, 1000);
     return () => clearInterval(timer);
@@ -758,7 +759,7 @@
       // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
       // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
       if (c.rate === 0 && !keys.size) return;
-      const T = clockAt(c, performance.now());
+      const T = clockAt(c, pictureNow());
       const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
       const at = step ? Math.floor(T / step) * step : T;
       // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further

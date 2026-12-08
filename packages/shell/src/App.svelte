@@ -591,9 +591,11 @@
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
   });
-  async function saveFile() {
+  // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
+  let notesTravel = $state(false);
+  async function saveFile(notes = false) {
     const save = await currentSave();
-    if (save) await download(save, saveFileName(save.title, save.saved_at));
+    if (save) await download(save, saveFileName(save.title, save.saved_at), notes);
   }
   async function diagnosticState(): Promise<DiagnosticState> {
     const save = session ? await currentSave() : null;
@@ -2627,7 +2629,7 @@
     <p class="row"><button type="button" data-fresh-settings onclick={freshSettings}>Reset settings</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
   {:else if freshWhich === "everything"}
     <p role="alert">This forgets everything SSE4 keeps in this browser: the campaign and any worlds you made or changed in it, a set-aside copy, installed packs, your settings and your agent keys. It cannot be undone. Download a backup first to keep the campaign.</p>
-    <p class="row"><button type="button" onclick={saveFile}>Download a backup</button> <button type="button" data-fresh-everything onclick={freshEverything}>Clear everything</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
+    <p class="row"><button type="button" onclick={() => saveFile()}>Download a backup</button> <button type="button" data-fresh-everything onclick={freshEverything}>Clear everything</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
   {:else}
     <p class="row"><button type="button" onclick={() => (freshWhich = "settings")}>Reset settings… <small>keeps your campaign</small></button></p>
     <p class="row"><button type="button" onclick={() => (freshWhich = "everything")}>Clear everything… <small>campaign too</small></button></p>
@@ -2638,7 +2640,7 @@
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
-  <p class="row"><button type="button" onclick={saveFile}>Save campaign</button></p>
+  <p class="row"><button type="button" onclick={() => saveFile(notesTravel)}>Save campaign</button> <label><input type="checkbox" data-notes-travel bind:checked={notesTravel} /> Include GM notes <small>if this file is published, other GMs who open it see your notes; players never do</small></label></p>
   <h3>Open a file</h3>
   <p class="hint">Any file: a saved campaign, a clip, a pack, a Star System Explorer 3 save, or a Universe Sandbox or SpaceEngine file. SSE4 looks inside and says what it is. You can also drop a file anywhere on the chart room.</p>
   <label class="row">File <input type="file" data-open-file onchange={pickFile} /></label>
@@ -2694,7 +2696,7 @@
   {:else}
     <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>Start fresh…</button></p>
   {/if}
-  {#key campaignOpens}<YourData onbackup={saveFile} report={diagnosticState} />{/key}
+  {#key campaignOpens}<YourData onbackup={() => saveFile()} report={diagnosticState} />{/key}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

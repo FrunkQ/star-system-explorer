@@ -2327,7 +2327,10 @@ pub enum Request {
     /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
-    /// size; deposits by size. Totals are always given.
+    /// size; deposits by size. Totals are always given. `register` false
+    /// leaves the feature register out (track GA2: the climate and heat
+    /// panels read none, and a world's first register reads its six whole
+    /// faces at the year's mean, about 1 s).
     #[op(
         heavy,
         reads,
@@ -2359,6 +2362,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        register: Option<bool>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
