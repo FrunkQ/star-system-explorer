@@ -7,23 +7,14 @@
 // an own picture: the card opens on it from then on, on every desk, and no picture.* field shows among the facts.
 // On a phone the picture fits the card.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, more, view } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 // A 64 by 48 PNG, made in the page (no file on disk): a two-colour test card.
 const pngOf = (page) =>
   page.evaluate(async () => {
@@ -44,8 +35,8 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 900 });
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors);
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
   const body = (n) => gm.locator(`.area-chart .body[aria-label^="${n}"]`).first();
   const pic = gm.locator(".area-card section.picture").first();
@@ -130,8 +121,8 @@ try {
 
   // A phone: the picture fits inside the card.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: screens ? 3 : 1 });
-  phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-  await phone.goto(base + "#chart");
+  collectErrors(phone, errors, "phone");
+  await startAt(phone, base);
   await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
   await phone.locator(`.area-chart .body[aria-label^="Tarn,"] .hit`).first().tap();
   const ppic = phone.locator("section.picture").first();

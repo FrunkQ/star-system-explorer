@@ -5,23 +5,17 @@
 // drags it or right-clicks it, as the step's gesture says, then waits for the walk to move on by itself (a step with
 // no done condition is moved on with Next).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
+const { screens, args } = cli();
 const index = readFileSync(new URL("../../packages/shell/src/guide/walks.ts", import.meta.url), "utf8");
 const all = [...index.matchAll(/documents\/walks\/([a-z0-9-]+)\.walk\.json/g)].map((m) => m[1]);
 const only = args.length ? args : all;
-const port = 9500 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const base = server.base;
 
 // On a phone too (GW6, after the live check of 3 Dec 2026): Playwright's click refuses a control that something covers,
 // so a caption over its own target, or a control a phone keeps in More, fails here.
@@ -36,8 +30,7 @@ try {
     const browser = pinClock(await chromium.launch());
     const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
     const gm = await context.newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     gm.on("popup", (p) => void p.close());
     await gm.goto(`${base}?walk=${id}`);
     for (const [i, s] of steps.entries()) {

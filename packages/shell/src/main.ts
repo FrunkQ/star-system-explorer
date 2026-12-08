@@ -9,6 +9,12 @@ import "@fontsource/ibm-plex-mono/500.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { tactileDialogs } from "../../chart-grammar/src/motion.ts";
+import { pictureTime } from "../../ui-contract/src/index.ts";
 
 mount(App, { target: document.getElementById("app")! });
 tactileDialogs();
+
+// Scripts that film the screen (the Grand Zoom, a test that needs an exact frame) hold and step the one picture time
+// here (CLK4): `ssePictureTime.hold()`, then `await ssePictureTime.step(1000 / 60)` and a capture, again and again.
+// The screen command door (DR3) is to carry these as commands; this is the one handle until it does.
+(globalThis as { ssePictureTime?: unknown }).ssePictureTime = pictureTime;

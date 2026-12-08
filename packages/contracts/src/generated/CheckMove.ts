@@ -4,4 +4,13 @@
  * One of a flow's own checks that no longer holds, with what it expected
  * and what it now gives. Never re-based silently (design 6.3).
  */
-export type CheckMove = { flow: string, test: string, kind: string, expected: number, now?: number, says: string, };
+export type CheckMove = { flow: string, test: string, kind: string, expected: number, now?: number, 
+/**
+ * The check's own tolerance, in its unit.
+ */
+tol: number, says: string, 
+/**
+ * The `departs` item that confirms this move, ready to add to a set
+ * with one confirm (design 6.3); absent when the change gives no value.
+ */
+departs?: unknown, };

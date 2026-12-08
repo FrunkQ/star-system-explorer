@@ -5,17 +5,14 @@
 // The tabletop is played by a page on 127.0.0.1 framing the app on localhost.
 // Usage: node tests/ui/embed.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { desk as chooseDesk } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const port = 8900 + Math.floor(Math.random() * 300);
+const server = await serve();
+const port = server.port;
 const base = `http://localhost:${port}/`;
 const tabletop = `http://127.0.0.1:${port}`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 
 try {
   // The tabletop and the app are different sites; the test keeps their storage unpartitioned so the framed player can reach the GM's room in this one browser.
@@ -23,8 +20,8 @@ try {
   const context = await browser.newContext();
   const errors = [];
   const gm = await context.newPage({ viewport: { width: 1440, height: 1000 } });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
   await chooseDesk(gm, "Edit");
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
@@ -55,7 +52,7 @@ try {
   };
   const wallCard = await open("wall");
   const wall = await wallCard.locator("[data-seat-embed^='wall-']").getAttribute("href");
-  assert.match(wall, /seat=wall-[0-9a-f]{6}&embed=1$/);
+  assert.match(wall, /seat=wall-[0-9a-f]{6}&key=[0-9a-f]+&embed=1$/);
   await wallCard.locator("[data-role-card-close]").click();
   // V3 gap 25: a brand on the role's screens.
   await addRole("Crew", (c) => c.locator("[data-role-brand]").fill("Vesh Navy"));
@@ -66,7 +63,7 @@ try {
 
   // The crew's own page (not framed) wears the brand.
   const crewPage = await context.newPage();
-  crewPage.on("pageerror", (e) => errors.push(`crew: ${e.message}`));
+  collectErrors(crewPage, errors, "crew");
   await crewPage.goto(crew);
   assert.equal(await crewPage.locator(".page").getAttribute("data-embed"), "page");
   await crewPage.locator("[data-brand]").waitFor({ timeout: 30000 });
@@ -83,7 +80,7 @@ try {
 
   // The tabletop: a page on another site that frames the link and logs what it hears.
   const host = await context.newPage({ viewport: { width: 1280, height: 900 } });
-  host.on("pageerror", (e) => errors.push(`tabletop: ${e.message}`));
+  collectErrors(host, errors, "tabletop");
   await host.goto(`${tabletop}/players.html?tabletop`);
   const frame = async (src) => {
     await host.evaluate((src) => {

@@ -78,12 +78,35 @@ pub struct OpDef {
     pub reads: bool,
     /// Only the GM's machine sends it; players send intents.
     pub gm: bool,
+    /// Who may ask it (the one permission check, `sse_core::access`): `gm`,
+    /// `seat` (anyone at the table, reads shown through their own audience)
+    /// or a role. The kernel door refuses a caller who does not hold it.
+    pub needs: &'static str,
     /// What a device below the cost class gets instead, or a note on the cost.
     pub edge: &'static str,
     /// The response `type`s it gives besides `error`.
     pub answers: &'static [&'static str],
     /// The request's field names, as on the wire.
     pub fields: &'static [&'static str],
+}
+
+/// One field of a request that says who is asking (`Request::caller_fields`).
+pub enum Who<'a> {
+    Text(&'a mut String),
+    MaybeText(&'a mut Option<String>),
+    /// An item's audience (a note, holding or link): checked where it is written.
+    Json(&'a mut Option<serde_json::Value>),
+}
+
+/// The fields of one request that say who is asking: the audience a read is
+/// shown to or a grant is for, the writer or author it is recorded under, and
+/// the seat an intent is sent from. The kernel door sets them from the caller.
+#[derive(Default)]
+pub struct CallerFields<'a> {
+    pub audience: Option<Who<'a>>,
+    pub writer: Option<Who<'a>>,
+    pub by: Option<Who<'a>>,
+    pub seat: Option<Who<'a>>,
 }
 
 /// A request's `at_s` as a whole second on the campaign clock
@@ -255,13 +278,45 @@ pub enum Request {
     #[op(trivial, reads, answers = "hello")]
     Hello,
     /// Packs bottom to top, as `sse.pack/1` documents.
-    #[op(light, writes, answers("stack_loaded", "stack_rejected"))]
+    #[op(
+        light,
+        writes,
+        needs = "seat",
+        answers("stack_loaded", "stack_rejected")
+    )]
     LoadStack {
         #[ts(type = "unknown[]")]
         packs: Vec<serde_json::Value>,
     },
-    #[op(trivial, writes, answers = "universe_opened")]
+    #[op(trivial, writes, needs = "seat", answers = "universe_opened")]
     OpenUniverse { id: String, seed: String },
+    /// Who asks from here on (the one permission check, `sse_core::access`):
+    /// a seat `{seat, authority, audience, roles?}`. A kernel starts as the
+    /// game master's; a player's session lowers it after opening, and it
+    /// never goes back up: once lowered, only the same seat may be set again.
+    #[op(trivial, writes, needs = "seat", answers = "caller_set")]
+    SetCaller {
+        #[ts(
+            type = "{ seat: string; authority: \"gm\" | \"player\"; audience: string; roles?: string[] }"
+        )]
+        caller: serde_json::Value,
+    },
+    /// Apply one change the game master's machine already decided and logged
+    /// (a player's screen replaying the GM's log, p2p.ts): `request` runs as
+    /// the GM's. On a player's own machine this is a trust point the room
+    /// guards (changes are taken from the GM's machine only); it gives no
+    /// more than that machine could already do to itself.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        answers = "authored",
+        edge = "the request's own cost"
+    )]
+    Replay {
+        #[ts(type = "Request")]
+        request: Box<Request>,
+    },
     #[op(
         trivial,
         writes,
@@ -375,19 +430,20 @@ pub enum Request {
         stream: String,
         counter: u32,
     },
-    #[op(trivial, writes, answers = "branch_opened")]
+    #[op(trivial, writes, needs = "seat", answers = "branch_opened")]
     Branch { label: String },
-    #[op(trivial, writes, answers = "authored")]
+    #[op(trivial, writes, needs = "seat", answers = "authored")]
     BranchSet { branch: String, edit: AuthoredEdit },
     #[op(light, reads, answers = "state_hash")]
     BranchStateHash { branch: String, at_s: i64 },
     #[op(trivial, writes, gm, answers = "committed")]
     Commit { branch: String, at_s: i64 },
-    #[op(trivial, writes, answers = "discarded")]
+    #[op(trivial, writes, needs = "seat", answers = "discarded")]
     Discard { branch: String },
     #[op(
         trivial,
         writes,
+        needs = "seat",
         answers = "job_started",
         edge = "the job itself has a cost class by size"
     )]
@@ -396,11 +452,12 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         answers("job_done", "job_progress"),
         edge = "budget bounds the work per call, so a step never blocks for long"
     )]
     StepJob { job: u32, budget: u32 },
-    #[op(trivial, writes, answers = "job_cancelled")]
+    #[op(trivial, writes, needs = "seat", answers = "job_cancelled")]
     CancelJob { job: u32 },
     /// The open universe's run manifest as it stands now (H5.6): the stack
     /// it runs on and the authored chronicle hash.
@@ -651,6 +708,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        needs = "seat",
         answers = "formation_ran",
         edge = "one formation pipeline run; with pins, one per candidate history"
     )]
@@ -1704,6 +1762,33 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         core_steps: Option<bool>,
+        /// KR2c: each surface record carries `kept.picture`, the key of what
+        /// the world's picture is drawn from (its Orbit atlas's store key, its
+        /// surface record, its facts and its hosts'). A screen keeps a
+        /// world's picture until this key moves. Left out unless asked, so a
+        /// plain read's answer is unchanged.
+        #[serde(default)]
+        #[ts(optional)]
+        picture_keys: Option<bool>,
+    },
+    /// One world's result from a system read, by its key in the surface
+    /// record (`locked`, `core.dynamo_now`, `t_surface_now_k`): the value
+    /// `resolved_system` gives there, on the main line or a what-if `branch`,
+    /// working out only what that key needs (a key its heat history never
+    /// changes skips the history). Reach it asks one at every try.
+    #[op(
+        light,
+        reads,
+        answers = "body_result",
+        edge = "the world's heat history only for a key that reads it; a key outside its envelope reads the whole system"
+    )]
+    BodyResult {
+        system: String,
+        body: String,
+        key: String,
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
@@ -2300,7 +2385,10 @@ pub enum Request {
     /// refines. `limit`
     /// caps the features and deposits listed (default 200, 0 for all):
     /// remarkable features first, then the named landscape, then craters by
-    /// size; deposits by size. Totals are always given.
+    /// size; deposits by size. Totals are always given. `register` false
+    /// leaves the feature register out (track GA2: the climate and heat
+    /// panels read none, and a world's first register reads its six whole
+    /// faces at the year's mean, about 1 s).
     #[op(
         heavy,
         reads,
@@ -2332,6 +2420,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        register: Option<bool>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -2366,6 +2457,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "chronicle_exported",
         edge = "linear in the events"
     )]
@@ -2375,6 +2467,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         answers = "chronicle_imported",
         edge = "linear in the events; replaces the open universe"
     )]
@@ -2505,6 +2598,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "record_read",
         edge = "linear in the record events"
     )]
@@ -2670,6 +2764,59 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        history: Option<bool>,
+    },
+    /// SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it
+    /// is made from: a build recipe, a ship record or a pack ship id), one
+    /// dated universe event (a public fact about ships: it travels with a
+    /// published campaign, unlike the GM's record) at
+    /// `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw`
+    /// (with `id`) ends it. Refused unless the design sums. A craft points
+    /// at it by `construct.design` `{design: <id>}`.
+    #[op(
+        trivial,
+        writes,
+        gm,
+        answers = "design_kept",
+        edge = "one record event and one ship sum"
+    )]
+    KeepDesign {
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        design: Option<serde_json::Value>,
+        /// The design to withdraw (with `withdraw`).
+        #[serde(default)]
+        #[ts(optional)]
+        id: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        withdraw: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        /// The import or pack it comes from, for "Why?".
+        #[serde(default)]
+        #[ts(optional)]
+        source: Option<String>,
+        at_s: i64,
+    },
+    /// SD1: the campaign's ship designs in force at `at_s` (absent: all
+    /// kept); with `history`, every one by date.
+    #[op(
+        light,
+        reads,
+        answers = "designs_listed",
+        edge = "every design event, linear"
+    )]
+    Designs {
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional)]
         history: Option<bool>,
@@ -2893,6 +3040,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         engine_n: Option<f64>,
+        /// SD1: a design the campaign keeps, by id (in place of `ship` or
+        /// `build`), as in force at `at_s` (absent: now kept).
+        #[serde(default)]
+        #[ts(optional)]
+        design: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// What the craft has aboard now: crew, cargo, propellant.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
+        )]
+        aboard: Option<sse_nav::design::Aboard>,
     },
     /// SS2: the one set of station sums. Ask once with the record's figures
     /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
@@ -3336,6 +3498,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         answers = "flights_held",
         edge = "parses the logs; solved on the first read in each system"
     )]
@@ -3422,6 +3585,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         gm,
         answers = "intent_sent",
         edge = "one fold for a validity condition, then the intent's own request"
@@ -4668,8 +4832,11 @@ pub enum Request {
     /// words. A set that does not apply (a problem, or one of the flow's
     /// own checks no longer holding) is reported and left out of the pack,
     /// never dropped from the list. `inputs` (by flow) give each
-    /// published value before any set and after them all, with whether the
-    /// world's own fact follows. Read-only: the pack in the answer is what
+    /// published value before any set and after them all (the draft
+    /// counted, applying or not, so the values preview it), with whether
+    /// the world's own fact follows. A `fill` item gives a block a new
+    /// working (a box keeping its contract): every flow is then checked
+    /// against the library as the set leaves it. Read-only: the pack in the answer is what
     /// adopting would load.
     #[op(
         light,
@@ -4686,6 +4853,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
+        /// The campaign's own pack as saved (`local.c-<campaign>`): the
+        /// sets' physics is built into it. Absent: a pack `local.campaign`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        campaign: Option<serde_json::Value>,
     },
     /// ATMOS: advice on a world's air (editing design 11A). What the rock
     /// gives off from the mantle's redox ("the science expects"), how the
@@ -4935,6 +5107,10 @@ pub enum Response {
     UniverseOpened {
         root: String,
         manifest_id: String,
+    },
+    CallerSet {
+        seat: String,
+        audience: String,
     },
     Authored {
         event_id: String,
@@ -5606,6 +5782,17 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         links: Vec<serde_json::Value>,
     },
+    /// `keep_design`: the design's address and the event.
+    DesignKept {
+        address: String,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `designs`: each `{id, name, design, since_s, until_s?, writer, source?, event}`, `design` as an object.
+    DesignsListed {
+        #[ts(type = "unknown[]")]
+        designs: Vec<serde_json::Value>,
+    },
     /// `set_tech`: the event's id.
     TechSet {
         change_id: String,
@@ -6077,6 +6264,15 @@ pub enum Response {
         #[ts(type = "unknown")]
         frame: serde_json::Value,
     },
+    /// One world's result from a system read (`body_result`): `value` is
+    /// what `resolved_system` gives at `key` in the world's surface record (a
+    /// number or a yes or no), null where the record has none.
+    BodyResult {
+        body: String,
+        key: String,
+        #[ts(type = "number | boolean | null")]
+        value: serde_json::Value,
+    },
     /// `reference_tiles`: the body's address in the reference Solar System,
     /// its tiles (as `system_resolved` gives them), the tiles refused with
     /// why, and its surface regime's label.
@@ -6401,8 +6597,11 @@ pub enum Response {
     /// `try_changes`: each set in words, the pack adopting would load, and
     /// the values before and after.
     ChangesTried {
-        /// The draft applies (or, with no draft, every adopted set does).
+        /// The draft applies (or, with no draft, every adopted set does),
+        /// and the campaign's pack takes the sets' physics.
         ok: bool,
+        /// Problems with the campaign's pack itself, in words.
+        problems: Vec<crate::block_maker::Problem>,
         sets: Vec<crate::block_maker::SetReport>,
         /// `campaign.physics` as the sets that apply build it; absent when
         /// none changes anything.

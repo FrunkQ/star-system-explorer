@@ -4,14 +4,12 @@
 // Usage: node tests/ui/stirred-folds.e2e.mjs
 // Timing: SSE_TABLE=<carry table JSON> SSE_SIZE=1024x512 node tests/ui/stirred-folds.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const dir = mkdtempSync(join(tmpdir(), "stirred-folds-"));
 await build({ root: "tests/ui/stirred-folds", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
 let extra = "";
@@ -21,9 +19,8 @@ if (process.env.SSE_TABLE) {
 }
 if (process.env.SSE_SIZE) extra += `&size=${process.env.SSE_SIZE}`;
 if (process.env.SSE_Q) extra += `&${process.env.SSE_Q}`;
-const port = 9700 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 // Float32 against float64 through a few hundred exact turns: within a pixel of a 1024-wide face of Saturn (357 km).
 const LIMIT_KM = (2 * Math.PI * 58232) / 1024;
 let failed = false;

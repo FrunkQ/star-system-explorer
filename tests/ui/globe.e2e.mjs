@@ -7,21 +7,13 @@
 // On a phone the screen menu
 // reaches the Body screen.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 /** Pixels of an element as the user sees them (works for 2D and GPU canvases alike). */
 const pixelsOf = async (page, loc) => {
   const b64 = (await loc.screenshot()).toString("base64");
@@ -44,17 +36,15 @@ const pixelsOf = async (page, loc) => {
     return { centre: at(img.width >> 1, img.height >> 1), corner: at(1, 1), middle };
   }, b64);
 };
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
     // Tarn first: the mock-up's picture of a world has neither surface tiles nor a world stack.
@@ -127,9 +117,8 @@ try {
     // from the tiles and drew all four giants grey (7 Dec 2026). The face arrives after the tiles, so it is waited for.
     {
       const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-      sol.on("pageerror", (e) => errors.push(e.message));
-      await sol.goto(base);
-      await sol.locator('[data-door="sol"]').click();
+      collectErrors(sol, errors);
+      await startAt(sol, base, "sol", { timeout: 30000 });
       await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
       const disc = sol.locator("[data-body] [data-tier]");
       // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
@@ -199,9 +188,31 @@ try {
         await rest();
         const p = await steadyPin(world);
         assert.ok(p, `${world} has a place to press in System True`);
+        // What lies under the press, said if it fails: the picture, a pin, or something over them.
+        const under = await sol.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${e.closest("[aria-label]")?.getAttribute("aria-label") ?? ""}` : "nothing"; }, p);
         await sol.mouse.click(p.x, p.y);
         await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
-        assert.equal(await chosen(), world, `a press on ${world} in System True selects it`);
+        const now = await pinOf(world);
+        assert.equal(await chosen(), world, `a press on ${world} in System True selects it (pressed ${Math.round(p.x)},${Math.round(p.y)} on ${under}; its pin is now at ${now ? `${Math.round(now.x)},${Math.round(now.y)}` : "none"})`);
+        await rest();
+        const back = s3d.getByRole("button", { name: /^‹ / });
+        if (await back.count()) await back.first().click();
+      }
+      // With a world's card open, the outer worlds are still there to press (Alex's laptop, 7 Dec 2026: the card sat
+      // over Uranus and Neptune at 1440 by 900). The camera puts its line of sight through the middle of what the card
+      // leaves clear, so every planet is drawn beside the card and a press on it reaches the picture, not the card.
+      for (const world of ["Uranus", "Neptune"]) {
+        await rest();
+        const p = await pinOf(world);
+        assert.ok(p, `${world} has a place to press with a card open`);
+        const hit = await sol.evaluate(({ x, y }) => {
+          const e = document.elementFromPoint(x, y);
+          return { card: !!e?.closest(".area-card"), chart: !!e?.closest("[aria-roledescription='3D chart']") };
+        }, p);
+        assert.ok(!hit.card && hit.chart, `${world} is drawn beside the open card, not under it (${JSON.stringify(hit)}, at ${Math.round(p.x)},${Math.round(p.y)})`);
+        await sol.mouse.click(p.x, p.y);
+        await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
+        assert.equal(await chosen(), world, `a press on ${world} with a card open selects it`);
         await rest();
         const back = s3d.getByRole("button", { name: /^‹ / });
         if (await back.count()) await back.first().click();
@@ -215,15 +226,15 @@ try {
       await sol.mouse.click(sun.x + off, sun.y);
       await sol.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === "Sun", null, { timeout: 20000 }).catch(() => {});
       assert.equal(await chosen(), "Sun", `a press on the Sun's disc ${Math.round(off)} px from its middle selects it`);
-      console.log(`  ${name}: presses in System True select (first while surfaces were ${reading ? "still reading" : "already read"})`);
+      console.log(`  ${name}: presses in System True select, the outer worlds beside the open card (first while surfaces were ${reading ? "still reading" : "already read"})`);
       await shot(sol, `true-press-${name}`);
       await sol.context().close();
     }
 
     // Phone: the screen menu reaches the Body screen.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.locator(".rail").isVisible(), "the instruments show on a phone");
     await go(phone, "body");

@@ -78,9 +78,11 @@ impl Kernel {
             tiles,
             quick,
             limit,
+            register,
         }: args::SurveySurface,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
+        let register = register.unwrap_or(true);
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
         let survey = match (fixture, system, body) {
@@ -90,6 +92,7 @@ impl Kernel {
                 tiles: &tiles,
                 quick,
                 limit,
+                register,
                 reference: &self.observe.reference,
             })?,
             (None, Some(system), Some(body)) => {
@@ -125,6 +128,7 @@ impl Kernel {
                     tiles: &tiles,
                     quick,
                     limit,
+                    register,
                     reference: &self.observe.reference,
                 })?
             }

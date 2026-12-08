@@ -20,8 +20,11 @@ pub mod block_maker;
 #[cfg(test)]
 mod block_maker_tests;
 #[cfg(test)]
+mod body_result_tests;
+#[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod caller;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -199,6 +202,8 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+#[cfg(test)]
+mod working_tests;
 mod world_stack;
 #[cfg(test)]
 mod world_stack_tests;
@@ -834,6 +839,9 @@ pub struct Kernel {
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
+    /// Who asks (`sse_core::access`): the GM's until a player's session
+    /// lowers it (`set_caller`); every request is let in as it (`admit`).
+    caller: sse_core::access::Caller,
     /// BK1: the flows and boxes the stack has under the campaign's own
     /// physics pack, with who provides each, so drafted change sets are
     /// laid over the base, in order, by one composer (`try_changes`).
@@ -1351,7 +1359,7 @@ fn kernel_atoms() -> sse_flow::AtomRegistry {
 
 /// The same with the block library in force (ER2): each block with the
 /// settings the stack gives it, so a flow compiled against it follows them.
-fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
+pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
     let mut r = sse_flow::toy::registry();
     blocks.insert_into(&mut r);
     // J2: the logic set (`logic.*`, `world.*`, `chance.*`).
@@ -1421,6 +1429,7 @@ impl Kernel {
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
+            caller: sse_core::access::Caller::gm(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1532,7 +1541,10 @@ impl Kernel {
         &self.physics
     }
 
-    pub fn handle(&mut self, req: Request) -> Response {
+    pub fn handle(&mut self, mut req: Request) -> Response {
+        if let Err(r) = self.admit(&mut req) {
+            return r;
+        }
         // ER1: the physics in force for the whole call, with its two views:
         // the stack's constants (MP1c; DM6: read at the call's date when any
         // constant has a history) and its sheet for the Look up block (MP17a).
@@ -3031,42 +3043,18 @@ impl Kernel {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
+        let r = self.on_system_line(&system, branch.as_deref(), |ch, seed, run| {
+            adopt::resolved_system(
+                ch,
+                seed,
+                &a,
+                at_s,
+                tiles.as_deref().unwrap_or(&[]),
+                ask,
+                run,
+            )
+        })?;
         let u = self.universe()?;
-        if !u.root.contains(&a) {
-            return Err(err(
-                "bad_address",
-                format!("{a} is not in universe {}", u.root),
-            ));
-        }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
-        let what_if = match &branch {
-            Some(b) => {
-                let id = u
-                    .branches
-                    .get(b)
-                    .ok_or_else(|| err("unknown_branch", b.clone()))?;
-                Some(
-                    u.chronicle
-                        .branch_as_main(id)
-                        .map_err(|e| err("chronicle", format!("{e}")))?,
-                )
-            }
-            None => None,
-        };
-        let r = adopt::resolved_system(
-            what_if.as_ref().unwrap_or(&u.chronicle),
-            &u.seed,
-            &a,
-            at_s,
-            tiles.as_deref().unwrap_or(&[]),
-            ask,
-            u.runs.get(&system),
-        )?;
         Ok(Response::SystemResolved {
             system,
             source: r.source,
@@ -3082,6 +3070,56 @@ impl Kernel {
             dust: r.dust,
             frame: frame::drawn(&u.seed, &a)?.json(),
         })
+    }
+
+    /// Runs `read` on one system's line: the main chronicle, or a what-if
+    /// `branch` read as if it were the main line, with the system's
+    /// formation run (formed once and kept) where it was formation-adopted.
+    pub(crate) fn on_system_line<T>(
+        &mut self,
+        system: &str,
+        branch: Option<&str>,
+        read: impl FnOnce(
+            &Chronicle,
+            &Seed,
+            Option<&sse_formation::pipeline::SystemRun>,
+        ) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        let a: Address = system
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e}")))?;
+        let u = self.universe()?;
+        if !u.root.contains(&a) {
+            return Err(err(
+                "bad_address",
+                format!("{a} is not in universe {}", u.root),
+            ));
+        }
+        if !u.runs.contains_key(system) {
+            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
+                let (_, run, _) = systems::form(req.into())?;
+                u.runs.insert(system.to_string(), run);
+            }
+        }
+        let what_if = match branch {
+            Some(b) => {
+                let id = u
+                    .branches
+                    .get(b)
+                    .ok_or_else(|| err("unknown_branch", b.to_string()))?;
+                Some(
+                    u.chronicle
+                        .branch_as_main(id)
+                        .map_err(|e| err("chronicle", format!("{e}")))?,
+                )
+            }
+            None => None,
+        };
+        read(
+            what_if.as_ref().unwrap_or(&u.chronicle),
+            &u.seed,
+            u.runs.get(system),
+        )
     }
 
     fn dispatch(&mut self, req: Request) -> Result<Response, Response> {

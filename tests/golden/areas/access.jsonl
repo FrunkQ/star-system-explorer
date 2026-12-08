@@ -1,0 +1,12 @@
+{"type":"stack_loaded","stack_hash":"17f98154b9064ab97ac07de26037aa2ba9632a99afdc078a948124160a0796f9","flows":["sse.base.body-magnetism","sse.base.body-shape","sse.base.moon-tides","sse.base.orbit-basics","sse.base.planet-bulk","sse.base.planet-climate","sse.base.planet-heat","sse.base.planetesimal-water","sse.base.star-main-sequence"],"publishers":27,"fictional_kinds":[]}
+{"type":"universe_opened","root":"u:acc","manifest_id":"03e11797de7f8139847e6f4e256ab491be5c85309e459f8df9761a0199741bbb"}
+{"type":"note_added","note_id":"b224d5e89a75f4593db4ac6359fb0487ac27c0b2af77efef53f37f67d8997ff5","audience":"gm","state_hash":"b4ce838c32d979fa42556431cedfe663159e2d2a4295cbf1d55ecb0a20ddcd6b","record_hash":"ea491e2e2e13bafbf3cf2c1311fe1af6dd34fab153ed803be96ea4b398555d6d"}
+{"type":"note_added","note_id":"45d5fc1318482dc28db8a5b9c955624eb79a90483d6b190e7a64a1706b56177c","audience":["crew"],"state_hash":"b4ce838c32d979fa42556431cedfe663159e2d2a4295cbf1d55ecb0a20ddcd6b","record_hash":"0d3f9d8dbf658d4d2b26da5885edbb6b88fea782e009d1bb4d6b7c6903a0db12"}
+{"type":"caller_set","seat":"crew","audience":"crew"}
+{"type":"error","code":"not_permitted","message":"only the game master may record"}
+{"type":"error","code":"not_permitted","message":"only the game master may set_authored"}
+{"type":"authored","event_id":"9b98ba2230adf1d20c2aca9dbec7f3a4ac1b7eea42791cb922f0f5383d01fc23","affected":["u:acc/sys:0/body:1"],"state_hash":"aa229be88bc8d5bac62505e5544a9884dc6156139a4f6cf00154d90ba77e6feb"}
+{"type":"error","code":"not_permitted","message":"seat crew sees as crew, not gm"}
+{"type":"links_listed","links":[]}
+{"type":"error","code":"not_permitted","message":"seat crew sends as itself, not as gm"}
+{"type":"error","code":"not_permitted","message":"seat crew cannot become another seat"}

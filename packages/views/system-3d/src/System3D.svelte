@@ -17,10 +17,10 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
@@ -79,7 +79,12 @@
     onframeask,
     onframing,
     cameraTools = false,
+    covered = null,
   }: {
+    /** What lies over the picture (the screen's side card), insets in CSS pixels: the line of sight goes through the
+     * middle of the rest and framing fits it (PRESS2), so a selected world's card never covers the world or its
+     * neighbours. */
+    covered?: Insets | null;
     bands?: Band3D[];
     bodies: Body3D[];
     selection: string | null;
@@ -222,7 +227,10 @@
     const c = clock;
     if (!c) return;
     // A new clock (a step, a drag of the ruler, play or stop) sets the picture's time at once.
-    untrack(() => followClock(performance.now(), clockAt(c, performance.now())));
+    untrack(() => {
+      const t = pictureNow();
+      followClock(t, clockAt(c, t));
+    });
   });
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
   const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
@@ -326,6 +334,13 @@
   const orbitEyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const eyeAt = $derived<Vec3>(lookingAround ? heldEye! : orbitEyeAt);
   const headDir = $derived<Vec3 | null>(lookingAround ? lookOfHead(head!) : null);
+  // Where the line of sight meets the picture, as shares (renderer stage/project.ts `clearCentre`), and the size of
+  // the part nothing covers, which framing fits.
+  const centre = $derived(clearCentre(w, h, covered));
+  const clearW = $derived(Math.max(1, w - 2 * Math.abs(centre[0] - 0.5) * w));
+  const clearH = $derived(Math.max(1, h - 2 * Math.abs(centre[1] - 0.5) * h));
+  const cx = $derived(w * centre[0]);
+  const cy = $derived(h * centre[1]);
   const cam = $derived<Camera>({
     frame: centreId,
     eye: eyeAt,
@@ -336,6 +351,7 @@
     width: Math.max(1, w),
     height: Math.max(1, h),
     roll,
+    centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
   const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
@@ -388,7 +404,8 @@
   function tweenCam(to: { pan: [number, number]; dist: number; fov?: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
     const run = ++flying;
     const from = { pan: [...pan] as [number, number], dist, fov: fovDeg };
-    const t0 = performance.now();
+    // On the picture time (CLK4): a held, stepped picture steps a fly-in frame by frame.
+    const t0 = pictureNow();
     return new Promise((done) => {
       const step = (now: number) => {
         if (run !== flying) return done(false);
@@ -398,10 +415,10 @@
         // Distance in proportion, so the rush feels even from far out to close in.
         dist = from.dist * (to.dist / from.dist) ** e;
         if (to.fov) fovDeg = from.fov * (to.fov / from.fov) ** e;
-        if (u < 1) requestAnimationFrame(step);
+        if (u < 1) pictureFrame(step);
         else done(true);
       };
-      requestAnimationFrame(step);
+      pictureFrame(step);
     });
   }
   // Arriving at a world in True, the camera turns to three-quarter light: this far round from its star (about 50°),
@@ -478,7 +495,7 @@
       }
       await tick();
       if (run !== framings) return;
-      const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: Math.max(1, w) / Math.max(1, h) }, { min: MIN, max: MAX, ...LENSES });
+      const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: clearW / clearH }, { min: MIN, max: MAX, ...LENSES });
       if (target === id) await litTurn(id);
       if (run !== framings) return;
       if (still) ((pan = toPan), (dist = shot.distance), (fovDeg = shot.fov_deg));
@@ -719,13 +736,15 @@
   let guideShape = $state(0);
   let thirds = $state(false);
   let centreCross = $state(false);
-  /** The picture's frame for a guide shape, in host pixels: centred, as large as fits. */
+  /** The picture's frame for a guide shape, in host pixels: about the line of sight, as large as fits in what the side
+   * card leaves clear. */
   const guideBox = $derived.by(() => {
-    if (!guideShape || !(w > 0) || !(h > 0)) return { x: 0, y: 0, w, h };
-    let bw = w;
-    let bh = w / guideShape;
-    if (bh > h) ((bh = h), (bw = h * guideShape));
-    return { x: (w - bw) / 2, y: (h - bh) / 2, w: bw, h: bh };
+    if (!(w > 0) || !(h > 0)) return { x: 0, y: 0, w, h };
+    if (!guideShape) return { x: cx - clearW / 2, y: cy - clearH / 2, w: clearW, h: clearH };
+    let bw = clearW;
+    let bh = clearW / guideShape;
+    if (bh > clearH) ((bh = clearH), (bw = clearH * guideShape));
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
   });
 
   // FC4: the camera's menu on empty space. Fly here waits for FC6; the guides, typed numbers and Frame these are FC5.
@@ -734,8 +753,8 @@
   function rayAt(x: number, y: number): Vec3 {
     const { f, r, u } = basis(cam.eye, cam.look, cam.roll);
     const t = Math.tan(FOV / 2);
-    const sx = ((x - w / 2) / Math.max(1, h / 2)) * t;
-    const sy = (-(y - h / 2) / Math.max(1, h / 2)) * t;
+    const sx = ((x - cx) / Math.max(1, h / 2)) * t;
+    const sy = (-(y - cy) / Math.max(1, h / 2)) * t;
     return unitOf([f[0] + sx * r[0] + sy * u[0], f[1] + sx * r[1] + sy * u[1], f[2] + sx * r[2] + sy * u[2]]);
   }
   function lookHere(x: number, y: number) {
@@ -781,7 +800,7 @@
       const b = byId(id);
       return at && b ? [{ at, r: Math.max(1e-6, sizeOf(b, id === centreId)) }] : [];
     });
-    const shot = shotForSet(ms, { fov_deg: fovDeg, aspect: Math.max(1, w) / Math.max(1, h) }, { min: realScale ? 0.3 : 4, max: MAX, ...LENSES });
+    const shot = shotForSet(ms, { fov_deg: fovDeg, aspect: clearW / clearH }, { min: realScale ? 0.3 : 4, max: MAX, ...LENSES });
     if (!shot) return;
     flying += 1;
     framings += 1;
@@ -1008,6 +1027,7 @@
       busy: () => !!busy?.(),
       frame: stageFrame,
       paint2d,
+      covered: () => covered,
       // The one camera controller on the chart (drag, wheel, keys, look around, Fly) and the port every caller drives
       // the camera through: a pose in metres about the centred world.
       camera: {
@@ -1348,7 +1368,7 @@
     const fieldIn = token("--sse-field-in", "--sse-ink");
     const colour = (b: Body3D) => b.mark?.colour ?? ink;
     const { f, u } = basis(cam.eye, cam.look, cam.roll);
-    const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane };
+    const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane, centre };
     if (isTrue) {
       // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
       const tex = (b: Body3D) => surfaces.get(b.id);
@@ -1428,7 +1448,7 @@
           ground,
           ...(wire ? { wire: { look: wire, line: token("--sse-ink") } } : {}),
       },
-      camera: { forward: f, up: u, fovY: cam.fovY },
+      camera: { forward: f, up: u, fovY: cam.fovY, centre },
     };
   }
 
@@ -1633,7 +1653,7 @@
     const v: Vec3 = [d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!];
     const z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
     if (!(z > 0)) return null;
-    return { x: w / 2 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: h / 2 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
+    return { x: cx + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: cy - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
   }
   function skyAt(clientX: number, clientY: number): { kind: "star" | "galaxy"; i: number; x: number; y: number } | null {
     if (!host || !sky || !trueLook || trueBand !== "visible" || mag) return null;
@@ -1745,6 +1765,7 @@
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
+  data-sight={`${Math.round(cx)},${Math.round(cy)}`}
   data-flying={tweening ? "yes" : undefined}
   class:true-look={isTrue && using === "gpu"}
 >
@@ -1764,8 +1785,8 @@
         {/each}
       {/if}
       {#if centreCross}
-        <line x1={w / 2 - 18} y1={h / 2} x2={w / 2 + 18} y2={h / 2} />
-        <line x1={w / 2} y1={h / 2 - 18} x2={w / 2} y2={h / 2 + 18} />
+        <line x1={cx - 18} y1={cy} x2={cx + 18} y2={cy} />
+        <line x1={cx} y1={cy - 18} x2={cx} y2={cy + 18} />
       {/if}
     </svg>
   {/if}

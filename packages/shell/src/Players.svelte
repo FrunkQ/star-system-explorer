@@ -209,6 +209,8 @@
     if (r.ok) ask = "";
   }
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // The seat's join key from its link: without it the game master's machine joins this screen as the table.
+  const seatKey = new URLSearchParams(location.search).get("key") ?? undefined;
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
   // GM sees on the board (`?name=`, else a short one from the id).
   const screenId = (() => {
@@ -272,7 +274,9 @@
       const replica = new PlayerReplica(
         hub,
         (m) => {
-          const seat = m.seats.find((x) => x.id === seatId) ?? (seatId === "table" ? sharedTableSeat() : null);
+          // The seat the game master's machine joined this screen as (its link's, when the link's key held).
+          const as = m.you ?? seatId;
+          const seat = m.seats.find((x) => x.id === as) ?? (as === "table" ? sharedTableSeat() : null);
           if (!seat) {
             sceneErrors = [`This link's seat (${seatId}) is not in the game master's session any more. Ask for a new link.`];
             return Promise.reject(new Error(sceneErrors[0]));
@@ -340,9 +344,9 @@
         }
         if (session && screenDoc) void refresh();
       };
-      replica.join(hello);
+      replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
-      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello) : clearInterval(ask)), 1500);
+      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
       setInterval(() => replica.tick(), 1000);
     });
   } else {
