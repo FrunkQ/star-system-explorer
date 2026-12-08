@@ -2,9 +2,10 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNow, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
+import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNow, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
-const wallNow = () => (typeof performance !== "undefined" ? performance.now() : 0);
+// The picture time (CLK4), so a held, stepped picture and the campaign clock stay one.
+const wallNow = () => pictureNow();
 
 /**
  * The screens' shared state. The clock starts at the universe's present (one axis, TP2): `age_yr` is the age of the

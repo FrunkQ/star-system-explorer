@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Arrive, Landmark, PartsPalette, ShipNeeds, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import type { Arrive, Landmark, PartsPalette, ShipNeeds, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -25,13 +25,15 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE } from "../../../renderer/src/index.ts";
+  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, type OrbitCam, type StageCameraSpec } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
+  import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
+  import { groundPlace, mayScout, poisFromCaves, poisFromLandmarks, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
-  let { ctx, scene, params, follow }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext } = $props();
+  let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
   // A player's screen follows the landing the table watches; the GM's reads its own selection.
   // Fixed for the view's life: a screen is the GM's or a seat's from mounting.
@@ -60,6 +62,8 @@
   let landmarks = $state<Landmark[]>([]);
   let world = $state<World | null>(null);
   let failed = $state<string | null>(null);
+  /** The world's ground is measured (L7 `surface.heights`): the map names no feature the kernel made up below the data. */
+  let measured = $state(false);
   /** A world with no ground: the view goes down into its air instead of landing. */
   /** Days since the campaign began, as the weather counts its clock. */
   function campaignDay(): number {
@@ -77,12 +81,15 @@
     tiles = null;
     landmarks = [];
     world = null;
+    measured = false;
     failed = null;
     inside = null;
     if (!sub || sub.kind === "star") return;
     if (!reads) return void (failed = "This screen cannot read the ground (it runs no kernel of its own).");
-    const key = `${sys}|${sub.address}`;
     (async () => {
+      // KR2c: kept by the kernel's key of what the world is drawn from, so an edit to it draws it again.
+      const key = `${sys}|${sub.address}|${(watching ? undefined : await ctx?.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+      if (g !== gen) return;
       const hit = globes.get(key);
       const t = hit ? { ok: true as const, tiles: hit } : await reads.surfaceTiles(sys, sub.address);
       if (g !== gen) return;
@@ -110,6 +117,8 @@
       if (g !== gen || !rs.ok) return;
       const facts = rs.result.facts as Record<string, Record<string, Json>>;
       const f = facts[sub.address] ?? {};
+      // L7: a world whose ground is measured (real heights from its pack); its made-up features are never named on the map.
+      measured = f["surface.heights"] !== undefined && f["surface.heights"] !== null;
       const surf = rs.result.surfaces.find((x) => x.address === sub.address) as { gravity_m_s2?: number; t_surface_now_k?: number; reference_radius_m?: number } | undefined;
       const radius = Number(f["body.radius"] ?? surf?.reference_radius_m ?? 0) || (t.tiles[0]!.spacing_m * t.tiles[0]!.samples * 2) / Math.PI;
       // The star: up the chain of hosts to the one with a temperature; its disc's size from its radius and distance.
@@ -220,28 +229,8 @@
     const t = tiles;
     const c = mapCanvas;
     if (!t || !c) return;
-    // Natural outlines: ground colour already softened where the tiles were read; edges by sampleNatural below.
-    const globe = [0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0));
-    c.width = MAP_W;
-    c.height = MAP_H;
-    const g = c.getContext("2d")!;
-    const img = g.createImageData(MAP_W, MAP_H);
-    for (let y = 0; y < MAP_H; y++) {
-      const lat = ((90 - (180 * (y + 0.5)) / MAP_H) * Math.PI) / 180;
-      for (let x = 0; x < MAP_W; x++) {
-        const lon = ((-180 + (360 * (x + 0.5)) / MAP_W) * Math.PI) / 180;
-        // Natural outlines (ui-contract globe.ts): coasts and ice edges between the kernel's cells, never moving a fact.
-        const s = sampleNatural(globe, [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]);
-        const k = (y * MAP_W + x) * 4;
-        if (!s) continue;
-        const col = sampleColour(s.tile, s.i);
-        img.data[k] = col[0];
-        img.data[k + 1] = col[1];
-        img.data[k + 2] = col[2];
-        img.data[k + 3] = 255;
-      }
-    }
-    g.putImageData(img, 0, 0);
+    // Natural outlines: ground colour already softened where the tiles were read (the map on the ground paints the same).
+    paintWorld(c, t, MAP_W, MAP_H);
   });
   const toMap = (lat: number, lon: number) => ({ x: (((((lon + 180) % 360) + 360) % 360) / 360) * 100, y: ((90 - lat) / 180) * 100 });
   const pins = $derived(landmarks.slice(0, 24));
@@ -668,6 +657,73 @@
   // change, and run on while anything moves: the descent, a walk, the sea, rivers, ground still baking), the quality
   // controller on the land-true recipe and sharpening at rest; this view hands it the pose and the frame.
   let groundEl = $state<HTMLDivElement | undefined>();
+  // What a drag on the ground never starts on: the pad, the chips, the map over the ground.
+  const GROUND_IGNORE = "button, input, label, select, details, [data-surface-map]";
+  const LAND_FOV = (60 * Math.PI) / 180;
+  const dot3 = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  /**
+   * Land's camera on the one controller (STG5b): a walker, so the camera is always held at the eye and only the head
+   * turns by hand; the walk keys are held by the controller and stepped over the ground here each frame (`poseAt`).
+   * The wheel stays Land's own (`hoverWheel`, the scout's height and the way back up), so the controller takes none.
+   * The port reports the eye in the world's frame (at the scout's height while scouting) and takes a pose while down.
+   */
+  function landCamera(): StageCameraSpec {
+    return {
+      get: (): OrbitCam => ({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0], held: { eye: [...eyeNow], head: { yaw: walk.yaw, pitch: walk.pitch } } }),
+      set: (o) => {
+        if (!o.held) return;
+        // A pose (or its travel) moves the walker too; a drag carries the eye unchanged.
+        const [x, y] = o.held.eye;
+        if (x !== walk.x || y !== walk.y) ((walk.x = Math.max(-WALK_HALF, Math.min(WALK_HALF, x))), (walk.y = Math.max(-WALK_HALF, Math.min(WALK_HALF, y))));
+        walk.yaw = o.held.head.yaw;
+        walk.pitch = Math.max(-1.4, Math.min(1.4, o.held.head.pitch));
+      },
+      limits: () => ({ pitch: 1.4, near: 1, far: 1 }),
+      fovY: () => LAND_FOV,
+      wheel: false,
+      ignore: GROUND_IGNORE,
+      // Not while the map is open over the ground (it takes the keys and presses itself).
+      enabled: () => phase === "down" && !watching && !mapOpen,
+      walk: { on: () => phase === "down" && !watching && !mapOpen, onkeys: () => groundStage?.invalidate() },
+      toPose: () => {
+        if (!subject || !site || !world || (phase !== "down" && phase !== "flying")) return null;
+        const f = siteFrame(site.lat, site.lon);
+        const R = world.radius_m;
+        const e = eyeNow;
+        const fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
+        const toWorld = (v: readonly number[]): [number, number, number] => [0, 1, 2].map((i) => v[0]! * f.east[i]! + v[1]! * f.north[i]! + v[2]! * f.up[i]!) as [number, number, number];
+        // The site frame's z is height over the world's radius (the ground's own heights), so the eye stands at R + z.
+        return { about: subject.address, eye_dir: localToDir(f, e[0], e[1], R), eye_m: R + e[2], up: f.up, fov_deg: 60, exposure: { mode: "eye", ev: 0 }, keep: KEEP_ALL, look: { dir: toWorld(fwd) }, frame: "turning" };
+      },
+      fromPose: (p, now) => {
+        if (phase === "flying") return "the lander is still coming down; a pose is taken once it is on the ground";
+        if (phase !== "down" || !site || !world || !subject) return "nobody is on the ground here yet";
+        if (p.about !== subject.address) return `this is the ground of ${subject.label}, not of the world the pose is about`;
+        const f = siteFrame(site.lat, site.lon);
+        const R = world.radius_m;
+        const d = p.eye_dir;
+        const u = dot3(d, f.up);
+        if (!(u > 0.999)) return "the pose stands too far from this landing site to walk to";
+        const x = (R * dot3(d, f.east)) / u;
+        const y = (R * dot3(d, f.north)) / u;
+        if (Math.abs(x) > WALK_HALF || Math.abs(y) > WALK_HALF) return "the pose stands outside the ground that can be walked here";
+        let head = { yaw: walk.yaw, pitch: walk.pitch };
+        if (p.look && "dir" in p.look) {
+          const l = p.look.dir;
+          const le = dot3(l, f.east);
+          const ln = dot3(l, f.north);
+          const lu = dot3(l, f.up);
+          head = { yaw: Math.atan2(ln, le), pitch: Math.max(-1.4, Math.min(1.4, Math.atan2(lu, Math.hypot(le, ln)))) };
+        }
+        // Higher than standing: the scout's height where scouting may (Land's own height, not the camera's), else
+        // standing.
+        const gz = groundAt(x, y).z;
+        const above = p.eye_m - R - gz;
+        if (scout) hover = above <= eyeM * 1.05 ? null : Math.min(hoverTop, above);
+        return { ...now, held: { eye: [x, y, gz + (hover ?? (drone ? 40 : eyeM))], head } };
+      },
+    };
+  }
   let groundStage = $state.raw<Stage | null>(null);
   /** The baked ground baked something last frame: frames run on until it is done. */
   let bakingNow = false;
@@ -690,6 +746,7 @@
       animate: moving,
       drawLayer: drawGround,
       paintPlain: paintGround,
+      camera: landCamera(),
       onstatus: (st) => {
         const u = st.backend === "canvas2d" ? "canvas" : st.backend === "webgpu" || st.backend === "webgl2" ? "gpu" : "";
         if (u !== using) using = u;
@@ -700,10 +757,12 @@
       },
     });
     groundStage = s;
+    untrack(() => onport)?.(s.port);
     void s.setLayer(surfaceLayer).then((g) => {
       if (groundStage === s) gpu = g;
     });
     return () => {
+      untrack(() => onport)?.(null);
       s.dispose();
       groundStage = null;
       gpu = null;
@@ -834,21 +893,22 @@
     const grounded = !!near;
     if (!sys || !ctx || look !== "true") return;
     return untrack(() => {
-      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
       if (!grounded) return void (keptSky = skyStore.peek(ctx!.session, sys) ?? keptSky);
       return skyStore.read(ctx!.session, sys, (k) => void (scene?.system === sys && (keptSky = k)));
     });
   });
   $effect(() => {
     const k = keptSky;
-    if (!k || typeof requestAnimationFrame !== "function") return;
-    let raf = 0;
+    if (!k) return;
+    // The sky's fade-in, on the picture time (CLK4) like the frames that read it.
+    let cancel = () => {};
     const tick = (t: number) => {
       skyNow = t;
-      if (!adaptingWeights(k, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+      if (!adaptingWeights(k, t, skyOpened).settled) cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const skyRead = $derived(keptSky ? { system: keptSky.observer ?? "", frame: (keptSky.frame ?? SQUARE) as SiteSkyFrame, stars: seenLights(keptSky) as SiteSkyStar[] } : null);
   const siteStars = $derived.by(() => {
@@ -963,7 +1023,7 @@
   $effect(() => {
     if (watching) return;
     void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, hazeRead, ownModel];
-    untrack(() => publish(performance.now(), true));
+    untrack(() => publish(pictureNow(), true));
   });
 
   // A seat: follow the GM's site, lander, moment and pose.
@@ -982,7 +1042,7 @@
       }
       if (l.phase === "choose" && (phase === "flying" || phase === "down")) takeOff();
       // Keep pace with the GM's flight: a second or more apart, jump to where the GM is.
-      if (l.phase === "flying" && phase === "flying" && l.fly_u !== undefined && t0 && Math.abs(flyU - l.fly_u) * flightS > 1) t0 = performance.now() - l.fly_u * flightS * 1000;
+      if (l.phase === "flying" && phase === "flying" && l.fly_u !== undefined && t0 && Math.abs(flyU - l.fly_u) * flightS > 1) t0 = pictureNow() - l.fly_u * flightS * 1000;
       if (l.phase === "down" && phase === "flying") toGround(l.pose);
     });
   });
@@ -994,7 +1054,9 @@
       if ((want === "flying" || want === "down") && phase === "choose") void land().then(() => (want === "down" || show?.phase === "down") && phase === "flying" && toGround(show?.pose));
     });
   });
-  const held = new Set<string>();
+  // The walk keys held (keyboard and the pad): kept by the one camera controller's walk mode (STG5b).
+  const NONE: ReadonlySet<string> = new Set();
+  const held = { has: (k: string) => (groundStage?.control?.held() ?? NONE).has(k) };
   const WALK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"];
   /** The last frame's time while frames run on (0 after a pause, so a walk starting again does not leap). */
   let last = 0;
@@ -1009,6 +1071,8 @@
 
   let eyeNow = $state<[number, number, number]>([0, 0, 0]);
   let headingNow = $state(90);
+  // The head as last drawn (plain, not reactive): a change is told to the port.
+  let headNow: [number, number] = [NaN, NaN];
   /**
    * Frames run on while anything in the picture moves by itself: the flown descent, a walk (keys held), the sea's
    * waves and running rivers (on the picture's clock), and the baked ground still baking round the eye. Anything else
@@ -1083,12 +1147,17 @@
       eye = [walk.x, walk.y, gz + (hover ?? (drone ? 40 : eyeM))];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     }
-    if (eye.some((x, i) => x !== eyeNow[i])) eyeNow = eye;
+    const turned = walk.yaw !== headNow[0] || walk.pitch !== headNow[1];
+    const stepped = eye.some((x, i) => x !== eyeNow[i]);
+    if (stepped) eyeNow = eye;
+    if (turned) headNow = [walk.yaw, walk.pitch];
+    // A walk step or a key's turn moved the camera outside the controller: the port tells its listeners (once drawn).
+    if ((stepped || turned) && phase === "down") groundStage?.moved();
     if (!watching && now - sentAt > 250) publish(now);
     else if (!watching && trailing === undefined)
       trailing = setTimeout(() => {
         trailing = undefined;
-        publish(performance.now());
+        publish(pictureNow());
       }, 260 - (now - sentAt));
     const heading = ((90 - (Math.atan2(fwd[1], fwd[0]) * 180) / Math.PI) % 360 + 360) % 360;
     if (heading !== headingNow) headingNow = heading;
@@ -1231,35 +1300,13 @@
     }
   }
 
-  // Look about: drag turns the head (or the drone); keys walk.
-  let drag: { x: number; y: number } | null = null;
-  function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest("button, input, label, select, details")) return;
-    drag = { x: e.clientX, y: e.clientY };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    (e.currentTarget as HTMLElement).focus();
+  // Look about and walk through the one camera controller's walk mode (STG5b, `camera` on the stage above): a drag
+  // turns the head the way it always did here (the head follows the hand, 0.004 rad a pixel), and the walk keys are
+  // held there; this view steps the walker over its own ground each frame. A press on the picture gives it the keys.
+  function focusGround(e: PointerEvent) {
+    if (!(e.target as HTMLElement).closest(GROUND_IGNORE)) (e.currentTarget as HTMLElement).focus();
   }
-  function move(e: PointerEvent) {
-    if (!drag || phase !== "down" || watching) return;
-    walk.yaw -= (e.clientX - drag.x) * 0.004;
-    walk.pitch = Math.max(-1.4, Math.min(1.4, walk.pitch - (e.clientY - drag.y) * 0.004));
-    drag = { x: e.clientX, y: e.clientY };
-  }
-  const up = () => (drag = null);
-  const keyDown = (e: KeyboardEvent) => {
-    if (watching) return;
-    if ([...WALK_KEYS, "Shift"].includes(e.key)) {
-      held.add(e.key);
-      e.preventDefault();
-      groundStage?.invalidate();
-    }
-  };
-  const keyUp = (e: KeyboardEvent) => held.delete(e.key);
-  function press(k: string, on: boolean) {
-    if (on) held.add(k);
-    else held.delete(k);
-    if (on) groundStage?.invalidate();
-  }
+  const press = (k: string, on: boolean) => groundStage?.control?.press(k, on);
 
   const events = $derived(plan ? plan.descent.events.filter((e) => phase !== "flying" || e.t_s <= flyT) : []);
   const tel = $derived(plan && phase === "flying" ? plan.descent.telemetry[Math.min(plan.descent.telemetry.length - 1, shownFrom + flyAt)] : null);
@@ -1286,6 +1333,30 @@
           .slice(0, 6)
       : [],
   );
+
+  // ── The map on the ground (NAV1): where you stand, the world's points, a press goes there ──────────────────────
+  let mapOpen = $state(false);
+  const latLonOf = (d: readonly [number, number, number]) => ({ lat: (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI, lon: (Math.atan2(d[1], d[0]) * 180) / Math.PI });
+  /** Where the eye stands now, as a place on the world. */
+  const eyePlace = $derived(site && world ? latLonOf(localToDir(siteFrame(site.lat, site.lon), eyeNow[0], eyeNow[1], world.radius_m)) : { lat: 0, lon: 0 });
+  /** What is already known before any scan: the register's landmarks and the cave survey's open roofs round the site. */
+  const mapSeed = $derived.by<PointOfInterest[]>(() => {
+    if (!site || !world) return [];
+    const f = siteFrame(site.lat, site.lon);
+    const caves = openings.map((o) => ({ passage: o.passage, kind: o.kind, width_m: o.width_m, ...((p) => ({ lat_deg: p.lat, lon_deg: p.lon }))(latLonOf(localToDir(f, (o.ax + o.bx) / 2, (o.ay + o.by) / 2, world!.radius_m))) }));
+    return [...poisFromLandmarks(landmarks, measured), ...poisFromCaves(caves)];
+  });
+  /**
+   * Who may jump about on the ground from the map: a seat that may scout (the game master by default; another seat as
+   * its role says, through the one permission check). Players land with their ship.
+   */
+  const mayHop = $derived(!watching && mayScout(ctx!.session.seat));
+  /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */
+  function hopTo(to: { lat: number; lon: number; label: string }) {
+    if (!subject || !mayHop || !ctx?.goPlace) return;
+    mapOpen = false;
+    ctx.goPlace(groundPlace(system, subject.address, to.lat, to.lon, { height_m: 0, heading_deg: headingNow }));
+  }
 </script>
 
 {#snippet hourControls()}
@@ -1364,7 +1435,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={focusGround} onwheel={hoverWheel} data-ground>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}
@@ -1376,6 +1447,12 @@
           {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}
           {#if caveLine}<span data-cave-opening>{caveLine}</span>{/if}
           {#each nearMarks as m (m.l.id)}<span class="quiet">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}
+        </div>
+      {/if}
+      {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
@@ -1395,6 +1472,7 @@
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
           <label title="The lander's floodlamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
           {@render hourControls()}
+          <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
           <button onclick={takeOff} data-take-off>Take off</button>
         </div>
       {/if}
@@ -1534,6 +1612,14 @@
     background: color-mix(in srgb, var(--sse-ground) 70%, transparent);
     padding: 4px 8px;
     pointer-events: none;
+  }
+  .map-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .map-layer :global([data-surface-map]) {
+    pointer-events: auto;
   }
   .log {
     position: absolute;

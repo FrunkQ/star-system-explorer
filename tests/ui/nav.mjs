@@ -102,6 +102,8 @@ export async function view(page, group, option, scope = page.locator(".viewbar [
 export const SKY_DATE_MS = Date.UTC(2026, 10, 26, 12, 0, 0);
 export function pinClock(browser, at = SKY_DATE_MS) {
   const script = `(() => { const R = Date; const off = ${at} - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } globalThis.Date = D; })();`;
+  // Marked, so the harness's Solar System start leaves a test's own date alone (tests/ui/harness.mjs, startAt).
+  browser.__pinnedAt = at;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (o) => {
     const c = await newContext(o);

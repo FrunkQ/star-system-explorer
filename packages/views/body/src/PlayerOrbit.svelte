@@ -15,7 +15,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { LIBRARY, mountGlobe, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 
@@ -114,14 +114,15 @@
   let phase = $state(0);
   $effect(() => {
     if (!ship) return;
-    let raf = 0;
-    const t0 = performance.now();
+    // On the picture time (CLK4).
+    let cancel = () => {};
+    const t0 = pictureNow();
     const tick = (t: number) => {
       phase = (((t - t0) / 1000 / ORBIT_S) % 1) * 2 * Math.PI;
-      raf = requestAnimationFrame(tick);
+      cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const ring = $derived({ rx: size * 0.62, ry: size * 0.62 * TILT });
   const shipAt = $derived.by(() => {

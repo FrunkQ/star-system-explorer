@@ -8,9 +8,9 @@
 import "./chart-first.mjs";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire, stripTypeScriptTypes } from "node:module";
+import { stripTypeScriptTypes } from "node:module";
+import { chromium, collectErrors } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const src = stripTypeScriptTypes(readFileSync("packages/chart-grammar/src/page-turn.ts", "utf8")).replace(/^export /gm, "");
 const shotsAt = process.argv.indexOf("--shots");
 const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
@@ -19,8 +19,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 900, height: 760 }, deviceScaleFactor: shots ? 2 : 1 });
 const page = await ctx.newPage();
-const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
+const errors = collectErrors(page);
 const html = `<!doctype html><body style="margin:0;background:#cfc8b8;font:16px Georgia,serif">
 <div id="host" style="padding:40px"><article id="p" data-deliver-item style="width:600px;height:640px;background:#f4efe2;padding:32px;box-sizing:border-box;overflow:hidden">
 <h1 id="t">Page 1</h1><p>${"The sheet lifts from its corner. ".repeat(40)}</p><button id="b">Print</button></article></div></body>`;

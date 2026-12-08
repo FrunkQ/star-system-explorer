@@ -35,6 +35,8 @@ export const SHARED_WRITE_OPS = [
   "set_calendars",
   // A link between two places (a route on the Local galaxy map).
   "set_link",
+  // The campaign's ship designs (SD1), placed on a craft or not.
+  "keep_design",
   // The universe's home galaxy, a system's place in it, a field star catalogued.
   "set_home",
   "set_star_slot",

@@ -7,7 +7,7 @@
   now: a what-if's own Reach it waits on a branch inside a branch.
 -->
 <script lang="ts">
-  import { aboutFor, fieldValue, handleValue, readFigure, reachIt, resultFrom, RESULTS, say, type Depth, type FigureKind, type Handle, type Json, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { aboutFor, fieldValue, handleValue, readFigure, reachIt, RESULTS, say, type Depth, type FigureKind, type Handle, type Json, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -48,7 +48,7 @@
     const [lo, hi] = [Math.abs(value) / 8, Math.abs(value) * 8];
     busy = true;
     try {
-      const r = await reachIt(ctx.session, { system, address, field: handle.part.field, at_yr: ws.now_yr, lo: fieldValue(handle, lo), hi: fieldValue(handle, hi), log: true, target: 0.5, read: resultFrom(address, key), within: 0, tries: 14, want: (g) => (g === 1) !== now });
+      const r = await reachIt(ctx.session, { system, address, field: handle.part.field, at_yr: ws.now_yr, lo: fieldValue(handle, lo), hi: fieldValue(handle, hi), log: true, target: 0.5, key, within: 0, tries: 14, want: (g) => (g === 1) !== now });
       const goal = now ? no : yes;
       if (!r.ok) return void (said = { key, text: `No ${name.toLowerCase()} from ${sayValue(lo)} to ${sayValue(hi)} gives it ${goal}.`, problem: true });
       const si = toSI(r.value);
@@ -73,7 +73,7 @@
     const [lo, hi] = [Math.abs(value) / 8, Math.abs(value) * 8];
     busy = true;
     try {
-      const r = await reachIt(ctx.session, { system, address, field: handle.part.field, at_yr: ws.now_yr, lo: fieldValue(handle, lo), hi: fieldValue(handle, hi), log: true, target: got.si, read: resultFrom(address, key), within: 2e-3 });
+      const r = await reachIt(ctx.session, { system, address, field: handle.part.field, at_yr: ws.now_yr, lo: fieldValue(handle, lo), hi: fieldValue(handle, hi), log: true, target: got.si, key, within: 2e-3 });
       if (!r.ok) {
         said = r.closest
           ? { key, text: `No ${name.toLowerCase()} from ${sayValue(lo)} to ${sayValue(hi)} gets there: the nearest is ${sayIt(r.closest.got, kind)} at ${sayValue(toSI(r.closest.value))}.`, problem: true }

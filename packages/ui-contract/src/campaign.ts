@@ -83,6 +83,13 @@ export interface CampaignSave {
   seats?: import("./seats.ts").SeatPlan;
   /** The campaign's pictures and uploaded things (assets.ts), bytes inline: only in a downloaded file; the browser keeps them in its asset store. */
   assets?: import("./assets.ts").AssetsSection;
+  /**
+   * The GM chose "include GM notes" when downloading (Alex 8 Dec 2026): Explorers keeps `export.record` and
+   * `export.record_head` when this file is published, for the GMs who open it. Absent means the store strips them as
+   * before. Only a downloaded file carries it, chosen each time; the browser's own copy never does. Players never see the
+   * record either way: the shared table sends `publicExport` only.
+   */
+  record_public?: true;
 }
 
 /** Problems with a document offered as a campaign save, as sentences; empty when it can be reopened. */

@@ -10,8 +10,9 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, seenFromPresent } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, seenFromPresent, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -24,6 +25,7 @@
     catalogue = [],
     onopen,
     scene: chart = null,
+    onport,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -42,6 +44,8 @@
     onopen?: (id: string) => void;
     /** The system on the chart: the ship broker's places, and the worlds its verdict is asked at. */
     scene?: SystemScene | null;
+    /** The build camera's port (step E2): handed up once the stage is made, null when it goes. */
+    onport?: (p: import("../../../ui-contract/src/index.ts").ViewPort | null) => void;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -544,6 +548,28 @@
       clear: true,
       fallback: "none",
       onnogpu: () => (noGpu = true),
+      // The one camera controller on the canvas (drag turns and makes "Seen from" Free, Shift, two fingers or the
+      // middle button slide, the wheel zooms where it does not stretch the chosen part, a press picks or places) and
+      // the build camera's port.
+      camera: {
+        target: canvas,
+        get: camNow,
+        set: camTake,
+        limits: () => CAM_LIMITS,
+        fovY: () => scene?.framing().fovY ?? 0.6,
+        slide: "screen",
+        enabled: () => viewStyle !== "flat",
+        onturned: () => seen !== "free" && (seen = "free"),
+        onpress: pressAt,
+        toPose: (o) => {
+          const f = buildFrame();
+          return f ? poseOfModel(o, f) : null;
+        },
+        fromPose: (p) => {
+          const f = buildFrame();
+          return f ? modelOfPose(p, f, CAM_LIMITS) : "the build is not drawn yet";
+        },
+      },
       drawLayer: (f) => {
         if (!scene) return false;
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
@@ -551,7 +577,9 @@
       },
     });
     world = s;
+    untrack(() => onport)?.(s.port);
     return () => {
+      untrack(() => onport)?.(null);
       s.dispose();
       world = null;
       scene = null;
@@ -605,7 +633,7 @@
   // Turning, sliding or zooming only draws again: the build's scene stays as shown.
   $effect(() => {
     void [cam.yaw, cam.pitch, cam.zoom, cam.pan];
-    world?.invalidate();
+    untrack(() => world?.moved());
   });
   // "Seen from": a short turn to the preset; a drag makes it Free.
   let tween = 0;
@@ -615,7 +643,8 @@
     if (s === "free") return;
     const to = PRESET[s];
     const from = { ...cam };
-    const t0 = performance.now();
+    // On the picture time (CLK4).
+    const t0 = pictureNow();
     const id = ++tween;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const step = (t: number) => {
@@ -623,14 +652,13 @@
       const k = reduce ? 1 : Math.min(1, (t - t0) / 240);
       const e = 1 - (1 - k) ** 3;
       cam = { yaw: from.yaw + (to.yaw - from.yaw) * e, pitch: from.pitch + (to.pitch - from.pitch) * e, zoom: from.zoom + (1 - from.zoom) * e, pan: [from.pan[0] * (1 - e), from.pan[1] * (1 - e)] };
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) pictureFrame(step);
     };
-    requestAnimationFrame(step);
+    pictureFrame(step);
   }
 
   // --- pointer: turn, slide, pick, place, stretch ---
   let tip = $state<{ x: number; y: number; said: SaidWords } | null>(null);
-  let down: { x: number; y: number; moved: boolean; shift: boolean } | null = null;
   let paletteDrag: { part: Part; x: number; y: number; moved: boolean } | null = null;
   const local = (e: PointerEvent | WheelEvent) => {
     const r = stage!.getBoundingClientRect();
@@ -654,30 +682,26 @@
       tip = q ? { x: L.x, y: L.y, said: [`${q.part.name} · `, { mut: q.built.on ? (q.built.place === "hull" ? "on the hull" : q.built.place === "bay" ? "inside" : q.built.place === "front" ? "in front" : "behind") : "root" }] } : null;
     }
   }
-  function stageDown(e: PointerEvent) {
-    down = { x: e.clientX, y: e.clientY, moved: false, shift: e.shiftKey };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): turn and tilt in
+  // radians, `dist` the inverse of the zoom, the slide across the picture in framed radii. A hand on it stops a turn to
+  // a "Seen from" preset.
+  const RAD = Math.PI / 180;
+  const CAM_LIMITS = { pitch: 89 * RAD, near: 1 / 40, far: 1 / 0.3 };
+  const camNow = (): OrbitCam => ({ yaw: cam.yaw * RAD, pitch: cam.pitch * RAD, dist: 1 / cam.zoom, pan: [cam.pan[0], cam.pan[1]] });
+  function camTake(o: OrbitCam) {
+    tween++;
+    cam = { yaw: o.yaw / RAD, pitch: o.pitch / RAD, zoom: 1 / o.dist, pan: [o.pan[0], o.pan[1]] };
   }
-  function stageMove(e: PointerEvent) {
-    if (down) {
-      const dx = e.clientX - down.x;
-      const dy = e.clientY - down.y;
-      if (!down.moved && Math.hypot(dx, dy) > 5) down.moved = true;
-      if (down.moved && viewStyle !== "flat") {
-        if (down.shift || e.buttons === 4) cam = { ...cam, pan: [cam.pan[0] - (dx / box.w) * 2, cam.pan[1] + (dy / box.h) * 2] };
-        else ((cam = { ...cam, yaw: cam.yaw - dx * 0.4, pitch: Math.max(-89, Math.min(89, cam.pitch + dy * 0.4)) }), seen !== "free" && (seen = "free"));
-        down.x = e.clientX;
-        down.y = e.clientY;
-        tween++;
-      }
-      return;
-    }
+  function buildFrame() {
+    const f = scene?.framing();
+    return f && f.radius_m > 0 ? { about: `design:${recipe.name}`, ...f } : null;
+  }
+  // Hover says what is under the pointer while no button is down; a press that did not move picks or places.
+  function stageHover(e: PointerEvent) {
+    if (e.buttons) return;
     hoverAt(local(e));
   }
-  function stageUp(e: PointerEvent) {
-    const d = down;
-    down = null;
-    if (!d || d.moved) return;
+  function pressAt(e: PointerEvent) {
     const L = local(e);
     if (viewStyle === "flat") return;
     const h = pickAt(L.x, L.y);
@@ -685,15 +709,18 @@
     selected = h.part;
     if (h.part) tab = "part";
   }
+  // Over the chosen part the wheel stretches it (taken here, before the camera controller sees it); elsewhere the
+  // controller zooms.
   function stageWheel(e: WheelEvent) {
     if (viewStyle === "flat") return;
-    e.preventDefault();
     const L = local(e);
     // Over the selected part the wheel stretches it, Shift widens; elsewhere it zooms.
     if (!placing && selected && !readonly) {
       const h = pickAt(L.x, L.y);
       const grp = groupOf(selected);
       if (h.part && grp.includes(h.part) && chosen) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         const p = chosen.part;
         const k = e.deltaY < 0 ? 1.06 : 1 / 1.06;
         const base = partOf(chosen.built.part);
@@ -709,7 +736,6 @@
         return;
       }
     }
-    cam = { ...cam, zoom: Math.max(0.3, Math.min(40, cam.zoom * Math.exp(-e.deltaY * 0.0015))) };
   }
   let wheelBusy = false;
   let wheelT: ReturnType<typeof setTimeout> | undefined;
@@ -822,7 +848,7 @@
         </div>
       {/if}
     {:else}
-      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointerdown={stageDown} onpointermove={stageMove} onpointerup={stageUp} onpointercancel={() => (down = null)} onpointerleave={() => (tip = null)} onwheel={stageWheel}></canvas>
+      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
       {#if noGpu}<p class="nogpu">This device cannot draw 3D: Chart shows the build's side and top.</p>{/if}
     {/if}
     <div class="viewbar">

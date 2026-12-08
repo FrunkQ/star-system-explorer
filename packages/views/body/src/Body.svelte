@@ -120,10 +120,12 @@
     const isTrue = shownView.style === "true";
     aurora = null;
     if (!sub || sub.kind === "star" || !got || !isTrue) return;
-    const key = `${sys}|${sub.address}`;
-    if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
     let live = true;
     void (async () => {
+      // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
+      const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+      if (!live) return;
+      if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
       const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition });
       if (!live) return;
       auroraCache.set(key, v);

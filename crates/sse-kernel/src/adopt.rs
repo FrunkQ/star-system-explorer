@@ -1858,6 +1858,44 @@ fn orbit_ground(
     )
 }
 
+/// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
+/// key in the store (the record [`orbit_ground`] asks with: settings, seed,
+/// snapped date and options), its surface record `v`, and its facts and
+/// those of every body it goes round (its star's light reaches its ground).
+/// None outside a call or with keeping off.
+#[allow(clippy::too_many_arguments)]
+fn picture_key(
+    s: &sse_surface::SurfaceSettings,
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+    shift_gyr: f64,
+    v: &serde_json::Value,
+) -> Option<String> {
+    let mut opts = sse_surface::survey::SurveyOptions::default();
+    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
+    let atlas =
+        sse_kept::key::<sse_surface::kept::GroundAtlas>(&sse_surface::kept::AtlasAsk::new(
+            s,
+            sse_surface::detail::Level::Orbit,
+            b,
+            seed,
+            (b.age_gyr + shift_gyr).max(0.0),
+            &opts,
+        ))?;
+    let mut h = sse_kept::Hashing::new("sse-kernel.picture");
+    h.bytes(&atlas.0);
+    h.value(v).expect("plain data");
+    let mut at = Some(b.address.clone());
+    while let Some(a) = at {
+        h.value(&facts.get(&a)).expect("plain data");
+        at = a.parent();
+    }
+    Some(h.finish().hex())
+}
+
 /// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
 pub(crate) fn belt_of(
     facts: &Facts,
@@ -1959,6 +1997,8 @@ pub(crate) struct TileAsk {
     /// draws it (the Energy flow card reads it from `survey_surface`; audit
     /// `slow-work-2026-12-06` item 2).
     pub core_steps: bool,
+    /// KR2c: each surface record's `kept.picture` key.
+    pub picture_keys: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2137,6 +2177,69 @@ fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
     serde_json::json!({
         "body": tr.body, "face": tr.face, "level": tr.level, "x": tr.x, "y": tr.y,
         "why": why,
+    })
+}
+
+/// One world's result from a system read (`body_result`): the value at
+/// `key` (dotted, as `core.dynamo_now`) in the world's surface record, the
+/// same as `resolved_system` gives, working out only what the key needs. A
+/// key the heat history never changes reads the envelope before the history;
+/// another key of the envelope reads the kept envelope; any other key of
+/// the record reads the whole system. Null where the record has no number or
+/// yes or no there.
+pub(crate) fn body_result(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    body: &str,
+    key: &str,
+    run: Option<&SystemRun>,
+) -> Result<serde_json::Value, Response> {
+    let head = key.split('.').next().unwrap_or("");
+    let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
+        let s = sse_surface::settings();
+        let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
+        let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
+            return Ok(serde_json::Value::Null);
+        };
+        let env = if sse_surface::BEFORE_HISTORY.contains(&key) {
+            sse_surface::envelope_before(&s, b)
+        } else {
+            sse_surface::envelope(&s, b)
+        };
+        serde_json::to_value(env).expect("plain data")
+    } else {
+        let all = resolved_system(
+            ch,
+            seed,
+            system,
+            None,
+            &[],
+            TileAsk {
+                core_steps: true,
+                ..TileAsk::default()
+            },
+            run,
+        )?;
+        let Some(v) = all
+            .surfaces
+            .into_iter()
+            .find(|v| v.get("address").and_then(|a| a.as_str()) == Some(body))
+        else {
+            return Ok(serde_json::Value::Null);
+        };
+        v
+    };
+    let mut at = &record;
+    for part in key.split('.') {
+        match at.get(part) {
+            Some(v) => at = v,
+            None => return Ok(serde_json::Value::Null),
+        }
+    }
+    Ok(match at {
+        serde_json::Value::Number(_) | serde_json::Value::Bool(_) => at.clone(),
+        _ => serde_json::Value::Null,
     })
 }
 
@@ -2425,6 +2528,16 @@ pub(crate) fn resolved_system(
                             }
                             v["top_layer"] = rec;
                         }
+                    }
+                }
+                // KR2c: a screen keeps a world's picture until this key moves:
+                // an edit to one world redraws that world alone. The season is
+                // the screen's to add until the grain rows snap it here.
+                if ask.picture_keys {
+                    if let Some(k) =
+                        picture_key(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr, &v)
+                    {
+                        v["kept"] = serde_json::json!({ "picture": k });
                     }
                 }
                 // What stains its ground (TRUE4), when this read asks for its

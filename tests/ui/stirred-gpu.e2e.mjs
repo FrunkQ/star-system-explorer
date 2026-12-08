@@ -3,19 +3,16 @@
 // temporary folder, serves it, carries a 64-cell patch on Neptune both ways and compares where each cell is read.
 // Usage: node tests/ui/stirred-gpu.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const dir = mkdtempSync(join(tmpdir(), "stirred-gpu-"));
 await build({ root: "tests/ui/stirred-gpu", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
-const port = 9700 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 // Float32 against float64 over a thousand steps. Where the cloud was carried from agrees to a kilometre or so; where
 // it is read is that place drifted along its row for its age, so a carried latitude off by 0.001° (a float's worth over
 // a thousand steps) moves the read by the jet's shear times the age: tens of kilometres at three weeks, the processor's
