@@ -208,6 +208,12 @@ export interface ViewSession {
   /** Apply a set_value on a branch only. The main chronicle and its state hash do not move. */
   branchSend(branch: string, intent: Intent): Promise<IntentResult>;
   branchStateHash(branch: string, at_yr?: number): Promise<string>;
+  /**
+   * One world's result from a system read, by its key in the surface record (`locked`, `core.dynamo_now`), on the
+   * main line or a what-if branch: what `resolvedSystem` gives there as a number (a yes or no as 1 or 0), null where
+   * the record has none. The kernel works out only what the key needs (GM only).
+   */
+  bodyResult(system: string, body: string, key: string, branch?: string): Promise<number | null>;
   /** Drop a branch and everything on it. */
   discardBranch(branch: string): Promise<boolean>;
   /** Read a V3 save into facts and a difference report; writes nothing (GM only). */
@@ -1141,6 +1147,13 @@ export class Session implements ViewSession {
     const at_s = at_yr === undefined ? 9_223_372_036_854_775_807n : yearsToSeconds(at_yr);
     const r = await this.#call({ op: "branch_state_hash", branch, at_s });
     return r.type === "state_hash" ? String(r.hash) : "";
+  }
+
+  async bodyResult(system: string, body: string, key: string, branch?: string): Promise<number | null> {
+    if (this.seat.authority !== "gm") return null;
+    const r = await this.#call({ op: "body_result", system, body, key, ...(branch ? { branch } : {}) });
+    if (r.type !== "body_result") return null;
+    return typeof r.value === "number" ? r.value : typeof r.value === "boolean" ? (r.value ? 1 : 0) : null;
   }
 
   async discardBranch(branch: string): Promise<boolean> {
