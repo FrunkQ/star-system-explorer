@@ -17,17 +17,31 @@ import { audienceOf, decide, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
 import { publicExport } from "./campaign.ts";
+import { EVERYONE, audienceList, sees } from "./access.ts";
 import { gunzipText, gzipText } from "./zip.ts";
 import { fromBase64, toBase64 } from "./chronicle-pack.ts";
 
 export const P2P_PROTOCOL = "sse.p2p/1";
 
+/**
+ * The GM's peer id in every room. Players take the universe's changes (manifest, events, state, beats, answers) only
+ * from it; the relay stamps `from` from the socket (worker/index.js), and every hub here stamps it too.
+ */
+export const GM_PEER = "gm";
+
 /** One authored event as it travels: the intent the GM applied and what the kernel said. */
 export interface LogEntry {
   seq: number;
-  intent: Intent;
+  /** Absent when `withheld`. */
+  intent?: Intent;
   event_id: string;
   state_hash: string;
+  /**
+   * A change this screen's seat may not see (a GM note, or a note, holding or link for another audience: the one
+   * permission check, access.ts `sees`). It sits in the campaign record, outside the universe's state hash, so the
+   * screen skips it and the hash still agrees.
+   */
+  withheld?: true;
 }
 
 export type { Shown } from "./seat.ts";
@@ -53,8 +67,10 @@ export interface Manifest {
   state_hash: string;
   clock_yr: number;
   data_views: string[];
-  /** The seats of this session (V5: what each may ask for; the table is "table"). */
+  /** The seats this screen may know of: its own (V5: what it may ask for; the table is "table"). */
   seats: Seat[];
+  /** The seat the GM's machine joined this screen as (its link's seat when the link's key held, else the table). */
+  you?: string;
   /** What the table is shown; absent on a session from before it (the screen's own scope then). */
   shown?: Shown;
   /** The party's ship and where it is (travel's `PartyShip`): the table always knows it. */
@@ -67,16 +83,17 @@ export interface Manifest {
 
 export type Wire =
   /** `screen` (Switchboard, PB1): the screen's own id kept on its device, its name, and the role (seat) it would like. */
-  | { t: "hello"; from: string; protocol: string; seat?: string; screen?: ScreenHello }
+  /** A screen's hello goes to the GM's machine only (`to`): it carries the seat's key, which no other screen may read. */
+  | { t: "hello"; from: string; to?: string; protocol: string; seat?: string; screen?: ScreenHello; key?: string }
   | { t: "manifest"; to: string; manifest: Manifest }
-  | { t: "event"; run: string; entry: LogEntry }
+  | { t: "event"; run: string; to?: string; entry: LogEntry }
   /** Session state for screens: the clock, the data views granted, and (V10) the seats when the GM changes them. */
-  | { t: "state"; run: string; clock_yr: number; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
+  | { t: "state"; run: string; to?: string; clock_yr: number; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
   | { t: "beat"; run: string; seq: number; state_hash: string }
-  | { t: "snapshot"; from: string }
+  | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
   /** V5: a player's request, by seat; it becomes an event only if the GM approves it. */
-  | { t: "request"; run: string; from: string; seat: string; id: string; intent: Intent }
+  | { t: "request"; run: string; from: string; to?: string; seat: string; id: string; intent: Intent }
   | { t: "answer"; run: string; to: string; id: string; status: "approved" | "declined"; reason?: string; event_id?: string }
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
@@ -223,13 +240,15 @@ export interface Hub {
 }
 
 /** Two or more hubs wired together in memory (tests). */
-export function memoryRoom(): { hub(id: string): Hub; drop(id: string): void } {
+export function memoryRoom(): { hub(id: string): Hub; drop(id: string): void; undrop(id: string): void } {
   const members = new Map<string, ((m: Wire) => void)[]>();
   const dropped = new Set<string>();
   const deliver = (from: string, m: Wire) => {
     if (dropped.has(from)) return;
-    const copy = JSON.parse(JSON.stringify(m)) as Wire;
-    for (const [id, cbs] of [...members.entries()]) if (id !== from && !dropped.has(id)) queueMicrotask(() => cbs.forEach((cb) => cb(copy)));
+    // As the relay does: `from` is stamped from the sender, and a message naming `to` reaches that one member.
+    const copy = { ...(JSON.parse(JSON.stringify(m)) as object), from } as Wire;
+    const to = (m as { to?: unknown }).to;
+    for (const [id, cbs] of [...members.entries()]) if (id !== from && !dropped.has(id) && (typeof to !== "string" || to === id)) queueMicrotask(() => cbs.forEach((cb) => cb(copy)));
   };
   return {
     hub(id: string): Hub {
@@ -245,6 +264,7 @@ export function memoryRoom(): { hub(id: string): Hub; drop(id: string): void } {
       };
     },
     drop: (id) => void dropped.add(id),
+    undrop: (id) => void dropped.delete(id),
   };
 }
 
@@ -253,9 +273,13 @@ export function broadcastHub(room: string, id: string): Hub {
   const ch = new BroadcastChannel(`sse4.room.${room}`);
   return {
     id,
-    send: (m) => ch.postMessage(m),
+    // As the relay does: `from` is the sender's id, and a message naming `to` is for that one screen.
+    send: (m) => ch.postMessage({ ...m, from: id }),
     onMessage(cb) {
-      const f = (e: MessageEvent) => cb(e.data as Wire);
+      const f = (e: MessageEvent) => {
+        const to = (e.data as { to?: unknown } | null)?.to;
+        if (typeof to !== "string" || to === id) cb(e.data as Wire);
+      };
       ch.addEventListener("message", f);
       return () => ch.removeEventListener("message", f);
     },
@@ -270,8 +294,19 @@ export function broadcastHub(room: string, id: string): Hub {
  * `opened` settles true on the first connection, false if none within
  * `timeoutMs` (the caller may then use a same-browser room instead).
  */
-export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number } = {}): Hub & { opened: Promise<boolean> } {
+/**
+ * A fresh key for one screen's place in a relay room: the room keeps its hash, and refuses any other screen that
+ * joins under the same id (the GM's `gm`, or a player screen's id, which the room's messages show to all).
+ */
+export function gmRoomKey(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number; key?: string } = {}): Hub & { opened: Promise<boolean> } {
   const url = new URL(`signal/${room}?peer=${encodeURIComponent(id)}`, site);
+  // Every screen joins with a key of its own, kept for its reconnects (worker/index.js).
+  url.searchParams.set("key", opts.key ?? gmRoomKey());
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const cbs: ((m: Wire) => void)[] = [];
   const waiting: string[] = [];
@@ -299,14 +334,18 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
     };
     s.onmessage = (e) => {
       let got: ReturnType<ReturnType<typeof partJoiner>>;
+      let stamp: string | undefined;
       try {
         const raw = String(e.data);
-        got = join(JSON.parse(raw) as { t?: unknown; from?: unknown }, raw);
+        const outer = JSON.parse(raw) as { t?: unknown; from?: unknown };
+        got = join(outer, raw);
+        stamp = typeof outer.from === "string" ? outer.from : undefined;
       } catch {
         return; // not ours
       }
       if (!got) return;
       const g = got;
+      const from = stamp;
       incoming = incoming.then(async () => {
         let m: Wire & { from?: string };
         try {
@@ -314,6 +353,8 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
         } catch {
           m = { t: "broken", reason: "a zipped message could not be unzipped" };
         }
+        // The room stamps `from` on what it passes; a message rejoined from parts takes its parts' stamp.
+        if (from !== undefined && m && typeof m === "object") m.from = from;
         if (m && typeof m === "object" && typeof m.t === "string") cbs.forEach((cb) => cb(m));
       });
     };
@@ -367,6 +408,20 @@ export function multiHub(id: string, hubs: Hub[]): Hub {
   };
 }
 
+/** Ops whose write carries an audience: a note, a holding, a link. Only these are ever withheld from a screen. */
+const AUDIENCE_WRITES = ["add_note", "hold", "set_link"];
+
+/**
+ * May a screen that sees as `audience` be sent this log entry? Everything is, except a note, holding or link whose
+ * audience it is not in (access.ts `sees`; the kernel writes one with no audience as the GM's). Those live in the
+ * campaign record, outside the universe's state hash, so a screen that skips them stays in step.
+ */
+export function entryShown(e: LogEntry, audience: string): boolean {
+  const i = e.intent as { kind?: string; op?: string; ask?: { audience?: unknown } } | undefined;
+  if (!i || i.kind !== "write" || !AUDIENCE_WRITES.includes(String(i.op))) return true;
+  return sees(audience, audienceList(i.ask?.audience ?? "gm"));
+}
+
 export interface HostState {
   run: string;
   seq: number;
@@ -396,7 +451,10 @@ export class GmHost {
   #opening_hash: string;
   #clock: number;
   #views: string[];
-  readonly #players = new Set<string>();
+  /** Each screen in the room and the seat the GM's machine joined it as (never what a later message names). */
+  readonly #players = new Map<string, string>();
+  /** Each seat's join key: a seat's link carries it, and a hello without it joins as the table. */
+  readonly #keys = new Map<string, string>();
   readonly #off: (() => void)[] = [];
   readonly #seats: Seat[];
   readonly #requests: PlayerRequest[] = [];
@@ -420,7 +478,7 @@ export class GmHost {
       session[APPLIED]((intent, r) => {
         const entry: LogEntry = { seq: this.#log.length + 1, intent: structuredClone(intent), event_id: r.event_id, state_hash: r.state_hash };
         this.#log.push(entry);
-        this.#hub?.send({ t: "event", run: this.#base.run, entry });
+        this.#sendEntry(entry);
         this.#changed();
       }),
       // The GM put a kept campaign in place of the universe: a new run from it. Every player is sent the new manifest
@@ -436,7 +494,7 @@ export class GmHost {
     this.#base = { ...this.#base, run: `${this.#base.run.replace(/~\d+$/, "")}~${++this.#reopenings}`, packs, opening_export: publicExport(doc) };
     this.#log.length = 0;
     this.#opening_hash = await this.#session.stateHash();
-    for (const p of this.#players) this.#hub?.send({ t: "manifest", to: p, manifest: this.manifest() });
+    for (const p of this.#players.keys()) this.#hub?.send({ t: "manifest", to: p, manifest: this.manifest(p) });
     this.#changed();
   }
 
@@ -448,9 +506,11 @@ export class GmHost {
         if (m.t === "hello" || m.t === "snapshot") {
           // A sealed seat never gets the manifest (seed, packs, log), even if it finds the shared room.
           if (m.t === "hello" && m.seat && this.#seats.find((x) => x.id === m.seat)?.sealed) return;
-          this.#players.add(m.from);
+          if (typeof m.from !== "string" || m.from === GM_PEER) return;
+          // The seat this screen is, decided here once: its link's seat when the link's key holds, else the table.
+          if (m.t === "hello" || !this.#players.has(m.from)) this.#players.set(m.from, m.t === "hello" ? this.#joinAs(m.seat, m.key) : "table");
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
-          hub.send({ t: "manifest", to: m.from, manifest: this.manifest() });
+          hub.send({ t: "manifest", to: m.from, manifest: this.manifest(m.from) });
           this.#changed();
         } else if (m.t === "request" && m.run === this.#base.run) this.#request(m);
         else if (m.t === "refused") {
@@ -477,7 +537,7 @@ export class GmHost {
   takeRequest(m: Extract<Wire, { t: "request" }>, reply: (w: Wire) => void) {
     if (m.run !== this.#base.run) return;
     if (!this.#requests.some((x) => x.from === m.from && x.id === m.id)) this.#replies.set(`${m.from}\u0000${m.id}`, reply);
-    this.#request(m);
+    this.#request(m, true);
   }
 
   /** The run id (a sealed room checks requests against it). */
@@ -485,11 +545,16 @@ export class GmHost {
     return this.#base.run;
   }
 
-  /** A player's request: checked against the seat the GM gave it, then queued for the GM (never applied here). */
-  #request(m: Extract<Wire, { t: "request" }>) {
-    const r: PlayerRequest = { id: m.id, from: m.from, seat: m.seat, intent: m.intent };
+  /**
+   * A player's request: checked against the seat the GM's machine joined that screen as (never the seat the request
+   * names), then queued for the GM (never applied here). A sealed room hands over requests it has checked itself.
+   */
+  #request(m: Extract<Wire, { t: "request" }>, sealed = false) {
+    const joined = sealed ? m.seat : this.#players.get(m.from);
+    if (!joined || joined !== m.seat) return this.#answer({ id: m.id, from: m.from, seat: m.seat, intent: m.intent }, "declined", { reason: joined ? `this screen joined as ${joined}, not ${m.seat}` : "this screen has not joined the session" });
+    const r: PlayerRequest = { id: m.id, from: m.from, seat: joined, intent: m.intent };
     if (this.#requests.some((x) => x.from === r.from && x.id === r.id)) return;
-    const seat = this.#seats.find((x) => x.id === m.seat);
+    const seat = this.#seats.find((x) => x.id === joined);
     const bad = checkIntent(m.intent);
     const d = seat && !bad ? decide(seat, m.intent) : null;
     const why = !seat ? `no seat ${m.seat} in this session` : bad ? bad : d!.action === "refuse" ? (d as { reason: string }).reason : null;
@@ -532,8 +597,14 @@ export class GmHost {
     return this.#log.length ? this.#log[this.#log.length - 1]!.state_hash : this.#opening_hash;
   }
 
-  manifest(): Manifest {
-    return { ...structuredClone(this.#base), log: structuredClone(this.#log), state_hash: this.#hash(), clock_yr: this.#clock, data_views: [...this.#views], seats: structuredClone(this.#seats), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
+  /**
+   * What joining gives one screen (`peer`; absent: the GM's own full copy): the log with what its seat may not see
+   * withheld, and only its own seat. Every other seat's set-up (audiences, auto-approve, tabletops) stays here.
+   */
+  manifest(peer?: string): Manifest {
+    const you = peer === undefined ? undefined : (this.#players.get(peer) ?? "table");
+    const log = you === undefined ? structuredClone(this.#log) : this.#log.map((e) => this.#entryFor(e, you));
+    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
   }
 
   /** The session clock, the data views players' screens may use, (V10) the seats and what the table is shown. */
@@ -545,7 +616,53 @@ export class GmHost {
     if (s.seats) this.#seats.splice(0, this.#seats.length, ...structuredClone(s.seats));
     if (s.shown) this.#shown = structuredClone(s.shown);
     if (s.party !== undefined) this.#party = s.party === null ? undefined : structuredClone(s.party);
-    this.#hub?.send({ t: "state", run: this.#base.run, clock_yr: this.#clock, data_views: [...this.#views], ...(s.seats ? { seats: structuredClone(this.#seats) } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
+    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
+    // New seats go to each screen as its own seat only; anything else goes to the room at once.
+    if (!s.seats) return this.#hub?.send(state());
+    for (const [peer, seat] of this.#players) this.#hub?.send(state(this.#seatsFor(seat), peer));
+  }
+
+  /** The seats one screen may know of (`you`; absent: the GM, every seat). */
+  #seatsFor(you: string | undefined): Seat[] {
+    if (you === undefined) return structuredClone(this.#seats);
+    return structuredClone(this.#seats.filter((x) => x.id === you));
+  }
+
+  /**
+   * The seat a hello joins as: the seat it names when that seat exists, is not sealed and the key is its own; else the
+   * table. A role with full control (GM authority) joins the same way: what it may see and do comes from its seat's
+   * authority, never from being this machine. Only the GM's own seat (`gm`, this machine) is never joined.
+   */
+  #joinAs(seat: string | undefined, key: string | undefined): string {
+    if (!seat || seat === "table" || seat === "gm") return "table";
+    const s = this.#seats.find((x) => x.id === seat);
+    return s && !s.sealed && key !== undefined && key === this.#keys.get(seat) ? seat : "table";
+  }
+
+  /** A seat's join key, made on first ask: its join link carries it (seats.ts `joinLink`). The table needs none. */
+  seatKey(seat: string): string {
+    let k = this.#keys.get(seat);
+    if (!k) {
+      const b = new Uint8Array(12);
+      crypto.getRandomValues(b);
+      k = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+      this.#keys.set(seat, k);
+    }
+    return k;
+  }
+
+  /** One log entry as a screen joined as `seat` gets it: whole, or withheld when its seat may not see it. */
+  #entryFor(e: LogEntry, seat: string): LogEntry {
+    const audience = audienceOf(this.#seats.find((x) => x.id === seat) ?? { authority: "player", audience: EVERYONE });
+    return entryShown(e, audience) ? structuredClone(e) : { seq: e.seq, event_id: "", state_hash: e.state_hash, withheld: true };
+  }
+
+  /** A new entry to every screen: once to the room when all may see it, else to each screen as its seat gets it. */
+  #sendEntry(e: LogEntry) {
+    const run = this.#base.run;
+    const all = [...this.#players.values()].every((seat) => !this.#entryFor(e, seat).withheld);
+    if (all && entryShown(e, EVERYONE)) return this.#hub?.send({ t: "event", run, entry: e });
+    for (const [peer, seat] of this.#players) this.#hub?.send({ t: "event", run, to: peer, entry: this.#entryFor(e, seat) });
   }
 
   /** What the table is shown now. */
@@ -565,6 +682,16 @@ export class GmHost {
     this.#hub?.send({ t: "bye", run: this.#base.run });
     this.#off.forEach((f) => f());
   }
+}
+
+/**
+ * One log entry on a player's kernel: replayed, giving the state hash after it; or, withheld (a change this seat may
+ * not see, in the campaign record and outside the hash), skipped, the hash unchanged from `before`.
+ */
+async function replayEntry(s: Session, e: LogEntry, before: string): Promise<string> {
+  if (e.withheld || !e.intent) return before;
+  const r = await s[REPLAY](e.intent);
+  return r.status === "applied" ? r.state_hash : "";
 }
 
 export type ReplicaStatus =
@@ -630,9 +757,12 @@ export class PlayerReplica {
     return this.#session;
   }
 
-  /** Say hello; with `screen`, as that screen (its id kept on the device, its name, the seat it would like). */
-  join(screen?: ScreenHello) {
-    this.#hello = { t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}) };
+  /**
+   * Say hello; with `screen`, as that screen (its id kept on the device, its name, the seat it would like), and with
+   * `key`, the seat's join key from its link: without the key the GM's machine joins this screen as the table.
+   */
+  join(screen?: ScreenHello, key?: string) {
+    this.#hello = { t: "hello", from: this.#hub.id, to: GM_PEER, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}), ...(key ? { key } : {}) };
     this.#hub.send(this.#hello);
   }
   #hello: Wire | null = null;
@@ -653,7 +783,7 @@ export class PlayerReplica {
     if (d.action === "refuse") return { ok: false, reason: d.reason };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
-    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, seat: this.#session.seat.id, id, intent });
+    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#session.seat.id, id, intent });
     this.onRequests(structuredClone(this.#own));
     return { ok: true, id };
   }
@@ -720,11 +850,15 @@ export class PlayerReplica {
 
   #resync(reason: string) {
     this.#set({ state: "resync", reason });
-    this.#hub.send({ t: "snapshot", from: this.#hub.id });
+    this.#hub.send({ t: "snapshot", from: this.#hub.id, to: GM_PEER });
   }
 
   async #receive(m: Wire) {
     if (this.#status.state === "reload") return;
+    // The universe's changes come from the GM's machine only: another screen in the room cannot feed this one events,
+    // seats, data views or what it is shown (the relay and every hub stamp `from`).
+    if (m.t !== "broken" && (m as { from?: unknown }).from !== GM_PEER) return;
+    if ("to" in m && typeof m.to === "string" && m.to !== this.#hub.id) return;
     // A message from the GM came in parts and one went missing (a dropped connection, say): ask again, never wait on it.
     if (m.t === "broken") return this.#session ? this.#resync(m.reason) : void (this.#hello && this.#hub.send(this.#hello));
     if (m.t === "manifest") {
@@ -750,8 +884,7 @@ export class PlayerReplica {
       const e = m.entry;
       if (e.seq <= this.#seq) return;
       if (e.seq !== this.#seq + 1) return this.#resync(`missed events ${this.#seq + 1} to ${e.seq - 1}`);
-      const r = await this.#session[REPLAY](e.intent);
-      const got = r.status === "applied" ? r.state_hash : "";
+      const got = await replayEntry(this.#session, e, this.#hash);
       if (got !== e.state_hash) return this.#resync(`state hash after event ${e.seq} differs from the GM's`);
       this.#seq = e.seq;
       this.#hash = got;
@@ -788,9 +921,10 @@ export class PlayerReplica {
       const im = await s.importChronicle(man.opening_export);
       if (!im.ok) return this.#set({ state: "reload", reason: `This screen could not open the game master's saved campaign (${im.message}). Reload to try again.` });
     }
+    let at = man.log.length ? await s.stateHash() : "";
     for (const e of man.log) {
-      const r = await s[REPLAY](e.intent);
-      if (r.status !== "applied" || r.state_hash !== e.state_hash) {
+      at = await replayEntry(s, e, at);
+      if (at !== e.state_hash) {
         return this.#set({ state: "reload", reason: `Replaying the game master's event ${e.seq} gave a different state. Reload to try again.` });
       }
     }
@@ -976,7 +1110,7 @@ export class SealedReplica {
   }
 
   join() {
-    this.#hub.send({ t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, seat: this.#seatId });
+    this.#hub.send({ t: "hello", from: this.#hub.id, to: GM_PEER, protocol: P2P_PROTOCOL, seat: this.#seatId });
   }
 
   async request(intent: Intent): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
@@ -987,7 +1121,7 @@ export class SealedReplica {
     if (d.action === "refuse") return { ok: false, reason: d.reason };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
-    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, seat: this.#seatId, id, intent });
+    this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#seatId, id, intent });
     this.onRequests(structuredClone(this.#own));
     return { ok: true, id };
   }

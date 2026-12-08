@@ -78,6 +78,10 @@ pub struct OpDef {
     pub reads: bool,
     /// Only the GM's machine sends it; players send intents.
     pub gm: bool,
+    /// Who may ask it (the one permission check, `sse_core::access`): `gm`,
+    /// `seat` (anyone at the table, reads shown through their own audience)
+    /// or a role. The kernel door refuses a caller who does not hold it.
+    pub needs: &'static str,
     /// What a device below the cost class gets instead, or a note on the cost.
     pub edge: &'static str,
     /// The response `type`s it gives besides `error`.
@@ -118,6 +122,25 @@ impl OpDef {
     pub fn fields(&self) -> impl Iterator<Item = &'static str> {
         self.args.iter().map(|a| a.name)
     }
+}
+
+/// One field of a request that says who is asking (`Request::caller_fields`).
+pub enum Who<'a> {
+    Text(&'a mut String),
+    MaybeText(&'a mut Option<String>),
+    /// An item's audience (a note, holding or link): checked where it is written.
+    Json(&'a mut Option<serde_json::Value>),
+}
+
+/// The fields of one request that say who is asking: the audience a read is
+/// shown to or a grant is for, the writer or author it is recorded under, and
+/// the seat an intent is sent from. The kernel door sets them from the caller.
+#[derive(Default)]
+pub struct CallerFields<'a> {
+    pub audience: Option<Who<'a>>,
+    pub writer: Option<Who<'a>>,
+    pub by: Option<Who<'a>>,
+    pub seat: Option<Who<'a>>,
 }
 
 /// A request's `at_s` as a whole second on the campaign clock
@@ -342,6 +365,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        needs = "seat",
         door = "opening",
         touches = "stack system sky flights known record clock",
         answers("stack_loaded", "stack_rejected")
@@ -357,11 +381,48 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        needs = "seat",
         door = "opening",
         touches = "stack system sky flights known record clock branches jobs session",
         answers = "universe_opened"
     )]
     OpenUniverse { id: String, seed: String },
+    /// Who asks from here on (the one permission check, `sse_core::access`):
+    /// a seat `{seat, authority, audience, roles?}`. A kernel starts as the
+    /// game master's; a player's session lowers it after opening, and it
+    /// never goes back up: once lowered, only the same seat may be set again.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        touches = "session system sky flights stack record known branches jobs clock",
+        answers = "caller_set"
+    )]
+    SetCaller {
+        #[ts(
+            type = "{ seat: string; authority: \"gm\" | \"player\"; audience: string; roles?: string[] }"
+        )]
+        caller: serde_json::Value,
+    },
+    /// Apply one change the game master's machine already decided and logged
+    /// (a player's screen replaying the GM's log, p2p.ts): `request` runs as
+    /// the GM's. On a player's own machine this is a trust point the room
+    /// guards (changes are taken from the GM's machine only); it gives no
+    /// more than that machine could already do to itself.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        touches = "system clock sky flights stack record known branches jobs session",
+        answers = "authored",
+        edge = "the request's own cost"
+    )]
+    Replay {
+        #[ts(type = "Request")]
+        request: Box<Request>,
+    },
     /// Set one authored fact (`edit`: an address, a field, a value and the
     /// date it holds from), chronicled as one `authored.set` event. A tag set
     /// on keeps its exclusive group and joins the campaign's tags.
@@ -510,6 +571,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        needs = "seat",
         door = "local",
         touches = "branches",
         answers = "branch_opened"
@@ -520,6 +582,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        needs = "seat",
         door = "local",
         touches = "branches",
         answers = "authored"
@@ -544,6 +607,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        needs = "seat",
         door = "local",
         touches = "branches",
         answers = "discarded"
@@ -555,6 +619,7 @@ pub enum Request {
         trivial,
         writes,
         door = "local",
+        needs = "seat",
         touches = "jobs",
         answers = "job_started",
         edge = "the job itself has a cost class by size"
@@ -565,6 +630,7 @@ pub enum Request {
         light,
         writes,
         door = "local",
+        needs = "seat",
         touches = "jobs",
         answers("job_done", "job_progress"),
         edge = "budget bounds the work per call, so a step never blocks for long"
@@ -574,6 +640,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        needs = "seat",
         door = "local",
         touches = "jobs",
         answers = "job_cancelled"
@@ -861,6 +928,7 @@ pub enum Request {
         door = "shared",
         touches = "system sky record",
         writes_when = "from_star",
+        needs = "seat",
         answers = "formation_ran",
         edge = "one formation pipeline run; with pins, one per candidate history"
     )]
@@ -2613,6 +2681,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "chronicle_exported",
         edge = "linear in the events"
     )]
@@ -2623,6 +2692,7 @@ pub enum Request {
         light,
         writes,
         door = "opening",
+        needs = "seat",
         touches = "stack system sky flights known record clock branches jobs session",
         answers = "chronicle_imported",
         edge = "linear in the events; replaces the open universe"
@@ -2774,6 +2844,7 @@ pub enum Request {
     #[op(
         light,
         reads,
+        needs = "gm",
         answers = "record_read",
         edge = "linear in the record events"
     )]
@@ -3712,6 +3783,7 @@ pub enum Request {
         light,
         writes,
         door = "local",
+        needs = "seat",
         touches = "flights",
         answers = "flights_held",
         edge = "parses the logs; solved on the first read in each system"
@@ -3810,6 +3882,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        needs = "seat",
         touches = "session record",
         gm,
         answers = "intent_sent",
@@ -5402,6 +5475,10 @@ pub enum Response {
     UniverseOpened {
         root: String,
         manifest_id: String,
+    },
+    CallerSet {
+        seat: String,
+        audience: String,
     },
     Authored {
         event_id: String,

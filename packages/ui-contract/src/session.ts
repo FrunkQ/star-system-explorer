@@ -59,7 +59,8 @@ export interface PackCalendar {
   format: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
-import { readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
+import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
+import { mayNot } from "./access.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
@@ -788,6 +789,12 @@ export class Session implements ViewSession {
     }
     const r = await call(client, { op: "open_universe", id: universe.id, seed: universe.seed });
     if (r.type !== "universe_opened") throw new Error(`kernel would not open the universe: ${JSON.stringify(r)}`);
+    // Who asks from here on (the one permission check, access.ts): a player's seat lowers its kernel once, after
+    // opening, and the kernel then answers every ask as that seat (its own audience; the GM's ops refused).
+    if (seat.authority !== "gm") {
+      const c = await call(client, { op: "set_caller", caller: { seat: seat.id, authority: seat.authority, audience: audienceOf(seat), ...(seat.roles?.length ? { roles: seat.roles } : {}) } });
+      if (c.type !== "caller_set") throw new Error(`kernel would not take the seat ${seat.id}: ${JSON.stringify(c)}`);
+    }
     const s = new Session(client, seat, { ...universe, root: String(r.root) }, scratch);
     s.#flows = flows;
     s.#opening = structuredClone(packs) as PackDoc[];
@@ -918,10 +925,16 @@ export class Session implements ViewSession {
 
   /**
    * Every kernel request but the opening goes through here. A write to the shared universe is refused unless it comes
-   * through the intent path (`door`), so it is always applied, logged and replayed on players' screens (writes.ts). `lane` asks on the binary lane (OT2).
+   * through the intent path (`door`), so it is always applied, logged and replayed on players' screens (writes.ts). `how.lane` asks on the binary lane (OT2); `how.replay` applies a change the GM's machine already decided.
    */
-  #call(request: unknown, door = false, lane = false): Promise<Raw> {
+  #call(request: unknown, door = false, how: { replay?: boolean; lane?: boolean } = {}): Promise<Raw> {
+    const { replay = false, lane = false } = how;
     const op = (request as { op?: unknown } | null)?.op;
+    // The one permission check: what the op table says the op needs, against this session's seat. A change the GM's
+    // machine already decided and logged is replayed as the GM's (`replay`), never re-judged here.
+    if (replay) return this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+    const no = typeof op === "string" ? mayNot(this.#caller, op, needsOf(op)) : null;
+    if (no) return Promise.resolve({ type: "error", code: "not_permitted", message: no });
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
     const writes = typeof op !== "string" || way !== "read" || !readsOnly(op);
@@ -1057,11 +1070,16 @@ export class Session implements ViewSession {
     this.#grantedViews = [...views];
   }
 
-  /** Apply an intent the GM already applied (no seat check). */
+  /** Apply an intent the GM already applied: no seat check; the kernel runs it as the GM's (its `replay` op). */
   [REPLAY](intent: Intent): Promise<IntentResult> {
     const bad = checkIntent(intent);
     if (bad) return Promise.resolve({ status: "refused", reason: bad });
-    return this.#apply(intent);
+    return this.#apply(intent, this.seat.authority !== "gm");
+  }
+
+  /** This session's seat as the one permission check sees it. */
+  get #caller() {
+    return { seat: this.seat.id, authority: this.seat.authority, audience: audienceOf(this.seat), roles: this.seat.roles ?? [] };
   }
 
   async send(intent: Intent): Promise<IntentResult> {
@@ -1073,16 +1091,18 @@ export class Session implements ViewSession {
       this.#pending.push(intent);
       return { status: "pending", intent };
     }
-    return this.#apply(intent);
+    // A player seat's intent its auto-approve covers was decided just now by the one rule (decide, the kernel's GATES):
+    // its kernel applies it as decided, the GM's way (`replay`), since the kernel lets a player write nothing directly.
+    return this.#apply(intent, this.seat.authority !== "gm");
   }
 
   // Intents apply one at a time, in the order they were sent: each one's state hash is the state after it, so two
   // sent together (a flight log entry and a tank level) must not interleave, or the players' copy replays them in a
   // different order from the one the hashes were taken in and falls out of step.
   #applying: Promise<unknown> = Promise.resolve();
-  #apply(intent: Intent): Promise<IntentResult> {
+  #apply(intent: Intent, replay = false): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
-      const r = await this.#applyRaw(intent);
+      const r = await this.#applyRaw(intent, replay);
       this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
@@ -1091,9 +1111,9 @@ export class Session implements ViewSession {
     return run;
   }
 
-  async #applyRaw(intent: Intent): Promise<IntentResult> {
+  async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
     this.#era++;
-    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true);
+    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true, { replay });
     if (intent.kind === "adopt_physics" || intent.kind === "stack_packs") {
       if (r.type !== "stack_loaded") return { status: "refused", reason: String(r.report ?? r.message ?? JSON.stringify(r)) };
       if (intent.kind === "adopt_physics") this.#campaign = intent.pack === null ? null : (structuredClone(intent.pack) as unknown as PackDoc);
@@ -1369,7 +1389,7 @@ export class Session implements ViewSession {
 
   async groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads a world's ground" };
-    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, true);
+    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, { lane: true });
     return r.type === "ground_read" ? { ok: true, ground: (r as unknown as { ground: GroundCharacterRead }).ground } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

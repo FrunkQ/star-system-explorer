@@ -41,6 +41,30 @@ Open a new, empty universe named `id` (its root address) from `seed` (any text),
 | `id` | `String` | required |  |
 | `seed` | `String` | required |  |
 
+## `set_caller`
+
+Who asks from here on (the one permission check, `sse_core::access`): a seat `{seat, authority, audience, roles?}`. A kernel starts as the game master's; a player's session lowers it after opening, and it never goes back up: once lowered, only the same seat may be set again.
+
+- trivial, writes (local); touches session, system, sky, flights, stack, record, known, branches, jobs, clock
+- Answers: `caller_set`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `caller` | `serde_json::Value` | required |  |
+
+## `replay`
+
+Apply one change the game master's machine already decided and logged (a player's screen replaying the GM's log, p2p.ts): `request` runs as the GM's. On a player's own machine this is a trust point the room guards (changes are taken from the GM's machine only); it gives no more than that machine could already do to itself.
+
+- trivial, writes (local); touches system, clock, sky, flights, stack, record, known, branches, jobs, session
+- Answers: `authored`
+- Edge: the request's own cost
+
+| argument | type | | what |
+|---|---|---|---|
+| `request` | `Box<Request>` | required |  |
+
 ## `set_authored`
 
 Set one authored fact (`edit`: an address, a field, a value and the date it holds from), chronicled as one `authored.set` event. A tag set on keeps its exclusive group and joins the campaign's tags.

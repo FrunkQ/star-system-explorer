@@ -52,7 +52,7 @@ try {
   };
   const wallCard = await open("wall");
   const wall = await wallCard.locator("[data-seat-embed^='wall-']").getAttribute("href");
-  assert.match(wall, /seat=wall-[0-9a-f]{6}&embed=1$/);
+  assert.match(wall, /seat=wall-[0-9a-f]{6}&key=[0-9a-f]+&embed=1$/);
   await wallCard.locator("[data-role-card-close]").click();
   // V3 gap 25: a brand on the role's screens.
   await addRole("Crew", (c) => c.locator("[data-role-brand]").fill("Vesh Navy"));
