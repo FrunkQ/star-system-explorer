@@ -110,6 +110,8 @@ export const OPS = {
   holdings_in: { cost: "light", reads: true, gm: false, answers: ["holdings_listed"] },
   set_link: { cost: "trivial", reads: false, gm: true, answers: ["link_set"] },
   links_in: { cost: "light", reads: true, gm: false, answers: ["links_listed"] },
+  keep_design: { cost: "trivial", reads: false, gm: true, answers: ["design_kept"] },
+  designs: { cost: "light", reads: true, gm: false, answers: ["designs_listed"] },
   set_light: { cost: "trivial", reads: false, gm: true, answers: ["light_set"] },
   lights_in: { cost: "light", reads: true, gm: false, answers: ["lights_listed"] },
   set_tech: { cost: "trivial", reads: false, gm: true, answers: ["tech_set"] },
