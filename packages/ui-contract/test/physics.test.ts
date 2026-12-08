@@ -21,6 +21,8 @@ const pack: PackDoc = json("packs/base-physics/pack.json");
 const scene: SystemScene = json("packages/shell/src/documents/kestrel.scene.json");
 const doc: DerivationDoc = json("packages/shell/src/documents/derivations.base.json");
 const CLIMATE = "sse.base.planet-climate";
+/** A workspace at the scene's own now. */
+const freshWorkspace = () => plainWorkspace(scene.now_yr);
 const TARN = "u:kestrel/sys:1/body:3";
 
 test("flows draw left to right by depth", () => {
@@ -42,7 +44,7 @@ test("open a real flow, change a setting, confirm the checks it moves, adopt, un
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), scene.universe, [pack], k.scratch);
-    const ws = plainWorkspace(scene.now_yr);
+    const ws = freshWorkspace();
     const shipped = await deriveScene(s, scene, doc);
     const tarn0 = shipped.subjects.find((x) => x.address === TARN)!;
     const surf0 = tarn0.facts.find((f) => f.field === "surface_k")!;
@@ -142,7 +144,7 @@ test("Orac's sample requests are valid and say they are samples", async () => {
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), scene.universe, [pack], k.scratch);
-    const ws = plainWorkspace(scene.now_yr);
+    const ws = freshWorkspace();
     const { requests } = json("packages/shell/src/documents/orac.requests.json");
     for (const r of requests) {
       assert.equal(r.fixture, true);
@@ -166,7 +168,7 @@ test("add a term (+c): a Number at 0 carries the output's unit and changes nothi
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), scene.universe, [pack, json("packs/base-reference/pack.json")], k.scratch);
-    const ws = plainWorkspace(scene.now_yr);
+    const ws = freshWorkspace();
     const block = "sse.climate.equilibrium_temperature";
     const f = await s.formOfBlock!({ block });
     assert.ok(f.ok && f.result.form);
