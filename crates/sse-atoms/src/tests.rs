@@ -172,10 +172,7 @@ fn declared_atom_ids() -> BTreeSet<String> {
         .map(|p| p.file_stem().expect("stem").to_string_lossy().into_owned())
         .collect();
     on_disk.sort();
-    let mut read: Vec<String> = formulas::files()
-        .iter()
-        .map(|(f, _)| f.to_string())
-        .collect();
+    let mut read: Vec<String> = formulas::FAMILIES.iter().map(|f| f.to_string()).collect();
     read.sort();
     assert_eq!(
         on_disk, read,
@@ -645,6 +642,15 @@ fn build_pack() -> serde_json::Value {
         .iter()
         .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
         .collect();
+    // ER3a: the formulas are the base pack's data, in the order of
+    // `formulas::FAMILIES`, so the library loads from the stack.
+    let formulas: Vec<serde_json::Value> = formulas::FAMILIES
+        .iter()
+        .map(|f| {
+            let p = root().join(format!("packs/base-physics/formulas/{f}.json"));
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+        })
+        .collect();
     serde_json::json!({
         "format": "sse.pack/1",
         "id": "sse.base-physics",
@@ -656,6 +662,7 @@ fn build_pack() -> serde_json::Value {
             "quantity_kinds": kinds().into_values().collect::<Vec<_>>(),
             "units": units(),
             "flows": flows,
+            "formulas": formulas,
         }
     })
 }

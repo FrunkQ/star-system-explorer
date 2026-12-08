@@ -32,7 +32,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod blocks;
-pub use blocks::{Blocks, SettingEdit, SHIPPED_BY};
+pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
 pub mod table;
@@ -85,7 +85,8 @@ struct HashInput<'a> {
     sheet: &'a BTreeMap<String, BTreeMap<String, serde_json::Map<String, serde_json::Value>>>,
     units: Vec<&'a sse_core::quantity::Unit>,
     kinds: Vec<&'a sse_core::QuantityKind>,
-    blocks: &'a str,
+    /// The library in force ([`Blocks::hash`], ER3a).
+    blocks: String,
     flows: BTreeMap<&'a str, &'a sse_flow::FlowDoc>,
     boxes: &'a BTreeMap<String, sse_flow::BoxDoc>,
     settings: BTreeMap<&'a str, Vec<&'a Value>>,
@@ -93,23 +94,6 @@ struct HashInput<'a> {
     /// are none, so a stack without them keeps its physics hash.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     block_edits: Vec<(&'a str, &'a sse_pack::BlockEdit)>,
-}
-
-/// The hash of the shipped block library: every formula file's text and
-/// every block's id. It is the same on every device (no physics edit can
-/// reach it until ER3 loads blocks from the stack).
-pub fn blocks_hash() -> &'static str {
-    static H: OnceLock<String> = OnceLock::new();
-    H.get_or_init(|| {
-        let ids: Vec<String> = sse_atoms::atoms()
-            .iter()
-            .map(|a| format!("{}@{}", a.decl().id, a.decl().version))
-            .collect();
-        let files: Vec<(&str, &str)> = sse_atoms::formulas::files();
-        ContentHash::of(&(files, ids))
-            .expect("the block library hashes")
-            .hex()
-    })
 }
 
 impl Physics {
@@ -170,7 +154,7 @@ impl Physics {
                 .iter()
                 .flat_map(|p| &p.provides.quantity_kinds)
                 .collect(),
-            blocks: blocks_hash(),
+            blocks: blocks.hash().hex(),
             flows: resolved
                 .map(|r| r.flows.iter().map(|(k, f)| (k.as_str(), &f.doc)).collect())
                 .unwrap_or_default(),
