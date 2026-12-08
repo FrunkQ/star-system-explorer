@@ -45,7 +45,13 @@ flow.
   reach yet with the reason, the checks it moves with "That is what I mean", Adopt / Discard, the adopted sets with
   Withdraw and Undo the last, and Orac's proposals (and the shipped sample) to open as the draft or decline. Before is
   the physics in force, not the shipped physics. Adopt is offered only on a fresh answer.
-- Phone: the block page goes to one column, the action sheets to the foot of the screen.
+- Phone: the block page goes to one column; an action's sheet opens under the actions and scrolls into view (a sheet
+  fixed to the foot was covered by the time bar).
+- **Two BE3 kernel faults the browser test found.** Two adopted sets that depart from the same check built two fudge
+  rows with one id, so the pack would not load: the later departure now replaces the earlier row, which keeps what the
+  shipped check stood for. And with a campaign pack in force that gives a block a new working, trying the sets without
+  that set still used the working in force (`library_with` served the library in force when a set had no fills), so
+  withdrawing it was refused: sets are now always tried on the library below the campaign's pack.
 
 ## Tests
 
@@ -57,7 +63,10 @@ flow.
   shipped stack hash; a player's adoption waits for the GM; Orac's sample opens as the draft.
 - `tests/ui/shell.e2e.mjs` (U3, CI already runs it): the setting path through the Draft card, then "Change this" on
   Tarn's surface temperature, a factor added, its checks confirmed, adopted as a second set and withdrawn.
-- Golden: area `physics-creator` gains `form_of_block` and a `make number` case. No core golden line moves.
+- `form_tests.rs` also: two sets departing from one check build one fudge row and load; withdrawing a working tries
+  the rest on the shipped library. Both seen red with their fix taken out.
+- Golden: area `physics-creator` gains `form_of_block` and a `make number` case (its line now says the Number in
+  words). No core golden line moves.
 
 ## Next
 
