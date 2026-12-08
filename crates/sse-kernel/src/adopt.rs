@@ -1609,22 +1609,14 @@ pub(crate) fn worlds_at(
             (source, spec, bodies)
         }
     };
-    // IC2: where each world's perihelion falls in its seasons, from the
-    // orbits and spin axes the kernel places at this date.
-    let mut bodies = bodies;
-    if let Some(t) = season_date(at_s, spec.as_ref()) {
-        let ls = crate::orbits::perihelion_seasons(&facts, system, t);
-        for b in &mut bodies {
-            b.perihelion_ls_deg = ls.get(&b.address).copied();
-        }
-    }
-    let mut shift_gyr = match (&spec, at_s) {
+    let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
             let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
             (a as f64 / sse_core::sheet::YR_JULIAN - now_year) / 1.0e9
         }
         _ => 0.0,
     };
+    let mut shift_gyr = date_shift_gyr;
     // One clock (top-level design 12.2): the system's own age shift makes it
     // older at every date; campaign time elapsed makes "now" later.
     let age_shift = crate::clock::age_shift_myr(&all, system);
@@ -1633,6 +1625,25 @@ pub(crate) fn worlds_at(
     shift_gyr += age_shift / 1000.0;
     if at_s == i64::MAX {
         shift_gyr += elapsed / 1000.0;
+    }
+    // IC2: where each world's perihelion falls in its seasons, from the
+    // orbits and spin axes the kernel places at the date its ground atlas is
+    // filed under (its thousand-year grain), so a clock step inside the grain
+    // keeps the atlas's record, and so its key (GA3: the measured orbits'
+    // elements wobble from day to day).
+    let mut bodies = bodies;
+    if let Some(t) = season_date(at_s, spec.as_ref()) {
+        // The shift that does not follow the date: the system's own age
+        // shift, and on no asked date the campaign's elapsed time.
+        let fixed_gyr = shift_gyr - date_shift_gyr;
+        let mut by_date: BTreeMap<i64, BTreeMap<Address, f64>> = BTreeMap::new();
+        for b in &mut bodies {
+            let at = atlas_date(spec.as_ref(), t, b.age_gyr, shift_gyr, fixed_gyr);
+            let ls = by_date
+                .entry(at)
+                .or_insert_with(|| crate::orbits::perihelion_seasons(&facts, system, at));
+            b.perihelion_ls_deg = ls.get(&b.address).copied();
+        }
     }
     let spec = spec.map(|mut sp| {
         sp.age_myr += age_shift + elapsed;
@@ -1653,6 +1664,38 @@ pub(crate) fn worlds_at(
         shift_gyr,
         measured_myr,
     })
+}
+
+/// The calendar second a world's ground atlas is filed under: the date at
+/// which the world's epoch is its atlas's snapped epoch
+/// ([`sse_surface::detail::orbit_epoch_gyr`], the rule [`ground_of`]'s record
+/// snaps with), so what the record reads at a date and the date it is filed
+/// under cannot drift apart. Worked from the snapped epoch alone, never by
+/// moving `t`, so every date inside one grain gives the same second to the
+/// bit. `shift_gyr` is the world's whole shift at `t`, `fixed_gyr` the part
+/// of it that does not follow the date. A system with no spec ties no epoch
+/// to the date: `t` is snapped to the thousand years itself.
+pub(crate) fn atlas_date(
+    spec: Option<&SystemSpec>,
+    t: i64,
+    age_gyr: f64,
+    shift_gyr: f64,
+    fixed_gyr: f64,
+) -> i64 {
+    // The Julian year as a unit (a convention, not physics in force).
+    let yr = sse_core::time::YEAR_S as f64;
+    match spec {
+        Some(sp) => {
+            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
+            let snapped = sse_surface::detail::orbit_epoch_gyr((age_gyr + shift_gyr).max(0.0));
+            m::round((now_year + (snapped - age_gyr - fixed_gyr) * 1.0e9) * yr) as i64
+        }
+        None => {
+            // In whole seconds: a date is never held as a double (TP1).
+            let grain = 1_000 * sse_core::time::YEAR_S;
+            (t + grain / 2).div_euclid(grain) * grain
+        }
+    }
 }
 
 /// PQ15: the date a picture's season is read at: the asked date, else the

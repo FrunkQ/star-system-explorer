@@ -3,7 +3,7 @@
   // A ship designed from its parts: side and top views with call-outs, a style switch and a remix button. Sizes come
   // from the kernel's `ship_sums` of the ship record (SS1, the ship blocks and the base-ships rules); the style only arranges. The design is kept as a recipe
   // ({ style, seed, overrides }), reported through `onchange` so the owner can save it with the ship.
-  import { createStage, modelOfPose, poseOfModel, type OrbitCam, designShip, fittedChecks, narrateDesign, shipLayer, shipViews, SHIP_DEVICE, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type ShipStyle, type ShipView, type ShipView3D, type Stage, needsFrom } from "../../../renderer/src/index.ts";
+  import { createStage, modelOfPose, poseOfModel, type OrbitCam, designShip, fittedChecks, narrateDesign, shipLayer, shipViews, SHIP_DEVICE, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type ShipStyle, type ShipView, type ShipView3D, type Stage, type Looks, needsFrom } from "../../../renderer/src/index.ts";
   import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec, type ShipNeeds, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
@@ -14,6 +14,7 @@
     ship,
     needs,
     styles,
+    looks,
     recipe = { style: Object.keys(styles)[0] ?? "spine", seed: 1 },
     fit = "all",
     segments = 32,
@@ -29,6 +30,8 @@
     /** The kernel's `ship_sums` needs for the ship (session.shipSums). */
     needs: ShipNeeds;
     styles: Record<string, ShipStyle>;
+    /** The material library's records (YD9: base-ships `built_materials`, `built_textures`, renderer readLooks); left out, plain paint. */
+    looks?: Looks;
     recipe?: DesignRecipe;
     fit?: "all" | "hull";
     /** Sides round each body in 3D: the device tier sets it. */
@@ -131,9 +134,9 @@
   });
   $effect(() => {
     const s = stage;
-    if (!s || !style.skin) return;
+    if (!s || !style.skin ) return;
     const p = pass;
-    void s.setLayer(shipLayer(layout, style.skin, { segments, seed, ...(p ? { pass: p } : {}) })).then((m) => {
+    void s.setLayer(shipLayer(layout, style.skin, { segments, seed, ...(looks ? { looks: [looks] } : {}), ...(p ? { pass: p } : {}) })).then((m) => {
       if (stage === s) model = m;
     });
   });

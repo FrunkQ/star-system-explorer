@@ -4,7 +4,11 @@
 // and stores no campaign data: the only thing a room keeps is a hash of each
 // screen's key, cleared a week after the room's first claim.
 //
-//   GET /signal/<room>?peer=<id>&key=<k>  (WebSocket)  join a room as <id>.
+//   GET /signal/v1/<room>?peer=<id>&key=<k>  (WebSocket)  join a room as <id>.
+//     The path carries the relay's version: a change that old screens could not
+//     follow takes a new path. Only a page on this site may join (its Origin
+//     header must be this site's, or one listed in RELAY_ORIGINS; localhost may
+//     join a relay on localhost, for `wrangler dev`).
 //     Every screen joins with a key of its own. The first to join under an id
 //     claims it; a later join under that id (a reconnect) must bring the same
 //     key or is refused (403). So no screen can take over another's id: not
@@ -14,6 +18,11 @@
 //   peer only; others go to every other peer. When a peer leaves, the others
 //   hear { t: "left", from }. A message over MAX_BYTES is refused back to its
 //   sender ({ t: "refused", reason }); screens split longer ones into parts.
+//   Each player screen may send at most RATE_MSGS messages and RATE_CHARS
+//   characters in RATE_MS; past that its messages are refused back to it (once)
+//   and not passed on. The GM's screen, which serves the table, is not limited.
+//   A room takes at most NEW_IDS_PER_MIN new screen ids a minute, and a full
+//   room still lets a screen it already holds (the GM's above all) reconnect.
 //
 // It also fetches community sector data for the Traveller pack's importer
 // (handoff 7A part 4) on the user's request, so browsers need no cross-origin
@@ -25,13 +34,32 @@
 //
 // Every answer carries the data's attribution. No campaign data is sent.
 
-const ROOM = /^\/signal\/([a-z0-9]{4,40})$/;
+export const RELAY_PATH = "/signal/v1/";
+const ROOM = /^\/signal\/v1\/([a-z0-9]{4,40})$/;
 const PEER = /^[a-z0-9-]{1,40}$/;
 const GM = "gm";
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 const CLAIM_MS = 7 * 86400 * 1000;
 const MAX_PEERS = 32;
 const MAX_BYTES = 4 * 1024 * 1024;
+const RATE_MS = 10_000;
+const RATE_MSGS = 400;
+const RATE_CHARS = 8 * MAX_BYTES;
+const NEW_IDS_PER_MIN = 30;
+const LOCAL = /^(localhost|127\.0\.0\.1)$/;
+
+/** May a page from this Origin join a room on this site? Its own site, a listed origin, or localhost to localhost. */
+export function originOk(origin, url, listed = "") {
+  if (!origin) return false;
+  if (origin === url.origin) return true;
+  if (listed.split(",").map((x) => x.trim()).filter(Boolean).includes(origin)) return true;
+  try {
+    const o = new URL(origin);
+    return LOCAL.test(o.hostname) && LOCAL.test(url.hostname) && (o.protocol === "http:" || o.protocol === "https:");
+  } catch {
+    return false;
+  }
+}
 
 const TMAP = "https://travellermap.com";
 const SECTOR = /^[A-Za-z0-9 '\-.]{1,40}$/;
@@ -108,6 +136,7 @@ export default {
     const m = ROOM.exec(url.pathname);
     if (!m) return env.ASSETS.fetch(request);
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
+    if (!originOk(request.headers.get("Origin"), url, env.RELAY_ORIGINS)) return new Response("only this site's pages may join its rooms", { status: 403 });
     const peer = url.searchParams.get("peer") ?? "";
     if (!PEER.test(peer)) return new Response("bad peer id", { status: 400 });
     if (!KEY.test(url.searchParams.get("key") ?? "")) return new Response("a screen joins with its key", { status: 403 });
@@ -123,13 +152,15 @@ async function keyHash(key) {
 export class SignalRoom {
   constructor(state) {
     this.state = state;
+    /** Per socket, its sending in the current window (kept in memory; a room woken from sleep starts afresh). */
+    this.rate = new Map();
+    /** When new screen ids joined, for NEW_IDS_PER_MIN. */
+    this.newIds = [];
   }
 
   async fetch(request) {
     const url = new URL(request.url);
     const peer = url.searchParams.get("peer");
-    const sockets = this.state.getWebSockets();
-    if (sockets.length >= MAX_PEERS) return new Response("room is full", { status: 429 });
     const key = url.searchParams.get("key") ?? "";
     if (!KEY.test(key)) return new Response("a screen joins with its key", { status: 403 });
     const hash = await keyHash(key);
@@ -138,6 +169,16 @@ export class SignalRoom {
     const stored = await this.state.storage.get(`peer:${peer}`);
     const claim = stored ?? live;
     if (claim && claim !== hash) return new Response(peer === GM ? "this room already has its GM" : "another screen holds this id", { status: 403 });
+    // Full is checked after the key: a screen the room already holds, and the GM, may always come back.
+    const held = this.state.getWebSockets(peer).length > 0;
+    if (!held && peer !== GM && this.state.getWebSockets().length >= MAX_PEERS) return new Response("room is full", { status: 429 });
+    // The GM's id can be claimed only once, so it never waits behind a burst of new screens.
+    if (!claim && peer !== GM) {
+      const now = Date.now();
+      this.newIds = this.newIds.filter((t) => now - t < 60_000);
+      if (this.newIds.length >= NEW_IDS_PER_MIN) return new Response("too many new screens at once; try again in a minute", { status: 429 });
+      this.newIds.push(now);
+    }
     if (!stored) {
       await this.state.storage.put(`peer:${peer}`, hash);
       if ((await this.state.storage.getAlarm?.()) == null) await this.state.storage.setAlarm(Date.now() + CLAIM_MS);
@@ -154,10 +195,29 @@ export class SignalRoom {
     await this.state.storage.deleteAll();
   }
 
+  /** Counts a message against its socket's window; the reason it is refused, or null. */
+  over(ws, size) {
+    // The GM's own screen serves the whole table (a manifest in parts to every screen that joins), so it is not
+    // limited here; its id is held by its key. Every other screen is.
+    if (this.state.getTags(ws)[0] === GM) return null;
+    const now = Date.now();
+    let r = this.rate.get(ws);
+    if (!r || now - r.t0 >= RATE_MS) this.rate.set(ws, (r = { t0: now, n: 0, chars: 0 }));
+    r.n += 1;
+    r.chars += size;
+    if (r.n <= RATE_MSGS && r.chars <= RATE_CHARS) return null;
+    // Told once a window, so a flood is not answered with a flood.
+    if (r.told) return "";
+    r.told = true;
+    return `this screen sent more than the room passes in ${RATE_MS / 1000} seconds (${RATE_MSGS} messages, ${RATE_CHARS} characters); the rest were not passed on`;
+  }
+
   webSocketMessage(ws, data) {
     // Never dropped in silence: the sender is told (screens send longer messages in parts, p2p.ts splitWire).
-    if (typeof data !== "string" || data.length > MAX_BYTES) {
-      const reason = typeof data !== "string" ? "the room passes text messages only" : `a message of ${data.length} characters is past the room's ${MAX_BYTES}`;
+    const busy = this.over(ws, typeof data === "string" ? data.length : (data?.byteLength ?? 0));
+    if (busy === "") return;
+    if (busy || typeof data !== "string" || data.length > MAX_BYTES) {
+      const reason = busy ?? (typeof data !== "string" ? "the room passes text messages only" : `a message of ${data.length} characters is past the room's ${MAX_BYTES}`);
       try {
         ws.send(JSON.stringify({ t: "refused", from: "room", reason }));
       } catch {
@@ -186,6 +246,7 @@ export class SignalRoom {
   }
 
   webSocketClose(ws) {
+    this.rate.delete(ws);
     const from = this.state.getTags(ws)[0];
     const out = JSON.stringify({ t: "left", from });
     for (const other of this.state.getWebSockets()) if (other !== ws) try { other.send(out); } catch {}
