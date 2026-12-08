@@ -178,17 +178,52 @@ try {
         if (!v || v.hasAttribute("data-flying")) return (w.__restDist = null), false;
         const d = v.getAttribute("data-dist");
         if (w.__restDist !== d) return (w.__restDist = d), (w.__restN = 0), false;
-        return ++w.__restN >= 4;
+        // Still for 1.2 s, not a count of polls: on a slow runner one frame can outlast several polls, so the camera
+        // looked still while it was still easing back, and the press read a pin that then moved (PR 1065's CI, Saturn).
+        return ++w.__restN >= 8;
       }, null, { timeout: 30000, polling: 150 });
+      // Where a world's pin is, once two reads a frame or more apart agree.
+      const steadyPin = async (w) => {
+        let a = await pinOf(w);
+        for (let i = 0; i < 20; i++) {
+          await sol.waitForTimeout(250);
+          const b = await pinOf(w);
+          if (a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1) return b;
+          a = b;
+        }
+        return a;
+      };
       await sol.waitForFunction(() => !!document.querySelector("[aria-roledescription='3D chart'] .pin[aria-label='Earth']"), null, { timeout: 60000 });
       const reading = /Reading surfaces/.test(await s3d.innerText());
       for (const world of ["Jupiter", "Mars", "Saturn", "Venus"]) {
         await rest();
-        const p = await pinOf(world);
+        const p = await steadyPin(world);
         assert.ok(p, `${world} has a place to press in System True`);
+        // What lies under the press, said if it fails: the picture, a pin, or something over them.
+        const under = await sol.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${e.closest("[aria-label]")?.getAttribute("aria-label") ?? ""}` : "nothing"; }, p);
         await sol.mouse.click(p.x, p.y);
         await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
-        assert.equal(await chosen(), world, `a press on ${world} in System True selects it`);
+        const now = await pinOf(world);
+        assert.equal(await chosen(), world, `a press on ${world} in System True selects it (pressed ${Math.round(p.x)},${Math.round(p.y)} on ${under}; its pin is now at ${now ? `${Math.round(now.x)},${Math.round(now.y)}` : "none"})`);
+        await rest();
+        const back = s3d.getByRole("button", { name: /^‹ / });
+        if (await back.count()) await back.first().click();
+      }
+      // With a world's card open, the outer worlds are still there to press (Alex's laptop, 7 Dec 2026: the card sat
+      // over Uranus and Neptune at 1440 by 900). The camera puts its line of sight through the middle of what the card
+      // leaves clear, so every planet is drawn beside the card and a press on it reaches the picture, not the card.
+      for (const world of ["Uranus", "Neptune"]) {
+        await rest();
+        const p = await pinOf(world);
+        assert.ok(p, `${world} has a place to press with a card open`);
+        const hit = await sol.evaluate(({ x, y }) => {
+          const e = document.elementFromPoint(x, y);
+          return { card: !!e?.closest(".area-card"), chart: !!e?.closest("[aria-roledescription='3D chart']") };
+        }, p);
+        assert.ok(!hit.card && hit.chart, `${world} is drawn beside the open card, not under it (${JSON.stringify(hit)}, at ${Math.round(p.x)},${Math.round(p.y)})`);
+        await sol.mouse.click(p.x, p.y);
+        await sol.waitForFunction((w) => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === w, world, { timeout: 20000 }).catch(() => {});
+        assert.equal(await chosen(), world, `a press on ${world} with a card open selects it`);
         await rest();
         const back = s3d.getByRole("button", { name: /^‹ / });
         if (await back.count()) await back.first().click();
@@ -196,13 +231,13 @@ try {
       // A press on the Sun's drawn disc away from the middle of it (the pin is a small button at its centre) is the
       // Sun's too: the view picks by the drawn disc, not only the button.
       await rest();
-      const sun = await pinOf("Sun");
+      const sun = await steadyPin("Sun");
       assert.ok(sun, "the Sun has a place to press");
       const off = Math.max(16, sun.r * 0.6);
       await sol.mouse.click(sun.x + off, sun.y);
       await sol.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart'] .pin[aria-pressed='true']")?.getAttribute("aria-label") === "Sun", null, { timeout: 20000 }).catch(() => {});
       assert.equal(await chosen(), "Sun", `a press on the Sun's disc ${Math.round(off)} px from its middle selects it`);
-      console.log(`  ${name}: presses in System True select (first while surfaces were ${reading ? "still reading" : "already read"})`);
+      console.log(`  ${name}: presses in System True select, the outer worlds beside the open card (first while surfaces were ${reading ? "still reading" : "already read"})`);
       await shot(sol, `true-press-${name}`);
       await sol.context().close();
     }

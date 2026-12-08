@@ -23,7 +23,8 @@ pub struct FudgeRow {
     pub flows: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    /// `declared` (the pack's own list) or `model_number` (found by the kernel).
+    /// `declared` (the pack's own list), `model_number` or `model_table`
+    /// (found by the kernel).
     pub from: &'static str,
     /// For a Model number: its value, unit and grade.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,7 +88,8 @@ fn declared(f: &Fudge) -> FudgeRow {
 /// Fitted and assumed Model numbers in these nodes (equation design 3).
 fn model_numbers(owner: &str, nodes: &[NodeDoc], out: &mut Vec<FudgeRow>) {
     for n in nodes {
-        if n.atom.as_deref() != Some("sse.model.number") {
+        let table = n.atom.as_deref() == Some(sse_logic::table::ID);
+        if n.atom.as_deref() != Some(sse_logic::model::ID) && !table {
             continue;
         }
         let Some(c) = &n.config else { continue };
@@ -106,7 +108,10 @@ fn model_numbers(owner: &str, nodes: &[NodeDoc], out: &mut Vec<FudgeRow>) {
             .or_else(|| src.and_then(|s| s.get("url").and_then(|d| d.as_str()).map(String::from)));
         out.push(FudgeRow {
             id: format!("{owner}/{}", n.id),
-            what: format!("{name}: a {grade} number of the model"),
+            what: format!(
+                "{name}: a {grade} {} of the model",
+                if table { "table" } else { "number" }
+            ),
             stands_in_for: if grade == "fitted" {
                 "a value fitted to data, not worked out from nature".into()
             } else {
@@ -115,13 +120,23 @@ fn model_numbers(owner: &str, nodes: &[NodeDoc], out: &mut Vec<FudgeRow>) {
             replace_with: None,
             flows: vec![owner.to_string()],
             source: cite,
-            from: "model_number",
-            number: Some(serde_json::json!({
-                "value": c.get("value"),
-                "unit": c.get("unit"),
-                "grade": grade,
-                "source": src,
-            })),
+            from: if table { "model_table" } else { "model_number" },
+            number: Some(if table {
+                serde_json::json!({
+                    "rows": c.get("rows").and_then(|r| r.as_array()).map_or(0, |r| r.len()),
+                    "axes": c.get("axes"),
+                    "columns": c.get("columns"),
+                    "grade": grade,
+                    "source": src,
+                })
+            } else {
+                serde_json::json!({
+                    "value": c.get("value"),
+                    "unit": c.get("unit"),
+                    "grade": grade,
+                    "source": src,
+                })
+            }),
         });
     }
 }
