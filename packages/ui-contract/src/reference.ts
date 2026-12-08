@@ -2,6 +2,8 @@
 // reference as `{ text, doi?, url? }` (P1, crates/sse-flow decl.rs; older
 // documents send plain text). A DOI becomes a https://doi.org link, a URL a link,
 // and anything else stays plain text. Only http(s) links are ever made.
+import { safeHref } from "./safe-text.ts";
+
 export type ReferenceIn = string | { text?: string; citation?: string; label?: string; title?: string; doi?: string | null; url?: string | null };
 
 export interface ShownReference {
@@ -17,14 +19,7 @@ function doiHref(doi: string): string | null {
   return m ? `https://doi.org/${m[1]}` : null;
 }
 
-function urlHref(url: string): string | null {
-  try {
-    const u = new URL(url.trim());
-    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
-  } catch {
-    return null;
-  }
-}
+const urlHref = safeHref;
 
 export function showReference(r: ReferenceIn): ShownReference {
   if (typeof r === "string") {

@@ -17,14 +17,15 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, tree, type Camera, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import type { WireLook } from "../../../ui-contract/src/index.ts";
+  import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
-  import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, upOfRoll, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, sameDirection, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText, type PoseLook } from "../../../ui-contract/src/index.ts";
+  import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
@@ -48,6 +49,7 @@
     umbras = new Map(),
     starColour = "",
     trueNote = "",
+    progress = "",
     realScale = false,
     hud = true,
     star = null,
@@ -62,9 +64,10 @@
     long = false,
     ev = 0,
     onground,
-    oncamera,
-    aim = null,
-    onaimed,
+    groundDown = false,
+    ondown,
+    onport,
+    busy,
     range = [],
     clock = null,
     epoch_s = undefined,
@@ -76,7 +79,12 @@
     onframeask,
     onframing,
     cameraTools = false,
+    covered = null,
   }: {
+    /** What lies over the picture (the screen's side card), insets in CSS pixels: the line of sight goes through the
+     * middle of the rest and framing fits it (PRESS2), so a selected world's card never covers the world or its
+     * neighbours. */
+    covered?: Insets | null;
     bands?: Band3D[];
     bodies: Body3D[];
     selection: string | null;
@@ -105,6 +113,8 @@
     starColour?: string;
     /** True look: what is still being read, said under the chart. */
     trueNote?: string;
+    /** Work still running for this picture, said in one short line by "About this picture" until it is done. */
+    progress?: string;
     /** Scale: Real (Alex, 23 Nov 2026): distances in proportion and every body at its true size on that scale. */
     realScale?: boolean;
     /** HUD (True only): orbit lines, names and locator rings over the picture; off, it looks like a photograph. */
@@ -137,13 +147,14 @@
     ev?: number;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
-    /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
-     * postcard made here; null when the camera has slid off it or the centre is the star. */
-    oncamera?: (c: { about: string; dir: Vec3; radii: number; fov_deg: number; look?: Vec3; up?: Vec3 } | null) => void;
-    /** A postcard's or bookmark's camera to go to, once the world it is about is at the centre; `onaimed` says it was
-     * taken. `look` (FC2): what it looks at, when not the world's centre (a direction from the eye, or a body here). */
-    aim?: { about: string; dir: Vec3; radii: number; fov_deg?: number; look?: PoseLook; up?: Vec3 } | null;
-    onaimed?: () => void;
+    /** DN5: Zoom in at the nearest the camera comes over the world at the centre goes on down to its ground (Land). */
+    groundDown?: boolean;
+    /** DN5: where the camera stands over the world at the centre when a zoom goes on down: the chart opens Land there. */
+    ondown?: (at: { body: string; lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number }) => void;
+    /** The camera's port (step E): handed up once the stage is made, null when it goes. */
+    onport?: (p: ViewPort | null) => void;
+    /** Still reading what the picture shows (a world in view without its surface yet): the port's "proper" waits. */
+    busy?: () => boolean;
     /** Range rings (RK12), drawn with the HUD round each holder (a body id) in this frame. */
     range?: readonly { holder: string; rings: readonly RangeRing[] }[];
     /** The picture's clock (CLK1, ui-contract picture-clock.ts): every motion here reads its time from it; stopped, the picture is still. */
@@ -310,10 +321,9 @@
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
-  // On a narrow chart (a phone) the notes fold behind one Notes button: unfolded they ran to most of the chart's height
-  // and covered the worlds under them (3 Dec 2026, a tap meant for Mars on a phone). Wide, they stay a caption.
+  // The notes fold behind "About this picture" on every width (PictureNotes): unfolded they covered the worlds on a
+  // phone (3 Dec 2026, a tap meant for Mars) and buried the picture on a desk (7 Dec 2026, System True on entering Sol).
   const narrow = $derived(w > 0 && w < 700);
-  let notesOpen = $state(false);
   // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
@@ -321,6 +331,13 @@
   const orbitEyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const eyeAt = $derived<Vec3>(lookingAround ? heldEye! : orbitEyeAt);
   const headDir = $derived<Vec3 | null>(lookingAround ? lookOfHead(head!) : null);
+  // Where the line of sight meets the picture, as shares (renderer stage/project.ts `clearCentre`), and the size of
+  // the part nothing covers, which framing fits.
+  const centre = $derived(clearCentre(w, h, covered));
+  const clearW = $derived(Math.max(1, w - 2 * Math.abs(centre[0] - 0.5) * w));
+  const clearH = $derived(Math.max(1, h - 2 * Math.abs(centre[1] - 0.5) * h));
+  const cx = $derived(w * centre[0]);
+  const cy = $derived(h * centre[1]);
   const cam = $derived<Camera>({
     frame: centreId,
     eye: eyeAt,
@@ -331,6 +348,7 @@
     width: Math.max(1, w),
     height: Math.max(1, h),
     roll,
+    centre,
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
   const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
@@ -339,7 +357,7 @@
   let groundSent: string | null = null;
   $effect(() => {
     if (!onground) return;
-    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height) : null;
+    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
     const now = performance.now();
     const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
@@ -348,61 +366,12 @@
     onground(g);
   });
 
-  // PC2: the camera kept for a bookmark or postcard made here, and a kept camera taken back (once its world is centred).
-  let cameraSent = "";
+  // The world a pose last brought to the centre (the port's `place`, below), marked on the chart for scripts.
   let aimedAt = $state("");
   $effect(() => {
     // The centred world's axes now (x toward longitude 0, z its pole), for tools that read them on demand (the
     // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
     if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
-    if (!oncamera) return;
-    // FC2: a slid or looking-around camera is kept too, with what it looks at (a direction from the eye); before, a
-    // slide stopped the camera being recorded. A camera looking at the centre leaves `look` out, as before; so does the
-    // close-up, whose tip toward the horizon the view works out again from the eye.
-    const slid = pan[0] !== 0 || pan[1] !== 0 || lookingAround;
-    const e = !centreBody || !(centreR > 0) ? null : slid ? { dir: unitOf(eyeAt), radii: Math.hypot(...eyeAt) / centreR } : orbitEye({ yaw, pitch, dist }, centreR);
-    const sight: Vec3 | null = !slid ? null : (headDir ?? unitOf([pan[0] - eyeAt[0], pan[1] - eyeAt[1], -eyeAt[2]]));
-    const look = sight && e && !sameDirection(sight, [-e.dir[0], -e.dir[1], -e.dir[2]]) ? sight : null;
-    // FC5: a rolled camera keeps its up (the record's `up`); level, it leaves the pole up as before.
-    const up = Math.abs(roll) > 1e-6 ? upOfRoll(unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]), roll) : null;
-    const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI, ...(look ? { look } : {}), ...(up ? { up } : {}) } : null;
-    const k = c ? `${c.about}|${c.dir.join(",")}|${c.radii}|${c.fov_deg}|${look?.join(",") ?? ""}|${up?.join(",") ?? ""}` : "";
-    if (k === cameraSent) return;
-    cameraSent = k;
-    oncamera(c);
-  });
-  $effect(() => {
-    const a = aim;
-    if (!a || !centreBody) return;
-    // Its world first comes to the centre (the frame it is drawn in), then the camera goes where it was.
-    if (a.about !== centreBody.id) {
-      if (byId(a.about)) untrack(() => ((flying += 1), (framings += 1), (tweening = false), (frame = a.about)));
-      return;
-    }
-    if (!(centreR > 0)) return;
-    untrack(() => {
-      flying += 1;
-      framings += 1;
-      tweening = false;
-      dropHead();
-      const o = orbitOf(a.dir, a.radii, centreR);
-      // FC2: a camera that looks elsewhere than the centre: where its line of sight meets the plane becomes the
-      // slide, exactly; where it never does (looking level or away), the eye is held and the head turned (Look around).
-      const eye: Vec3 = [a.dir[0] * a.radii * centreR, a.dir[1] * a.radii * centreR, a.dir[2] * a.radii * centreR];
-      const at = a.look && "at" in a.look ? lay?.nodes.find((n) => n.id === (a.look as { at: string }).at)?.local : undefined;
-      const sight: Vec3 | null = !a.look ? null : "dir" in a.look ? a.look.dir : at ? [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]] : null;
-      const slide = sight ? orbitOfEye(eye, sight) : null;
-      if (slide) ((yaw = slide.yaw), (pitch = slide.pitch), (dist = slide.dist), (pan = slide.pan));
-      else if (sight) ((heldEye = eye), (head = headOf(sight)), (yaw = o.yaw), (pitch = Math.max(-ORBIT_PITCH_MAX, Math.min(ORBIT_PITCH_MAX, o.pitch))), (dist = o.dist), (pan = [0, 0]));
-      else ((yaw = o.yaw), (pitch = o.pitch), (dist = Math.min(MAX, Math.max(MIN, o.dist))), (pan = [0, 0]));
-      if (a.fov_deg && a.fov_deg > 0 && a.fov_deg < 170) fovDeg = a.fov_deg;
-      following = null;
-      // FC5: the kept up back as a roll about the restored line of sight (0 for the pole up).
-      const c = cam;
-      roll = a.up ? rollFor(unitOf([c.look[0] - c.eye[0], c.look[1] - c.eye[1], c.look[2] - c.eye[2]]), a.up) : 0;
-      aimedAt = a.about;
-      onaimed?.();
-    });
   });
 
   function enter(id: string) {
@@ -522,7 +491,7 @@
       }
       await tick();
       if (run !== framings) return;
-      const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: Math.max(1, w) / Math.max(1, h) }, { min: MIN, max: MAX, ...LENSES });
+      const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: clearW / clearH }, { min: MIN, max: MAX, ...LENSES });
       if (target === id) await litTurn(id);
       if (run !== framings) return;
       if (still) ((pan = toPan), (dist = shot.distance), (fovDeg = shot.fov_deg));
@@ -589,7 +558,22 @@
     onselect(back);
   }
   // At the nearest the camera may come, with nothing chosen to enter, Zoom in has nothing left to do.
-  const atFloor = $derived(lookingAround ? fovDeg <= FOV_NARROW * (1 + 1e-9) : dist <= MIN * (1 + 1e-9) && !canEnterNow());
+  const atFloor = $derived(lookingAround ? fovDeg <= FOV_NARROW * (1 + 1e-9) : dist <= MIN * (1 + 1e-9) && !canEnterNow() && !canGoDown());
+  // DN5 (Alex, 7 Dec 2026): at the floor over a world whose ground the chart can open, Zoom in goes on down to it, at
+  // the point under the camera and the same height, looking the same way; the camera here does not move.
+  function canGoDown(): boolean {
+    return closeUp && groundDown && !!ondown && !!centreBody && !centreStar && !!centreBody.radius_m;
+  }
+  let wentDown = $state(0);
+  function goDown(): boolean {
+    const b = centreBody;
+    if (!canGoDown() || !b?.radius_m) return false;
+    const at = standOver(cam.eye, cam.look, [0, 0, 0], centreR, b.radius_m, ownAxes(b));
+    if (!at) return false;
+    wentDown++;
+    ondown!({ body: b.id, ...at });
+    return true;
+  }
   function canEnterNow(): boolean {
     const sel = byId(selection);
     return !!sel && sel.id !== centreId && hasChildren(bodies, sel.id);
@@ -601,6 +585,7 @@
     // Looking around the eye stays put: the wheel and + and − change the Zoom instead (design 4.2).
     if (lookingAround) return setZoomFov(fovDeg * f);
     const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
+    if (next < MIN && dist <= MIN * (1 + 1e-9) && goDown()) return;
     const sel = byId(selection);
     if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
     if (next > MAX && centreId !== root) return leave();
@@ -747,13 +732,15 @@
   let guideShape = $state(0);
   let thirds = $state(false);
   let centreCross = $state(false);
-  /** The picture's frame for a guide shape, in host pixels: centred, as large as fits. */
+  /** The picture's frame for a guide shape, in host pixels: about the line of sight, as large as fits in what the side
+   * card leaves clear. */
   const guideBox = $derived.by(() => {
-    if (!guideShape || !(w > 0) || !(h > 0)) return { x: 0, y: 0, w, h };
-    let bw = w;
-    let bh = w / guideShape;
-    if (bh > h) ((bh = h), (bw = h * guideShape));
-    return { x: (w - bw) / 2, y: (h - bh) / 2, w: bw, h: bh };
+    if (!(w > 0) || !(h > 0)) return { x: 0, y: 0, w, h };
+    if (!guideShape) return { x: cx - clearW / 2, y: cy - clearH / 2, w: clearW, h: clearH };
+    let bw = clearW;
+    let bh = clearW / guideShape;
+    if (bh > clearH) ((bh = clearH), (bw = clearH * guideShape));
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
   });
 
   // FC4: the camera's menu on empty space. Fly here waits for FC6; the guides, typed numbers and Frame these are FC5.
@@ -762,8 +749,8 @@
   function rayAt(x: number, y: number): Vec3 {
     const { f, r, u } = basis(cam.eye, cam.look, cam.roll);
     const t = Math.tan(FOV / 2);
-    const sx = ((x - w / 2) / Math.max(1, h / 2)) * t;
-    const sy = (-(y - h / 2) / Math.max(1, h / 2)) * t;
+    const sx = ((x - cx) / Math.max(1, h / 2)) * t;
+    const sy = (-(y - cy) / Math.max(1, h / 2)) * t;
     return unitOf([f[0] + sx * r[0] + sy * u[0], f[1] + sx * r[1] + sy * u[1], f[2] + sx * r[2] + sy * u[2]]);
   }
   function lookHere(x: number, y: number) {
@@ -809,7 +796,7 @@
       const b = byId(id);
       return at && b ? [{ at, r: Math.max(1e-6, sizeOf(b, id === centreId)) }] : [];
     });
-    const shot = shotForSet(ms, { fov_deg: fovDeg, aspect: Math.max(1, w) / Math.max(1, h) }, { min: realScale ? 0.3 : 4, max: MAX, ...LENSES });
+    const shot = shotForSet(ms, { fov_deg: fovDeg, aspect: clearW / clearH }, { min: realScale ? 0.3 : 4, max: MAX, ...LENSES });
     if (!shot) return;
     flying += 1;
     framings += 1;
@@ -834,19 +821,12 @@
       else pan = [at[0], at[1]];
     });
   });
-  // FC6: the keys held and the stick, and the loop that moves the eye while either is in use.
-  const FLY_KEYS: Record<string, [number, number, number]> = { w: [1, 0, 0], s: [-1, 0, 0], d: [0, 1, 0], a: [0, -1, 0], e: [0, 0, 1], q: [0, 0, -1] };
-  const flyHeld = new Set<string>();
-  let flyFast = false;
+  // FC6: Fly's keys and the stick move the eye through the one controller (renderer stage/control.ts `bindCam`); the
+  // view says how fast (by how near the nearest thing drawn is) and keeps the eye out of every world.
   let stick = $state<[number, number] | null>(null);
-  let flyRaf = 0;
-  let flyLast = 0;
   function stopFly() {
-    flyHeld.clear();
     stick = null;
-    if (flyRaf) cancelAnimationFrame(flyRaf);
-    flyRaf = 0;
-    flyLast = 0;
+    stage?.control?.stick(null);
   }
   /** Everything drawn here as spheres: the centre at the origin and each body where it is drawn. */
   function drawnSpheres(): { at: Vec3; r: number }[] {
@@ -858,48 +838,25 @@
     }
     return out;
   }
-  function flyStep(now: number) {
-    flyRaf = 0;
-    if (!fly || !heldEye || !head) return stopFly();
-    const dt = flyLast ? Math.min(0.1, (now - flyLast) / 1000) : 0;
-    flyLast = now;
-    let mf = 0;
-    let mr = 0;
-    let mu = 0;
-    for (const k of flyHeld) ((mf += FLY_KEYS[k]![0]), (mr += FLY_KEYS[k]![1]), (mu += FLY_KEYS[k]![2]));
-    if (stick) ((mf -= stick[1]), (mr += stick[0]));
-    const m = Math.hypot(mf, mr, mu);
-    if (m > 0 && dt > 0) {
-      const f = lookOfHead(head);
-      const right = unitOf(Math.abs(f[2]) > 0.999 ? [1, 0, 0] : [f[1], -f[0], 0]);
-      const spheres = drawnSpheres();
-      const gap = spheres.length ? Math.min(...spheres.map((sp) => Math.hypot(heldEye![0] - sp.at[0], heldEye![1] - sp.at[1], heldEye![2] - sp.at[2]) - sp.r)) : dist;
-      const step = (flySpeed(Math.max(gap, 1e-9), flyFast) * dt) / Math.max(1, m);
-      let next: Vec3 = [heldEye[0] + (f[0] * mf + right[0] * mr) * step, heldEye[1] + (f[1] * mf + right[1] * mr) * step, heldEye[2] + (f[2] * mf + mu) * step];
-      // Never inside a world: a sphere a little larger than each drawn one keeps the eye out.
-      for (const sp of spheres) {
-        const d = Math.hypot(next[0] - sp.at[0], next[1] - sp.at[1], next[2] - sp.at[2]);
-        const keep = sp.r * (1 + FLY_KEEP_OUT);
-        if (d < keep) {
-          const o = d > 0 ? unitOf([next[0] - sp.at[0], next[1] - sp.at[1], next[2] - sp.at[2]]) : ([0, 0, 1] as Vec3);
-          next = [sp.at[0] + o[0] * keep, sp.at[1] + o[1] * keep, sp.at[2] + o[2] * keep];
-        }
+  /** Fly's speed from an eye: how near the nearest thing drawn is (free-camera.ts `flySpeed`), display units a second. */
+  function flySpeedAt(eye: Vec3, fast: boolean): number {
+    const spheres = drawnSpheres();
+    const gap = spheres.length ? Math.min(...spheres.map((sp) => Math.hypot(eye[0] - sp.at[0], eye[1] - sp.at[1], eye[2] - sp.at[2]) - sp.r)) : dist;
+    return flySpeed(Math.max(gap, 1e-9), fast);
+  }
+  /** Never inside a world: a sphere a little larger than each drawn one keeps the eye out. */
+  function keepOut(eye: Vec3): Vec3 {
+    let next = eye;
+    for (const sp of drawnSpheres()) {
+      const d = Math.hypot(next[0] - sp.at[0], next[1] - sp.at[1], next[2] - sp.at[2]);
+      const keep = sp.r * (1 + FLY_KEEP_OUT);
+      if (d < keep) {
+        const o = d > 0 ? unitOf([next[0] - sp.at[0], next[1] - sp.at[1], next[2] - sp.at[2]]) : ([0, 0, 1] as Vec3);
+        next = [sp.at[0] + o[0] * keep, sp.at[1] + o[1] * keep, sp.at[2] + o[2] * keep];
       }
-      heldEye = next;
-      handMoved = true;
-      if (seen !== "free") onturned?.();
     }
-    if (fly && (flyHeld.size || stick)) flyRaf = requestAnimationFrame(flyStep);
-    else flyLast = 0;
+    return next;
   }
-  function kickFly() {
-    if (!flyRaf) ((flyLast = 0), (flyRaf = requestAnimationFrame(flyStep)));
-  }
-  function flyKeyUp(e: KeyboardEvent) {
-    flyFast = e.shiftKey;
-    if (flyHeld.delete(e.key.toLowerCase()) && fly) e.stopPropagation();
-  }
-  $effect(() => () => stopFly());
   // The stick (phones, and anyone without keys): drag from its centre; how far is how fast.
   let stickBox: HTMLDivElement | undefined = $state();
   function stickAt(e: PointerEvent) {
@@ -911,7 +868,7 @@
     const l = Math.hypot(x, y);
     if (l > 1) ((x /= l), (y /= l));
     stick = [x, y];
-    kickFly();
+    stage?.control?.stick(stick);
   }
   function camPick(what: string) {
     const at = camMenu;
@@ -974,6 +931,15 @@
       out.push([Math.fround(r * Math.cos(a) - cam.eye[0]), Math.fround(r * Math.sin(a) - cam.eye[1]), Math.fround(-cam.eye[2])]);
     }
     return out;
+  }
+  // The axes a world's globe is drawn turned to, as the items below give them to the drawing (gpu.ts): its spin frame;
+  // else its pole when it is drawn flattened or stretched along it; else unturned. Its ground's tiles are on these.
+  function ownAxes(b: (typeof bodies)[number]): Axes {
+    if (b.axes) return spinFrame(b.axes);
+    const a = airs.get(b.id);
+    // A locked moon is turned long axis to its host (P10b), unless it has its own figure (as true-body.ts).
+    if (a?.stretch && b.parent && !b.small && !b.figure) return towardBasis(poleOf(b.tilt_rad), towardHost(b.id, b.parent));
+    return globeAxes(null, a?.flatten ? poleOf(b.tilt_rad) : null);
   }
   // A world with a spin model is turned by its real axes (RW17 part 3): x to longitude 0, z its pole, y = z × x.
   function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
@@ -1054,8 +1020,31 @@
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       timing: true,
       clock: () => clock,
+      busy: () => !!busy?.(),
       frame: stageFrame,
       paint2d,
+      covered: () => covered,
+      // The one camera controller on the chart (drag, wheel, keys, look around, Fly) and the port every caller drives
+      // the camera through: a pose in metres about the centred world.
+      camera: {
+        get: camNow,
+        set: camTake,
+        limits: camLimits,
+        fovY: () => FOV,
+        touchTurns: () => seen === "free",
+        onturned: () => seen !== "free" && onturned?.(),
+        onpress: pressAt,
+        ignore: "button, .note, [data-picture-notes], .cam, .cam-menu, .framer, .stick",
+        scrolls: "[data-picture-notes]",
+        zoom: (_o, f) => void zoomBy(f),
+        fly: { on: () => fly, speed: (o, fast) => flySpeedAt(o.held ? o.held.eye : eyeAt, fast), keep: keepOut },
+        toPose: (c) => {
+          const f = camFrame();
+          return f ? poseOfOrbit(c, f) : null;
+        },
+        fromPose: camOfPose,
+        place: placeFor,
+      },
       onstatus: (s) => {
         using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
         reason = s.reason;
@@ -1069,10 +1058,17 @@
       },
     });
     stage = st;
+    untrack(() => onport)?.(st.port);
     return () => {
+      untrack(() => onport)?.(null);
       st.dispose();
       stage = null;
     };
+  });
+  // The camera moved (the hand, a framing step, a fly-in, Follow, the port): the port's listeners hear it.
+  $effect(() => {
+    void [stage, cam];
+    untrack(() => stage?.moved());
   });
   // The controller runs only in True.
   $effect(() => {
@@ -1172,9 +1168,15 @@
     const d = Math.hypot(r[0], r[1], r[2]);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
-    const width = FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!;
-    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     const xray = trueBand === "xray";
+    // While a press flies the camera in, the star keeps the face it has: drawn on the CPU, a fresh face and glare on
+    // each frame of the flight held the page for most of a second after the press (7 Dec 2026, "I click... it is never
+    // selected"). It is drawn afresh at its new size once the camera rests (`tweening` turns false, the scene is built
+    // again).
+    const who = `${b.id}|${starId(s)}|${xray ? 1 : 0}`;
+    const kept = tweening && !!faceBuf && (xray || !!haloBuf) && faceWho === who;
+    const width = kept ? faceBuf!.width : (FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!);
+    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     // In X-rays the corona reaches past the disc: the disc takes less of the square.
     const disc = xray ? XRAY_DISC : FACE_DISC;
     // The glow round the star (star-glow.ts) is an angle on the screen: the disc's angular radius sets its shape.
@@ -1185,15 +1187,16 @@
     const reachDeg = haloReachDeg(discDeg);
     const haloSpan = d * Math.tan((reachDeg * Math.PI) / 180);
     const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
-    const haloWidth = HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!;
+    const haloWidth = kept && haloBuf ? haloBuf.width : (HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!);
     if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
-    if (drawn !== faceDrawn || faceBuf.width !== width) {
+    if (!kept && (drawn !== faceDrawn || faceBuf.width !== width)) {
       starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
+      faceWho = who;
       ++faceVersion;
     }
     const version = faceVersion;
@@ -1201,6 +1204,7 @@
     return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
   let faceDrawn = "";
+  let faceWho = "";
   // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
   // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
   const companions = new Map<string, LiveStar | null>();
@@ -1360,7 +1364,7 @@
     const fieldIn = token("--sse-field-in", "--sse-ink");
     const colour = (b: Body3D) => b.mark?.colour ?? ink;
     const { f, u } = basis(cam.eye, cam.look, cam.roll);
-    const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane };
+    const camera: StageCamera = { forward: f, up: u, fovY: cam.fovY, near: nearPlane, centre };
     if (isTrue) {
       // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
       const tex = (b: Body3D) => surfaces.get(b.id);
@@ -1440,7 +1444,7 @@
           ground,
           ...(wire ? { wire: { look: wire, line: token("--sse-ink") } } : {}),
       },
-      camera: { forward: f, up: u, fovY: cam.fovY },
+      camera: { forward: f, up: u, fovY: cam.fovY, centre },
     };
   }
 
@@ -1561,47 +1565,59 @@
 
   }
 
-  // Dragging turns the camera about the centre.
-  // With a mouse, dragging turns it and says so (the choice becomes Free); Shift-drag slides. On touch, one finger
-  // scrolls the page until Free is chosen, so the chart never traps a scroll; in Free, two fingers slide.
-  let dragFrom: { x: number; y: number; yaw: number; pitch: number; pan: [number, number]; slide: boolean; head: { yaw: number; pitch: number } | null } | null = null;
-  const touches = new Map<number, { x: number; y: number }>();
-  function down(e: PointerEvent) {
-    // A right-click asks for the object menu (below), never turns or picks.
-    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note, .cam, .cam-menu, .framer, .stick")) return;
-    if (e.pointerType === "touch") {
-      if (seen !== "free") return;
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-    dragFrom = { x: e.clientX, y: e.clientY, yaw, pitch, pan: [...pan], slide: e.shiftKey || touches.size >= 2, head: head ? { ...head } : null };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): turn, tilt,
+  // distance and slide, the held eye and head while looking around, the field and the roll. Dragging turns it (with a
+  // mouse the choice becomes Free), Shift-drag or two fingers slide, looking around the picture follows the hand; on
+  // touch one finger scrolls the page until Free is chosen, so the chart never traps a scroll.
+  const RAD = Math.PI / 180;
+  const camLimits = () => ({ pitch: 1.45, near: MIN, far: MAX, fov: [FOV_NARROW * RAD, FOV_WIDE * RAD] as [number, number] });
+  function camNow(): OrbitCam {
+    return { yaw, pitch, dist, pan: [pan[0], pan[1]], held: lookingAround ? { eye: [...heldEye!], head: { ...head! } } : null, fov: FOV, roll };
   }
-  function move(e: PointerEvent) {
-    if (!dragFrom) return;
-    const dx = e.clientX - dragFrom.x;
-    const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) {
-      handMoved = true;
-      if (seen !== "free") onturned?.();
+  function camTake(o: OrbitCam) {
+    // A fly-in still under way stops: the hand or the port has the camera now.
+    if (tweening) ((flying += 1), (framings += 1), (tweening = false));
+    if (o.pan[0] !== pan[0] || o.pan[1] !== pan[1]) ((following = null), (pan = [o.pan[0], o.pan[1]]));
+    yaw = o.yaw;
+    pitch = o.pitch;
+    dist = o.dist;
+    if (o.held) ((heldEye = [...o.held.eye]), (head = { ...o.held.head }));
+    else if (heldEye || head) dropHead();
+    if (o.fov !== undefined && Math.abs(o.fov - FOV) > 1e-12) fovDeg = o.fov / RAD;
+    if (o.roll !== undefined) roll = o.roll;
+    handMoved = true;
+  }
+  /** The frame a pose is said in: metres about the centred world, its drawn radius the scale. */
+  function camFrame() {
+    const r_m = centreBody?.radius_m;
+    return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
+  }
+  function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
+    const f = camFrame();
+    if (!f) return "this view has no world at its centre to stand the camera by";
+    const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: drawnAt });
+    if (typeof c === "string") return c;
+    return { ...now, ...c, held: c.held ?? null, roll: c.roll ?? 0, fov: p.fov_deg > 0 && p.fov_deg < 170 ? p.fov_deg * RAD : now.fov };
+  }
+  /** Its world first comes to the centre (the frame it is drawn in), then the camera can go where the pose says. */
+  async function placeFor(p: Pose): Promise<string | null> {
+    if (centreBody?.id === p.about && centreR > 0) return null;
+    if (!byId(p.about)) return `${p.about} is not in this system`;
+    if (centreBody?.id !== p.about) ((flying += 1), (framings += 1), (tweening = false), (frame = p.about));
+    for (let i = 0; i < 300 && !(centreBody?.id === p.about && centreR > 0); i++) await new Promise((r) => setTimeout(r, 16));
+    if (centreBody?.id !== p.about || !(centreR > 0)) return `${p.about} did not come to the centre`;
+    aimedAt = p.about;
+    following = null;
+    return null;
+  }
+  /** A press that did not move: the body nearest it, else the sky's star or smudge under it. */
+  function pressAt(e: PointerEvent) {
+    const id = nearestAt(e.clientX, e.clientY);
+    if (id) press(id);
+    else if (onsky) {
+      const hit = skyAt(e.clientX, e.clientY);
+      if (hit) onsky(hit);
     }
-    if (lookingAround && dragFrom.head) {
-      // Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height).
-      const k = FOV / Math.max(1, h);
-      head = dragFrom.head;
-      turnHead(-dx * k, dy * k);
-      return;
-    }
-    if (dragFrom.slide || touches.size >= 2) {
-      following = null;
-      // Slide along the plane, in the direction the screen moved.
-      const k = dist / Math.max(1, h);
-      const c = Math.cos(yaw);
-      const s2 = Math.sin(yaw);
-      pan = [dragFrom.pan[0] + (dx * s2 + dy * c) * k, dragFrom.pan[1] + (-dx * c + dy * s2) * k];
-      return;
-    }
-    yaw = dragFrom.yaw - dx * 0.008;
-    pitch = Math.min(1.45, Math.max(-1.45, dragFrom.pitch + dy * 0.008));
   }
   // A click picks the body nearest the pointer, not whichever pin happens to lie on top (at Real scale the inner worlds'
   // pins overlap) and not only a 26 px pin: anywhere on a body's drawn disc, or a little round a point of light.
@@ -1624,18 +1640,6 @@
     }
     return best?.id ?? null;
   }
-  function up(e: PointerEvent) {
-    touches.delete(e.pointerId);
-    const still = dragFrom && Math.abs(e.clientX - dragFrom.x) + Math.abs(e.clientY - dragFrom.y) < 5;
-    dragFrom = null;
-    if (!still || e.type !== "pointerup") return;
-    const id = nearestAt(e.clientX, e.clientY);
-    if (id) press(id);
-    else if (onsky) {
-      const hit = skyAt(e.clientX, e.clientY);
-      if (hit) onsky(hit);
-    }
-  }
   // Y5e: the sky's point or smudge under a press, when the sky is drawn: the brightest star within 8 px (the one a
   // person sees there), else a galaxy whose half-light disc, or 10 px round it, holds the press.
   // A direction in the drawing's frame on screen, as the camera sees it now (mirrors `projectRel`); null behind.
@@ -1645,7 +1649,7 @@
     const v: Vec3 = [d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!];
     const z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
     if (!(z > 0)) return null;
-    return { x: w / 2 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: h / 2 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
+    return { x: cx + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: cy - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
   }
   function skyAt(clientX: number, clientY: number): { kind: "star" | "galaxy"; i: number; x: number; y: number } | null {
     if (!host || !sky || !trueLook || trueBand !== "visible" || mag) return null;
@@ -1707,39 +1711,9 @@
     const id = nearestAt(e.clientX, e.clientY) ?? (e.target as HTMLElement).closest<HTMLElement>("[data-body]")?.dataset.body ?? null;
     if (id) press(id, true);
   }
-  function wheel(e: WheelEvent) {
-    e.preventDefault();
-    zoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12);
-  }
+  // Wheel, arrows, + and −, and Fly's keys are the controller's; Escape (back up a frame) is the view's.
   function key(e: KeyboardEvent) {
-    const k = e.key;
-    // Fly: W, A, S, D move, E and Q rise and sink, Shift is faster. Only while the picture has the keyboard, and kept
-    // from the shell's own one-letter keys (E and R change desk, D the depth, F fills the screen).
-    const fk = k.toLowerCase();
-    if (fly && FLY_KEYS[fk] && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      flyHeld.add(fk);
-      flyFast = e.shiftKey;
-      kickFly();
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    if (k.startsWith("Arrow")) handMoved = true;
-    if (k.startsWith("Arrow") && seen !== "free") onturned?.();
-    const turn = FOV * 0.1;
-    if (lookingAround && k === "ArrowLeft") turnHead(-turn, 0);
-    else if (lookingAround && k === "ArrowRight") turnHead(turn, 0);
-    else if (lookingAround && k === "ArrowUp") turnHead(0, turn);
-    else if (lookingAround && k === "ArrowDown") turnHead(0, -turn);
-    else if (k === "ArrowLeft") yaw -= 0.12;
-    else if (k === "ArrowRight") yaw += 0.12;
-    else if (k === "ArrowUp") pitch = Math.min(1.45, pitch + 0.1);
-    else if (k === "ArrowDown") pitch = Math.max(-1.45, pitch - 0.1);
-    else if (k === "+" || k === "=") zoomBy(1 / 1.25);
-    else if (k === "-") zoomBy(1.25);
-    else if (k === "Escape" && centreId !== root) leave();
-    else return;
-    e.preventDefault();
+    if (e.key === "Escape" && centreId !== root) (leave(), e.preventDefault());
   }
   /**
    * The arrow keys turn the camera even when nothing has the keyboard (the page just opened, or the last press was on
@@ -1752,7 +1726,7 @@
     const t = e.target as Element | null;
     if (t && t !== document.body && t !== document.documentElement) return;
     if (!host?.getClientRects().length || document.querySelector(".s3d") !== host) return;
-    key(e);
+    stage?.control?.key(e);
   }
   const sel = $derived(byId(selection));
   const canEnter = $derived(sel && sel.id !== centreId && sel.parent === centreId && hasChildren(bodies, sel.id) ? sel : undefined);
@@ -1772,26 +1746,22 @@
   aria-roledescription="3D chart"
   aria-label={centreId === root ? `3D chart of ${title}` : `3D chart of ${byId(centreId)?.name} and its moons`}
   tabindex="0"
-  onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={up}
   ondblclick={dbl}
   oncontextmenu={context}
-  onwheel={wheel}
   data-seen={seen}
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   onkeydown={key}
-  onkeyup={flyKeyUp}
-  onblur={() => (flyHeld.clear(), (flyFast = false))}
   data-tier={using}
   data-frame={centreId}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}
+  data-zoom-down={wentDown || undefined}
+  data-ground-down={canGoDown() ? "yes" : undefined}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
+  data-sight={`${Math.round(cx)},${Math.round(cy)}`}
   data-flying={tweening ? "yes" : undefined}
   class:true-look={isTrue && using === "gpu"}
 >
@@ -1811,8 +1781,8 @@
         {/each}
       {/if}
       {#if centreCross}
-        <line x1={w / 2 - 18} y1={h / 2} x2={w / 2 + 18} y2={h / 2} />
-        <line x1={w / 2} y1={h / 2 - 18} x2={w / 2} y2={h / 2 + 18} />
+        <line x1={cx - 18} y1={cy} x2={cx + 18} y2={cy} />
+        <line x1={cx} y1={cy - 18} x2={cx} y2={cy + 18} />
       {/if}
     </svg>
   {/if}
@@ -1952,8 +1922,8 @@
       bind:this={stickBox}
       onpointerdown={(e) => ((e.currentTarget as HTMLElement).setPointerCapture(e.pointerId), stickAt(e))}
       onpointermove={(e) => stick && stickAt(e)}
-      onpointerup={() => (stick = null)}
-      onpointercancel={() => (stick = null)}
+      onpointerup={stopFly}
+      onpointercancel={stopFly}
       data-fly-stick={stick ? "on" : "off"}
     ><span class="knob" style="transform: translate({(stick?.[0] ?? 0) * 30}px, {(stick?.[1] ?? 0) * 30}px)"></span></div>
   {/if}
@@ -1961,8 +1931,7 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
-  {#if narrow}<button type="button" class="notes-btn" aria-expanded={notesOpen} aria-controls="s3d-notes" onclick={() => (notesOpen = !notesOpen)} data-chart-notes-open>Notes</button>{/if}
-  <p class="note" id="s3d-notes" class:folded={narrow} class:open={narrow && notesOpen}>
+  <PictureNotes id="s3d-notes" busy={progress}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}. Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
@@ -1974,7 +1943,7 @@
     {#if mag}<span data-true-band="mag" data-mag-worlds={magShapes.size}>{magNote}</span>{/if}
     {#if motionNote}<span data-clock-rate={clock?.rate ?? 0} data-clock-fast={fastNames.length}>{motionNote}</span>{/if}
     {#if isTrue && star?.reading && using === "gpu"}<span data-star-reading>{(starNow?.words ?? []).join(" ")}</span>{:else if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star turns on its own spin, its spots go round with it and its cells live their own lives, on the campaign's clock{flaringNow ? "; it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
-  </p>
+  </PictureNotes>
 </div>
 
 <style>
@@ -2094,8 +2063,7 @@
   .pin:focus-visible .name.hover {
     visibility: visible;
   }
-  .true-look .pin .name,
-  .true-look .note span {
+  .true-look .pin .name {
     background: var(--sse-ground);
     padding: 0 4px;
     text-shadow: none;
@@ -2297,7 +2265,7 @@
   .stick {
     position: absolute;
     left: 12px;
-    bottom: 44px;
+    bottom: 52px;
     width: 88px;
     height: 88px;
     border-radius: 50%;
@@ -2378,53 +2346,5 @@
   }
   .zoom button + button {
     border-left: 0;
-  }
-  /* The notes are a caption laid over the chart: their words never take a tap meant for a world. */
-  .note {
-    position: absolute;
-    left: 12px;
-    bottom: 8px;
-    right: 110px;
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    font-size: 11px;
-    color: var(--sse-ink-muted);
-    pointer-events: none;
-  }
-  /* Narrow: folded behind the Notes button; opened, a panel above it that scrolls and can be read and closed. */
-  .note.folded {
-    display: none;
-  }
-  .note.folded.open {
-    display: flex;
-    bottom: 56px;
-    right: 12px;
-    max-height: 50%;
-    overflow-y: auto;
-    padding: 10px 12px;
-    background: var(--sse-panel-ground);
-    border: var(--sse-frame-width) solid var(--sse-frame-line);
-    box-shadow: var(--sse-frame-shadow);
-    z-index: 3;
-    pointer-events: auto;
-  }
-  .notes-btn {
-    position: absolute;
-    left: 12px;
-    bottom: 12px;
-    min-height: 36px;
-    padding: 0 10px;
-    border: var(--sse-line) solid var(--sse-ink);
-    background: var(--sse-ground-raised);
-    color: var(--sse-ink);
-    font-family: var(--sse-font-body);
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .notes-btn[aria-expanded="true"] {
-    background: var(--sse-ink);
-    color: var(--sse-on-ink);
   }
 </style>

@@ -96,6 +96,15 @@ impl Kept {
         sse_surface::kept::register(&ask)
     }
 
+    /// The register's key in the store (none with keeping off, outside a
+    /// call, or for a refused atlas), for a later stage's record to name it
+    /// by (`ground.site`).
+    pub fn register_key(&self) -> Option<sse_kept::Key> {
+        let ask =
+            sse_surface::kept::RegisterAsk::of(&self.survey, &self.names, &self.renames).ok()?;
+        sse_kept::key::<sse_surface::kept::FeatureRegister>(&ask)
+    }
+
     /// The kept atlas itself, with its key (for readers that cut their own
     /// floor tiles from the store: the ground character's landforms).
     pub fn keyed(&self) -> &sse_kept::Keyed<Result<Survey, String>> {
@@ -155,7 +164,7 @@ pub(crate) fn resolve(
             .map_err(|e| err("bad_request", format!("options: {e}")))?,
         None => SurveyOptions::default(),
     };
-    let s = sse_surface::scenario::settings();
+    let s = (*sse_surface::settings()).clone();
     // Quick is the Orbit level (S16): the world's one ground atlas, the same
     // one its globe is drawn from (track GA). Without it, the refined run.
     let level = if quick {
@@ -337,7 +346,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         // `weather` op's `climate` want): its key, cells and why.
         let k = &l.climate.world.climate;
         // W9: what each band receives at the datum, and its area label.
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         let ss = &cs.saltation;
         let places: Vec<serde_json::Value> = k
             .lat_deg

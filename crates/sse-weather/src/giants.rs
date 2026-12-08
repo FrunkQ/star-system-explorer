@@ -597,6 +597,13 @@ pub fn base_settings() -> GiantSettings {
     GiantSettings::from_packs(&[crate::scenario::base_weather_pack()]).expect("giant settings")
 }
 
+impl sse_physics::Settings for GiantSettings {
+    const KEY: &'static str = "weather_giants";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        GiantSettings::from_packs(stack)
+    }
+}
+
 // ---------------------------------------------------------------- layout
 
 /// One pole's regime and features.

@@ -5,17 +5,17 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
-  import { campaignUniverse, chooseNextUniverse, clearStored, download, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { SAMPLE_UNIVERSE, mintUniverse, reroot, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, mergeMade, onMade, readMade, writeMade } from "../../ui-contract/src/index.ts";
+  import { SAMPLE_UNIVERSE, mintUniverse, reroot, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -69,7 +69,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -435,6 +435,7 @@
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
+      if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
         const bad = await enterFacts(s, factsAuthored);
@@ -512,28 +513,56 @@
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
     ws.party = save.workspace.party ?? null;
-    ws.bookmarks = bookmarksFrom(save.workspace.bookmarks);
-    ws.playbook = playbookFrom(save.workspace.playbook);
-    ws.layouts = layoutsFrom(save.workspace.layouts);
+    // What this app cannot read (a newer kind of bookmark, say) is carried forward in the save untouched and said,
+    // never dropped silently and lost at the next autosave (launch review 3.6).
+    const u = save.workspace.unread ?? {};
+    const rawMarks = [...(Array.isArray(save.workspace.bookmarks) ? save.workspace.bookmarks : []), ...(u.bookmarks ?? [])] as Json[];
+    const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
+    ws.bookmarks = bookmarksFrom(rawMarks);
+    ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
+    ws.layouts = layoutsFrom(rawLayouts);
+    const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
+    const markIds = new Set<unknown>(ws.bookmarks.map((b) => b.id));
+    const layoutIds = new Set<unknown>(ws.layouts.map((l) => l.id));
+    const playRaw = save.workspace.playbook ?? u.playbook;
+    unread = {
+      ...(rawMarks.some((r) => !markIds.has(idOf(r))) ? { bookmarks: rawMarks.filter((r) => !markIds.has(idOf(r))) } : {}),
+      ...(rawLayouts.some((r) => !layoutIds.has(idOf(r))) ? { layouts: rawLayouts.filter((r) => !layoutIds.has(idOf(r))) } : {}),
+      ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
+    };
+    ws.credits = creditsFrom(save.workspace.credits).credits;
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
-    mergeMade(save.workspace.made);
+    takeMade(save.workspace.made);
+    // The seat plan goes back to the table once the share is made (it is made after the reopen).
+    keptSeats = save.seats ?? null;
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
     // The determinism promise (docs/determinism.md): what the GM made or the table visited is held; a newer generator
     // may improve the rest. Said once, plainly, when a campaign meets a different epoch.
     const now = (await s.kernelIdentity()).epoch;
-    const made = im.made_epoch ?? save.made_by?.epoch ?? null;
+    const savedEpoch = save.made_by?.epoch;
+    const made = im.made_epoch ?? (typeof savedEpoch === "number" ? savedEpoch : null);
     if (now !== null && made !== null && made < now) keptNote += ` It was made with an older generator (epoch ${made}; this build is epoch ${now}): everything you made, edited or kept stays as it was, and places nobody has kept may now come out differently.`;
     else if (now !== null && made !== null && made > now) keptNote += ` It was made with a newer generator (epoch ${made}) than this build (epoch ${now}): reload for the newest build before changing it.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
+    const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
+    if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     return save.export;
+  }
+  let keptSeats: SeatPlan | null = null;
+  let unread: NonNullable<CampaignSave["workspace"]["unread"]> = {};
+  /** The seat plan as the campaign file keeps it: never the live switches or a seat's own send (presentation only). */
+  function seatsNow(): SeatPlan | null {
+    const plan = share?.state.plan;
+    if (!plan) return null;
+    return JSON.parse(JSON.stringify({ ...plan, seats: plan.seats.map(({ live: _l, shown: _s, ...rest }) => rest) })) as SeatPlan;
   }
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -542,11 +571,13 @@
     if (!ex.ok) return null;
     const st = s.stack();
     const id = await s.kernelIdentity();
+    const seats = seatsNow();
     return makeCampaignSave({
+      campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
+      ...(seats ? { seats } : {}),
       title: base.title,
       root: ROOT,
-      made_by: { app: APP_VERSION, build: id.build, epoch: id.epoch },
-      campaign: { universe: ROOT, seed: universe.seed },
+      made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
       export: ex.export,
       workspace: workspaceNow(),
@@ -563,6 +594,7 @@
     void status.stack;
     void ws.campaign_now_yr;
     if (ws.time) void workspaceNow();
+    void seatsNow();
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
@@ -723,7 +755,13 @@
     // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
     const got = await fullSave(offered.save, timedFetch);
     if (!got.save) return void (offered = { ...offered, problems: [got.problem ?? "a pack it uses is missing"], save: null });
-    const bad = writeStored(await slimSave(got.save));
+    // The campaign keeps its own id (a file from before ids gets one); its pictures go into this browser's asset store
+    // under that id, and the kept copy carries none of their bytes.
+    const { assets, ...rest } = got.save;
+    const opened = { ...rest, campaign: got.save.campaign ?? { id: newCampaignId() } };
+    const taken = await takeAssetsSection(assets, opened.campaign.id);
+    if (taken.refused.length) return void (offered = { ...offered, problems: [`${taken.refused.length} of its pictures do not match their fingerprints (damaged): ${taken.refused.join(", ")}`], save: null });
+    const bad = writeStored(await slimSave(opened));
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
@@ -760,6 +798,8 @@
       const bad = chooseNextUniverse(mintUniverse(newSeed));
       if (bad) return void (keptNote = `A new universe could not be chosen: ${bad}.`);
     }
+    // The old campaign's own things go with it (its file, if downloaded, still has them).
+    forgetMade(campaignId());
     clearStored();
     clearTimeout(saveTimer);
     // No autosave between here and the reload.
@@ -1450,6 +1490,19 @@
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
+  // The bar slides in under a pointer that has not moved, so a browser that only works out what is under the pointer when
+  // it moves (Firefox) never sees the pointer enter the bar, and then never sees it leave: peek stayed on (7 Dec 2026,
+  // stepper e2e). While peeking, any move below the bar ends it, whatever the bar's own pointer events did.
+  let barEl = $state<HTMLElement | undefined>();
+  $effect(() => {
+    if (!(filled && peek)) return;
+    // The bar's place once shown (offset ignores the slide's transform: mid-slide its box is still above the window).
+    const away = (e: PointerEvent) => {
+      if (barEl && e.clientY > barEl.offsetTop + barEl.offsetHeight) peek = false;
+    };
+    window.addEventListener("pointermove", away);
+    return () => window.removeEventListener("pointermove", away);
+  });
   let fillNote = $state(false);
   let fillTimer: ReturnType<typeof setTimeout> | undefined;
   const canFill = $derived(partShows("fill-screen", desk));
@@ -1741,7 +1794,7 @@
         else if (a.dialog === "bring") openCampaign();
         else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
       } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
-      else if ("link" in a) window.open(a.link, "_blank", "noopener");
+      else if ("link" in a && safeHref(a.link)) window.open(safeHref(a.link)!, "_blank", "noopener");
     });
   }
   // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
@@ -2222,7 +2275,7 @@
   }
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => showSystem(sys), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => showSystem(sys), goPlace: (p) => goPlace(p), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -2321,7 +2374,7 @@
     {#if fillNote}<p class="fill-note" role="status" data-fill-note>The picture alone. F or Esc brings everything back; the bar is at the top edge.</p>{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
-  <header class="bar" onpointerleave={() => (peek = false)}>
+  <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
     <!-- Where (top-level design 2.1): the place line is the title, from the largest scale shown to the one in view. -->
     <PlaceLine
       {railScale}
@@ -2399,6 +2452,7 @@
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), (theme = theme === "chart-room" ? "night-chart" : "chart-room"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), openHelp(newsDot ? "new" : "start"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), (journeyOpen = true))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
+          <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), setNotesAlways(!pictureNotes.always))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), (perfOn = !perfOn))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
@@ -2505,7 +2559,7 @@
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
-    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}

@@ -1,6 +1,6 @@
 // One Open door (V3 gap 28): whatever file is given, say what it is by looking inside it, and offer the one way to
 // open it. V3 named a wrong file ("this is a campaign, open it as one?"); SSE4 never asks which door to use.
-import { CAMPAIGN_SCHEMA, type CampaignSave } from "./campaign.ts";
+import { campaignVersion, type CampaignSave } from "./campaign.ts";
 import { CLIP_VERSION } from "./clip.ts";
 import { exportEvents } from "./chronicle-pack.ts";
 import { POSTCARD_SCHEMA } from "./postcard.ts";
@@ -42,7 +42,7 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
     return { kind: "unknown", what: "Not a file SSE4 can read: it is not JSON, a .sse.zip, a .ubox or a SpaceEngine file." };
   }
   if (!isObj(doc)) return { kind: "unknown", what: "A JSON file, but not one SSE4 recognises.", doc };
-  if (doc.schema === CAMPAIGN_SCHEMA) {
+  if (campaignVersion(doc.schema) !== null) {
     const s = doc as unknown as CampaignSave;
     const ev = exportEvents(s.export);
     return { kind: "v4-campaign", what: `A campaign saved from SSE4${s.title ? `: ${s.title}` : ""}${s.saved_at ? `, kept ${new Date(s.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}${ev !== null ? `, ${ev} ${ev === 1 ? "event" : "events"}` : ""}. Opening it replaces the campaign open now.`, doc };

@@ -254,6 +254,11 @@ struct PlateSurface {
     flow: Option<Vec<(bool, bool, bool, f64)>>,
     /// GU3c: the wear's drainage net, for channels (None unworn).
     net: Option<rivers::RiverNet>,
+    /// PQ17: per cell, the level of the lake in it or beside it (the
+    /// highest of its own and its four neighbours' lakes), metres from the
+    /// datum; empty unworn or without lakes. Water lies where the ground is
+    /// below it, so a shore follows the ground's contour, not the cell.
+    lake_level: Vec<Option<f64>>,
 }
 
 impl std::fmt::Debug for PlateSurface {
@@ -492,6 +497,7 @@ impl Atlas {
             land_material: None,
             flow: None,
             net: None,
+            lake_level: vec![],
         });
         a
     }
@@ -555,6 +561,7 @@ impl Atlas {
                     .collect(),
             ),
             net: rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell),
+            lake_level: lake_levels(&crate::plates::grid_for(history), worn),
         });
         a
     }
@@ -1337,6 +1344,30 @@ impl Atlas {
                 tf.craters.push(c.clone());
             }
         }
+        // PQ9: rays of craters young enough that their soil still looks
+        // fresher than the mature ground around it (only where the ground
+        // weathers at all), whatever this level's smallest crater: a ray
+        // system is many times its crater's size.
+        if let Some(wx) = &self.weathering {
+            let spacing_km = self.spacing_m(key.level) / 1000.0;
+            for c in &f.craters {
+                if c.ghost {
+                    continue;
+                }
+                let fr = wx.factors(wx.maturity((self.epoch_myr as f64 - c.formed_myr).max(0.0)));
+                if fr[1] < crate::rays::FRESHER_THAN_MATURE * wx.mature_factor_rgb[1] {
+                    continue;
+                }
+                if let Some(r) = crate::rays::Rays::of(c, rk, fr) {
+                    let reach_km = m::acos(r.reach_cos.clamp(-1.0, 1.0)) * rk;
+                    if reach_km >= spacing_km && near(c.dir, reach_km) {
+                        tf.rays.push(r);
+                    }
+                }
+            }
+            tf.rays
+                .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
+        }
         for sh in &f.shields {
             if 2.0 * sh.radius_km >= min && near(sh.dir, sh.radius_km) {
                 tf.tags.push(sh.id.clone());
@@ -1504,6 +1535,7 @@ impl Atlas {
     pub(crate) fn ground_base<'l>(
         &self,
         d: [f64; 3],
+        h: f64,
         liquid: bool,
         feats: &TileFeatures,
         regions: impl Iterator<Item = &'l crate::regimes::Landform>,
@@ -1523,7 +1555,16 @@ impl Atlas {
                     _ if ps.continental[pc] => 1u8,
                     _ => 0,
                 },
-                if liquid || ps.flow.as_ref().is_some_and(|f| f[pc].1) {
+                // PQ17: a lake fills its basin to its level on this fine
+                // ground, not its whole coarse cell.
+                if liquid
+                    || ps
+                        .lake_level
+                        .get(pc)
+                        .copied()
+                        .flatten()
+                        .is_some_and(|l| h < l)
+                {
                     1u8
                 } else {
                     0
@@ -1611,6 +1652,9 @@ impl Atlas {
         let mut feats = self.tile_features(key);
         let lands = self.tile_landforms(key, &mut feats.tags);
         let blocks = feats.crater_blocks(key, s);
+        let ray_blocks = near_blocks(key, s, feats.rays.len(), |k| {
+            (feats.rays[k].dir, feats.rays[k].reach_cos)
+        });
         let rk = self.radius_m / 1000.0;
         let land_reach = |ls: &[crate::regimes::Landform]| {
             let cuts: Vec<f64> = ls
@@ -1713,6 +1757,7 @@ impl Atlas {
                 elevation_dm.push(m::round(h * 10.0) as i32);
                 let g = self.ground_base(
                     dirs[c],
+                    h,
                     p.liquid,
                     &feats,
                     region_blocks
@@ -1835,7 +1880,7 @@ impl Atlas {
                     } else {
                         0.0
                     };
-                    let f = match wf_last {
+                    let mut f = match wf_last {
                         Some((b, out)) if b == mt.to_bits() => out,
                         _ => {
                             let out = wx.factors(mt);
@@ -1843,6 +1888,31 @@ impl Atlas {
                             out
                         }
                     };
+                    let mut mt = mt;
+                    if bare {
+                        // PQ9: young craters' rays lay fresh soil over this
+                        // ground by the share each covers, mixed by area,
+                        // oldest first; maturity is then the mix's (at 550 nm).
+                        let mut rayed = false;
+                        for &r in ray_blocks.at(i + 1, j + 1) {
+                            let ray = &feats.rays[r as usize];
+                            let sh = ray.share(dirs[c], rk);
+                            if sh > 0.0 {
+                                rayed = true;
+                                for (x, y) in f.iter_mut().zip(ray.factors) {
+                                    *x = (1.0 - sh) * *x + sh * y;
+                                }
+                            }
+                        }
+                        if rayed {
+                            let k = wx.mature_factor_rgb[1];
+                            mt = if f[1] >= 1.0 {
+                                0.0
+                            } else {
+                                (m::ln(f[1]) / m::ln(k)).clamp(0.0, 1.0)
+                            };
+                        }
+                    }
                     al *= f[1];
                     if let Some(cl) = colour.last_mut() {
                         let ch = |x: u32, k: f64| m::round(x as f64 * k).clamp(0.0, 255.0) as u32;
@@ -2069,6 +2139,8 @@ pub(crate) struct TileFeatures {
     /// outside the flood).
     plains_cut: Vec<f64>,
     tags: Vec<String>,
+    /// PQ9: young craters' rays that can reach the tile, oldest first.
+    rays: Vec<crate::rays::Rays>,
 }
 
 impl TileFeatures {
@@ -2146,6 +2218,27 @@ impl TileFeatures {
             .map(|p| p.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
     }
+}
+
+/// PQ17: each plate cell's lake level, from the wear: a lake cell's own
+/// filled level, or beside a lake the highest of its neighbours' (the water
+/// may stand over low ground just across a cell edge); None elsewhere.
+fn lake_levels(grid: &crate::plates::Grid, worn: &crate::wear::Wear) -> Vec<Option<f64>> {
+    let nc = worn.lake.len();
+    if worn.level_m.len() != nc || !worn.lake.iter().any(|x| *x) {
+        return vec![];
+    }
+    (0..nc)
+        .map(|c| {
+            let own = worn.lake[c].then_some(worn.level_m[c]);
+            grid.neighbours(c)
+                .iter()
+                .filter(|&&n| worn.lake[n])
+                .map(|&n| worn.level_m[n])
+                .chain(own)
+                .fold(None, |a: Option<f64>, x| Some(a.map_or(x, |y| y.max(x))))
+        })
+        .collect()
 }
 
 /// Steps of the mean-age sum over a world's life.

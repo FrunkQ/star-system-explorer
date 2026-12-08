@@ -9,6 +9,7 @@ import { sig } from "./derivation.ts";
 import type { PackDoc } from "./physics.ts";
 import { readable } from "./physics-edit.ts";
 import { aboutOf, labelOf, type PackAbout } from "./pack-label.ts";
+import { safeHref } from "./safe-text.ts";
 
 export interface PackSummary {
   id: string;
@@ -63,7 +64,7 @@ export function packSummary(p: PackDoc): PackSummary {
     licence: p.licence,
     flows: (prov.flows ?? []).map((f) => f.id),
     quantity_kinds: (prov.quantity_kinds ?? []).length,
-    replaces: (p.replaces ?? []).map((r) => `${r.flow} from ${r.pack} ${r.range}`),
+    replaces: (p.replaces ?? []).map((r) => (r.pack ? `${r.flow} from ${r.pack} ${r.range}` : `${r.flow} wherever a lower pack has it`)),
     other: Object.keys(prov.other ?? {}).filter((k) => k !== "notice"),
     ...(about.notice ? { notice: about.notice } : noticeOf(prov.other) ? { notice: noticeOf(prov.other)! } : {}),
   };
@@ -117,10 +118,10 @@ export interface PackReport {
   reproduced: boolean;
 }
 
-/** A source's link: its DOI when it has one, else its address. */
+/** A source's link: its DOI when it has one, else its address; only ever an http(s) link, since packs are untrusted. */
 export function sourceLink(s: { doi?: string; url?: string }): string | null {
-  if (s.doi) return `https://doi.org/${s.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, "")}`;
-  return s.url ?? null;
+  if (typeof s.doi === "string" && s.doi.trim()) return safeHref(`https://doi.org/${s.doi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//, "")}`);
+  return safeHref(s.url);
 }
 
 /** A unit id as people write it: "m_s2" is m/s², "w_m2" is W/m², "1" is nothing. */

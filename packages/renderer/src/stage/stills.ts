@@ -121,6 +121,8 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       ...(camera.ortho ? { ortho: camera.ortho } : {}),
       ...(camera.near !== undefined ? { near: camera.near } : {}),
       ...(camera.far !== undefined ? { far: camera.far } : {}),
+      // A still keeps the frame's centre as a share, so it frames as the live picture does at any size.
+      ...(camera.centre ? { centre: camera.centre } : {}),
       ...(scene.finish ? { finish: { ...scene.finish, accumulate: k } } : {}),
       ...(k > 0 ? { jitter: restJitter(k) } : {}),
     });

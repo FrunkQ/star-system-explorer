@@ -2,8 +2,8 @@
 // projection and picking that put labels and presses exactly on what the world layer draws.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyCam, orbitCamEye, orbitCamLook, slideCam, turnCam, wheelCam, zoomCam, KEY_TURN, TURN_PER_PX, WHEEL_STEP, type OrbitCam } from "../src/stage/control.ts";
-import { cameraAxes, discPx, pickItem, projectPoint, type StageCamera } from "../src/stage/project.ts";
+import { betweenCams, flyCam, holdCam, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, slideCam, turnCam, wheelCam, zoomCam, KEY_TURN, TURN_PER_PX, WHEEL_STEP, type OrbitCam } from "../src/stage/control.ts";
+import { cameraAxes, clearCentre, coverOf, discPx, pickItem, projectPoint, sameCover, type StageCamera } from "../src/stage/project.ts";
 
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} against ${b}`);
 const o0: OrbitCam = { yaw: 0, pitch: 0.2, dist: 10, pan: [0, 0] };
@@ -40,16 +40,52 @@ test("the eye circles the slid centre, z up, and a level head looks at the centr
   near(Math.hypot(s.pan[0], s.pan[1]), 1);
 });
 
-test("a looking-around head keeps the eye and turns the line of sight", () => {
-  const o = { ...o0, head: { yaw: 0.3, pitch: 0 } };
-  const e = orbitCamEye(o);
-  const l = orbitCamLook(o);
-  const f0 = [-e[0], -e[1], -e[2]];
-  const f1 = [l[0] - e[0], l[1] - e[1], l[2] - e[2]];
-  const a0 = Math.atan2(f0[1]!, f0[0]!);
-  const a1 = Math.atan2(f1[1]!, f1[0]!);
-  near(a1 - a0, 0.3, 1e-9);
-  near(Math.hypot(...f1), Math.hypot(...f0), 1e-9);
+test("looking around holds the eye where it stood and turns the line of sight; back to orbit lands where it looks", () => {
+  const e0 = orbitCamEye(o0);
+  const held = holdCam(o0);
+  assert.deepEqual(orbitCamEye(held), e0, "the eye stays put");
+  const s0 = orbitCamSight(o0);
+  const s1 = orbitCamSight(held);
+  near(s0[0], s1[0]), near(s0[1], s1[1]), near(s0[2], s1[2]);
+  // A drag turns the head, the picture following the hand; the eye never moves.
+  const turned = lookCam(held, 100, 0, 0.8, 800);
+  assert.deepEqual(orbitCamEye(turned), e0);
+  near(turned.held!.head.yaw - held.held!.head.yaw, 0.1);
+  // Released while still looking at the plane: an orbit round the point it looks at, the eye where it was.
+  const back = releaseCam(held, lim);
+  assert.equal(back.held, undefined);
+  const e1 = orbitCamEye(back);
+  near(e1[0], e0[0], 1e-9), near(e1[1], e0[1], 1e-9), near(e1[2], e0[2], 1e-9);
+});
+
+test("fly moves the held eye along the head; the keep-out puts it back outside", () => {
+  const held = holdCam({ ...o0, pitch: 0 });
+  const f = orbitCamSight(held);
+  const moved = flyCam(held, [1, 0, 0], 2);
+  const e0 = held.held!.eye;
+  const e1 = moved.held!.eye;
+  near(e1[0] - e0[0], f[0] * 2), near(e1[1] - e0[1], f[1] * 2), near(e1[2] - e0[2], f[2] * 2);
+  const kept = flyCam(held, [1, 0, 0], 100, () => [5, 5, 5]);
+  assert.deepEqual(kept.held!.eye, [5, 5, 5]);
+});
+
+test("between two cameras: the turn takes the short way, distance goes in proportion, the end is the target", () => {
+  const a: OrbitCam = { yaw: 3, pitch: 0, dist: 1, pan: [0, 0] };
+  const b: OrbitCam = { yaw: -3, pitch: 0.4, dist: 100, pan: [2, 0], fov: 0.4 };
+  const mid = betweenCams(a, b, 0.5);
+  near(mid.dist, 10);
+  assert.ok(Math.abs(mid.yaw) > 3, `the short way round passes through pi: ${mid.yaw}`);
+  assert.deepEqual(betweenCams(a, b, 1), b);
+  near(betweenCams(a, b, 0).dist, 1);
+});
+
+test("held, the arrows turn the head by a tenth of the field and the zoom changes the field, not the distance", () => {
+  const held = holdCam(o0);
+  const l = keyCam(held, "ArrowLeft", { ...lim, fov: [0.01, 1.4] }, 0.8)!;
+  near(l.held!.head.yaw - held.held!.head.yaw, 0.08);
+  const z = keyCam(held, "+", { ...lim, fov: [0.01, 1.4] }, 0.8)!;
+  assert.equal(z.dist, held.dist);
+  near(z.fov!, 0.8 / 1.25);
 });
 
 const persp: StageCamera = { forward: [0, 0, -1], up: [0, 1, 0], fovY: Math.PI / 2 };
@@ -88,4 +124,25 @@ test("a press picks the item whose drawn disc it lands on, else the nearest with
   const sx = 100 + (3 / 10) * 50;
   assert.equal(pickItem(persp, 200, 100, items, sx + 5, 50), "small");
   assert.equal(pickItem(persp, 200, 100, items, sx + 30, 90), null);
+});
+
+// PRESS2 (7 Dec 2026): the side card covered Uranus and Neptune at a laptop's size; the line of sight now goes through
+// the middle of what the card leaves clear, the same way in the live picture, the labels and presses.
+test("a card over the picture moves the line of sight to the middle of what it leaves clear", () => {
+  const pic = { left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600 };
+  const card = { left: 596, top: 24, right: 976, bottom: 500, width: 380, height: 476 };
+  const cover = coverOf(pic, card)!;
+  assert.deepEqual(cover, { left: 0, top: 0, right: 416, bottom: 0 });
+  const c = clearCentre(1000, 600, cover);
+  near(c[0], 0.292), near(c[1], 0.5);
+  // The camera's axis lands there, so a world straight ahead is drawn left of the card.
+  const p = projectPoint({ ...persp, centre: c }, 1000, 600, [0, 0, -1])!;
+  near(p.x, 292), near(p.y, 300);
+  assert.ok(p.x < card.left);
+  // A phone's sheet up from the foot, a card off the picture, and a card past half the width (held at half).
+  assert.deepEqual(coverOf(pic, { left: 0, top: 400, right: 1000, bottom: 600, width: 1000, height: 200 }), { left: 0, top: 0, right: 0, bottom: 212 });
+  assert.equal(coverOf(pic, { left: 1010, top: 0, right: 1300, bottom: 600, width: 290, height: 600 }), null);
+  near(clearCentre(1000, 600, { left: 0, top: 0, right: 900, bottom: 0 })[0], 0.25);
+  assert.deepEqual(clearCentre(1000, 600, null), [0.5, 0.5]);
+  assert.ok(sameCover(cover, { ...cover, right: 416.3 }) && !sameCover(cover, null) && sameCover(null, undefined));
 });
