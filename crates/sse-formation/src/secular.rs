@@ -142,7 +142,7 @@ pub fn ring_potential(r: f64, z: f64, rho: f64) -> f64 {
 }
 
 /// Grid of the own-rate tables: x^2 (eccentricity) over [0, 2) and y^2 (mutual
-/// tilt, y = 2 sin(I/2)) over [0, 4), each in this many equal steps.
+/// tilt, y = 2 sin(I/2)) over [0, 4), each in this many steps, even in x and y.
 const SELF_NODES: usize = 32;
 const X2_TOP: f64 = 2.0;
 const Y2_TOP: f64 = 4.0;
@@ -213,9 +213,12 @@ impl SelfTable {
         let mut dt = [0.0; SELF_NODES + 1];
         let fe = |v: f64| ring_on_ecc(rho, v);
         let ft = |v: f64| ring_on_tilt(rho, v);
-        // The last node sits just short of x^2 = 2 (e = 1) and y^2 = 4 (I = 180).
-        let ex = |i: usize| X2_TOP * i as f64 / (SELF_NODES as f64 + 0.5);
-        let ty = |i: usize| Y2_TOP * i as f64 / (SELF_NODES as f64 + 0.5);
+        // Nodes in the square root of the amplitude, so they crowd at small e
+        // and tilt, where most worlds sit and the shift bends fastest for a
+        // near neighbour (a chord over even steps overstated Venus's own rate
+        // by 2 percent); the last sits just short of x^2 = 2 and y^2 = 4.
+        let ex = |i: usize| node(i, X2_TOP);
+        let ty = |i: usize| node(i, Y2_TOP);
         let e0 = slope(&fe, 0.0, X2_TOP);
         let t0 = slope(&ft, 0.0, Y2_TOP);
         for i in 0..=SELF_NODES {
@@ -227,20 +230,28 @@ impl SelfTable {
 
     /// The own-rate shift per unit (G m / a) at eccentricity amplitude x^2.
     pub fn ecc(&self, x2: f64) -> f64 {
-        lerp(&self.de, x2 / X2_TOP * (SELF_NODES as f64 + 0.5))
+        lerp(&self.de, x2, X2_TOP)
     }
 
     /// The same for the mutual tilt, y^2.
     pub fn tilt(&self, y2: f64) -> f64 {
-        lerp(&self.dt, y2 / Y2_TOP * (SELF_NODES as f64 + 0.5))
+        lerp(&self.dt, y2, Y2_TOP)
     }
 }
 
-fn lerp(t: &[f64; SELF_NODES + 1], u: f64) -> f64 {
-    let u = u.clamp(0.0, SELF_NODES as f64);
-    let i = (u.floor() as usize).min(SELF_NODES - 1);
-    let f = u - i as f64;
-    t[i] + (t[i + 1] - t[i]) * f
+/// Node i of a table over [0, top): even in the square root of the amplitude.
+fn node(i: usize, top: f64) -> f64 {
+    let u = i as f64 / (SELF_NODES as f64 + 0.5);
+    top * u * u
+}
+
+/// The table at amplitude `v`, straight between the nodes either side (in v).
+fn lerp(t: &[f64; SELF_NODES + 1], v: f64, top: f64) -> f64 {
+    let v = v.clamp(0.0, node(SELF_NODES, top));
+    let u = m::sqrt(v / top) * (SELF_NODES as f64 + 0.5);
+    let i = (m::floor(u) as usize).min(SELF_NODES - 1);
+    let (lo, hi) = (node(i, top), node(i + 1, top));
+    t[i] + (t[i + 1] - t[i]) * ((v - lo) / (hi - lo))
 }
 
 /// Step of the kept tables' grid in ln(rho): a part in a hundred of rho.

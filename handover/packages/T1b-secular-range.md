@@ -78,7 +78,9 @@ hyperbolic orbit (an n-body window wrote back e 6.5, a < 0 and did not mark it l
 - `secular.rs` moved to `sse-formation` (re-exported as `sse_time::secular`) so formation can ask it.
 - `SelfTable`: the own-rate shift from each ring at all orders (ring potential by the AGM, averaged over
   the orbit in x^2 and y^2, 33 nodes), replacing the fourth-order series that diverged past e ~ 0.5.
-  Tables are kept by ln(rho) to a millionth and built at that grid point.
+  Nodes are even in x and y (crowded at small e and tilt; even steps in x^2 overstated Venus's own rate).
+  Tables are kept on one grid in ln(rho) (steps of 0.01, blended between neighbours), shared by every
+  system, so formation's population runs build each grid point once.
 - `Secular::reach`, `tilt_reach`, `line_up_years`, `shares`.
 - Formation (`violent.rs`): each world draws its pericentre, node and inclination when the violent phase
   starts (by id, stream `formation.upheaval.v1`; the inclination scale moved there), and `next_pair` treats
@@ -95,6 +97,16 @@ hyperbolic orbit (an n-body window wrote back e 6.5, a < 0 and did not mark it l
   not crossing); 1,177 worlds before, 1,027 after.
 - Ageing 150 sunlike systems to their end: largest e 0.77 (a world at 234 au after the white dwarf's
   widening), largest tilt 54 degrees (a 0.004 Earth-mass world at 0.14 au); no radial or turned-over orbit.
+
+- Solar System modes: g2 7.45 arcsec/yr against Brouwer and van Woerkom's 7.34 (inside the 2 percent
+  gate); the rest move by under 1 percent.
+- Cost: the formation suite takes about 12 minutes (its population tests now ask secular theory at every
+  pair judgement).
+
+### Goldens
+Core: 27 lines of `tests/golden/contract.jsonl` (generated systems lose worlds that secular change brings
+to cross, and keep different angles). Areas: `small-bodies.jsonl`, `world-stack.jsonl`. Crate goldens:
+formation (upheaval, pipeline, leftovers), time, time-generated, surface, traveller-codes.
 
 ### Gates
 - `generated_tests::secular_change_never_makes_orbits_cross`: 100 sunlike systems as formation hands them

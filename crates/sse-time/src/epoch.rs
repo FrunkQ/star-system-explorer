@@ -794,12 +794,7 @@ impl<'a> Ageing<'a> {
     /// the orbits are written back from the window's end.
     /// Worlds the window ends on escaping orbits are set loose and returned
     /// (address, name, semi-major axis before).
-    fn window(
-        &self,
-        t: f64,
-        live: &mut [Live],
-        reason: &str,
-    ) -> Option<(WindowReport, Vec<Lost>)> {
+    fn window(&self, t: f64, live: &mut [Live], reason: &str) -> Option<(WindowReport, Vec<Lost>)> {
         let s = self.settings;
         // A planet the giant's tide has dragged to the star in this step is
         // engulfed by the check that follows; it is not integrated.
