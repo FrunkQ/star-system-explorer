@@ -39,7 +39,8 @@ app" (drive API design 4.1, 4.2): scopes `system`, `clock`, `sky`, `flights`, `s
 - **The picture key no longer hashes the world's raw facts** (time pipeline thread, 8 Dec): they age every second (a
   meteoroid flux moves at its last digit in a day), so every clock step would redraw every world. The key is the
   atlas's key (every fact the ground reads, at its grain) and the surface record. The test now steps the clock twice:
-  the first step only sets where the campaign starts.
+  the first step only sets where the campaign starts. `globe.test.ts` edited a fact row nothing reads (`a_au`) and
+  expected Earth read again; it now edits Earth's radius, which the ground reads.
 
 ## Kept, on purpose
 
