@@ -1682,7 +1682,8 @@ pub(crate) fn atlas_date(
     shift_gyr: f64,
     fixed_gyr: f64,
 ) -> i64 {
-    let yr = sse_core::sheet::YR_JULIAN;
+    // The Julian year as a unit (a convention, not physics in force).
+    let yr = sse_core::time::YEAR_S as f64;
     match spec {
         Some(sp) => {
             let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
@@ -1691,7 +1692,7 @@ pub(crate) fn atlas_date(
         }
         None => {
             // In whole seconds: a date is never held as a double (TP1).
-            let grain = m::round(1.0e3 * yr) as i64;
+            let grain = 1_000 * sse_core::time::YEAR_S;
             (t + grain / 2).div_euclid(grain) * grain
         }
     }
