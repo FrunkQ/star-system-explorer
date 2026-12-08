@@ -143,7 +143,7 @@ try {
     schema: "sse.postcard/1",
     id: "pc-test",
     name: "A world far away",
-    bookmark: { schema: "sse.bookmark/1", id: "b1", name: "A world far away", scope: "u:elsewhere", at_yr: 4.6e9, instrument: "body", view: { style: "true", seen: "free" }, selected: "u:elsewhere/iv", pose: { about: "u:elsewhere/iv", eye_dir: [1, 0, 0], eye_m: 2.5e7, up: [0, 0, 1], fov_deg: 30, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
+    bookmark: { schema: "sse.bookmark/2", id: "b1", name: "A world far away", scope: "u:elsewhere", at_yr: 4.6e9, instrument: "sse.workspace.gm.body", view: { style: "true", seen: "free" }, selected: "u:elsewhere/iv", pose: { about: "u:elsewhere/iv", eye_dir: [1, 0, 0], eye_m: 2.5e7, up: [0, 0, 1], fov_deg: 30, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
     world: { how: "address", root: "u:elsewhere", packs: [{ id: "base-physics", version: "0.0.1" }], made_with: "0.0.1" },
     credit: ["Sam"],
     message: { text: "Wish you were here!", from: "Sam" },

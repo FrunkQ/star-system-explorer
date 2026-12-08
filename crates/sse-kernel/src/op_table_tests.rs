@@ -117,6 +117,57 @@ fn response_types() -> BTreeSet<String> {
         .collect()
 }
 
+/// Who may ask each op (the one permission check, `sse_core::access`): a
+/// player's machine may change only its own working state (the opening, its
+/// what-if branches, jobs, held flights) and send intents; every other write,
+/// and the GM's truth (`record`, `export_chronicle`), needs the GM. A new
+/// write that a player may send is a decision, made here, never a default.
+#[test]
+fn every_op_says_who_may_ask_it() {
+    const PLAYER_WRITES: [&str; 14] = [
+        "set_caller",
+        "load_stack",
+        "open_universe",
+        "import_chronicle",
+        "branch",
+        "branch_set",
+        "discard",
+        "start_job",
+        "step_job",
+        "cancel_job",
+        "hold_flights",
+        "run_formation",
+        "send_intent",
+        "replay",
+    ];
+    for d in Request::TABLE {
+        assert!(
+            ["gm", "seat"].contains(&d.needs) || !d.needs.is_empty(),
+            "{}",
+            d.op
+        );
+        if !d.reads {
+            let want = if PLAYER_WRITES.contains(&d.op) {
+                "seat"
+            } else {
+                "gm"
+            };
+            assert_eq!(d.needs, want, "{} writes: who may ask it", d.op);
+        }
+        if d.gm {
+            assert!(
+                d.needs == "gm" || d.op == "send_intent",
+                "{} runs on the GM's machine only",
+                d.op
+            );
+        }
+    }
+    for op in ["record", "export_chronicle"] {
+        let d = Request::TABLE.iter().find(|d| d.op == op).unwrap();
+        assert_eq!(d.needs, "gm", "{op} is the GM's truth");
+    }
+}
+
 #[test]
 fn the_table_is_well_formed() {
     let mut names = BTreeSet::new();
@@ -230,18 +281,19 @@ fn typescript_table() -> String {
          // Each op is declared once, on its Request variant: handover/how-to-add-an-op.md.\n\
          import type { Request } from \"./Request\";\n\
          import type { Response } from \"./Response\";\n\n\
-         /** Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, and the response types it gives besides `error`. */\n\
+         /** Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, who may ask it (`needs`: \"gm\", \"seat\" or a role; ui-contract access.ts), and the response types it gives besides `error`. */\n\
          export const OPS = {\n",
     );
     for d in Request::TABLE {
         let answers: Vec<String> = d.answers.iter().map(|a| q(a)).collect();
         let cost = serde_json::to_value(d.cost).unwrap();
         out.push_str(&format!(
-            "  {}: {{ cost: {}, reads: {}, gm: {}, answers: [{}] }},\n",
+            "  {}: {{ cost: {}, reads: {}, gm: {}, needs: {}, answers: [{}] }},\n",
             d.op,
             cost,
             d.reads,
             d.gm,
+            q(d.needs),
             answers.join(", ")
         ));
     }
@@ -253,6 +305,10 @@ fn typescript_table() -> String {
          export type Ask<O extends Op> = Extract<Request, { op: O }>;\n\
          /** What one op may answer: its declared response types, or an error. */\n\
          export type Answer<O extends Op> = Extract<Response, { type: (typeof OPS)[O][\"answers\"][number] | \"error\" }>;\n\
+         /** Who may ask an op (the one permission check): \"gm\", \"seat\" or a role; an op not in the table needs the GM. */\n\
+         export function needsOf(op: string): string {\n\
+         \x20 return Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op as Op].needs : \"gm\";\n\
+         }\n\
          /** Whether an op only reads (any other op may write). */\n\
          export function readsOnly(op: string): boolean {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) && OPS[op as Op].reads;\n\

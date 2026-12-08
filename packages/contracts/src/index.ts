@@ -5,7 +5,7 @@ export type { Cost } from "./generated/Cost";
 export type { TierDef } from "./generated/TierDef";
 export type { OpInfo } from "./generated/OpInfo";
 // The op table (Request::TABLE), written by the kernel's tests: each op's cost, reads, gm and answers.
-export { OPS, readsOnly } from "./generated/ops.ts";
+export { OPS, readsOnly, needsOf } from "./generated/ops.ts";
 export type { Op, Ask, Answer } from "./generated/ops.ts";
 export type { InputSpec } from "./generated/InputSpec";
 export type { AuthoredEdit } from "./generated/AuthoredEdit";

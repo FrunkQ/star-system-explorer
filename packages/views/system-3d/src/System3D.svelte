@@ -1757,6 +1757,7 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
+  data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}
