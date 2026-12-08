@@ -9,7 +9,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../src/p2p.ts";
-import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
+import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, seatKeyOf, withEmbed, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
 import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -56,6 +56,14 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   assert.equal(fogViews({ views: [], campaign: { default_view: "a", before: "a", after: "b" } }), null);
   assert.equal(joinLink("https://v4.example/", "abcd1234"), "https://v4.example/players.html?join=abcd1234");
   assert.equal(joinLink("https://v4.example/", "abcd1234", "empire-vesh", "players.survey.screen.json"), "https://v4.example/players.html?join=abcd1234&seat=empire-vesh&screen=players.survey.screen.json");
+  // The seat key rides in the fragment, never the query, so it stays out of server logs and referrers.
+  const keyed = joinLink("https://v4.example/", "abcd1234", "empire-vesh", undefined, "k".repeat(24));
+  assert.equal(keyed, `https://v4.example/players.html?join=abcd1234&seat=empire-vesh#key=${"k".repeat(24)}`);
+  assert.equal(new URL(keyed).searchParams.get("key"), null);
+  assert.equal(seatKeyOf(new URL(keyed).hash), "k".repeat(24));
+  assert.equal(seatKeyOf(""), undefined);
+  assert.equal(withEmbed(keyed), `https://v4.example/players.html?join=abcd1234&seat=empire-vesh&embed=1#key=${"k".repeat(24)}`);
+  assert.equal(joinLink("https://v4.example/", "abcd1234", "table", undefined, "k".repeat(24)), "https://v4.example/players.html?join=abcd1234", "the table has no key");
 });
 
 test("full control: a role can become another GM screen and back, never the table or a sealed role", () => {
