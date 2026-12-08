@@ -40,7 +40,8 @@ try {
     const lines = cut.getByRole("list", { name: "Above, on and within Earth" }).locator("li");
     assert.ok((await lines.count()) >= 4);
     assert.match(await lines.first().innerText(), /Water, cloud deck\s+Atmosphere/);
-    assert.match(await cut.locator("[data-ladder=core]").innerText(), /Liquid core, dynamo on\s+shell/);
+    // The deepest line names the core: a liquid core, or the solid inner core carrying the outer core's dynamo.
+    assert.match(await cut.locator("[data-ladder=core], [data-ladder=inner-core]").last().innerText(), /(Liquid core|Solid inner core), dynamo on\s+shell/);
     assert.match(await cut.locator("[data-held]").innerText(), /Not shown yet:/);
     await shot(gm, `cutaway-earth-${name}`);
     // Scale is the view controls' (one set of controls, Alex 23 Nov): Readable spreads depth on a log scale, Real draws it to scale.
