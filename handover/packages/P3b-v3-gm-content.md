@@ -28,9 +28,8 @@ Where each kind lands and the gaps: `docs/v3-import-mapping.md`.
 
 ## Tests
 
-- `crates/sse-import-v3/tests/shipped_saves.rs`: one test per content kind over V3's 14 shipped saves. The saves are
-  not in this repo (Alex 7 Dec: no saves kept in the engine); the test reads `SSE_V3_SAVES`, else a sibling
-  `../star-system-generator/static`, and passes without running when neither is there. 12 pass locally.
+- `crates/sse-import-v3/tests/shipped_saves.rs`: one test per content kind over V3's 14 shipped saves, kept as test
+  fixtures only in `tests/fixtures/v3/shipped/` (Alex 8 Dec "Yes to all recs"; never shipped in the app). 12 tests.
 - `crates/sse-kernel/src/adopt_v3_record_tests.rs`: notes land with their audience, public text is a fact, the same
   file twice is refused, a second file with the same V3 id takes `-2`.
 - Addresses updated in kernel, UI and e2e tests (`sys:@1` became `sys:@sn-sol`, and so on).

@@ -1,10 +1,9 @@
 //! V3's own 14 shipped saves (12 example systems and the two Local
 //! Neighbourhood starmaps), one test per kind of content a GM puts in a save.
 //!
-//! The saves are read from `SSE_V3_SAVES` (a V3 `static/` folder), else from
-//! `tests/fixtures/v3/shipped/` in this repo, else from a V3 checkout beside
-//! this one (`../star-system-generator/static`). With none present the tests
-//! say so and pass, so a machine without them still builds.
+//! The saves are `tests/fixtures/v3/shipped/` (test fixtures only, Alex 8 Dec
+//! 2026; never shipped in the app), or `SSE_V3_SAVES` (a V3 `static/` folder)
+//! to run the same tests over another set.
 
 use serde_json::Value as Json;
 use sse_import_v3::{import_into, import_json, Audience, Import};
@@ -16,17 +15,13 @@ fn folder() -> Option<PathBuf> {
     let candidates = [
         std::env::var_os("SSE_V3_SAVES").map(PathBuf::from),
         Some(repo.join("tests/fixtures/v3/shipped")),
-        Some(repo.join("../star-system-generator/static")),
     ];
     candidates.into_iter().flatten().find(|p| p.is_dir())
 }
 
 /// Every shipped save, by file name, with its text.
 fn saves() -> Vec<(String, String)> {
-    let Some(dir) = folder() else {
-        eprintln!("V3's shipped saves are not here: set SSE_V3_SAVES to a V3 static/ folder");
-        return vec![];
-    };
+    let dir = folder().expect("V3's shipped saves: tests/fixtures/v3/shipped/");
     let mut out = vec![];
     for sub in ["examples", "example-starmaps", "."] {
         let Ok(rd) = std::fs::read_dir(dir.join(sub)) else {
@@ -70,11 +65,8 @@ fn total(f: impl Fn(&Import) -> usize) -> usize {
 }
 
 fn have() -> bool {
-    let n = saves().len();
-    if n > 0 {
-        assert_eq!(n, 14, "V3 ships 12 example systems and 2 starmaps");
-    }
-    n > 0
+    assert_eq!(saves().len(), 14, "V3 ships 12 example systems and 2 starmaps");
+    true
 }
 
 #[test]
