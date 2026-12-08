@@ -1415,6 +1415,11 @@ fn airless_ground_weathers_with_exposure_age() {
     let moon_tau = w["tau_myr"].as_f64().unwrap();
     assert!(mean > 200.0, "old lunar ground is mature: {mean}");
     assert!(least < 200, "young craters stay fresher: {least}");
+    // PQ9: young craters' rays lay fresh soil far past their blankets, so a
+    // real share of the Moon looks fresher than mature ground (it was 2% of
+    // these samples with blankets alone).
+    let fresh = all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64;
+    assert!(fresh > 0.06, "rays reach past the blankets: {fresh}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),

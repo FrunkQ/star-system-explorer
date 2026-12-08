@@ -605,7 +605,7 @@ impl<'a> Run<'a> {
         let gy =
             (h_at(offset(d, e, nn, 0.0, k)).0 - h_at(offset(d, e, nn, 0.0, -k)).0) / (2.0 * sp);
         let slope = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
-        let g = a.ground_base(d, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
+        let g = a.ground_base(d, h0, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
                 let (c, w, du) = ly.land_at(tl, d, h0, g.cover);

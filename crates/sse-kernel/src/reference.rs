@@ -182,6 +182,7 @@ impl Kernel {
             tiles_only: None,
             packed: None,
             core_steps: None,
+            picture_keys: None,
             tiles: Some(
                 tiles
                     .iter()

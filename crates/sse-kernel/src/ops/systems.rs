@@ -34,6 +34,7 @@ impl Kernel {
             tiles_only,
             packed,
             core_steps,
+            picture_keys,
         }: args::ResolvedSystem,
     ) -> Result<Response, Response> {
         self.resolved_system_tiles(
@@ -45,6 +46,7 @@ impl Kernel {
                 only: tiles_only.unwrap_or(false),
                 packed: packed.unwrap_or(false),
                 core_steps: core_steps.unwrap_or(false),
+                picture_keys: picture_keys.unwrap_or(false),
             },
         )
     }
