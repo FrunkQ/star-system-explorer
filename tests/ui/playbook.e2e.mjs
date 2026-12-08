@@ -7,8 +7,7 @@
 // is kept with the campaign: it is all still there after a reload.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, cli, collectErrors, drive, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -26,7 +25,7 @@ try {
   collectErrors(gm, errors, "gm");
   await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-  await desk(gm, "Play");
+  await drive(gm, "desk", { desk: "run" }); // The start: the Play desk, through the page's door.
 
   // Bookmark Vault on the chart.
   await gm.locator("[role=button][aria-label^='Vault'] circle.hit").first().click();

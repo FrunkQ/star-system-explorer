@@ -91,8 +91,8 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, steerOf, setSteer, drive, driveTo } from "./board.ts";
-export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
-export type { Bookmark, Whereabouts } from "./bookmark.ts";
+export { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, addBookmark, bookmarkRefusal, universeOf, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
+export type { Bookmark, ViewRecord, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
@@ -193,8 +193,8 @@ export type { MaterialShare, StoryLine, SureRow, WorldStory } from "./formation-
 export type { FormationRecordRead, FormationSource } from "./formation-record.ts";
 export { copyClip, readClip, placeClip, clipWords, missingPacks, subtree, CLIP_VERSION } from "./clip.ts";
 export type { Clip, ClipNode, ClipEvent, ClipSource, ClipRead, Copied, PlacedBody } from "./clip.ts";
-export { pickLine, shownLines, opensKey, checkStartLines } from "./start.ts";
-export type { StartLine, StartLinesDoc, StartOpens } from "./start.ts";
+export { pickLine, shownLines, opensKey, checkStartLines, startSteps } from "./start.ts";
+export type { StartLine, StartLinesDoc, StartOpens, StartStep } from "./start.ts";
 export { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "./sol.ts";
 // The performance readout and its reports (PF1).
 export * from "./perf.ts";
@@ -234,6 +234,8 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
+export { SCREEN_COMMANDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
+export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
 export { say, sayText, readFigure, readingsFor, nextReading, waitingUnits, choiceKey, chosenReading, withChoice, significantFigures, factAbout, factUnit, sayFact, readFact, figureTable, sayNumber, roundTo, drawn, FIGURE_KINDS, SCALE_CLASSES, UNIT_FAMILIES } from "./figures.ts";
 export type { About, HostView, Through, FigureKind, FigureRead, Reading, Rung, RungRef, Said, SayOptions, UnitChoices, FactLike, FactUnit } from "./figures.ts";

@@ -5,8 +5,8 @@
 // picture alone. The Chart style still carries the scars and the edge-on strip. Nothing is written.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, view } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { view } from "./nav.mjs";
+import { chromium, cli, collectErrors, drive, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -19,7 +19,7 @@ try {
   const errors = collectErrors(gm);
   await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-  await go(gm, "galaxy");
+  await drive(gm, "scale", { scale: "galaxy" }); // The start, through the page's door: the whole galaxy.
   await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const style = (name) => gm.getByRole("group", { name: "View style" }).getByRole("button", { name, exact: true });
