@@ -48,3 +48,21 @@ test("a pose about something else, or looking away in a view that always looks a
   assert.match(String(orbitOfPose(p, frame, lim, { slide: false, hold: false })), /always looks at its centre/);
   assert.match(String(orbitOfPose({ ...p, look: { at: "nowhere" } }, frame, lim)), /not drawn/);
 });
+
+test("a model camera (ship and station plans) comes back from its pose, slide and zoom included", async () => {
+  const { modelOfPose, poseOfModel } = await import("../src/stage/port.ts");
+  const f = { about: "design:Tern", radius_m: 40, fovY: (35 * Math.PI) / 180 };
+  const lim = { pitch: (85 * Math.PI) / 180, near: 1 / 40, far: 1 / 0.3 };
+  for (const c of [
+    { yaw: 0.6, pitch: 0.5, dist: 1, pan: [0, 0] as [number, number] },
+    { yaw: -2.1, pitch: -0.3, dist: 0.25, pan: [0.4, -0.2] as [number, number] },
+  ]) {
+    const p = poseOfModel(c, f)!;
+    assert.equal(!!p.look, c.pan[0] !== 0 || c.pan[1] !== 0, "a slid camera says where it looks");
+    const back = modelOfPose(p, f, lim);
+    assert.ok(typeof back !== "string", String(back));
+    for (const k of ["yaw", "pitch", "dist"] as const) assert.ok(Math.abs(back[k] - c[k]) < 1e-9, `${k}: ${back[k]} vs ${c[k]}`);
+    assert.ok(Math.abs(back.pan[0] - c.pan[0]) < 1e-9 && Math.abs(back.pan[1] - c.pan[1]) < 1e-9, `pan ${back.pan}`);
+  }
+  assert.equal(modelOfPose({ ...poseOfModel({ yaw: 0, pitch: 0, dist: 1, pan: [0, 0] }, f)!, about: "design:Other" }, f, lim), "this view's camera is about design:Tern, not design:Other");
+});

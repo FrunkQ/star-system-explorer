@@ -12,7 +12,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, WEB_CUBE_FOV, constant, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { constant, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,

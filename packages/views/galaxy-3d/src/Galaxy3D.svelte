@@ -10,7 +10,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, constant, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { constant, SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
