@@ -1047,6 +1047,7 @@ One system as resolved now (or at `at_s`): its facts, a `SystemSpec` for `look_a
 | `tiles_only` | `Option<bool>` | optional | PQ0: answer with the tiles (and refusals) alone: no facts, evidence or surface records, and only the asked worlds' envelopes built. The tiles are the same as in the full answer. |
 | `packed` | `Option<bool>` | optional | KR5 (the kernel side of WP5): each tile's channels as packed numbers instead of JSON arrays. The tile then carries no channel arrays and a `packed` object instead: per channel, base64 of its values little-endian at its width (`elevation_dm` and `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one byte). The same numbers, about a fifth of the text, and no JSON arrays to parse. |
 | `core_steps` | `Option<bool>` | optional | Each surface record's core history step by step (`core.steps`), left out unless this is true: it was 93% of a system's answer and the Energy flow card reads it from `survey_surface` instead. |
+| `picture_keys` | `Option<bool>` | optional | KR2c: each surface record carries `kept.picture`, the key of what the world's picture is drawn from (its Orbit atlas's store key, its surface record, its facts and its hosts'). A screen keeps a world's picture until this key moves. Left out unless asked, so a plain read's answer is unchanged. |
 
 ## `reference_tiles`
 
@@ -1613,6 +1614,37 @@ Space highways: the links in force at `at_s` (absent: latest) that `audience` kn
 | `audience` | `Option<String>` | optional |  |
 | `history` | `Option<bool>` | optional |  |
 
+## `keep_design`
+
+SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it is made from: a build recipe, a ship record or a pack ship id), one dated universe event (a public fact about ships: it travels with a published campaign, unlike the GM's record) at `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw` (with `id`) ends it. Refused unless the design sums. A craft points at it by `construct.design` `{design: <id>}`.
+
+- trivial, writes (shared), GM only
+- Answers: `design_kept`
+- Edge: GM machine only; one record event and one ship sum
+
+| argument | type | | what |
+|---|---|---|---|
+| `design` | `Option<serde_json::Value>` | optional |  |
+| `id` | `Option<String>` | optional | The design to withdraw (with `withdraw`). |
+| `withdraw` | `Option<bool>` | optional |  |
+| `writer` | `Option<String>` | optional |  |
+| `reason` | `Option<String>` | optional |  |
+| `source` | `Option<String>` | optional | The import or pack it comes from, for "Why?". |
+| `at_s` | `i64` | required |  |
+
+## `designs`
+
+SD1: the campaign's ship designs in force at `at_s` (absent: all kept); with `history`, every one by date.
+
+- light, reads
+- Answers: `designs_listed`
+- Edge: every design event, linear
+
+| argument | type | | what |
+|---|---|---|---|
+| `at_s` | `Option<i64>` | optional |  |
+| `history` | `Option<bool>` | optional |  |
+
 ## `set_tech`
 
 FT2: a civilisation's technology, one dated record event on an actor (or on the universe root, for the whole setting): a `level` on the setting's ladder, advances gained early (`gain`, "Develop it") or never taken up (`lose`). Plain data; nothing grows on its own.
@@ -1775,6 +1807,9 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `refuel` | `Option<bool>` | optional |  |
 | `reserve` | `Option<f64>` | optional |  |
 | `engine_n` | `Option<f64>` | optional | One engine's thrust, N: with `legs`, the answer gives each engine's thrust-to-weight at the start of the first leg. |
+| `design` | `Option<String>` | optional | SD1: a design the campaign keeps, by id (in place of `ship` or `build`), as in force at `at_s` (absent: now kept). |
+| `at_s` | `Option<i64>` | optional |  |
+| `aboard` | `Option<sse_nav::design::Aboard>` | optional | What the craft has aboard now: crew, cargo, propellant. |
 
 ## `station_sums`
 
