@@ -130,15 +130,20 @@ fn the_stellar_halo_follows_its_biggest_progenitor() {
 #[test]
 fn the_share_of_stars_not_born_here_rises_with_mass() {
     let w = world();
+    // A population claim, so a population: one big merger moves a host's
+    // share by tens of per cent, and six hosts a mass left the means within
+    // their noise of each other (9 Dec 2026: 0.078 against 0.075).
+    const N: u32 = 24;
     let share = |mass: f64| {
         let mut s = 0.0;
-        for i in 0..6 {
+        for i in 0..N {
             let f = fed(&w, "exsitu", mass, &format!("e{i}"));
             s += f.galaxy.assembled.unwrap().exsitu_msun / f.galaxy.now.stars;
         }
-        s / 6.0
+        s / f64::from(N)
     };
     let (a, b, c) = (share(1.0e11), share(1.0e12), share(1.0e13));
+    println!("ex-situ share {a:.3} {b:.3} {c:.3}");
     assert!(a < b && b < c, "{a} {b} {c}");
     assert!(a < 0.1, "{a}");
     assert!((0.02..0.4).contains(&b), "{b}");

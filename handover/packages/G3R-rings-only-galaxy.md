@@ -88,6 +88,10 @@ Speed: the bar check's concentration bisected the halo's history 3,600 times eve
 time); it now reads one 129-point table per ask. A fed galaxy takes about 0.5 s instead of 5 s natively, and gh3's
 leading-arm population test (300 fed galaxies) about 2 minutes instead of 23.
 
+Closed on 9 Dec: the ex-situ share. Its test averaged six hosts a mass, and one big merger moves a host's share by
+tens of per cent, so the means sat within noise (0.078 against 0.075). With 24 hosts a mass (limits unchanged) it
+reads 6.9%, 11% and 47% at 1e11, 1e12 and 1e13 (Rodriguez-Gomez et al. 2016: a few per cent, 10 to 20%, about half).
+
 Closed in the time box: satellites. Their grip on their gas (Gunn and Gott) used a fixed gas-disc ratio of 2;
 the galaxy now keeps its gas disc's measured scale (`GalaxyState::gas_kpc`, read by infall's grip and the
 structure block; the ratio stays only as the fallback for states without it). 109 of 125 small survivors now stop
