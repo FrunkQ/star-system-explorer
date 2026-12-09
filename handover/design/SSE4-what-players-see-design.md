@@ -1,6 +1,6 @@
 # SSE4: what players see (track PV)
 
-Status: **ACCEPTED by Alex, 9 Dec 2026 12:49 UTC** ("Yes to all otherwsie", message cmsg_01GfHXPYo5jriztTyorb19BHG6zRL1F9yAkwbihS4m6waF): questions 1 to 4 and 6 to 12 of section 9 are yes as recommended. **Question 5, the two words, is open**: "A role is a place to send things? Er... must be a better name". Section 9A has the choices put to him. Until he picks, read "station" in this note as the crew job and off-the-shelf set, and "role" as the Switchboard's place to send things; neither word is final and PV3 waits for them. **Built: PV1 and PV2** (9 Dec 2026, thread "Send players the whole view", package log `handover/packages/PV1-PV2-what-players-see.md`). PV3 onwards waits for question 5's words.
+Status: **ACCEPTED by Alex, 9 Dec 2026 12:49 UTC** ("Yes to all otherwsie", message cmsg_01GfHXPYo5jriztTyorb19BHG6zRL1F9yAkwbihS4m6waF): questions 1 to 4 and 6 to 12 of section 9 are yes as recommended. **Question 5, the two words, is open**: "A role is a place to send things? Er... must be a better name". Section 9A has the choices put to him. Until he picks, read "station" in this note as the crew job and off-the-shelf set, and "role" as the Switchboard's place to send things; neither word is final and PV3 waits for them. **Built: PV1 and PV2, with PV2a (the GM's own view held, section 4.3)** (9 Dec 2026, thread "Send players the whole view", package log `handover/packages/PV1-PV2-what-players-see.md`). PV3 onwards waits for question 5's words.
 
 Mock-up, clickable: https://claude.ai/artifact/4rrFokVXNyLwEB94chZ3wf (drawn stand-ins, not SSE4 output). It shows the dial on three screens, what each stop gives the player, a live send against a photograph against a GM tool, the GM's hand on a screen's style, stations filling the dial, and the sheet. Its source is in project files at `sse4/handover-screens/PV-screens/source/` (a design canvas artboard, `Main.dc.html`, which needs the canvas to run).
 
@@ -82,6 +82,7 @@ Each instrument declares how it reaches a player, in the one parts registry:
 - A photograph is a file sent once, inside the 5 MB already ruled for pictures, so "the GM streams only data" holds. It is the postcard's own front.
 - A photograph cannot be turned, so the dial stops at Watch for it and the box says why.
 - A ledger test counts `still` and `gm`. The counts may go down, never up, as with the other ledgers. Moving a screen from still to live is ordinary work for its owner thread.
+- *Added in building (PV2a, 9 Dec 2026):* until an instrument draws nothing its seen-as role does not know, its photograph is the GM's own view whatever See as says, and goes to no player. The Switchboard's Live card warns, and the GM may tick "Let players see my own view" to send it anyway, captioned "the game master's own view". An instrument that honours See as says `players.sees_as: true`; the ledger counts the rest (`own_view`).
 
 ### 4.4 Stations
 

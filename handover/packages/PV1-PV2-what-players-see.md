@@ -57,14 +57,20 @@ question 5, the two words, still open, so PV3 waits). Thread "Send players the w
   Run against the code with the fix removed and seen red: the photograph test with `photoFor` taken out of
   `boardWire`; the ledger with a GM tool turned into a still.
 - `tests/ui/steer.e2e.mjs` rewritten for the dial, plus PV1 (chart sent in 3D arrives as the 3D stage) and PV2 (Sky
-  from here seen as the game master goes to no player and says so; seen as the table it arrives as a captioned still
-  with a real picture in it). Screenshots: project files `sse4/handover-screens/PV-screens/`.
+  from here seen as the game master goes to no player and says so; seen as the table it still goes to no player and
+  the Switchboard warns; ticked, it arrives captioned as the GM's own view with a real picture in it). PV2a seen red:
+  with the photograph labelled by See as again, the e2e fails "the GM's own view does not reach a player by default";
+  with `gm_view` not honoured by `photoFor`, the board test fails. Screenshots: project files `sse4/handover-screens/PV-screens/`.
 
 ## Honest limits
 
-- A photograph is the instrument as the GM's screen draws it. A view that does not honour See as yet draws what the GM
-  knows whatever See as says (Sky from here shows its GM-only note, collapsed, with a count): the GM sees exactly the
-  picture that goes, but the screen does not hide it for them. Each view learning See as is its owner's work.
+- A photograph is the instrument as the GM's screen draws it, and no still view yet draws only what a seen-as role
+  knows (Sky from here shows its GM-only note; the chart at See as fades unknown worlds but still names them). So
+  (PV2a, the coordinator's ruling: a leak, not a limit) every still's photograph is labelled the GM's own view whatever
+  See as says (`audience: "gm"` unless the screen says `players.sees_as`), and goes to no player. The Live card says
+  so and warns; ticking "Let players see my own view" marks it `gm_view` and every screen takes it, captioned "the game
+  master's own view". The 19 views are listed in `handover/status/run-desk.md` (PV2a) and counted in the ledger
+  (`own_view`, down never up); each leaves by drawing nothing its role does not know and saying `sees_as: true`.
 - Photographs use the browser's fallback fonts where the page's own fonts are not written in.
 - Players' parts do not yet frame the sent camera or draw the sent lens; the record carries both for when they do.
 - While driving, the camera is left off each follow (every turn would be a message to every screen); sends carry it.

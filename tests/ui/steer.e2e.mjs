@@ -4,7 +4,8 @@
 // A screen joins at Adjust. Watch makes it a picture that asks nothing; driving it follows the GM; Let go leaves it.
 // Look draws only the presses that read (the table cannot be sorted); a role's heading moves all its screens. The GM's
 // chart sent in 3D arrives as the 3D stage in the box that takes what is sent. Sky from here (a still) goes as a
-// photograph: seen as the game master it goes to no player, seen as the table it does, captioned with its time.
+// photograph of the GM's own view (it does not draw through See as yet): it goes to no player, even seen as the table,
+// until the GM ticks "Let players see my own view" on the Switchboard; then it arrives captioned as that, with its time.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, view } from "./nav.mjs";
@@ -109,21 +110,26 @@ try {
   await gm.locator("[data-send-view]").click();
   await wall.locator("[data-photo-withheld]").waitFor({ timeout: 20000 });
   assert.equal(await wall.locator("[data-view='sse.view.still']").count(), 0);
-  // Seen as the table, it goes, captioned "a still, as sent at hh:mm".
+  // Seen as the table it still goes to no player: Sky from here does not draw through See as yet, so its photograph is
+  // the GM's own view whatever the lens says. The Switchboard says so and warns; only a tick lets it go.
   await gm.locator("select[aria-label='Lens']").selectOption("players");
   await gm.waitForFunction(() => document.querySelector("main.stage")?.getAttribute("data-lens") === "players");
   await gm.waitForTimeout(1500);
   await gm.locator("[data-send-view]").click().catch(() => {});
-  // "Send this view" hides once the table has this place: send again from the Switchboard's Live card.
-  if (!(await wall.locator("[data-still-caption]").count())) {
-    await gm.locator("header.bar [data-on-air]").click();
-    await gm.locator("[data-switchboard] [data-live-goes]").waitFor({ timeout: 10000 });
-    assert.match(await gm.locator("[data-live-goes]").innerText(), /photograph taken at \d\d:\d\d, seen as As the table sees it/);
-    await shot(gm, "pv2-live-goes-gm");
-    await gm.locator("[data-send-live]").click();
-  }
+  await gm.locator("header.bar [data-on-air]").click();
+  await gm.locator("[data-switchboard] [data-live-goes]").waitFor({ timeout: 10000 });
+  assert.match(await gm.locator("[data-live-goes]").innerText(), /photograph of your own view, taken at \d\d:\d\d, so no player gets it.*does not draw through See as yet/);
+  await gm.locator("[data-send-live]").click();
+  await gm.waitForTimeout(2000);
+  assert.equal(await wall.locator("[data-view='sse.view.still']").count(), 0, "the GM's own view does not reach a player by default");
+  await wall.locator("[data-photo-withheld]").waitFor({ timeout: 5000 });
+  assert.equal(await gm.locator("[data-own-view]").isChecked(), false);
+  await gm.locator("[data-own-view]").check();
+  await gm.locator("[data-live-goes]").filter({ hasText: "because you let it" }).waitFor({ timeout: 5000 });
+  await shot(gm, "pv2-live-goes-gm");
+  await gm.locator("[data-send-live]").click();
   await wall.locator("[data-still-caption]").waitFor({ timeout: 20000 });
-  assert.match(await wall.locator("[data-still-caption]").innerText(), /^Sky from here: a still, as sent at \d\d:\d\d$/);
+  assert.match(await wall.locator("[data-still-caption]").innerText(), /^Sky from here: the game master's own view, as sent at \d\d:\d\d$/);
   assert.ok(((await wall.locator("[data-view='sse.view.still'] img").getAttribute("src")) ?? "").startsWith("data:image/jpeg;base64,"), "the photograph is a picture as data");
   const size = await wall.locator("[data-view='sse.view.still'] img").evaluate((i) => [i.naturalWidth, i.naturalHeight]);
   assert.ok(size[0] > 200 && size[1] > 100, `the photograph has a picture in it (${size})`);

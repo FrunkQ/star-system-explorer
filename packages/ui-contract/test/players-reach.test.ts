@@ -68,6 +68,10 @@ test("a screen's players field is checked; the Live card says how a view goes", 
   assert.deepEqual(checkReach({ seat: "live", by_style: { sideways: "x" } }), ["players.by_style.sideways is not a view style and a part"]);
   assert.equal(livePart({ seat: "still" }, "chart"), null);
   assert.match(reachWords({ seat: "still" }, { what: "Cutaway", seenAs: "The table" }), /once one is taken/);
-  assert.match(reachWords({ seat: "still" }, { what: "Cutaway", photo: { taken: "21:43" }, seenAs: "The table" }), /taken at 21:43, seen as The table/);
+  assert.match(reachWords({ seat: "still", sees_as: true }, { what: "Cutaway", photo: { taken: "21:43", audience: "everyone" }, seenAs: "The table" }), /taken at 21:43, seen as The table/);
+  // An instrument that does not draw through See as: its photograph is the GM's own view, held, and the words say so.
+  assert.match(reachWords({ seat: "still" }, { what: "Cutaway", photo: { taken: "21:43", audience: "everyone" }, seenAs: "The table" }), /your own view.*no player gets it.*does not draw through See as yet/);
+  assert.match(reachWords({ seat: "still" }, { what: "Cutaway", photo: { taken: "21:43", audience: "gm", gm_view: true }, seenAs: "x" }), /because you let it/);
+  assert.deepEqual(checkReach({ seat: "still", sees_as: "yes" }), ["players.sees_as must be true or false"]);
   assert.match(reachWords({ seat: "gm", why: "A tool." }, { what: "Packs", seenAs: "x" }), /is not sent: A tool\./);
 });

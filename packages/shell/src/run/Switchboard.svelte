@@ -24,6 +24,8 @@
   const board = $derived(st.board);
   const live = $derived(table.live());
   const goes = $derived(table.goes?.() ?? "");
+  // The GM's own view as a photograph (PV2): held from players until the GM lets it go, warned here first.
+  const own = $derived(table.own?.state() ?? "none");
   const words = (s: Shown) => ("off" in s ? (s.card ? s.card : "screens dark") : (s.title ?? "the opening place"));
   const cardWords = cardLabel;
   // What a destination shows now, in words, and whether it is held.
@@ -381,6 +383,7 @@
         </header>
         <p class="sub">Your view, as each screen's role knows it. Only you see it until you send.</p>
         {#if goes}<p class="sub" data-live-goes>{goes}</p>{/if}
+        {#if own !== "none"}<p class="sub warn" data-own-view-warning><label><input type="checkbox" data-own-view checked={own === "shown"} onchange={(e) => table.own?.set(e.currentTarget.checked)} /> Let players see my own view.</label> It may show what only you know: secrets, unscanned worlds, GM notes. Tick, then send.</p>{/if}
         <footer>
           <span class="sub">drag</span>
           <button type="button" class="dot" class:on={armed?.kind === "source"} data-source-dot="live" aria-label="Send Live somewhere: press, then press where it goes" aria-pressed={armed?.kind === "source"} onpointerdown={(e) => startDrag(e, { kind: "source", id: "live" })} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (armed = armed ? null : { kind: "source", id: "live" }))}></button>
@@ -605,13 +608,16 @@
     color: var(--sse-on-ink);
   }
   .problem {
-    color: var(--sse-warn, var(--sse-ink));
+    color: var(--sse-warn, var(--sse-accent));
     font-size: 13px;
   }
   .hint,
   .sub {
     color: var(--sse-ink-muted);
     font-size: 13px;
+  }
+  .sub.warn {
+    color: var(--sse-warn, var(--sse-accent));
   }
   .cols {
     display: grid;

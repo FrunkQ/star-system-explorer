@@ -64,6 +64,11 @@ export interface SentPhoto {
   taken: string;
   /** The instrument it shows, in words ("Cutaway"). */
   what: string;
+  /**
+   * The GM's own view, sent to every screen because the GM chose to after the Switchboard warned that it may show what
+   * only the GM knows (an instrument that does not draw through See as yet). Absent, it goes only to its audience.
+   */
+  gm_view?: boolean;
 }
 
 /** The most a sent photograph may be, in characters: well inside the 5 MB ruled for pictures, and kind to the relay. */
@@ -78,11 +83,12 @@ export function isSentPhoto(x: unknown): x is SentPhoto {
 /**
  * The send as one role's screens get it (PV2): a photograph seen as another audience is taken off, so knowledge never
  * travels, and the screen draws the nearest live part instead and says why (`photo_withheld`). The GM's own seats
- * ("gm" audience, Full control) take any photograph.
+ * ("gm" audience, Full control) take any photograph, and a photograph the GM let go as their own view (`gm_view`)
+ * goes to every screen.
  */
 export function photoFor(s: Shown, audience: string): Shown {
   if ("off" in s || !s.photo) return s;
-  if (audience === GM || s.photo.audience === audience) return s;
+  if (audience === GM || s.photo.audience === audience || s.photo.gm_view === true) return s;
   const { photo, ...rest } = s;
   return { ...rest, photo_withheld: photo.what };
 }

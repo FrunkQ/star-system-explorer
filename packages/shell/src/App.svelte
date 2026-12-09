@@ -226,9 +226,25 @@
     const doc = SCREENS[key];
     const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? doc?.label ?? "view";
     const t = new Date();
-    photoKept = { key: photoKey(rec), photo: { picture, audience: lens.view_as ?? access.GM, taken: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, what } };
+    // Seen as a role only where the instrument draws through See as; otherwise it is the GM's own view whatever the lens says.
+    const audience = doc?.players?.seat === "still" && doc.players.sees_as ? (lens.view_as ?? access.GM) : access.GM;
+    photoKept = { key: photoKey(rec), photo: { picture, audience, taken: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, what } };
   }
   const recNow = (): ViewRecord => sendOf(whereabouts());
+  /**
+   * The GM's own view as a photograph (no player gets it) for the view in Live: "held" until the GM lets it go, warned on
+   * the Switchboard, then "shown"; "none" when Live carries no such photograph.
+   */
+  function ownView(): "none" | "held" | "shown" {
+    const p = photoKept;
+    if (!p || p.key !== photoKey(recNow()) || (p.photo.audience !== access.GM && !p.photo.gm_view)) return "none";
+    return p.photo.gm_view ? "shown" : "held";
+  }
+  function showOwnView(on: boolean) {
+    if (ownView() === "none" || !photoKept) return;
+    const { gm_view: _was, ...photo } = photoKept.photo;
+    photoKept = { key: photoKept.key, photo: on ? { ...photo, gm_view: true } : photo };
+  }
   /** Photograph the instrument in front for a send, when it is one players cannot draw (Send this view waits for it). */
   async function photographForSend() {
     const key = ws.screen;
@@ -544,7 +560,7 @@
           scope: () => (factsDoc as unknown as AuthoredFacts).scope,
           at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
-        }, goesWords)
+        }, goesWords, { state: ownView, set: showOwnView })
       : undefined;
   });
   /** How the live view goes to players (PV2): live, as a photograph, or not sent; said on the Switchboard's Live card. */

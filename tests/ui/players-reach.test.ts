@@ -35,12 +35,17 @@ test("a live screen names a part the players' page has, or a players' screen tha
 
 test("the stills and GM tools go down, never up", () => {
   const count = (seat: string) => Object.entries(screens).filter(([, d]) => d.players?.seat === seat).map(([f]) => f).sort();
-  const now = { still: count("still"), gm: count("gm") };
+  // Stills that do not draw through See as: their photograph is the GM's own view, held from players unless the GM lets
+  // it go (warned on the Switchboard). Saying `sees_as` lowers this; only say it of an instrument that draws nothing the
+  // seen-as role does not know (not even faded), and name it off the list in handover/status/run-desk.md.
+  const ownView = Object.entries(screens).filter(([, d]) => d.players?.seat === "still" && !d.players.sees_as).map(([f]) => f).sort();
+  const now = { still: count("still"), gm: count("gm"), own_view: ownView };
   if (process.env.WRITE_LEDGER) {
-    writeFileSync(ledgerPath, JSON.stringify({ about: "GM screens players cannot draw live yet (still) and tools never sent (gm), tests/ui/players-reach.test.ts. Goes down, never up.", still: now.still.length, gm: now.gm.length, files: now }, null, 1) + "\n");
+    writeFileSync(ledgerPath, JSON.stringify({ about: "GM screens players cannot draw live yet (still), tools never sent (gm), and stills that show the GM's own view whatever See as says (own_view), tests/ui/players-reach.test.ts. Goes down, never up.", still: now.still.length, gm: now.gm.length, own_view: now.own_view.length, files: now }, null, 1) + "\n");
     return;
   }
-  const was = JSON.parse(readFileSync(ledgerPath, "utf8")) as { still: number; gm: number };
+  const was = JSON.parse(readFileSync(ledgerPath, "utf8")) as { still: number; gm: number; own_view: number };
+  assert.ok(now.own_view.length <= was.own_view, `stills showing the GM's own view went up from ${was.own_view} to ${now.own_view.length}: draw it through See as`);
   assert.ok(now.still.length <= was.still, `stills went up from ${was.still} to ${now.still.length}: draw the new screen live, or lower another`);
   assert.ok(now.gm.length <= was.gm, `GM tools went up from ${was.gm} to ${now.gm.length}`);
   // An absolute floor beside the ratio (engine map PHY-34): today's chart is live in every view style that has a stage.

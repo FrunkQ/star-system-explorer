@@ -1,7 +1,8 @@
 {
- "about": "GM screens players cannot draw live yet (still) and tools never sent (gm), tests/ui/players-reach.test.ts. Goes down, never up.",
+ "about": "GM screens players cannot draw live yet (still), tools never sent (gm), and stills that show the GM's own view whatever See as says (own_view), tests/ui/players-reach.test.ts. Goes down, never up.",
  "still": 19,
  "gm": 11,
+ "own_view": 19,
  "files": {
   "still": [
    "packages/shell/src/documents/black-hole.gm.json",
@@ -36,6 +37,27 @@
    "packages/shell/src/documents/switchboard.gm.json",
    "packages/shell/src/documents/symbols.gm.json",
    "packages/shell/src/documents/system-edit.gm.json"
+  ],
+  "own_view": [
+   "packages/shell/src/documents/black-hole.gm.json",
+   "packages/shell/src/documents/codes.gm.json",
+   "packages/shell/src/documents/compare.gm.json",
+   "packages/shell/src/documents/constructs.gm.json",
+   "packages/shell/src/documents/cutaway.gm.json",
+   "packages/shell/src/documents/explore.gm.json",
+   "packages/shell/src/documents/formation.gm.json",
+   "packages/shell/src/documents/hazard.gm.json",
+   "packages/shell/src/documents/life.gm.json",
+   "packages/shell/src/documents/postcards.gm.json",
+   "packages/shell/src/documents/rollcall.gm.json",
+   "packages/shell/src/documents/scale-cluster.gm.json",
+   "packages/shell/src/documents/scale-galaxy.gm.json",
+   "packages/shell/src/documents/scale-systems.gm.json",
+   "packages/shell/src/documents/scale-web.gm.json",
+   "packages/shell/src/documents/sector.gm.json",
+   "packages/shell/src/documents/stories.gm.json",
+   "packages/shell/src/documents/voyages.gm.json",
+   "packages/shell/src/documents/window.gm.json"
   ]
  }
 }

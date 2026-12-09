@@ -15,8 +15,14 @@ export type PlayersReach =
    * In orbit), which wins over the role's layout as a sent screen always did.
    */
   | { seat: "live"; part?: string; by_style?: Partial<Record<ViewStyle, string>>; screen?: string }
-  /** Drawn on the GM's machine as the role sees it; the screen gets a photograph. */
-  | { seat: "still" }
+  /**
+   * Drawn on the GM's machine; the screen gets a photograph. `sees_as` says the instrument draws through the GM's See
+   * as (it reads the lens's scene), so a photograph taken seen as a role is that role's view and goes to it. Without
+   * it the instrument draws the GM's own knowledge whatever See as says, so its photograph is the GM's own view: it
+   * goes to no player unless the GM lets it, warned on the Switchboard (`tests/ui/players-reach.test.ts` keeps the
+   * list, down never up, and `handover/status/run-desk.md` names each for its owner to fix).
+   */
+  | { seat: "still"; sees_as?: boolean }
   /** A tool for making the world: never sent. `why` in words, and the GM screen (by id) that can go instead. */
   | { seat: "gm"; why: string; instead?: string };
 
@@ -39,6 +45,7 @@ export function checkReach(r: unknown): string[] {
     }
     if (o.part === undefined && o.screen === undefined && o.by_style === undefined) errors.push("a live screen names the players' part or screen that draws it");
   }
+  if (o.seat === "still" && o.sees_as !== undefined && typeof o.sees_as !== "boolean") errors.push("players.sees_as must be true or false");
   if (o.seat === "gm") {
     if (typeof o.why !== "string" || !o.why.trim()) errors.push("a GM tool says why it is not sent (players.why)");
     id("instead");
@@ -118,9 +125,12 @@ export function withSentPart(doc: ScreenDoc, part: string, fills: (view: string)
  * How the live view goes to players, in one sentence for the Switchboard's Live card (design 4.3): live, as a
  * photograph (taken or not yet), or not at all for a GM tool, with what the screens get instead. Never a refusal.
  */
-export function reachWords(r: PlayersReach | undefined, o: { what: string; photo?: { taken: string } | undefined; seenAs: string }): string {
+export function reachWords(r: PlayersReach | undefined, o: { what: string; photo?: { taken: string; audience?: string; gm_view?: boolean } | undefined; seenAs: string }): string {
   if (!r || r.seat === "live") return `${o.what} goes live: each screen draws it from what its role knows.`;
   if (r.seat === "gm") return `${o.what} is not sent: ${r.why} Screens get the nearest view they can draw.`;
+  const blind = r.sees_as ? "" : ` ${o.what} does not draw through See as yet, so this is your own view whatever See as says.`;
+  if (o.photo?.gm_view) return `${o.what} goes as a photograph of your own view, taken at ${o.photo.taken}, game master's secrets and all, because you let it.`;
+  if (o.photo && (o.photo.audience === "gm" || !r.sees_as)) return `${o.what} goes as a photograph of your own view, taken at ${o.photo.taken}, so no player gets it: screens get the nearest view they can draw.${blind}`;
   if (o.photo) return `${o.what} goes as a photograph taken at ${o.photo.taken}, seen as ${o.seenAs}. It cannot be turned, so it is at Watch; a role that knows other things gets the nearest view it can draw.`;
   return `${o.what} goes as a photograph once one is taken: send it from there, or come back here from it. Until then screens get the nearest view they can draw.`;
 }

@@ -505,6 +505,11 @@ export interface TablePort {
   live(): Shown;
   /** How the live source goes to players, in words (PV2, players-reach.ts `reachWords`): live, a photograph, or not sent. */
   goes?(): string;
+  /**
+   * The GM's own view as a photograph in Live (PV2): an instrument that does not draw through See as yet, or a GM seen
+   * as themselves. "held" goes to no player; the GM may let it go, warned that it may show what only the GM knows.
+   */
+  own?: { state(): "none" | "held" | "shown"; set(on: boolean): void };
   /** The roles themselves, for the role card (PB7). Absent: the board can route but not change roles. */
   seats?: SeatPort;
 }

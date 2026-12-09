@@ -16,7 +16,7 @@
 <figure class="pstill" data-still={photo ? photo.taken : ""}>
   {#if photo}
     <img src={photo.picture} alt="A still of the {photo.what}, as the game master sent it" />
-    <figcaption data-still-caption>{photo.what}: a still, as sent at {photo.taken}</figcaption>
+    <figcaption data-still-caption>{photo.what}: {photo.gm_view ? "the game master's own view" : "a still"}, as sent at {photo.taken}</figcaption>
   {:else}
     <p class="none">No photograph came with this send.</p>
   {/if}

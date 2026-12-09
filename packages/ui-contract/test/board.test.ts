@@ -223,6 +223,18 @@ test("a photograph (PV2) goes only to screens whose role sees as the audience it
   assert.equal((boardWire(b, ["bridge"]).roles.bridge as { photo?: unknown }).photo !== undefined, true);
 });
 
+test("the GM's own view (PV2) goes to no player until the GM lets it go, then to every screen", async () => {
+  const { boardWire } = await import("../src/board.ts");
+  const own = { picture: "data:image/jpeg;base64,AAAA", audience: "gm", taken: "21:43", what: "Sky from here" };
+  const sky = (photo: typeof own & { gm_view?: boolean }): Shown => ({ scope: "u:k/sys:sol", title: "Mars, Sky from here", instrument: "sse.workspace.gm.window", photo });
+  const aud: Record<string, string> = { "": "everyone", bridge: "everyone", scouts: "scouts" };
+  const held = boardWire(send(emptyBoard(sol), "everyone", sky(own)), ["bridge", "scouts"], undefined, undefined, (r) => aud[r] ?? "nobody");
+  for (const r of ["bridge", "scouts"]) assert.equal((held.roles[r] as { photo?: unknown }).photo, undefined, `${r} does not get the GM's own view`);
+  assert.equal((held.roles.bridge as { photo_withheld?: string }).photo_withheld, "Sky from here");
+  const let_ = boardWire(send(emptyBoard(sol), "everyone", sky({ ...own, gm_view: true })), ["bridge", "scouts"], undefined, undefined, (r) => aud[r] ?? "nobody");
+  for (const r of ["bridge", "scouts"]) assert.equal((let_.roles[r] as { photo?: { gm_view?: boolean } }).photo?.gm_view, true, `${r} gets it once let go`);
+});
+
 test("a clean output (PB8) is a screen like any other, marked Output; its link has no controls", async () => {
   const { outputLink } = await import("../src/seats.ts");
   const b = screenHello(emptyBoard({ scope: "k" }), "scr-out1", { name: "Output", role: "stream", output: true });
