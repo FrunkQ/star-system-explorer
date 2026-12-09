@@ -118,6 +118,16 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 | optical_rows.py `lunar-soil-mature-mare-low-ti` (15041, <45 µm), ice_ground.rs `basalt_pale_ratio`, atlas.rs `plains_tone_at` | Taylor, L. A. et al. 2001, Lunar Soil Characterization Consortium, RELAB spectrum 15041Kdata.txt | mature low-titanium mare soil reflectance 400 to 1000 nm (0.0651 at 550 nm against 10084's 0.0572) | verified | read from the RELAB file on 9 Dec 2026 |
 | atlas.rs `plains_tone_at` (fudge l5-mare-unit-tone) | Lucey, P. G., Blewett, D. T. and Jolliff, B. L. 2000, JGR 105(E8), 20297, doi:10.1029/1999JE001117 | mare brightness differs mostly by TiO2 (ilmenite) and FeO | unverified | from memory |
 
+## Wind marks round craters (L5, `crates/sse-surface/src/streaks.rs`)
+
+| Where | Reference | Relied on | Status | Checked |
+|---|---|---|---|---|
+| streaks.rs lee and flanks | Greeley, R., Iversen, J. D., Pollack, J. B., Udovich, N. and White, B. 1974, Science 183, 847, doi:10.1126/science.183.4127.847 | wind tunnel: bright streaks where a crater's lee shelters deposition, dark where vortices scour | unverified | from memory |
+| streaks.rs `STREAK_DIAMETERS` | Thomas, P., Veverka, J., Lee, S. and Bloom, A. 1981, Icarus 45, 124, doi:10.1016/0019-1035(81)90010-X | classes of Mars wind streaks; lengths of a few to about ten crater diameters | unverified | from memory |
+| streaks.rs floor sand | Hayward, R. K. et al. 2007, JGR 112, E11007, doi:10.1029/2007JE002943 | Mars's dune fields lie mostly on crater floors | unverified | from memory |
+| streaks.rs `FLOOR_RIMS` | Pike, R. J. 1977, in Impact and Explosion Cratering, Pergamon, 489 | complex craters' floor size against rim | unverified | from memory |
+| cover.rs `dust_marked` (wind cubed) | White, B. R. 1979, JGR 84(B9), 4643, doi:10.1029/JB084iB09p04643 | saltation flux rises as the cube of the friction speed | unverified | from memory |
+
 ## Surface stains (TRUE4, `crates/sse-surface/src/stains.rs`, renderer `sheet-optics.ts`, `stain-look.ts`)
 
 | Where | Reference | Relied on | Status | Checked |
