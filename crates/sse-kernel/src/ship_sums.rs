@@ -226,11 +226,7 @@ impl crate::Kernel {
             None => None,
         };
         let (ship, build) = match &kept {
-            Some(d) => match &d.made {
-                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
-                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
-                sse_nav::design::Made::Of(id) => (Some(J::String(id.clone())), None),
-            },
+            Some(d) => d.ship_or_build(),
             None => (ship, build),
         };
         let mut sums = answer(
@@ -239,7 +235,8 @@ impl crate::Kernel {
             Ask {
                 ship: ship.as_ref(),
                 build: build.as_ref(),
-                year,
+                // A kept design is read at its own year unless the ask names one.
+                year: year.or(kept.as_ref().and_then(|d| d.year).map(|y| y as f64)),
                 shell_m2,
                 waste_per_jet,
                 legs: legs.as_deref(),
@@ -261,14 +258,24 @@ impl crate::Kernel {
         id: &str,
         at_s: Option<i64>,
     ) -> Result<sse_nav::design::Design, Response> {
-        let u = self.universe()?;
         let at = sse_chronicle::UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-        let r = sse_record::designs::design_at(u.chronicle.events(), at, id).ok_or_else(|| {
-            err(
-                "unknown_design",
-                format!("no ship design {id:?} kept by then"),
-            )
-        })?;
+        // The campaign's own design first, else a pack's (YD0, `designs`).
+        let kept = match self.universe() {
+            Ok(u) => sse_record::designs::design_at(u.chronicle.events(), at, id),
+            Err(_) => None,
+        };
+        let Some(r) = kept else {
+            return sse_physics::read::<ShipParts>()
+                .designs
+                .get(id)
+                .cloned()
+                .ok_or_else(|| {
+                    err(
+                        "unknown_design",
+                        format!("no ship design {id:?} kept by then or carried by a pack"),
+                    )
+                });
+        };
         let v: J = serde_json::from_str(&r.design)
             .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
         sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))

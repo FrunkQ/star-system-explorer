@@ -28,6 +28,7 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod part;
 pub mod places;
 pub mod power;
 pub mod refuel;
@@ -870,6 +871,8 @@ mod ftl_tests;
 mod links_tests;
 #[cfg(test)]
 mod mission_tests;
+#[cfg(test)]
+mod part_tests;
 #[cfg(test)]
 mod power_tests;
 #[cfg(test)]

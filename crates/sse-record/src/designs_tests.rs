@@ -17,7 +17,7 @@ fn draft(name: &str) -> DesignDraft {
         root: addr("u:demo"),
         id: "far-trader".into(),
         name: name.into(),
-        design: r#"{"format":"sse.ship.design/1","id":"far-trader","name":"Far trader"}"#.into(),
+        design: r#"{"format":"sse.design/1","id":"far-trader","name":"Far trader"}"#.into(),
         writer: "gm".into(),
         reason: None,
         source: Some("v3:uggi.json#ship-7".into()),
