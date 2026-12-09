@@ -284,6 +284,13 @@
         "mark": "authored",
         "why": "its jet power (thrust times exhaust speed over two: 3e14 W) from a drive of about 100 t: what the stories ask of it, judged by the setting's limits"
        },
+       "fuel_j_per_kg": {
+        "v": 13200000000000.0,
+        "unit": "J kg-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "deuterium and water as thrown: 15 per cent deuterium by mass at about 8.8e13 J/kg from deuterium fusion (3.65 MeV per two deuterons); the water share is our pick, just enough to pay for the exhaust (needs 1.25e13 J/kg at 5,000 km/s)"
+       },
        "exhaust_km_s": {
         "v": 5000.0,
         "unit": "km s-1",

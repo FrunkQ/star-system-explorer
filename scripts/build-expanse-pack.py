@@ -91,6 +91,9 @@ PARTS = [
                             "flies (Map sheet); scales with the drive's volume"),
             "plant_w_per_kg": fig(3.0e9, "W kg-1", "its jet power (thrust times exhaust speed over two: 3e14 W) "
                                   "from a drive of about 100 t: what the stories ask of it, judged by the setting's limits"),
+            "fuel_j_per_kg": fig(1.32e13, "J kg-1", "deuterium and water as thrown: 15 per cent deuterium by mass at "
+                                 "about 8.8e13 J/kg from deuterium fusion (3.65 MeV per two deuterons); the water share "
+                                 "is our pick, just enough to pay for the exhaust (needs 1.25e13 J/kg at 5,000 km/s)"),
             "exhaust_km_s": fig(EXHAUST_KM_S, "km s-1", "no source gives one; picked so a tankful flies one hard 1 g "
                                  "crossing between neighbouring worlds, as the stories do"),
         },
