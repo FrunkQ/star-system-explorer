@@ -92,7 +92,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, view.exposure !== "eye", where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, false, where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
   return { ok: true, photo, lon, lat };
 }
 
