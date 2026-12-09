@@ -16,3 +16,11 @@ Design questions: thread "Design a ship parts creator site".
 | YD6 | Fusion, Interstellar, Past the limits sets | after YD5 |
 | YD7 | Explorers: checker reads parts and designs, covers, set page | any time after YD0 |
 | YD8 | Connect and Publish from the Yard | replaced by the push to the store (PS4 sheet, PS7 Shipyard door; `status/push-to-store.md`). Until the Shipyard's menu entry lands, `drive("publish", { pick: "designs/<id>" })` opens the sheet on a kept design |
+
+**Postcards from the Shipyard** (PR 1133): Take a postcard on a kept design, with the front drawn by the builder off screen. These are the store's listing pictures.
+
+**Paused 9 Dec 2026** (Alex: trim token use this week; fundamentals and prerequisites first, packs and ship content later). The Yard restarts in a fresh thread when Alex or the coordinator says so. Next, in order:
+1. The renderer side of YD19 (states strip, animated change between states).
+2. Go there on a ship postcard opens its design.
+3. YD21 (build steps as commands, for the Expanse end-to-end test).
+4. YD2 (the bench).
