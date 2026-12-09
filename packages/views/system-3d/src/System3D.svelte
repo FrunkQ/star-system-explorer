@@ -1431,12 +1431,15 @@
           // A companion star is a star too: its own face, never a lit world with a world's picture or heat glow.
           const isStar = b.parent === null || !!b.star;
           const far = restDrawn.get(b.id);
+          // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
+          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
           // The rest of the system: a world a few pixels across is a spot of its own colour, lit by the star (its
-          // phase), with no picture, air or rings to draw (Alex: "just spots of the right colour").
+          // phase), with no picture, air or rings to draw (Alex: "just spots of the right colour"); in another band it
+          // gives off what the same body would.
           if (far && !isStar && far.disc_px < REST_SPOT_PX) {
             const m = tex(b)?.mean;
-            const shade = trueBand === "visible" ? shadeOf(b) : null;
-            return { id: b.id, rel: far.rel, radius: far.radius, colour: m ? `rgb(${m[0]}, ${m[1]}, ${m[2]})` : colour(b), selected: b.id === selection, ...(trueBand === "infrared" ? { emit: thermalGrey(b.t_k ?? 0, starK) } : trueBand === "whole" ? { emit: glow?.get(b.id) ?? 0 } : trueBand === "xray" ? { emit: 0 } : {}), ...(shade ? { shade } : {}) };
+            const shade = emit === undefined ? shadeOf(b) : null;
+            return { id: b.id, rel: far.rel, radius: far.radius, colour: m ? `rgb(${m[0]}, ${m[1]}, ${m[2]})` : colour(b), selected: b.id === selection, ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           }
           const t = isStar ? undefined : tex(b);
           const drawnR = far ? far.radius : sizeOf(b, b === lay!.centre);
@@ -1448,8 +1451,6 @@
           // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
           // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
           const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
-          // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
           // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
           // whatever looks other builders hook in there.
           // Its own heat in Visible (hot-glow.ts) and its plumes (plumes.ts), visible light only.
