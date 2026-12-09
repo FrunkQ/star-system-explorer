@@ -432,7 +432,7 @@ def build():
     pack = {
         "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "kind": ["universe"],
         "kernel_range": "^0.1",
         "licence": "Apache-2.0",
@@ -445,6 +445,7 @@ def build():
             },
             "credits": [
                 "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Our selection, arrangement and words are Apache-2.0.",
+                "With thanks to Atomic Rockets by Winchell Chung (https://www.projectrho.com/public_html/rocket/): its engine lists and design pages led us to many of these studies. Read more there.",
             ],
             "engines": engines,
             "engine_notes": ENGINE_NOTES,

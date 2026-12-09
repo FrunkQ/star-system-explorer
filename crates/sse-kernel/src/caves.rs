@@ -30,7 +30,7 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
     if !(radius.is_finite() && radius > 0.0) {
         return Err(err("bad_request", "radius_km must be above 0"));
     }
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
+    let (source, body, at_s, sv, _, _) = surveyed(a.from, a.options, a.quick)?;
     if sv.atlas.layers().is_none() {
         return Err(err(
             "no_ground",

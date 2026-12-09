@@ -102,7 +102,7 @@ fn orbit_key(s: &SurfaceSettings, b: &Body, seed: &Seed, epoch_gyr: f64) -> sse_
     };
     sse_kept::key_of::<crate::kept::GroundAtlas>(
         &ctx,
-        &crate::kept::AtlasAsk::new(s, Level::Orbit, b, seed, epoch_gyr, &opts),
+        &crate::kept::AtlasAsk::new(s, Level::Orbit, b, seed, epoch_gyr, &opts, None),
     )
 }
 

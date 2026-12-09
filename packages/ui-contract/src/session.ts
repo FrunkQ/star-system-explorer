@@ -241,6 +241,8 @@ export interface ViewSession {
   readWorldStack(by: { body?: string; stack?: unknown }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }>;
   /** A world's six level-0 surface tiles (S1, at the GM's disclosure), through resolved_system. Heavy: about 8 MB and a second or more. With `branch`, the world as that what-if holds it (a class sample's). */
   surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
+  /** A world's level-0 ground, coarse: a quick first picture while the full read runs (Session.coarseGround). */
+  coarseGround?(system: string, body: string, samples?: number): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
   /**
    * KR2c: the key of what a world's picture is drawn from (the kernel's `kept.picture` on the system read): the same key,
    * the same picture, whatever else in the universe changed. Undefined where the kernel gives none.
@@ -420,6 +422,11 @@ export interface ViewSession {
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** YD1: judge one part (`sse.part/1`) against the setting's technology: Real, Plausible, Fictional or Unjudged, with
+   * what judged each figure. Read-only; nothing is refused for its physics. */
+  checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
+  /** YD1: judge a whole set (a pack's parts and designs) and sum each design with the set's parts. */
+  checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
   designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }>;
   /** Plan a push to the store (kernel `plan_push`); with `make`, the pack that would go. A read: sends nothing. */
   planPush(ask: import("./push.ts").PushAsk): Promise<{ ok: true; planned: import("./push.ts").PushPlanned } | { ok: false; code: string; message: string }>;
@@ -738,11 +745,12 @@ export class Session implements ViewSession {
   #campaign: PackDoc | null = null;
   #stackHash = "";
   /**
-   * Requests run one after another, so a trial's temporary stack is never seen by another call. Three lanes, taken in
-   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, then
-   * picture reads (`#picture`). Each lane keeps its own order.
+   * Requests run one after another, so a trial's temporary stack is never seen by another call. Four lanes, taken in
+   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, world
+   * picture reads (`#picture`), then the sky behind them (`#backdrop`: a world zoomed to waited behind whole sky reads,
+   * one of them 16 s, on the trailer checks of 9 Dec). Each lane keeps its own order.
    */
-  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
+  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], [], []];
   #running = false;
   /** Open `urgently` calls: while any is open, other lanes wait a moment between its asks. */
   #urgent = 0;
@@ -897,7 +905,12 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 2, f);
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2, f: () => Promise<T>): Promise<T> {
+  /** The sky behind everything (stars, glow, galaxies): after every world picture read. */
+  #backdrop<T>(f: () => Promise<T>): Promise<T> {
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f);
+  }
+
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.#lanes[lane].push(() => {
         Promise.resolve()
@@ -915,13 +928,13 @@ export class Session implements ViewSession {
   /** Start the next ask, if the kernel is free: the first lane with one waiting. */
   #pump(): void {
     if (this.#running) return;
-    const [urgent, normal, pictures] = this.#lanes;
+    const [urgent, normal, pictures, backdrop] = this.#lanes;
     let next = urgent.shift();
     if (next) this.#held = false;
     else if (this.#urgent > 0 && !this.#held) {
       // An urgent run is between asks (its next one comes once the last answer has reached it): give it a moment
       // rather than start a long read in front of it. Never more than a moment, so nothing stalls.
-      if (this.#hold === undefined && (normal.length || pictures.length)) {
+      if (this.#hold === undefined && (normal.length || pictures.length || backdrop.length)) {
         this.#hold = setTimeout(() => {
           this.#hold = undefined;
           this.#held = true;
@@ -930,7 +943,7 @@ export class Session implements ViewSession {
       }
       return;
     }
-    next ??= normal.shift() ?? pictures.shift();
+    next ??= normal.shift() ?? pictures.shift() ?? backdrop.shift();
     if (!next) return;
     if (this.#hold !== undefined) {
       clearTimeout(this.#hold);
@@ -1002,9 +1015,9 @@ export class Session implements ViewSession {
     return r;
   }
 
-  /** A read-only ask, behind every click and edit when it only feeds a picture (`#picture`), else in its turn. */
+  /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
   #read(request: Json, behind: boolean): Promise<Raw> {
-    return behind ? this.#track(() => this.#picture(() => call(this.#client, request))) : this.#call(request);
+    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request))) : this.#call(request);
   }
 
   flows(): readonly string[] {
@@ -1367,6 +1380,24 @@ export class Session implements ViewSession {
       if (!r.ok && this.#ground.get(key)?.answer === answer) this.#ground.delete(key);
     });
     return answer;
+  }
+
+  /**
+   * A world's level-0 ground, coarse (`samples` a side, 32 by default): a quick first picture of the same ground the
+   * full read gives, drawn while that read runs (Mars's first picture about 1.2 s natively instead of 2.7 s, half a MB
+   * instead of 12). One ask, tiles alone, in the world picture lane; the world's surface record from the system read
+   * the session already holds. Not kept: the full read follows it.
+   */
+  async coarseGround(system: string, body: string, samples = 32): Promise<SurfaceAnswer> {
+    if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0, samples });
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)));
+    if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
+    const rs = this.seat.authority === "gm" ? await this.resolvedSystem(system) : null;
+    const record = rs?.ok ? (rs.result.surfaces as { address?: string; regime_label?: string; kind?: string }[]).find((s2) => s2.address === body) : undefined;
+    const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
+    return { ok: true, tiles, refused: x.refused ?? [], regime: record?.regime_label, ...(record ? { record: record as unknown as Json } : {}), ...(record?.kind ? { kind: record.kind } : {}) };
   }
 
   /** How many worlds' level-0 ground the session holds now (tests and the performance readout). */
@@ -1864,6 +1895,16 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
     const w = await this.#write("keep_design", { design: JSON.parse(JSON.stringify(design)) as Json, ...opts, at_s: 0 });
     return w.ok ? { ok: true } : w;
+  }
+
+  async checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_part", part, ...(year === undefined ? {} : { year }) } as unknown as Json);
+    return r.type === "part_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_set", pack } as unknown as Json);
+    return r.type === "set_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

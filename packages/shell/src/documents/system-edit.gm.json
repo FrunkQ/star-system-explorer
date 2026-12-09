@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "Edit the system is a tool for making the system.", "instead": "sse.workspace.gm"},
   "items": [
     {
       "view": "sse.view.system-edit",

@@ -147,6 +147,9 @@ export interface Workspace {
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;
+  /** What the True view in front's camera meter last read (camera.ts), kept current by that view, so the camera's dials
+   * on the view controls show the shutter auto is using. Null or absent: no meter here. */
+  metered?: import("./camera.ts").CameraMetered | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
