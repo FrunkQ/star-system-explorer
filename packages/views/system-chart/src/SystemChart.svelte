@@ -36,7 +36,25 @@
   import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
-  let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
+  let {
+    ctx,
+    scene,
+    params,
+    onport,
+    course = null,
+    pressFrames: framesOnPress,
+  }: {
+    ctx: ViewContext;
+    scene: SystemScene;
+    params: Record<string, Json>;
+    onport?: (p: ViewPort | null) => void;
+    /** A course being planned (Voyages' place picker, FL3): the kernel's track in the star's frame, metres; drawn in the
+     * star's frame whatever the HUD shows. */
+    course?: readonly (readonly [number, number, number])[] | null;
+    /** Whether a press on a world frames it (left out: the desk's rule). The place picker passes false: a press picks,
+     * and the voyage stays in view (FL3); a double press or "Moons of" steps in. */
+    pressFrames?: boolean;
+  } = $props();
 
   const prefix = "sc";
   let w = $state(0);
@@ -192,6 +210,16 @@
     if (!Number.isFinite(au)) return null;
     return polar(cx, cy, rr(au), (Math.atan2(p[1], p[0]) * 180) / Math.PI);
   };
+  // The course being planned, on the same log-radial scale as the ships' tracks (FL3).
+  const coursePath = $derived.by(() => {
+    if (frame || !course || course.length < 2) return "";
+    let d = "";
+    for (const r of course) {
+      const p = shipProject(r as [number, number, number]);
+      if (p) d += `${d ? "L" : "M"}${Math.round(p[0] * 10) / 10} ${Math.round(p[1] * 10) / 10}`;
+    }
+    return d.includes("L") ? d : "";
+  });
   let svgEl: SVGSVGElement | undefined = $state();
 
   // Rounded to three figures in the frame's own unit (AU for planets, km for moons), held in AU.
@@ -1262,7 +1290,7 @@
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
+      <System3D wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
@@ -1407,6 +1435,7 @@
           {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
+        {#if coursePath}<path class="course" data-course d={coursePath} />{/if}
         {#if shipsHere}
           <ShipsLayer now={shipsHere.now} tracks={shipsHere.tracks} at_s={shipsHere.at_s} project={shipProject} selection={ctx.workspace.selection} onselect={(c) => ctx.workspace.select(c)} showTracks={tracksOn} names={on("labels")} />
         {/if}
@@ -1495,6 +1524,12 @@
 </div>
 
 <style>
+  .course {
+    fill: none;
+    stroke: var(--sse-accent, currentColor);
+    stroke-width: 1.8;
+    pointer-events: none;
+  }
   .chart {
     position: relative;
     width: 100%;
