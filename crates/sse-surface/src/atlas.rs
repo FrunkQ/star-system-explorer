@@ -1898,7 +1898,13 @@ impl Atlas {
                     match mat_now {
                         // L5: plains as dark as mare soil only as far as
                         // their rock holds the mare samples' iron.
-                        "basalt" => al = go.regolith + self.plains_iron * (go.basalt - go.regolith),
+                        // L5: each lava unit its own tone, within the span
+                        // of the measured mature mare soils.
+                        "basalt" => {
+                            let tone = feats.plains_tone_at(dirs[c], rk).unwrap_or(0.0);
+                            let b = go.basalt * (1.0 + tone * (go.basalt_pale_ratio - 1.0));
+                            al = go.regolith + self.plains_iron * (b - go.regolith);
+                        }
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
                         // L5: new lava (a patera's floor, a fresh flow) is
@@ -2410,6 +2416,27 @@ impl TileFeatures {
             })
             .map(|(c, _)| c.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
+    }
+
+    /// L5: the tone of the newest plains unit covering the point, 0 (the
+    /// darkest measured mature mare soil) to 1 (the palest), or None off
+    /// the plains. Lava units differ in what they melted from, titanium
+    /// above all (Apollo 11's high-titanium soils are darker than Apollo
+    /// 15's low-titanium ones): with no melt composition carried, each unit
+    /// draws its place in that measured span (fudge register
+    /// `l5-mare-unit-tone`).
+    fn plains_tone_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
+        self.plains
+            .iter()
+            .zip(&self.plains_cut)
+            .filter(|(p, cut)| p.covers_within(d, radius_km, **cut))
+            .map(|(p, _)| p)
+            .max_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr))
+            .map(|p| {
+                use crate::place_hash::{fnv1a32, fold, unit};
+                let at = (p.dir[0].to_bits() >> 32) as u32;
+                unit(fold(fnv1a32(&p.id), &[at, 0x6d61_7265]))
+            })
     }
 
     /// When the newest plains unit covering the point erupted, Myr since the

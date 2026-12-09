@@ -96,6 +96,30 @@ red without the rows. The rings themselves need each vent kept as a fact (its pl
 is a sulphur-rich Pele type or an SO2 Prometheus type), which goes through the one collapse engine's record after
 PR 1009 merges.
 
+## Part two, maria that fill basins (trailer fault, 9 Dec 2026)
+
+The trailer saw the Moon's maria as round, flat, stamped blobs. The kernel's own map showed two causes, both fixed here.
+
+**Vents anywhere.** PQ7 drew each lava unit's vent at a random place, so a unit that landed on level highland
+flooded a disc. Dense basalt magma reaches the surface mostly where the crust is thinnest, in the floors of old
+basins (Head and Wilson 1992; Wieczorek et al. 2001). The kernel has no crust thickness map yet, so a unit now
+draws a few places (`volcanism.vent_tries`, 8 in base-surface) and takes the lowest on the broad ground and the
+older large craters: floods fill basins and follow their shape. Fudge row `l5-vent-lowest-of` names the real
+physics (crust thickness from formation, a magma column test). With real heights (PR 1023) the same rule finds
+the real basins. Gate: `impacts_tests.rs` `lava_surfaces_at_low_ground` (tilted ground: mean plains height near
+zero with one try, well below with eight).
+
+**One tone for every mare.** Every mare reflected the one mature high-titanium soil (10084). Maria differ mostly by
+their ilmenite (Lucey et al. 2000), which the kernel does not carry per unit, so each unit takes a tone from its own
+id within the measured span: 10084 (0.0572 at 550 nm) to the mature low-titanium soil 15041 (0.0651, new sheet row
+`lunar-soil-mature-mare-low-ti`, read from RELAB 15041Kdata.txt). Fudge row `l5-mare-unit-tone`. Gate: sol_tests
+`airless_ground_weathers_with_exposure_age`, mature maria's 5th to 95th percentile albedo differ by over 5%; red
+with the tone held at zero.
+
+**The streak at the top of the globe** (frame 2.png) is one of the young craters' rays, drawn as a single smooth
+wedge that widens with distance (a Gaussian in bearing), where real rays are thin filaments. The ray shape is
+reworked with the wind streaks in the next package. The mantle edge (a hard line) is not changed here.
+
 ## Diagnosed, not built here
 
 **Mars's cap.** Ice on a dry world's ground is set by one rule, annual-mean temperature under `cold_trap_k` 165 K

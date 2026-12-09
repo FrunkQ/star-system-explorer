@@ -1451,6 +1451,25 @@ fn airless_ground_weathers_with_exposure_age() {
         moon_plains < 0.7 * moon_high,
         "the Moon's maria are dark: {moon_plains} {moon_high}"
     );
+    // L5: no two maria are one exact tone: mature mare ground spans the
+    // measured mature mare soils (10084 to 15041), unit by unit.
+    let mut mare: Vec<f64> = vec![];
+    for t in moon["survey"]["tiles"].as_array().unwrap() {
+        let mats = t["material"].as_array().unwrap();
+        let mat = t["maturity"].as_array().unwrap();
+        for ((a, m), q) in t["albedo"].as_array().unwrap().iter().zip(mats).zip(mat) {
+            if m.as_u64() == Some(0) && q.as_u64().unwrap() >= 250 {
+                mare.push(a.as_f64().unwrap());
+            }
+        }
+    }
+    mare.sort_by(f64::total_cmp);
+    let (lo, hi) = (mare[mare.len() / 20], mare[mare.len() * 19 / 20]);
+    assert!(
+        !mare.is_empty() && hi > 1.05 * lo,
+        "mature maria differ in tone: {lo} {hi} of {}",
+        mare.len()
+    );
     assert!(
         merc_plains > 0.9 * merc_high,
         "Mercury's plains are not dark seas: {merc_plains} {merc_high}"

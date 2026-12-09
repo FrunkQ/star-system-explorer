@@ -562,6 +562,7 @@
       "flood_rays": 48,
       "flood_steps_per_radius": 16,
       "flood_reach_max": 3.0,
+      "vent_tries": 8,
       "shields_per_gyr": 2.0,
       "shields_max": 12,
       "shield_height_m": 9000.0,

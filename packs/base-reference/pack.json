@@ -20480,6 +20480,53 @@
      }
     },
     {
+     "id": "lunar-soil-mature-mare-low-ti",
+     "names": {
+      "physics": "mature low-titanium lunar mare soil (Apollo 15, 15041)",
+      "plain": "Moon dust (pale maria)",
+      "story": "regolith"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "the ground of an airless rocky world after long exposure to space: grey to the eye, a few to twenty per cent reflective, rising slowly towards the red",
+     "optical": {
+      "reflectance": {
+       "kind": "table",
+       "lambda_nm": [
+        400.0,
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        650.0,
+        700.0,
+        750.0,
+        900.0,
+        1000.0
+       ],
+       "r": [
+        0.044043,
+        0.05116,
+        0.057992,
+        0.065089,
+        0.071176,
+        0.077201,
+        0.082081,
+        0.086666,
+        0.091691,
+        0.097257
+       ],
+       "quantity": "reflectance factor",
+       "i_deg": 30.0,
+       "e_deg": 0.0,
+       "maturity": "mature",
+       "src": "taylor2001-lscc",
+       "check": "unverified",
+       "note": "laboratory spectrum of Apollo soil 15041, relative to a Lambertian surface; space weathering (nanophase iron) darkens and reddens soil as it matures; interpolate linearly, hold the ends"
+      }
+     }
+    },
+    {
      "id": "lunar-soil-submature-mare",
      "names": {
       "physics": "submature lunar mare soil (Apollo 17, 71501)",

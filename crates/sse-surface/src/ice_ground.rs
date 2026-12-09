@@ -162,6 +162,10 @@ pub struct GroundOptics {
     /// L5: fresh unweathered rock (the sheet's `basalt-fresh`): new lava,
     /// never gardened into soil nor matured by space.
     pub rock: f64,
+    /// L5: the palest measured mature mare soil over the darkest (Apollo 15
+    /// low-titanium 15041 over Apollo 11 high-titanium 10084, 550 nm): the
+    /// span a mare unit's own lava takes its tone from.
+    pub basalt_pale_ratio: f64,
 }
 
 fn table_at(row: &serde_json::Map<String, serde_json::Value>, nm: f64) -> Option<f64> {
@@ -282,6 +286,13 @@ pub fn ground_optics() -> GroundOptics {
             ice: mix("water-ice-fine").unwrap_or(0.98),
             dust: mix("lunar-soil-mature-mare").unwrap_or(0.057),
             rock: mix("basalt-fresh").unwrap_or(0.092),
+            basalt_pale_ratio: match (
+                mix("lunar-soil-mature-mare-low-ti"),
+                mix("lunar-soil-mature-mare"),
+            ) {
+                (Some(p), Some(d)) if d > 0.0 => p / d,
+                _ => 1.0,
+            },
         }
     })
 }
