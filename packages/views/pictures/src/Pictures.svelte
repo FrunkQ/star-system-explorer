@@ -35,7 +35,19 @@
   } = $props();
   const session = $derived(ctx.session);
   const ws = $derived(ctx.workspace);
-  const factOf = (f: string) => subject.facts.find((x) => x.field === f)?.value;
+  // What this card has just written, shown at once until the subject's facts carry it: the facts come from the next
+  // read of the whole system, which can take seconds on a slow machine (a picked picture showed nothing for up to 10 s,
+  // 9 Dec 2026, body-pictures walk on CI). Dropped once the facts agree, or on another subject. (These writes are not
+  // on the Undo stack, so nothing but this card takes them back.)
+  let wrote = $state.raw<{ address: string; values: Record<string, Json> } | null>(null);
+  const factIn = (f: string) => subject.facts.find((x) => x.field === f)?.value;
+  const factOf = (f: string) => (wrote && wrote.address === subject.address && f in wrote.values ? wrote.values[f] : factIn(f));
+  $effect(() => {
+    const w = wrote;
+    if (!w) return;
+    const caughtUp = Object.entries(w.values).every(([f, v]) => JSON.stringify(factIn(f) ?? null) === JSON.stringify(v));
+    if (caughtUp || w.address !== subject.address) wrote = null;
+  });
 
   const pictures = $derived(picturesOf(factOf(PICTURES_FIELD)));
   const viewIds = $derived(views.map((v) => v.id));
@@ -44,6 +56,7 @@
   async function keep(field: string, value: Json): Promise<boolean> {
     const r = await session.send({ kind: "set_value", address: subject.address, field, value, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     if (r.status !== "applied") return (note = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Sent to the game master."), false;
+    wrote = { address: subject.address, values: { ...(wrote?.address === subject.address ? wrote.values : {}), [field]: value } };
     return true;
   }
 
