@@ -24,3 +24,9 @@ Thread "Build an Expanse fan pack" (8 Dec 2026). Plan `handover/design/SSE4-expa
 - `cargo test -p sse-kernel --test expanse_pack`. Seen red: with the Epstein exhaust set to 6,000 km/s the Rocinante gate failed (4.16 Mm/s); with ship homes `mars` and `earth` (not place ids) the tables gate failed until they named real places.
 - `node scripts/pack.mjs check store-packs/expanse-sol`: ok.
 - No golden moved.
+
+## EX3a: the Expanse-only parts (pack 0.2.0, 9 Dec)
+- `palette.parts`: Epstein drive (engine, mix `deuterium` carrying `water`, thrust 1.2e8 N for the 1,000 t frigate at 12 g, exhaust 5,000 km/s, 3e9 W/kg, rules couches past 3 g (Core p.120) and keep away from the plume, the four `where` answers), PDC, keel rail gun (1 kg slug, Core p.121) and torpedo tube (1 kt burst). Unsourced figures are ours, marked authored.
+- `check_set` verdict: the Epstein drive is **Plausible**, not Fictional. Base-tech has no ceiling for exhaust speed at 5,000 km/s or for power per kilogram, and the energy, jet-power and momentum balances stay unchecked (the check reports `fuel_j_per_kg`, `plant_w` and `mdot_kg_s` missing). The weapons read Real with every figure unjudged, because no mark judges weapon figures. Both were passed to the Yard formats thread; the pack does not fake a verdict.
+- Gate `the_expanse_parts_are_judged`: four parts, the Epstein drive's exhaust and power per kilogram judged, its fuel deuterium. Seen red with the power figure renamed.
+- Ship builds from these parts (the Yard, EX3b) are next.

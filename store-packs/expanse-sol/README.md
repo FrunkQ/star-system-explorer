@@ -6,6 +6,7 @@ Free fan content (Alex, 8 Dec 2026; ruling row `handover/decisions/0020-rulings-
 - `pack.json`, `ships.json`, `places.json`, `factions.json` at the top are built by `python3 -I scripts/build-expanse-pack.py` (`--check` fails when stale). Never edit them by hand.
 - Ships are `sse.design/1` designs with `made.stated` figures for now. Mass follows Core p.115's two masses (length cubed through a 500 t, 45 m frigate); the Epstein drive's 5,000 km/s exhaust and the reaction mass equal to dry mass are our picks, marked authored. They are redrawn from parts in the Yard class by class (EX3).
 - Start date: 1 March 2351, just after Eros falls into Venus, the RPG's default campaign start (Core p.227; the day is ours). Ships lost before then (Canterbury, Donnager, Scopuli) are kept, marked `lost`; ships from later books are `not-built`; ships only seen beyond the Ring are `beyond-ring`.
+- `palette.parts` holds the Expanse-only parts (Epstein drive, PDC, keel rail gun, torpedo tube); the realistic parts wait for the Yard's Inner system and Fusion sets.
 - Places and ships are not yet placed in a universe or flying: placing needs the campaign file (plan 6A) and flying needs standing orders (design "Ships that fly by role", RO1 and RO2).
 - Bundle: `node scripts/pack.mjs bundle store-packs/expanse-sol <out>.json`. Check: `cargo test -p sse-kernel --test expanse_pack`.
 - Research notes behind the tables (facts with page references, never committed): project files `sse4/expanse/`.

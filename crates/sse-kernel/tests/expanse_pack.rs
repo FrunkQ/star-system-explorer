@@ -131,3 +131,30 @@ fn the_tables_agree() {
     };
     assert!(flying("rocinante") && !flying("tachi"));
 }
+
+/// The four Expanse-only parts read and are judged; the Epstein drive's
+/// exhaust speed and power per kilogram are judged against the setting's
+/// marks (never left unjudged), and nothing is refused for its physics.
+#[test]
+fn the_expanse_parts_are_judged() {
+    let mut k = stacked();
+    let r = ask(&mut k, json!({"op": "check_set", "pack": pack()}));
+    let c = &r["check"];
+    let parts = c["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 4, "{c}");
+    let e = parts
+        .iter()
+        .find(|p| p["part"] == "fan.expanse.epstein-drive")
+        .unwrap();
+    let judged: BTreeSet<&str> = e["judged"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|j| j["figure"].as_str().unwrap())
+        .collect();
+    assert!(
+        judged.contains("exhaust_km_s") && judged.contains("plant_w_per_kg"),
+        "{e}"
+    );
+    assert_eq!(e["fuel"], "deuterium", "{e}");
+}

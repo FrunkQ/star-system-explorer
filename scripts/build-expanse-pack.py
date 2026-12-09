@@ -28,7 +28,7 @@ PACK = ROOT / "store-packs" / "expanse-sol"
 SRC = PACK / "src"
 
 PACK_ID = "fan.expanse-sol"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 NS = "fan.expanse"  # entries are named under the pack's maker segment (pack contract section 2)
 START = "2351-03-01"  # just after Eros falls into Venus: the RPG's default campaign start (Core p.227); the day is ours
 
@@ -67,6 +67,87 @@ EXTRA_FACTIONS = [
     {"id": "mercenary", "name": "Mercenary crews", "kind": "security", "colour": "#7f8c8d", "tardiness": 0.6,
      "bases": [], "fleet_notes": "Hired guns (Abzu's Bounty).", "sources": ["RPG AB"],
      "about": "Loyal to whoever paid last, and ideally in advance."},
+]
+
+
+def fig(v, unit, why, src="pack choice", mark="authored"):
+    return {"v": v, "unit": unit, "src": src, "mark": mark, "why": why}
+
+
+def mount(size, place="hull", lines=("power",)):
+    return [{"id": "mount", "place": place, "size_m": size, "lines": list(lines), "at": [0, 0, 0], "facing": [0, 0, -1]}]
+
+
+FIXED = {"law": "fixed", "stretch": False, "widen": False, "src": "pack choice"}
+
+# The Expanse-only parts (plan 5.4). The realistic parts (spine, decks, tanks, reactor, radiators) wait for the
+# Yard's Inner system and Fusion sets. Figures the sources give are cited; the rest are ours, marked authored, and
+# the kernel's check_part gives each its verdict.
+PARTS = [
+    {
+        "id": f"{NS}.epstein-drive", "name": "Epstein drive", "kind": "engine",
+        "figures": {
+            "thrust_n": fig(1.2e8, "N", "pushes the 1,000 t frigate (Core p.115, p.126) at the 12 g the RPG's travel table "
+                            "flies (Map sheet); scales with the drive's volume"),
+            "plant_w_per_kg": fig(3.0e9, "W kg-1", "its jet power (thrust times exhaust speed over two: 3e14 W) "
+                                  "from a drive of about 100 t: what the stories ask of it, judged by the setting's limits"),
+            "exhaust_km_s": fig(EXHAUST_KM_S, "km s-1", "no source gives one; picked so a tankful flies one hard 1 g "
+                                 "crossing between neighbouring worlds, as the stories do"),
+        },
+        "points": [{"id": "mount", "place": "front", "size_m": 6.0, "lines": ["propellant", "power"],
+                    "at": [8.0, 0, 0], "facing": [1, 0, 0]}],
+        "shape": {"hint": "lathe", "length_m": 8.0, "radius_m": 3.0, "profile": [[0, 1], [0.6, 0.55], [1, 0.45]],
+                  "shape_src": "pack choice: a frigate's drive cone"},
+        "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": ["thrust_n"],
+                  "src": "a bigger drive pushes in proportion to its size (pack choice)"},
+        "mix": "deuterium", "carries": ["water"], "energy_from": "fuel",
+        "year": 2200, "year_src": "Solomon Epstein's first flight, generations before Leviathan Wakes (Drive, novella)",
+        "rules": [{"kind": "couches_past_g", "v": 3, "why": "past a few g the crew lie in crash couches on the juice "
+                   "(Core p.120)", "src": "Core p.120"},
+                  {"kind": "keep_away", "v": 50, "why": "the drive plume; a ship's drive is a weapon (LW)", "src": "LW"}],
+        "where": {
+            "light": "a fusion plume bright enough to see across the system; the drive is a torch",
+            "heat": "most leaves in the exhaust; the rest into the ship's radiators and hull",
+            "momentum": "pushes on its own exhaust, water heated by fusion",
+            "energy": "fusion of the fuel pellets; the efficiency that lets so small a drive do it is the "
+                      "setting's own (Epstein's secret)",
+        },
+        "maker": "Epstein (setting)", "credit": "The Expanse (novels, RPG); figures ours",
+    },
+    {
+        "id": f"{NS}.pdc", "name": "point defence cannon (PDC)", "kind": "weapon",
+        "figures": {"mass_kg": fig(0.05, "kg", "one round; the sources give none"),
+                    "muzzle_m_s": fig(1500.0, "m s-1", "a fast cannon round; the sources give none")},
+        "weapon": {"kind": "projectile", "mass_kg": 0.05, "muzzle_m_s": 1500.0, "face_m2": 0.0005},
+        "points": mount(1.0), "shape": {"hint": "lathe", "length_m": 2.0, "radius_m": 0.4, "look": "port",
+                                        "shape_src": "pack choice"},
+        "scale": FIXED, "rules": [{"kind": "clear_view", "v": 180, "why": "a turret on a blister covers a half "
+                                   "sphere (Core p.121)", "src": "Core p.121"}],
+        "credit": "The Expanse (RPG Core p.121: close range, 2d6); figures ours",
+    },
+    {
+        "id": f"{NS}.railgun", "name": "keel rail gun", "kind": "weapon",
+        "figures": {"mass_kg": fig(1.0, "kg", "a 1 kg tungsten slug with a depleted-uranium core", "Core p.121",
+                                   "cited"),
+                    "muzzle_m_s": fig(40000.0, "m s-1", "the sources give none; fast enough to cross medium range "
+                                      "(5 to 100 km, Core p.121) in seconds")},
+        "weapon": {"kind": "projectile", "mass_kg": 1.0, "muzzle_m_s": 40000.0, "face_m2": 0.002},
+        "points": mount(2.0, "front", ("power",)),
+        "shape": {"hint": "truss", "length_m": 30.0, "radius_m": 1.0, "shape_src": "along the spine, so the ship "
+                  "points at its target (Core p.121)"},
+        "scale": {"law": "fixed", "stretch": True, "widen": False, "src": "pack choice"},
+        "credit": "The Expanse (RPG Core p.121: medium range, 3d6); figures partly ours",
+    },
+    {
+        "id": f"{NS}.torpedo-tube", "name": "torpedo tube", "kind": "weapon",
+        "figures": {"yield_j": fig(4.184e12, "J", "a one kiloton warhead; the RPG gives none (books: nuclear "
+                                   "torpedoes, LW)")},
+        "weapon": {"kind": "burst", "yield_j": 4.184e12, "xray_share": 0.75},
+        "points": mount(1.5, "hull", ("power",)),
+        "shape": {"hint": "lathe", "length_m": 6.0, "radius_m": 0.6, "look": "port", "shape_src": "pack choice"},
+        "scale": FIXED,
+        "credit": "The Expanse (RPG Core p.121: long range, 4d6, a tiny Epstein with a warhead); figures ours",
+    },
 ]
 
 
@@ -170,6 +251,7 @@ def build():
                 "The Expanse TV series (Syfy 2015 to 2018, Amazon 2019 to 2022): ship names and moments, cited by season.",
             ],
             "tags": {"groups": groups, "tags": tags},
+            "palette": {"parts": PARTS},
             "designs": [design(s, factions) for s in ships],
             "files": {"ships": "ships.json", "places": "places.json", "factions": "factions.json"},
         }},
