@@ -204,6 +204,7 @@ fn a_ship_carries_its_ledger_and_old_ships_still_load() {
 
 #[test]
 fn a_rocket_with_no_stated_efficiency_is_worked_from_its_mix() {
+    let _sheet = crate::mix::tests::base_in_force();
     // YD17a: nothing is taken as 1. RL10 at 4.56 km/s on hydrogen and oxygen
     // carries most, not all, of what its propellant could give; the rest
     // leaves in its exhaust, not through the radiators.
@@ -232,6 +233,7 @@ fn a_rocket_with_no_stated_efficiency_is_worked_from_its_mix() {
 
 #[test]
 fn an_unknown_efficiency_is_said() {
+    let _sheet = crate::mix::tests::base_in_force();
     let laser: EngineDef = serde_json::from_value(serde_json::json!({
         "name": "laser thermal", "mix": "hydrogen", "thrust_n": 1000.0,
         "exhaust_km_s": 9.0, "energy_from": "fuel"

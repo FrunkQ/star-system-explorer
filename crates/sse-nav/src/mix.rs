@@ -20,7 +20,7 @@
 //! `sse.mix.efficiency`.
 
 use crate::power::{EnergyFrom, EngineDef};
-use crate::sums;
+use crate::sums::run;
 use serde::{Deserialize, Serialize};
 use sse_reference::mixes::{twin, Kind, Mix, Stored};
 use sse_reference::Reference;
@@ -37,15 +37,9 @@ pub const IDEAL_EXHAUST: &str = "sse.mix.ideal_exhaust";
 /// Share of the ideal an exhaust carries.
 pub const EFFICIENCY: &str = "sse.mix.efficiency";
 
-/// The sheet in force (the stacked packs' mixes), or the shipped one when
-/// the physics in force carries no sheet.
+/// The sheet in force (the stacked packs' mixes).
 pub fn sheet() -> Arc<Reference> {
-    let s = sse_physics::in_force().sheet().clone();
-    if s.tables.contains_key("mixes") {
-        s
-    } else {
-        Arc::new(Reference::base())
-    }
+    sse_physics::in_force().sheet().clone()
 }
 
 /// The most a mix can give.
@@ -66,10 +60,6 @@ pub struct Ideal {
 /// The mix `id` on the sheet in force.
 pub fn ideal(id: &str) -> Result<Ideal, String> {
     ideal_in(&sheet(), id)
-}
-
-fn run1(id: &str, inputs: &[f64]) -> f64 {
-    sums::run::<1>(id, inputs)[0]
 }
 
 /// The mix `id` on the sheet `r`.
@@ -103,10 +93,8 @@ pub fn ideal_in(r: &Reference, id: &str) -> Result<Ideal, String> {
                 for t in mix.product_terms() {
                     h_p += t.n * dhf(r, id, &t.of, t.state.as_deref())?;
                 }
-                (
-                    run1(REACTION_HEAT, &[h_r, h_p]),
-                    "heats of formation, products less reactants",
-                )
+                let [q] = run(REACTION_HEAT, &[h_r, h_p]);
+                (q, "heats of formation, products less reactants")
             }
             Kind::Fusion | Kind::Decay | Kind::Annihilation => {
                 let mut dm = stoich;
@@ -120,7 +108,8 @@ pub fn ideal_in(r: &Reference, id: &str) -> Result<Ideal, String> {
                 } else {
                     "the mass that goes missing, from the atomic masses"
                 };
-                (run1(MASS_ENERGY, &[dm]), how)
+                let [q] = run(MASS_ENERGY, &[dm]);
+                (q, how)
             }
             Kind::Fission => {
                 let mev = r.constant("e").ok_or("no elementary charge on the sheet")? * 1e6;
@@ -146,13 +135,15 @@ pub fn ideal_in(r: &Reference, id: &str) -> Result<Ideal, String> {
             }
         };
         let spent = mass_spent(&mix, nuclear, r).unwrap_or(stoich);
-        (run1(SPECIFIC_ENERGY, &[q, spent]), false, how.to_string())
+        let [e] = run(SPECIFIC_ENERGY, &[q, spent]);
+        (e, false, how.to_string())
     };
+    let [exhaust_m_s] = run(IDEAL_EXHAUST, &[j_per_kg]);
     Ok(Ideal {
         mix: id.to_string(),
         kind: mix.kind,
         j_per_kg,
-        exhaust_m_s: run1(IDEAL_EXHAUST, &[j_per_kg]),
+        exhaust_m_s,
         stated,
         how,
     })
@@ -273,7 +264,10 @@ pub fn efficiency(e: &EngineDef) -> Efficiency {
             }
             match ideal(id) {
                 Ok(i) if i.j_per_kg > 0.0 => Efficiency {
-                    value: Some(run1(EFFICIENCY, &[e.exhaust_km_s * 1000.0, i.j_per_kg])),
+                    value: Some({
+                        let [n] = run(EFFICIENCY, &[e.exhaust_km_s * 1000.0, i.j_per_kg]);
+                        n
+                    }),
                     how: EfficiencyHow::FromMix {
                         mix: id.clone(),
                         ideal_j_per_kg: i.j_per_kg,
@@ -399,4 +393,4 @@ pub fn stores(r: &Reference, id: &str) -> Option<Vec<Store>> {
 
 #[cfg(test)]
 #[path = "mix_tests.rs"]
-mod tests;
+pub(crate) mod tests;

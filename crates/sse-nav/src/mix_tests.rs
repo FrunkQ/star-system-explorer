@@ -10,6 +10,12 @@ fn base() -> Reference {
     Reference::base()
 }
 
+/// The shipped sheet in force for this test (outside a kernel call the
+/// physics in force has no sheet).
+pub(crate) fn base_in_force() -> sse_physics::Scope {
+    sse_physics::Scope::new(&Arc::new(sse_physics::Physics::bare(Arc::new(base()))))
+}
+
 fn engine(v: serde_json::Value) -> EngineDef {
     serde_json::from_value(v).unwrap()
 }
@@ -83,6 +89,7 @@ fn kerosene_is_worked_from_its_heating_value() {
 
 #[test]
 fn a_flown_engine_is_less_than_ideal() {
+    let _sheet = base_in_force();
     // RS-25: 4.44 km/s in vacuum on hydrogen and oxygen.
     let e = efficiency(&engine(serde_json::json!({
         "name": "RS-25", "mix": "hydrogen-oxygen", "thrust_n": 2.28e6,
@@ -95,6 +102,7 @@ fn a_flown_engine_is_less_than_ideal() {
 
 #[test]
 fn faster_than_the_energy_allows_is_above_one_not_refused() {
+    let _sheet = base_in_force();
     let e = efficiency(&engine(serde_json::json!({
         "name": "magic", "mix": "hydrogen-oxygen", "thrust_n": 1.0,
         "exhaust_km_s": 9.0, "energy_from": "fuel"
@@ -105,6 +113,7 @@ fn faster_than_the_energy_allows_is_above_one_not_refused() {
 
 #[test]
 fn nothing_is_taken_as_one() {
+    let _sheet = base_in_force();
     let no_mix = efficiency(&engine(serde_json::json!({
         "thrust_n": 1.0, "exhaust_km_s": 3.0, "energy_from": "fuel"
     })));
@@ -161,6 +170,7 @@ fn a_mix_stored_apart_needs_a_line_each() {
 
 #[test]
 fn reaction_mass_carried_besides_the_mix_leaves_efficiency_unknown() {
+    let _sheet = base_in_force();
     // Pewee: a fission reactor heating hydrogen, 9.2 km/s.
     let e = efficiency(&engine(serde_json::json!({
         "name": "Pewee", "mix": "uranium-235", "carries": ["hydrogen"],
