@@ -59,7 +59,9 @@ try {
     const styleTrue = () => gm.locator("[data-view-controls]").first().getByRole("group", { name: "View style", exact: true }).getByRole("button", { name: "True", exact: true });
     await gm.waitForFunction(() => !!document.querySelector("[data-view-controls]"), null, { timeout: 120000 });
     assert.equal(await styleTrue().getAttribute("aria-pressed"), "true", "a first visit opens in True");
-    // In True a keyboard reaches the worlds as on Chart (AF3): Tab to Earth by its name, Enter chooses it.
+    // In True a keyboard reaches the worlds as on Chart (AF3): Tab to Earth by its name, Enter chooses it. Earth's pin
+    // first: the kept campaign above is written as soon as the Sol door's changes land, before True has drawn its worlds.
+    await gm.locator('[aria-label="Earth"]').first().waitFor({ timeout: 120000 });
     await gm.locator("[data-view-controls]").first().focus();
     let tabs = 0;
     while (!(await gm.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Earth"))) {
