@@ -47,7 +47,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     }
     let gs = ground::settings();
     let table = landforms::table();
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
+    let (source, body, at_s, sv, _, record) = surveyed(a.from, a.options, a.quick)?;
     // Its floor tiles are the store's, under the atlas's key.
     let world = GroundWorld::of_kept(sv.keyed(), &gs).ok_or_else(|| {
         err(
@@ -149,6 +149,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             min_size_m: min,
             scan,
             stamped_from_m: stamped_from,
+            record: &record,
         };
         // KR2: what the site holds, kept in the store (stage `ground.site`):
         // asked again on every return to a place (the map, Land).
@@ -186,6 +187,8 @@ struct SiteAsk<'a> {
     min_size_m: f64,
     scan: bool,
     stamped_from_m: f64,
+    /// GU3d: how finely the world is charted and the names typed over its features.
+    record: &'a crate::survey::Record,
 }
 
 /// A site's answer: its fields, or the code and reason it is refused.
@@ -229,12 +232,15 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         Some(Ok(r)) => Some(r),
         None => None,
     };
-    let lab = Labeller::new(&sv.settings.features, &sv.seed, &sv.envelope.address, table);
+    let record = a.record;
+    let lab = Labeller::new(&sv.settings.features, &sv.seed, &sv.envelope.address, table)
+        .charted(record.charted_m);
     let named = |l: Label| -> serde_json::Value {
         let mut l = l;
         if let Some(reg) = register {
             l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
         }
+        l.name = record.name(&l.id, l.name);
         serde_json::to_value(&l).expect("plain data")
     };
     let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
@@ -243,6 +249,8 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
             lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
                 "size_m" => Some(p.size_m),
                 "height_m" => Some(p.height_m),
+                "relief_m" => Some(p.relief_m),
+                "prominence" => landforms::prominence(p.height_m, p.relief_m),
                 _ => None,
             }),
         )
@@ -273,9 +281,10 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
                 let fd = dir(f.lat_deg, f.lon_deg);
                 let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
                 if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
+                    let name = reg.name_of(&f.id, None, reg.epoch_myr).unwrap_or_default();
                     feats.push(serde_json::json!({
                         "id": f.id, "address": f.address, "kind": f.kind,
-                        "name": reg.name_of(&f.id, None, reg.epoch_myr),
+                        "name": record.name(&f.id, name),
                         "lat_deg": f.lat_deg, "lon_deg": f.lon_deg,
                         "extent_km": f.extent_km, "notable": true,
                     }));
@@ -284,13 +293,20 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         }
         o["features"] = feats.into();
     } else {
-        let placed = landforms::place(world, table, a.lat_deg, a.lon_deg, radius, min)
+        let mut placed = landforms::place(world, table, a.lat_deg, a.lon_deg, radius, min)
             .map_err(|e| ("bad_request".to_string(), e))?;
+        // L7: on a real world only what the measured map cannot hold.
+        placed
+            .landforms
+            .retain(|p| sv.atlas.fills(p.size_m / 1000.0));
+        placed.stamped.retain(|p| sv.atlas.fills(p.size_m / 1000.0));
         o["landforms"] = serde_json::to_value(&placed).expect("plain data");
         for (k, p) in placed.landforms.iter().enumerate() {
             let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
                 "size_m" => Some(p.size_m),
                 "height_m" => Some(p.height_m),
+                "relief_m" => Some(p.relief_m),
+                "prominence" => landforms::prominence(p.height_m, p.relief_m),
                 _ => None,
             });
             o["landforms"]["landforms"][k]["label"] = named(l);

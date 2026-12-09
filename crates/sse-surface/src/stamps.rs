@@ -67,6 +67,8 @@ pub struct Stamp {
     pub class: u32,
     /// Face, cell level, i, j.
     pub cell: [u32; 4],
+    /// The land's own bumps at its size, m (`landforms::relief_at`).
+    pub relief_m: f64,
     #[serde(skip)]
     pub dir: [f64; 3],
     #[serde(skip)]
@@ -531,6 +533,7 @@ impl<'a> Run<'a> {
             softness: dc.softness,
             class: j,
             cell: [f as u32, cl, i, jj],
+            relief_m: crate::landforms::relief_at(&ch, self.world.floor_m, dc.size_m),
             dir: d,
             east: e,
             north: nn,

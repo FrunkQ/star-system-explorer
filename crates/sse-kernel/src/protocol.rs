@@ -2371,7 +2371,8 @@ pub enum Request {
     },
     /// The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in
     /// base-nav) picks up at `at_s` from beside body `from`, or from the point
-    /// `at_au` around the star, in a NAV `fixture` or inline `nav` system:
+    /// `at_au` around the star, or `offset_au` from body `from` (a moon's
+    /// place), in a NAV `fixture` or inline `nav` system:
     /// each object's sky position, size, brightness, phase, whether it is
     /// seen and whether its disc shows. Read only.
     #[op(
@@ -2396,6 +2397,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_au: Option<[f64; 3]>,
+        /// With `from`: stand this far from the body's centre (au, the
+        /// ecliptic frame) instead of just beside it, so the body is seen:
+        /// a moon's place round its planet (NAV carries no moons).
+        #[serde(default)]
+        #[ts(optional)]
+        offset_au: Option<[f64; 3]>,
         #[serde(default)]
         #[ts(optional)]
         sensor: Option<String>,
@@ -5128,6 +5135,21 @@ pub enum Request {
         edge = "draws the star once and stores its whole description in the record"
     )]
     PromoteStar { address: String },
+    /// Keep a stub through the one collapse engine (R0): it is written to the
+    /// record once, as one record shape at every level, and read back from
+    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
+    /// again for a reason already held writes nothing. Stars only so far.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        touches = "sky system record",
+        gm,
+        answers = "thing_kept",
+        edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
+    )]
+    KeepThing { address: String, reason: String },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(
@@ -5651,6 +5673,12 @@ pub struct TileRequest {
     pub level: u8,
     pub x: u32,
     pub y: u32,
+    /// A coarse tile: this many samples a side, fewer than the atlas's own
+    /// (a quick first picture of the same ground, drawn while the full tile
+    /// is read). None: the atlas's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub samples: Option<u32>,
 }
 
 /// Every op with its cost class and edge behaviour, from the op table.
@@ -7365,6 +7393,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_thing`: the kept record's level, how it came to be and every reason
+    /// it is kept; `new` is false when nothing was written.
+    ThingKept {
+        address: String,
+        level: String,
+        how: String,
+        kept_by: Vec<String>,
+        new: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `atmosphere_advice`: `{body, says, redox_iw, redox_from (formation,

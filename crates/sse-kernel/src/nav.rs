@@ -538,6 +538,7 @@ pub(crate) fn window_view(
     at_s: Option<f64>,
     from: Option<&str>,
     at_au: Option<[f64; 3]>,
+    offset_au: Option<[f64; 3]>,
     sensor: Option<&str>,
 ) -> Result<serde_json::Value, Response> {
     let s = nav_settings();
@@ -553,13 +554,12 @@ pub(crate) fn window_view(
         }
         _ => return Err(bad("give a fixture or a nav system")),
     };
-    let vp = match (from, at_au) {
-        (Some(b), None) => sse_nav::sky::Viewpoint::Body(b.into()),
-        (None, Some(p)) => sse_nav::sky::Viewpoint::Point([
-            p[0] * sse_core::quantity::consts::AU,
-            p[1] * sse_core::quantity::consts::AU,
-            p[2] * sse_core::quantity::consts::AU,
-        ]),
+    let au = |p: [f64; 3]| p.map(|x| x * sse_core::quantity::consts::AU);
+    let vp = match (from, at_au, offset_au) {
+        (Some(b), None, None) => sse_nav::sky::Viewpoint::Body(b.into()),
+        (Some(b), None, Some(o)) => sse_nav::sky::Viewpoint::Near(b.into(), au(o)),
+        (None, Some(p), None) => sse_nav::sky::Viewpoint::Point(au(p)),
+        (None, None, Some(_)) => return Err(bad("offset_au is from a body: give from too")),
         _ => return Err(bad("give a body to look from or a point at_au, not both")),
     };
     let v = sse_nav::sky::window(

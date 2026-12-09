@@ -65,6 +65,10 @@ pub struct Design {
     /// A model asset the GM gave it (an asset reference): presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// Its named states (YD19): mounts joined, released or let out, poses,
+    /// spin, and the changes between them. None: one state, as built.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<crate::states::State>,
 }
 
 fn format() -> String {
@@ -199,6 +203,17 @@ impl Design {
         if let Some(f) = &self.fit_out {
             non_negative("fit_out shield", f.shield_g_cm2)?;
         }
+        crate::states::check(&self.states)?;
+        if !self.states.is_empty() && !matches!(self.made, Made::Build(_)) {
+            for s in &self.states {
+                if !s.mounts.is_empty() || !s.poses.is_empty() {
+                    return Err(format!(
+                        "state {}: a design with no parts has no mounts or poses, only spin",
+                        s.id
+                    ));
+                }
+            }
+        }
         if self.name.chars().count() > 120 || self.about.chars().count() > 4000 {
             return Err("name or about is too long".into());
         }
@@ -224,7 +239,7 @@ impl Design {
     /// The design for a reader: its name, class, look and model (what it is
     /// made from is answered as the ship record).
     pub fn about(&self) -> Value {
-        serde_json::json!({
+        let mut v = serde_json::json!({
             "id": self.id,
             "name": self.name,
             "class": self.class,
@@ -233,7 +248,11 @@ impl Design {
             "made": match self.made { Made::Build(_) => "build", Made::Stated(_) => "stated", Made::Of(_) => "of" },
             "year": self.year,
             "parts_from": self.parts_from,
-        })
+        });
+        if !self.states.is_empty() {
+            v["states"] = serde_json::json!(self.states.iter().map(|s| &s.id).collect::<Vec<_>>());
+        }
+        v
     }
 }
 
