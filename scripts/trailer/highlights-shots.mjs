@@ -22,6 +22,9 @@
 import { comeDown, onTheGround, toCaveMouth, worldLink } from "./ladder-rungs.mjs";
 
 const enc = encodeURIComponent;
+/** The seed the made-up system grows from (change it to try another; the same seed grows the same system). */
+export const GROW_SEED = "trailer-pair-1";
+export const GROW_MASS = 0.35;
 
 /** Press the campaign clock's play (the time strip's ▶, TimeRuler.svelte), first setting its step to a month a
  * second where offered, so worlds visibly go round in a few seconds (a day a second barely moves them). */
@@ -36,7 +39,7 @@ export async function play(page) {
 }
 
 export const SHOTS = [
-  { id: "01-web", words: "From the cosmic web", secs: 5, hash: () => "#chart/web", move: { drag: [160, 0] } },
+  { id: "01-web", words: "From the galactic web", secs: 5, hash: () => "#chart/web", move: { drag: [160, 0] } },
   { id: "02-galaxies", words: "to our galaxy's neighbours", secs: 4, hash: () => "#chart/cluster", settleMs: 20000, move: { wheel: -240 } },
   { id: "03-galaxy", words: "to the whole galaxy", secs: 5, hash: () => "#chart/galaxy", move: { drag: [220, 40], wheel: 240 } },
   {
@@ -204,6 +207,25 @@ export const SHOTS = [
     start: true,
     seen: "Tilted",
     play: true,
+    move: { wheel: -900 },
+    // Not the Sun again (Alex, 9 Dec: "we want something alien there"): a pair of stars grown from a seed with More >
+    // Make a system, added to the campaign and opened. The same seed always grows the same system.
+    async prepare(page) {
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("group", { name: "More" }).getByRole("button", { name: "Make a system" }).click();
+      const dlg = page.locator("section[aria-label='Make a system']");
+      await dlg.getByRole("tab", { name: "Grow a new system" }).click();
+      await dlg.getByLabel("Seed").fill(GROW_SEED);
+      await dlg.getByLabel("Stars").selectOption("2");
+      // A red dwarf: a dim, red sun close over its worlds.
+      await dlg.getByLabel("Pin the star's mass").check();
+      await dlg.getByLabel("Star mass").fill(String(GROW_MASS));
+      await dlg.getByRole("button", { name: "Grow it" }).click();
+      await dlg.getByLabel("Formation result").waitFor({ timeout: 120000 });
+      await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
+      // Adding it opens it: wait for its name on the place line.
+      await page.waitForFunction((seed) => document.querySelector(".place")?.textContent?.includes(seed), GROW_SEED, { timeout: 120000 });
+    },
   },
   {
     id: "18-cave-mouth",
