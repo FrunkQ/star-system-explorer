@@ -70,6 +70,7 @@ pub(crate) const READS: &[Read] = &[
             "builds",
             "station_design",
             "tech",
+            "sensors",
             "designs",
         ],
         false,
