@@ -196,6 +196,7 @@ export const OPS = {
   plan_voyage: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["voyage_planned"], args: ["from", "to", "home", "ship", "minimise", "visited", "known_fuel", "sensed_fuel", "surveyed", "gambles", "fixture", "nav", "system", "at_s", "ports", "depart_s", "links", "only_links", "audience"] },
   promote_star: { cost: "medium", reads: false, gm: true, needs: "gm", door: "shared", touches: ["sky", "system", "record"], answers: ["star_promoted"], args: ["address"] },
   keep_thing: { cost: "medium", reads: false, gm: true, needs: "gm", door: "shared", touches: ["sky", "system", "record"], answers: ["thing_kept"], args: ["address", "reason"] },
+  make_thing: { cost: "light", reads: false, gm: true, needs: "gm", door: "shared", touches: ["system", "record"], answers: ["thing_kept"], args: ["address", "level", "facts"] },
   campaign_tags: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["campaign_tags_listed"], args: [] },
   read_matter: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["matter"], args: ["table", "id"] },
   phase_at: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["matter"], args: ["substance", "p_pa", "t_k"] },

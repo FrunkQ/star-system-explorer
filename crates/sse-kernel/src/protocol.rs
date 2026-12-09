@@ -5065,6 +5065,27 @@ pub enum Request {
         edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
     )]
     KeepThing { address: String, reason: String },
+    /// Make a thing by hand on an authored level (R0b): one engine record,
+    /// how `authored`, kept by the edit that makes it. `address` ends in an
+    /// authored key (`<body>/feature:@<slug>`: lower-case letters, digits
+    /// and `-`, at most 48 characters); `level` names an authored level row
+    /// (`place`); `facts` maps each fact under the row's prefixes to its
+    /// value. A thing already there is refused: change it with `set_values`.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        touches = "system record",
+        gm,
+        answers = "thing_kept",
+        edge = "writes one engine record; nothing is drawn"
+    )]
+    MakeThing {
+        address: String,
+        level: String,
+        #[ts(type = "Record<string, unknown>")]
+        facts: serde_json::Value,
+    },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(

@@ -413,7 +413,7 @@ fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<s
  * whether every leg must run along one. The record's links come in
  * as `audience` knows them (absent: the GM).
  */
-links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "keep_thing", address: string, reason: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
+links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "keep_thing", address: string, reason: string, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
 /**
  * The parent's name, for forms that follow it.
  */
