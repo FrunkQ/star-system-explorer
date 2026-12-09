@@ -14,6 +14,7 @@
   import { NamesHere } from "../../reference/src/index.ts";
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
+  import ClosePasses from "./ClosePasses.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
@@ -618,6 +619,7 @@
         </div>
       {/if}
       <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => ctx.adopted?.([{ system, title }], note, hash)} />
+      {#if centre && local && ctx.session.seat.authority === "gm"}<ClosePasses session={ctx.session} system={centre.system} title={centre.title} now_myr={local.t_myr} />{/if}
     </aside>
   </div>
 

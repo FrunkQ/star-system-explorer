@@ -4,6 +4,9 @@
 // read, and how the galaxy's stars are laid round a system on the map. Every position and velocity is the kernel's.
 import type { Json } from "./json.ts";
 import type { MapPoint } from "./your-systems.ts";
+import type { SiteHistory } from "./galaxy.ts";
+import { sayNumber } from "./figures.ts";
+import { systemShort } from "./voyage.ts";
 
 // ── Turning the map ──
 
@@ -358,4 +361,47 @@ export function arrowHead(p: { x: number; y: number }, q: { x: number; y: number
   const ux = (q.x - p.x) / len;
   const uy = (q.y - p.y) / len;
   return `M${q.x - size * (ux * 0.87 - uy * 0.5)} ${q.y - size * (uy * 0.87 + ux * 0.5)} L${q.x} ${q.y} L${q.x - size * (ux * 0.87 + uy * 0.5)} ${q.y - size * (uy * 0.87 - ux * 0.5)}`;
+}
+
+const AU_IN_PC = 206_264.806;
+/** A time from now in words: "1.2 million years ago", "in 300,000 years". */
+function whenWords(t_myr: number, now_myr: number): string {
+  const d = t_myr - now_myr;
+  const yr = Math.abs(d) * 1e6;
+  const n = yr >= 1e6 ? `${sayNumber(yr / 1e6, 2)} million years` : `${sayNumber(yr, 2)} years`;
+  return d < 0 ? `${n} ago` : `in ${n}`;
+}
+
+/**
+ * LG2: a system's close passes in plain words, from `site_history`: the real ones of the campaign's lived time
+ * (each a star of the galaxy's own field, by name), how many were drawn in the rest of the window, the closest of all
+ * and what it strips, and any of the system's own worlds a pass would take.
+ */
+export function closePassWords(h: SiteHistory): { real: string; lines: string[]; closest: string | null; worlds: string[] } {
+  const enc = h.hits.filter((x) => x.kind === "encounter" && x.passage);
+  const span = h.real_passes;
+  const realHits = enc.filter((x) => x.id.includes("/pass/"));
+  const real = span
+    ? realHits.length
+      ? `${realHits.length} real pass${realHits.length === 1 ? "" : "es"} in this campaign's time`
+      : "No star of the galaxy's own has passed close in this campaign's time"
+    : "";
+  const lines = realHits.map((x) => {
+    const [b, v, m] = x.passage!;
+    const who = x.id.split("/pass/")[1] ?? "";
+    return `${systemShort(who)}: ${sayNumber(m, 2)} suns, ${sayNumber(b * AU_IN_PC, 2)} au away at ${sayNumber(v, 2)} km/s, ${whenWords(x.occurred_myr, h.now_myr)}`;
+  });
+  const drawn = enc.length - realHits.length;
+  if (drawn) lines.push(`${drawn} more drawn from the galaxy's rate over the rest of the window, as the field's stars would pass`);
+  const by = new Map((h.passes ?? []).map((p) => [p.id, p]));
+  const near = enc.slice().sort((a, b) => a.passage![0] - b.passage![0])[0];
+  let closest: string | null = null;
+  if (near) {
+    const [b, v, m] = near.passage!;
+    const p = by.get(near.id);
+    const edge = p && Number.isFinite(p.strips_beyond_au) ? `; it unbinds anything orbiting beyond ${sayNumber(p.strips_beyond_au, 2)} au` : "";
+    closest = `Closest: a ${sayNumber(m, 2)} sun star ${sayNumber(b * AU_IN_PC, 2)} au away at ${sayNumber(v, 2)} km/s, ${whenWords(near.occurred_myr, h.now_myr)}${near.id.includes("/pass/") ? " (real)" : " (drawn)"}${edge}`;
+  }
+  const worlds = [...new Set((h.passes ?? []).flatMap((p) => p.worlds_beyond))];
+  return { real, lines, closest, worlds };
 }

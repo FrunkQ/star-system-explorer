@@ -67,13 +67,21 @@ try {
   const n = Number(await ys.locator("[data-local-said]").getAttribute("data-local-said"));
   assert.equal(await ys.locator("[data-field-star]").count(), n, "every star read is drawn");
 
-  // Every star carries its arrow (where its velocity takes it in 100,000 years, against the centre); against the
+  // Every star carries its arrow (where its velocity takes it in 10,000 years, against the centre); against the
   // stars' average the centre gets one of its own too.
   const arrowsNow = Number(await map.locator("[data-motion-arrows]").getAttribute("data-motion-arrows"));
   assert.ok(arrowsNow >= n * 0.8, `arrows on the stars (${arrowsNow} of ${n})`);
   await ys.locator("[data-map-against]").selectOption("lsr");
   await page.waitForFunction(() => document.querySelector(".ys [data-arrow].ours") !== null, null, { timeout: 10000 });
   await ys.locator("[data-map-against]").selectOption("centre");
+
+  // LG2: the centre system's close passes, read when opened: real over the campaign's time, drawn elsewhere.
+  const passes = ys.locator("[data-close-passes]");
+  assert.equal(await passes.count(), 1, "the centre system offers its close passes");
+  await passes.locator("summary").click();
+  await page.waitForFunction(() => document.querySelector(".ys [data-close-passes]")?.getAttribute("data-close-passes") !== "" || /no star of its own|could not/.test(document.querySelector(".ys [data-close-passes]")?.textContent ?? ""), null, { timeout: 60000 });
+  assert.match(await passes.innerText(), /real pass|No star of the galaxy's own has passed|no star of its own among the galaxy's/);
+  await shot("1e-close-passes");
 
   // Every overlay from the one choice (SSE3's list): subsector borders without numbers, the compass with and without
   // distances, then Traveller hexes numbered once zoomed in far enough to read.

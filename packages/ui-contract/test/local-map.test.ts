@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_TURNS, compassGrid, motionOnMap, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { MAP_TURNS, compassGrid, motionOnMap, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex, closePassWords } from "../src/local-map.ts";
 import { bearingTo } from "../src/by-hand.ts";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -117,4 +117,31 @@ test("a star's arrow: 1 km/s for a million years is about 1.02 pc; against the l
   close(motionOnMap([0, 0, 0], 1, "pc", [0, 10, 0])!.y, 10.227, 1e-2);
   assert.equal(motionOnMap([1, 0, 0], 0, "pc"), null);
   assert.equal(motionOnMap([1, 0, 0], 1, "jumps"), null);
+});
+
+test("LG2: close passes in words: the real ones named, the drawn counted, the closest with its edge", () => {
+  const h = {
+    system: "u:x/sys:@1",
+    star: "u:x/star",
+    from_myr: 0,
+    to_myr: 20,
+    now_myr: 10,
+    counts: {},
+    harmful: 0,
+    showers: 0,
+    hits: [
+      { kind: "encounter", id: "u:x/star/encounter/0/0", occurred_myr: 3, activated_myr: 3, until_myr: 3, distance_pc: 0.08, harmful: false, remnant: false, shower: false, dose: 0, passage: [0.08, 40, 0.3] as [number, number, number], why: "" },
+      { kind: "encounter", id: "u:x/star/pass/u:x/cell:1_2_3/sys:f9k7", occurred_myr: 10.02, activated_myr: 10.02, until_myr: 10.02, distance_pc: 0.01, harmful: false, remnant: false, shower: true, dose: 0, passage: [0.01, 25, 0.6] as [number, number, number], why: "" },
+    ],
+    real_passes: { from_myr: 10, to_myr: 10.1, found: 1 },
+    passes: [{ id: "u:x/star/pass/u:x/cell:1_2_3/sys:f9k7", t_myr: 10.02, real: true, strips_beyond_au: 2063, capture_possible: false, worlds_beyond: [] }],
+    model: [],
+  };
+  const w = closePassWords(h);
+  assert.match(w.real, /^1 real pass in/);
+  assert.equal(w.lines.length, 2);
+  assert.match(w.lines[0]!, /2,100 au away at 25 km\/s, in 20,000 years/);
+  assert.match(w.lines[1]!, /^1 more drawn/);
+  assert.match(w.closest!, /2,100 au.*\(real\); it unbinds anything orbiting beyond 2,100 au/);
+  assert.deepEqual(w.worlds, []);
 });

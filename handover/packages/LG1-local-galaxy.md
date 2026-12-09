@@ -113,5 +113,11 @@ On branch `claude/project-thread-c0zq2q`; no PR while the open-PR backlog is cle
   the passer is slow enough to keep one (below the pair's escape speed at b: field passes never are, so
   a swap is a birth-cluster event). Area golden: the grand-zoom `site_history` line.
 
+- **LG2e, on screen.** Your systems: a "Close passes" fold for the centre system (GM), read when opened
+  from `site_history` over the last 100 Myr and next 10 Myr: the real passes of the campaign's time named,
+  the drawn ones counted, the closest with its strip edge, a warning if any of its worlds would go
+  (`closePassWords` in local-map.ts). With the walk fix the map shows 265 stars within 10 pc where it
+  showed 78 (the model's density gives about 245).
+
 Next: apply a strip to the system's worlds (a world whose orbit lies past a pass's edge goes, or joins the
 passer when a capture is possible), the stream on the map in play, and passes on the history screen.

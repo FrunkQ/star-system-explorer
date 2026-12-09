@@ -612,6 +612,11 @@ export interface SiteHistory {
   harmful: number;
   showers: number;
   hits: { kind: string; id: string; occurred_myr: number; activated_myr: number; until_myr: number; distance_pc: number; harmful: boolean; remnant: boolean; shower: boolean; dose: number; passage?: [number, number, number]; why: string }[];
+  /** LG2: the campaign's lived time, where close passes are the galaxy's real stars (none drawn there). */
+  real_passes?: { from_myr: number; to_myr: number; found: number };
+  /** LG2: per pass (real or drawn): the orbit beyond which it unbinds the system's bodies, its worlds out there. */
+  passes?: { id: string; t_myr: number; real: boolean; strips_beyond_au: number; capture_possible: boolean; worlds_beyond: string[] }[];
+  worlds_checked?: number;
   model: string[];
 }
 
