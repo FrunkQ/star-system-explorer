@@ -1,7 +1,7 @@
 // PB9 (playbook and switchboard design 3.2): screens on this computer and Split.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPLITS, displayLink, displayMap, displaysFrom, isSplit, partLinks, screenKey } from "../src/displays.ts";
+import { SPLITS, displayLink, displayMap, displaysFrom, forgetScreen, isSplit, keepScreen, keptScreensFrom, partLinks, placeKept, screenKey, type KeptScreen } from "../src/displays.ts";
 
 const join = "https://v4.example/players.html?join=room1&seat=bridge";
 
@@ -39,6 +39,28 @@ test("displays get plain, distinct labels and a map in their real positions", ()
   assert.equal(m[2]!.x, 0, "the leftmost display starts the map");
   assert.ok(m[1]!.x > m[0]!.x);
   assert.ok(Math.max(...m.map((b) => b.x + b.w)) <= 100.0001);
+});
+
+test("screens kept on this computer go back to their displays", () => {
+  const ds = displaysFrom([
+    { label: "", left: 0, top: 0, width: 1920, height: 1080, isPrimary: true },
+    { label: "LG TV", left: 1920, top: 0, width: 3840, height: 2160 },
+  ]);
+  const tv: KeptScreen = { name: "Wall TV", seat: "crew", split: "two", at: { label: "LG TV", left: 1920, top: 0, width: 3840, height: 2160 } };
+  let kept = keepScreen([], tv);
+  kept = keepScreen(kept, { ...tv, seat: "vesh" });
+  assert.equal(kept.length, 1, "one screen per display, the newest choice wins");
+  assert.equal(kept[0]!.seat, "vesh");
+  kept = keepScreen(kept, { name: "Spare", seat: "table", split: "whole", at: null });
+  assert.deepEqual(keptScreensFrom(JSON.stringify(kept)), kept, "kept text reads back the same");
+  assert.deepEqual(keptScreensFrom("not json"), []);
+  assert.deepEqual(keptScreensFrom(JSON.stringify([{ name: "x", seat: "crew", split: "nine" }, 4, null, { name: "", seat: "a", split: "whole" }])), [], "malformed rows are dropped");
+  assert.equal(placeKept(tv, ds)?.id, "d2", "same label, same place");
+  assert.equal(placeKept(tv, displaysFrom([{ label: "LG TV", left: -3840, top: 0, width: 3840, height: 2160 }]))?.left, -3840, "moved: found by its label");
+  assert.equal(placeKept(tv, displaysFrom([{ label: "Projector", left: 1920, top: 0, width: 3840, height: 2160 }]))?.label, "Projector", "relabelled: found by size and place");
+  assert.equal(placeKept(tv, displaysFrom([{ label: "", left: 0, top: 0, width: 1920, height: 1080, isPrimary: true }])), null, "unplugged: no display");
+  assert.equal(placeKept(kept[1]!, ds), null, "a window with no display has none to go back to");
+  assert.deepEqual(forgetScreen(kept, "Wall TV").map((k) => k.name), ["Spare"]);
 });
 
 test("each part of a split window keeps its own screen id", () => {

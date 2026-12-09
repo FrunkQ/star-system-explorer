@@ -17,10 +17,10 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
@@ -227,7 +227,10 @@
     const c = clock;
     if (!c) return;
     // A new clock (a step, a drag of the ruler, play or stop) sets the picture's time at once.
-    untrack(() => followClock(performance.now(), clockAt(c, performance.now())));
+    untrack(() => {
+      const t = pictureNow();
+      followClock(t, clockAt(c, t));
+    });
   });
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
   const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
@@ -401,7 +404,8 @@
   function tweenCam(to: { pan: [number, number]; dist: number; fov?: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
     const run = ++flying;
     const from = { pan: [...pan] as [number, number], dist, fov: fovDeg };
-    const t0 = performance.now();
+    // On the picture time (CLK4): a held, stepped picture steps a fly-in frame by frame.
+    const t0 = pictureNow();
     return new Promise((done) => {
       const step = (now: number) => {
         if (run !== flying) return done(false);
@@ -411,10 +415,10 @@
         // Distance in proportion, so the rush feels even from far out to close in.
         dist = from.dist * (to.dist / from.dist) ** e;
         if (to.fov) fovDeg = from.fov * (to.fov / from.fov) ** e;
-        if (u < 1) requestAnimationFrame(step);
+        if (u < 1) pictureFrame(step);
         else done(true);
       };
-      requestAnimationFrame(step);
+      pictureFrame(step);
     });
   }
   // Arriving at a world in True, the camera turns to three-quarter light: this far round from its star (about 50°),
@@ -1091,12 +1095,12 @@
     return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: top.a_m } : null;
   }
   // Aurorae (aurora.ts): the world's plan under the view's exposure, its star's light at the top of its air as the
-  // point light's strength (3) gives it (hot-glow.ts `daylightFlux`, the renderer's one copy of the light door's sum), so the shells and the lit ground share one exposure; Long lifts faint light.
+  // point light's strength (3) gives it (hot-glow.ts `daylightFlux`, the renderer's one copy of the light door's sum, weighed by the eye through lights.ts `starLuxAtTop`), so the shells and the lit ground share one exposure; Long lifts faint light.
   function auroraOf(b: Body3D): AuroraDraw | null {
     const a = aurorae.get(b.id);
     const day = daylightOf(b);
     if (!a || !day) return null;
-    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, daylightFlux(day));
+    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, starLuxAtTop(daylightFlux(day), day.t_k));
   }
   const auroraNote = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => aurorae.has(b.id)).map((b) => `${b.name}: ${aurorae.get(b.id)!.plan.note}`).join(" ") : "");
   const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
@@ -1753,6 +1757,7 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
+  data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-wire={wire ?? undefined}
   data-scale={realScale ? "real" : "readable"}

@@ -48,4 +48,11 @@ examples: Array<{ [key in string]: number }>,
 /**
  * Invented physics: everything downstream is labelled fictional.
  */
-fictional?: boolean, };
+fictional?: boolean, 
+/**
+ * The port name a letter takes on the box's face, where it differs
+ * from the letter: a shipped block's ports (`S` is `flux`), so a form
+ * made from it keeps the block's contract. Letters not listed keep
+ * their own name.
+ */
+ports?: { [key in string]: string }, };

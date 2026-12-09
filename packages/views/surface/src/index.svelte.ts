@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import type { PlayerContext, PlayerScene, ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type PlayerContext, type PlayerScene, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { SURFACE_CONTROLS } from "./controls.ts";
 import Surface from "./Surface.svelte";
 
@@ -23,13 +23,17 @@ export const surface: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The camera's port (step E2): there from mount, joined to the ground's stage when it is made.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(Surface, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

@@ -4,6 +4,7 @@
 import type { Request, Response } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
 import { provideBuiltin, readBuiltin, type BuiltinGlue } from "./builtin.ts";
+import { keptBudget } from "./budget.ts";
 
 interface KernelLike {
   handle(request: string): string;
@@ -11,6 +12,8 @@ interface KernelLike {
   handle_lane(request: string): string;
   lane_count(): number;
   lane_take(i: number): Uint8Array;
+  /** KR2: the kept-results store's byte budget (absent in an older kernel build). */
+  set_budget?(bytes: number): void;
   /** The build id (launch review 3.1): the SHA-256 of the wasm bytes, set before the first call. */
   set_stamp?(stamp: string): void;
 }
@@ -58,6 +61,8 @@ async function serve(port: Port) {
         if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, await files);
         kernel = new glue.Kernel() as KernelLike;
         kernel.set_stamp?.(await build);
+        // KR2: the kept-results store's budget from this device's memory (a worker sees navigator.deviceMemory too).
+        kernel.set_budget?.(keptBudget((globalThis as { navigator?: { deviceMemory?: number } }).navigator?.deviceMemory));
         send({ kind: "ready" });
       } catch (e) {
         send({ kind: "init_failed", message: String(e) });

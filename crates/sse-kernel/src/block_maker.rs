@@ -34,8 +34,17 @@ use sse_flow::{Context, Flow, Port};
 use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
 
-/// The pack drafted physics is saved on unless the caller names another.
-pub const CAMPAIGN_PACK: &str = "campaign.physics";
+/// The id of the pack `try_changes` builds when it is given no campaign
+/// pack. The sets' physics belongs in the campaign's own pack (its id is
+/// `local.c-<campaign>`; design ruling of 7 Dec), passed as `campaign`.
+pub const DRAFT_PACK: &str = "local.campaign";
+
+/// Whether a pack in a stack is the campaign's own: ids under `local.` are
+/// the user's and refused by the store, so only the campaign's own pack
+/// carries one. Its physics entries are built from the adopted sets.
+pub fn is_campaign_pack(id: &str) -> bool {
+    id.starts_with("local.")
+}
 
 /// One problem, readable on its own: where it is and what is wrong.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
@@ -94,6 +103,306 @@ pub struct BlockForm {
     #[serde(default)]
     #[ts(optional)]
     pub fictional: Option<bool>,
+    /// The port name a letter takes on the box's face, where it differs
+    /// from the letter: a shipped block's ports (`S` is `flux`), so a form
+    /// made from it keeps the block's contract. Letters not listed keep
+    /// their own name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+    pub ports: BTreeMap<String, String>,
+}
+
+/// A Number made on its own, to feed one block or several (block editing
+/// design 4.3): one Model number as a box with no inputs and one output,
+/// `value`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct NumberForm {
+    /// `local.<name>`.
+    pub id: String,
+    /// What the number is, in words ("extra warmth scale").
+    pub name: String,
+    pub kind: String,
+    pub unit: String,
+    pub value: f64,
+    #[serde(default)]
+    #[ts(optional)]
+    pub range: Option<(f64, f64)>,
+    /// derived, measured, fitted or assumed.
+    pub grade: String,
+    /// Optional for an assumed number (listed as "assumed, no source").
+    #[serde(default)]
+    #[ts(optional)]
+    pub source: Option<FormSource>,
+}
+
+/// A Table made on its own: one `sse.model.table` as a box, its axis an
+/// input of the box, each column an output of the box.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct TableForm {
+    /// `local.<name>`.
+    pub id: String,
+    /// The table itself: name, axes, columns, rows, grade, source, examples
+    /// (as an `sse.model.table` node's settings).
+    #[ts(type = "unknown")]
+    pub table: J,
+}
+
+/// A shipped formula block as a form a person can change (block editing
+/// design 10): every letter with the line it comes in on (an input of the
+/// block, a Look up, a Model number), the ports it keeps (its contract),
+/// and what the form cannot carry, in words. `id` is the box the edited
+/// working will be.
+pub fn form_of_formula(id: &str, entry: &J) -> (BlockForm, Vec<String>) {
+    let eq = &entry["equation"];
+    let mut says = vec![];
+    let mut ports = BTreeMap::new();
+    let port_of = |list: &J| -> BTreeMap<String, String> {
+        list.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| {
+                Some((
+                    p["letter"].as_str()?.to_string(),
+                    p["port"].as_str()?.to_string(),
+                ))
+            })
+            .collect()
+    };
+    let ins = port_of(&entry["inputs"]);
+    let outs = port_of(&entry["outputs"]);
+    for (l, p) in ins.iter().chain(&outs) {
+        if l != p {
+            ports.insert(l.clone(), p.clone());
+        }
+    }
+    let source = |j: &J| -> Option<FormSource> { serde_json::from_value(j.clone()).ok() };
+    let mut letters = BTreeMap::new();
+    for (sym, spec) in eq["inputs"].as_object().into_iter().flatten() {
+        let name = spec["name"].as_str().unwrap_or(sym).to_string();
+        let kind = spec["kind"].as_str().unwrap_or_default().to_string();
+        let unit = spec["unit"].as_str().unwrap_or("1").to_string();
+        let valid = spec["valid"]
+            .as_array()
+            .and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?)));
+        let from = if ins.contains_key(sym) {
+            LetterFrom::Input
+        } else if let Some(what) = entry["constants"][sym].as_str() {
+            LetterFrom::Lookup {
+                what: what.to_string(),
+                property: String::new(),
+            }
+        } else if let Some(m) = entry["models"].get(sym) {
+            LetterFrom::Model {
+                value: m["value"].as_f64().unwrap_or(0.0),
+                range: None,
+                grade: m["grade"].as_str().unwrap_or("assumed").to_string(),
+                source: FormSource {
+                    text: m["source"].as_str().unwrap_or_default().to_string(),
+                    doi: None,
+                    url: eq["source"]["url"].as_str().map(str::to_string),
+                    at: None,
+                },
+            }
+        } else if let Some(p) = entry["params"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|p| p["letter"] == sym.as_str())
+        {
+            let value = p["default"].as_f64().unwrap_or(0.0);
+            says.push(format!(
+                "{sym} is the block's setting {}: in your working it is a Number, fixed at {value}, so a flow's own setting of it is no longer read",
+                p["param"].as_str().unwrap_or_default()
+            ));
+            LetterFrom::Model {
+                value,
+                range: p["range"]
+                    .as_array()
+                    .and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?))),
+                grade: "assumed".into(),
+                source: FormSource {
+                    text: p["description"].as_str().unwrap_or_default().to_string(),
+                    doi: eq["source"]["doi"].as_str().map(str::to_string),
+                    url: eq["source"]["url"].as_str().map(str::to_string),
+                    at: eq["source"]["where"].as_str().map(str::to_string),
+                },
+            }
+        } else {
+            says.push(format!(
+                "{sym} has no line the form knows; it is taken as an input"
+            ));
+            LetterFrom::Input
+        };
+        letters.insert(
+            sym.clone(),
+            Letter {
+                name,
+                kind,
+                unit,
+                valid,
+                from,
+            },
+        );
+    }
+    let outputs = eq["outputs"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(sym, o)| {
+            (
+                sym.clone(),
+                BlockOutput {
+                    name: o["name"].as_str().unwrap_or(sym).to_string(),
+                    kind: o["kind"].as_str().unwrap_or_default().to_string(),
+                    unit: o["unit"].as_str().unwrap_or("1").to_string(),
+                },
+            )
+        })
+        .collect();
+    if entry["positive"].as_array().is_some_and(|p| !p.is_empty())
+        || entry["checks"].as_array().is_some_and(|p| !p.is_empty())
+    {
+        says.push("the block's own checks on its values (such as a radius above zero) are not carried into your working yet".into());
+    }
+    let examples = eq["examples"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| serde_json::from_value(e.clone()).ok())
+        .collect();
+    let form = BlockForm {
+        id: id.to_string(),
+        version: None,
+        name: eq["name"].as_str().unwrap_or(id).to_string(),
+        formula: eq["formula"].as_str().unwrap_or_default().to_string(),
+        letters,
+        outputs,
+        source: source(&eq["source"]),
+        logic: eq["logic"].as_bool(),
+        curious: eq["explain"]["curious"].as_str().map(str::to_string),
+        science: eq["explain"]["science"].as_str().map(str::to_string),
+        examples,
+        fictional: None,
+        ports,
+    };
+    (form, says)
+}
+
+/// Fill in each worked example's letters that are not inputs of the block,
+/// from the line each comes in on: a Look up's value on the sheet, a Model
+/// number's value, a Table read at the example's own axis value, a made
+/// Number's value or a made Table's reading. An example gives the block's
+/// inputs (and, from a paper, its outputs); the rest follows from the
+/// form, so a factor or a table added on the screen needs no number typed
+/// twice. A letter that cannot be filled is left for the check to name.
+pub fn complete_examples(f: &mut BlockForm, made: &dyn Fn(&str) -> Option<BoxDoc>) {
+    use sse_core::quantity::parse_unit;
+    let scale = |u: &str| parse_unit(u).map(|(s, _)| s).unwrap_or(1.0);
+    let read_table = |table: &J, x_letter_si: Option<f64>, col: &str| -> Option<f64> {
+        let t = sse_logic::table::Table::parse(Some(table)).ok()?;
+        let ax_unit = table.pointer("/axes/0/unit")?.as_str()?;
+        let r = t.read(x_letter_si? / scale(ax_unit)).ok()?;
+        let cols = table["columns"].as_array()?;
+        let k = cols.iter().position(|c| c["letter"] == col)?;
+        let unit = cols[k]["unit"].as_str().unwrap_or("1");
+        Some(r.values[k] * scale(unit))
+    };
+    let letters = f.letters.clone();
+    for ex in &mut f.examples {
+        let si_of = |ex: &BTreeMap<String, f64>, l: &str| -> Option<f64> {
+            Some(ex.get(l)? * scale(&letters.get(l)?.unit))
+        };
+        for (sym, l) in &letters {
+            if ex.contains_key(sym) {
+                continue;
+            }
+            let si = match &l.from {
+                LetterFrom::Input => None,
+                LetterFrom::Lookup { what, .. } => sse_formula::atom::constant(what)
+                    .map(|c| c())
+                    .or_else(|| sse_formula::atom::sheet_row(what)),
+                LetterFrom::Model { value, .. } => Some(value * scale(&l.unit)),
+                LetterFrom::Table { table, column } => {
+                    let ax = table
+                        .pointer("/axes/0/letter")
+                        .and_then(J::as_str)
+                        .unwrap_or("x");
+                    read_table(table, si_of(ex, ax), column.as_deref().unwrap_or(sym))
+                }
+                LetterFrom::Made {
+                    r#box,
+                    output,
+                    reads,
+                } => made(r#box).and_then(|b| {
+                    let node = b.nodes.first()?;
+                    let cfg = node.config.as_ref()?;
+                    match node.atom.as_deref()? {
+                        "sse.model.number" => Some(
+                            cfg["value"].as_f64()? * scale(cfg["unit"].as_str().unwrap_or("1")),
+                        ),
+                        a if a == sse_logic::table::ID => {
+                            let ax = cfg.pointer("/axes/0/letter")?.as_str()?;
+                            let from = reads.get(ax).map(String::as_str).unwrap_or(ax);
+                            read_table(cfg, si_of(ex, from), output.as_deref().unwrap_or("value"))
+                        }
+                        _ => None,
+                    }
+                }),
+            };
+            if let Some(v) = si {
+                ex.insert(sym.clone(), v / scale(&l.unit));
+            }
+        }
+    }
+}
+
+/// The source a Number with none gives: said, never invented.
+fn no_source() -> FormSource {
+    FormSource {
+        text: "No source given: assumed".into(),
+        doi: None,
+        url: None,
+        at: None,
+    }
+}
+
+/// The box a Number made on its own stands for.
+pub fn box_of_number(n: &NumberForm) -> J {
+    let mut cfg = json!({"name": n.name, "value": n.value, "unit": n.unit,
+        "grade": n.grade, "source": n.source.clone().unwrap_or_else(no_source), "kind": n.kind});
+    if let Some((lo, hi)) = n.range {
+        cfg["range"] = json!([lo, hi]);
+    }
+    json!({
+        "format": boxes::BOX_FORMAT,
+        "id": n.id,
+        "version": "1.0.0",
+        "inputs": [],
+        "outputs": [{"name": "value", "from": "num.value"}],
+        "nodes": [{"id": "num", "atom": "sse.model.number", "config": cfg}],
+        "wires": [],
+        "explain": {"curious": n.name, "science": "", "formula": ""},
+    })
+}
+
+/// The box a Table made on its own stands for.
+pub fn box_of_table(t: &TableForm) -> J {
+    let axes = t.table["axes"].as_array().cloned().unwrap_or_default();
+    let cols = t.table["columns"].as_array().cloned().unwrap_or_default();
+    let name = t.table["name"].as_str().unwrap_or_default();
+    json!({
+        "format": boxes::BOX_FORMAT,
+        "id": t.id,
+        "version": "1.0.0",
+        "inputs": axes.iter().map(|a| json!({"name": a["letter"], "kind": a["kind"]})).collect::<Vec<_>>(),
+        "outputs": cols.iter().map(|c| json!({"name": c["letter"], "from": format!("tab.{}", c["letter"].as_str().unwrap_or_default())})).collect::<Vec<_>>(),
+        "nodes": [{"id": "tab", "atom": sse_logic::table::ID, "config": t.table}],
+        "wires": axes.iter().map(|a| {
+            let l = a["letter"].as_str().unwrap_or_default();
+            json!({"from": format!("in.{l}"), "to": format!("tab.{l}")})
+        }).collect::<Vec<_>>(),
+        "explain": {"curious": name, "science": "", "formula": ""},
+    })
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
@@ -160,6 +469,21 @@ pub enum LetterFrom {
         #[ts(optional)]
         column: Option<String>,
     },
+    /// A Number or Table made on its own (`make number`, `make table`) or
+    /// any box, used as a node: its `output` (default `value`) feeds the
+    /// letter, and each of its inputs named in `reads` comes from the
+    /// input letter given (a table's axis read from the block's own
+    /// input).
+    Made {
+        #[serde(rename = "box")]
+        r#box: String,
+        #[serde(default)]
+        #[ts(optional)]
+        output: Option<String>,
+        #[serde(default)]
+        #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+        reads: BTreeMap<String, String>,
+    },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
@@ -182,6 +506,7 @@ pub fn box_from_form(f: &BlockForm) -> J {
     let mut wires = vec![];
     let mut eq_inputs = serde_json::Map::new();
     let mut axes: Vec<(String, String, String)> = vec![];
+    let pn = |sym: &str| f.ports.get(sym).cloned().unwrap_or_else(|| sym.to_string());
     for (sym, l) in &f.letters {
         let mut port = json!({"kind": l.kind, "unit": l.unit, "name": l.name});
         if let Some((lo, hi)) = l.valid {
@@ -191,8 +516,26 @@ pub fn box_from_form(f: &BlockForm) -> J {
         let to = format!("{FORMULA_NODE}.{sym}");
         match &l.from {
             LetterFrom::Input => {
-                inputs.push(json!({"name": sym, "kind": l.kind}));
-                wires.push(json!({"from": format!("in.{sym}"), "to": to}));
+                inputs.push(json!({"name": pn(sym), "kind": l.kind}));
+                wires.push(json!({"from": format!("in.{}", pn(sym)), "to": to}));
+            }
+            LetterFrom::Made {
+                r#box,
+                output,
+                reads,
+            } => {
+                let id = format!("made_{sym}");
+                nodes.push(json!({"id": id, "box": r#box}));
+                let out = output.clone().unwrap_or_else(|| "value".into());
+                wires.push(json!({"from": format!("{id}.{out}"), "to": to}));
+                for (port, letter) in reads {
+                    let kind = f
+                        .letters
+                        .get(letter)
+                        .map(|x| x.kind.clone())
+                        .unwrap_or_default();
+                    axes.push((letter.clone(), kind, format!("{id}.{port}")));
+                }
             }
             LetterFrom::Lookup { what, property } => {
                 let id = format!("look_{sym}");
@@ -234,10 +577,11 @@ pub fn box_from_form(f: &BlockForm) -> J {
     }
     // Each table's axis comes in from outside, sharing an input of that name.
     for (letter, kind, to) in axes {
-        if !inputs.iter().any(|i| i["name"] == letter.as_str()) {
-            inputs.push(json!({"name": letter, "kind": kind}));
+        let name = pn(&letter);
+        if !inputs.iter().any(|i| i["name"] == name.as_str()) {
+            inputs.push(json!({"name": name, "kind": kind}));
         }
-        wires.push(json!({"from": format!("in.{letter}"), "to": to}));
+        wires.push(json!({"from": format!("in.{name}"), "to": to}));
     }
     let eq_outputs: serde_json::Map<String, J> = f
         .outputs
@@ -284,7 +628,7 @@ pub fn box_from_form(f: &BlockForm) -> J {
         "id": f.id,
         "version": f.version.clone().unwrap_or_else(|| "1.0.0".into()),
         "inputs": inputs,
-        "outputs": f.outputs.keys().map(|sym| json!({"name": sym, "from": format!("{FORMULA_NODE}.{sym}")})).collect::<Vec<_>>(),
+        "outputs": f.outputs.keys().map(|sym| json!({"name": pn(sym), "from": format!("{FORMULA_NODE}.{sym}")})).collect::<Vec<_>>(),
         "nodes": nodes,
         "wires": wires,
         "explain": {"curious": f.curious.clone().unwrap_or_default(),
@@ -679,6 +1023,30 @@ pub fn reach_of(_kind: &str) -> String {
     "Does not reach yet: the kernel's own working does not read this flow; the value shown by derive and explain follows".into()
 }
 
+/// Whether a new working for `block` reaches the kernel's own working of
+/// it: Follows where the kernel runs the block through the door, or Does
+/// not reach yet where a built-in copy also works it out (the block copies
+/// ledger, which only shrinks), naming where.
+pub fn block_reach(block: &str) -> String {
+    const LEDGER: &str = include_str!("../../../handover/packages/block-copies.txt");
+    let copies: Vec<&str> = LEDGER
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut w = l.split_whitespace();
+            (w.next() == Some(block)).then(|| w.next()).flatten()
+        })
+        .collect();
+    if copies.is_empty() {
+        "Follows: the kernel runs this block wherever it works it out".into()
+    } else {
+        format!(
+            "Does not reach yet: a built-in copy also works this out in {}",
+            copies.join(", ")
+        )
+    }
+}
+
 /// The stack's boxes with drafted ones laid over them.
 struct Overlay<'a> {
     stack: &'a BTreeMap<String, BoxDoc>,
@@ -794,6 +1162,43 @@ pub fn plain(m: &str) -> String {
 // ------------------------------------------------------------ the ops
 
 impl Kernel {
+    pub(crate) fn form_of_block(
+        &mut self,
+        args::FormOfBlock { block, r#box }: args::FormOfBlock,
+    ) -> Result<Response, Response> {
+        if self.stack.is_none() {
+            return Err(err("no_stack", "load a pack stack first"));
+        }
+        let id = r#box.unwrap_or_else(|| {
+            format!(
+                "local.{}",
+                block.rsplit('.').next().unwrap_or(&block).replace('_', "-")
+            )
+        });
+        let base = self.base_physics.clone();
+        let Some((pack, entry)) = base.formulas.get(&block) else {
+            let known = self.physics.blocks().get(&block).is_some();
+            let says = if known {
+                format!("{block}'s working is written in Rust, not as a formula, so it opens as a box from nothing with its ports: give it a new working in its place")
+            } else {
+                format!("there is no block {block} in the stack")
+            };
+            return Ok(Response::BlockForm {
+                block,
+                pack: None,
+                form: None,
+                says: vec![says],
+            });
+        };
+        let (form, says) = form_of_formula(&id, entry);
+        Ok(Response::BlockForm {
+            block,
+            pack: Some(pack.clone()),
+            form: Some(form),
+            says,
+        })
+    }
+
     pub(crate) fn check_block(
         &mut self,
         args::CheckBlock { form, doc }: args::CheckBlock,
@@ -803,7 +1208,11 @@ impl Kernel {
             .as_ref()
             .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
         let block = match (form, doc) {
-            (Some(f), None) => box_from_form(&f),
+            (Some(mut f), None) => {
+                let base = self.base_physics.clone();
+                complete_examples(&mut f, &|id| base.boxes.get(id).map(|x| x.1.clone()));
+                box_from_form(&f)
+            }
             (None, Some(d)) => d,
             _ => {
                 return Err(err(
@@ -912,7 +1321,7 @@ impl Kernel {
         };
         let mut values = vec![];
         if let (Some(after), Some(spec)) = (&compiled, &inputs) {
-            values = self.before_after(Some(in_force), after, spec, &cx)?;
+            values = self.before_after(Some(in_force), &cx, after, &cx, spec, &reach_of)?;
         }
         Ok(Response::FlowEdited {
             ok: problems.is_empty() && checks.is_empty(),
@@ -932,6 +1341,7 @@ impl Kernel {
             adopted,
             draft,
             inputs,
+            campaign,
         }: args::TryChanges,
     ) -> Result<Response, Response> {
         let (stack, _) = self
@@ -948,10 +1358,19 @@ impl Kernel {
         // The campaign's flows and boxes as the sets that apply leave them.
         let mut flows: BTreeMap<String, FlowDoc> = BTreeMap::new();
         let mut made: BTreeMap<String, BoxDoc> = BTreeMap::new();
+        let mut filled: BTreeMap<String, String> = BTreeMap::new();
+        // Departures confirmed by the sets that apply, for the fudge list.
+        let mut departed: Vec<J> = vec![];
+        // What the draft would make, whether or not it applies: the values
+        // preview it.
+        let mut preview = None;
         let mut sets = vec![];
         let has_draft = draft.is_some();
         for set in adopted.iter().chain(draft.iter()) {
-            let (mut f2, mut b2) = (flows.clone(), made.clone());
+            let (mut f2, mut b2, mut w2) = (flows.clone(), made.clone(), filled.clone());
+            let mut d2 = departed.clone();
+            let mut reach = vec![];
+            let mut agreed: Vec<(String, DepartsRef, f64, f64, Option<String>)> = vec![];
             let (mut lines, mut problems, mut fudges) = (vec![], vec![], vec![]);
             if set.format.as_deref().is_some_and(|f| f != "sse.changes/1") {
                 problems.push(problem(
@@ -963,21 +1382,55 @@ impl Kernel {
             for (j, item) in set.items.iter().enumerate() {
                 let at = format!("item {}", j + 1);
                 match item {
-                    ChangeItem::Make { make, form, doc } => {
-                        let block = match (make.as_str(), form, doc) {
-                            ("block", Some(f), None) => box_from_form(f),
-                            ("box", None, Some(d)) => d.clone(),
-                            ("block" | "box", _, _) => {
+                    ChangeItem::Make {
+                        make,
+                        form,
+                        doc,
+                        number,
+                        table,
+                    } => {
+                        // A Number or Table is said by its name, value and grade: the person's own words.
+                        let said = match (number, table) {
+                            (Some(n), _) => Some(format!(
+                                "a Number, \"{}\", {}{}, {}",
+                                n.name,
+                                n.value,
+                                if n.unit.is_empty() || n.unit == "1" {
+                                    String::new()
+                                } else {
+                                    format!(" {}", n.unit)
+                                },
+                                n.grade
+                            )),
+                            (_, Some(t)) => Some(format!(
+                                "a Table, \"{}\", {} rows",
+                                t.table.get("name").and_then(J::as_str).unwrap_or(&t.id),
+                                t.table.get("rows").and_then(J::as_array).map_or(0, Vec::len)
+                            )),
+                            _ => None,
+                        };
+                        let block = match (make.as_str(), form, doc, number, table) {
+                            ("block", Some(f), None, None, None) => {
+                                let mut f = (**f).clone();
+                                complete_examples(&mut f, &|id| {
+                                    b2.get(id).or_else(|| base_boxes.get(id)).cloned()
+                                });
+                                box_from_form(&f)
+                            }
+                            ("box", None, Some(d), None, None) => d.clone(),
+                            ("number", None, None, Some(n), None) => box_of_number(n),
+                            ("table", None, None, None, Some(t)) => box_of_table(t),
+                            ("block" | "box" | "number" | "table", ..) => {
                                 problems.push(problem(
                                     &at,
-                                    "make block takes a form; make box takes a doc",
+                                    "make block takes a form, make box a doc, make number a number and make table a table",
                                 ));
                                 continue;
                             }
-                            (m, _, _) => {
+                            (m, ..) => {
                                 problems.push(problem(
                                     &at,
-                                    format!("make {m} is not built yet: a Number or a Table made on its own, to feed several blocks, comes with the editing screen (BE2); for now it is a letter of a block's form"),
+                                    format!("make {m} is not a thing a set can make: block, box, number or table"),
                                 ));
                                 continue;
                             }
@@ -990,9 +1443,9 @@ impl Kernel {
                             Ok(b) => {
                                 let revised = b2.contains_key(&b.id);
                                 lines.push(format!(
-                                    "{} block {}.",
+                                    "{} {}.",
                                     if revised { "Revised" } else { "Made" },
-                                    b.id
+                                    said.clone().unwrap_or_else(|| format!("block {}", b.id))
                                 ));
                                 touched_boxes.insert(b.id.clone());
                                 b2.insert(b.id.clone(), b);
@@ -1029,14 +1482,52 @@ impl Kernel {
                         );
                         f2.insert(flow.clone(), d);
                     }
-                    ChangeItem::Departs { departs, .. } => problems.push(problem(
-                        &at,
-                        format!("confirming that {departs} departs comes with the editing screen (BE2); until then a check that moves keeps the set out"),
-                    )),
-                    ChangeItem::Fill { fill, .. } => problems.push(problem(
-                        &at,
-                        format!("replacing the working of {fill} needs the kernel to run blocks from the stack (BE3), which is not built yet"),
-                    )),
+                    ChangeItem::Departs {
+                        departs,
+                        was,
+                        now,
+                        because,
+                    } => agreed.push((at.clone(), departs.clone(), *was, *now, because.clone())),
+                    ChangeItem::Fill { fill, with, .. } => {
+                        let box_id = match with {
+                            Some(J::String(id)) => Some(id.clone()),
+                            Some(J::Object(o)) if o.contains_key("format") => {
+                                match serde_json::from_value::<BoxDoc>(J::Object(o.clone())) {
+                                    Ok(b) => {
+                                        let id = b.id.clone();
+                                        touched_boxes.insert(id.clone());
+                                        b2.insert(id.clone(), b);
+                                        Some(id)
+                                    }
+                                    Err(e) => {
+                                        problems.push(problem(
+                                            &at,
+                                            format!("the box document does not read: {e}"),
+                                        ));
+                                        None
+                                    }
+                                }
+                            }
+                            Some(J::Object(o)) => o.get("box").and_then(J::as_str).map(str::to_string),
+                            _ => None,
+                        };
+                        let Some(box_id) = box_id else {
+                            if with.is_none() || !problems.iter().any(|p| p.at == at) {
+                                problems.push(problem(
+                                    &at,
+                                    format!("fill {fill} needs with: a box made in this set, as {{\"box\": id}}, or a box document"),
+                                ));
+                            }
+                            continue;
+                        };
+                        if self.physics.blocks().get(fill).is_none() {
+                            problems.push(problem(&at, format!("there is no block {fill} to give a new working")));
+                            continue;
+                        }
+                        lines.push(format!("Gave block {fill} the working of {box_id}."));
+                        reach.push(format!("{fill}: {}", block_reach(fill)));
+                        w2.insert(fill.clone(), box_id);
+                    }
                     ChangeItem::Attach { attach, .. } => problems.push(problem(
                         &at,
                         format!("attaching {attach}'s outputs to a kind of thing is not built yet (BE5)"),
@@ -1063,23 +1554,122 @@ impl Kernel {
                 fudges.extend(f);
             }
             problems.extend(publisher_problems(&f2, stack));
+            // A new working reaches every flow that runs the block, so with
+            // one, every flow is compiled and checked against the library
+            // as the set leaves it; without, only the flows it edits.
+            let library = match self.library_with(&base, &w2, &others) {
+                Ok(l) => l,
+                Err(ms) => {
+                    problems.extend(ms.into_iter().map(|m| problem("fill", m)));
+                    None
+                }
+            };
+            let cx_set = Context {
+                atoms: library.as_ref().unwrap_or(&self.atoms),
+                kinds: &stack.kinds,
+                units: &stack.units,
+            };
+            let mut to_check: BTreeMap<&String, &FlowDoc> = f2.iter().collect();
+            if !w2.is_empty() {
+                for (id, (_, _, d)) in &base.flows {
+                    to_check.entry(id).or_insert(d);
+                }
+            }
             let mut checks = vec![];
-            for (id, d) in &f2 {
-                match Flow::compile_with(d.clone(), &cx, &others) {
+            for (id, d) in to_check {
+                match Flow::compile_with(d.clone(), &cx_set, &others) {
                     Err(es) => problems.extend(flow_problems(es).into_iter().map(|p| Problem {
                         at: format!("{id} {}", p.at),
                         says: p.says,
                     })),
                     Ok(f) => {
-                        let (c, p) = check_moves(&f, &cx);
+                        let (c, p) = check_moves(&f, &cx_set);
                         checks.extend(c);
                         problems.extend(p);
                     }
                 }
             }
+            // Confirmed departures: a check that moves to the value agreed
+            // (within its own tolerance) is written into the built flow's
+            // test; one that moves elsewhere keeps the set out; one that
+            // does not move is not needed.
+            for (at, d, was, now, because) in agreed {
+                let hit = checks
+                    .iter()
+                    .position(|m| m.flow == d.flow && m.test == d.test && m.kind == d.kind);
+                let Some(i) = hit else {
+                    lines.push(format!(
+                        "{}: check {} of {} does not move, so its departure is not needed and is left out",
+                        d.flow, d.test, d.kind
+                    ));
+                    continue;
+                };
+                let m = &checks[i];
+                match m.now {
+                    Some(got) if (got - now).abs() <= m.tol => {
+                        let doc = f2.entry(d.flow.clone()).or_insert_with(|| {
+                            base.flows
+                                .get(&d.flow)
+                                .map(|x| x.2.clone())
+                                .expect("a moved check is of a flow in the stack")
+                        });
+                        if let Some(e) = doc
+                            .tests
+                            .iter_mut()
+                            .find(|t| t.name == d.test)
+                            .and_then(|t| t.expect.get_mut(&d.kind))
+                        {
+                            e.value = now;
+                        }
+                        let source = base.flows.get(&d.flow).map_or("", |x| x.0.as_str());
+                        let why = because
+                            .as_deref()
+                            .map(|b| format!(" ({b})"))
+                            .unwrap_or_default();
+                        let words = format!(
+                            "departs from {source}'s check that {} gives {} = {was}: it now gives {now}{why}",
+                            d.test, d.kind
+                        );
+                        lines.push(format!("{}: {words}.", d.flow));
+                        fudges.push(format!(
+                            "{} {words}, so it goes on the pack's fudge list",
+                            d.flow
+                        ));
+                        // A later set departing from the same check again replaces the
+                        // earlier row (one fudge per check), which keeps what the shipped
+                        // check stood for.
+                        let id = format!("departs.{}.{}.{}", d.flow, d.test, d.kind);
+                        let mut stands =
+                            format!("{source}'s check that {} gives {} = {was}", d.test, d.kind);
+                        if let Some(k) = d2.iter().position(|x| x["id"] == id.as_str()) {
+                            if let Some(s) = d2[k]["stands_in_for"].as_str() {
+                                stands = s.to_string();
+                            }
+                            d2.remove(k);
+                        }
+                        d2.push(json!({
+                            "id": id,
+                            "what": format!("{} expects {} = {now} for {}{why}", d.flow, d.kind, d.test),
+                            "stands_in_for": stands,
+                            "flows": [d.flow],
+                        }));
+                        checks.remove(i);
+                    }
+                    got => problems.push(problem(
+                        &at,
+                        format!(
+                            "the departure you agreed gave {now}; it now gives {}",
+                            got.map_or("no value".to_string(), |g| g.to_string())
+                        ),
+                    )),
+                }
+            }
             let applies = problems.is_empty() && checks.is_empty();
+            if has_draft && sets.len() == adopted.len() {
+                preview = Some((f2.clone(), b2.clone(), w2.clone()));
+            }
             if applies {
-                (flows, made) = (f2, b2);
+                (flows, made, filled, departed) = (f2, b2, w2, d2);
             }
             sets.push(SetReport {
                 said: set.said.clone(),
@@ -1089,6 +1679,7 @@ impl Kernel {
                 problems,
                 checks,
                 fudges,
+                reach,
             });
         }
         let ok = if has_draft {
@@ -1096,7 +1687,8 @@ impl Kernel {
         } else {
             sets.iter().all(|s| s.applies)
         };
-        let pack = (!flows.is_empty() || !made.is_empty()).then(|| {
+        let mut pack_problems = vec![];
+        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty()).then(|| {
             let replaces: Vec<J> = flows
                 .keys()
                 .map(|id| {
@@ -1108,29 +1700,147 @@ impl Kernel {
             if !made.is_empty() {
                 provides["boxes"] = json!(made.values().collect::<Vec<_>>());
             }
-            json!({
-                "format": "sse.pack/1",
-                "id": CAMPAIGN_PACK,
-                "version": "0.1.0",
-                "kind": ["physics"],
-                "kernel_range": base.kernel_range,
-                "licence": "Apache-2.0",
-                "replaces": replaces,
-                "provides": provides,
-            })
+            let mut extra = json!({});
+            if !departed.is_empty() {
+                extra["fudges"] = json!(departed);
+            }
+            if !filled.is_empty() {
+                let range = base
+                    .packs
+                    .get(sse_physics::SHIPPED_BY)
+                    .map(|v| format!("^{v}"))
+                    .unwrap_or_else(|| "*".into());
+                provides["blocks"] = json!(filled
+                    .iter()
+                    .map(|(block, b)| json!({
+                        "id": block,
+                        "working": {"box": b},
+                        "replaces": {"pack": sse_physics::SHIPPED_BY, "range": range},
+                    }))
+                    .collect::<Vec<_>>());
+            }
+            // One campaign pack (design ruling, 7 Dec): the sets' physics is
+            // built into the campaign's own pack as it is saved; a physics
+            // entry the saved pack already holds and a set also writes is
+            // refused, naming both.
+            let mut built = campaign.clone().unwrap_or_else(|| {
+                let mut p = json!({
+                    "format": "sse.pack/2",
+                    "id": DRAFT_PACK,
+                    "version": "0.1.0",
+                    "kind": ["physics"],
+                    "licence": "Apache-2.0",
+                });
+                if let Some(r) = &base.kernel_range {
+                    p["kernel_range"] = json!(r);
+                }
+                p
+            });
+            let held = |list: &J, key: &str, id: &str| {
+                list.as_array()
+                    .is_some_and(|xs| xs.iter().any(|x| x[key].as_str() == Some(id)))
+            };
+            let mut clash = |what: &str, id: &str| {
+                pack_problems.push(problem(
+                    "campaign",
+                    format!(
+                        "the campaign's pack already holds {what} {id}, and the adopted sets also write it; physics enters the pack only through sets, so take it out of the saved pack"
+                    ),
+                ))
+            };
+            for r in replaces.iter() {
+                let id = r["flow"].as_str().unwrap_or("");
+                if held(&built["replaces"], "flow", id) || held(&built["provides"]["flows"], "id", id) {
+                    clash("the flow", id);
+                }
+            }
+            for (key, list) in [("boxes", &provides["boxes"]), ("blocks", &provides["blocks"])] {
+                for x in list.as_array().into_iter().flatten() {
+                    let id = x["id"].as_str().unwrap_or("");
+                    if held(&built["provides"][key], "id", id) {
+                        clash(if key == "boxes" { "the box" } else { "the block edit" }, id);
+                    }
+                }
+            }
+            // Index only when there is something to add: indexing a missing
+            // key writes a null, which a pack does not read.
+            let append = |at: &mut J, key: &str, more: &J| {
+                if let Some(more) = more.as_array().filter(|m| !m.is_empty()) {
+                    if !at[key].is_array() {
+                        at[key] = json!([]);
+                    }
+                    at[key].as_array_mut().expect("array").extend(more.iter().cloned());
+                }
+            };
+            append(&mut built, "replaces", &json!(replaces));
+            if !built["provides"].is_object() {
+                built["provides"] = json!({});
+            }
+            for key in ["flows", "boxes", "blocks"] {
+                let more = provides.get(key).cloned().unwrap_or(J::Null);
+                append(&mut built["provides"], key, &more);
+            }
+            let more = extra.get("fudges").cloned().unwrap_or(J::Null);
+            append(&mut built, "fudges", &more);
+            built
         });
+        // The values preview the draft; a draft that does not compile is
+        // said in its set's problems, and the values show the sets that apply.
+        let inputs = inputs.unwrap_or_default();
+        let applied = (flows, made, filled);
+        let values = match preview.map(|p| self.values_for(&base, &p, &inputs)) {
+            Some(Ok(v)) => v,
+            _ => self.values_for(&base, &applied, &inputs)?,
+        };
+        Ok(Response::ChangesTried {
+            ok: ok && pack_problems.is_empty(),
+            problems: pack_problems,
+            sets,
+            pack,
+            values,
+        })
+    }
+
+    /// Each flow in `inputs`: its published values on the base and with
+    /// `state` (the campaign's flows, boxes and new workings).
+    #[allow(clippy::type_complexity)]
+    fn values_for(
+        &self,
+        base: &BasePhysics,
+        state: &(
+            BTreeMap<String, FlowDoc>,
+            BTreeMap<String, BoxDoc>,
+            BTreeMap<String, String>,
+        ),
+        inputs: &BTreeMap<String, BTreeMap<String, InputSpec>>,
+    ) -> Result<Vec<FlowValues>, Response> {
+        let (flows, made, filled) = state;
+        let (stack, _) = self.stack.as_ref().expect("checked");
+        let cx = Context {
+            atoms: &self.atoms,
+            kinds: &stack.kinds,
+            units: &stack.units,
+        };
+        let base_boxes = base.box_docs();
         let mut values = vec![];
         let mut all = base_boxes.clone();
         all.extend(made.iter().map(|(k, v)| (k.clone(), v.clone())));
-        for (flow, spec) in inputs.unwrap_or_default() {
+        let library = self.library_with(base, filled, &all).ok().flatten();
+        let cx_after = Context {
+            atoms: library.as_ref().unwrap_or(&self.atoms),
+            kinds: &stack.kinds,
+            units: &stack.units,
+        };
+        for (flow, spec) in inputs {
+            let flow = flow.clone();
             let Some((_, _, b)) = base.flows.get(&flow) else {
                 return Err(err(
                     "unknown_flow",
                     format!("no flow {flow:?} below the campaign's pack"),
                 ));
             };
-            let compile = |d: &FlowDoc, bx: &BTreeMap<String, BoxDoc>| {
-                Flow::compile_with(d.clone(), &cx, bx).map_err(|es| {
+            let compile = |d: &FlowDoc, bx: &BTreeMap<String, BoxDoc>, cx: &Context| {
+                Flow::compile_with(d.clone(), cx, bx).map_err(|es| {
                     err(
                         "bad_flow",
                         format!(
@@ -1143,31 +1853,87 @@ impl Kernel {
                     )
                 })
             };
-            let before = compile(b, &base_boxes)?;
-            let after = compile(flows.get(&flow).unwrap_or(b), &all)?;
+            let before = compile(b, &base_boxes, &cx)?;
+            let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
+            // A flow the sets edit is read by derive and explain only; one
+            // they leave alone moves only through a new working, which the
+            // kernel runs wherever it runs the block.
+            // A flow carried only for a confirmed departure (its own test's
+            // expectation) is not an edit of its working.
+            let edited = flows.get(&flow).is_some_and(|d| {
+                let (mut x, mut y) = (d.clone(), b.clone());
+                x.tests.clear();
+                y.tests.clear();
+                x != y
+            });
+            let through: Vec<String> = filled
+                .keys()
+                .map(|b| format!("{b}: {}", block_reach(b)))
+                .collect();
+            let reach = |k: &str| {
+                if edited || through.is_empty() {
+                    reach_of(k)
+                } else {
+                    through.join("; ")
+                }
+            };
             values.push(FlowValues {
-                values: self.before_after(Some(&before), &after, &spec, &cx)?,
+                values: self.before_after(Some(&before), &cx, &after, &cx_after, spec, &reach)?,
                 flow,
             });
         }
-        Ok(Response::ChangesTried {
-            ok,
-            sets,
-            pack,
-            values,
-        })
+        Ok(values)
     }
 
-    /// Each kind either flow publishes, worked out from the same inputs.
+    /// The kernel's blocks with `fills` (block to box id) given new
+    /// workings from `boxes`, on the library below the campaign's pack;
+    /// None when that is the library in force (no fills, and the campaign's
+    /// pack in force gives no block a new working). With no fills but a
+    /// campaign pack in force that does, the library below: sets are always
+    /// tried on the base, so withdrawing the set that gave a working takes it
+    /// away.
+    fn library_with(
+        &self,
+        base: &BasePhysics,
+        fills: &BTreeMap<String, String>,
+        boxes: &BTreeMap<String, BoxDoc>,
+    ) -> Result<Option<sse_flow::AtomRegistry>, Vec<String>> {
+        if fills.is_empty() {
+            return Ok(base
+                .blocks
+                .as_ref()
+                .filter(|b| !std::sync::Arc::ptr_eq(b, self.physics.blocks()))
+                .map(|b| crate::kernel_atoms_in_force(b)));
+        }
+        let (stack, _) = self.stack.as_ref().expect("checked");
+        let below = base
+            .blocks
+            .clone()
+            .unwrap_or_else(|| self.physics.blocks().clone());
+        let wanted: Vec<(String, String)> =
+            fills.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let b = below.with_workings(&wanted, &stack.kinds, &stack.units, boxes, &|r| {
+            sse_logic::register(r)
+        })?;
+        Ok(Some(crate::kernel_atoms_in_force(&b)))
+    }
+
+    /// Each kind either flow publishes, worked out from the same inputs:
+    /// `before` under `cx_b`, `after` under `cx_a` (a library with new
+    /// workings, say). `reach` says, per kind, whether the world's own fact
+    /// follows.
+    #[allow(clippy::too_many_arguments)]
     fn before_after(
         &self,
         before: Option<&Flow>,
+        cx_b: &Context,
         after: &Flow,
+        cx_a: &Context,
         spec: &BTreeMap<String, InputSpec>,
-        cx: &Context,
+        reach: &dyn Fn(&str) -> String,
     ) -> Result<Vec<ValueChange>, Response> {
         let units = &self.stack.as_ref().expect("checked").0.units;
-        let run = |f: &Flow| -> Result<BTreeMap<String, (f64, String)>, Response> {
+        let run = |f: &Flow, cx: &Context| -> Result<BTreeMap<String, (f64, String)>, Response> {
             let ins = self.flow_inputs(f, spec, units)?;
             let ev = f.eval(cx, &ins).map_err(|e| err("eval", e.to_string()))?;
             Ok(f.published_kinds()
@@ -1178,10 +1944,10 @@ impl Kernel {
                 .collect())
         };
         let b = match before {
-            Some(f) => run(f)?,
+            Some(f) => run(f, cx_b)?,
             None => BTreeMap::new(),
         };
-        let a = run(after)?;
+        let a = run(after, cx_a)?;
         let kinds: BTreeSet<&String> = b.keys().chain(a.keys()).collect();
         Ok(kinds
             .into_iter()
@@ -1192,7 +1958,7 @@ impl Kernel {
                     .or_else(|| b.get(k))
                     .map(|x| x.1.clone())
                     .unwrap_or_default(),
-                reach: reach_of(k),
+                reach: reach(k),
                 before: b.get(k).map(|x| x.0),
                 after: a.get(k).map(|x| x.0),
             })
@@ -1213,14 +1979,23 @@ pub struct BasePhysics {
     pub flows: BTreeMap<String, (String, String, FlowDoc)>,
     /// Box id to (pack, box).
     pub boxes: BTreeMap<String, (String, BoxDoc)>,
-    /// The kernel range of the top pack below, for the built pack.
-    pub kernel_range: String,
+    /// The kernel range of the top pack below that names one, for the built pack (an optional label).
+    pub kernel_range: Option<String>,
+    /// Each pack below and its version, for a block edit's `replaces`.
+    pub packs: BTreeMap<String, String>,
+    /// The block library of the packs below (the library in force when the
+    /// campaign's pack gives no block a new working), set by the loader.
+    pub blocks: Option<std::sync::Arc<sse_physics::Blocks>>,
+    /// Formula block id to (pack, its entry in the pack's formulas), so a
+    /// shipped block can be opened as a form; the floor's when no pack
+    /// below carries formulas.
+    pub formulas: BTreeMap<String, (String, J)>,
 }
 
 impl BasePhysics {
     pub fn from_packs(ms: &[sse_pack::PackManifest]) -> Self {
         let mut b = BasePhysics::default();
-        for m in ms.iter().filter(|m| m.id != CAMPAIGN_PACK) {
+        for m in ms.iter().filter(|m| !is_campaign_pack(&m.id)) {
             for f in &m.provides.flows {
                 b.flows
                     .insert(f.id.clone(), (m.id.clone(), m.version.clone(), f.clone()));
@@ -1228,7 +2003,32 @@ impl BasePhysics {
             for x in &m.provides.boxes {
                 b.boxes.insert(x.id.clone(), (m.id.clone(), x.clone()));
             }
-            b.kernel_range = m.kernel_range.clone();
+            if m.kernel_range.is_some() {
+                b.kernel_range = m.kernel_range.clone();
+            }
+            b.packs.insert(m.id.clone(), m.version.clone());
+            for fam in &m.provides.formulas {
+                let Ok(fam) = serde_json::to_value(fam) else {
+                    continue;
+                };
+                for a in fam["atoms"].as_array().into_iter().flatten() {
+                    if let Some(id) = a["id"].as_str() {
+                        b.formulas.insert(id.to_string(), (m.id.clone(), a.clone()));
+                    }
+                }
+            }
+        }
+        if b.formulas.is_empty() {
+            for (_, fam) in sse_atoms::formulas::files() {
+                for a in fam["atoms"].as_array().into_iter().flatten() {
+                    if let Some(id) = a["id"].as_str() {
+                        b.formulas.insert(
+                            id.to_string(),
+                            (sse_physics::SHIPPED_BY.to_string(), a.clone()),
+                        );
+                    }
+                }
+            }
         }
         b
     }
@@ -1260,7 +2060,23 @@ pub struct CheckMove {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub now: Option<f64>,
+    /// The check's own tolerance, in its unit.
+    pub tol: f64,
     pub says: String,
+    /// The `departs` item that confirms this move, ready to add to a set
+    /// with one confirm (design 6.3); absent when the change gives no value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub departs: Option<J>,
+}
+
+/// Which inherited check a departure is about: the flow, the test by its
+/// name, and the kind it checks.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+pub struct DepartsRef {
+    pub flow: String,
+    pub test: String,
+    pub kind: String,
 }
 
 /// One change to the physics as a person or Orac drafts it and adopts it
@@ -1293,19 +2109,43 @@ pub enum ChangeItem {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         doc: Option<J>,
+        /// `make: "number"`: a Number made on its own.
+        #[serde(default)]
+        #[ts(optional)]
+        number: Option<Box<NumberForm>>,
+        /// `make: "table"`: a Table made on its own.
+        #[serde(default)]
+        #[ts(optional)]
+        table: Option<Box<TableForm>>,
     },
     /// Edits to a flow, as a list, applied to it as the sets so far left it.
     Flow { flow: String, edits: Vec<FlowEdit> },
-    /// Reserved: the GM confirms one inherited check departs (`test` id,
-    /// was, now). Built with the screen (BE2).
-    Departs { departs: String, was: f64, now: f64 },
-    /// Reserved: replace a kernel-run block's working, keeping its
-    /// contract (needs ER3a, BE3).
+    /// The GM (or Orac) confirms that one inherited check departs: the
+    /// check of `kind` in the flow's test, from `was` to `now` (design 6.3).
+    /// It applies only if the value under the whole set equals `now` within
+    /// the test's own tolerance. The new expectation is written only in the
+    /// built pack; the base pack's test is untouched, and withdrawing the
+    /// set restores it.
+    Departs {
+        departs: DepartsRef,
+        was: f64,
+        now: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        because: Option<String>,
+    },
+    /// Give a block a new working, keeping its contract (ER3c): `with` is
+    /// `{"box": id}` for a box made in this set or an earlier one, or a box
+    /// document. It runs wherever the kernel runs the block. `from` is the
+    /// fingerprint of the working it was written against.
     Fill {
         fill: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         with: Option<J>,
+        #[serde(default)]
+        #[ts(optional)]
+        from: Option<String>,
     },
     /// Reserved: a flow's outputs become facts of a kind of thing (BE5).
     Attach {
@@ -1332,6 +2172,9 @@ pub struct SetReport {
     pub checks: Vec<CheckMove>,
     /// Its fitted and assumed numbers and tables, for the fudge list.
     pub fudges: Vec<String>,
+    /// Each block it gives a new working: "Follows" or "Does not reach
+    /// yet: " and the reason, for the kernel's own working of it.
+    pub reach: Vec<String>,
 }
 
 /// One flow's published values before any set and after them all.
@@ -1418,7 +2261,11 @@ fn check_moves(f: &Flow, cx: &Context) -> (Vec<CheckMove>, Vec<Problem>) {
                 kind: kind.clone(),
                 expected: ex.value,
                 now,
+                tol: ex.tol,
                 says,
+                departs: now.map(|n| {
+                    json!({"departs": {"flow": id, "test": t.name, "kind": kind}, "was": ex.value, "now": n})
+                }),
             });
         }
     }

@@ -10,24 +10,14 @@
 // TM4: on Explore the strip is live as a try: the first change opens a what-if by itself and the main line does not move; on
 // Build, Add a moon offers formation's own rules for the chosen planet, and Add round a star offers Kinds; Pluto's Orbit box shows its pair with Charon; on a phone the open strip docks above the ruler.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { depth, desk, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9500 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
@@ -35,9 +25,14 @@ try {
     const gm = await (await browser.newContext({ viewport })).newPage();
     const errors = [];
     gm.on("pageerror", (e) => (errors.push(e.message), console.log("PAGEERROR", e.stack?.slice(0, 600))));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    // Caught up: the chart drawn from the latest change, and the card's own read of it in. Every change queues reads behind
+    // whatever the kernel is busy with (the sweep, a held value), so the next step waits for these, never a fixed pause.
+    const settled = () =>
+      gm.waitForFunction(() => {
+        const a = document.querySelector(".app");
+        return !!a && a.dataset.sceneRevision === a.dataset.revision && !document.querySelector("[data-handles][data-reading]");
+      }, null, { timeout: 20000 });
+    await startAt(gm, base, "sol");
     const mars = gm.locator('.area-chart .body[aria-label^="Mars,"]').first();
     await mars.waitFor({ timeout: 30000 });
     await mars.locator(".hit").click();
@@ -124,8 +119,9 @@ try {
     const hashEdited = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await gm.keyboard.press("Control+z");
     await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
-    // The card shows the value Undo put back at once; the state hash follows when the campaign's status is next read.
+    // The card shows the value Undo put back at once, and the state hash moves with the Undo itself (to the earlier state's).
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashEdited, { timeout: 20000 });
+    await settled();
 
     // Drag the mark and let go: one change. Esc during a drag writes nothing.
     if (!(await strip.isVisible())) await row.locator('[data-handle="orbit"]').click();
@@ -144,7 +140,14 @@ try {
     await shot(gm, `held-${vp}`);
     await gm.mouse.up();
     await followed.waitFor({ timeout: 20000 });
-    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash1);
+    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash1).catch(async (e) => {
+      // Said if it fails: where the strip and the screen were when the change never landed.
+      const said = await gm.evaluate(() => {
+        const st = document.querySelector('[data-strip="orbit"]');
+        return { app: { ...(document.querySelector(".app"))?.dataset }, strip: st?.getAttribute("aria-label"), figure: st?.querySelector("[data-strip-figure]")?.className, text: (st)?.innerText.slice(0, 300), followed: (document.querySelector("[data-followed]"))?.innerText.slice(0, 200) };
+      });
+      throw new Error(`${e.message}\n${JSON.stringify(said)}`);
+    });
     const hash2 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await strip.locator("[data-strip-mark]").focus();
     await gm.keyboard.press("ArrowRight");
@@ -161,7 +164,7 @@ try {
       await gm.keyboard.press("Control+z");
       await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
       await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashDragged, { timeout: 20000 });
-      await gm.waitForTimeout(1000); // the chart redraws Mars back at 1.52 AU after the card
+      await settled(); // the chart redraws Mars back at 1.52 AU after the card
       const hit = gm.locator('.area-chart .body[aria-label^="Mars,"] .hit').first();
       const sun = gm.locator('.area-chart .body[aria-label^="Sun"] .hit').first();
       const mb = await hit.boundingBox();
@@ -194,8 +197,10 @@ try {
       await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
       await depth(gm, "Science");
       const hash = () => gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-      // Undo is a change of its own (the hash moves on); the figure it names comes back.
+      // Undo puts back the state before the box's change, so the hash moves (back to that state's); the figure it names
+      // comes back. Settled first, so the hash read is the change's own and not one still on its way.
       const undoTo = async (back) => {
+        await settled();
         const h = await hash();
         await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
         await gm.keyboard.press("Control+z");

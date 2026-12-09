@@ -178,6 +178,14 @@ impl Kernel {
             lane: vec![],
         }
     }
+    /// KR2: the kept-results store's byte budget, set by the host from the
+    /// device's memory (kept-results design 3.5). Past it the least
+    /// recently used results go; dropping one changes no answer.
+    pub fn set_budget(&mut self, bytes: f64) {
+        if bytes.is_finite() && bytes > 0.0 {
+            self.kernel.kept().set_budget(bytes as usize);
+        }
+    }
     pub fn handle(&mut self, request: &str) -> String {
         self.lane.clear();
         self.kernel.handle_json(request)

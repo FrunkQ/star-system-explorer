@@ -10,7 +10,7 @@ test("each kind of file is named by what is inside, whatever it is called", () =
   assert.match(sniffFile("x", save).what, /Kestrel.*3 events/);
   assert.equal(sniffFile("clip.json", JSON.stringify({ sseClip: 2, nodes: [{}, {}] })).kind, "v4-clip");
   assert.equal(sniffFile("clip.json", JSON.stringify({ sseClip: 1 })).kind, "v3-clip");
-  assert.equal(sniffFile("p.json", JSON.stringify({ format: "sse.pack/1", id: "warm", version: "1.0.0" })).kind, "pack");
+  assert.equal(sniffFile("p.json", JSON.stringify({ format: "sse.pack/2", id: "warm", version: "1.0.0" })).kind, "pack");
   assert.equal(sniffFile("d.json", JSON.stringify({ kind: "sse4-diagnostic" })).kind, "diagnostic");
   const sol = readFileSync(new URL("../../../tests/fixtures/v3/synthetic-sol.json", import.meta.url), "utf8");
   assert.equal(sniffFile("starmap.json", sol).kind, "v3-save");
@@ -31,7 +31,7 @@ test("only Explorers' own V4 listings open from a link", () => {
 });
 
 test("an Explorers file opens only when its bytes match the listing", async () => {
-  const body = new TextEncoder().encode(JSON.stringify({ format: "sse.pack/1", id: "warm", version: "1.0.0" }));
+  const body = new TextEncoder().encode(JSON.stringify({ format: "sse.pack/2", id: "warm", version: "1.0.0" }));
   const sum = await sha256Hex(body);
   const listing = { sha256: sum, source: { site: "explorers", title: "Warm worlds", url: "https://explorers.starsystemx.com/i/warm", creditChain: ["Ann", "Bo"] }, pack: { id: "warm", version: "1.0.0" } };
   const fake = (l: unknown, bytes: Uint8Array, header: string | null, status = 200) =>
