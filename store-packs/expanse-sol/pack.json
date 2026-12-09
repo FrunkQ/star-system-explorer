@@ -626,16 +626,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 13.03,
+         "fuel": "water",
+         "length_m": 11.13,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 12.01,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.9,
-         "radius_m": 2.96
+         "length_m": 7.91,
+         "radius_m": 2.97
         },
         {
          "key": "pdc1",
@@ -722,16 +732,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -818,16 +838,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -934,16 +964,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 37.84,
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
          "radius_m": 38.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 46.88,
-         "radius_m": 17.58
+         "length_m": 46.95,
+         "radius_m": 17.61
         },
         {
          "key": "pdc1",
@@ -1088,16 +1128,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -1208,16 +1258,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -1304,16 +1364,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -1584,16 +1654,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -1680,16 +1760,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -1732,16 +1822,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.27,
+         "fuel": "water",
+         "length_m": 10.48,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.31,
          "radius_m": 3.85
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 8.3,
-         "radius_m": 3.11
+         "length_m": 8.32,
+         "radius_m": 3.12
         },
         {
          "key": "pdc1",
@@ -1820,16 +1920,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.27,
+         "fuel": "water",
+         "length_m": 10.48,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.31,
          "radius_m": 3.85
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 8.3,
-         "radius_m": 3.11
+         "length_m": 8.32,
+         "radius_m": 3.12
         },
         {
          "key": "pdc1",
@@ -1940,15 +2050,25 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.43,
+         "fuel": "water",
+         "length_m": 10.62,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.46,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.77,
+         "length_m": 7.79,
          "radius_m": 2.92
         },
         {
@@ -2192,15 +2312,25 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.06,
+         "fuel": "water",
+         "length_m": 10.3,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.12,
          "radius_m": 3.85
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 8.26,
+         "length_m": 8.27,
          "radius_m": 3.1
         },
         {
@@ -2390,16 +2520,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -2478,16 +2618,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -2694,16 +2844,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 37.84,
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
          "radius_m": 38.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 46.88,
-         "radius_m": 17.58
+         "length_m": 46.95,
+         "radius_m": 17.61
         },
         {
          "key": "pdc1",
@@ -2816,16 +2976,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 37.84,
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
          "radius_m": 38.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 46.88,
-         "radius_m": 17.58
+         "length_m": 46.95,
+         "radius_m": 17.61
         },
         {
          "key": "pdc1",
@@ -2938,16 +3108,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -3034,16 +3214,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 37.84,
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
          "radius_m": 38.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 46.88,
-         "radius_m": 17.58
+         "length_m": 46.95,
+         "radius_m": 17.61
         },
         {
          "key": "pdc1",
@@ -3156,16 +3346,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -3293,16 +3493,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -3485,16 +3695,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -3633,16 +3853,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 13.03,
+         "fuel": "water",
+         "length_m": 11.13,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 12.01,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.9,
-         "radius_m": 2.96
+         "length_m": 7.91,
+         "radius_m": 2.97
         },
         {
          "key": "pdc1",
@@ -3729,16 +3959,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -3945,16 +4185,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -4041,16 +4291,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -4137,16 +4397,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -4233,16 +4503,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -4329,16 +4609,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 37.84,
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
          "radius_m": 38.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 46.88,
-         "radius_m": 17.58
+         "length_m": 46.95,
+         "radius_m": 17.61
         },
         {
          "key": "pdc1",
@@ -4483,16 +4773,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -4571,16 +4871,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -4676,16 +4986,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -4796,16 +5116,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -4892,16 +5222,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -4952,16 +5292,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -5012,16 +5362,26 @@
          "part": "tank-10m",
          "on": "spine",
          "place": "behind",
+         "fuel": "water",
          "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
          "radius_m": 20.83
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 15.83,
-         "radius_m": 5.94
+         "length_m": 16.02,
+         "radius_m": 6.01
         }
        ]
       }
@@ -5160,16 +5520,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -5256,16 +5626,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -5376,16 +5756,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -5481,16 +5871,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -5586,16 +5986,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -5691,16 +6101,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",
@@ -5796,16 +6216,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -5884,16 +6314,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -5972,16 +6412,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6188,16 +6638,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6276,16 +6736,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6396,16 +6866,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6484,16 +6964,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6572,16 +7062,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6660,16 +7160,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6748,16 +7258,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6836,16 +7356,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -6924,16 +7454,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -7012,16 +7552,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -7132,16 +7682,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -7228,16 +7788,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -7324,16 +7894,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 14.89,
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
          "radius_m": 7.69
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 13.23,
-         "radius_m": 4.96
+         "length_m": 13.25,
+         "radius_m": 4.97
         },
         {
          "key": "pdc1",
@@ -7420,16 +8000,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -7508,16 +8098,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -7596,16 +8196,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 12.03,
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
          "radius_m": 3.46
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 7.69,
-         "radius_m": 2.88
+         "length_m": 7.7,
+         "radius_m": 2.89
         },
         {
          "key": "pdc1",
@@ -7716,16 +8326,26 @@
          "part": "tank-10m",
          "on": "hab",
          "place": "behind",
-         "length_m": 23.28,
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
          "radius_m": 19.23
         },
         {
          "key": "drive",
          "part": "fan.expanse.epstein-drive",
-         "on": "tank",
+         "on": "d2",
          "place": "behind",
-         "length_m": 26.26,
-         "radius_m": 9.85
+         "length_m": 26.3,
+         "radius_m": 9.86
         },
         {
          "key": "pdc1",

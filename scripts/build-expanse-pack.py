@@ -204,6 +204,12 @@ TRUSS_T_M3 = 0.021  # base-parts palette truss fill
 # Armour and radiation shield over the crew decks, in g/cm2 (ours): about 6 cm of steel on a warship's crew
 # decks ("armoured", Core p.121); a hauler's crew sit behind 10 g/cm2 against the radiation.
 SHIELD_G_CM2 = {"warship": 50.0, "hauler": 10.0}
+# The drive burns deuterium (mix `deuterium`) and throws it with the water: 15 per cent of the mass thrown, as the
+# drive's fuel_j_per_kg says. Kept liquid at the sheet's density (d2, 163.5 kg/m3). A warship's whole tankful is
+# reaction mass; a hauler carries deuterium to throw a fifth of its ice, the rest being cargo.
+D_SHARE = 0.15
+D2_T_M3 = 0.1635
+HAULER_THROWN = 0.2
 DRIVE_LONG_M = 8.0
 DRIVE_RADIUS_M = 3.0
 G0 = 9.80665
@@ -241,11 +247,18 @@ def hull(s, g):
     # Solve dry mass, reaction mass and drive size together (a few dozen rounds settle it).
     k, dry = 1.0, fixed_t
     for _ in range(60):
-        prop_m3 = dry * (MASS_RATIO - 1.0) if plan == "warship" else PI * tank_r * tank_r * 0.55 * L
-        dry = fixed_t + prop_m3 * TANK_WALL_T_M3 + DRIVE_T * k**3
-        wet = dry + prop_m3  # water, 1 t per cubic metre
+        if plan == "warship":
+            prop_t = dry * (MASS_RATIO - 1.0)
+            water_m3, d2_t = prop_t * (1.0 - D_SHARE), prop_t * D_SHARE  # water, 1 t per cubic metre
+        else:
+            water_m3 = PI * tank_r * tank_r * 0.55 * L
+            d2_t = water_m3 * HAULER_THROWN * D_SHARE / (1.0 - D_SHARE)
+        d2_m3 = d2_t / D2_T_M3
+        dry = fixed_t + (water_m3 + d2_m3) * TANK_WALL_T_M3 + DRIVE_T * k**3
+        wet = dry + water_m3 + d2_t
         k = (g * G0 * wet * 1000.0 / 1.2e8) ** (1.0 / 3.0)
-    tank_l = prop_m3 / (PI * tank_r * tank_r)
+    tank_l = water_m3 / (PI * tank_r * tank_r)
+    d2_l = d2_m3 / (PI * tank_r * tank_r)
     parts = [
         {"key": "hab", "part": "habitat-10m", "length_m": round(hab_l, 2), "radius_m": round(r, 2)},
         {"key": "port", "part": "docking-port", "on": "hab", "place": "front"},
@@ -256,9 +269,11 @@ def hull(s, g):
                       "length_m": round(spine_l, 2), "radius_m": round(r * 0.5, 2)})
         behind = "spine"
     parts += [
-        {"key": "tank", "part": "tank-10m", "on": behind, "place": "behind",
+        {"key": "tank", "part": "tank-10m", "on": behind, "place": "behind", "fuel": "water",
          "length_m": round(tank_l, 2), "radius_m": round(tank_r, 2)},
-        {"key": "drive", "part": f"{NS}.epstein-drive", "on": "tank", "place": "behind",
+        {"key": "d2", "part": "tank-10m", "on": "tank", "place": "behind", "fuel": "deuterium",
+         "length_m": round(d2_l, 2), "radius_m": round(tank_r, 2)},
+        {"key": "drive", "part": f"{NS}.epstein-drive", "on": "d2", "place": "behind",
          "length_m": round(DRIVE_LONG_M * k, 2), "radius_m": round(DRIVE_RADIUS_M * k, 2)},
     ]
     for i in range(pdc):
