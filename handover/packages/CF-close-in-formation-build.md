@@ -50,28 +50,43 @@ growth. `SB_N` sets the count.
   tuned `KH_COEFF_YR` 1e11 and the second law after isolation.
 - Not built: the pebble-heating pause. The rewound clock already holds back a core that is still growing.
 
+## CF3: after the gas
+
+- Boil-off (Owen and Wu 2016): as the disc clears the envelope shrinks until the planet, at Lopez and
+  Fortney's youngest tabulated age (100 Myr), fits inside 0.1 of its Bondi radius G M / (2 c_s^2), the
+  sound speed at the planet's equilibrium temperature (they use the local disc gas: register row).
+- High-energy loss stepped to 5 Gyr (Owen and Wu 2017 eq. 19 and 22): L_HE = 10^-3.5 L_sun (M/M_sun)
+  for 100 Myr then (t/100 Myr)^-1.5; efficiency 0.1 (v_esc / 15 km/s)^-2 (eq. 31, which they normalised
+  on the observed valley: register row). Replaces the one-shot energy test and the flat EFFICIENCY.
+- Impacts strip by Schlichting, Sari and Yalinewich 2015's adiabatic law, X = 0.4x + 1.8x^2 - 1.2x^3,
+  x = v_imp m / (v_esc M). Replaces the uncited 10 to 50 percent draw (the draw stays, unused, so no
+  other draw moves).
+- Not built: Biersteker and Schlichting 2019's thermal loss after an impact.
+- Close-in 4 to 8 Earth-mass planets now leave the violent phase with 18% gas (median) and keep about 3%
+  after 5 Gyr (median of those kept, radius about 2.9 Earth radii): growth still hands over too much gas.
+
 ## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
 
-| Row | Range | Before | CF1 | CF1+CF2 |
-|---|---|---|---|---|
-| kepler_like_hosts | 0.24-0.36 | 0.440 | 0.386 | 0.405 |
-| planets_per_kepler_host | 2.4-3.6 | 1.53 | 1.76 | 1.56 |
-| close_in_core_median (Me) | 2-8 | 15.0 | 7.5 | 6.6 |
-| close_in_gas_share_4_to_8 | 0.005-0.04 | 0.005 | 0.000 | 0.000 |
-| close_in_over_4_radii | 0-0.10 | 0.55 | 0.14 | 0.21 |
-| radius_gap_hump | 1.5+ | 1.80 | 0.47 | 0.07 |
-| radius_gap_peak | 1.5+ | 4.0 | 1.26 | 1.18 |
-| hot_neptunes_per_star | 0-0.01 | 0.001 | 0.033 | 0.025 |
-| hot_jupiters | 0.004-0.016 | 0.065 | 0.0045 | 0.032 |
-| giants_inside_10_au | 0.10-0.20 | 0.220 | 0.056 | 0.118 |
-| giant_core_median (Me) | 8-25 | 32.7 | 22.3 | 19.2 |
-| giants_metal_rich | 1.5-3.5 | 1.78 | 2.53 | 1.84 |
-| giants_metal_poor | 1.5-3.5 | 2.78 | 8.43 | 2.59 |
-| giants_f_a_stars | 1.4-1.8 | 1.24 | 2.83 | 2.31 |
-| giants_m_dwarfs | 0.25-0.6 | 0.11 | 0.00 | 0.07 |
-| period_ratio_median | 1.9-2.2 | 6.27 | 2.44 | 3.04 |
-| hill_spacing_median | 15-25 | 27.2 | 23.8 | 25.0 |
-| pairs_near_resonance | 0.11-0.19 | 0.047 | 0.128 | 0.135 |
+| Row | Range | Before | CF1 | +CF2 | +CF3 |
+|---|---|---|---|---|---|
+| kepler_like_hosts | 0.24-0.36 | 0.440 | 0.386 | 0.405 | 0.378 |
+| planets_per_kepler_host | 2.4-3.6 | 1.53 | 1.76 | 1.56 | 1.56 |
+| close_in_core_median (Me) | 2-8 | 15.0 | 7.5 | 6.6 | 6.6 |
+| close_in_gas_share_4_to_8 | 0.005-0.04 | 0.005 | 0.000 | 0.000 | 0.006 |
+| close_in_over_4_radii | 0-0.10 | 0.55 | 0.14 | 0.21 | 0.22 |
+| radius_gap_hump | 1.5+ | 1.80 | 0.47 | 0.07 | 0.34 |
+| radius_gap_peak | 1.5+ | 4.0 | 1.26 | 1.18 | 1.17 |
+| hot_neptunes_per_star | 0-0.01 | 0.001 | 0.033 | 0.025 | 0.023 |
+| hot_jupiters | 0.004-0.016 | 0.065 | 0.0045 | 0.032 | 0.031 |
+| giants_inside_10_au | 0.10-0.20 | 0.220 | 0.056 | 0.118 | 0.122 |
+| giant_core_median (Me) | 8-25 | 32.7 | 22.3 | 19.2 | 19.3 |
+| giants_metal_rich | 1.5-3.5 | 1.78 | 2.53 | 1.84 | 1.84 |
+| giants_metal_poor | 1.5-3.5 | 2.78 | 8.43 | 2.59 | 2.59 |
+| giants_f_a_stars | 1.4-1.8 | 1.24 | 2.83 | 2.31 | 2.31 |
+| giants_m_dwarfs | 0.25-0.6 | 0.11 | 0.00 | 0.07 | 0.07 |
+| period_ratio_median | 1.9-2.2 | 6.27 | 2.44 | 3.04 | 3.09 |
+| hill_spacing_median | 15-25 | 27.2 | 23.8 | 25.0 | 23.7 |
+| pairs_near_resonance | 0.11-0.19 | 0.047 | 0.128 | 0.135 | 0.142 |
 
 CF1 alone dropped giants (the tuned cooling time was still in), as the design expected; with CF2 the
 giant rows, core masses and spacing are near or in range. Worse: the radius rows (the valley fills

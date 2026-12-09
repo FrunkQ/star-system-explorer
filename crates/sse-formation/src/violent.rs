@@ -31,6 +31,7 @@ pub const REF_OBERTAS17: &str = "Obertas, A., Van Laerhoven, C. and Tamayo, D. 2
 pub const REF_GLADMAN93: &str = "Gladman, B. 1993, Icarus 106, 247: two planets more than 2 sqrt(3) mutual Hill radii apart never cross (Hill stability)";
 pub const REF_IZIDORO: &str = "Izidoro, A. et al. 2017, MNRAS 470, 1750; 2021, A&A 650, A152: about 90 to 95 percent of resonant chains break after the gas leaves, mostly within 100 Myr";
 pub const REF_SAFRONOV: &str = "Safronov number Theta = (M_p/M_star)(a/R_p); Ford, E. B. and Rasio, F. A. 2008, ApJ 686, 621: collisions dominate for Theta < 1, scattering and ejection for Theta > 1";
+pub const REF_SSY15: &str = "Schlichting, H. E., Sari, R. and Yalinewich, A. 2015, Icarus 247, 81: a giant impact's ground motion blows off X = 0.4x + 1.8x^2 - 1.2x^3 of an adiabatic envelope, x = v_imp m_imp / (v_esc M_target)";
 pub const REF_GENDA12: &str = "Genda, H., Kokubo, E. and Ida, S. 2012, ApJ 744, 137: merging criterion v_cr/v_esc = 2.43 G (1-sin t)^2.5 - 0.0408 G + 1.86 (1-sin t)^2.5 + 1.08, G = (M1-M2)/(M1+M2)";
 pub const REF_LS12: &str = "Leinhardt, Z. M. and Stewart, S. T. 2012, ApJ 745, 79: largest remnant M_lr/M_tot = 1 - Q_R/(2 Q*_RD), super-catastrophic 0.1 (Q_R/1.8 Q*_RD)^-1.5; Q*_RD = c* (4/5) pi rho1 G R_C1^2, c* = 1.9";
 pub const REF_ASPHAUG10: &str = "Asphaug, E. 2010, Chemie der Erde 70, 199: grazing impacts above the critical impact parameter are hit-and-run; the runner loses mantle";
@@ -1006,7 +1007,7 @@ impl Ctx<'_> {
         } else {
             (j, i)
         };
-        let (u_angle, u_v, u_e, u_moon, u_moonf, u_gas) = (
+        let (u_angle, u_v, u_e, u_moon, u_moonf, _u_gas) = (
             self.ev(0),
             self.ev(1),
             self.ev(2),
@@ -1118,7 +1119,11 @@ impl Ctx<'_> {
         }
         let total = sum6(&self.worlds[ib].solid);
         let a_here = self.worlds[ib].a_au;
-        let gas_loss = m::floor(self.worlds[ib].gas as f64 * (0.1 + 0.4 * u_gas)) as u64;
+        // The envelope share the impact's ground motion blows off
+        // (Schlichting et al. 2015, adiabatic envelope).
+        let x = (vimp * m2 / (vesc * m1)).clamp(0.0, 1.0);
+        let blown = (0.4 * x + 1.8 * x * x - 1.2 * x * x * x).clamp(0.0, 1.0);
+        let gas_loss = m::floor(self.worlds[ib].gas as f64 * blown) as u64;
         let (outcome, debris) = if keep_frac < 0.1 {
             // Both shattered into a belt.
             let w = self.worlds.remove(ib);

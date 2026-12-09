@@ -29,7 +29,6 @@ pub const EARTH_OCEAN_KG: f64 = sse_core::sheet::M_OCEAN_EARTH;
 pub const REF_ZENG16: &str = "Zeng, L., Sasselov, D. D. and Jacobsen, S. B. 2016, ApJ 819, 127: rocky radius (1.07 - 0.21 CMF) M^(1/3.7)";
 pub const REF_LF14: &str =
     "Lopez, E. D. and Fortney, J. J. 2014, ApJ 792, 1, eq. 3: radius of a hydrogen envelope";
-pub const REF_OW17: &str = "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: energy-limited photoevaporation carves the radius valley";
 pub const REF_JACKSON: &str = "Jackson, A. P., Davis, T. A. and Wheatley, P. J. 2012, MNRAS 422, 2024: X-ray to bolometric saturated at 10^-3.1 (late K) to 10^-4.3 (early F) for 10^7.6 to 10^8.3 yr; SSE4 uses 10^-3.5 and 100 Myr for every star, as XUV, falling as t^-1.5 after. arXiv:1111.0031";
 pub const REF_HAMANO: &str = "Hamano, K., Abe, Y. and Genda, H. 2013, Nature 497, 607: magma oceans solidify in a few Myr beyond the runaway limit, about 100 Myr inside it, losing their water";
 pub const REF_KOPPARAPU: &str = "Kopparapu, R. K. et al. 2014, ApJL 787, L29 (arXiv:1404.5292), table 1: runaway greenhouse for a Sun-like star at 0.99, 1.107 and 1.188 times Earth's insolation for 0.1, 1 and 5 Earth masses (corrects the 2013 value of about 1.06, ApJ 765, 131)";
@@ -244,34 +243,99 @@ pub fn envelope_thickness(core_earth: f64, fenv: f64, flux: f64, age_gyr: f64) -
         * m::pow(age_gyr / 5.0, -0.18)
 }
 
-/// XUV energy (J/m^2) received at `a_au` over the first `t_myr` Myr: saturated at
-/// 10^-3.5 of the bolometric for 100 Myr, then falling as t^-1.5 (Jackson 2012).
-fn xuv_fluence(fits: &Fits, host: &LifeLine, a_au: f64, t0: f64, t_myr: f64) -> f64 {
+pub const REF_OW16: &str = "Owen, J. E. and Wu, Y. 2016, ApJ 817, 107: as the disc clears, an envelope boils off until the planet has shrunk to about 0.1 of its Bondi radius G M_p / (2 c_s^2) (eq. 1), leaving 10% or less of it";
+pub const REF_OW17: &str = "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: energy-limited loss dM/dt = eta pi R^3 L_HE / (4 pi a^2 G M_p) (eq. 19), eta = 0.1 (v_esc / 15 km/s)^-2 (eq. 31, normalised on the observed valley at 10 days), L_HE = 10^-3.5 L_sun (M_star/M_sun) for 100 Myr, then falling as (t/100 Myr)^-1.5 (eq. 22)";
+/// Owen and Wu 2016's stopping radius, in Bondi radii.
+pub const BOIL_OFF_BONDI: f64 = 0.1;
+/// Owen and Wu 2017's high-energy history: saturated share of a solar
+/// luminosity per solar mass, saturation time (Myr) and the decay exponent.
+pub const XUV_SAT: f64 = 3.162_277_660_168_379_4e-4;
+pub const XUV_SAT_MYR: f64 = 100.0;
+pub const XUV_DECAY: f64 = 1.5;
+/// Their efficiency at 15 km/s escape speed, falling as v_esc^-2.
+pub const XUV_EFFICIENCY: f64 = 0.1;
+pub const XUV_EFFICIENCY_VESC_KMS: f64 = 15.0;
+/// Mean molecular weight of the envelope gas for the Bondi radius.
+const MU_ENV: f64 = 2.35;
+
+/// Envelope share left once the disc's pressure is gone (Owen and Wu 2016):
+/// the envelope boils off until the planet, at Lopez and Fortney 2014's
+/// youngest tabulated age (100 Myr), fits inside 0.1 of its Bondi radius
+/// at the temperature `t_eq`. Never more than it had.
+fn boil_off(solids: f64, solid_radius: f64, fenv: f64, flux: f64, t_eq: f64) -> f64 {
+    let k_b = sse_core::sheet::K_B;
+    let m_h = aw::H * 1e-3 / sse_core::sheet::N_A;
+    let cs2 = k_b * t_eq / (MU_ENV * m_h);
+    let fits = |x: f64| {
+        let mp = solids / (1.0 - x) * M_EARTH_KG;
+        let r = (solid_radius + envelope_thickness(solids, x, flux, 0.1)) * R_EARTH_M;
+        r <= BOIL_OFF_BONDI * G * mp / (2.0 * cs2)
+    };
+    if fenv <= 0.0 || fits(fenv) {
+        return fenv;
+    }
+    // Bisect in log share between 1e-6 and what it had.
+    let (mut lo, mut hi) = (m::ln(1e-6), m::ln(fenv));
+    if !fits(1e-6) {
+        return 0.0;
+    }
+    for _ in 0..48 {
+        let mid = 0.5 * (lo + hi);
+        if fits(m::exp(mid)) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    m::exp(lo)
+}
+
+/// The envelope share left after high-energy loss to 5 Gyr (Owen and Wu
+/// 2017), stepped in log time from formation with the radius (Lopez and
+/// Fortney 2014) shrinking as the envelope thins and the world ages, and the
+/// efficiency falling as the planet's escape speed rises. 0 when stripped.
+fn xuv_loss(
+    host_mass: f64,
+    a_au: f64,
+    t0_myr: f64,
+    solids: f64,
+    solid_radius: f64,
+    fenv0: f64,
+    flux: f64,
+) -> f64 {
     let a = a_au * AU_M;
-    let mut e = 0.0;
-    // Fixed 200-step midpoint sum in log time from t0 to t_myr.
-    let (lo, hi) = (m::ln(t0.max(1.0)), m::ln(t_myr));
+    let core_kg = solids * M_EARTH_KG;
+    let mut env = core_kg * fenv0 / (1.0 - fenv0);
+    let l_sat = XUV_SAT * host_mass * L_SUN_W;
+    let (lo, hi) = (m::ln(t0_myr.max(1.0)), m::ln(5000.0));
     let n = 200;
     for k in 0..n {
         let x0 = lo + (hi - lo) * k as f64 / n as f64;
         let x1 = lo + (hi - lo) * (k + 1) as f64 / n as f64;
         let t = m::exp(0.5 * (x0 + x1));
         let dt = (m::exp(x1) - m::exp(x0)) * MYR_S;
-        let sat = m::pow(10.0, -3.5);
-        let frac = if t < 100.0 {
-            sat
+        let l_he = if t < XUV_SAT_MYR {
+            l_sat
         } else {
-            sat * m::pow(t / 100.0, -1.5)
+            l_sat * m::pow(t / XUV_SAT_MYR, -XUV_DECAY)
         };
-        e += frac * host_l(fits, host, t) * L_SUN_W / (4.0 * m::PI * a * a) * dt;
+        let mp = core_kg + env;
+        let fenv = env / mp;
+        let age_gyr = ((t - t0_myr).max(100.0) / 1000.0).min(10.0);
+        let r = (solid_radius + envelope_thickness(solids, fenv, flux, age_gyr)) * R_EARTH_M;
+        let vesc_kms = m::sqrt(2.0 * G * mp / r) / 1000.0;
+        let eta = XUV_EFFICIENCY * m::pow(vesc_kms / XUV_EFFICIENCY_VESC_KMS, -2.0);
+        let loss = eta * m::PI * r * r * r * l_he / (4.0 * m::PI * a * a * G * mp) * dt;
+        if loss >= env {
+            return 0.0;
+        }
+        env -= loss;
     }
-    e
+    env / (core_kg + env)
 }
 
 /// Gas above this fraction of the total makes a giant (the envelope is the planet).
 pub const GIANT_GAS_FRACTION: f64 = 0.5;
-/// Photoevaporation efficiency (Owen and Wu 2017 use about 0.1).
-pub const EFFICIENCY: f64 = 0.1;
 /// Fraction of CO2 that stays in a solidifying mantle (Elkins-Tanton 2008: a
 /// few to tens of percent). Water no longer uses it: its share comes from
 /// solubility, `sse.formation.mantle_water` (HF7.0b).
@@ -306,18 +370,25 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     } else if p.gas / total > GIANT_GAS_FRACTION {
         (Envelope::Giant, p.gas / total)
     } else {
-        // Energy-limited loss over 1 Gyr: the envelope goes if the absorbed XUV
-        // energy can lift it out of the potential well.
-        let fenv = p.gas / total;
-        let r = (solid_radius + envelope_thickness(solids, fenv, flux, 0.1)) * R_EARTH_M;
-        let fluence = xuv_fluence(fits, host, p.a_au, p.formed_myr, 1000.0);
-        let absorbed = EFFICIENCY * fluence * m::PI * r * r;
-        let binding = G * solids * M_EARTH_KG * p.gas * M_EARTH_KG / r;
-        if absorbed > binding {
+        // After the gas: the envelope boils off as the disc's pressure goes
+        // (Owen and Wu 2016), then high-energy light takes it step by step
+        // (Owen and Wu 2017).
+        let t_eq = 278.6 * m::sqrt(m::sqrt(flux));
+        let boiled = boil_off(solids, solid_radius, p.gas / total, flux, t_eq);
+        let host_mass = host.state_at(fits, p.formed_myr.max(1.0)).mass;
+        let fenv = xuv_loss(
+            host_mass,
+            p.a_au,
+            p.formed_myr,
+            solids,
+            solid_radius,
+            boiled,
+            flux,
+        );
+        if fenv <= 0.0 {
             (Envelope::Stripped, 0.0)
         } else {
-            // Partial loss: what the energy could lift, a first-order share.
-            (Envelope::Kept, fenv * (1.0 - absorbed / binding))
+            (Envelope::Kept, fenv)
         }
     };
     let radius = match envelope {
