@@ -16,7 +16,7 @@
 import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, atan, asin, attribute, clamp, cos, cross, dot, exp, exp2, float, floor, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, If, Loop, abs, acos, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { KIT_SIZE, KitMaker, kitHas, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
@@ -35,6 +35,8 @@ export const TALUS_NZ = 0.85;
 const TALUS_KIND = STRUCTURE[TALUS]!;
 /** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
 const MID_VARY = 0.25;
+/** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
+const HEX_SCALE = 1.5;
 
 /** Texels of parameters per level (RGBA floats). */
 const PARAMS = 9;
@@ -393,6 +395,40 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // GU4 materials. Where on the site: metres east and north of the site.
       const site = vec2(p.x, p.y).add(uEyeXY);
       const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
+      // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
+      // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
+      // place, and the three blended by closeness sharpened by their heights, so no repeat shows as a lattice. The
+      // gradients are the unshifted ones, so the shifts never jump the mip level at a corner's edge.
+      const hexKit = (uv: N, layer: N): N => {
+        const g = uv.mul(HEX_SCALE);
+        const sk = vec2(g.x.sub(g.y.mul(0.57735027)), g.y.mul(1.15470054));
+        const base = floor(sk);
+        const f = fract(sk);
+        const fz = float(1).sub(f.x).sub(f.y);
+        const up: N = fz.greaterThan(0);
+        const w = select(up, vec3(fz, f.y, f.x), vec3(fz.negate(), float(1).sub(f.y), float(1).sub(f.x)));
+        const v1 = select(up, base, base.add(vec2(1, 1)));
+        const v2 = select(up, base.add(vec2(0, 1)), base.add(vec2(1, 0)));
+        const v3 = select(up, base.add(vec2(1, 0)), base.add(vec2(0, 1)));
+        // A hash of a corner's whole-number place (Hoskins's hash22 form, no sine): the same corner, the same shift.
+        const shift = (v: N): N => {
+          const q = fract(vec3(v.x, v.y, v.x).mul(vec3(0.1031, 0.103, 0.0973)));
+          const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
+          return fract(vec2(r.x.add(r.y).mul(r.z), r.x.add(r.z).mul(r.y)));
+        };
+        const dx = dFdx(uv);
+        const dy = dFdy(uv);
+        const read = (v: N): N => texture(kitTex, uv.add(shift(v))).depth(layer).grad(dx, dy);
+        const t1 = read(v1);
+        const t2 = read(v2);
+        const t3 = read(v3);
+        const sharp = (wi: N, t: N): N => pow(wi, float(7)).mul(t.x.add(0.25));
+        const a1 = sharp(w.x, t1);
+        const a2 = sharp(w.y, t2);
+        const a3 = sharp(w.z, t3);
+        const sum = max(a1.add(a2).add(a3), float(1e-6));
+        return t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
+      };
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
       const ruv = vUv.add(jitter.div(uN));
@@ -430,11 +466,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const wFar = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
       // The middle distance: the same structure 53 times larger again, so ground past the far read never goes plain.
       const wMid = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
-      const aN = kit(uA, ka);
+      const aN = hexKit(uA, ka);
       const aF = kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
       const aM = kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
-      const bN = kit(uA.add(vec2(0.5, 0.21)), kb);
-      const oN = kit(sr.div(widthO), ko);
+      const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
+      const oN = hexKit(sr.div(widthO), ko);
       const slope = (t: N): N => t.yz.sub(0.5).mul(2);
       // Heights as ranks; the second structure shows through where it stands higher (a height blend, not a fade).
       const hA = mix(mix(mix(float(0.5), aM.x, wMid), aF.x, wFar), aN.x, wNear);
