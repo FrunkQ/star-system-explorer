@@ -14,7 +14,7 @@ export interface SeatContext {
   onchange: () => void;
 }
 
-export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext): TablePort {
+export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext, goes?: () => string): TablePort {
   return {
     get state() {
       const st = share.state;
@@ -36,6 +36,7 @@ export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext
     start: () => share.start(live()),
     links: (role) => share.links(role),
     live,
+    ...(goes ? { goes } : {}),
     ...(seatCtx ? { seats: seatPort(share, seatCtx) } : {}),
   };
 }

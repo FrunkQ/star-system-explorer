@@ -1,11 +1,13 @@
-// Who steers a screen (PB3b), in a real browser against the built shell (scripts/build-shell.sh first).
+// How much of a screen is the player's (PV1, the dial that replaced Theirs and Read only) and what a send carries
+// (PV1 the whole postcard, PV2 photographs), in a real browser against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/steer.e2e.mjs [--screens <dir>]
-// A screen joins; it is Theirs to begin with. Set Read only on the Switchboard, it says the GM is steering and takes
-// no input. Drive it: the GM's chart opens and, as the GM selects bodies, the screen follows. Let go: it stays where it
-// was left. Theirs again: the player has it back.
+// A screen joins at Adjust. Watch makes it a picture that asks nothing; driving it follows the GM; Let go leaves it.
+// Look draws only the presses that read (the table cannot be sorted); a role's heading moves all its screens. The GM's
+// chart sent in 3D arrives as the 3D stage in the box that takes what is sent. Sky from here (a still) goes as a
+// photograph: seen as the game master it goes to no player, seen as the table it does, captioned with its time.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go } from "./nav.mjs";
+import { desk, go, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -13,6 +15,7 @@ const server = await serve();
 const base = server.base;
 const shot = shooter(screens, { settle: 600 });
 const cardIs = (p, name) => p.waitForFunction((n) => document.querySelector("[data-view='sse.view.card'] article")?.getAttribute("aria-label") === n, name, { timeout: 15000 });
+const freedomIs = (p, f) => p.waitForFunction((f) => document.querySelector("main.grid")?.getAttribute("data-freedom") === f, f, { timeout: 15000 });
 
 try {
   const browser = await chromium.launch();
@@ -36,15 +39,17 @@ try {
   const box = gm.locator("[data-switchboard] .screen", { hasText: "Wall" });
   await box.waitFor({ timeout: 15000 });
   const id = await box.getAttribute("data-screen");
-  const steer = gm.locator(`[data-steer="screen:${id}"]`);
-  assert.equal(await steer.getAttribute("data-steer-mode"), "theirs");
+  const dial = gm.locator(`select[data-freedom="screen:${id}"]`);
+  assert.equal(await dial.inputValue(), "adjust", "a new screen starts at Adjust");
+  assert.deepEqual(await dial.locator("option").evaluateAll((os) => os.map((o) => o.textContent)), ["Watch", "Look", "Adjust", "Roam"]);
+  await freedomIs(wall, "adjust");
   assert.equal(await wall.locator("[data-read-only]").count(), 0);
 
-  // Read only.
-  await steer.click();
+  // Watch: a picture; it asks the GM nothing.
+  await dial.selectOption("watch");
   await wall.locator("[data-steered]").waitFor({ timeout: 10000 });
   assert.equal(await wall.locator("main[data-read-only]").count(), 1);
-  assert.equal(await wall.locator("section.ask").count(), 0, "a read-only screen asks nothing");
+  assert.equal(await wall.locator("section.ask").count(), 0, "a screen at Watch asks nothing");
 
   // Drive it: the chart opens; the screen follows the GM's selection.
   await gm.locator(`[data-drive="screen:${id}"]`).click();
@@ -69,15 +74,60 @@ try {
   await gm.waitForTimeout(800);
   assert.equal(await wall.evaluate(() => document.querySelector("[data-view='sse.view.card'] article")?.getAttribute("aria-label")), "Tarn");
 
-  // Theirs again.
-  await steer.click();
+  // Look: the presses that read stay, the part's own presses go (the table's sort, from Adjust); nothing is a picture.
+  await dial.selectOption("look");
+  await wall.locator("[data-steered]").waitFor({ state: "detached", timeout: 10000 });
+  await freedomIs(wall, "look");
+  assert.equal(await wall.locator("main[data-read-only]").count(), 0);
+  await shot(wall, "steer-look-wall");
+  await dial.selectOption("adjust");
+  await freedomIs(wall, "adjust");
+
+  // A role's heading moves all its screens.
+  const roleDial = gm.locator('select[data-freedom="role:table"]');
+  await roleDial.selectOption("watch");
+  await wall.locator("[data-steered]").waitFor({ timeout: 10000 });
+  assert.equal(await dial.inputValue(), "watch", "the screen follows its role");
+  await roleDial.selectOption("adjust");
   await wall.locator("[data-steered]").waitFor({ state: "detached", timeout: 10000 });
 
-  // A role's heading sets all its screens.
-  await gm.locator('[data-steer="role:table"]').click();
-  await wall.locator("[data-steered]").waitFor({ timeout: 10000 });
-  await gm.locator('[data-steer="role:table"]').click();
-  await wall.locator("[data-steered]").waitFor({ state: "detached", timeout: 10000 });
+  // PV1: a send is the whole postcard. The chart sent in 3D arrives as the 3D stage in the sent box.
+  await go(gm, "system");
+  await view(gm, "View style", "3D");
+  await gm.locator("[data-send-view]").click();
+  await wall.locator("[data-view='sse.view.system-3d']").waitFor({ timeout: 20000 });
+  assert.equal(await wall.locator("[data-view='sse.view.chart']").count(), 0, "the chart gave way to the stage the GM sent");
+  await shot(wall, "pv1-chart-in-3d-wall");
+  await view(gm, "View style", "Chart");
+  await gm.locator("[data-send-view]").click();
+  await wall.locator("[data-view='sse.view.chart']").waitFor({ timeout: 20000 });
+
+  // PV2: a still. Seen as the game master, the photograph goes to no player; the screen says so and draws what it can.
+  await go(gm, "window");
+  await gm.locator("main.stage .area-chart .fill").first().waitFor({ timeout: 20000 });
+  await gm.waitForTimeout(1500);
+  await gm.locator("[data-send-view]").click();
+  await wall.locator("[data-photo-withheld]").waitFor({ timeout: 20000 });
+  assert.equal(await wall.locator("[data-view='sse.view.still']").count(), 0);
+  // Seen as the table, it goes, captioned "a still, as sent at hh:mm".
+  await gm.locator("select[aria-label='Lens']").selectOption("players");
+  await gm.waitForFunction(() => document.querySelector("main.stage")?.getAttribute("data-lens") === "players");
+  await gm.waitForTimeout(1500);
+  await gm.locator("[data-send-view]").click().catch(() => {});
+  // "Send this view" hides once the table has this place: send again from the Switchboard's Live card.
+  if (!(await wall.locator("[data-still-caption]").count())) {
+    await gm.locator("header.bar [data-on-air]").click();
+    await gm.locator("[data-switchboard] [data-live-goes]").waitFor({ timeout: 10000 });
+    assert.match(await gm.locator("[data-live-goes]").innerText(), /photograph taken at \d\d:\d\d, seen as As the table sees it/);
+    await shot(gm, "pv2-live-goes-gm");
+    await gm.locator("[data-send-live]").click();
+  }
+  await wall.locator("[data-still-caption]").waitFor({ timeout: 20000 });
+  assert.match(await wall.locator("[data-still-caption]").innerText(), /^Sky from here: a still, as sent at \d\d:\d\d$/);
+  assert.ok(((await wall.locator("[data-view='sse.view.still'] img").getAttribute("src")) ?? "").startsWith("data:image/jpeg;base64,"), "the photograph is a picture as data");
+  const size = await wall.locator("[data-view='sse.view.still'] img").evaluate((i) => [i.naturalWidth, i.naturalHeight]);
+  assert.ok(size[0] > 200 && size[1] > 100, `the photograph has a picture in it (${size})`);
+  await shot(wall, "pv2-still-wall");
 
   assert.deepEqual(errors, []);
   await browser.close();

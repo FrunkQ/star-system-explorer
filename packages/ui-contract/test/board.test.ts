@@ -163,40 +163,64 @@ test("on the wire: a held role gets off with one card for all its screens; other
   assert.deepEqual(boardWire(holdAll(b, "blank"), ["table"]).roles.table, { off: true });
 });
 
-test("who steers (PB3b): Theirs by default; a role sets its screens, one screen may differ; read only goes on the wire", async () => {
-  const { setSteer, steerOf, drive, driveTo, boardWire } = await import("../src/board.ts");
+test("the dial (PV1): Adjust by default; a role moves its screens, one screen may differ; a stop other than Adjust goes on the wire", async () => {
+  const { setFreedom, freedomOf, boardWire } = await import("../src/board.ts");
   let b = screenHello(screenHello(emptyBoard(sol), "w", { name: "Wall", role: "bridge" }), "m", { name: "Mira", role: "bridge" });
-  assert.equal(steerOf(b, "bridge", "w"), "theirs");
-  b = setSteer(b, "screen:m", "read");
-  b = setSteer(b, "role:bridge", "read");
-  assert.equal(steerOf(b, "bridge", "m"), "read");
-  assert.equal(b.steer?.["screen:m"], undefined, "the role's setting clears its screens' own");
-  b = setSteer(b, "screen:w", "theirs");
-  assert.deepEqual([steerOf(b, "bridge", "w"), steerOf(b, "bridge", "m")], ["theirs", "read"]);
+  assert.equal(freedomOf(b, "bridge", "w"), "adjust");
+  b = setFreedom(b, "screen:m", "look");
+  b = setFreedom(b, "role:bridge", "watch");
+  assert.equal(freedomOf(b, "bridge", "m"), "watch");
+  assert.equal(b.freedom?.["screen:m"], undefined, "the role's stop clears its screens' own");
+  b = setFreedom(b, "screen:w", "roam");
+  assert.deepEqual([freedomOf(b, "bridge", "w"), freedomOf(b, "bridge", "m")], ["roam", "watch"]);
+  // A screen set back to its role's stop keeps none of its own.
+  assert.equal(setFreedom(b, "screen:w", "watch").freedom?.["screen:w"], undefined);
   const wire = boardWire(b, ["bridge"]);
-  assert.equal((wire.screens.m as { steer?: string }).steer, "read");
-  assert.equal((wire.screens.w as { steer?: string }).steer, undefined);
-  assert.equal((wire.shown as { steer?: string }).steer, undefined);
+  assert.equal((wire.screens.m as { freedom?: string }).freedom, "watch");
+  assert.equal((wire.screens.w as { freedom?: string }).freedom, "roam");
+  assert.equal((wire.shown as { freedom?: string }).freedom, undefined, "Adjust is left unsaid");
+  // Everyone moves every role and screen.
+  const e = setFreedom(b, "everyone", "look");
+  assert.deepEqual([freedomOf(e, "bridge", "w"), freedomOf(e, "bridge", "m"), freedomOf(e, "")], ["look", "look", "look"]);
+  assert.deepEqual(setFreedom(e, "everyone", "adjust").freedom, {});
 });
 
-test("driving a read-only destination: it follows the GM without new undo steps; Theirs lets go", async () => {
-  const { setSteer, drive, driveTo, steerOf } = await import("../src/board.ts");
+test("driving: the destination goes to Watch and follows the GM without new undo steps; turning it off Watch lets go", async () => {
+  const { setFreedom, drive, driveTo, freedomOf } = await import("../src/board.ts");
   let b = screenHello(emptyBoard(sol), "w", { name: "Wall", role: "bridge" });
   b = drive(b, "screen:w");
   assert.equal(b.driving, "screen:w");
-  assert.equal(steerOf(b, "bridge", "w"), "read");
+  assert.equal(freedomOf(b, "bridge", "w"), "watch");
   b = driveTo(b, tarn);
   assert.equal(title(b, "bridge", "w"), "Tarn");
   assert.equal(title(b, "bridge"), "The Solar System");
   b = driveTo(b, mars);
   assert.equal(title(b, "bridge", "w"), "Mars, landing");
-  b = setSteer(b, "screen:w", "theirs");
+  b = setFreedom(b, "screen:w", "look");
   assert.equal(b.driving, undefined);
   assert.equal(title(b, "bridge", "w"), "Mars, landing", "let go: it stays where it was left");
   let e = drive(send(send(emptyBoard(sol), "role:bridge", tarn), "everyone", mars), "everyone");
   e = driveTo(e, sol);
   assert.equal(title(e, "bridge"), "The Solar System", "driving Everyone moves its top layer");
   assert.equal(drive(e, null).driving, undefined);
+});
+
+test("a photograph (PV2) goes only to screens whose role sees as the audience it was taken through; the rest are told", async () => {
+  const { boardWire } = await import("../src/board.ts");
+  const photo = { picture: "data:image/jpeg;base64,AAAA", audience: "everyone", taken: "21:43", what: "Cutaway" };
+  const cut: Shown = { scope: "u:k/sys:sol", title: "Mars, Cutaway", instrument: "sse.workspace.gm.cutaway", photo };
+  let b = screenHello(screenHello(emptyBoard(sol), "w", { name: "Wall", role: "bridge" }), "f", { name: "Fog", role: "scouts" });
+  b = send(b, "everyone", cut);
+  const aud: Record<string, string> = { "": "everyone", bridge: "everyone", scouts: "scouts", gmish: "gm" };
+  const w = boardWire(b, ["bridge", "scouts", "gmish"], undefined, undefined, (r) => aud[r] ?? "nobody");
+  assert.deepEqual((w.shown as { photo?: unknown }).photo, photo);
+  assert.deepEqual((w.screens.w as { photo?: unknown }).photo, photo, "a role that sees as the table gets it");
+  assert.equal((w.screens.f as { photo?: unknown }).photo, undefined, "a role that knows other things does not");
+  assert.equal((w.screens.f as { photo_withheld?: string }).photo_withheld, "Cutaway");
+  assert.equal((w.roles.scouts as { photo?: unknown }).photo, undefined);
+  assert.deepEqual((w.roles.gmish as { photo?: unknown }).photo, photo, "a Full control role sees everything anyway");
+  // Without an audience said, only the table's own audience may have it.
+  assert.equal((boardWire(b, ["bridge"]).roles.bridge as { photo?: unknown }).photo !== undefined, true);
 });
 
 test("a clean output (PB8) is a screen like any other, marked Output; its link has no controls", async () => {

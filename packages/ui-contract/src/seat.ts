@@ -3,34 +3,92 @@
 import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
 import { GM } from "./access.ts";
+import type { ViewRecord } from "./bookmark.ts";
+import type { Freedom } from "./freedom.ts";
 import { GM_FIELDS, INTENT_GATES } from "../../contracts/src/generated/intent-gates.ts";
 import { INTENT_KINDS, type Intent, type IntentKind } from "./intent.ts";
 
 /**
- * What the table is shown (the landing run-through, 23 Nov): the place the GM last sent, or screens off. Players'
+ * What the table is shown (the landing run-through, 23 Nov; PV1): the place the GM last sent, or screens off. Players'
  * screens build their scene for this scope; nothing the GM looks at privately reaches them until it is sent.
+ *
+ * A send is a postcard (what players see design 4.1): the place variant IS the bookmark's record of where and how
+ * (`ViewRecord`: scope, scale, world, instrument, date, view style with its lens, selection and camera), so what the GM
+ * is looking at is what arrives, and the rest are what the table is shown with it. Nothing about knowledge travels: the
+ * record says where to look, the role's knowledge says what is there.
  */
+export interface ShownPlace extends ViewRecord {
+  title?: string;
+  /** The players' screen document to show it on (`documents/<screen>`); absent: the seat's own screen. */
+  screen?: string;
+  /** The players' part that draws the instrument live (PV1, players-reach.ts `withReach`): it takes the sent box of the role's layout. Put on at the wire by the GM's machine. */
+  part?: string;
+  /** A landing the table is watching (renderer's `LandingShow`, ui-contract landing.ts): players replay it on their own kernel. */
+  landing?: Json;
+  /** The focus world's air for the "In orbit" screen (LR4b, renderer `AirFacts` with its optics), as the GM's kernel read it; a seat cannot read resolved systems. */
+  air?: Json;
+  /** The party's ship circling the selected world on the "In orbit" screen (LR4c), by its name; absent: none shown. */
+  ship?: string;
+  /** Words over the picture (PB6, a Read aloud with "also show on screens"): a plain card the players read. */
+  say?: string;
+  /** How much of the screen is the player's (PV1, freedom.ts): absent is Adjust. Watch takes no input but sound. */
+  freedom?: Freedom;
+  /** A photograph of an instrument players cannot draw yet (PV2, reach.ts), taken on the GM's machine as a role sees it. */
+  photo?: SentPhoto;
+  /** A photograph went with this send to other roles, not this one (PV2, `photoFor`): what it showed, in words. */
+  photo_withheld?: string;
+}
+
+/**
+ * A record of where and how as a send carries it (PV1): every field of the bookmark's record, copied as plain data, so
+ * a bookmark, a postcard and where the GM is now all go whole. The bookmark's own name, id and stamp stay at home.
+ */
+export function sendOf(r: Partial<Record<keyof ViewRecord, unknown>> & { scope: string }, extra: Omit<ShownPlace, keyof ViewRecord> = {}): ShownPlace {
+  const keep: (keyof ViewRecord)[] = ["scope", "scale", "world", "above", "site", "instrument", "at_yr", "view", "selected", "pose"];
+  const out: Record<string, unknown> = {};
+  // A null camera or place step is nothing; a null selection or date says "none" and "follows now", so it stays.
+  for (const k of keep) if (r[k] !== undefined && (r[k] !== null || k === "selected" || k === "at_yr")) out[k] = JSON.parse(JSON.stringify(r[k]));
+  return { ...(out as unknown as ViewRecord), ...extra };
+}
+
+/**
+ * A still sent in place of a live picture (PV2, design 4.3): taken on the GM's machine through one audience's knowledge,
+ * so it goes only to screens whose role sees as that audience (`photoFor`). One file, once: the GM streams only data.
+ */
+export interface SentPhoto {
+  /** The picture, as a data URL (JPEG or WebP; under PHOTO_MOST_CHARS). */
+  picture: string;
+  /** The audience it was seen as when taken: the GM's See as. */
+  audience: string;
+  /** When it was taken, as the GM's clock said it ("21:43"), for "a still, as sent at 21:43". */
+  taken: string;
+  /** The instrument it shows, in words ("Cutaway"). */
+  what: string;
+}
+
+/** The most a sent photograph may be, in characters: well inside the 5 MB ruled for pictures, and kind to the relay. */
+export const PHOTO_MOST_CHARS = 1_500_000;
+
+/** Is this a photograph a screen may draw: a picture as plain data, not too big. */
+export function isSentPhoto(x: unknown): x is SentPhoto {
+  const p = x as SentPhoto | null;
+  return !!p && typeof p === "object" && typeof p.picture === "string" && p.picture.length <= PHOTO_MOST_CHARS && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(p.picture) && typeof p.audience === "string" && typeof p.taken === "string" && typeof p.what === "string";
+}
+
+/**
+ * The send as one role's screens get it (PV2): a photograph seen as another audience is taken off, so knowledge never
+ * travels, and the screen draws the nearest live part instead and says why (`photo_withheld`). The GM's own seats
+ * ("gm" audience, Full control) take any photograph.
+ */
+export function photoFor(s: Shown, audience: string): Shown {
+  if ("off" in s || !s.photo) return s;
+  if (audience === GM || s.photo.audience === audience) return s;
+  const { photo, ...rest } = s;
+  return { ...rest, photo_withheld: photo.what };
+}
+
 export type Shown =
-  | {
-      scope: string;
-      title?: string;
-      /** The players' screen document to show it on (`documents/<screen>`); absent: the seat's own screen. */
-      screen?: string;
-      /** A landing the table is watching (renderer's `LandingShow`, ui-contract landing.ts): players replay it on their own kernel. */
-      landing?: Json;
-      /** The thing a bookmark was looking at (PB3): the screen selects it when its role knows it. Older players ignore it. */
-      focus?: string;
-      /** Read only (PB3b): the GM steers this screen; it takes no input but sound. Absent: the player's (Theirs). */
-      steer?: "read";
-      /** The focus world's air for the "In orbit" screen (LR4b, renderer `AirFacts` with its optics), as the GM's kernel read it; a seat cannot read resolved systems. Older players ignore it. */
-      air?: Json;
-      /** The party's ship circling the focus world on the "In orbit" screen (LR4c), by its name; absent: none shown. */
-      ship?: string;
-      /** The bookmark's camera (PC1 `Pose`, PC5): a screen that can frame it does, so a sent postcard looks as it was kept. Older players ignore it. */
-      pose?: Json;
-      /** Words over the picture (PB6, a Read aloud with "also show on screens"): a plain card the players read. Older players ignore it. */
-      say?: string;
-    }
+  | ShownPlace
   /**
    * Nothing of any place: screens off, or a held line (Switchboard, PB1). `card` is the holding card's words, chosen on
    * the GM's machine ("Awaiting transmission", a joke, a quote); absent or empty, the screen is blank. Older screens draw blank.
