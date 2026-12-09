@@ -66,8 +66,12 @@ export interface GlobeRunOptions {
   /** The world's air facts (absent or null: no air, and the atmosphere pass draws nothing). */
   air?: AirFacts | null;
   /** The world's aurora (aurora.ts `planAurora` from read_field), its radius, and its star's light there (W/m² and the
-   * star's temperature, aurora.ts `starFluxAt`): the shells are exposed against it as the eye weighs it. */
-  aurora?: { plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number } } | null;
+   * star's temperature, aurora.ts `starFluxAt`): the shells are exposed against it as the eye weighs it. `exposure`:
+   * the view's Exposure choice (Long or Eye), over the recipe's. */
+  aurora?: { plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number }; exposure?: AuroraExposure } | null;
+  /** The camera's brightness over its own exposure (ui-contract camera.ts `exposureScale`): 1 in auto at no
+   * compensation. Presentation only. */
+  exposure_scale?: number;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
   /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
@@ -302,7 +306,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
+    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, ((o.aurora.exposure ?? auPass.exposure) === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
     return { pl, surface, airNow, auNow, auPass };
   }
 
@@ -318,7 +322,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null });
+    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1 });
   }
 
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {

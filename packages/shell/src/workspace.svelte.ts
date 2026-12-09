@@ -44,6 +44,7 @@ export function createWorkspace(start_yr: number): Workspace {
     redo: [],
     screen: "system",
     bench: null,
+    metered: null,
     requests: [],
     changes: { adopted: [], draft: null },
     branch: null,

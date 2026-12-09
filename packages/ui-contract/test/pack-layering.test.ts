@@ -34,6 +34,6 @@ test("the key table drives the app's notes as it drives the kernel (settings doo
   assert.equal(refusedClash({ thing: "engines/acme.ion", packs: ["a", "b"], wins: "b", on_purpose: false }), true);
   assert.equal(refusedClash({ thing: "acme_tuning/acme.x", packs: ["a", "b"], wins: "b", on_purpose: false }), false);
   const p = { format: "sse.pack/2", id: "acme.a", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", licence: "CC-BY-4.0",
-    provides: { other: { tags: {}, sensors: {}, acme_mystery: 1 } } };
-  assert.deepEqual(unreadKeys([p as never]), [{ pack: "acme.a", key: "acme_mystery" }, { pack: "acme.a", key: "sensors" }]);
+    provides: { other: { tags: {}, weapons: {}, acme_mystery: 1 } } };
+  assert.deepEqual(unreadKeys([p as never]), [{ pack: "acme.a", key: "acme_mystery" }, { pack: "acme.a", key: "weapons" }]);
 });

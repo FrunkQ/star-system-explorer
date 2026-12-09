@@ -233,6 +233,12 @@ pub struct LabelRule {
     pub pattern: Option<String>,
     #[serde(default)]
     pub notable: Vec<NotableRule>,
+    /// The field compared with a world's charted size (`surface.charted_m`,
+    /// a catalogued world's fact) to say whether the feature starts known;
+    /// absent: the default rule's, else `size_m`; empty: never seen from
+    /// orbit (caves).
+    #[serde(default)]
+    pub charted_by: Option<String>,
 }
 
 /// Notable where the feature's `field` is at least `at_least`.
@@ -426,6 +432,28 @@ pub struct Placed {
     /// Its cell: face, level, i, j (the key the GPU repeats).
     pub cell: [u32; 4],
     pub class: u32,
+    /// The land's own bumps at the feature's size, m ([`relief_at`]).
+    pub relief_m: f64,
+}
+
+/// The land's own relief at a size: the ground character's bumps at the
+/// floor, grown with size by its Hurst exponent (`roughness (size / floor)^H`).
+/// A feature's prominence is its height over this: how far it stands out
+/// from the land round it, on any world (GU3d, Alex 6 Dec "yes"). The broad
+/// land's tilt is left out: a uniform slope hides nothing standing on it.
+pub fn relief_at(c: &crate::ground::Character, floor_m: f64, size_m: f64) -> f64 {
+    let r = c.roughness_m * m::pow((size_m / floor_m).max(1.0), c.hurst);
+    if r.is_finite() && r > 0.0 {
+        r
+    } else {
+        f64::NAN
+    }
+}
+
+/// Height over the land's own relief at the feature's size; None when the
+/// relief is not known.
+pub fn prominence(height_m: f64, relief_m: f64) -> Option<f64> {
+    (relief_m.is_finite() && relief_m > 0.0).then(|| height_m.abs() / relief_m)
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -1004,6 +1032,7 @@ pub fn place(
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
+                relief_m: relief_at(&c, world.floor_m, dc.size_m),
             });
         }
     }

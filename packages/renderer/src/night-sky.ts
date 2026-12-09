@@ -83,3 +83,40 @@ export function adaptedExposure(day: number, o: { sun_z: number; tau_green: numb
   return day * Math.min(ADAPT_RANGE, ref / Math.max(now, ref / ADAPT_RANGE));
 }
 
+
+/**
+ * The stars' light on level ground, per unit of the home star's light (red, green, blue): each star above the horizon
+ * by the cosine of its height (the stars of `starsOverSite`, flattened as the ground view keeps them: dirs x, y, z
+ * with z up; light per star). Only the catalogued stars the sky draws: the faint unresolved rest, the galaxy's glow and
+ * airglow are left out, so this is a floor on a moonless night's light (fudge register, "Starlight on the ground").
+ */
+export function starsOnGround(stars: { dirs: ArrayLike<number>; light: ArrayLike<number> } | null | undefined): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  if (!stars) return out;
+  for (let i = 0; i + 2 < stars.dirs.length; i += 3) {
+    const z = stars.dirs[i + 2]!;
+    if (!(z > 0)) continue;
+    out[0] += stars.light[i]! * z;
+    out[1] += stars.light[i + 1]! * z;
+    out[2] += stars.light[i + 2]! * z;
+  }
+  return out;
+}
+
+/**
+ * The light of a moonless sky on level ground beyond the stars the sky draws: integrated starlight of the faint stars
+ * and the galaxy's diffuse light, about 3e-4 lux in the Sun's part of the galaxy's disc, airglow left out (Roach and
+ * Gordon 1973, The Light of the Night Sky; Leinert et al. 1998, A&AS 127, 1). An estimate taken as the same for every
+ * world (fudge register, "Starlight on the ground").
+ */
+export const NIGHT_SKY_LUX = 3e-4;
+
+/**
+ * The night sky's light on level ground per unit of the home star's light (red, green, blue): the drawn stars
+ * (`starsOnGround`), and no less than NIGHT_SKY_LUX in white over the star's lux at the top of the air (`lux`).
+ */
+export function nightSkyOnGround(stars: { dirs: ArrayLike<number>; light: ArrayLike<number> } | null | undefined, lux: number): [number, number, number] {
+  const s = starsOnGround(stars);
+  const floor = lux > 0 ? NIGHT_SKY_LUX / lux : 0;
+  return [Math.max(s[0], floor), Math.max(s[1], floor), Math.max(s[2], floor)];
+}

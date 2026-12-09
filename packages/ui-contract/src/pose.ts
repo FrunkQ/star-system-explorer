@@ -141,7 +141,7 @@ export function poseOfGlobe(about: string, lon_deg: number, lat_deg: number, rad
     eye_m,
     up: [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)],
     fov_deg: Math.min(POSE_FOV_MAX, Math.max(POSE_FOV_MIN, fov)),
-    exposure: opts.exposure ?? { mode: "long", ev: 0 },
+    exposure: opts.exposure ?? { mode: "eye", ev: 0 },
     keep: [...KEEP_ALL],
   };
 }
