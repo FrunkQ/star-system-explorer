@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudElementOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudElementOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -564,7 +564,13 @@
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
-      if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
+      // A fast rough sky first (Alex, 7 Dec: a black sky for up to a minute read as "no stars"): the brightest step,
+      // to SKY_STEPS[0], is asked at once; it is cheap (about 1.4 s of kernel in headless Chromium, in parts, against
+      // the 6.5 step's ten), so the first world's picture is barely held up. The fainter steps and the dome still wait.
+      if (waits) {
+        keptSky = skyStore.peek(ctx.session, sys) ?? keptSky;
+        return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo: SKY_STEPS[0] });
+      }
       return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
     });
   });

@@ -97,7 +97,7 @@ export const OPS = {
   ship_at_world: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["ship_at_world_read"], args: ["fixture", "nav", "system", "at_s", "ship", "worlds", "v_inf_m_s"] },
   jump_map: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["jump_mapped"], args: ["fixture", "nav", "system", "at_s", "rule", "end"] },
   sift: { cost: "light", reads: true, gm: true, needs: "gm", answers: ["sifted"], args: ["scope", "at_s", "sifters", "audience"] },
-  window_view: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["window_viewed"], args: ["fixture", "nav", "at_s", "from", "at_au", "sensor", "system"] },
+  window_view: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["window_viewed"], args: ["fixture", "nav", "at_s", "from", "at_au", "offset_au", "sensor", "system"] },
   galaxy_chart: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["galaxy_charted"], args: ["halo", "mass_msun", "at_gyr", "place_kpc", "place_phi", "edits", "cell"] },
   web_slice: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["web_sliced"], args: ["cube", "haloes", "galaxy_floor_msun", "z", "t_gyr", "centre", "extent_mpc", "n"] },
   surface_frames: { cost: "heavy", reads: true, gm: false, needs: "seat", answers: ["frames_made"], args: ["system", "body", "fixture", "at_s", "options", "detail", "frames_max"] },

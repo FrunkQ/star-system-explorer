@@ -210,7 +210,13 @@ picture_keys?: boolean, } | { "op": "body_result", system: string, body: string,
  * its real name, four facts, ends, strip and what it breaks, the
  * recommendation and which wish decided it, and the push slider's marks.
  */
-aim?: "hold" | "dock" | "land" | "fly_past", dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], sensor?: string, 
+aim?: "hold" | "dock" | "land" | "fly_past", dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], 
+/**
+ * With `from`: stand this far from the body's centre (au, the
+ * ecliptic frame) instead of just beside it, so the body is seen:
+ * a moon's place round its planet (NAV carries no moons).
+ */
+offset_au?: [number, number, number], sensor?: string, 
 /**
  * The system an inline `nav` is, so the view's `frame` can be
  * keyed (needs an open universe); the Sol fixture's is measured.
