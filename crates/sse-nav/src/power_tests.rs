@@ -14,7 +14,7 @@ fn at(flux: f64, t_s: i64) -> Conditions {
 fn nstar() -> EngineDef {
     // Dawn's NSTAR ion engine: 92 mN at 2.6 kW, Isp 3100 s (Brophy 2011).
     serde_json::from_value(serde_json::json!({
-        "name": "NSTAR", "fuels": ["xenon"], "thrust_n": 0.092, "exhaust_km_s": 30.4,
+        "name": "NSTAR", "mix": "xenon", "thrust_n": 0.092, "exhaust_km_s": 30.4,
         "energy_from": "electric", "electric_w": 2600.0, "efficiency": 0.54, "reject_k": 400.0
     }))
     .unwrap()
@@ -150,7 +150,7 @@ fn sse3s_hall_thruster_shows_its_power_from_nowhere() {
 fn a_chemical_engine_needs_no_electricity() {
     // RL10: 110 kN at Isp 465 s.
     let rl10: EngineDef = serde_json::from_value(serde_json::json!({
-        "name": "RL10", "fuels": ["hydrogen-oxygen"], "thrust_n": 110000.0,
+        "name": "RL10", "mix": "hydrogen-oxygen", "thrust_n": 110000.0,
         "exhaust_km_s": 4.56, "energy_from": "fuel", "efficiency": 0.7
     }))
     .unwrap();
@@ -200,4 +200,48 @@ fn a_ship_carries_its_ledger_and_old_ships_still_load() {
     }))
     .unwrap();
     assert!(old.power.is_empty() && old.engines.is_empty());
+}
+
+#[test]
+fn a_rocket_with_no_stated_efficiency_is_worked_from_its_mix() {
+    // YD17a: nothing is taken as 1. RL10 at 4.56 km/s on hydrogen and oxygen
+    // carries most, not all, of what its propellant could give; the rest
+    // leaves in its exhaust, not through the radiators.
+    let rl10: EngineDef = serde_json::from_value(serde_json::json!({
+        "name": "RL10", "mix": "hydrogen-oxygen", "thrust_n": 110000.0,
+        "exhaust_km_s": 4.56, "energy_from": "fuel"
+    }))
+    .unwrap();
+    let jet = rl10.jet_w();
+    let mounts = vec![EngineMount {
+        engine: EngineRef::Own(Box::new(rl10)),
+        count: 1,
+    }];
+    let l = ledger(&[], &mounts, &[], &BTreeMap::new(), at(0.0, 0));
+    let fed = l.flows.iter().find(|f| f.from == "propellant").unwrap();
+    assert!(
+        fed.amount_w > 1.1 * jet && fed.amount_w < 1.6 * jet,
+        "{}",
+        fed.amount_w / jet
+    );
+    let spent = l.flows.iter().find(|f| f.to == "exhaust").unwrap();
+    assert_eq!(spent.kind, "spent");
+    assert!((fed.amount_w - jet - spent.amount_w).abs() < 1e-6 * jet);
+    assert!(l.heat_by_k.is_empty());
+}
+
+#[test]
+fn an_unknown_efficiency_is_said() {
+    let laser: EngineDef = serde_json::from_value(serde_json::json!({
+        "name": "laser thermal", "mix": "hydrogen", "thrust_n": 1000.0,
+        "exhaust_km_s": 9.0, "energy_from": "fuel"
+    }))
+    .unwrap();
+    let mounts = vec![EngineMount {
+        engine: EngineRef::Own(Box::new(laser)),
+        count: 1,
+    }];
+    let l = ledger(&[], &mounts, &[], &BTreeMap::new(), at(0.0, 0));
+    assert!(l.why.iter().any(|w| w.contains("not known")), "{:?}", l.why);
+    assert!(l.flows.iter().all(|f| f.to != "exhaust"));
 }

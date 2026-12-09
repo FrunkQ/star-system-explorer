@@ -21,9 +21,8 @@
    "engines": {
     "paper.discovery-ii-jupiter": {
      "name": "Discovery II spherical torus (Jupiter setting)",
-     "fuels": [
-      "deuterium",
-      "helium-3",
+     "mix": "deuterium-helium-3",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 27801.4,
@@ -38,9 +37,8 @@
     },
     "paper.discovery-ii-saturn": {
      "name": "Discovery II spherical torus (Saturn setting)",
-     "fuels": [
-      "deuterium",
-      "helium-3",
+     "mix": "deuterium-helium-3",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 20862.2,
@@ -55,9 +53,8 @@
     },
     "paper.hope-mtf": {
      "name": "HOPE magnetised target fusion drive (D-He3)",
-     "fuels": [
-      "deuterium",
-      "helium-3",
+     "mix": "deuterium-helium-3",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 5485.28,
@@ -68,9 +65,7 @@
     },
     "paper.hope-mpd": {
      "name": "HOPE magnetoplasmadynamic thrusters (piloted, 37 MW)",
-     "fuels": [
-      "hydrogen"
-     ],
+     "mix": "hydrogen",
      "thrust_n": 611.831,
      "exhaust_km_s": 78.453,
      "energy_from": "electric",
@@ -79,19 +74,14 @@
     },
     "paper.longshot-icf": {
      "name": "Longshot inertial fusion pulse drive (D-He3 pellets)",
-     "fuels": [
-      "deuterium",
-      "helium-3"
-     ],
+     "mix": "deuterium-helium-3",
      "thrust_n": 1838.0,
      "exhaust_km_s": 10002.783,
      "energy_from": "fuel"
     },
     "paper.orion-10m": {
      "name": "Orion 10 m nuclear pulse module",
-     "fuels": [
-      "pulse units"
-     ],
+     "mix": "pulse-units",
      "thrust_n": 1762260.0,
      "exhaust_km_s": 17.652,
      "energy_from": "fuel",
@@ -103,7 +93,8 @@
     },
     "paper.pewee-25klbf": {
      "name": "Pewee-class nuclear thermal engine (25 klbf)",
-     "fuels": [
+     "mix": "uranium-235",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 111206.0,
@@ -112,9 +103,7 @@
     },
     "paper.ffre": {
      "name": "Fission fragment rocket engine",
-     "fuels": [
-      "uranium dioxide"
-     ],
+     "mix": "uranium-235",
      "thrust_n": 44.4822,
      "exhaust_km_s": 5168.105,
      "energy_from": "fuel",
@@ -124,7 +113,8 @@
     },
     "paper.nuclear-light-bulb": {
      "name": "Nuclear light bulb (closed-cycle gas core)",
-     "fuels": [
+     "mix": "uranium-235",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 409236.0,
@@ -135,7 +125,8 @@
     },
     "paper.open-cycle-gas-core": {
      "name": "Open-cycle gas core (5,000 MW baseline)",
-     "fuels": [
+     "mix": "uranium-235",
+     "carries": [
       "hydrogen"
      ],
      "thrust_n": 222411.0,
@@ -355,7 +346,7 @@
       "wet_t": 599.0,
       "dry_t": 170.264,
       "fuels": [
-       "pulse units"
+       "pulse-units"
       ],
       "refuel": [
        "docking"
@@ -420,7 +411,7 @@
       "wet_t": 303.1,
       "dry_t": 299.1,
       "fuels": [
-       "uranium dioxide"
+       "uranium-235"
       ],
       "refuel": [
        "docking"

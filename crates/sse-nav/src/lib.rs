@@ -28,6 +28,7 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod mix;
 pub mod places;
 pub mod power;
 pub mod refuel;

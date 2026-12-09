@@ -102,8 +102,10 @@ export interface Part {
   year?: number;
   year_src?: string;
   maker?: string;
-  /** Substances it holds or burns, by the sheet's ids. */
-  fuels?: string[];
+  /** The reactant mix it burns (YD17a): a base-reference `mixes` id, whose ideal energy its efficiency is judged against. */
+  mix?: string;
+  /** Reaction mass it carries besides its mix (a nuclear rocket's hydrogen, the A-4's water), as mix ids. */
+  carries?: string[];
   rules?: ShapeRule[];
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */

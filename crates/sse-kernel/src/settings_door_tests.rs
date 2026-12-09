@@ -164,7 +164,7 @@ fn a_thing_redefined_by_id_is_refused_unless_the_pack_says_it_replaces_it() {
         pack(
             id,
             "engines",
-            serde_json::json!({"t.rl10": {"name": "RL10", "fuels": ["hydrogen-oxygen"],
+            serde_json::json!({"t.rl10": {"name": "RL10", "mix": "hydrogen-oxygen",
             "thrust_n": 110000.0, "exhaust_km_s": exhaust, "energy_from": "fuel"}}),
         )
     };
