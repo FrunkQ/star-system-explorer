@@ -2755,3 +2755,60 @@ fn ice_giants_green_order_and_saturns_seasonal_haze() {
     let s = mean(&mut k, "Saturn");
     assert!(s[2].abs() > 0.02, "Saturn's poles alike in blue: {s:?}");
 }
+
+/// The giants' colours from their gas mix, checked against what is seen (9 Dec 2026, Alex: "why are the colour
+/// still off"). Observed: Mallama, Krobusek and Pavlov 2017 (Icarus 282, 19; arXiv 1609.05048) table 7, geometric
+/// albedos in Johnson B (436 nm), V (549 nm) and Cousins Rc (641 nm), with Saturn's globe alone from Mallama 2017
+/// (arXiv 1701.00256) table 2. The kernel gives each cell's reflectance seen from straight above in linear sRGB, so
+/// its blue/green and red/green stand against B/V and Rc/V, and a Lambert disc of its mean green sends back 2/3 of
+/// it at full phase, against V. Jupiter and Saturn sit within 5% of the ratios; Uranus and Neptune come out 9 to
+/// 24% too blue (their red falls steeply between the sRGB red channel's and Rc's wavelengths, and Neptune's red is
+/// known too dark: sse4-giants-faces-l4), so they are held to the wider band until that is closed.
+#[test]
+fn giants_colours_stand_against_observed_albedos() {
+    let mut k = open_sol(&[]);
+    // (name, B, V, Rc, ratio tolerance)
+    let seen = [
+        ("Jupiter", 0.443, 0.538, 0.513, 0.10),
+        ("Saturn", 0.339, 0.517, 0.553, 0.10),
+        ("Uranus", 0.561, 0.488, 0.264, 0.30),
+        ("Neptune", 0.562, 0.442, 0.226, 0.30),
+    ];
+    for (n, b_obs, v_obs, r_obs, tol) in seen {
+        let a = world(&mut k, n)["address"].as_str().unwrap().to_string();
+        let mut m = [0.0; 3];
+        let mut c = 0.0;
+        for f in 0..6 {
+            let w = send(
+                &mut k,
+                serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8,"tile":[f,0,0,0]}),
+            );
+            for cell in w["data"]["cells"].as_array().unwrap() {
+                for (i, x) in m.iter_mut().enumerate() {
+                    *x += cell["seen_rgb"][i].as_f64().unwrap();
+                }
+                c += 1.0;
+            }
+        }
+        let m = m.map(|x| x / c);
+        let near = |got: f64, want: f64, t: f64| (got / want - 1.0).abs() <= t;
+        assert!(
+            near(m[2] / m[1], b_obs / v_obs, tol),
+            "{n} blue/green {:.3} against B/V {:.3} ({m:.3?})",
+            m[2] / m[1],
+            b_obs / v_obs
+        );
+        assert!(
+            near(m[0] / m[1], r_obs / v_obs, tol),
+            "{n} red/green {:.3} against Rc/V {:.3} ({m:.3?})",
+            m[0] / m[1],
+            r_obs / v_obs
+        );
+        assert!(
+            near(2.0 / 3.0 * m[1], v_obs, 0.2),
+            "{n} as a Lambert disc sends back {:.3} in green against V {:.3} ({m:.3?})",
+            2.0 / 3.0 * m[1],
+            v_obs
+        );
+    }
+}

@@ -339,9 +339,17 @@ pub struct TileAsk<'a> {
     key: TileKey,
     state: SurveyState,
     season: Option<f64>,
+    /// A coarse tile's samples a side (none: the atlas's own).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    samples: Option<u32>,
 }
 
 impl<'a> TileAsk<'a> {
+    /// The same tile, coarse: `samples` a side (a quick first picture).
+    pub fn coarse(self, samples: Option<u32>) -> Self {
+        TileAsk { samples, ..self }
+    }
+
     /// A tile of a world's kept ground atlas ([`GroundAtlas`]).
     pub fn of_survey(
         survey: &'a Keyed<Result<Survey, String>>,
@@ -356,6 +364,7 @@ impl<'a> TileAsk<'a> {
             key,
             state,
             season,
+            samples: None,
         })
     }
 
@@ -374,6 +383,7 @@ impl<'a> TileAsk<'a> {
             key,
             state,
             season,
+            samples: None,
         }
     }
 }
@@ -389,7 +399,7 @@ impl Stage for AtlasTile {
     type Ask<'a> = TileAsk<'a>;
     type Out = Result<Tile, Refusal>;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
-        |a| a.atlas.tile_in(a.key, a.state, a.season);
+        |a| a.atlas.tile_in_samples(a.key, a.state, a.season, a.samples);
 }
 
 /// A tile, from the store.

@@ -2371,7 +2371,8 @@ pub enum Request {
     },
     /// The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in
     /// base-nav) picks up at `at_s` from beside body `from`, or from the point
-    /// `at_au` around the star, in a NAV `fixture` or inline `nav` system:
+    /// `at_au` around the star, or `offset_au` from body `from` (a moon's
+    /// place), in a NAV `fixture` or inline `nav` system:
     /// each object's sky position, size, brightness, phase, whether it is
     /// seen and whether its disc shows. Read only.
     #[op(
@@ -2396,6 +2397,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_au: Option<[f64; 3]>,
+        /// With `from`: stand this far from the body's centre (au, the
+        /// ecliptic frame) instead of just beside it, so the body is seen:
+        /// a moon's place round its planet (NAV carries no moons).
+        #[serde(default)]
+        #[ts(optional)]
+        offset_au: Option<[f64; 3]>,
         #[serde(default)]
         #[ts(optional)]
         sensor: Option<String>,
@@ -5588,6 +5595,12 @@ pub struct TileRequest {
     pub level: u8,
     pub x: u32,
     pub y: u32,
+    /// A coarse tile: this many samples a side, fewer than the atlas's own
+    /// (a quick first picture of the same ground, drawn while the full tile
+    /// is read). None: the atlas's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub samples: Option<u32>,
 }
 
 /// Every op with its cost class and edge behaviour, from the op table.

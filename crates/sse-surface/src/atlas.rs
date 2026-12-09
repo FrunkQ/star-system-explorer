@@ -1302,6 +1302,22 @@ impl Atlas {
         state: SurveyState,
         mean_anomaly: Option<f64>,
     ) -> Result<Tile, Refusal> {
+        self.tile_in_samples(key, state, mean_anomaly, None)
+    }
+
+    /// [`Self::tile_in`], coarse when `samples` is fewer than the atlas's own
+    /// (a quick first picture; more than its own is refused as a bad key).
+    pub fn tile_in_samples(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+        mean_anomaly: Option<f64>,
+        samples: Option<u32>,
+    ) -> Result<Tile, Refusal> {
+        let samples = samples.unwrap_or(self.settings.tile_samples);
+        if samples == 0 || samples > self.settings.tile_samples {
+            return Err(Refusal::BadKey);
+        }
         if TileKey::new(key.face, key.level, key.x, key.y).is_none() {
             return Err(Refusal::BadKey);
         }
@@ -1327,7 +1343,7 @@ impl Atlas {
             }
             _ => {}
         }
-        Ok(self.build_in(key, mean_anomaly))
+        Ok(self.build_in_samples(key, mean_anomaly, samples))
     }
 
     /// Regime landforms (S6) and the GM's ranges and pins (S7).
@@ -1764,8 +1780,7 @@ impl Atlas {
     /// GA3: the season-free part of a tile: heights (with craters,
     /// landforms, stamps and cloud tops), slopes, the ground's material,
     /// cover, age and flow, and its albedo before the cover layers.
-    fn tile_ground(&self, key: TileKey) -> TileGround {
-        let s = self.settings.tile_samples as i64;
+    fn tile_ground(&self, key: TileKey, s: i64) -> TileGround {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
         let oct = self.octaves_at(key.level);
@@ -1934,7 +1949,7 @@ impl Atlas {
         if let Some(g) = lock().0.get(&key) {
             return g.clone();
         }
-        let g = std::sync::Arc::new(self.tile_ground(key));
+        let g = std::sync::Arc::new(self.tile_ground(key, self.settings.tile_samples as i64));
         let mut c = lock();
         if c.0.len() >= CACHE_GROUND_TILES {
             c.0.clear();
@@ -1946,10 +1961,21 @@ impl Atlas {
     /// One tile at the phase of the year where the orbit that makes the
     /// world's year has this mean anomaly (none: the year's mean).
     pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        self.build_in_samples(key, mean_anomaly, self.settings.tile_samples)
+    }
+
+    /// [`Self::build_in`] with `samples` a side: fewer than the atlas's own
+    /// for a coarse tile, a quick first picture of the same ground at wider
+    /// spacing (its ground is worked out for it alone, never kept).
+    pub fn build_in_samples(&self, key: TileKey, mean_anomaly: Option<f64>, samples: u32) -> Tile {
         let year_phase = self.year_phase_of(mean_anomaly);
-        let s = self.settings.tile_samples as i64;
+        let s = samples as i64;
         let total = s as f64 * (1u64 << key.level) as f64;
-        let g = self.tile_ground_kept(key);
+        let g = if samples == self.settings.tile_samples {
+            self.tile_ground_kept(key)
+        } else {
+            std::sync::Arc::new(self.tile_ground(key, s))
+        };
         let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
         let rk = self.radius_m / 1000.0;
         let oct = g.oct;
@@ -2207,7 +2233,8 @@ impl Atlas {
             key,
             epoch_myr: self.epoch_myr,
             samples: s as u32,
-            spacing_m: self.spacing_m(key.level),
+            spacing_m: self.spacing_m(key.level) * self.settings.tile_samples as f64
+                / samples as f64,
             octaves: oct,
             elevation_dm,
             material,

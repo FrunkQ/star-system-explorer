@@ -2181,7 +2181,8 @@ impl TileAt<'_> {
             key,
             sse_surface::SurveyState::Surveyed,
             season,
-        )?;
+        )?
+        .coarse(tr.samples);
         // The tile is kept as raw numbers; JSON and base64 only for the reply.
         match sse_surface::kept::tile(&ask).as_ref() {
             Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),

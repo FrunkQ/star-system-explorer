@@ -69,10 +69,28 @@ export function fitProjected(points: readonly Projected[], size: number, margin:
 /** A straight line on the map, in map units. */
 export type MapSegment = [MapPoint, MapPoint];
 
-/** The map's grids: SSE3's square, hex and Traveller hex, and none. */
-export const MAP_GRIDS = ["squares", "hex", "traveller", "none"] as const;
+/** The map's overlays, one choice (SSE3's list): squares, hexes, hexes with subsector borders, Traveller hexes with
+ * their numbers, the compass (rings and bearings round the centre) with or without distances, and none. */
+export const MAP_GRIDS = ["squares", "hex", "subsector", "traveller", "compass", "compass-scaled", "none"] as const;
 export type MapGrid = (typeof MAP_GRIDS)[number];
-export const MAP_GRID_WORDS: Readonly<Record<MapGrid, string>> = { squares: "Squares", hex: "Hex", traveller: "Traveller sectors", none: "No grid" };
+export const MAP_GRID_WORDS: Readonly<Record<MapGrid, string>> = {
+  squares: "Squares",
+  hex: "Hex",
+  subsector: "Subsector hex",
+  traveller: "Traveller hex",
+  compass: "Compass",
+  "compass-scaled": "Compass with distances",
+  none: "None",
+};
+/** How the overlay fades away from the middle (SSE3's falloff): by view (True and Vector fade like a HUD, the others
+ * stay even), even, softly or fast. */
+export const MAP_FADES = ["view", "even", "soft", "fast"] as const;
+export type MapFade = (typeof MAP_FADES)[number];
+export const MAP_FADE_WORDS: Readonly<Record<MapFade, string>> = { view: "as the view suits", even: "even", soft: "fades out", fast: "fades fast" };
+/** Overlays that need a parsec in the map's unit (a hex is a parsec). */
+export const PARSEC_GRIDS: readonly MapGrid[] = ["subsector", "traveller"];
+/** Overlays drawn round the map's centre rather than laid along its axes. */
+export const COMPASS_GRIDS: readonly MapGrid[] = ["compass", "compass-scaled"];
 
 /** Square grid lines every `step` map units across the box [x0, y0, x1, y1] on the plane. */
 export function squareGrid(box: readonly [number, number, number, number], step: number, max = 400): MapSegment[] {
@@ -114,28 +132,34 @@ export function hexAt(x: number, y: number, size: number): [number, number] {
 }
 
 /** The outlines of every hex whose centre lies in the box: each hex's six edges (shared edges drawn twice, as SVG lets them overlap). */
-export function hexGrid(box: readonly [number, number, number, number], size: number, max = 3000): MapSegment[] {
+/** Hex centres (column, row and place) covering the box, nearest the middle first, at most `max`. */
+export function hexCentres(box: readonly [number, number, number, number], size: number, max = 1000): { col: number; row: number; x: number; y: number }[] {
   if (!(size > 0)) return [];
   const [x0, y0, x1, y1] = box;
   const r = size / Math.sqrt(3);
   const cols = [Math.floor(x0 / (1.5 * r)) - 1, Math.ceil(x1 / (1.5 * r)) + 1] as const;
   const rows = [Math.floor(-y1 / size) - 1, Math.ceil(-y0 / size) + 1] as const;
-  // Too many hexes to draw: keep the ones nearest the middle, so a cap trims the edges evenly, never one side.
+  if ((cols[1] - cols[0] + 1) * (rows[1] - rows[0] + 1) > 200_000) return [];
+  // Too many to draw: keep the ones nearest the middle, so a cap trims the edges evenly, never one side.
   const mx = (x0 + x1) / 2;
   const my = (y0 + y1) / 2;
-  const centres: [number, number, number][] = [];
-  if ((cols[1] - cols[0] + 1) * (rows[1] - rows[0] + 1) > 200_000) return [];
+  const out: { col: number; row: number; x: number; y: number; d: number }[] = [];
   for (let col = cols[0]; col <= cols[1]; col++) {
     for (let row = rows[0]; row <= rows[1]; row++) {
-      const [cx, cy] = mapHexCentre(col, row, size);
-      if (cx < x0 - r || cx > x1 + r || cy < y0 - size || cy > y1 + size) continue;
-      centres.push([cx, cy, Math.max(Math.abs(cx - mx), Math.abs(cy - my))]);
+      const [x, y] = mapHexCentre(col, row, size);
+      if (x < x0 - r || x > x1 + r || y < y0 - size || y > y1 + size) continue;
+      out.push({ col, row, x, y, d: Math.max(Math.abs(x - mx), Math.abs(y - my)) });
     }
   }
-  centres.sort((a, b) => a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);
+  out.sort((a, b) => a.d - b.d || a.x - b.x || a.y - b.y);
+  return out.slice(0, Math.max(0, max)).map(({ col, row, x, y }) => ({ col, row, x, y }));
+}
+
+/** Hex outlines covering the box, `size` from flat side to flat side, at most `max` lines (nearest the middle). */
+export function hexGrid(box: readonly [number, number, number, number], size: number, max = 3000): MapSegment[] {
+  const r = size / Math.sqrt(3);
   const out: MapSegment[] = [];
-  for (const [cx, cy] of centres) {
-    if (out.length + 3 > max) break;
+  for (const { x: cx, y: cy } of hexCentres(box, size, Math.floor(max / 3))) {
     // Three edges per hex (top, upper right, lower right) tile the plane without drawing any edge twice.
     const v = (k: number): MapPoint => ({ x: cx + r * Math.cos((Math.PI / 3) * k), y: cy + r * Math.sin((Math.PI / 3) * k), z: 0 });
     out.push([v(1), v(2)], [v(0), v(1)], [v(5), v(0)]);
@@ -176,6 +200,35 @@ export function subsectorLines(box: readonly [number, number, number, number], s
     out.push([{ x: x0, y, z: 0 }, { x: x1, y, z: 0 }]);
   }
   return out;
+}
+
+/** A round distance ladder (1, 2, 5 times a power of ten) for `count` rings out to about `reach`. */
+export function niceRings(reach: number, count = 6): number[] {
+  if (!(reach > 0) || !Number.isFinite(reach)) return [];
+  const want = reach / count;
+  const p = 10 ** Math.floor(Math.log10(want));
+  const step = [1, 2, 5, 10].map((m) => m * p).find((v) => v >= want * 0.999) ?? 10 * p;
+  const out: number[] = [];
+  for (let v = step; v <= reach * 1.0001 && out.length < 40; v += step) out.push(v);
+  return out;
+}
+
+/** The compass overlay round a centre: rings out to `reach` (round distances when `scaled`, else six even ones),
+ * spokes every 15 degrees, and the bearings (0 up the map, clockwise, as the placing readout counts them). */
+export function compassGrid(centre: MapPoint, reach: number, scaled: boolean): { rings: MapSegment[]; spokes: MapSegment[]; ringLabels: { at: MapPoint; value: number }[]; bearings: { at: MapPoint; deg: number }[] } {
+  const radii = scaled ? niceRings(reach) : reach > 0 ? Array.from({ length: 6 }, (_, i) => (reach * (i + 1)) / 6) : [];
+  const outer = radii.length ? radii[radii.length - 1]! : 0;
+  const at = (rad: number, deg: number): MapPoint => {
+    const a = (deg * Math.PI) / 180;
+    return { x: centre.x + rad * Math.sin(a), y: centre.y + rad * Math.cos(a), z: 0 };
+  };
+  const rings: MapSegment[] = [];
+  for (const rad of radii) for (let k = 0; k < 72; k++) rings.push([at(rad, k * 5), at(rad, (k + 1) * 5)]);
+  const spokes: MapSegment[] = [];
+  for (let k = 0; k < 24; k++) spokes.push([at(radii[0] ?? 0, k * 15), at(outer, k * 15)]);
+  const ringLabels = scaled ? radii.map((value) => ({ at: at(value, 150), value })) : [];
+  const bearings = outer ? [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => ({ at: at(outer * 1.07, deg), deg })) : [];
+  return { rings, spokes, ringLabels, bearings };
 }
 
 /** One parsec in the map's own unit (Traveller's hex), when the unit is known. */

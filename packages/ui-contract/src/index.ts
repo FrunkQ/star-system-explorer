@@ -59,6 +59,7 @@ export * from "./matter.ts";
 export * from "./place.ts";
 export * from "./scout.ts";
 export * from "./view-controls.ts";
+export * from "./camera.ts";
 export * from "./wire-look.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
@@ -98,7 +99,7 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, gmRoomKey, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, freedomOf, setFreedom, drive, driveTo } from "./board.ts";
-export { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, addBookmark, bookmarkRefusal, universeOf, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
+export { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, addBookmark, bookmarkRefusal, universeOf, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
 export type { Bookmark, ViewRecord, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
@@ -180,8 +181,8 @@ export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, MORPHOLOGY_WORDS, GROU
 export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy } from "./galaxy.ts";
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
-export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera } from "./window.ts";
-export type { WindowAsk, WindowView, Seen, Camera } from "./window.ts";
+export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
+export type { WindowAsk, WindowView, Seen, Camera, WindowFrom } from "./window.ts";
 export { SIGNIFICANCE_PARTS, valueWords, fieldWords, storyBrief } from "./story.ts";
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
@@ -306,8 +307,8 @@ export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
 export * from "./framing.ts";
 export * from "./trail.ts";
-export { massFromWords, gapWords, shieldWords } from "./ship-sums.ts";
+export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from "./ship-sums.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 export { SHIP_DESIGN_FORMAT, designRefOf, aboardOf, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
-export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
+export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";

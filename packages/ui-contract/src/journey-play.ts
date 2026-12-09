@@ -222,7 +222,7 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
     eye_m: r,
     up: [...cam.up],
     fov_deg: at.fov_deg,
-    exposure: { mode: "long", ev: 0 },
+    exposure: { mode: "eye", ev: 0 },
     keep: [...KEEP_ALL],
     ...(at.look_at ? { look: { at: at.look_at } } : {}),
   };

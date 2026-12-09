@@ -303,12 +303,27 @@
   });
   function toScreen(id: string) {
     ws.screen = id;
+    if (railScale === "world" && id === "system") void inSpace();
   }
-  /** Down a step: the world selected (or the one given), on a world instrument. */
+  /**
+   * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
+   * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
+   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   */
+  async function inSpace() {
+    const w = ws.selection;
+    if (!w) return;
+    const v = ws.view ?? DEFAULT_VIEW;
+    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    for (let i = 0; i < 4; i++) await tick();
+    ws.frameAsk = { id: w, n: ++frameAsks };
+  }
+  /** Down a step: the world selected (or the one given), on a world instrument; from the system's chart, its Globe. */
   function toWorld(address?: string) {
     if (address) ws.select(address);
+    const from = railScale;
     railScale = "world";
-    if (!scalesOf(SCREENS[ws.screen] ?? {}).includes("world")) ws.screen = "body";
+    if (!scalesOf(SCREENS[ws.screen] ?? {}).includes("world") || (ws.screen === "system" && from !== "world")) ws.screen = "body";
   }
   /** Up to the whole system, on a system instrument. */
   function toSystem() {
@@ -406,9 +421,11 @@
     if (key) {
       const on = scalesOf(SCREENS[key]!);
       if (!scale || scale === "workshop" || !on.length || on.includes(scale)) ws.screen = key;
+      // A world In space (a place link's `~system` at a world) is framed on it, unless the record keeps its own camera.
+      if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ws.landing_site = { body: world, ...to.site };
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
     if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
@@ -1575,7 +1592,15 @@
     return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.selected === orbitWorld.address);
   });
   const landSite = $derived.by(() => {
-    if (railScale !== "world" || ws.screen !== "surface" || !lastLanding) return "";
+    if (railScale !== "world" || ws.screen !== "surface") return "";
+    // A site a link asked for and Land has not taken yet wins over the last landing: setting the hash fires popstate
+    // then hashchange, and the address bar written between them from the last landing sent Land back to it.
+    const asked = ws.landing_site;
+    if (asked && asked.body === ws.selection) {
+      const { body: _b, arrive: _a, ...site } = asked;
+      return JSON.stringify(site);
+    }
+    if (!lastLanding) return "";
     const l = lastLanding as { body?: string };
     const site = l.body === ws.selection ? landingLinkSite(lastLanding) : null;
     return site ? JSON.stringify(site) : "";
@@ -2393,7 +2418,8 @@
    * refuse), and the ask waits for the view to be there to take it. */
   async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
     let opened = false;
-    if (railScale !== "system" || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
+    // A world's In space is the same view at the world's scale: the camera moves there without leaving it.
+    if ((railScale !== "system" && railScale !== "world") || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
     const v = ws.view ?? DEFAULT_VIEW;
     if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
     if (opened) for (let i = 0; i < 4; i++) await tick();

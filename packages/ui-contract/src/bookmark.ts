@@ -16,6 +16,8 @@ export const BOOKMARK_SCHEMA = "sse.bookmark/2";
 /** The globe of a world and the system chart, by their screen document ids: the two instruments a still is drawn from today. */
 export const GLOBE_INSTRUMENT = "sse.workspace.gm.body";
 export const SYSTEM_INSTRUMENT = "sse.workspace.gm";
+/** The Shipyard's ship builder: its postcard is a kept ship design drawn from the build camera (`design:<id>`). */
+export const SHIP_BUILDER_INSTRUMENT = "sse.workspace.gm.ship-builder";
 
 /**
  * Where and how, as `go` takes it. Every field but the system may be left out: a place link names a scale, a world and
