@@ -265,7 +265,9 @@ export interface LocalStars {
   centre: { system: string | null; star: string | null };
   total: number;
   stars: LocalStar[];
-  systems: { system: string; star: string | null; xyz_pc: [number, number, number] | null }[];
+  systems: { system: string; star: string | null; xyz_pc: [number, number, number] | null; v_kms: [number, number, number] | null }[];
+  /** The centre's own motion against the local standard of rest, km/s, same axes (zero when the kernel gave none). */
+  centre_v_lsr_kms: [number, number, number];
 }
 
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
@@ -297,9 +299,9 @@ export function readLocalStars(j: Json): LocalStars | null {
   }
   const c = (o.centre ?? {}) as Record<string, unknown>;
   const systems = Array.isArray(o.systems)
-    ? (o.systems as Record<string, unknown>[]).filter((s) => typeof s.system === "string").map((s) => ({ system: s.system as string, star: typeof s.star === "string" ? s.star : null, xyz_pc: v3(s.xyz_pc) }))
+    ? (o.systems as Record<string, unknown>[]).filter((s) => typeof s.system === "string").map((s) => ({ system: s.system as string, star: typeof s.star === "string" ? s.star : null, xyz_pc: v3(s.xyz_pc), v_kms: v3(s.v_kms) }))
     : [];
-  return { t_myr: num(o.t_myr), radius_pc: num(o.radius_pc), centre: { system: typeof c.system === "string" ? c.system : null, star: typeof c.star === "string" ? c.star : null }, total: num(o.total, stars.length), stars, systems };
+  return { t_myr: num(o.t_myr), radius_pc: num(o.radius_pc), centre: { system: typeof c.system === "string" ? c.system : null, star: typeof c.star === "string" ? c.star : null }, total: num(o.total, stars.length), stars, systems, centre_v_lsr_kms: v3(c.v_lsr_kms) ?? [0, 0, 0] };
 }
 
 /**
@@ -316,6 +318,30 @@ export function starOnMap(s: Pick<LocalStar, "xyz_pc">, centre: MapPoint, unit: 
 /** A star's dot size on a map: the cube root of its light keeps a red dwarf visible beside an A star. */
 export function starDot(lum_lsun: number, base = 1.4): number {
   return base + 1.6 * Math.cbrt(Math.max(1e-4, Math.min(1e4, lum_lsun)));
+}
+
+// ── Motion ──
+
+/** One km/s in parsecs per million years (a parsec is 3.0857e13 km, a million years 3.15576e13 s). */
+export const KMS_IN_PC_PER_MYR = 3.15576e13 / 3.0857e13;
+/** The time spans the map's arrows can show, Myr (0: no arrows). */
+export const MOTION_SPANS_MYR = [0, 0.01, 0.1, 1] as const;
+export const MOTION_SPAN_WORDS: Readonly<Record<number, string>> = { 0: "no arrows", 0.01: "10,000 years", 0.1: "100,000 years", 1: "a million years" };
+/** What the arrows move against: the centre system, or the local standard of rest (the average of the stars round it). */
+export const MOTION_FRAMES = ["centre", "lsr"] as const;
+export type MotionFrame = (typeof MOTION_FRAMES)[number];
+
+/**
+ * A star's arrow on the map: how far it goes in `span_myr` at its present velocity, in the map's unit and axes (x toward
+ * the galaxy's centre, z its north), against the centre or, given the centre's own motion, against the local standard
+ * of rest. A straight heading, not the curved path; null with no span or a made-up unit.
+ */
+export function motionOnMap(v_kms: readonly [number, number, number], span_myr: number, unit: string | null, centre_v_lsr_kms?: readonly [number, number, number]): MapPoint | null {
+  const k = parsecInUnit(unit ?? "pc");
+  if (k === null || !(span_myr > 0)) return null;
+  const f = KMS_IN_PC_PER_MYR * span_myr * k;
+  const c = centre_v_lsr_kms ?? [0, 0, 0];
+  return { x: (v_kms[0] + c[0]) * f, y: (v_kms[1] + c[1]) * f, z: (v_kms[2] + c[2]) * f };
 }
 
 /** The reaches the map offers for the galaxy's stars (pc). */

@@ -17,7 +17,7 @@
   import PlaceSystem from "./PlaceSystem.svelte";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
   import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
-  import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
+  import { LOCAL_REACHES_PC, MOTION_FRAMES, MOTION_SPANS_MYR, MOTION_SPAN_WORDS, motionOnMap, type MotionFrame, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
@@ -201,8 +201,8 @@
   const root = $derived(all[0]?.system.split("/")[0] ?? "");
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
-  type MapPrefs = { grid: MapGrid; fade: MapFade; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
-  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
+  type MapPrefs = { grid: MapGrid; fade: MapFade; motion: number; against: MotionFrame; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", motion: 0.01, against: "centre", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
   let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
   let prefsFor = "";
   $effect(() => {
@@ -263,18 +263,23 @@
     });
   });
   // Laid round the centre on the map; a campaign system's own slot star is the system itself, so it is not drawn twice.
+  // Each star's arrow: its velocity against the centre (the kernel's own), or against the local standard of rest.
+  const span = $derived((MOTION_SPANS_MYR as readonly number[]).includes(prefs.motion) ? prefs.motion : 0.1);
+  const against = $derived<MotionFrame>(MOTION_FRAMES.includes(prefs.against) ? prefs.against : "centre");
+  const motionOf = (v: readonly [number, number, number] | null) => (v && local ? motionOnMap(v, span, unit, against === "lsr" ? local.centre_v_lsr_kms : undefined) : null);
+  const systemMotion = $derived(new Map((local?.systems ?? []).map((x) => [x.system, motionOf(x.v_kms)])));
   const fieldStars = $derived.by<MapStar[]>(() => {
     if (!local || !centre?.position) return [];
     const out: MapStar[] = [];
     for (const s of local.stars) {
       if (s.system || s.centre) continue;
       const at = starOnMap(s, centre.position, unit);
-      if (at) out.push({ at, star: s });
+      if (at) out.push({ at, star: s, motion: motionOf(s.v_kms) });
     }
     return out;
   });
   const mapSystems = $derived<MapSystem[]>(
-    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })),
+    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x), motion: x.system === centre?.system && against === "centre" ? null : (systemMotion.get(x.system) ?? (x.system === centre?.system && local ? motionOf([0, 0, 0]) : null)) })),
   );
 
   // A field star pressed: it says what it is, and on the GM's seat it can be grown into a system (the home cell's way).
@@ -459,6 +464,21 @@
             {#each LOCAL_REACHES_PC as r (r)}<option value={String(r)}>within {r} pc of {centre.title}</option>{/each}
           </select>
         </label>
+        {#if prefs.reach}
+          <label>Arrows
+            <select value={String(span)} onchange={(e) => setPref("motion", Number((e.currentTarget as HTMLSelectElement).value))} data-map-motion>
+              {#each MOTION_SPANS_MYR as m (m)}<option value={String(m)}>{m ? `where they go in ${MOTION_SPAN_WORDS[m]}` : MOTION_SPAN_WORDS[m]}</option>{/each}
+            </select>
+          </label>
+          {#if span}
+            <label>against
+              <select value={against} onchange={(e) => setPref("against", (e.currentTarget as HTMLSelectElement).value as MotionFrame)} data-map-against>
+                <option value="centre">{centre.title}</option>
+                <option value="lsr">the stars round it on average</option>
+              </select>
+            </label>
+          {/if}
+        {/if}
       {/if}
       <label><input type="checkbox" checked={prefs.flatDistances} onchange={(e) => setPref("flatDistances", (e.currentTarget as HTMLInputElement).checked)} data-map-flat /> Distances leave height out</label>
       <button type="button" class="door" aria-pressed={listView} onclick={() => (listView = !listView)} data-map-list>{listView ? "Map" : "List"}</button>

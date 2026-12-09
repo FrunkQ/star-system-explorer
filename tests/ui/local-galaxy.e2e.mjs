@@ -67,6 +67,14 @@ try {
   const n = Number(await ys.locator("[data-local-said]").getAttribute("data-local-said"));
   assert.equal(await ys.locator("[data-field-star]").count(), n, "every star read is drawn");
 
+  // Every star carries its arrow (where its velocity takes it in 100,000 years, against the centre); against the
+  // stars' average the centre gets one of its own too.
+  const arrowsNow = Number(await map.locator("[data-motion-arrows]").getAttribute("data-motion-arrows"));
+  assert.ok(arrowsNow >= n * 0.8, `arrows on the stars (${arrowsNow} of ${n})`);
+  await ys.locator("[data-map-against]").selectOption("lsr");
+  await page.waitForFunction(() => document.querySelector(".ys [data-arrow].ours") !== null, null, { timeout: 10000 });
+  await ys.locator("[data-map-against]").selectOption("centre");
+
   // Every overlay from the one choice (SSE3's list): subsector borders without numbers, the compass with and without
   // distances, then Traveller hexes numbered once zoomed in far enough to read.
   const overlay = async (g) => {

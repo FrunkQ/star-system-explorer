@@ -19,10 +19,13 @@
     life: boolean;
     stars: number;
     href: string;
+    /** Where it goes in the map's chosen span (its arrow), in map units; none for no arrow. */
+    motion?: MapPointT | null;
   }
   export interface MapStar {
     at: MapPointT;
     star: LocalStarT;
+    motion?: MapPointT | null;
   }
 
 </script>
@@ -219,6 +222,25 @@
   const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
   // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
   const hexFont = $derived(Math.min(18 / Math.sqrt(zoom), (hexSize ?? 1) / upp / 5));
+  // Arrows in the drawing's own space, with a head: two short strokes back from the tip. Too short to see: left out.
+  const arrows = $derived.by(() => {
+    const out: { id: string; p: { x: number; y: number }; q: { x: number; y: number }; head: string; ours: boolean }[] = [];
+    const add = (id: string, from: MapPoint, d: MapPoint | null | undefined, ours: boolean) => {
+      if (!d) return;
+      const p = at(from);
+      const q = at({ x: from.x + d.x, y: from.y + d.y, z: from.z + d.z });
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      if (len < 2) return;
+      const hl = Math.min(7, len * 0.35) * k;
+      const ux = (q.x - p.x) / len;
+      const uy = (q.y - p.y) / len;
+      const h1 = `M${q.x - hl * (ux * 0.87 - uy * 0.5)} ${q.y - hl * (uy * 0.87 + ux * 0.5)} L${q.x} ${q.y} L${q.x - hl * (ux * 0.87 + uy * 0.5)} ${q.y - hl * (uy * 0.87 - ux * 0.5)}`;
+      out.push({ id, p, q, head: h1, ours });
+    };
+    for (const m of stars) add(m.star.address, m.at, m.motion, false);
+    for (const s of systems) add(s.system, s.position, s.motion, true);
+    return out;
+  });
   type Words = { at: MapPoint; text: string; kind: "hex" | "ring" | "bearing" | "edge" };
   const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[]; words: Words[] }>(() => {
     const none = { thin: [], thick: [], words: [] };
@@ -358,6 +380,14 @@
       <marker id="lm-arrow" viewBox="0 0 8 8" refX="14" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrow" /></marker>
       <radialGradient id="lm-glow"><stop offset="0" stop-color="white" stop-opacity="1" /><stop offset="0.25" stop-color="white" stop-opacity="0.6" /><stop offset="1" stop-color="white" stop-opacity="0" /></radialGradient>
     </defs>
+    <!-- Each star's arrow: where its present velocity takes it in the chosen span (a straight heading). -->
+    {#if arrows.length}
+      <g class="arrows" data-motion-arrows={arrows.length} style={isWire ? `stroke: ${ink.line.stroke}` : undefined}>
+        {#each arrows as a (a.id)}
+          <path d="M{a.p.x} {a.p.y} L{a.q.x} {a.q.y} {a.head}" class:ours={a.ours} data-arrow={a.id} />
+        {/each}
+      </g>
+    {/if}
     <!-- The galaxy's own stars round the map: dim dots in the diagrams, their own light in True. -->
     {#each starsDrawn as { m, p, g } (m.star.address)}
       {@const r = starDot(m.star.luminosity_lsun, isTrue ? 1 : 0.9) * k}
@@ -502,6 +532,21 @@
   .field.picked .fstar {
     fill: var(--sse-accent);
     opacity: 1;
+  }
+  .arrows path {
+    fill: none;
+    stroke: var(--sse-ink-muted);
+    stroke-width: 1;
+    opacity: 0.7;
+    vector-effect: non-scaling-stroke;
+  }
+  .arrows path.ours {
+    stroke: var(--sse-accent);
+    opacity: 1;
+  }
+  .true-look .arrows path {
+    stroke: var(--sse-ground);
+    opacity: 0.45;
   }
   .drop {
     stroke: var(--sse-ink-muted);

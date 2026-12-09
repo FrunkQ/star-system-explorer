@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_TURNS, compassGrid, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { MAP_TURNS, compassGrid, motionOnMap, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
 import { bearingTo } from "../src/by-hand.ts";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
@@ -108,4 +108,13 @@ test("hex centres come nearest the middle first, each with its column and row", 
   assert.equal(h.length, 50);
   assert.deepEqual([h[0]!.x, h[0]!.y].map((v) => Math.abs(v) < 1), [true, true]);
   for (const x of h) close(mapHexCentre(x.col, x.row, 1)[0], x.x, 1e-12);
+});
+
+test("a star's arrow: 1 km/s for a million years is about 1.02 pc; against the local standard of rest adds the centre's own motion", () => {
+  const d = motionOnMap([1, 0, 0], 1, "pc")!;
+  close(d.x, 1.0227, 1e-3);
+  close(motionOnMap([0, 0, 2], 0.1, "ly")!.z, 2 * 0.10227 * 3.261563777, 1e-3);
+  close(motionOnMap([0, 0, 0], 1, "pc", [0, 10, 0])!.y, 10.227, 1e-2);
+  assert.equal(motionOnMap([1, 0, 0], 0, "pc"), null);
+  assert.equal(motionOnMap([1, 0, 0], 1, "jumps"), null);
 });
