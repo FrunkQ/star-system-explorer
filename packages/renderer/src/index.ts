@@ -18,7 +18,8 @@ export type { CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
-export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
+export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir, type ViewSample } from "./ground-air.ts";
+export { AUTO_DIM_FLOOR, AUTO_RANGE, CAMERA_REFS, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
@@ -166,7 +167,7 @@ export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords,
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
-export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
+export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
 export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";
 
 /** What the ground's stage asks of its renderer: a pebble at 5 cm and the far ring 300 km off need a logarithmic depth buffer. */
@@ -206,7 +207,7 @@ export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).
-export { ADAPT_RANGE, adaptedExposure, starsOverSite } from "./night-sky.ts";
+export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, nightSkyOnGround, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
