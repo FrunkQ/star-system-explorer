@@ -2,8 +2,18 @@
 import type { BlockForm } from "./BlockForm";
 import type { DepartsRef } from "./DepartsRef";
 import type { FlowEdit } from "./FlowEdit";
+import type { NumberForm } from "./NumberForm";
+import type { TableForm } from "./TableForm";
 
 /**
  * One item of a change set, told apart by its first field.
  */
-export type ChangeItem = { make: string, form?: BlockForm, doc?: unknown, } | { flow: string, edits: Array<FlowEdit>, } | { departs: DepartsRef, was: number, now: number, because?: string, } | { fill: string, with?: unknown, from?: string, } | { attach: string, to?: string, } | { set: string, value: number, };
+export type ChangeItem = { make: string, form?: BlockForm, doc?: unknown, 
+/**
+ * `make: "number"`: a Number made on its own.
+ */
+number?: NumberForm, 
+/**
+ * `make: "table"`: a Table made on its own.
+ */
+table?: TableForm, } | { flow: string, edits: Array<FlowEdit>, } | { departs: DepartsRef, was: number, now: number, because?: string, } | { fill: string, with?: unknown, from?: string, } | { attach: string, to?: string, } | { set: string, value: number, };

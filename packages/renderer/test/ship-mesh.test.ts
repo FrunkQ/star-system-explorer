@@ -1,13 +1,13 @@
 // V3 gap item 14, stage 3: the 3D model is built from the same layout as the plans, so it must hold the same
 // volumes and areas. Checks: each closed body's mesh volume (divergence theorem) matches the part it draws, the
 // radiator faces add up to the radiator area the waste heat needs, normals are unit length and point outward,
-// bounds match the layout, the mesh stays small enough to draw on a phone, and the panel texture is the same for
-// the same seed and tiles without a seam.
+// bounds match the layout, and the mesh stays small enough to draw on a phone. (Its surfaces' textures are the material
+// library's: materials.test.ts.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { designShip, needsFrom, type ShipStyle } from "../src/ship-design.ts";
-import { panelTexture, shipMesh, type SurfaceBuffers } from "../src/ship-mesh.ts";
+import { shipMesh, type SurfaceBuffers } from "../src/ship-mesh.ts";
 import type { ShipRecord } from "../src/ship.ts";
 import { needsOnce } from "./ship-kernel.ts";
 
@@ -71,14 +71,4 @@ test("bounds match the layout and the mesh stays small", () => {
     assert.ok(m.triangles < 5000, `${m.triangles} triangles`);
     assert.ok(m.hull_bounds[1][1] - m.hull_bounds[0][1] <= m.bounds[1][1] - m.bounds[0][1]);
   }
-});
-
-test("the panel texture is the same for a seed, differs between seeds and tiles without a seam", () => {
-  const skin = { patchiness: 0.5, wear: 0.4 };
-  const a = panelTexture(7, 64, skin);
-  assert.deepEqual(panelTexture(7, 64, skin), a);
-  assert.notDeepEqual(panelTexture(8, 64, skin), a);
-  // Seams run along row 0 and column 0 only, so the right edge meets the left edge's seam: the tile repeats cleanly.
-  const at = (x: number, y: number) => a[4 * (y * 64 + x)]!;
-  for (let y = 1; y < 64; y++) if (y % 16) assert.ok(at(0, y) < at(1, y) || at(0, y) < 140, `seam at row ${y}`);
 });

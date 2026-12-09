@@ -14,7 +14,7 @@ import type { SkyCone } from "./SkyCone";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 
-export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
+export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
 /**
  * Also give each event's fact changes at exactly this address (the ship's Log names what a refit
  * changed). Off by default, so the plain answer is unchanged.
@@ -239,7 +239,11 @@ id?: string, withdraw?: boolean, writer?: string, reason?: string,
 /**
  * The import or pack it comes from, for "Why?".
  */
-source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
+/**
+ * The year to read it at (else the part's own).
+ */
+year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
@@ -400,7 +404,7 @@ parent?: string,
 /**
  * Facts as words, for forms that read them (`colour`: `red`).
  */
-facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, } | { "op": "try_changes", adopted: Array<ChangeSet>, draft?: ChangeSet, inputs?: { [key in string]: { [key in string]: InputSpec } }, 
+facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, } | { "op": "try_changes", adopted: Array<ChangeSet>, draft?: ChangeSet, inputs?: { [key in string]: { [key in string]: InputSpec } }, 
 /**
  * The campaign's own pack as saved (`local.c-<campaign>`): the
  * sets' physics is built into it. Absent: a pack `local.campaign`.

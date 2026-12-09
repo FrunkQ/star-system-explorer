@@ -59,7 +59,7 @@ export interface PackCalendar {
   format: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
-import { needsOf, readsOnly, type Answer, type Ask } from "../../contracts/src/index.ts";
+import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
@@ -190,13 +190,23 @@ export interface ViewSession {
    * every request that may write). A screen keeps a kernel answer under the stamp it was read at and asks again when the
    * stamp moves; it never invents an invalidation rule of its own (drive API design 4.1).
    */
-  stamp?(): string;
-  /** Called after each request that may write has finished, with the new stamp. Returns a function that stops watching. */
-  watch?(listener: (stamp: string) => void): () => void;
+  stamp?(scope?: Scope): string;
+  /**
+   * Called after each request that may write has finished, with the new stamp and the scopes it touched (the op table's
+   * `touches`). With `scopes`, only when the write touched one of them. Returns a function that stops watching.
+   */
+  watch?(listener: (stamp: string, touched: readonly Scope[]) => void, scopes?: readonly Scope[]): () => void;
   /** How many asks are queued or running at the door now (drive API `settled`). */
   readonly asking?: number;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
   watchAsking?(listener: (asking: number) => void): () => void;
+  /**
+   * Called with the universe's state hash as the kernel returned it with each change applied through this session, the
+   * moment the change lands. A screen that shows the state hash takes it from here rather than asking again: a fresh ask
+   * waits its turn behind queued reads, and an Undo that puts back an earlier state shows that state's hash at once.
+   * Returns a function that stops watching.
+   */
+  watchHash?(listener: (stateHash: string) => void): () => void;
   send(intent: Intent): Promise<IntentResult>;
   /** The events at an address, oldest first; with `changes`, each event's fact changes at exactly that address. */
   history(address: string, opts?: { changes?: boolean }): Promise<HistoryEvent[]>;
@@ -240,9 +250,11 @@ export interface ViewSession {
    * Run `f`, a few asks a person is waiting on (a held value's answer while dragging), ahead of every ask already
    * queued: the kernel finishes the one it is on, then takes these before anything else, and holds back other asks
    * between them until `f` is done. Asks made inside keep their own order. The kernel worker is one queue, so without
-   * this an interactive answer waited behind every background read queued before it.
+   * this an interactive answer waited behind every background read queued before it. Only the asks `f` makes through
+   * the session it is handed go first (and those it makes before its first await): another caller's asks made while
+   * `f` runs keep their own lane and order.
    */
-  urgently?<T>(f: () => Promise<T>): Promise<T>;
+  urgently?<T>(f: (session: ViewSession) => Promise<T>): Promise<T>;
   /**
    * How far a world's level-0 ground read has got (background pictures): `waiting` while it is queued behind other
    * reads, `half` once the first three faces are in; undefined when no read of it is under way (kept, or never asked).
@@ -306,6 +318,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
+  lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
+  setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
@@ -514,6 +530,8 @@ export interface ViewSession {
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
   flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
+  formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
   checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
   /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
@@ -658,6 +676,7 @@ export type TrialResult<T> = { ok: true; stack_hash: string; result: T } | { ok:
 type Raw = { type: string; [k: string]: unknown };
 
 /** The kernel's answer to `check_block`: the drafted box, whether it passes, and why not, in words. */
+export type BlockFormAnswer = Extract<Answer<"form_of_block">, { type: "block_form" }>;
 export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
 /** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
 export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
@@ -723,8 +742,14 @@ export class Session implements ViewSession {
    */
   readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
   #running = false;
-  /** Open `urgently` calls: while any is open, its next ask goes first, and other lanes wait for it a moment. */
+  /** Open `urgently` calls: while any is open, other lanes wait a moment between its asks. */
   #urgent = 0;
+  /**
+   * Above zero while an urgent run's own call is on the stack (its function's first steps, or a method called through
+   * the session it was handed): an ask queued now is the run's, so it goes in the urgent lane. Any other ask, from any
+   * caller, keeps its own lane even while a run is open (the lanes were seen at [15, 12] with the normal one starved).
+   */
+  #urgentCall = 0;
   #hold: ReturnType<typeof setTimeout> | undefined;
   /** The moment is up: the other lanes go on until the urgent run asks again. */
   #held = false;
@@ -749,7 +774,11 @@ export class Session implements ViewSession {
   #era = 0;
   /** The era last told to watchers: they hear once per finished write, never for a read. */
   #told = 0;
-  readonly #watchers: ((stamp: string) => void)[] = [];
+  /** Each scope's own era (KR2c): moved only by a write that touches it (the op table's `touches`). */
+  readonly #scopeEras = new Map<Scope, number>();
+  /** Scopes touched since watchers were last told. */
+  readonly #touched = new Set<Scope>();
+  readonly #watchers: { listener: (stamp: string, touched: readonly Scope[]) => void; scopes?: readonly Scope[] }[] = [];
   #asking = 0;
   readonly #askWatchers: ((asking: number) => void)[] = [];
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
@@ -795,17 +824,32 @@ export class Session implements ViewSession {
     return s;
   }
 
-  stamp(): string {
-    return `${this.#stackHash}|${this.#era}`;
+  stamp(scope?: Scope): string {
+    return scope ? `${this.#stackHash}|${scope}:${this.#scopeEras.get(scope) ?? 0}` : `${this.#stackHash}|${this.#era}`;
   }
 
-  watch(listener: (stamp: string) => void): () => void {
-    this.#watchers.push(listener);
-    return () => void this.#watchers.splice(this.#watchers.indexOf(listener) >>> 0, 1);
+  watch(listener: (stamp: string, touched: readonly Scope[]) => void, scopes?: readonly Scope[]): () => void {
+    const w = { listener, ...(scopes ? { scopes } : {}) };
+    this.#watchers.push(w);
+    return () => void this.#watchers.splice(this.#watchers.indexOf(w) >>> 0, 1);
+  }
+
+  /** A request that may write is on its way: move the eras of the scopes it touches (every scope for an op unknown here). */
+  #touch(op: unknown): void {
+    this.#era++;
+    const t = typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
+    for (const sc of t.length ? t : ALL_SCOPES) {
+      this.#scopeEras.set(sc, (this.#scopeEras.get(sc) ?? 0) + 1);
+      this.#touched.add(sc);
+    }
   }
 
   get asking(): number {
     return this.#asking;
+  }
+
+  watchHash(listener: (stateHash: string) => void): () => void {
+    return this[APPLIED]((_, r) => listener(r.state_hash));
   }
 
   watchAsking(listener: (asking: number) => void): () => void {
@@ -818,7 +862,9 @@ export class Session implements ViewSession {
     if (this.#told === this.#era) return;
     this.#told = this.#era;
     const s = this.stamp();
-    for (const l of [...this.#watchers]) l(s);
+    const touched = [...this.#touched];
+    this.#touched.clear();
+    for (const w of [...this.#watchers]) if (!w.scopes || w.scopes.some((x) => touched.includes(x))) w.listener(s, touched);
   }
 
   /** Count an ask from when it is queued until its answer is in (`asking`). */
@@ -836,7 +882,7 @@ export class Session implements ViewSession {
 
   /** Run `f` after every request already queued in its lane, and before any queued after it. */
   #serial<T>(f: () => Promise<T>): Promise<T> {
-    return this.#enqueue(this.#urgent > 0 ? 0 : 1, f);
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 1, f);
   }
 
   /**
@@ -846,7 +892,7 @@ export class Session implements ViewSession {
    * "the kernel queue": one queue for all picture asks, behind clicks and edits, never in front).
    */
   #picture<T>(f: () => Promise<T>): Promise<T> {
-    return this.#enqueue(this.#urgent > 0 ? 0 : 2, f);
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 2, f);
   }
 
   #enqueue<T>(lane: 0 | 1 | 2, f: () => Promise<T>): Promise<T> {
@@ -892,15 +938,35 @@ export class Session implements ViewSession {
     next();
   }
 
-  async urgently<T>(f: () => Promise<T>): Promise<T> {
+  async urgently<T>(f: (session: ViewSession) => Promise<T>): Promise<T> {
     this.#urgent++;
     try {
-      return await f();
+      return await this.#asUrgent(() => f(this.#urgentView()));
     } finally {
       this.#urgent--;
       if (this.#urgent === 0) this.#held = false;
       this.#pump();
     }
+  }
+
+  /** Run `f`'s synchronous part as an urgent run's own call: the asks it queues now go in the urgent lane. */
+  #asUrgent<T>(f: () => T): T {
+    this.#urgentCall++;
+    try {
+      return f();
+    } finally {
+      this.#urgentCall--;
+    }
+  }
+
+  /** The session as an urgent run sees it: every method called through it queues its first asks as the run's own. */
+  #urgentView(): ViewSession {
+    return new Proxy(this, {
+      get: (t, p) => {
+        const v = Reflect.get(t, p, t) as unknown;
+        return typeof v === "function" ? (...a: unknown[]) => this.#asUrgent(() => (v as (...x: unknown[]) => unknown).apply(t, a)) : v;
+      },
+    }) as unknown as ViewSession;
   }
 
   /**
@@ -912,13 +978,20 @@ export class Session implements ViewSession {
     const op = (request as { op?: unknown } | null)?.op;
     // The one permission check: what the op table says the op needs, against this session's seat. A change the GM's
     // machine already decided and logged is replayed as the GM's (`replay`), never re-judged here.
-    if (replay) return this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+    if (replay) {
+      // The replayed change moves this screen's stamps as its own op says (KR2c), or the player's screens never redraw.
+      this.#touch(op);
+      const r = this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+      const tell = () => this.#moved();
+      r.then(tell, tell);
+      return r;
+    }
     const no = typeof op === "string" ? mayNot(this.#caller, op, needsOf(op)) : null;
     if (no) return Promise.resolve({ type: "error", code: "not_permitted", message: no });
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
     const writes = typeof op !== "string" || way !== "read" || !readsOnly(op);
-    if (writes) this.#era++;
+    if (writes) this.#touch(op);
     const r = this.#track(() => this.#serial(() => call(this.#client, request, lane)));
     if (writes) {
       const tell = () => this.#moved();
@@ -998,6 +1071,12 @@ export class Session implements ViewSession {
   async derive(ref: DeriveRef) {
     const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs });
     if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
+    const r = await this.#call({ op: "form_of_block", ...ask });
+    if (r.type === "block_form") return { ok: true as const, result: r as unknown as BlockFormAnswer };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1082,7 +1161,10 @@ export class Session implements ViewSession {
   #applying: Promise<unknown> = Promise.resolve();
   #apply(intent: Intent, replay = false): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
-      const r = await this.#applyRaw(intent, replay);
+      // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
+      // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the
+      // old world meanwhile.
+      const r = await this.urgently(() => this.#applyRaw(intent, replay));
       this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
@@ -1102,7 +1184,7 @@ export class Session implements ViewSession {
       this.#stackHash = String(r.stack_hash);
       const adopted = r.adopted as { event_id: string; state_hash: string } | undefined;
       if (adopted) return { status: "applied", event_id: adopted.event_id, state_hash: adopted.state_hash, affected: [this.universe.root] };
-      return { status: "applied", event_id: `stack:${this.#stackHash}`, state_hash: await this.stateHash(), affected: [] };
+      return { status: "applied", event_id: `stack:${this.#stackHash}`, state_hash: await this.#asUrgent(() => this.stateHash()), affected: [] };
     }
     if (intent.kind === "scan_toggle" && r.type === "scan_toggled")
       return { status: "applied", event_id: String(r.event_id), state_hash: String(r.state_hash), affected: [intent.address], view: (r.view as string | null) ?? null };
@@ -1118,11 +1200,11 @@ export class Session implements ViewSession {
     if (intent.kind === "write" && r.type !== "error") {
       const ask = intent.ask as { construct?: string; address?: string; system?: string; body?: string };
       const address = String(ask.construct ?? ask.address ?? ask.system ?? ask.body ?? "");
-      const state_hash = String(r.state_hash ?? (await this.stateHash()));
+      const state_hash = String(r.state_hash ?? (await this.#asUrgent(() => this.stateHash())));
       return { status: "applied", event_id: String(r.event_id ?? r.change_id ?? r.branch ?? `${intent.op}:${state_hash}`), state_hash, affected: address ? [address] : [], reply: r as Record<string, Json> };
     }
     if ((intent.kind === "set_known" || intent.kind === "undo_known") && (r.type === "known_set" || r.type === "known_undone"))
-      return { status: "applied", event_id: String(r.undo ?? r.event_id ?? ""), state_hash: String(r.state_hash ?? (await this.stateHash())), affected: intent.kind === "set_known" ? [intent.address] : [] };
+      return { status: "applied", event_id: String(r.undo ?? r.event_id ?? ""), state_hash: String(r.state_hash ?? (await this.#asUrgent(() => this.stateHash()))), affected: intent.kind === "set_known" ? [intent.address] : [] };
     if (r.type === "error") return { status: "error", code: String(r.code), message: String(r.message) };
     return { status: "error", code: "unexpected", message: JSON.stringify(r) };
   }
@@ -1194,7 +1276,7 @@ export class Session implements ViewSession {
   /** One system through the formation pipeline. Pure: nothing is written to the open universe. */
   async runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master generates systems" };
-    const r = await this.#call({ op: "run_formation", ...req });
+    const r = await this.#readOrWrite({ op: "run_formation", ...req });
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1818,7 +1900,7 @@ export class Session implements ViewSession {
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "waiting for the game master" };
   }
 
-  /** A request that writes only when applied (writes.ts WRITE_WHEN_APPLIED): a preview reads, an applied one goes through the write intent. The kernel's reply either way. */
+  /** A request that writes only when asked (its op's `writesWhen` field, writes.ts): a preview reads, a write goes through the write intent. The kernel's reply either way. */
   async #readOrWrite(request: { op: WriteOp } & Record<string, unknown>): Promise<Raw> {
     if (doorFor(request) === "read") return this.#call(request);
     const { op, ...ask } = request;
@@ -1981,6 +2063,17 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "lights_in", ...ask });
+    return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_light", { ...d });
+    return !w.ok ? w : w.reply.type === "light_set" ? { ok: true, light: String(w.reply.light) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

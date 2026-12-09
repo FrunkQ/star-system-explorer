@@ -2,8 +2,9 @@
 // placed part drawn as what it is, from its kind and its shape hint, at its own length and radius. A tank has domed
 // ends, a habitat is a ribbed can with windows, an engine is a bell, a truss is a lattice, a panel is a flat wing
 // reaching out from where it clips on, a dish is a bowl on a stalk. Geometry only: the sizes are the part's (its
-// palette entry stretched by the recipe), the looks are the style's skin, and nothing here works out a figure.
-import { BoxGeometry, type BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from "three";
+// palette entry stretched by the recipe), the looks are the style's skin through the material library (texture
+// coordinates in metres, `metreUVs`), and nothing here works out a figure.
+import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PlacedPart } from "./ship-build.ts";
 import type { Surface } from "./ship-mesh.ts";
@@ -22,10 +23,45 @@ const lathe = (pts: Vector2[], seg: number) => new LatheGeometry(pts, seg).rotat
 /** A frustum along x, centred, radius r0 at the stern and r1 at the nose. */
 const cylX = (r0: number, r1: number, L: number, seg: number, open = false) => new CylinderGeometry(r1, r0, L, seg, 1, open).rotateZ(-Math.PI / 2);
 const merge = (gs: BufferGeometry[]) => {
-  const g = mergeGeometries(gs, false)!;
+  const g = mergeGeometries(gs.map(metreUVs), false)!;
   for (const x of gs) x.dispose();
+  g.userData.metres = true;
   return g;
 };
+
+/**
+ * Texture coordinates in metres on a part's own shape (its axis along x, before it is moved into place), so the
+ * material library's textures keep their real size on every part whatever it is stretched to (YD9). A round piece
+ * (a lathe, a can, a ball, a ring) runs along its axis and round its circumference, from three.js's own fraction
+ * round; its flat ends, and every flat piece, take the plane their face lies in.
+ */
+export function metreUVs(g: BufferGeometry): BufferGeometry {
+  if (g.userData.metres) return g;
+  const pos = g.getAttribute("position");
+  const nrm = g.getAttribute("normal");
+  const uv = g.getAttribute("uv");
+  const round = !!uv && /^(Lathe|Cylinder|Sphere|Torus)Geometry$/.test(g.type);
+  const out = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = nrm ? Math.abs(nrm.getX(i)) : 0;
+    const ny = nrm ? Math.abs(nrm.getY(i)) : 0;
+    const nz = nrm ? Math.abs(nrm.getZ(i)) : 1;
+    let u: number;
+    let v: number;
+    if (round && nx < 0.9) (u = x), (v = uv.getX(i) * 2 * Math.PI * Math.hypot(y, z));
+    else if (nx >= ny && nx >= nz) (u = y), (v = z);
+    else if (ny >= nz) (u = x), (v = z);
+    else (u = x), (v = y);
+    out[2 * i] = u;
+    out[2 * i + 1] = v;
+  }
+  g.setAttribute("uv", new BufferAttribute(out, 2));
+  g.userData.metres = true;
+  return g;
+}
 
 /** The part's own shape, centred on its own axis along x, from -L/2 to +L/2 (panels and dishes reach along +y). */
 function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
@@ -33,7 +69,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   const L = s.length_m;
   const R = s.radius_m;
   const out: ShapePiece[] = [];
-  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry, finish });
+  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: metreUVs(geometry), finish });
   const domed = (dome: number, finish: Finish) => {
     const d = Math.min(R * 0.9, L * 0.45, dome);
     const pts: Vector2[] = [];

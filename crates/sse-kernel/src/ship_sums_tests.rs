@@ -292,8 +292,8 @@ fn campaign() -> Kernel {
 /// design part.
 fn far_trader() -> J {
     json!({
-        "format": "sse.ship.design/1", "id": "far-trader", "name": "Far trader", "class": "ship",
-        "made": {"ship": {"name": "Far trader", "accel_g": 1.0, "exhaust_km_s": 4.4, "wet_t": 400.0, "dry_t": 250.0,
+        "format": "sse.design/1", "id": "far-trader", "name": "Far trader", "class": "ship",
+        "made": {"stated": {"name": "Far trader", "accel_g": 1.0, "exhaust_km_s": 4.4, "wet_t": 400.0, "dry_t": 250.0,
                           "fuels": ["hydrogen-oxygen"], "landing": {"legs": true, "max_touchdown_m_s": 3.0}}},
     })
 }
@@ -318,7 +318,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
     assert_eq!(full["type"], "ship_sums_are", "{full}");
     let s = &full["sums"];
     assert_eq!(s["design"]["name"], "Far trader");
-    assert_eq!(s["design"]["made"], "ship");
+    assert_eq!(s["design"]["made"], "stated");
     // Half the propellant aboard: less delta-v than full tanks, the design unchanged.
     let half = ask(
         &mut k,
@@ -338,7 +338,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
     assert_eq!(listed["type"], "designs_listed", "{listed}");
     assert_eq!(listed["designs"].as_array().unwrap().len(), 1);
     assert_eq!(
-        listed["designs"][0]["design"]["made"]["ship"]["wet_t"],
+        listed["designs"][0]["design"]["made"]["stated"]["wet_t"],
         400.0
     );
     assert_eq!(listed["designs"][0]["source"], "v3:test#7");
@@ -369,7 +369,7 @@ fn a_kept_design_flies_with_what_its_craft_has_aboard() {
 fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     let mut k = campaign();
     let b = example("kestrel");
-    let d = json!({"format": "sse.ship.design/1", "id": "my-hopper", "name": "My hopper", "made": {"build": b}});
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "name": "My hopper", "made": {"build": b}});
     assert_eq!(
         ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}))["type"],
         "design_kept"
@@ -379,8 +379,7 @@ fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     assert_eq!(by_design["sums"]["record"], by_build["sums"]["record"]);
     assert_eq!(by_design["sums"]["totals"], by_build["sums"]["totals"]);
 
-    let of =
-        json!({"format": "sse.ship.design/1", "id": "tug", "made": {"of": "chemical-transfer"}});
+    let of = json!({"format": "sse.design/1", "id": "tug", "made": {"of": "chemical-transfer"}});
     assert_eq!(
         ask(
             &mut k,
@@ -396,11 +395,80 @@ fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
     assert_eq!(a["sums"]["record"], b["sums"]["record"]);
 }
 
+/// YD0: a kept build pins the packs its parts came from and keeps its year;
+/// a stated design's marks ride with it; a pack may carry designs.
+#[test]
+fn a_kept_build_pins_its_parts_packs_and_year() {
+    let mut k = Kernel::new();
+    let text = |p: &str| -> J { serde_json::from_str(sse_builtin::text(p)).unwrap() };
+    let mut set = json!({
+        "format": "sse.pack/2", "id": "acme.tugs", "version": "1.0.0", "kind": ["universe"], "kernel_range": ">=0.1",
+        "licence": "CC-BY-4.0",
+        "provides": {"other": {"designs": [{
+            "format": "sse.design/1", "id": "acme.hopper", "name": "Hopper", "year": 2040,
+            "made": {"build": example("kestrel")}
+        }]}}
+    });
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), text("packs/base-parts/pack.json"), set.clone()]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "yd", "seed": "yd0"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+
+    // A pack's design sums with no campaign copy, at its own year.
+    let s = ask(&mut k, json!({"op": "ship_sums", "design": "acme.hopper"}));
+    assert_eq!(s["type"], "ship_sums_are", "{s}");
+    assert_eq!(s["sums"]["design"]["year"], 2040);
+
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "year": 2061, "made": {"build": example("kestrel")}});
+    let r = ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}));
+    assert_eq!(r["type"], "design_kept", "{r}");
+    let kept = &ask(&mut k, json!({"op": "designs"}))["designs"][0]["design"];
+    assert_eq!(kept["year"], 2061);
+    let pin = &kept["parts_from"][0];
+    assert_eq!(pin["id"], "sse.base-parts", "{kept}");
+    assert!(
+        pin["fingerprint"]
+            .as_str()
+            .unwrap()
+            .starts_with("sse.base-parts@"),
+        "{pin}"
+    );
+
+    // Stated figures say whether they were imported; a wrong mark is refused.
+    let mut v3 = far_trader();
+    v3["made"]["stated"]["marks"] = json!({"exhaust_km_s": "imported", "wet_t": "authored"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    v3["made"]["stated"]["marks"] = json!({"wet_t": "measured"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["code"], "bad_design", "{r}");
+
+    // A pack design that does not read refuses its pack, in words.
+    set["provides"]["other"]["designs"][0]["made"] = json!({"wings": true});
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), set]}),
+    );
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    assert!(r["report"].as_str().unwrap().contains("acme.hopper"), "{r}");
+}
+
 #[test]
 fn a_design_that_does_not_sum_is_refused_when_kept() {
     let mut k = campaign();
-    let nowhere =
-        json!({"format": "sse.ship.design/1", "id": "ghost", "made": {"of": "no-such-ship"}});
+    let nowhere = json!({"format": "sse.design/1", "id": "ghost", "made": {"of": "no-such-ship"}});
     let r = ask(
         &mut k,
         json!({"op": "keep_design", "design": nowhere, "at_s": 0}),
@@ -425,5 +493,104 @@ fn a_design_that_does_not_sum_is_refused_when_kept() {
             .unwrap()
             .len(),
         0
+    );
+}
+
+/// YD18 (design 18.4 fixes 1 to 4): a magnetic trap holds antimatter by mass
+/// and needs power to keep it; a projector runs on it under FTL and its
+/// endurance is the load over the rate; an engine whose mix no store holds,
+/// and stores needing more power than the build makes, are checklist lines.
+#[test]
+fn stores_keep_their_load_running_parts_last_and_missing_stores_are_named() {
+    let mut k = Kernel::new();
+    let text = |p: &str| -> J { serde_json::from_str(sse_builtin::text(p)).unwrap() };
+    let base = text("packs/base-parts/pack.json");
+    let part = |id: &str| -> J {
+        base["provides"]["other"]["palette"]["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let mut trap = part("tank-2m");
+    trap["id"] = json!("acme.trap");
+    trap["name"] = json!("antimatter trap");
+    trap["kind"] = json!("store");
+    trap["holds"] = json!({"of": "antimatter", "kg": 30.0,
+        "keep": {"power_w": 2.0e7, "all_at_once": true, "why": "a stand-in for the coils"}});
+    let mut projector = part("tank-2m");
+    projector["id"] = json!("acme.projector");
+    projector["name"] = json!("projector");
+    projector["kind"] = json!("drive");
+    projector["runs_on"] =
+        json!([{"mix": "antimatter", "kg_s": 1.0e-5, "heat_w": 1.0e10, "when": "ftl"}]);
+    let set = json!({
+        "format": "sse.pack/2", "id": "acme.carrier", "version": "1.0.0", "kind": ["universe"],
+        "kernel_range": ">=0.1", "licence": "CC-BY-4.0",
+        "provides": {"other": {"palette": {"parts": [trap, projector]}}}
+    });
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), base.clone(), set]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let build = json!({"name": "carrier", "parts": [
+        {"key": "t", "part": "acme.trap"},
+        {"key": "p", "part": "acme.projector"},
+        {"key": "e", "part": "engine-rl10a-3"}
+    ]});
+    let s = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": build, "year": 2100}),
+    );
+    assert_eq!(s["type"], "ship_sums_are", "{s}");
+    let t = &s["sums"]["totals"];
+    assert_eq!(t["held_kg"]["antimatter"], 30.0, "{t}");
+    assert_eq!(t["keep_w"], 2.0e7);
+    let run = &t["running"][0];
+    assert_eq!(run["mix"], "antimatter");
+    assert_eq!(run["when"], "ftl");
+    let days = run["endurance_s"].as_f64().unwrap() / 86400.0;
+    assert!(
+        (days - 34.72).abs() < 0.01,
+        "30 kg at 10 mg/s lasts about 34.7 days, got {days}"
+    );
+    let gaps = t["gaps"].as_array().unwrap();
+    let no_store: Vec<&J> = gaps.iter().filter(|g| g["why"] == "no_store").collect();
+    for row in ["h2", "o2"] {
+        assert!(
+            no_store
+                .iter()
+                .any(|g| g["part"] == "RL10A-3 engine" && g["needs"] == row),
+            "the hydrolox engine needs a store of {row}, one line per reactant: {gaps:?}"
+        );
+    }
+    assert!(
+        !no_store.iter().any(|g| g["part"] == "projector"),
+        "the trap reaches the projector: {gaps:?}"
+    );
+    let keep = gaps
+        .iter()
+        .find(|g| g["why"] == "keep_power")
+        .expect("keep power line");
+    assert_eq!(keep["need_w"], 2.0e7);
+
+    // Stores of the mix's own rows reach it: a tank of the mix `hydrogen`
+    // holds h2, a tank of o2 holds o2, and the engine's lines are met.
+    let build = json!({"name": "stage", "fuels": ["hydrogen"], "parts": [
+        {"key": "h", "part": "tank-4m", "fuel": "hydrogen"},
+        {"key": "o", "part": "tank-2m", "fuel": "o2"},
+        {"key": "e", "part": "engine-rl10a-3"}
+    ]});
+    let s = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": build, "year": 2100}),
+    );
+    let gaps = s["sums"]["totals"]["gaps"].as_array().unwrap().clone();
+    assert!(
+        !gaps.iter().any(|g| g["why"] == "no_store"),
+        "hydrogen and oxygen tanks feed a hydrolox engine: {gaps:?}"
     );
 }

@@ -71,7 +71,7 @@
       ...was.map((f) => ({ address: at, field: f.field, value: null })),
     ];
     const s = await session.send({ kind: "set_values", edits, at_yr: ws.campaign_now_yr ?? ws.now_yr });
-    if (s.status === "applied") ((note = "Build kept with the ship, with its free ports."), ws.revision++);
+    if (s.status === "applied") note = "Build kept with the ship, with its free ports.";
     else note = s.status === "refused" ? s.reason : "Sent to the game master.";
   }
   // Only ports a build wrote (they carry `.part`) are cleared; a port set by hand or by a template stays.

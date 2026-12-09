@@ -195,7 +195,9 @@ async function walk(browser, vp) {
   await step("cut it open", async () => {
     await tap(rail("cutaway"));
     await page.getByText("Earth: cutaway").waitFor({ timeout: 20000 });
-    await page.getByText(/Liquid (outer )?core/).first().waitFor();
+    // The deepest line names the core: a liquid core, or (once it has frozen one) the solid inner core, which
+    // carries the outer core's "dynamo on" (the kernel's ladder, sse-world).
+    await page.getByText(/Liquid (outer )?core|Solid inner core/).first().waitFor();
   });
 
   await step("run time", async () => {

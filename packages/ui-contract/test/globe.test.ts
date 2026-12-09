@@ -55,7 +55,9 @@ test("adopted Earth reads back as six tiles, mostly under water; Tarn has none; 
     const again = await Promise.all([s.surfaceTiles(sys, earth.address), s.surfaceTiles(sys, earth.address)]);
     assert.ok(again.every((x) => x === t), "one read of a world while the universe is unchanged");
     assert.equal(s.groundKept, 1);
-    const moved = await s.send({ kind: "set_value", address: earth.address, field: "a_au", value: 1.01, at_yr: 0 });
+    // An edit the ground reads (the picture key is what the ground is drawn from: a fact row nothing reads, such as a
+    // stray "a_au", rightly keeps it).
+    const moved = await s.send({ kind: "set_value", address: earth.address, field: "body.radius", value: 6.4e6, at_yr: 0 });
     assert.equal(moved.status, "applied");
     const after = await s.surfaceTiles(sys, earth.address);
     assert.notEqual(after, t, "an edited universe reads the world again");

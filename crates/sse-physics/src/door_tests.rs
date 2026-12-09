@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 fn pack(id: &str, other: serde_json::Value) -> PackManifest {
     PackManifest::from_value(&serde_json::json!({
-        "format": "sse.pack/1", "id": id, "version": "0.1.0", "kind": ["physics"],
+        "format": "sse.pack/2", "id": id, "version": "0.1.0", "kind": ["physics"],
         "kernel_range": ">=0.0.0", "licence": "CC0-1.0",
         "provides": { "other": other }
     }))
