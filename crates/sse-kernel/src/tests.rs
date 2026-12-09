@@ -3668,8 +3668,26 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let sensors = &traveller["provides"]["other"]["sensors"];
-    let kinds = sensors["kinds"].as_array().unwrap();
+    let all = sensors["kinds"].as_array().unwrap();
+    // SN1: the combined suites (Alex 7 Dec) list several instruments, each one
+    // a real instrument `detect` reads; the twelve kinds are tested below and
+    // every suite instrument must compute a range too.
+    let kinds: Vec<serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instrument").is_some())
+        .cloned()
+        .collect();
     assert_eq!(kinds.len(), 12);
+    let suites: Vec<&serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instruments").is_some())
+        .collect();
+    assert_eq!(suites.len(), 5);
+    for s in &suites {
+        let list = s["instruments"].as_array().unwrap();
+        assert!(!list.is_empty(), "{s}");
+        assert!(s["range_band"].is_string(), "{s}");
+    }
     // A 200-tonne ship 1 au from a Sun-like star: sunlit hull, warm radiators,
     // a transponder, a radar cross-section and its mass.
     let au = 1.495978707e11;
@@ -3722,6 +3740,32 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     // The gravimetric grid finds a ship's mass only close by.
     assert!(by("gravimetric")["range_m"].as_f64().unwrap() < 1.0e5);
+    for s in &suites {
+        let list = s["instruments"].clone();
+        let r = send(
+            serde_json::json!({"op": "detect", "targets": [ship(1.0e7)], "sensors": list,
+            "range_bands": sensors["range_bands"]}),
+        );
+        assert_eq!(r["type"], "detected", "{}: {r}", s["id"]);
+        let ds = r["detections"].as_array().unwrap();
+        assert_eq!(
+            ds.len(),
+            s["instruments"].as_array().unwrap().len(),
+            "{}",
+            s["id"]
+        );
+        for d in ds {
+            // A magnetometer finds nothing on a hull with no magnetic moment: 0 m is its honest range here.
+            let range = d["range_m"].as_f64().unwrap();
+            let field = d["method"] == "magnetometer";
+            assert!(
+                range.is_finite() && (range > 0.0 || field && range == 0.0),
+                "{}: {d}",
+                s["id"]
+            );
+            assert_eq!(d["range_source"], "computed", "{}: {d}", s["id"]);
+        }
+    }
 }
 
 /// ND2: light through gas reads each gas's absorption from the data sheet

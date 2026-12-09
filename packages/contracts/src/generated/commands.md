@@ -2840,6 +2840,19 @@ Make a fill star permanent: its whole drawn description (address, cell, frame an
 |---|---|---|---|
 | `address` | `String` | required |  |
 
+## `keep_thing`
+
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing. Stars only so far.
+
+- medium, writes (shared); touches sky, system, record, GM only
+- Answers: `thing_kept`
+- Edge: GM machine only; draws the stub once and stores it as one engine record; again for a held reason writes nothing
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | `String` | required |  |
+| `reason` | `String` | required |  |
+
 ## `campaign_tags`
 
 The campaign's own tag declarations (TG1), in the shape of a pack's `provides.other.tags`: tags the GM typed freely join it on first use.

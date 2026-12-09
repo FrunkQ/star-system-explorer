@@ -4,6 +4,7 @@
 // file holds only the answer's shape and its words; there is no maths here (the old screen copies are gone).
 import type { KindMass, PartFigure } from "./parts.ts";
 import { sayNumber } from "./figures.ts";
+import { VIEW_BAND_WORDS, type BandLimits, type ViewBand } from "./view-controls.ts";
 
 /** The drive's figures at full tanks, as the record quotes `accel_g`. */
 export interface ShipDrive {
@@ -151,6 +152,10 @@ export interface ShipSums {
   design?: import("./ship-design.ts").ShipDesignAbout;
   /** Each of the design's states, summed as it stands (YD19). */
   states?: ShipStateSums[];
+  /** SN1: each sensor aboard, with what its instruments catch (absent: no sensors). */
+  sensors?: ShipSensor[];
+  /** SN1: every lens the ship's sensors give, in the band switch's order (absent: no sensors, so no claim). */
+  bands?: ViewBand[];
 }
 
 /** One state of a design, summed (YD19): the build as it stands, its push, and for a spin the felt gravity at each
@@ -178,6 +183,39 @@ export interface ShipStateSums {
   };
   /** Changes out of it; a one-way change releases a mount for good. */
   to: { state: string; s: number; one_way: boolean }[];
+}
+
+/** One instrument of a sensor: its span of light (or field) and the view bands it catches (sse-sense `bands_seen`). */
+export interface ShipInstrument {
+  name: string;
+  method: string;
+  from_m: number;
+  to_m: number;
+  bands: ViewBand[];
+}
+
+/** A sensor aboard (SN1): a part of kind `sensor`, or a pack's combined suite with its range band (Traveller). */
+export interface ShipSensor {
+  kind: string;
+  label?: string;
+  count: number;
+  instruments?: ShipInstrument[];
+  range_band?: string;
+  range_m?: number;
+  source?: string;
+  /** Why it gives nothing: a kind no loaded pack describes. */
+  why?: string;
+}
+
+/** The band limits a seat aboard this ship has (view-controls `BandLimits.seat`): its sensors' lenses. A ship the sums
+ * name no sensors for claims nothing, so the switch is left unlimited. */
+export function sensorLimits(sums: Pick<ShipSums, "bands"> | null | undefined): BandLimits {
+  return sums?.bands ? { seat: sums.bands } : {};
+}
+
+/** What a ship's sensors see, in words (the builder's footer): "Visible, Infrared, Mag", or "" for none. */
+export function sensorWords(sums: Pick<ShipSums, "bands"> | null | undefined): string {
+  return (sums?.bands ?? []).map((b) => VIEW_BAND_WORDS[b]).join(", ");
 }
 
 export interface ShipSumsAsk {
