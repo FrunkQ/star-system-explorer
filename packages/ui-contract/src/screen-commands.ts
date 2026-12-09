@@ -223,7 +223,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
   { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
-  { id: "journey", words: "Zoom in from the cosmic web, one continuous journey down.", args: [], run: (s) => s.openJourney() },
+  { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
   {
     id: "back",
     words: "Step back: leave the picture alone, else clear the selection, else go up a step.",

@@ -34,7 +34,7 @@
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { splitApproach } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
@@ -126,7 +126,8 @@
   import { keepSurfaces } from "../../views/body/src/surface.ts";
   import { mayReadAhead, noteInput } from "../../views/body/src/finer-tiles.ts";
   import { perf } from "../../ui-contract/src/index.ts";
-  import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
+  import type { ChangeRequest, ChangeSet, Json } from "../../ui-contract/src/index.ts";
+  import { buildPhysics } from "../../ui-contract/src/index.ts";
 
   const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
@@ -420,9 +421,24 @@
   });
 
   let session = $state<ViewSession | null>(null);
-  // The grand zoom (GZ3/GZ8 first part): a journey from the cosmic web down, played over the chart room. Opened from
-  // More, or by a link whose way in starts at the web (`#chart/cluster?from=web`).
+  // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
+  // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
+  // link to share). The chart room behind is on the destination from the start, so it reads while the journey plays;
+  // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
+  /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
+  function journeyFor(hash: string, system: string): { to: LadderRung; system: string; handover: boolean } {
+    const pl = parsePlaceHash(splitApproach(hash).hash);
+    const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
+    const sys = pl?.system || system;
+    return { to, system: sys, handover: !!sys && rungRank(to) > rungRank("galaxy") };
+  }
+  // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after.
+  let journeyGoes = $state<{ to: LadderRung; system: string; handover: boolean } | null>(null);
+  function openJourney() {
+    journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
+    journeyOpen = true;
+  }
   // Style documents (H8.9): checked for this device's measured tier.
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
@@ -481,6 +497,9 @@
       const listed = await s.listSystems();
       if (listed.ok) adoptedSystems = listed.systems.filter((x) => x.system !== base.system && (x.source !== "facts" || x.system === `u:${base.universe.id}/sys:sol`)).map((x) => ({ system: x.system, title: listedTitle(x) }));
       session = s;
+      // Each change's own state hash, the moment it lands. Asked for afresh, it waited its turn behind queued reads, and an
+      // Undo back to an earlier state (the same hash as before the change) looked like no change until the ask came back.
+      s.watchHash?.((hash) => (status = { ...status, hash }));
       status = { kernel: await s.kernelVersion(), tier: s.device()?.tier ?? "unmeasured", hash: await s.stateHash(), stack: s.stack().hash, campaign: false };
       perf.stamp("startup.first_chart", performance.now());
       // Opened from an Explorers item page: the link is read once, then leaves the address bar.
@@ -529,12 +548,20 @@
   }
   async function reopenSave(s: ViewSession, save: CampaignSave): Promise<Json | null> {
     if (save.stack?.added.length) await s.send({ kind: "stack_packs", packs: save.stack.added });
-    if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
+    // The campaign's own physics: built again from its adopted change sets (track BE), or a hand-made pack as saved.
+    const sets = (save.stack?.changes ?? []) as unknown as ChangeSet[];
+    // A set that no longer builds stays on the list (the Physics screen says why), never dropped at the next autosave.
+    ws.changes = { adopted: sets, draft: null };
+    if (sets.length) {
+      const built = await buildPhysics(s, sets);
+      if (built.status !== "applied") keptNote = `The campaign's own physics changes could not be built again (${built.status === "refused" ? built.reason : "not applied"}), so the shipped physics is in force. The changes are kept: see the Physics screen.`;
+    } else if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
     const im = await s.importChronicle(save.export);
     if (!im.ok) {
       setAside();
       recovery = true;
       keptNote = `The campaign kept in this browser could not be reopened (${im.message}). It is set aside, not lost, and a fresh campaign given.`;
+      ws.changes = { adopted: [], draft: null };
       if (save.stack) await s.send({ kind: "stack_packs", packs: [] }).then(() => s.send({ kind: "adopt_physics", pack: null, requests: [] }));
       return null;
     }
@@ -611,7 +638,16 @@
       export: ex.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
-      ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
+      ...(st.added.length || st.campaign || ws.changes?.adopted.length
+        ? {
+            stack: {
+              added: st.added as unknown as Json[],
+              // The adopted sets are the record; the pack built from them is not saved twice.
+              campaign: (ws.changes?.adopted.length ? null : (st.campaign ?? null)) as unknown as Json,
+              ...(ws.changes?.adopted.length ? { changes: ws.changes.adopted as unknown as Json[] } : {}),
+            },
+          }
+        : {}),
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
@@ -1285,8 +1321,11 @@
   // Scenes come from the kernel's derivations over the authored values; any
   // edit or a move of the ruler re-derives (K9 moves this into the kernel).
   let generation = 0;
+  // The change the chart has caught up with (`data-scene-revision` against `data-revision`): set when a derivation's
+  // scene lands, so a script, a test or a later screen can wait for the chart to show the latest change rather than guess.
+  let sceneRevision = $state(-1);
   $effect(() => {
-    void ws.revision;
+    const rev = ws.revision;
     const now = deriveNow;
     const applied = { ...ws.applied };
     const s = session;
@@ -1318,6 +1357,7 @@
         if (v.fresh) ((v.fresh = false), shiftCampaign(present));
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
+        sceneRevision = rev;
       });
       return;
     }
@@ -1332,6 +1372,7 @@
       if (g !== generation) return;
       mainScene = m;
       scene = w;
+      sceneRevision = rev;
     });
   });
   async function pastedSubjects(s: ViewSession, at: SystemScene): Promise<SystemScene> {
@@ -1354,6 +1395,8 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
+  // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
+  const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
   const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
   let viewAnchor = $state<bigint | null>(null);
@@ -1687,7 +1730,7 @@
       entering = true;
       try {
         const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        const sheet = readSol(doc, id);
         if (!sheet) throw new Error(`the ${title} sheet could not be read`);
         for (const b of solBatches(sheet, address, title).batches) {
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
@@ -2285,7 +2328,7 @@
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
-    openJourney: () => (journeyOpen = true),
+    openJourney,
     desk: chooseDesk,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
@@ -2412,10 +2455,10 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
@@ -2499,7 +2542,7 @@
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
-          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
+          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>

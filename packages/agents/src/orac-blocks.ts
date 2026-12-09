@@ -68,7 +68,7 @@ function remake(session: ViewSession, id: string, edit: (provides: Record<string
   const st = session.stack();
   const mine = st.added.find((p) => p.id === id);
   const provides = edit(JSON.parse(JSON.stringify(mine?.provides ?? {})));
-  const pack = { format: "sse.pack/1", id, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides } as unknown as PackDoc;
+  const pack = { format: "sse.pack/2", id, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides } as unknown as PackDoc;
   return [...st.added.filter((p) => p.id !== id), pack];
 }
 

@@ -19,6 +19,27 @@ export const keyRule = (key: string): string | undefined => rows.get(key)?.rule;
 /** Whether a clash is under a by-id key, which the kernel refuses until the higher pack names it in `replaces`. */
 export const refusedClash = (c: Clash): boolean => keyRule(c.thing.split("/")[0]!) === "by_id";
 
+/** Entries a pack names outside its own namespace (pack contract sse.pack/2, handover/design/SSE4-pack-contract.md):
+ * an official `sse.*` pack may name its entries bare; any other pack names each new thing under a by-id key with its
+ * maker segment (`acme.ion` in `acme.drives`; `local.` for a pack not yet published). A thing it names in `replaces`
+ * is someone else's, on purpose, and is fine. The store refuses a pack with any; the editors show them. */
+export function outsideNamespace(p: PackDoc): string[] {
+  const id = typeof p.id === "string" ? p.id : "";
+  if (id.startsWith("sse.")) return [];
+  const prefix = `${id.split(".")[0]}.`;
+  const replaced = new Set((p.replaces ?? []).map((r) => r.flow));
+  const other = ((p.provides as { other?: Obj } | undefined)?.other ?? {}) as Obj;
+  const out: string[] = [];
+  for (const key of sortedKeys(other)) {
+    if (keyRule(key) !== "by_id") continue;
+    for (const [path, thing] of things(key, other[key])) {
+      const at = `${path}/${thing}`;
+      if (!thing.startsWith(prefix) && !replaced.has(at)) out.push(at);
+    }
+  }
+  return out;
+}
+
 /** Keys a stack's packs carry that nothing reads, as the kernel reports them (`sse_pack::keys::unread`), in stack order. */
 export function unreadKeys(stack: readonly PackDoc[]): { pack: string; key: string }[] {
   const out: { pack: string; key: string }[] = [];

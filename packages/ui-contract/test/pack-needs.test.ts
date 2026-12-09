@@ -8,7 +8,7 @@ import type { PackDoc } from "../src/physics.ts";
 
 const E = "https://explorers.starsystemx.com";
 const pack = (id: string, version: string, more: Record<string, unknown> = {}): PackDoc =>
-  ({ format: "sse.pack/1", id, version, kind: ["parts"], kernel_range: "^0.1", licence: "CC-BY-4.0", ...more }) as PackDoc;
+  ({ format: "sse.pack/2", id, version, kind: ["parts"], kernel_range: "^0.1", licence: "CC-BY-4.0", ...more }) as PackDoc;
 
 const parts = pack("acme.parts", "1.2.0");
 const partsText = JSON.stringify(parts);

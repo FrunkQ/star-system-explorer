@@ -129,7 +129,7 @@ test("a lump takes the room of its long end where globes are drawn, and only the
 });
 
 test("a Solar System reference body takes its day, tilt and rings from base-sol; the Sun its day from the sheet", () => {
-  const sol = JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")).provides.other.sol;
+  const sol = JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")).provides.other.systems.sol;
   const doc = JSON.parse(readFileSync(new URL("../../shell/src/documents/reference-objects.json", import.meta.url), "utf8")) as ReferenceDoc;
   const of = (id: string) => itemFromReference(doc.objects.find((o) => o.id === id)!, sol);
   const saturn = of("saturn");
@@ -155,7 +155,7 @@ test("a whole system's lineup fits the view in both scales: crowded rows narrow 
 
 test("portraits (PQ1): every world one disc size in a grid that fits the width, rings in their own wider cell", async () => {
   const { layoutPortraits } = await import("../src/compare.ts");
-  const sol = JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")).provides.other.sol;
+  const sol = JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")).provides.other.systems.sol;
   const items = ["sun", "mercury", "earth", "moon", "mars", "ceres", "jupiter", "saturn", "neptune", "titan", "europa"].map((id) => itemFromReference(refs.objects.find((o) => o.id === id)!, sol));
   const desk = layoutPortraits(items, 1400, false);
   assert.equal(desk.placed.length, items.length);

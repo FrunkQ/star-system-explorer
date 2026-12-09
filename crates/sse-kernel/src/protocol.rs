@@ -86,8 +86,38 @@ pub struct OpDef {
     pub edge: &'static str,
     /// The response `type`s it gives besides `error`.
     pub answers: &'static [&'static str],
+    /// How a write travels (`#[op(door = ...)]`): `shared` (a logged write
+    /// intent, replayed on every screen), `local` (this machine's working
+    /// state only) or `opening` (starts a universe). `None` for a read.
+    pub door: Option<&'static str>,
+    /// For a write that writes, door = "shared" only when asked: the field that makes it one
+    /// (true or given); without it the op only previews and is a read.
+    pub writes_when: Option<&'static str>,
+    /// What the op does, for the GM and for callers: its variant's `///`
+    /// comment.
+    pub doc: &'static str,
+    /// The request's arguments, in declaration order.
+    pub args: &'static [ArgDef],
+}
+
+/// One argument of an op (`OpDef::args`), from its field on the variant.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct ArgDef {
+    /// The name on the wire.
+    pub name: &'static str,
+    /// The Rust type, as written (`Option<String>`, `i64`, `serde_json::Value`).
+    pub ty: &'static str,
+    /// A request may leave it out (`Option`, or `#[serde(default)]`).
+    pub optional: bool,
+    /// Its `///` comment, if any.
+    pub doc: &'static str,
+}
+
+impl OpDef {
     /// The request's field names, as on the wire.
-    pub fields: &'static [&'static str],
+    pub fn fields(&self) -> impl Iterator<Item = &'static str> {
+        self.args.iter().map(|a| a.name)
+    }
 }
 
 /// One field of a request that says who is asking (`Request::caller_fields`).
@@ -161,6 +191,32 @@ pub struct OpInfo {
     pub gm: bool,
     /// The response types it gives besides `error`.
     pub answers: Vec<String>,
+    /// What the op does.
+    pub doc: String,
+    /// How a write travels: `shared`, `local` or `opening`; absent for a read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub door: Option<String>,
+    /// For a write only when asked: the field that makes it one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub writes_when: Option<String>,
+    /// Its arguments, in order.
+    pub args: Vec<ArgInfo>,
+}
+
+/// An op's argument as `hello` lists it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ArgInfo {
+    pub name: String,
+    /// The Rust type as written (`Option<String>`, `i64`, `serde_json::Value`).
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// A request may leave it out.
+    pub optional: bool,
+    /// What it is, when its field says (empty when it does not).
+    pub doc: String,
 }
 
 impl From<&OpDef> for OpInfo {
@@ -172,6 +228,19 @@ impl From<&OpDef> for OpInfo {
             reads: d.reads,
             gm: d.gm,
             answers: d.answers.iter().map(|a| (*a).into()).collect(),
+            doc: d.doc.into(),
+            door: d.door.map(Into::into),
+            writes_when: d.writes_when.map(Into::into),
+            args: d
+                .args
+                .iter()
+                .map(|a| ArgInfo {
+                    name: a.name.into(),
+                    ty: a.ty.into(),
+                    optional: a.optional,
+                    doc: a.doc.into(),
+                })
+                .collect(),
         }
     }
 }
@@ -275,26 +344,58 @@ pub enum JobSpec {
 #[ts(export)]
 #[op_table(handler = crate::Kernel, answer = Result<Response, Response>)]
 pub enum Request {
+    /// The kernel's facts: its version, protocol, harness and draw algorithm,
+    /// every op with its cost class, description and arguments (the op table),
+    /// and the device tiers. Safe to send first, before any stack or universe.
     #[op(trivial, reads, answers = "hello")]
     Hello,
-    /// Packs bottom to top, as `sse.pack/1` documents.
+    /// Load the pack stack every later call runs on: `packs` bottom to top,
+    /// as `sse.pack/2` documents. Gives the stack's id and physics hash, or
+    /// why it was refused.
     #[op(
         light,
         writes,
         needs = "seat",
+        door = "opening",
         answers("stack_loaded", "stack_rejected")
     )]
     LoadStack {
         #[ts(type = "unknown[]")]
         packs: Vec<serde_json::Value>,
     },
-    #[op(trivial, writes, needs = "seat", answers = "universe_opened")]
+    /// The one pack fingerprint (pack contract `sse.pack/2` section 5,
+    /// `id@version#hex` of the canonical content hash) of each pack given,
+    /// or of the loaded stack's packs, bottom first, when none are given.
+    /// Saves key pack stubs on it; the store records it on publish.
+    #[op(trivial, reads, answers = "pack_fingerprints")]
+    PackFingerprint {
+        #[serde(default)]
+        #[ts(type = "unknown[]", optional)]
+        packs: Vec<serde_json::Value>,
+    },
+    /// Open a new, empty universe named `id` (its root address) from `seed`
+    /// (any text), on the stack in force. Everything later in it is drawn from
+    /// the seed and the authored chronicle, so the same seed and the same
+    /// edits give the same universe on every device.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "opening",
+        answers = "universe_opened"
+    )]
     OpenUniverse { id: String, seed: String },
     /// Who asks from here on (the one permission check, `sse_core::access`):
     /// a seat `{seat, authority, audience, roles?}`. A kernel starts as the
     /// game master's; a player's session lowers it after opening, and it
     /// never goes back up: once lowered, only the same seat may be set again.
-    #[op(trivial, writes, needs = "seat", answers = "caller_set")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "caller_set"
+    )]
     SetCaller {
         #[ts(
             type = "{ seat: string; authority: \"gm\" | \"player\"; audience: string; roles?: string[] }"
@@ -310,6 +411,7 @@ pub enum Request {
         trivial,
         writes,
         needs = "seat",
+        door = "local",
         answers = "authored",
         edge = "the request's own cost"
     )]
@@ -317,9 +419,13 @@ pub enum Request {
         #[ts(type = "Request")]
         request: Box<Request>,
     },
+    /// Set one authored fact (`edit`: an address, a field, a value and the
+    /// date it holds from), chronicled as one `authored.set` event. A tag set
+    /// on keeps its exclusive group and joins the campaign's tags.
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "authored",
         edge = "players send intents"
@@ -336,6 +442,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "authored",
         edge = "one event for the whole batch"
@@ -360,6 +467,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "authored",
         edge = "one authored event, nothing deleted"
@@ -379,8 +487,17 @@ pub enum Request {
     },
     /// Bring a withdrawn subject back from `at_s` on (Redo), with every fact
     /// it had.
-    #[op(trivial, writes, gm, answers = "authored", edge = "one authored event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "authored",
+        edge = "one authored event"
+    )]
     Restore { address: String, at_s: i64 },
+    /// Every chronicled event about the subject at `address` or anything
+    /// under it, in order: id, kind, date, evidence and subjects.
     #[op(trivial, reads, answers = "history")]
     History {
         address: String,
@@ -390,6 +507,9 @@ pub enum Request {
         #[ts(optional)]
         changes: Option<bool>,
     },
+    /// The hash of the universe's state at `at_s`, whole or for the subjects
+    /// at or under `scope`: two devices agree on a state exactly when their
+    /// hashes do.
     #[op(light, reads, answers = "state_hash")]
     StateHash {
         #[serde(default)]
@@ -397,6 +517,8 @@ pub enum Request {
         scope: Option<String>,
         at_s: i64,
     },
+    /// Run the stack's flow `flow` on `inputs` (each a value with an optional
+    /// unit) and give every quantity it publishes, with the pack it came from.
     #[op(
         light,
         reads,
@@ -414,6 +536,8 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
+    /// How the stack's flow `flow` arrives at the quantity `kind` for `inputs`:
+    /// the steps, the blocks and the values on the way, in words.
     #[op(light, reads, answers = "explanation")]
     Explain {
         flow: String,
@@ -424,25 +548,47 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
+    /// One deterministic draw: number `counter` of the named `stream` at
+    /// `address`, from the universe's seed, as 16 hex digits and a fraction
+    /// in [0, 1). The same call gives the same draw on every device.
     #[op(trivial, reads, answers = "drawn")]
     Draw {
         address: String,
         stream: String,
         counter: u32,
     },
-    #[op(trivial, writes, needs = "seat", answers = "branch_opened")]
-    Branch { label: String },
-    #[op(trivial, writes, needs = "seat", answers = "authored")]
-    BranchSet { branch: String, edit: AuthoredEdit },
-    #[op(light, reads, answers = "state_hash")]
-    BranchStateHash { branch: String, at_s: i64 },
-    #[op(trivial, writes, gm, answers = "committed")]
-    Commit { branch: String, at_s: i64 },
-    #[op(trivial, writes, needs = "seat", answers = "discarded")]
-    Discard { branch: String },
+    /// Open a what-if branch of the universe named `label`, from the
+    /// chronicle as it stands; edits on it (`branch_set`) change nothing else
+    /// until it is committed or discarded. Gives the branch's id.
     #[op(
         trivial,
         writes,
+        needs = "seat",
+        door = "local",
+        answers = "branch_opened"
+    )]
+    Branch { label: String },
+    /// Set one authored fact on the what-if branch `branch` (as `set_authored`
+    /// on the main universe).
+    #[op(trivial, writes, needs = "seat", door = "local", answers = "authored")]
+    BranchSet { branch: String, edit: AuthoredEdit },
+    /// The hash of the what-if branch `branch`'s state at `at_s` (as
+    /// `state_hash`).
+    #[op(light, reads, answers = "state_hash")]
+    BranchStateHash { branch: String, at_s: i64 },
+    /// Keep the what-if branch `branch`: its edits join the universe's
+    /// chronicle as of `at_s`, and the branch closes.
+    #[op(trivial, writes, door = "shared", gm, answers = "committed")]
+    Commit { branch: String, at_s: i64 },
+    /// Throw away the what-if branch `branch` and everything on it.
+    #[op(trivial, writes, needs = "seat", door = "local", answers = "discarded")]
+    Discard { branch: String },
+    /// Start a long job (`job`: a benchmark or a sweep), to run in budgeted
+    /// steps with `step_job`. Gives the job's id and its total work units.
+    #[op(
+        trivial,
+        writes,
+        door = "local",
         needs = "seat",
         answers = "job_started",
         edge = "the job itself has a cost class by size"
@@ -452,12 +598,20 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "local",
         needs = "seat",
         answers("job_done", "job_progress"),
         edge = "budget bounds the work per call, so a step never blocks for long"
     )]
     StepJob { job: u32, budget: u32 },
-    #[op(trivial, writes, needs = "seat", answers = "job_cancelled")]
+    /// Stop the job `job` and drop its work.
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        answers = "job_cancelled"
+    )]
     CancelJob { job: u32 },
     /// The open universe's run manifest as it stands now (H5.6): the stack
     /// it runs on and the authored chronicle hash.
@@ -498,7 +652,7 @@ pub enum Request {
     },
     /// The Scanned button: flip `address` between the campaign's before and
     /// after views for `audience`. Chronicled; pressing again undoes. GM only.
-    #[op(trivial, writes, gm, answers = "scan_toggled")]
+    #[op(trivial, writes, door = "shared", gm, answers = "scan_toggled")]
     ScanToggle {
         address: String,
         audience: String,
@@ -508,7 +662,7 @@ pub enum Request {
     /// it, or with no `view` take the grant back. With `default`, `address` is
     /// the universe root and the view is the audience's starting view. One
     /// `observe.grant` event. GM only.
-    #[op(trivial, writes, gm, answers = "granted")]
+    #[op(trivial, writes, door = "shared", gm, answers = "granted")]
     Grant {
         address: String,
         audience: String,
@@ -551,6 +705,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "known_set",
         edge = "one grant event over the scope's addresses"
@@ -573,7 +728,14 @@ pub enum Request {
     },
     /// SV1: put back what one `set_known` changed (its `undo` id), as one
     /// more dated event. GM only.
-    #[op(trivial, writes, gm, answers = "known_set", edge = "one grant event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "known_set",
+        edge = "one grant event"
+    )]
     UndoKnown { undo: String, at_s: i64 },
     /// SV1: for each audience, how many things at or under `bounds` stand at
     /// each landmark at `at_s` (absent: now), counted only over what the
@@ -602,6 +764,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         answers = "looked_ahead",
         edge = "GM edit: a Solar System run to a cold white dwarf is about 0.2 M work units; weak devices ask the GM machine"
     )]
@@ -627,6 +790,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         gm,
         answers = "system_age_set",
         edge = "the campaign's galaxy grown once (about a second native) and a few hundred ring reads"
@@ -655,6 +819,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "committed",
         edge = "with accept system_age, the look-ahead again plus set_system_age"
@@ -687,7 +852,7 @@ pub enum Request {
     /// reconstructed. Nothing is recorded in an open universe.
     #[op(
         light,
-        writes,
+        reads,
         answers = "v3_imported",
         edge = "linear in the save; with reconstruct, heavy (a formation run per candidate history per system)"
     )]
@@ -708,6 +873,8 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
+        writes_when = "from_star",
         needs = "seat",
         answers = "formation_ran",
         edge = "one formation pipeline run; with pins, one per candidate history"
@@ -1699,6 +1866,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         gm,
         answers = "adopted",
         edge = "an import or one formation run, then one event per evidence class"
@@ -1903,6 +2071,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "local",
         gm,
         answers = "class_sampled",
         edge = "one atlas load, then per class a few dozen branch edits and one system resolve (a handful of classes: well under a second)"
@@ -2467,6 +2636,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "opening",
         needs = "seat",
         answers = "chronicle_imported",
         edge = "linear in the events; replaces the open universe"
@@ -2481,7 +2651,13 @@ pub enum Request {
     /// tier. `supersedes` corrects an earlier note (empty `text` withdraws
     /// it). Notes never change state; send the event only to the seats the
     /// response's `audience` includes.
-    #[op(light, writes, answers = "note_added", edge = "one event")]
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        answers = "note_added",
+        edge = "one event"
+    )]
     AddNote {
         address: String,
         #[serde(default)]
@@ -2518,7 +2694,13 @@ pub enum Request {
     /// The record: change a kept value (`provides.other.record.kept`, or
     /// `misc.<name>` for the GM). `value` null clears it. Refused unless
     /// `writer` (default `gm`) is one of the kind's writers.
-    #[op(light, writes, answers = "kept_set", edge = "one fold and one event")]
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        answers = "kept_set",
+        edge = "one fold and one event"
+    )]
     SetKept {
         address: String,
         kind: String,
@@ -2540,6 +2722,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         answers = "transferred",
         edge = "two reads of the natural amount at Survey, two kept changes"
     )]
@@ -2562,6 +2745,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         answers = "transferred",
         edge = "one fact, then a transfer"
     )]
@@ -2580,6 +2764,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         answers = "actor_added",
         edge = "one fold and one event"
     )]
@@ -2614,7 +2799,14 @@ pub enum Request {
     /// unit}}`, `{band: [q, q]}` or `{outline: [[x, y]...], frame}`.
     /// `withdraw` ends the holding in that slot. The layer is a pack's area
     /// layer or a GM's own `misc.*` one.
-    #[op(trivial, writes, gm, answers = "held", edge = "one record event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "held",
+        edge = "one record event"
+    )]
     Hold {
         place: String,
         layer: String,
@@ -2708,7 +2900,14 @@ pub enum Request {
     /// (each end's `place` conditions as `{a: {place}, b: {place}}`, an
     /// optional `rule` of its own, `counted` measures); without a rule the
     /// link is a charted lane. `withdraw` ends it.
-    #[op(trivial, writes, gm, answers = "link_set", edge = "one record event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "link_set",
+        edge = "one record event"
+    )]
     SetLink {
         id: String,
         a: String,
@@ -2779,6 +2978,7 @@ pub enum Request {
         trivial,
         writes,
         gm,
+        door = "shared",
         answers = "design_kept",
         edge = "one record event and one ship sum"
     )]
@@ -2821,11 +3021,106 @@ pub enum Request {
         #[ts(optional)]
         history: Option<bool>,
     },
+    /// Lights (track LT, one light design): a light someone placed, one
+    /// dated record event. It hangs off `parent` (a world, a generated
+    /// feature, a construct, a site) as `<parent>/light:<id>`. `at` is
+    /// `{lat_deg, lon_deg, up_m}` on a world's ground or `{x_m, y_m, z_m}` in
+    /// the parent's own frame; `aim` `{az_deg, el_deg}`. `flux_lm` is the
+    /// light given out (lumens), `beam_deg` the beam's half-angle (180 all
+    /// round), `colour_k` its colour temperature (absent: white), `spread_m`
+    /// how wide many lamps rolled into one spread (a city). A later call for
+    /// the same light replaces it (`on` false switches it off); `withdraw`
+    /// takes it away.
+    #[op(
+        trivial,
+        writes,
+        gm,
+        door = "shared",
+        answers = "light_set",
+        edge = "one record event"
+    )]
+    SetLight {
+        parent: String,
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        kind: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        name: Option<String>,
+        flux_lm: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        beam_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        colour_k: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        spread_m: Option<f64>,
+        #[ts(
+            type = "{ lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }"
+        )]
+        at: serde_json::Value,
+        #[serde(default)]
+        #[ts(optional, type = "{ az_deg: number, el_deg: number }")]
+        aim: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        on: Option<bool>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        audience: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        withdraw: Option<bool>,
+        at_s: i64,
+    },
+    /// Lights: the placed lights standing at `at_s` (absent: latest), on or
+    /// off, hung under `bounds` (absent: the whole universe), that
+    /// `audience` (absent: the GM) was told of; with `history`, every one by
+    /// date.
+    #[op(
+        light,
+        reads,
+        answers = "lights_listed",
+        edge = "every placed light inside the bounds, linear in the record's lights"
+    )]
+    LightsIn {
+        #[serde(default)]
+        #[ts(optional)]
+        bounds: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        history: Option<bool>,
+    },
     /// FT2: a civilisation's technology, one dated record event on an actor
     /// (or on the universe root, for the whole setting): a `level` on the
     /// setting's ladder, advances gained early (`gain`, "Develop it") or
     /// never taken up (`lose`). Plain data; nothing grows on its own.
-    #[op(trivial, writes, gm, answers = "tech_set", edge = "one record event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "tech_set",
+        edge = "one record event"
+    )]
     SetTech {
         holder: String,
         #[serde(default)]
@@ -2900,6 +3195,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "rules_stepped",
         edge = "one fold per pass, conditions linear in watched subjects (pairs: subjects x observers)"
@@ -2913,6 +3209,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "rules_decided",
         edge = "one fold and the proposal's effects"
@@ -2929,6 +3226,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "rules_policy_set",
         edge = "one record event"
@@ -3104,6 +3402,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         answers = "flight_logged",
         edge = "one record event, and one for each construct a split or join touches"
     )]
@@ -3335,6 +3634,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         answers = "flight_committed",
         edge = "one solve per leg, then one record event per piece"
     )]
@@ -3370,6 +3670,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         answers = "flight_changed",
         edge = "the log solved once, then a few record events"
     )]
@@ -3498,6 +3799,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "local",
         needs = "seat",
         answers = "flights_held",
         edge = "parses the logs; solved on the first read in each system"
@@ -3543,6 +3845,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         answers = "campaign_now_is",
         edge = "one universe event"
     )]
@@ -3572,7 +3875,14 @@ pub enum Request {
     Intents,
     /// Store the seat plan (as the chart room's `SeatPlan.seats`, plus
     /// `program` for a program-driven seat). A GM seat is always present.
-    #[op(trivial, writes, gm, answers = "seats_set", edge = "one record event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "seats_set",
+        edge = "one record event"
+    )]
     SetSeats {
         #[ts(type = "unknown[]")]
         seats: Vec<serde_json::Value>,
@@ -3585,6 +3895,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         needs = "seat",
         gm,
         answers = "intent_sent",
@@ -3609,6 +3920,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "created",
         edge = "one universe event and one record event per kept value"
@@ -3625,7 +3937,14 @@ pub enum Request {
         at_s: i64,
     },
     /// Take an object made from a template out of play (`retired`). Nothing is deleted.
-    #[op(trivial, writes, gm, answers = "retired", edge = "one universe event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "retired",
+        edge = "one universe event"
+    )]
     Retire {
         address: String,
         #[serde(default)]
@@ -3641,6 +3960,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "authored",
         edge = "the system's orbits at one time, one universe event"
@@ -3677,6 +3997,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "construct_split",
         edge = "one universe event"
@@ -3703,6 +4024,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "constructs_joined",
         edge = "one universe event"
@@ -3725,6 +4047,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "construct_mounted",
         edge = "one universe event"
@@ -3786,6 +4109,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "construct_released",
         edge = "one universe event"
@@ -3821,6 +4145,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "propellant_transferred",
         edge = "one record event"
@@ -3873,6 +4198,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "intent_decided",
         edge = "the intent's own request"
@@ -3902,6 +4228,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "program_attached",
         edge = "one record event"
@@ -3916,6 +4243,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "program_detached",
         edge = "one record event"
@@ -3927,6 +4255,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "programs_stepped",
         edge = "per running program (at most the campaign's limit) one scene, a few conditions and one intent, then a rules step"
@@ -3961,6 +4290,8 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
+        writes_when = "apply",
         gm,
         answers = "sector_import",
         edge = "one code-sheet plan per world line; with grow, up to 6 pinned formation runs per world (heavy for a whole sector)"
@@ -4008,6 +4339,8 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
+        writes_when = "apply",
         gm,
         answers = "profile_rolled",
         edge = "one code reading of one world, then a few dice"
@@ -4076,6 +4409,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         gm,
         answers = "home_set",
         edge = "reads the chosen halo's cell to check it, then one record event"
@@ -4103,6 +4437,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         gm,
         answers = "star_slot_set",
         edge = "draws the chosen star (or searches up to 343 cells of 10 pc round the Sun's place), then two to three record events"
@@ -4536,6 +4871,7 @@ pub enum Request {
     #[op(
         medium,
         writes,
+        door = "shared",
         gm,
         answers = "star_promoted",
         edge = "draws the star once and stores its whole description in the record"
@@ -4622,7 +4958,14 @@ pub enum Request {
     },
     /// Adopt one dressing candidate: an authored object from its template
     /// under the world, marked with the pack, rule and candidate. GM only.
-    #[op(light, writes, gm, answers = "created", edge = "one template creation")]
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        gm,
+        answers = "created",
+        edge = "one template creation"
+    )]
     AdoptDressing {
         candidate: String,
         #[serde(default)]
@@ -4635,6 +4978,7 @@ pub enum Request {
     #[op(
         trivial,
         writes,
+        door = "shared",
         gm,
         answers = "dressing_held",
         edge = "one record fact"
@@ -4707,7 +5051,14 @@ pub enum Request {
     /// Names not yet fixed change at once. With `rename_fixed`, fixed names
     /// beneath that the new scheme now governs are renamed from it in the
     /// same event, dated `at_s` (the history keeps the old ones). GM only.
-    #[op(light, writes, gm, answers = "authored", edge = "one authored event")]
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        gm,
+        answers = "authored",
+        edge = "one authored event"
+    )]
     SetNaming {
         address: String,
         layer: String,
@@ -4726,7 +5077,14 @@ pub enum Request {
     /// on: plain text that always wins and never follows its parent. No
     /// `text` takes the typed name away, so the drawn or fixed name shows
     /// again ("follow the parent again"). GM only.
-    #[op(trivial, writes, gm, answers = "authored", edge = "one authored event")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        gm,
+        answers = "authored",
+        edge = "one authored event"
+    )]
     Rename {
         address: String,
         #[serde(default)]
@@ -4744,6 +5102,7 @@ pub enum Request {
     #[op(
         light,
         writes,
+        door = "shared",
         gm,
         answers = "authored",
         edge = "draws the names under one address, one event"
@@ -4765,6 +5124,25 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         pack: Option<String>,
+    },
+    /// A shipped block as a form a person can change (block editing
+    /// design 10): its formula, every letter with the line it comes in on,
+    /// the ports it keeps, and what the form cannot carry, in words. A
+    /// block written in Rust has no form and says so. `box` is the id the
+    /// edited working will take (default `local.<block's last word>`).
+    /// Read-only: the edited form goes into a change set as `make block`
+    /// then `fill`.
+    #[op(
+        light,
+        reads,
+        answers = "block_form",
+        edge = "reads one block's formula entry; read only"
+    )]
+    FormOfBlock {
+        block: String,
+        #[serde(rename = "box", default)]
+        #[ts(optional)]
+        r#box: Option<String>,
     },
     /// Draft one physics block from a form and check it (the block
     /// creator; drive API design 4.7). `form` is one Equation: its worded
@@ -5103,6 +5481,9 @@ pub enum Response {
     StackRejected {
         report: String,
         issues: Vec<String>,
+    },
+    PackFingerprints {
+        fingerprints: Vec<String>,
     },
     UniverseOpened {
         root: String,
@@ -5792,6 +6173,19 @@ pub enum Response {
     DesignsListed {
         #[ts(type = "unknown[]")]
         designs: Vec<serde_json::Value>,
+    },
+    /// `set_light`: the light as stored.
+    LightSet {
+        light: String,
+        event_id: String,
+        #[ts(type = "unknown")]
+        record: serde_json::Value,
+        record_hash: String,
+    },
+    /// `lights_in`: each light as stored.
+    LightsListed {
+        #[ts(type = "unknown[]")]
+        lights: Vec<serde_json::Value>,
     },
     /// `set_tech`: the event's id.
     TechSet {
@@ -6565,6 +6959,18 @@ pub enum Response {
     PackReports {
         #[ts(type = "unknown")]
         reports: serde_json::Value,
+    },
+    /// `form_of_block`: the block's form, the pack its formula is from, and
+    /// what the form cannot carry, in words.
+    BlockForm {
+        block: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pack: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        form: Option<crate::block_maker::BlockForm>,
+        says: Vec<String>,
     },
     /// `check_block`: the drafted box, whether it passes, and why not.
     BlockChecked {

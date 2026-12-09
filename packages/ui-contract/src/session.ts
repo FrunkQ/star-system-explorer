@@ -197,6 +197,13 @@ export interface ViewSession {
   readonly asking?: number;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
   watchAsking?(listener: (asking: number) => void): () => void;
+  /**
+   * Called with the universe's state hash as the kernel returned it with each change applied through this session, the
+   * moment the change lands. A screen that shows the state hash takes it from here rather than asking again: a fresh ask
+   * waits its turn behind queued reads, and an Undo that puts back an earlier state shows that state's hash at once.
+   * Returns a function that stops watching.
+   */
+  watchHash?(listener: (stateHash: string) => void): () => void;
   send(intent: Intent): Promise<IntentResult>;
   /** The events at an address, oldest first; with `changes`, each event's fact changes at exactly that address. */
   history(address: string, opts?: { changes?: boolean }): Promise<HistoryEvent[]>;
@@ -306,6 +313,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
+  lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
+  setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
@@ -514,6 +525,8 @@ export interface ViewSession {
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
   flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
+  formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
   checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
   /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
@@ -658,6 +671,7 @@ export type TrialResult<T> = { ok: true; stack_hash: string; result: T } | { ok:
 type Raw = { type: string; [k: string]: unknown };
 
 /** The kernel's answer to `check_block`: the drafted box, whether it passes, and why not, in words. */
+export type BlockFormAnswer = Extract<Answer<"form_of_block">, { type: "block_form" }>;
 export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
 /** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
 export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
@@ -806,6 +820,10 @@ export class Session implements ViewSession {
 
   get asking(): number {
     return this.#asking;
+  }
+
+  watchHash(listener: (stateHash: string) => void): () => void {
+    return this[APPLIED]((_, r) => listener(r.state_hash));
   }
 
   watchAsking(listener: (asking: number) => void): () => void {
@@ -1001,6 +1019,12 @@ export class Session implements ViewSession {
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
+    const r = await this.#call({ op: "form_of_block", ...ask });
+    if (r.type === "block_form") return { ok: true as const, result: r as unknown as BlockFormAnswer };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async checkBlock(ask: Omit<Ask<"check_block">, "op">) {
     const r = await this.#call({ op: "check_block", ...ask });
     if (r.type === "block_checked") return { ok: true as const, result: r as unknown as BlockChecked };
@@ -1082,7 +1106,10 @@ export class Session implements ViewSession {
   #applying: Promise<unknown> = Promise.resolve();
   #apply(intent: Intent, replay = false): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
-      const r = await this.#applyRaw(intent, replay);
+      // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
+      // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the
+      // old world meanwhile.
+      const r = await this.urgently(() => this.#applyRaw(intent, replay));
       this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
@@ -1194,7 +1221,7 @@ export class Session implements ViewSession {
   /** One system through the formation pipeline. Pure: nothing is written to the open universe. */
   async runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master generates systems" };
-    const r = await this.#call({ op: "run_formation", ...req });
+    const r = await this.#readOrWrite({ op: "run_formation", ...req });
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1818,7 +1845,7 @@ export class Session implements ViewSession {
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "waiting for the game master" };
   }
 
-  /** A request that writes only when applied (writes.ts WRITE_WHEN_APPLIED): a preview reads, an applied one goes through the write intent. The kernel's reply either way. */
+  /** A request that writes only when asked (its op's `writesWhen` field, writes.ts): a preview reads, a write goes through the write intent. The kernel's reply either way. */
   async #readOrWrite(request: { op: WriteOp } & Record<string, unknown>): Promise<Raw> {
     if (doorFor(request) === "read") return this.#call(request);
     const { op, ...ask } = request;
@@ -1981,6 +2008,17 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "lights_in", ...ask });
+    return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_light", { ...d });
+    return !w.ok ? w : w.reply.type === "light_set" ? { ok: true, light: String(w.reply.light) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

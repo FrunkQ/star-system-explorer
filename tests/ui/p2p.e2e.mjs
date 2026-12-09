@@ -108,7 +108,7 @@ try {
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, named);
     const seated = await gmHash();
     const veshLink = await panel.locator("[data-seat-link^='empire-vesh-']").getAttribute("href");
-    assert.match(veshLink, /join=[a-z0-9]+&seat=empire-vesh-[0-9a-f]{6}&key=[0-9a-f]{24}$/, "a seat's link carries its join key");
+    assert.match(veshLink, /join=[a-z0-9]+&seat=empire-vesh-[0-9a-f]{6}#key=[0-9a-f]{24}$/, "a seat's link carries its join key, in the fragment");
     const veshWindow = async (label) => {
       const p = await context.newPage();
       await p.setViewportSize({ width: 1280, height: 900 });

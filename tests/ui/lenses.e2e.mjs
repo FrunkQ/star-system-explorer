@@ -120,7 +120,7 @@ try {
     await pack.click();
     const file = await (await download).path();
     const doc = JSON.parse(await (await import("node:fs/promises")).readFile(file, "utf8"));
-    assert.equal(doc.format, "sse.pack/1");
+    assert.equal(doc.format, "sse.pack/2");
     const before = JSON.stringify(doc.provides.other.lenses);
     await dlg.getByRole("button", { name: "Close" }).click();
     assert.deepEqual(await fields(), ["Orbit", "Surface"], "the card keeps the scene's order");

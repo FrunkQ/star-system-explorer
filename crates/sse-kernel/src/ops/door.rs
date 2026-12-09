@@ -15,6 +15,32 @@ impl Kernel {
         })
     }
 
+    pub(crate) fn pack_fingerprint(
+        &mut self,
+        args::PackFingerprint { packs }: args::PackFingerprint,
+    ) -> Result<Response, Response> {
+        let fingerprints = if packs.is_empty() {
+            self.stack
+                .as_ref()
+                .map(|(s, _)| {
+                    s.packs
+                        .iter()
+                        .map(|(id, version, hash)| format!("{id}@{version}#{}", hash.hex()))
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            let mut out = Vec::new();
+            for (i, p) in packs.iter().enumerate() {
+                let m = sse_pack::PackManifest::from_value(p)
+                    .map_err(|e| err("bad_pack", format!("pack {i}: {e}")))?;
+                out.push(m.fingerprint());
+            }
+            out
+        };
+        Ok(Response::PackFingerprints { fingerprints })
+    }
+
     pub(crate) fn load_stack(
         &mut self,
         args::LoadStack { packs }: args::LoadStack,

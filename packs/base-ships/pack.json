@@ -1,5 +1,5 @@
 {
-  "format": "sse.pack/1",
+  "format": "sse.pack/2",
   "id": "sse.base-ships",
   "version": "0.2.0",
   "kind": [
@@ -221,6 +221,7 @@
             "why": "white thermal blankets on the modules, foil-wrapped tanks, a bare metal truss, black high-emissivity radiators",
             "surfaces": {
               "hull": {
+                "material": "blanket-white",
                 "albedo": [
                   0.78,
                   0.78,
@@ -230,6 +231,7 @@
                 "metalness": 0.0
               },
               "tanks": {
+                "material": "foil-silver",
                 "albedo": [
                   0.7,
                   0.68,
@@ -239,6 +241,7 @@
                 "metalness": 0.4
               },
               "radiators": {
+                "material": "radiator-black",
                 "albedo": [
                   0.05,
                   0.05,
@@ -248,6 +251,7 @@
                 "metalness": 0.1
               },
               "spine": {
+                "material": "truss-metal",
                 "albedo": [
                   0.4,
                   0.41,
@@ -257,6 +261,7 @@
                 "metalness": 0.8
               },
               "drive": {
+                "material": "drive-metal",
                 "albedo": [
                   0.18,
                   0.18,
@@ -266,6 +271,7 @@
                 "metalness": 0.9
               },
               "shield": {
+                "material": "ablator",
                 "albedo": [
                   0.12,
                   0.1,
@@ -316,6 +322,7 @@
             "why": "one gunmetal skin, black radiator fins",
             "surfaces": {
               "hull": {
+                "material": "gunmetal",
                 "albedo": [
                   0.26,
                   0.28,
@@ -325,6 +332,7 @@
                 "metalness": 0.6
               },
               "tanks": {
+                "material": "gunmetal",
                 "albedo": [
                   0.26,
                   0.28,
@@ -334,6 +342,7 @@
                 "metalness": 0.6
               },
               "radiators": {
+                "material": "radiator-black",
                 "albedo": [
                   0.04,
                   0.04,
@@ -343,6 +352,7 @@
                 "metalness": 0.1
               },
               "spine": {
+                "material": "gunmetal",
                 "albedo": [
                   0.26,
                   0.28,
@@ -352,6 +362,7 @@
                 "metalness": 0.6
               },
               "drive": {
+                "material": "drive-metal",
                 "albedo": [
                   0.12,
                   0.12,
@@ -361,6 +372,7 @@
                 "metalness": 0.9
               },
               "shield": {
+                "material": "ablator",
                 "albedo": [
                   0.08,
                   0.08,
@@ -909,6 +921,7 @@
         "why": "white hull plating, dark glass and solar cells, a bare metal truss, black radiators, grey rock and soil",
         "surfaces": {
           "hull": {
+            "material": "paint-white",
             "albedo": [
               0.74,
               0.74,
@@ -918,6 +931,7 @@
             "metalness": 0.05
           },
           "habitat": {
+            "material": "paint-white",
             "albedo": [
               0.62,
               0.63,
@@ -927,6 +941,7 @@
             "metalness": 0.3
           },
           "glass": {
+            "material": "glass-dark",
             "albedo": [
               0.06,
               0.08,
@@ -936,6 +951,7 @@
             "metalness": 0.6
           },
           "truss": {
+            "material": "truss-metal",
             "albedo": [
               0.4,
               0.41,
@@ -945,6 +961,7 @@
             "metalness": 0.8
           },
           "radiators": {
+            "material": "radiator-black",
             "albedo": [
               0.05,
               0.05,
@@ -954,6 +971,7 @@
             "metalness": 0.1
           },
           "solar": {
+            "material": "solar-cells",
             "albedo": [
               0.04,
               0.05,
@@ -963,6 +981,7 @@
             "metalness": 0.5
           },
           "rock": {
+            "material": "rock",
             "albedo": [
               0.22,
               0.2,
@@ -972,6 +991,7 @@
             "metalness": 0.0
           },
           "dock": {
+            "material": "dock-paint",
             "albedo": [
               0.85,
               0.6,
@@ -981,7 +1001,881 @@
             "metalness": 0.3
           }
         }
-      }
+      },
+      "built_textures": [
+        {
+          "id": "panels",
+          "name": "Panels",
+          "why": "square plates 1 m across with dark seams, each a little different in shade; a layer's scale sets the plate size",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 1,
+              "h_m": 1,
+              "stagger": 0,
+              "mortar_m": 0.02,
+              "out": "shade",
+              "seed": 3
+            }
+          ]
+        },
+        {
+          "id": "staggered-plating",
+          "name": "Staggered plating",
+          "why": "plates 2 m by 1 m laid like brickwork",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 2,
+              "h_m": 1,
+              "stagger": 0.5,
+              "mortar_m": 0.015,
+              "out": "shade",
+              "seed": 5
+            }
+          ]
+        },
+        {
+          "id": "hex-plating",
+          "name": "Hex plating",
+          "why": "six-sided plates 1 m across the flats",
+          "steps": [
+            {
+              "op": "hexes",
+              "size_m": 1,
+              "edge_m": 0.03,
+              "out": "shade",
+              "seed": 7
+            }
+          ]
+        },
+        {
+          "id": "tiles",
+          "name": "Tiles",
+          "why": "heat tiles 15 cm square with narrow gaps",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 0.15,
+              "h_m": 0.15,
+              "stagger": 0,
+              "mortar_m": 0.006,
+              "out": "shade",
+              "seed": 11
+            }
+          ]
+        },
+        {
+          "id": "bands",
+          "name": "Bands",
+          "why": "a band a quarter of every 4 m, round a hull",
+          "steps": [
+            {
+              "op": "stripes",
+              "period_m": 4,
+              "width": 0.25,
+              "soft": 0.01
+            }
+          ]
+        },
+        {
+          "id": "chevrons",
+          "name": "Chevrons",
+          "why": "arrowhead stripes 1 m apart, for docking marks and hazard paint",
+          "steps": [
+            {
+              "op": "repeat",
+              "angle_deg": 90
+            },
+            {
+              "op": "stripes",
+              "period_m": 1.2,
+              "out": "ramp"
+            },
+            {
+              "op": "repeat",
+              "angle_deg": -90
+            },
+            {
+              "op": "bend",
+              "by": 1,
+              "amount_m": 0.9,
+              "axis": "x"
+            },
+            {
+              "op": "stripes",
+              "period_m": 1,
+              "width": 0.5,
+              "soft": 0.02
+            }
+          ]
+        },
+        {
+          "id": "corrugation",
+          "name": "Ribs and corrugation",
+          "why": "rounded ridges every 10 cm, for relief",
+          "steps": [
+            {
+              "op": "stripes",
+              "period_m": 0.1,
+              "width": 0.5,
+              "soft": 0.5
+            }
+          ]
+        },
+        {
+          "id": "ridged-foil",
+          "name": "Ridged foil",
+          "why": "crinkled insulation foil: creases about 8 cm apart over a slow ripple",
+          "steps": [
+            {
+              "op": "cells",
+              "size_m": 0.08,
+              "jitter": 1,
+              "edge": 0.3,
+              "out": "edge",
+              "seed": 13
+            },
+            {
+              "op": "noise",
+              "size_m": 0.3,
+              "octaves": 3,
+              "seed": 17
+            },
+            {
+              "op": "mix",
+              "a": 0,
+              "b": 1,
+              "amount": 0.45
+            }
+          ]
+        },
+        {
+          "id": "rivets",
+          "name": "Rivets",
+          "why": "rivet heads 10 cm apart along the seams of 1 m plates",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 1,
+              "h_m": 1,
+              "stagger": 0,
+              "mortar_m": 0.12,
+              "invert": true
+            },
+            {
+              "op": "dots",
+              "period_m": 0.1,
+              "radius": 0.2,
+              "soft": 0.04
+            },
+            {
+              "op": "multiply",
+              "a": 0,
+              "b": 1
+            }
+          ]
+        },
+        {
+          "id": "weld-seams",
+          "name": "Weld seams",
+          "why": "wandering weld beads between plates 2 m by 1 m",
+          "steps": [
+            {
+              "op": "noise",
+              "size_m": 0.05,
+              "octaves": 2,
+              "seed": 19
+            },
+            {
+              "op": "bend",
+              "by": 0,
+              "amount_m": 0.015
+            },
+            {
+              "op": "bricks",
+              "w_m": 2,
+              "h_m": 1,
+              "stagger": 0.5,
+              "mortar_m": 0.025,
+              "invert": true
+            }
+          ]
+        },
+        {
+          "id": "brushed",
+          "name": "Brushed streaks",
+          "why": "fine streaks along the surface's first direction, as brushed metal",
+          "steps": [
+            {
+              "op": "noise",
+              "size_m": 0.3,
+              "octaves": 3,
+              "seed": 23
+            },
+            {
+              "op": "bend",
+              "by": 0,
+              "amount_m": 0.02,
+              "axis": "y"
+            },
+            {
+              "op": "repeat",
+              "angle_deg": 90
+            },
+            {
+              "op": "stripes",
+              "period_m": 0.004,
+              "width": 0.5,
+              "soft": 0.5
+            },
+            {
+              "op": "noise",
+              "size_m": 0.05,
+              "seed": 29
+            },
+            {
+              "op": "mix",
+              "a": 3,
+              "b": 4,
+              "amount": 0.4
+            }
+          ]
+        },
+        {
+          "id": "grime",
+          "name": "Wear and grime",
+          "why": "blotches of grime and scuffing, metres across with finer speckle; high is clean",
+          "steps": [
+            {
+              "op": "noise",
+              "size_m": 1.5,
+              "octaves": 4,
+              "gain": 0.55,
+              "seed": 31
+            },
+            {
+              "op": "noise",
+              "size_m": 0.2,
+              "octaves": 2,
+              "seed": 37
+            },
+            {
+              "op": "mix",
+              "a": 0,
+              "b": 1,
+              "amount": 0.35,
+              "lo": 0.3,
+              "hi": 0.75
+            }
+          ]
+        },
+        {
+          "id": "solar-cells",
+          "name": "Solar cells",
+          "why": "cells 15.6 cm square in modules about 1 m by 0.65 m; high in the gaps",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 0.156,
+              "h_m": 0.156,
+              "stagger": 0,
+              "mortar_m": 0.006
+            },
+            {
+              "op": "bricks",
+              "w_m": 1.1,
+              "h_m": 0.65,
+              "stagger": 0,
+              "mortar_m": 0.03
+            },
+            {
+              "op": "multiply",
+              "a": 0,
+              "b": 1,
+              "invert": true
+            }
+          ]
+        },
+        {
+          "id": "mesh",
+          "name": "Mesh",
+          "why": "a square wire mesh 5 cm across; high on the wires (for cut-outs and grilles)",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 0.05,
+              "h_m": 0.05,
+              "stagger": 0,
+              "mortar_m": 0.012,
+              "invert": true
+            }
+          ]
+        },
+        {
+          "id": "window-rows",
+          "name": "Window rows",
+          "why": "rows of windows 0.6 m by 1.2 m, every 1.2 m along and 1.8 m round; high in the window",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 1.2,
+              "h_m": 1.8,
+              "stagger": 0,
+              "mortar_m": 0.6
+            }
+          ]
+        },
+        {
+          "id": "camouflage",
+          "name": "Blotch camouflage",
+          "why": "soft-edged blotches a few metres across",
+          "steps": [
+            {
+              "op": "noise",
+              "size_m": 1,
+              "octaves": 2,
+              "seed": 41
+            },
+            {
+              "op": "bend",
+              "by": 0,
+              "amount_m": 0.8
+            },
+            {
+              "op": "noise",
+              "size_m": 2.5,
+              "octaves": 3,
+              "seed": 43,
+              "lo": 0.47,
+              "hi": 0.53
+            }
+          ]
+        }
+      ],
+      "built_materials": [
+        {
+          "id": "paint-white",
+          "name": "White paint",
+          "why": "painted plating",
+          "colour": [
+            0.78,
+            0.78,
+            0.75
+          ],
+          "roughness": 0.5,
+          "layers": [
+            {
+              "texture": "panels",
+              "strength": 0.3
+            },
+            {
+              "texture": "grime",
+              "strength": 0.25,
+              "drives": [
+                "colour",
+                "rough"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "blanket-white",
+          "name": "Thermal blanket",
+          "why": "white woven thermal blanket over the modules, a soft sheen",
+          "colour": [
+            0.8,
+            0.8,
+            0.77
+          ],
+          "roughness": 0.85,
+          "sheen": 0.6,
+          "sheen_colour": [
+            0.9,
+            0.92,
+            0.96
+          ],
+          "layers": [
+            {
+              "texture": "panels",
+              "strength": 0.25,
+              "drives": [
+                "colour",
+                "relief"
+              ],
+              "relief_m": 0.004
+            }
+          ]
+        },
+        {
+          "id": "foil-gold",
+          "name": "Gold foil",
+          "why": "gold insulation foil, crinkled, with a thin-film shimmer",
+          "colour": [
+            0.75,
+            0.52,
+            0.2
+          ],
+          "metallic": 0.9,
+          "roughness": 0.35,
+          "shimmer": 0.3,
+          "shimmer_nm": [
+            300,
+            600
+          ],
+          "layers": [
+            {
+              "texture": "ridged-foil",
+              "strength": 0.8,
+              "drives": [
+                "relief",
+                "rough"
+              ],
+              "relief_m": 0.003
+            }
+          ]
+        },
+        {
+          "id": "foil-silver",
+          "name": "Silver foil",
+          "why": "silvered insulation foil, crinkled",
+          "colour": [
+            0.85,
+            0.85,
+            0.86
+          ],
+          "metallic": 1,
+          "roughness": 0.3,
+          "layers": [
+            {
+              "texture": "ridged-foil",
+              "strength": 0.8,
+              "drives": [
+                "relief",
+                "rough"
+              ],
+              "relief_m": 0.003
+            }
+          ]
+        },
+        {
+          "id": "gunmetal",
+          "name": "Gunmetal",
+          "why": "one dark metal skin under a clear coat",
+          "colour": [
+            0.26,
+            0.28,
+            0.31
+          ],
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "clearcoat": 0.3,
+          "layers": [
+            {
+              "texture": "staggered-plating",
+              "strength": 0.25,
+              "drives": [
+                "colour",
+                "relief"
+              ],
+              "relief_m": 0.003
+            }
+          ]
+        },
+        {
+          "id": "truss-metal",
+          "name": "Bare aluminium",
+          "why": "brushed bare metal for trusses and booms",
+          "colour": [
+            0.4,
+            0.41,
+            0.43
+          ],
+          "metallic": 0.8,
+          "roughness": 0.4,
+          "brushed": 0.6,
+          "layers": [
+            {
+              "texture": "brushed",
+              "strength": 0.3,
+              "drives": [
+                "colour",
+                "rough"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "drive-metal",
+          "name": "Drive metal",
+          "why": "dark steel, heat-tinted near the drive",
+          "colour": [
+            0.18,
+            0.18,
+            0.2
+          ],
+          "metallic": 0.9,
+          "roughness": 0.35,
+          "shimmer": 0.4,
+          "shimmer_nm": [
+            280,
+            520
+          ],
+          "layers": [
+            {
+              "texture": "grime",
+              "strength": 0.4,
+              "drives": [
+                "colour",
+                "rough"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "radiator-black",
+          "name": "Radiator black",
+          "why": "black high-emissivity radiator panels",
+          "colour": [
+            0.05,
+            0.05,
+            0.06
+          ],
+          "metallic": 0.1,
+          "roughness": 0.5,
+          "layers": [
+            {
+              "texture": "panels",
+              "strength": 0.4,
+              "drives": [
+                "colour",
+                "relief"
+              ],
+              "relief_m": 0.003
+            }
+          ]
+        },
+        {
+          "id": "ablator",
+          "name": "Ablator",
+          "why": "dark charred ablative shield",
+          "colour": [
+            0.12,
+            0.1,
+            0.09
+          ],
+          "roughness": 0.9,
+          "layers": [
+            {
+              "texture": "grime",
+              "strength": 0.6
+            },
+            {
+              "texture": "ridged-foil",
+              "scale": 4,
+              "strength": 0.4,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.004
+            }
+          ]
+        },
+        {
+          "id": "ceramic-tiles",
+          "name": "Ceramic tiles",
+          "why": "black heat tiles with pale gaps",
+          "colour": [
+            0.08,
+            0.08,
+            0.085
+          ],
+          "roughness": 0.8,
+          "layers": [
+            {
+              "texture": "tiles",
+              "strength": 0.5,
+              "drives": [
+                "colour",
+                "relief"
+              ],
+              "relief_m": 0.003
+            },
+            {
+              "texture": "grime",
+              "strength": 0.3
+            }
+          ]
+        },
+        {
+          "id": "glass-clear",
+          "name": "Clear glass",
+          "why": "clear glass or a clear dome; see-through on WebGPU, plain transparency on phones",
+          "colour": [
+            0.9,
+            0.9,
+            0.9
+          ],
+          "roughness": 0.05,
+          "see_through": 0.9,
+          "tint": [
+            0.92,
+            0.97,
+            0.95
+          ],
+          "thickness_m": 0.02,
+          "ior": 1.5,
+          "clearcoat": 1
+        },
+        {
+          "id": "glass-dark",
+          "name": "Dark glass",
+          "why": "dark reflective glass",
+          "colour": [
+            0.06,
+            0.08,
+            0.1
+          ],
+          "metallic": 0.6,
+          "roughness": 0.1,
+          "clearcoat": 1
+        },
+        {
+          "id": "solar-cells",
+          "name": "Solar cells",
+          "why": "dark blue cells under glass, pale gaps between them",
+          "colour": [
+            0.04,
+            0.05,
+            0.12
+          ],
+          "metallic": 0.5,
+          "roughness": 0.25,
+          "clearcoat": 0.6,
+          "layers": [
+            {
+              "texture": "solar-cells",
+              "strength": 0.7,
+              "tint": [
+                0.55,
+                0.6,
+                0.7
+              ]
+            }
+          ]
+        },
+        {
+          "id": "window-lit",
+          "name": "Lit windows",
+          "why": "dark glass with warm light behind it; goes dark with the craft's power",
+          "colour": [
+            0.05,
+            0.06,
+            0.08
+          ],
+          "roughness": 0.2,
+          "glow": 0.8,
+          "glow_colour": [
+            1,
+            0.85,
+            0.56
+          ],
+          "glow_is": "light"
+        },
+        {
+          "id": "dark-opening",
+          "name": "Dark opening",
+          "why": "the dark inside of an opening",
+          "colour": [
+            0.08,
+            0.09,
+            0.11
+          ],
+          "roughness": 0.8
+        },
+        {
+          "id": "rock",
+          "name": "Rock",
+          "why": "grey rock and soil",
+          "colour": [
+            0.22,
+            0.2,
+            0.18
+          ],
+          "roughness": 0.95,
+          "layers": [
+            {
+              "texture": "grime",
+              "scale": 3,
+              "strength": 0.5
+            },
+            {
+              "texture": "ridged-foil",
+              "scale": 8,
+              "strength": 0.6,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.05
+            }
+          ]
+        },
+        {
+          "id": "dock-paint",
+          "name": "Docking paint",
+          "why": "orange paint with dark chevrons",
+          "colour": [
+            0.85,
+            0.6,
+            0.2
+          ],
+          "metallic": 0.3,
+          "roughness": 0.5,
+          "layers": [
+            {
+              "texture": "chevrons",
+              "strength": 0.85,
+              "tint": [
+                0.03,
+                0.03,
+                0.03
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hazard-stripes",
+          "name": "Hazard stripes",
+          "why": "yellow and black chevrons",
+          "colour": [
+            0.9,
+            0.7,
+            0.05
+          ],
+          "roughness": 0.5,
+          "layers": [
+            {
+              "texture": "chevrons",
+              "scale": 0.5,
+              "strength": 1,
+              "tint": [
+                0.02,
+                0.02,
+                0.02
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chrome",
+          "name": "Chrome",
+          "why": "a mirror finish",
+          "colour": [
+            0.95,
+            0.95,
+            0.95
+          ],
+          "metallic": 1,
+          "roughness": 0.05
+        },
+        {
+          "id": "carbon-composite",
+          "name": "Carbon composite",
+          "why": "black composite under a deep clear coat",
+          "colour": [
+            0.03,
+            0.03,
+            0.035
+          ],
+          "roughness": 0.4,
+          "clearcoat": 1,
+          "layers": [
+            {
+              "texture": "hex-plating",
+              "scale": 0.02,
+              "strength": 0.3
+            }
+          ]
+        },
+        {
+          "id": "copper",
+          "name": "Copper",
+          "why": "bare copper",
+          "colour": [
+            0.95,
+            0.64,
+            0.54
+          ],
+          "metallic": 1,
+          "roughness": 0.3,
+          "shimmer": 0.15
+        },
+        {
+          "id": "pearl",
+          "name": "Pearl",
+          "why": "white with a pearly shimmer under a clear coat",
+          "colour": [
+            0.85,
+            0.85,
+            0.85
+          ],
+          "roughness": 0.3,
+          "clearcoat": 0.8,
+          "shimmer": 0.6,
+          "shimmer_nm": [
+            400,
+            800
+          ]
+        },
+        {
+          "id": "camouflage-grey",
+          "name": "Grey camouflage",
+          "why": "two greys in soft blotches",
+          "colour": [
+            0.35,
+            0.37,
+            0.36
+          ],
+          "roughness": 0.6,
+          "layers": [
+            {
+              "texture": "camouflage",
+              "strength": 1,
+              "tint": [
+                0.15,
+                0.17,
+                0.17
+              ]
+            },
+            {
+              "texture": "panels",
+              "scale": 2,
+              "strength": 0.2
+            }
+          ]
+        },
+        {
+          "id": "grille",
+          "name": "Grille",
+          "why": "a metal mesh you can see through",
+          "colour": [
+            0.3,
+            0.3,
+            0.32
+          ],
+          "metallic": 0.7,
+          "roughness": 0.5,
+          "layers": [
+            {
+              "texture": "mesh",
+              "strength": 1,
+              "drives": [
+                "cut"
+              ]
+            }
+          ]
+        }
+      ]
     }
   }
 }

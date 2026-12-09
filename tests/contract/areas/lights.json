@@ -1,0 +1,13 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "lt1", "seed": "lt1"},
+ {"op": "set_light", "parent": "u:lt1/sys:0/body:3/feature:lava-tube@3.2.7.1", "id": "camp", "kind": "lamp", "name": "camp lamp", "flux_lm": 1000, "at": {"lat_deg": 18.65, "lon_deg": -133.8, "up_m": 1.5}, "audience": "everyone", "reason": "the party's camp in the tube", "at_s": 100},
+ {"op": "set_light", "parent": "u:lt1/construct:kestrel", "id": "flood-1", "kind": "floodlight", "flux_lm": 100000, "beam_deg": 30, "colour_k": 5000, "at": {"x_m": 2, "y_m": 0.5, "z_m": -1}, "aim": {"az_deg": 90, "el_deg": -40}, "at_s": 100},
+ {"op": "set_light", "parent": "u:lt1/sys:0/body:3", "id": "port", "kind": "city", "flux_lm": 4e9, "spread_m": 12000, "colour_k": 3000, "at": {"lat_deg": -4.5, "lon_deg": 137.4}, "at_s": 200},
+ {"op": "lights_in", "bounds": "u:lt1/sys:0/body:3"},
+ {"op": "set_light", "parent": "u:lt1/sys:0/body:3/feature:lava-tube@3.2.7.1", "id": "camp", "kind": "lamp", "flux_lm": 1000, "at": {"lat_deg": 18.65, "lon_deg": -133.8, "up_m": 1.5}, "on": false, "audience": "everyone", "at_s": 300},
+ {"op": "lights_in", "bounds": "u:lt1/sys:0/body:3", "audience": "seat:ana", "at_s": 250},
+ {"op": "lights_in", "history": true},
+ {"op": "set_light", "parent": "u:lt1/sys:0/body:3", "id": "bad", "flux_lm": 0, "at": {"lat_deg": 0, "lon_deg": 0}, "at_s": 400},
+ {"op": "set_light", "parent": "u:lt1/sys:0/body:3", "id": "bad", "flux_lm": 10, "at": {"up_m": 3}, "at_s": 400}
+]
