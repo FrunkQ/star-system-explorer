@@ -16,12 +16,11 @@
 # (three desks thread, with TM3b).
 1 crates/sse-cosmos/src/patch.rs
 1 crates/sse-formation/src/leftovers.rs
-2 crates/sse-kernel/src/lib.rs
+1 crates/sse-kernel/src/lib.rs
 1 crates/sse-kernel/src/nav.rs
 1 crates/sse-logic/src/blocks.rs
 2 crates/sse-sense/src/fog.rs
 1 crates/sse-sift/src/sifter.rs
-1 crates/sse-suite/src/scenario.rs
 1 packages/agents/src/orac-atlas.ts
 2 packages/agents/src/orac-known.ts
 1 packages/agents/test/orac-atlas.test.ts
@@ -62,7 +61,7 @@
 1 packages/ui-contract/test/make.test.ts
 7 packages/ui-contract/test/p2p.test.ts
 1 packages/ui-contract/test/packs.test.ts
-2 packages/ui-contract/test/physics.test.ts
+1 packages/ui-contract/test/physics.test.ts
 1 packages/ui-contract/test/playbook.test.ts
 1 packages/ui-contract/test/postcard.test.ts
 4 packages/ui-contract/test/seats.test.ts

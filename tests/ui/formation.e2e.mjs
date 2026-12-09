@@ -8,33 +8,22 @@
 // away, past now, without moving the campaign's date. "How this was worked out" says what each part rests on. Kestrel Reach (written fact by fact) says it has no formation history and how to get one. Reading the history
 // never changes the state hash.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(300);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 300 });
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const hash = () => gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
 

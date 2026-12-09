@@ -16,12 +16,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let u = self.universe()?;
         let a = in_universe(&u.root, &system)?;
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         small::read(
             u.runs.get(&system),
             member.as_deref(),
@@ -53,12 +48,7 @@ impl Kernel {
         let u = self.universe()?;
         let a = in_universe(&u.root, &system)?;
         in_universe(&u.root, &address)?;
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         small::make(
             u.runs.get(&system),
             &u.seed,
@@ -140,12 +130,7 @@ impl Kernel {
             }
             (None, Some(system), Some(cloud)) => {
                 let sa = in_universe(&u.root, &system)?;
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &sa) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
+                u.ensure_run(&system, &sa)?;
                 small::ring_ask_from_run(
                     u.runs.get(&system),
                     &cloud,

@@ -7,6 +7,7 @@
 // The view keeps drawing; this only says how. Presentation only: nothing here reaches the kernel or the state hash.
 import type { Tier } from "../../ui-contract/src/index.ts";
 import { perf } from "../../ui-contract/src/index.ts";
+import { displayRefresh, judgedBudget, type DisplayRefresh } from "./display-refresh.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { place, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
@@ -44,6 +45,8 @@ export interface TrueDevice {
   heatCeiling(): Tier | null;
   heatDown(now: number, tier: Tier): Tier | null;
   onChange(fn: () => void): () => void;
+  /** The screen's refresh (display-refresh.ts); absent or null: judge by the tier's budget alone. */
+  refresh?(): DisplayRefresh | null;
 }
 
 export const DEVICE: TrueDevice = {
@@ -53,6 +56,7 @@ export const DEVICE: TrueDevice = {
   heatCeiling: () => dev.heat.ceiling,
   heatDown: (now, tier) => dev.heat.down(now, tier),
   onChange: dev.onPlacementChange,
+  refresh: displayRefresh,
 };
 
 export interface TrueRunOptions {
@@ -96,8 +100,13 @@ export class TrueRun {
     return this.#o.budget_ms ?? this.#o.recipe.budget_ms?.[t] ?? DEFAULT_BUDGET_MS[t];
   }
 
+  /** What frame times are judged against: the tier's budget, or the screen's own refresh where it is slower. */
+  #judged(t: Tier) {
+    return judgedBudget(this.#budget(t), this.#dev.refresh?.() ?? null);
+  }
+
   #newGovernor(level = 0) {
-    return new Governor(maxLevel(this.#o.recipe, this.#tier), { budget_ms: this.#budget(this.#tier) }, level);
+    return new Governor(maxLevel(this.#o.recipe, this.#tier), { budget_ms: this.#judged(this.#tier) }, level);
   }
 
   /** Place the view by the device (again). Resolves when placed; the probe may place it once more later. */
@@ -141,6 +150,17 @@ export class TrueRun {
     return { tier: p.tier, render_scale: atRest ? 1 : p.render_scale, params };
   }
 
+  /** The frame budget for the tier it is placed at, ms. */
+  get budget_ms(): number {
+    return this.#budget(this.#tier);
+  }
+
+  /** At its lowest level and still far over budget (twice over, smoothed): the device cannot draw this view moving at a
+   * frame rate, however little it draws. */
+  get floorSlow(): boolean {
+    return this.#gov.level >= this.#gov.max && Number.isFinite(this.#gov.ewma) && this.#gov.ewma > 2 * this.#budget(this.#tier);
+  }
+
   get plan(): Plan {
     return this.#plan;
   }
@@ -152,6 +172,8 @@ export class TrueRun {
   frame(ms: number, now: number): boolean {
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.rest.moved(now);
+    // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
+    this.#gov.budget_ms = this.#judged(this.#tier);
     const est = estimateMs(this.#plan, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
     const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(plan(this.#o.recipe, this.#o.library, this.#tier, lv), this.#o.library, this.#o.pixels) * ratio));
@@ -164,7 +186,7 @@ export class TrueRun {
 
   status(): TrueStatus {
     const p = this.#plan;
-    const budget = this.#budget(this.#tier);
+    const budget = this.#judged(this.#tier);
     return {
       tier: p.tier,
       level: p.level,

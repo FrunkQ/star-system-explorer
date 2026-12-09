@@ -3,14 +3,12 @@
 // temporary folder, serves it, draws Carry, Exposure and Fade both ways and compares.
 // Usage: node tests/ui/settle-kit.e2e.mjs [--bench]
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const bench = process.argv.includes("--bench");
 // --screens <dir>: also draw a banded face carried and exposed, and save a picture of it per backend.
 const screens = process.argv.includes("--screens") ? process.argv[process.argv.indexOf("--screens") + 1] : null;
@@ -21,9 +19,8 @@ const channel = process.env.SSE_CHANNEL;
 const high = process.env.SSE_GPU === "high" ? ["--force_high_performance_gpu"] : [];
 const dir = mkdtempSync(join(tmpdir(), "settle-kit-"));
 await build({ root: "tests/ui/settle-kit", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
-const port = 9800 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 // The design's bound (8A) is one pixel of its twin. Held here to a hundredth of one, since float32 against float64
 // agrees to about 1e-4 of a pixel (SwiftShader, 28 Nov) and a whole pixel let a loop's turning be left out unseen
 // (tried). `pixels` is the worst difference over the test picture's steepest change in a pixel; the zero carry and the

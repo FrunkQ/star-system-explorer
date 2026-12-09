@@ -13,12 +13,12 @@
 //! **One `about` block.** Title, maker, credits and notice were written
 //! three ways (finding F3). [`about_of`] reads the new top-level block and
 //! every older spelling (`provides.other.about` with `label` and `text`, a
-//! plain-string `about`, `other.credit`, `other.credits`, `other.notice`),
+//! plain-string `about`, `other.credits`, `other.notice`),
 //! so old packs keep their hashes and still read right.
 use crate::{PackKind, PackManifest};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as J;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 /// The table, shared with the app and the store.
@@ -78,6 +78,31 @@ pub struct About {
     /// One line a GM can read, shown on the update offer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<String>,
+    /// What this was copied from (push to the store, design 6.2): written by
+    /// the app on every copy, never typed, only ever grows. The store checks
+    /// each entry that names one of its packs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built_on: Vec<BuiltOn>,
+    /// Headline figures as published, by thing (`designs/<id>` to
+    /// `{wet_t: ..}`), for the store's contents index. Filled by the app at
+    /// push; physics never reads them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub figures: BTreeMap<String, BTreeMap<String, f64>>,
+}
+
+/// One entry of a `built_on` list: the pack a copy came from, at a version,
+/// its maker and licence, and that pack's own list.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuiltOn {
+    pub pack: String,
+    pub version: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub maker: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub licence: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub built_on: Vec<BuiltOn>,
 }
 
 impl About {
@@ -183,7 +208,7 @@ pub fn about_of(p: &PackManifest) -> About {
         }
     }
     if a.credits.is_empty() {
-        a.credits = [o("credits").cloned(), other("credits"), other("credit")]
+        a.credits = [o("credits").cloned(), other("credits")]
             .iter()
             .flat_map(|v| credits(v.as_ref()))
             .collect();
@@ -221,7 +246,6 @@ struct ShelfRow {
 struct Table {
     kinds: Vec<KindRow>,
     neutral: Vec<String>,
-    one_at_a_time: Vec<String>,
     what: Vec<WhatRow>,
     shelves: Vec<ShelfRow>,
     kind_shelf: std::collections::BTreeMap<String, String>,
@@ -296,11 +320,6 @@ pub fn what_of_key(key: &str) -> Option<(&'static str, PackKind)> {
 /// Keys that say who and where from, not what: they give no kind.
 pub fn is_neutral_key(key: &str) -> bool {
     table().neutral.iter().any(|k| k == key)
-}
-
-/// Things only one of which is in force (a calendar, a vocabulary; SP2).
-pub fn one_at_a_time(key: &str) -> bool {
-    table().one_at_a_time.iter().any(|k| k == key)
 }
 
 /// A pack's label from its contents (SP1). Never refuses.

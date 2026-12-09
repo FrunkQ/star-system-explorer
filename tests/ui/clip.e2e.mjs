@@ -6,24 +6,14 @@
 // state hash. "Paste here" places Tarn and its moon as one change: both join the chart, one Undo takes both away and
 // Redo brings them back; the pasted copy can be cut, and Undo puts it back (U20 part 2).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 400 });
 // A paste as the browser delivers it, with the text on the event (no clipboard permission needed).
 const paste = (page, text) =>
   page.evaluate((t) => {
@@ -38,9 +28,8 @@ try {
     const context = await browser.newContext({ viewport });
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
     const gm = await context.newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    const errors = collectErrors(gm);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const hash = () => gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     const h0 = await hash();

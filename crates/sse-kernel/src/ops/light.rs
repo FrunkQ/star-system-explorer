@@ -205,12 +205,7 @@ impl Kernel {
                         format!("{a} is not in universe {}", u.root),
                     ));
                 }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
+                u.ensure_run(&system, &a)?;
                 fields::read_system(
                     &u.chronicle,
                     &u.seed,
@@ -245,12 +240,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         composition::read(
             &u.chronicle,
             &a,

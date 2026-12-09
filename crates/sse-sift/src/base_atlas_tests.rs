@@ -191,3 +191,29 @@ fn the_star_scheme_reads_the_kernels_star_class() {
         .unwrap();
     assert_eq!(base(&a, "star", &subject(&earth)), None);
 }
+
+/// An open equator is water or bare ground at the equator of a world mostly
+/// under ice, so the equator reaches melting: a 33 to 50 K body (Kuiper belt
+/// distances) half to mostly frosted is not one (re-roll sweep F15, 7 Dec
+/// 2026: the class had no lower temperature bound). A slushball-cold world
+/// with the same cover still is.
+#[test]
+fn an_open_equator_needs_an_equator_near_melting() {
+    let a = base_atlas();
+    let mars = fixture("solar-system.json")
+        .into_iter()
+        .find(|b| b["name"] == "Mars")
+        .unwrap();
+    let at = |t_k: f64| {
+        let mut s = subject(&mars);
+        s.facts
+            .insert("surface.ice_fraction".into(), Value::Float(0.7));
+        s.facts
+            .insert("planet.surface_temperature".into(), Value::Float(t_k));
+        base(&a, "surface", &s)
+    };
+    for t in [33.0, 40.0, 50.0, 120.0] {
+        assert_ne!(at(t).as_deref(), Some("surface/ice-open-equator"), "{t} K");
+    }
+    assert_eq!(at(250.0).as_deref(), Some("surface/ice-open-equator"));
+}

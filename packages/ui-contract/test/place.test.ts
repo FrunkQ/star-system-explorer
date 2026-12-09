@@ -1,7 +1,8 @@
 // The place line (U24): the ladder of scales, the trail back down, recent places and deep links.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOCAL_GALAXY_SCREEN, isLocalGalaxy, nextTrail, parsePlaceHash, placeHash, placeSteps, readRecent, rememberPlace, type Place } from "../src/place.ts";
+import { LOCAL_GALAXY_SCREEN, groundPlace, isLocalGalaxy, nextTrail, parsePlaceHash, placeHash, placeSteps, readRecent, rememberPlace, type Place } from "../src/place.ts";
+import { mayScout } from "../src/scout.ts";
 
 const names = { system: "Kestrel", world: "Tarn" };
 const sys: Place = { scale: "system", system: "" };
@@ -83,6 +84,21 @@ test("above a system, a place is one of that scale's own (a cell, a galaxy), nam
   assert.deepEqual(s[1]!.place, cell);
   assert.ok(!rememberPlace([cell], { ...cell, id: "cell:1.0.0" }).every((p) => p.id === "cell:0.0.0"));
   assert.equal(rememberPlace([cell], { ...cell, id: "cell:1.0.0" }).length, 2);
+});
+
+test("DN5: over a site without landing rides in the link as its height, and only a seat that may scout goes", () => {
+  const p = groundPlace("sol", "sol/mars", 18.4, -133.5, { height_m: 2999.6, heading_deg: 40, pitch_deg: -20 });
+  assert.equal(p.screen, "surface");
+  const h = placeHash(p);
+  assert.ok(h.endsWith("~surface?site=18.4,-133.5&over=3000"), h);
+  assert.deepEqual(parsePlaceHash(h)?.site, { lat_deg: 18.4, lon_deg: -133.5, arrive: { height_m: 3000 } });
+  // Standing on the ground (0) is an arrival too; no over= is today's choose-then-land.
+  assert.deepEqual(parsePlaceHash(placeHash(groundPlace("sol", "sol/mars", 1, 2, { height_m: 0 })))?.site?.arrive, { height_m: 0 });
+  assert.equal(parsePlaceHash("#chart/world/sol/sol%2Fmars~surface?site=1,2")?.site?.arrive, undefined);
+  assert.equal(mayScout({ authority: "gm" }), true);
+  assert.equal(mayScout({ authority: "player" }), false, "players land");
+  assert.equal(mayScout({ authority: "player", roles: ["scout"] }), true, "unless their seat holds the role");
+  assert.equal(mayScout(null), false);
 });
 
 test("a landing site rides in the link after its screen (Voyages' Land here)", () => {

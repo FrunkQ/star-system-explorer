@@ -137,7 +137,7 @@ pub fn drag_scale_of(
         return 1.0;
     }
     let c_d = (cs.saltation.karman / ln_z) * (cs.saltation.karman / ln_z);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let sun = crate::ebm::surface_sun_fraction(cs, c);
     // Area weights, density, the wind's ⟨|V|³⟩ and mean speed, the ground's
     // sunlight and radiative slope, per band.
@@ -211,8 +211,8 @@ pub fn mean_speed(u: f64, sigma: f64) -> f64 {
 /// k = C P^0.6 d^(−0.11 log₁₀(P / K)) (P in torr, d in µm), held to the
 /// pressures they measured, with the ground's grain (`saltation::grain_for`)
 /// and a volumetric heat capacity; I = √(k ρc). Mars's 6 mbar over 250 µm
-/// sand gives about 250, as its thermal maps show. The seasonal skin, metres
-/// down into denser ground, keeps `heat_capacity.ground_inertia_si`.
+/// sand gives about 250, as its thermal maps show. On a dry world the
+/// year's wave reads the same ground (`ebm::seasonal_inertia`, IC3).
 pub fn diurnal_inertia(cs: &ClimateSettings, c: &crate::conditions::Conditions, t_k: f64) -> f64 {
     let r = &cs.wind10.regolith;
     let grain = crate::saltation::grain_for(&cs.saltation, t_k);
@@ -291,7 +291,7 @@ pub fn daytime_for(
     let w = &cs.wind10;
     let kappa = cs.saltation.karman;
     let g = c.gravity_m_s2.max(1e-9);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let n2 = cl.circulation.strengths.brunt_s * cl.circulation.strengths.brunt_s;
     let day_s = if c.star_locked {
         f64::INFINITY

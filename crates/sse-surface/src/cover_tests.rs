@@ -171,6 +171,36 @@ fn tile_hashes_stream_as_tuples() {
     assert_eq!(shapes.len(), 4, "shapes seen {shapes:?}");
 }
 
+/// GA3: a tile laid over its kept ground (worked out for another season, or
+/// for the year's mean as the register reads it) is the tile built cold, at
+/// every season and on every face.
+#[test]
+fn a_season_laid_over_a_kept_ground_is_the_tile_built_cold() {
+    let s = quick();
+    let (_, layered) = earth_layered(&s, |_| {});
+    let seasons = [None, Some(0.0), Some(1.6), Some(3.1), Some(4.7)];
+    for face in 0..6 {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let warm = layered.clone().without_kept_grounds();
+        for (n, ma) in seasons.iter().enumerate() {
+            let kept = warm.build_in(k, *ma);
+            let cold = layered.clone().without_kept_grounds().build_in(k, *ma);
+            assert_eq!(kept.hash, cold.hash, "face {face}, season {ma:?} after {n}");
+            assert_eq!(kept.tags, cold.tags, "face {face}, season {ma:?}");
+        }
+    }
+    // The seasons differ on some face, so the kept ground is not a kept tile.
+    let moved = (0..6).any(|face| {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let hashes: std::collections::BTreeSet<_> = seasons
+            .iter()
+            .map(|ma| layered.build_in(k, *ma).hash)
+            .collect();
+        hashes.len() > 1
+    });
+    assert!(moved, "no face changes with the season");
+}
+
 /// KR5: a cap answers "within r of the centre" exactly as the angle does,
 /// even for directions a hair either side of its edge.
 #[test]

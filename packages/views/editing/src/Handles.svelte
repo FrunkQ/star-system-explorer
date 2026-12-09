@@ -44,6 +44,19 @@
   let reading = $state(false);
   // On a what-if, the branch's own line (kernel BC1): the exact figures and results there, nothing committed (ED1 part 3).
   const branchId = $derived(ws.branch?.id);
+  // One read of the system per workspace revision, shared by the card's own read and "what followed" after a change
+  // (before, each change read the whole system twice, one after the other: about 18 s for Sol on CI rather than 6). A
+  // person is waiting on it either way (the card shows "reading…" until it lands), so it goes ahead of the background
+  // reads.
+  let lastRead: { key: string; p: ReturnType<ViewContext["session"]["resolvedSystem"]> } | null = null;
+  function readSystem(sys: string, rev: number, b: string | undefined) {
+    const key = `${sys} ${rev} ${b ?? ""} ${b ? (ws.branch?.edits.length ?? 0) : 0}`;
+    if (lastRead?.key === key) return lastRead.p;
+    const read = (s: ViewContext["session"]) => s.resolvedSystem(sys, undefined, b);
+    const p = ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session);
+    lastRead = { key, p };
+    return p;
+  }
   // The workspace revision the facts were read at: a read sent before a later change (an Undo pressed while the last
   // change's read was still out) never lands over a newer one.
   let readAt = $state(-1);
@@ -55,7 +68,7 @@
     if (!sys || scene.fixture) return;
     let live = true;
     reading = true;
-    void ctx.session.resolvedSystem(sys, undefined, b).then((r) => {
+    void readSystem(sys, rev, b).then((r) => {
       if (!live || rev < untrack(() => readAt)) return;
       reading = false;
       if (!r.ok) return;
@@ -89,6 +102,12 @@
     return out;
   });
   const mine = $derived(seen[subject?.address ?? ""] ?? {});
+  // The kernel's results (surfaces) come only from the read, so after an Undo they still describe the undone world until
+  // it lands, while `seen` already shows the value put back. Whatever acts on a result (Reach it, Could be) waits for
+  // a read at this revision: a press on the old answer would search the wrong way and say the wrong thing (7 Dec 2026,
+  // Mars "set to 0.235 M⊕, the nearest that gives it no field" right after the 1 g reach was undone).
+  // Said on the row as `data-reading` while not, so a script or test waits for the card's read rather than guessing.
+  const resultsFresh = $derived(!!scene.fixture || readAt >= ws.revision);
   // The reading chosen by pressing a unit anywhere (a card's figure, a strip's), per kind and scale class.
   const pick = (h: Handle) => chosenReading(ws.unit_choices, h.part.kind, aboutFor(h, cls));
   const cls = $derived(scaleClass(subject?.kind ?? "", typeof mine["body.mass"] === "number" ? (mine["body.mass"] as number) : undefined));
@@ -232,16 +251,36 @@
     const before = resultsOf(surfaces, subject.address);
     const r = await commitFields(ctx.session, ws, { address: subject.address, edits, display, before_display, ...(source ? { evidence: "catalogued" as const, source } : {}) });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
+    await follow(system, before, label === "Air" ? "air" : label === "Makeup" || label === "Radius" ? "makeup" : label === "Star" ? "mass" : "sheet", { label, before: before_display, after: display });
+    return null;
+  }
+
+  // What followed a change: the system read at the change's revision (`readSystem`, shared with the card's own read).
+  // The strip, box or button that sent the change takes no other until it lands; before, the read waited behind the
+  // pictures' reads for tens of seconds and a drag straight after a typed value was ignored (8 Dec 2026, editing walk
+  // on CI). While it is out the card says it is reading.
+  // A later change's note wins over an earlier one still on its way, and an Undo pressed meanwhile leaves no note (the
+  // `undo` depth above).
+  let followSeq = 0;
+  let following = $state(0);
+  async function follow(system: string, before: ReturnType<typeof resultsOf>, handle: string, change: Followed) {
     const rev = ws.revision;
     const undoDepth = ws.undo.length;
-    const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
-    if (again.ok && rev >= readAt) {
-      readAt = rev;
-      facts = again.result.facts as Record<string, Record<string, Json>>;
-      surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
+    const seq = ++followSeq;
+    const branch = ws.branch?.id;
+    following++;
+    try {
+      const again = await readSystem(system, rev, branch);
+      if (again.ok && rev >= readAt) {
+        readAt = rev;
+        facts = again.result.facts as Record<string, Record<string, Json>>;
+        surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
+      }
+      if (seq !== followSeq) return;
+      followed = { handle, change, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
+    } finally {
+      following--;
     }
-    followed = { handle: label === "Air" ? "air" : label === "Makeup" || label === "Radius" ? "makeup" : label === "Star" ? "mass" : "sheet", change: { label, before: before_display, after: display }, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
-    return null;
   }
 
   async function commit(h: Handle, si: number, how: { source: "computed" | "typed"; sig?: number }, shown?: string, at?: string): Promise<string | null> {
@@ -264,22 +303,13 @@
       before: { value: old === null ? null : fieldValue(h, old), display: old === null ? "not set" : sayIt(old) },
     });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
-    const rev = ws.revision;
-    const undoDepth = ws.undo.length;
-    const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
-    if (again.ok && rev >= readAt) {
-      readAt = rev;
-      facts = again.result.facts as Record<string, Record<string, Json>>;
-      surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
-    }
-    const change = { label: depth === "curious" ? h.names.curious : h.names.science, before: shown !== undefined ? "" : old === null ? "not set" : sayIt(old), after: display };
-    followed = { handle: id, change, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
+    await follow(system, before, id, { label: depth === "curious" ? h.names.curious : h.names.science, before: shown !== undefined ? "" : old === null ? "not set" : sayIt(old), after: display });
     return null;
   }
 </script>
 
 {#if on && !scene.fixture}
-  <div class="handles" data-handles={on} role="toolbar" aria-label={editable ? "What you can set" : "What sets this world"}>
+  <div class="handles" data-handles={on} data-reading={resultsFresh && !following ? undefined : ""} role="toolbar" aria-label={editable ? "What you can set" : "What sets this world"}>
     {#each handles as h (h.id)}
       {@const fig = handleFigure(h, mine, cls, { depth, reading: pick(h) })}
       {@const waits = h.part.scale === "bar" && h.id !== "makeup"}
@@ -310,7 +340,7 @@
     {/if}
   </div>
   {#if on === "world" && keeps && !ws.branch && scene.system}
-    <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
+    <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
   {/if}
   <!-- On a phone the open strip docks across the full width above the time ruler, with the verdict over it (design
        section 15, "Phone"). -->
@@ -320,7 +350,7 @@
   {:else if open}
     {@const h = handles.find((x) => x.id === open)!}
     {#if h.box}
-      <Box {ctx} {scene} {subject} handle={h} facts={seen} {surfaces} {cls} {depth} {editable} reading={pick(h)} dots={dotsFor(h.id)} swept={sweptFor(h)} {commit} {pause} onclose={() => (open = null)} />
+      <Box {ctx} {scene} {subject} handle={h} facts={seen} {surfaces} fresh={resultsFresh} {cls} {depth} {editable} reading={pick(h)} dots={dotsFor(h.id)} swept={sweptFor(h)} {commit} {pause} onclose={() => (open = null)} />
     {:else}
       {#if h.id === "mass" && on === "star"}
         <StarChooser {ctx} facts={mine} systemFacts={seen[scene.system ?? ""] ?? {}} now_yr={ws.now_yr} {depth} {editable} {trying} commitMix={(edits, display, was, label) => commitMix(edits, display, was, label)} />
@@ -334,7 +364,7 @@
       {/if}
       {/if}
       {#if h.reach?.length && keeps && !ws.branch && scene.system && handleValue(h, mine) !== null}
-        <Reach {ctx} system={scene.system} address={subject.address} handle={h} value={handleValue(h, mine)!} results={resultsOf(surfaces, subject.address)} {cls} {depth} {commit} />
+        <Reach {ctx} system={scene.system} address={subject.address} handle={h} value={handleValue(h, mine)!} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} {commit} />
       {/if}
     {/if}
     {#if sweeping && sweeping.key.endsWith(`|${open}|${handleValue(h, mine)}`)}<p class="sweeping" role="status" data-sweeping>Running {h.names[depth === "curious" ? "curious" : "science"].toLowerCase()} across the strip{sweeping.total ? ` (${sweeping.done} of ${sweeping.total})` : ""}…</p>{/if}

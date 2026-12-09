@@ -256,14 +256,13 @@ fn num(v: Option<&serde_json::Value>) -> Option<f64> {
     v?.get("v")?.as_f64()
 }
 
-/// The master data sheet in the stack, or the base one when the stack carries none.
+/// The master data sheet settings read: the stack's when it is a whole sheet, else the shipped one. One rule
+/// with every settings reader (`sse_reference::refs::sheet_of`, settings door SD1): a stack whose sheet only
+/// edits a few constants for its flows (a teaching sheet with no speed of light) still has the shipped
+/// substances. It once fell back only when no pack carried any sheet at all, so a partial sheet left
+/// settings with no substances.
 pub fn sheet(stack: &[sse_pack::PackManifest]) -> Result<sse_reference::Reference, String> {
-    if stack.iter().any(|p| !p.provides.reference.is_empty()) {
-        sse_reference::Reference::from_packs(stack)
-    } else {
-        sse_reference::Reference::from_packs(&[base_reference_pack()])
-    }
-    .map_err(|e| format!("master data sheet: {}", e.join("; ")))
+    Ok(sse_reference::refs::sheet_of(stack))
 }
 
 /// The volatile species (`sse.volatile.species`): every substance on the
@@ -729,6 +728,9 @@ pub struct ShadeSettings {
     pub node_steps: u32,
     /// Points across the sunlit half of a day under a ring.
     pub hour_steps: u32,
+    /// GA2: below this share of the year's light taken, the shade is applied
+    /// as its year's share at every moment (the year's light stays right).
+    pub whole_year_below: f64,
     pub source: String,
 }
 

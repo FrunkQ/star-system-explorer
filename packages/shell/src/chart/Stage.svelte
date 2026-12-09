@@ -106,7 +106,7 @@
   {#if ws.adding && ws.adding.a_au === null}
     <p class="undo-note clip-note" role="status" data-add-note={ws.adding.what ?? "world"}>{#if ws.adding.what === "construct"}Press where the ship or station should go: round {ws.adding.label}, or on a world to put it above that world.{:else}Press on the chart where it should go round {ws.adding.label}; the ghost says how far out.{/if} Esc puts it away.{#if typeAdd} <button type="button" class="type-add" data-add-type onclick={typeAdd}>Type a distance</button>{/if}</p>
   {:else if clipNote}<p class="undo-note clip-note" role="status" data-clip-note>{clipNote}</p>{/if}
-  <aside class="area-card" aria-label={ws.screen === "physics" ? "Change requests" : "Selected body"} data-picked={ws.selection ? "" : undefined} data-sheet={partShows("card-sheet", desk) ? "" : undefined}>{#if partShows("card-sheet", desk) && ws.selection}<button type="button" class="sheet-close" data-sheet-close onclick={() => ws.select(null)}>Close</button>{/if}{#if cardMount}<div use:view={cardMount} data-chart-overlay></div>{/if}</aside>
+  <aside class="area-card" aria-label={ws.screen === "physics" ? "Draft" : "Selected body"} data-picked={ws.selection ? "" : undefined} data-sheet={partShows("card-sheet", desk) ? "" : undefined}>{#if partShows("card-sheet", desk) && ws.selection}<button type="button" class="sheet-close" data-sheet-close onclick={() => ws.select(null)}>Close</button>{/if}{#if cardMount}<div use:view={cardMount} data-chart-overlay></div>{/if}</aside>
 </main>
 
 <style>
@@ -232,6 +232,22 @@
     max-height: calc(100% - 110px);
     overflow: auto;
     padding: 0 6px 6px 0;
+  }
+  /* Close over a world's ground (within half a radius, the way down): the card folds to its edge so the ground has the
+     whole view, and slides back while the pointer or the keyboard is on it (trailer check on the RTX 4070, 9 Dec). */
+  @media (min-width: 761px) {
+  .stage:has(:global([data-close-ground])) .area-card {
+    transform: translateX(calc(100% - 36px));
+    opacity: 0.55;
+    transition:
+      transform var(--sse-motion-short, 160ms) ease-out,
+      opacity var(--sse-motion-short, 160ms) ease-out;
+  }
+  .stage:has(:global([data-close-ground])) .area-card:hover,
+  .stage:has(:global([data-close-ground])) .area-card:focus-within {
+    transform: none;
+    opacity: 1;
+  }
   }
   @media (max-width: 760px) {
     .tools {

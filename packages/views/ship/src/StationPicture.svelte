@@ -3,7 +3,7 @@
   // builder's shapes from the base-ships pack, its figures from the kernel's station sums (SS2), drawn by StationPlans. Kept on the construct as
   // `construct.design` once the GM picks a shape or remixes on the Edit desk; play desks see it locked.
   import StationPlans from "./StationPlans.svelte";
-  import { stationPackData, type StationPlace, type StationRecipe, type StationRecord, type StationSkin } from "../../../renderer/src/index.ts";
+  import { readLooks, stationPackData, type Looks, type StationPlace, type StationRecipe, type StationRecord, type StationSkin } from "../../../renderer/src/index.ts";
   import type { PlayerSubject, StationSums, StationSumsAsk } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -32,7 +32,7 @@
   } = $props();
 
   const SHIPS = "packs/base-ships.json";
-  type Loaded = { data: NonNullable<ReturnType<typeof stationPackData>>; skin: StationSkin };
+  type Loaded = { data: NonNullable<ReturnType<typeof stationPackData>>; skin: StationSkin; looks: Looks };
   let loaded = $state<Loaded | null | "failed">(null);
   $effect(() => {
     let live = true;
@@ -41,7 +41,7 @@
       .then((ships) => {
         const s = ships?.provides?.other ?? {};
         const data = stationPackData(s);
-        if (live) loaded = data && s.station_skin ? { data, skin: s.station_skin as StationSkin } : "failed";
+        if (live) loaded = data && s.station_skin ? { data, skin: s.station_skin as StationSkin, looks: readLooks(s) } : "failed";
       })
       .catch(() => live && (loaded = "failed"));
     return () => (live = false);
@@ -73,7 +73,7 @@
   <p class="muted">The station builder's shapes (base-ships pack) did not load, so the station is not drawn.</p>
 {:else if loaded}
   {#key construct.address}
-    <StationPlans station={record} rules={loaded.data.rules} shapes={loaded.data.shapes} {sums} skin={loaded.skin} {...kept ? { recipe: kept } : {}} {locked} {...onchange ? { onchange } : {}} />
+    <StationPlans station={record} rules={loaded.data.rules} shapes={loaded.data.shapes} {sums} skin={loaded.skin} looks={loaded.looks} {...kept ? { recipe: kept } : {}} {locked} {...onchange ? { onchange } : {}} />
   {/key}
 {/if}
 

@@ -48,7 +48,6 @@ engines! {
     "resolve" => |_i| Some(sse_resolve::scenario::golden()),
     "sift" => |_i| Some(sse_sift::scenario::golden()),
     "observe" => |_i| Some(sse_observe::scenario::golden()),
-    "suite" => |_i| Some(sse_suite::scenario::golden()),
     "formation" => |_i| Some(sse_formation::scenario::golden()),
     "formation-early" => |_i| Some(sse_formation::scenario::early_golden()),
     "classify" => |_i| Some(sse_sift::scenario::classify_golden()),
@@ -177,6 +176,14 @@ impl Kernel {
         Kernel {
             kernel: sse_kernel::Kernel::new(),
             lane: vec![],
+        }
+    }
+    /// KR2: the kept-results store's byte budget, set by the host from the
+    /// device's memory (kept-results design 3.5). Past it the least
+    /// recently used results go; dropping one changes no answer.
+    pub fn set_budget(&mut self, bytes: f64) {
+        if bytes.is_finite() && bytes > 0.0 {
+            self.kernel.kept().set_budget(bytes as usize);
         }
     }
     pub fn handle(&mut self, request: &str) -> String {

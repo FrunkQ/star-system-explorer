@@ -2,33 +2,99 @@
 // all knowledge and whose intents apply at once (H8.8).
 import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
+import { GM } from "./access.ts";
+import type { ViewRecord } from "./bookmark.ts";
+import type { Freedom } from "./freedom.ts";
+import { GM_FIELDS, INTENT_GATES } from "../../contracts/src/generated/intent-gates.ts";
 import { INTENT_KINDS, type Intent, type IntentKind } from "./intent.ts";
 
 /**
- * What the table is shown (the landing run-through, 23 Nov): the place the GM last sent, or screens off. Players'
+ * What the table is shown (the landing run-through, 23 Nov; PV1): the place the GM last sent, or screens off. Players'
  * screens build their scene for this scope; nothing the GM looks at privately reaches them until it is sent.
+ *
+ * A send is a postcard (what players see design 4.1): the place variant IS the bookmark's record of where and how
+ * (`ViewRecord`: scope, scale, world, instrument, date, view style with its lens, selection and camera), so what the GM
+ * is looking at is what arrives, and the rest are what the table is shown with it. Nothing about knowledge travels: the
+ * record says where to look, the role's knowledge says what is there.
  */
+export interface ShownPlace extends ViewRecord {
+  title?: string;
+  /** The players' screen document to show it on (`documents/<screen>`); absent: the seat's own screen. */
+  screen?: string;
+  /** The players' part that draws the instrument live (PV1, players-reach.ts `withReach`): it takes the sent box of the role's layout. Put on at the wire by the GM's machine. */
+  part?: string;
+  /** A landing the table is watching (renderer's `LandingShow`, ui-contract landing.ts): players replay it on their own kernel. */
+  landing?: Json;
+  /** The focus world's air for the "In orbit" screen (LR4b, renderer `AirFacts` with its optics), as the GM's kernel read it; a seat cannot read resolved systems. */
+  air?: Json;
+  /** The party's ship circling the selected world on the "In orbit" screen (LR4c), by its name; absent: none shown. */
+  ship?: string;
+  /** Words over the picture (PB6, a Read aloud with "also show on screens"): a plain card the players read. */
+  say?: string;
+  /** How much of the screen is the player's (PV1, freedom.ts): absent is Adjust. Watch takes no input but sound. */
+  freedom?: Freedom;
+  /** A photograph of an instrument players cannot draw yet (PV2, reach.ts), taken on the GM's machine as a role sees it. */
+  photo?: SentPhoto;
+  /** A photograph went with this send to other roles, not this one (PV2, `photoFor`): what it showed, in words. */
+  photo_withheld?: string;
+}
+
+/**
+ * A record of where and how as a send carries it (PV1): every field of the bookmark's record, copied as plain data, so
+ * a bookmark, a postcard and where the GM is now all go whole. The bookmark's own name, id and stamp stay at home.
+ */
+export function sendOf(r: Partial<Record<keyof ViewRecord, unknown>> & { scope: string }, extra: Omit<ShownPlace, keyof ViewRecord> = {}): ShownPlace {
+  const keep: (keyof ViewRecord)[] = ["scope", "scale", "world", "above", "site", "instrument", "at_yr", "view", "selected", "pose"];
+  const out: Record<string, unknown> = {};
+  // A null camera or place step is nothing; a null selection or date says "none" and "follows now", so it stays.
+  for (const k of keep) if (r[k] !== undefined && (r[k] !== null || k === "selected" || k === "at_yr")) out[k] = JSON.parse(JSON.stringify(r[k]));
+  return { ...(out as unknown as ViewRecord), ...extra };
+}
+
+/**
+ * A still sent in place of a live picture (PV2, design 4.3): taken on the GM's machine through one audience's knowledge,
+ * so it goes only to screens whose role sees as that audience (`photoFor`). One file, once: the GM streams only data.
+ */
+export interface SentPhoto {
+  /** The picture, as a data URL (JPEG or WebP; under PHOTO_MOST_CHARS). */
+  picture: string;
+  /** The audience it was seen as when taken: the GM's See as. */
+  audience: string;
+  /** When it was taken, as the GM's clock said it ("21:43"), for "a still, as sent at 21:43". */
+  taken: string;
+  /** The instrument it shows, in words ("Cutaway"). */
+  what: string;
+  /**
+   * The GM's own view, sent to every screen because the GM chose to after the Switchboard warned that it may show what
+   * only the GM knows (an instrument that does not draw through See as yet). Absent, it goes only to its audience.
+   */
+  gm_view?: boolean;
+}
+
+/** The most a sent photograph may be, in characters: well inside the 5 MB ruled for pictures, and kind to the relay. */
+export const PHOTO_MOST_CHARS = 1_500_000;
+
+/** Is this a photograph a screen may draw: a picture as plain data, not too big. */
+export function isSentPhoto(x: unknown): x is SentPhoto {
+  const p = x as SentPhoto | null;
+  return !!p && typeof p === "object" && typeof p.picture === "string" && p.picture.length <= PHOTO_MOST_CHARS && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(p.picture) && typeof p.audience === "string" && typeof p.taken === "string" && typeof p.what === "string";
+}
+
+/**
+ * The send as one role's screens get it (PV2): a photograph seen as another audience is taken off, so knowledge never
+ * travels, and the screen draws the nearest live part instead and says why (`photo_withheld`). The GM's own seats
+ * ("gm" audience, Full control) take any photograph, and a photograph the GM let go as their own view (`gm_view`)
+ * goes to every screen.
+ */
+export function photoFor(s: Shown, audience: string): Shown {
+  if ("off" in s || !s.photo) return s;
+  if (audience === GM || s.photo.audience === audience || s.photo.gm_view === true) return s;
+  const { photo, ...rest } = s;
+  return { ...rest, photo_withheld: photo.what };
+}
+
 export type Shown =
-  | {
-      scope: string;
-      title?: string;
-      /** The players' screen document to show it on (`documents/<screen>`); absent: the seat's own screen. */
-      screen?: string;
-      /** A landing the table is watching (renderer's `LandingShow`, ui-contract landing.ts): players replay it on their own kernel. */
-      landing?: Json;
-      /** The thing a bookmark was looking at (PB3): the screen selects it when its role knows it. Older players ignore it. */
-      focus?: string;
-      /** Read only (PB3b): the GM steers this screen; it takes no input but sound. Absent: the player's (Theirs). */
-      steer?: "read";
-      /** The focus world's air for the "In orbit" screen (LR4b, renderer `AirFacts` with its optics), as the GM's kernel read it; a seat cannot read resolved systems. Older players ignore it. */
-      air?: Json;
-      /** The party's ship circling the focus world on the "In orbit" screen (LR4c), by its name; absent: none shown. */
-      ship?: string;
-      /** The bookmark's camera (PC1 `Pose`, PC5): a screen that can frame it does, so a sent postcard looks as it was kept. Older players ignore it. */
-      pose?: Json;
-      /** Words over the picture (PB6, a Read aloud with "also show on screens"): a plain card the players read. Older players ignore it. */
-      say?: string;
-    }
+  | ShownPlace
   /**
    * Nothing of any place: screens off, or a held line (Switchboard, PB1). `card` is the holding card's words, chosen on
    * the GM's machine ("Awaiting transmission", a joke, a quote); absent or empty, the screen is blank. Older screens draw blank.
@@ -71,11 +137,13 @@ export interface AutoApprove {
 export interface Seat {
   id: string;
   label: string;
-  /** Whose knowledge the seat shows; "all" for the GM, "everyone" for the default table. */
+  /** Whose knowledge the seat shows; "gm" for the GM, "everyone" for the default table (access.ts). */
   audience: string;
   authority: "gm" | "player";
   may_send: IntentKind[];
   auto_approve?: AutoApprove[];
+  /** Roles the seat holds beyond "seat" (access.ts; crew roles later): ops that need a role ask for it. */
+  roles?: string[];
   sealed: boolean;
   /** Screen documents this seat opens (V10): one or several, each its own window or device. Absent: the default player screen. */
   screens?: string[];
@@ -109,7 +177,7 @@ export interface Seat {
 export type Decision = { action: "apply" } | { action: "ask_gm" } | { action: "refuse"; reason: string };
 
 export function gmSeat(): Seat {
-  return { id: "gm", label: "Game master", audience: "all", authority: "gm", may_send: [...INTENT_KINDS], sealed: false };
+  return { id: "gm", label: "Game master", audience: GM, authority: "gm", may_send: [...INTENT_KINDS], sealed: false };
 }
 
 export function tableSeat(): Seat {
@@ -126,30 +194,32 @@ export function within(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(outer + "/");
 }
 
+/**
+ * The approval rule for one intent from one seat. The gates are the kernel's (`INTENT_GATES`, written from
+ * `crates/sse-trigger/src/intents.rs` GATES), so the chart room and the kernel decide alike and the rule is said once:
+ * a kind the seat may not send is refused; the GM applies; a field only the GM sets, or a kind gated "gm", is refused;
+ * a kind gated "ask" goes to the GM; anything else applies inside the seat's auto-approve and goes to the GM outside it.
+ */
 export function decide(seat: Seat, intent: Intent): Decision {
   if (!seat.may_send.includes(intent.kind)) return { action: "refuse", reason: `seat ${seat.label} may not send ${intent.kind}` };
   if (seat.authority === "gm") return { action: "apply" };
-  // What an audience knows is the GM's to grant (V10): a player seat never sets disclosure, even with auto-approve.
-  if (intent.kind === "set_value" && (intent.field === "observe" || intent.field.startsWith("observe."))) return { action: "refuse", reason: "what players know is set by the game master" };
-  // Physics, pack and disclosure changes are never auto-approved: they go to the GM (H8.8).
-  if (intent.kind === "adopt_physics" || intent.kind === "stack_packs" || intent.kind === "scan_toggle" || intent.kind === "grant") return { action: "ask_gm" };
-  // Placing and withdrawing bodies is the GM's (paste and cut on the Edit desk): never auto-approved.
-  if (intent.kind === "set_values" || intent.kind === "withdraw" || intent.kind === "restore") return { action: "ask_gm" };
-  // Adding a system to the universe is the GM's (V13).
-  if (intent.kind === "adopt") return { action: "refuse", reason: "only the game master adds systems to the universe" };
-  // Flight logs, kept values and every other write by op are made on the GM's machine; seats ask in other ways.
-  if (intent.kind === "write") return { action: "refuse", reason: "the game master writes the shared universe; seats ask" };
-  // Who knows what is the GM's (SV): a player seat never reveals or hides, even with auto-approve.
-  if (intent.kind === "set_known" || intent.kind === "undo_known") return { action: "refuse", reason: "what players know is set by the game master" };
-  // What things are called is the GM's (NM2): a player's rename goes to the GM.
-  if (intent.kind === "rename" || intent.kind === "set_naming") return { action: "ask_gm" };
+  if (intent.kind === "set_value" && gmField(intent.field)) return { action: "refuse", reason: "what players know is set by the game master" };
+  const g = (INTENT_GATES as Record<string, { gate: string; why: string }>)[intent.kind] ?? { gate: "ask", why: "" };
+  if (g.gate === "gm") return { action: "refuse", reason: g.why };
+  if (g.gate === "ask") return { action: "ask_gm" };
+  const address = "address" in intent ? intent.address : undefined;
   const ok = (seat.auto_approve ?? []).some(
-    (a) => a.intent === intent.kind && a.scope.some((s) => within(intent.address, s)) && (!a.fields || (intent.kind === "set_value" && a.fields.includes(intent.field))),
+    (a) => a.intent === intent.kind && (address === undefined ? a.scope.length === 0 : a.scope.some((s) => within(address, s))) && (!a.fields || (intent.kind === "set_value" && a.fields.includes(intent.field))),
   );
   return ok ? { action: "apply" } : { action: "ask_gm" };
 }
 
+/** A set_value field only the GM sets (the kernel's GM_FIELDS). */
+function gmField(field: string): boolean {
+  return GM_FIELDS.some((p) => (p.endsWith("*") ? field.startsWith(p.slice(0, -1)) : field === p));
+}
+
 /** The kernel audience a seat sees as. */
 export function audienceOf(seat: Pick<Seat, "audience" | "authority">): string {
-  return seat.authority === "gm" && seat.audience === "all" ? "gm" : seat.audience;
+  return seat.authority === "gm" ? GM : seat.audience;
 }

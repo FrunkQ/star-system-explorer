@@ -828,44 +828,6 @@ fn import_v3_returns_facts_and_the_report() {
 }
 
 #[test]
-fn read_world_stack_serves_fixtures_and_checks_given_stacks() {
-    let mut k = crate::Kernel::new();
-    let a = k.handle_json(r#"{"op":"read_world_stack","fixture":"europa"}"#);
-    let v: serde_json::Value = serde_json::from_str(&a).unwrap();
-    assert_eq!(v["type"], "world_stack_read", "{a:.300}");
-    assert_eq!(v["source"], "fixture:europa");
-    assert_eq!(v["stack"]["format"], "sse.world-stack/1");
-    assert!(!v["ladder"].as_array().unwrap().is_empty());
-    assert!(!v["notes"].as_array().unwrap().is_empty(), "{}", v["notes"]);
-    assert!(
-        v["invalid"].as_array().unwrap().is_empty(),
-        "{}",
-        v["invalid"]
-    );
-    // By the fixture's body address: the same stack.
-    let b = k.handle_json(r#"{"op":"read_world_stack","body":"u:sol/sys:0/body:8"}"#);
-    let w: serde_json::Value = serde_json::from_str(&b).unwrap();
-    assert_eq!(w["stack"], v["stack"]);
-    // A given stack is checked: freeze Europa's ocean and physics objects.
-    let mut st = v["stack"].clone();
-    for s in st["shells"].as_array_mut().unwrap() {
-        if s["properties"].get("salinity").is_some() {
-            s["properties"]["temperature_k"] = serde_json::json!(200.0);
-        }
-    }
-    let req = serde_json::json!({"op":"read_world_stack","stack":st}).to_string();
-    let c: serde_json::Value = serde_json::from_str(&k.handle_json(&req)).unwrap();
-    assert_eq!(c["source"], "given");
-    assert!(
-        !c["problems"].as_array().unwrap().is_empty(),
-        "{}",
-        c["problems"]
-    );
-    let none = k.handle_json(r#"{"op":"read_world_stack","body":"u:nowhere/sys:0/body:1"}"#);
-    assert!(none.contains("no_world_stack"), "{none}");
-}
-
-#[test]
 fn adopt_age_and_read_back_a_system() {
     let mut k = crate::Kernel::new();
     let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
@@ -1980,7 +1942,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -3089,6 +3051,12 @@ fn a_sector_imports_as_grown_systems() {
     );
     assert_eq!(e["type"], "sector_export", "{e}");
     assert_eq!(e["written"], 12, "{e}");
+    // A named sheet with no sector-file hints is refused, not a stopped kernel.
+    let bad = send(
+        serde_json::json!({"op": "export_sector", "scope": "u:kestrel",
+        "format": "t5_tab", "sheet": "traveller.extended", "at_s": 0}),
+    );
+    assert_eq!(bad["code"], "bad_sheet", "{bad}");
     let out = e["text"].as_str().unwrap();
     for w in worlds {
         let raw = w["raw"].as_str().unwrap();
@@ -3432,7 +3400,7 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     // A drafted table: worlds by mass alone (the shipped atlas also wants
     // makeup facts that formation does not publish yet).
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],

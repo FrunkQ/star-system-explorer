@@ -11,8 +11,9 @@
   import RoleCard from "./RoleCard.svelte";
   import LayoutPicker from "./LayoutPicker.svelte";
   import OnThisComputer from "./OnThisComputer.svelte";
+  import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setSteer, steerOf, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
@@ -22,6 +23,9 @@
   const st = $derived(table.state);
   const board = $derived(st.board);
   const live = $derived(table.live());
+  const goes = $derived(table.goes?.() ?? "");
+  // The GM's own view as a photograph (PV2): held from players until the GM lets it go, warned here first.
+  const own = $derived(table.own?.state() ?? "none");
   const words = (s: Shown) => ("off" in s ? (s.card ? s.card : "screens dark") : (s.title ?? "the opening place"));
   const cardWords = cardLabel;
   // What a destination shows now, in words, and whether it is held.
@@ -36,6 +40,7 @@
   let lastCard = $state<HoldCard>("plain");
   // Screens on this computer (PB9): the displays panel, opened from the Screens heading.
   let otc = $state(false);
+  let myScreens = $state<string | null>(null);
 
   // The Playbook (PB3): kept with the campaign in the workspace; the open page and folded sections are this device's.
   const pb = $derived(ws?.playbook ?? emptyPlaybook());
@@ -96,7 +101,7 @@
     const r = addPreset(pb, section?.id ?? "", { title: b.name, to: "everyone", steps: [{ show: { bookmark: b.id } }] });
     setPlaybook(r.pb, r.id);
   }
-  // Who steers (PB3b, 5.3): Theirs or Read only per role or screen; a read-only one can be driven from the chart.
+  // The dial (PV1, what players see design 4.2): Watch, Look, Adjust or Roam per role or screen; one at Watch can be driven from the chart.
   const destName = (d: Dest) => (d === "everyone" ? "Everyone" : d.startsWith("role:") ? (st.roles.find((r) => `role:${r.id}` === d)?.label ?? d.slice(5)) : (board.screens[d.slice(7)]?.name ?? "a screen"));
   function startDriving(d: Dest) {
     act((b) => drive(b, d));
@@ -107,7 +112,9 @@
   function keepSent(j: JustSent) {
     if (!ws || "off" in j.shown) return;
     const list = ws.bookmarks ?? [];
-    const b = makeBookmark(list, { scope: j.shown.scope, now_yr: ws.now_yr, instrument: "system", selected: j.shown.focus ?? null }, j.shown.title ?? "Sent", "");
+    // The send was a postcard (PV1): its whole record becomes the bookmark.
+    const sh = j.shown;
+    const b = makeBookmark(list, { scope: sh.scope, now_yr: sh.at_yr ?? ws.now_yr, instrument: sh.instrument ?? SYSTEM_INSTRUMENT, ...(sh.scale ? { scale: sh.scale } : {}), ...(sh.above ? { above: sh.above } : {}), ...(sh.site ? { site: sh.site } : {}), ...(sh.view ? { view: sh.view } : {}), selected: sh.selected ?? null, ...(sh.pose ? { pose: sh.pose } : {}) }, sh.title ?? "Sent", "");
     ws.bookmarks = addBookmark(list, b);
     const page = findPage(pb, pageId)?.page;
     const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];
@@ -318,9 +325,11 @@
   <GroundPick card={held} {bookmarks} {label} onpick={(c) => chooseCard(dest, c)} />
 {/snippet}
 
-{#snippet steerCtl(dest: Dest, mode: "theirs" | "read")}
-  <button type="button" class="quiet steer" class:read={mode === "read"} data-steer={dest} data-steer-mode={mode} onclick={(e) => (e.stopPropagation(), act((b) => setSteer(b, dest, mode === "read" ? "theirs" : "read")))} title={mode === "read" ? "Read only: it follows you and takes no input. Press for Theirs." : "Theirs: the player has the screen's own controls, within what you sent. Press for Read only."}>{mode === "read" ? "Read only" : "Theirs"}</button>
-  {#if mode === "read"}
+{#snippet dialCtl(dest: Dest, stop: Freedom, label: string)}
+  <select class="quiet dial" class:watch={stop === "watch"} aria-label="How much of {label} is theirs" data-freedom={dest} value={stop} title={FREEDOM_GIVES[stop]} onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} onchange={(e) => act((b) => setFreedom(b, dest, (e.currentTarget as HTMLSelectElement).value as Freedom))}>
+    {#each FREEDOMS as f (f)}<option value={f} title={FREEDOM_GIVES[f]}>{FREEDOM_WORDS[f]}</option>{/each}
+  </select>
+  {#if stop === "watch"}
     {#if board.driving === dest}<button type="button" class="pri" data-let-go={dest} onclick={(e) => (e.stopPropagation(), act((b) => drive(b, null)))}>Let go</button>
     {:else}<button type="button" class="quiet" data-drive={dest} onclick={(e) => (e.stopPropagation(), startDriving(dest))} title="Drive it: your chart becomes its picture, drawn as its role knows it">Drive</button>{/if}
   {/if}
@@ -373,6 +382,8 @@
           </span>
         </header>
         <p class="sub">Your view, as each screen's role knows it. Only you see it until you send.</p>
+        {#if goes}<p class="sub" data-live-goes>{goes}</p>{/if}
+        {#if own !== "none"}<p class="sub warn" data-own-view-warning><label><input type="checkbox" data-own-view checked={own === "shown"} onchange={(e) => table.own?.set(e.currentTarget.checked)} /> Let players see my own view.</label> It may show what only you know: secrets, unscanned worlds, GM notes. Tick, then send.</p>{/if}
         <footer>
           <span class="sub">drag</span>
           <button type="button" class="dot" class:on={armed?.kind === "source"} data-source-dot="live" aria-label="Send Live somewhere: press, then press where it goes" aria-pressed={armed?.kind === "source"} onpointerdown={(e) => startDrag(e, { kind: "source", id: "live" })} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (armed = armed ? null : { kind: "source", id: "live" }))}></button>
@@ -404,9 +415,11 @@
           <button type="button" data-copy-link onclick={() => (navigator.clipboard?.writeText(st.link!).catch(() => {}), (copied = true), setTimeout(() => (copied = false), 1500))}>{copied ? "Link copied" : "Copy the players' link"}</button>
           <a href={st.link} target="_blank" rel="noopener" data-players-link={st.link}>Open a screen here</a>
           <button type="button" data-otc-toggle aria-expanded={otc} onclick={() => (otc = !otc)}>On this computer…</button>
+          {#if kept.length && !otc}<button type="button" data-open-my-screens title={kept.map((k) => k.name).join(", ")} onclick={async () => (myScreens = await openKept((r) => table.links(r)[0]?.href, (id) => st.roles.find((r) => r.id === id)?.label))}>Open my screens ({kept.length})</button>{/if}
         {/if}
         {#if table.seats}<button type="button" data-add-role aria-expanded={card === null} onclick={() => (card = card === null ? undefined : null)}>+ Add a role</button>{:else if onopenseats}<button type="button" data-open-seats onclick={onopenseats}>Roles…</button>{/if}
       </header>
+      {#if myScreens && !otc}<p class="sub" data-my-screens-said>{myScreens}</p>{/if}
       {#if otc && st.link}<OnThisComputer roles={st.roles} linkOf={(r) => table.links(r)[0]?.href} onclose={() => (otc = false)} />{/if}
       {#if card === null && table.seats}<RoleCard {table} seats={table.seats} role={null} onclose={() => (card = undefined)} />{/if}
 
@@ -414,7 +427,7 @@
         <span><b>Everyone</b> · <span data-dest-shows>{board.over.length ? `${words(board.over[board.over.length - 1]!)}, over the set-up` : evText}</span></span>
         <span class="acts">
           {#if board.over.length}<button type="button" data-lift onclick={(e) => (e.stopPropagation(), act(lift))} title="Take this off; every screen goes back to what it had">Lift</button>{/if}
-          {@render steerCtl("everyone", steerOf(board, ""))}
+          {@render dialCtl("everyone", freedomOf(board, ""), "Everyone")}
           <button type="button" class="quiet" data-hold="everyone" aria-pressed={!!board.lines.everyone?.held} onclick={(e) => (e.stopPropagation(), toggleHold("everyone", ""))}>{board.lines.everyone?.held ? "Release" : "Hold"}</button>
           {#if board.lines.everyone?.held}{@render cardCtl("everyone", "Everyone", board.lines.everyone.held)}{/if}
         </span>
@@ -432,7 +445,7 @@
             <span class="acts">
               {#if own && !own.held && own.before !== undefined}<button type="button" class="quiet" data-back={`role:${r.id}`} onclick={(e) => (e.stopPropagation(), act((b) => back(b, `role:${r.id}`)))} title="What it had before this send">Back</button>{/if}
               {#if own && !own.for_hold}<button type="button" class="quiet" data-rejoin={`role:${r.id}`} onclick={(e) => (e.stopPropagation(), act((b) => rejoin(b, `role:${r.id}`)))}>With Everyone</button>{/if}
-              {@render steerCtl(`role:${r.id}`, steerOf(board, r.id))}
+              {@render dialCtl(`role:${r.id}`, freedomOf(board, r.id), r.label)}
               <button type="button" class="quiet" data-hold={`role:${r.id}`} aria-pressed={!!own?.held} onclick={(e) => (e.stopPropagation(), toggleHold(`role:${r.id}`, r.id))}>{own?.held ? "Release" : "Hold"}</button>
               {#if own?.held}{@render cardCtl(`role:${r.id}`, r.label, own.held)}{/if}
             </span>
@@ -448,7 +461,7 @@
               <span class="sub" data-dest-shows>Showing {ss.text}</span>
               <span class="acts">
                 {#if mineLine && !mineLine.for_hold}<button type="button" class="quiet" data-rejoin={`screen:${id}`} onclick={(e) => (e.stopPropagation(), act((b) => rejoin(b, `screen:${id}`)))}>Back with {r.label}</button>{/if}
-                {@render steerCtl(`screen:${id}`, steerOf(board, r.id, id))}
+                {@render dialCtl(`screen:${id}`, freedomOf(board, r.id, id), s.name)}
                 <button type="button" class="quiet" data-hold={`screen:${id}`} aria-pressed={!!mineLine?.held} onclick={(e) => (e.stopPropagation(), toggleHold(`screen:${id}`, r.id, id))}>{mineLine?.held ? "Release" : "Hold"}</button>
                 {#if mineLine?.held}{@render cardCtl(`screen:${id}`, s.name, mineLine.held)}{/if}
               </span>
@@ -595,13 +608,16 @@
     color: var(--sse-on-ink);
   }
   .problem {
-    color: var(--sse-warn, var(--sse-ink));
+    color: var(--sse-warn, var(--sse-accent));
     font-size: 13px;
   }
   .hint,
   .sub {
     color: var(--sse-ink-muted);
     font-size: 13px;
+  }
+  .sub.warn {
+    color: var(--sse-warn, var(--sse-accent));
   }
   .cols {
     display: grid;
@@ -859,7 +875,7 @@
     font-size: 13px;
     color: var(--sse-accent-ink, var(--sse-accent));
   }
-  .steer.read {
+  .dial.watch {
     border-color: var(--sse-ink);
     color: var(--sse-ink);
   }

@@ -7,6 +7,7 @@
   "vocab": "physics",
   "id": "sse.workspace.gm.switchboard",
   "label": "Switchboard",
+  "players": {"seat": "gm", "why": "The Switchboard routes screens; it is never sent itself.", "instead": "sse.workspace.gm"},
   "items": [{ "view": "sse.view.switchboard", "area": "chart" }],
   "rail": [
     { "scale": "web", "group": "table", "label": "Switchboard", "order": 1, "hint": "What every screen at the table shows, and how to send, hold and swap it" },

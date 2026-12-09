@@ -2,29 +2,21 @@
 // through one GPU canvas; Same size and Actual size; a star opened shows large with its cells in words; a remnant with
 // no picture yet says so. Then Make a system › Grow a new system › Choose the star: the gallery as the picker.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const screens = process.env.SCREENS ?? "";
-const port = 9700 + Math.floor(Math.random() * 90);
+const server = await serve();
+const port = server.port;
 const base = `http://localhost:${port}/#chart`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const shot = shooter(screens, { settle: 600 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = await chromium.launch();
     const gm = await (await browser.newContext({ viewport })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     await gm.goto(base);
     await gm.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
     const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");

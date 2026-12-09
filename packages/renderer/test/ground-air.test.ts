@@ -193,7 +193,7 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
 test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at noon", () => {
   const R = 3.39e6;
   const ga = groundAir({ ...airShapeOf({ rayleigh_m: [1.6e-7, 3.6e-7, 8.8e-7], scale_height_m: 11.1e3 }, R), haze: { tau: 0.5, albedo: dustAlbedo, g: 0.7, phase: grainPhase(1.5, dustAlbedo)! } }, R);
-  const lux = sunLux(1, 2.279e11);
+  const lux = sunLux(1, 2.279e11, 5772);
   assert.ok(lux > 5e4 && lux < 6.5e4, `sunlight at Mars ${lux} lx`);
   // Views facing the sun's bearing (+x): level ground at the feet, the horizon with sky above, and a slope tilted 30°
   // toward the sun (the shots that drew dusk brighter than noon on the RTX 4070).
