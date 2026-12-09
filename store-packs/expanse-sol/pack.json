@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "fan.expanse-sol",
  "version": "0.1.0",
  "kind": [
@@ -28,7 +28,7 @@
    "tags": {
     "groups": [
      {
-      "id": "expanse.faction",
+      "id": "fan.expanse.faction",
       "label": "Expanse: who runs it",
       "about": "The power a ship or place answers to, in the Expanse setting.",
       "applies_to": [
@@ -40,237 +40,225 @@
     ],
     "tags": [
      {
-      "id": "construct",
-      "label": "construct"
-     },
-     {
-      "id": "ship",
-      "label": "ship"
-     },
-     {
-      "id": "station",
-      "label": "station"
-     },
-     {
-      "id": "expanse.faction.andersen-security",
+      "id": "fan.expanse.faction.andersen-security",
       "label": "Andersen Security, Ltd.",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#9a8f7a"
      },
      {
-      "id": "expanse.faction.anderson-hyosung",
+      "id": "fan.expanse.faction.anderson-hyosung",
       "label": "Anderson-Hyosung Cooperative Industries Group",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#8c7a5b"
      },
      {
-      "id": "expanse.faction.annansec",
+      "id": "fan.expanse.faction.annansec",
       "label": "AnnanSec",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#6b8fb0"
      },
      {
-      "id": "expanse.faction.belter-independent",
+      "id": "fan.expanse.faction.belter-independent",
       "label": "Belter independents",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#c78a3b"
      },
      {
-      "id": "expanse.faction.belter-pirates",
+      "id": "fan.expanse.faction.belter-pirates",
       "label": "Belter pirates",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#8b1e3f"
      },
      {
-      "id": "expanse.faction.caracara",
+      "id": "fan.expanse.faction.caracara",
       "label": "Caracara Electronics",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#c96f3b"
      },
      {
-      "id": "expanse.faction.cpm",
+      "id": "fan.expanse.faction.cpm",
       "label": "Carne Por la Machina",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#7a4b2a"
      },
      {
-      "id": "expanse.faction.free-fools",
+      "id": "fan.expanse.faction.free-fools",
       "label": "Free Fools",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#7da35a"
      },
      {
-      "id": "expanse.faction.free-navy",
+      "id": "fan.expanse.faction.free-navy",
       "label": "Free Navy",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#b03a2e"
      },
      {
-      "id": "expanse.faction.gray-savannah",
+      "id": "fan.expanse.faction.gray-savannah",
       "label": "Gray Savannah Extractions",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#8d8f6a"
      },
      {
-      "id": "expanse.faction.inner-civilian",
+      "id": "fan.expanse.faction.inner-civilian",
       "label": "Inner civilian shipping",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#7f9bb3"
      },
      {
-      "id": "expanse.faction.krystal-kleer",
+      "id": "fan.expanse.faction.krystal-kleer",
       "label": "Krystal Kleer",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#a8dcef"
      },
      {
-      "id": "expanse.faction.laconia",
+      "id": "fan.expanse.faction.laconia",
       "label": "Laconian Empire",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#6c3483"
      },
      {
-      "id": "expanse.faction.lds",
+      "id": "fan.expanse.faction.lds",
       "label": "Church of Latter-Day Saints",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#e8dcc0"
      },
      {
-      "id": "expanse.faction.loca-greiga",
+      "id": "fan.expanse.faction.loca-greiga",
       "label": "Loca Greiga",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#4d7a3a"
      },
      {
-      "id": "expanse.faction.mao-kwikowski",
+      "id": "fan.expanse.faction.mao-kwikowski",
       "label": "Mao-Kwikowski Mercantile",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#b08d57"
      },
      {
-      "id": "expanse.faction.masstech",
+      "id": "fan.expanse.faction.masstech",
       "label": "Masstech",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#b3473f"
      },
      {
-      "id": "expanse.faction.mcr",
+      "id": "fan.expanse.faction.mcr",
       "label": "Martian Congressional Republic",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#c4532d"
      },
      {
-      "id": "expanse.faction.mcrn",
+      "id": "fan.expanse.faction.mcrn",
       "label": "Martian Congressional Republic Navy",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#9e2f1f"
      },
      {
-      "id": "expanse.faction.mercenary",
+      "id": "fan.expanse.faction.mercenary",
       "label": "Mercenary crews",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#7f8c8d"
      },
      {
-      "id": "expanse.faction.mss-duarte",
+      "id": "fan.expanse.faction.mss-duarte",
       "label": "Duarte's faction (rogue MSS and MCRN)",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#6e2a3a"
      },
      {
-      "id": "expanse.faction.opa",
+      "id": "fan.expanse.faction.opa",
       "label": "Outer Planets Alliance",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#d9a520"
      },
      {
-      "id": "expanse.faction.opa-tycho",
+      "id": "fan.expanse.faction.opa-tycho",
       "label": "OPA (Tycho, Fred Johnson)",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#e0b84a"
      },
      {
-      "id": "expanse.faction.pinkwater",
+      "id": "fan.expanse.faction.pinkwater",
       "label": "Pinkwater Security",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#e58fa8"
      },
      {
-      "id": "expanse.faction.pnn",
+      "id": "fan.expanse.faction.pnn",
       "label": "Pyramid News Network",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#d4c94a"
      },
      {
-      "id": "expanse.faction.pope",
+      "id": "fan.expanse.faction.pope",
       "label": "Pope Enterprises",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#7b5ea7"
      },
      {
-      "id": "expanse.faction.protogen",
+      "id": "fan.expanse.faction.protogen",
       "label": "Protogen",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#5d6b2e"
      },
      {
-      "id": "expanse.faction.pss",
+      "id": "fan.expanse.faction.pss",
       "label": "Pope-Sanchez Shipping",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#9c7fc9"
      },
      {
-      "id": "expanse.faction.pur-n-kleen",
+      "id": "fan.expanse.faction.pur-n-kleen",
       "label": "Pur'n'Kleen Water Company",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#5fb3d9"
      },
      {
-      "id": "expanse.faction.royal-charter",
+      "id": "fan.expanse.faction.royal-charter",
       "label": "Royal Charter Energy",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#1abc9c"
      },
      {
-      "id": "expanse.faction.star-helix",
+      "id": "fan.expanse.faction.star-helix",
       "label": "Star Helix Security",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#3d8f8f"
      },
      {
-      "id": "expanse.faction.tmec",
+      "id": "fan.expanse.faction.tmec",
       "label": "Tycho Manufacturing and Engineering Concern",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#8a9aa8"
      },
      {
-      "id": "expanse.faction.transport-union",
+      "id": "fan.expanse.faction.transport-union",
       "label": "Transport Union",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#2e86c1"
      },
      {
-      "id": "expanse.faction.un",
+      "id": "fan.expanse.faction.un",
       "label": "United Nations",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#4a7fb5"
      },
      {
-      "id": "expanse.faction.unn",
+      "id": "fan.expanse.faction.unn",
       "label": "United Nations Navy",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#2b5d8c"
      },
      {
-      "id": "expanse.faction.vector-security",
+      "id": "fan.expanse.faction.vector-security",
       "label": "Vector Security",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#2e2e33"
      },
      {
-      "id": "expanse.faction.voltaire-collective",
+      "id": "fan.expanse.faction.voltaire-collective",
       "label": "Voltaire Collective",
-      "group": "expanse.faction",
+      "group": "fan.expanse.faction",
       "colour": "#5a5a5a"
      }
     ]

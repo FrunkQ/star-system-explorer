@@ -125,11 +125,9 @@ def build():
     if len(ids) != len(set(ids)):
         raise SystemExit("ship ids repeat")
 
-    tags = [{"id": "construct", "label": "construct"}, {"id": "ship", "label": "ship"},
-            {"id": "station", "label": "station"}]
-    tags += [{"id": f"expanse.faction.{fid}", "label": f["name"], "group": "expanse.faction",
+    tags = [{"id": f"{NS}.faction.{fid}", "label": f["name"], "group": f"{NS}.faction",
               "colour": f["colour"]} for fid, f in sorted(factions.items())]
-    groups = [{"id": "expanse.faction", "label": "Expanse: who runs it",
+    groups = [{"id": f"{NS}.faction", "label": "Expanse: who runs it",
                "about": "The power a ship or place answers to, in the Expanse setting.",
                "applies_to": ["construct", "body"], "exclusive": True}]
 
@@ -141,7 +139,7 @@ def build():
         roster.append(row)
 
     pack = {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": PACK_ID,
         "version": VERSION,
         "kind": ["universe"],
