@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -98,7 +98,10 @@
   function withHeld(pal: PartsPalette): PartsPalette {
     let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [], rockets: [] };
     try {
-      held = heldBuilds(ctx.session.stack().base);
+      const stack = ctx.session.stack().base;
+      // The palette in force: every stacked pack's parts by id over the base (a set's own parts, a fan pack's drives).
+      pal = stackPalette(pal, stack);
+      held = heldBuilds(stack);
     } catch {
       // No campaign behind this builder (a card off its desk): the base parts alone.
     }
