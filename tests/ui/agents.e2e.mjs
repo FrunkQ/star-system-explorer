@@ -6,28 +6,18 @@
 // Tars: the answer arrives with its cost. The key travels only to that
 // provider and is stored only in its own entry, never in the settings; the state hash never moves.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
 import { mockProvider } from "../../packages/agents/test/mock-provider.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8450 + Math.floor(Math.random() * 200);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 const KEY = "sk-e2e-secret-4242";
 // Tars answers in JSON, citing a passage he was given (A4).
 const provider = await mockProvider({ key: KEY, priced: true, context: 16000, replies: () => "```json\n" + JSON.stringify({ words: "Open the Physics screen and type a new parameter on a block; the kernel checks it before you adopt it.", sources: ["physics"] }) + "\n```" });
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
@@ -36,13 +26,13 @@ try {
     const browser = await engine.launch();
     const errors = [];
     const gm = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     const carried = [];
     gm.on("request", (r) => {
       const h = r.headers().authorization ?? "";
       if (h.includes(KEY) || (r.postData() ?? "").includes(KEY)) carried.push(r.url());
     });
-    await gm.goto(base + "#chart");
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const h0 = await gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     await gm.locator(".area-chart").getByRole("button", { name: "Tarn" }).first().click();
@@ -50,7 +40,8 @@ try {
     await gm.getByRole("button", { name: "Ask", exact: true }).click();
     const dlg = gm.getByRole("dialog", { name: "Agents" });
     await dlg.getByRole("tab", { name: "Tars" }).click();
-    assert.ok(await dlg.locator("[data-agent-off=tars]").isVisible(), "no key: Tars says he answers from SSE's own passages");
+    // The tab's page comes in on the next render, not inside the click: wait for it (isVisible reads once, without waiting).
+    await dlg.locator("[data-agent-off=tars]").waitFor({ timeout: 5000 }).catch((e) => assert.fail(`no key: Tars says he answers from SSE's own passages (${e.message})`));
     // With no key Tars still answers, from the best passage, and cites it.
     await dlg.getByLabel("Ask Tars").fill("How do I change the physics?");
     await dlg.getByRole("button", { name: "Ask" }).click();

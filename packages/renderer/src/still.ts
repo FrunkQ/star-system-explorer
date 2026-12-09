@@ -9,7 +9,17 @@
 // anywhere; and `RestLayer`, a 2D canvas laid over the live picture that keeps the running average. Views with the
 // shared finish (finish.ts) average in its half-float picture instead and use only the clock.
 import type { Tier } from "../../ui-contract/src/index.ts";
-import { halton } from "./photograph.ts";
+
+/** The k-th point of the Halton sequence in a base, in [0, 1). */
+export function halton(k: number, base: number): number {
+  let f = 1;
+  let r = 0;
+  for (let i = k; i > 0; i = Math.floor(i / base)) {
+    f /= base;
+    r += f * (i % base);
+  }
+  return r;
+}
 
 /** Still this long, ms, before refining starts. */
 export const REST_AFTER_MS = 500;

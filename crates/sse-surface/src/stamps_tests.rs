@@ -135,11 +135,66 @@ fn a_stamp_is_one_world_from_any_tile_and_any_cache() {
     let built = a.build(k);
     let mut cold = a.clone();
     cold.stamp_cache = Default::default();
+    cold.ground_cache = Default::default();
     assert_eq!(cold.build(k).hash, built.hash);
     // And the stamp moved the ground.
     let mut bare = a.clone();
     bare.stamp_kit = None;
+    // A field set by hand, not through a setter: the kept grounds go too.
+    bare.ground_cache = Default::default();
     assert_ne!(bare.build(k).hash, built.hash);
+}
+
+/// The draw tested before the land is read (audit `slow-work-2026-12-06`
+/// item 11) decides every cell exactly as the full read does, on worlds of
+/// every kind (about six cells in seven are settled without the land).
+#[test]
+fn testing_the_draw_first_keeps_the_same_stamps() {
+    for name in ["Mars", "Earth", "Io"] {
+        let sv = surveyed(name);
+        let d = [0.8, 0.3, 0.52];
+        let l = m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        let d = [d[0] / l, d[1] / l, d[2] / l];
+        let scan = |early: bool| {
+            let mut a = sv.atlas.clone();
+            a.stamp_cache = Default::default();
+            a.ground_cache = Default::default();
+            EARLY.with(|e| e.set(early));
+            let (st, _, _) = a.stamps_in(d, 60_000.0, 30.0);
+            let k = key_at(&a, 31.0, 20.0, Run::new(&a).unwrap().floor);
+            let tile = a.build(k).hash;
+            let cells = a.stamp_cache.lock().unwrap().cells.clone();
+            EARLY.with(|e| e.set(true));
+            (st, tile, cells)
+        };
+        let (fast, fast_tile, fast_cells) = scan(true);
+        let (full, full_tile, cells) = scan(false);
+        let kept = cells.values().filter(|c| c.is_some()).count();
+        assert!(
+            cells.len() > 1000,
+            "{name}: only {} cells visited",
+            cells.len()
+        );
+        assert!(kept > 10, "{name}: the scan kept only {kept} stamps");
+        // Every cell the early run decided, kept or not, decided the same
+        // (it visits fewer: the cells nothing could boost from go unread).
+        assert!(
+            fast_cells.len() > 1000,
+            "{name}: {} cells",
+            fast_cells.len()
+        );
+        for (k, v) in &fast_cells {
+            assert!(
+                cells.get(k) == Some(v),
+                "{name}: the early test changed cell {k:?}"
+            );
+        }
+        assert_eq!(fast, full, "{name}: the early test changed the stamps");
+        assert_eq!(
+            fast_tile, full_tile,
+            "{name}: the early test changed a tile"
+        );
+    }
 }
 
 #[test]

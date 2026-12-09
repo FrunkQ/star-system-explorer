@@ -10,7 +10,7 @@ import { POSTCARD_VIEWS } from "./postcards/screens.postcards.svelte.ts";
 import { biosphere } from "../../views/biosphere/src/index.ts";
 import { timeRuler } from "../../views/time-ruler/src/index.ts";
 import { flowEditor } from "../../views/flow-editor/src/index.ts";
-import { changeRequests } from "../../views/change-requests/src/index.ts";
+import { physicsDraft } from "../../views/physics-draft/src/index.ts";
 import { packStack } from "../../views/pack-stack/src/index.ts";
 import { screenComposer } from "../../views/screen-composer/src/index.ts";
 import { dataViews } from "../../views/data-views/src/index.ts";
@@ -29,4 +29,4 @@ import { BUILDER_VIEWS } from "./screens.builder.ts";
 import { ATLAS_VIEWS } from "./atlas/screens.atlas.ts";
 import { ROLLCALL_VIEWS } from "./rollcall/screens.rollcall.svelte.ts";
 
-export const REGISTRY: readonly ViewModule[] = [systemChart, bodyCard, cutaway, body, compare, biosphere, timeRuler, flowEditor, changeRequests, packStack, screenComposer, dataViews, symbols, styles, reference, ...MORE_VIEWS, ...GAME_VIEWS, ...RENDER_VIEWS, ...RUN_VIEWS, ...ATLAS_VIEWS, ...ROLLCALL_VIEWS, ...POSTCARD_VIEWS, ...EXOTIC_VIEWS, ...FORMATION_VIEWS, ...SMALL_VIEWS, ...SYSTEM_EDIT_VIEWS, ...BUILDER_VIEWS];
+export const REGISTRY: readonly ViewModule[] = [systemChart, bodyCard, cutaway, body, compare, biosphere, timeRuler, flowEditor, physicsDraft, packStack, screenComposer, dataViews, symbols, styles, reference, ...MORE_VIEWS, ...GAME_VIEWS, ...RENDER_VIEWS, ...RUN_VIEWS, ...ATLAS_VIEWS, ...ROLLCALL_VIEWS, ...POSTCARD_VIEWS, ...EXOTIC_VIEWS, ...FORMATION_VIEWS, ...SMALL_VIEWS, ...SYSTEM_EDIT_VIEWS, ...BUILDER_VIEWS];

@@ -11,7 +11,7 @@
 //! view draws (plan section 16), and a few readings: thrust, power to spare,
 //! heat to reject by temperature, and what came from nowhere.
 
-use crate::G0;
+use crate::mix::EfficiencyHow;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::BTreeMap;
@@ -76,8 +76,14 @@ pub enum EnergyFrom {
 pub struct EngineDef {
     #[serde(default)]
     pub name: String,
+    /// The reactant mix it burns (a row of the data sheet's `mixes`), which
+    /// gives the most energy its propellant can carry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<String>,
+    /// Reaction mass it carries besides its mix (a nuclear rocket's
+    /// hydrogen): mix ids, each a store of its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fuels: Vec<String>,
+    pub carries: Vec<String>,
     /// Thrust at full power, N.
     pub thrust_n: f64,
     pub exhaust_km_s: f64,
@@ -85,7 +91,8 @@ pub struct EngineDef {
     /// Electric draw at full thrust, W (electric engines).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub electric_w: Option<f64>,
-    /// Jet power over energy in (none: taken as 1, so the check is the most generous).
+    /// Jet power over energy in. None: worked out (`mix::efficiency`) from its
+    /// mix or its electric draw, or said to be unknown; never taken as 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub efficiency: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -98,12 +105,15 @@ pub struct EngineDef {
 }
 
 impl EngineDef {
-    /// Jet power at full thrust: half of thrust times exhaust speed, W.
+    /// Jet power at full thrust, W: the block `sse.ship.jet_power` (half of
+    /// thrust times exhaust speed at chemical speeds).
     pub fn jet_w(&self) -> f64 {
-        0.5 * self.thrust_n * self.exhaust_km_s * 1000.0
+        crate::sums::jet_power(self.thrust_n, self.exhaust_km_s * 1000.0)
     }
-    fn eff(&self) -> f64 {
-        self.efficiency.unwrap_or(1.0).clamp(1e-6, 1.0)
+    /// Its efficiency for the books: stated, or worked out; none when
+    /// nothing gives it.
+    fn eff(&self) -> Option<f64> {
+        crate::mix::efficiency(self).books()
     }
 }
 
@@ -238,6 +248,13 @@ pub fn engine_of<'a>(
     }
 }
 
+/// An electric engine's draw at full thrust, W: stated; else its jet power
+/// over its stated efficiency; else its jet power, the least it could draw.
+fn draw_of(d: &EngineDef) -> f64 {
+    d.electric_w
+        .unwrap_or_else(|| d.jet_w() / d.efficiency.map_or(1.0, |e| e.clamp(1e-6, 1.0)))
+}
+
 /// The ledger for a construct's sources, engines and loads, here and now.
 /// Loads are served first; electric engines share what is left in proportion
 /// to their draw, and their thrust follows the power they get:
@@ -323,7 +340,7 @@ pub fn ledger(
         .iter()
         .filter_map(|(mt, d)| {
             d.filter(|d| d.energy_from == EnergyFrom::Electric)
-                .map(|d| d.electric_w.unwrap_or(d.jet_w() / d.eff()) * mt.count as f64)
+                .map(|d| draw_of(d) * mt.count as f64)
         })
         .sum();
     let share = if electric_want > 0.0 {
@@ -346,10 +363,16 @@ pub fn ledger(
         let n = mt.count as f64;
         let (got_w, jet_w, short_w, f) = match d.energy_from {
             EnergyFrom::Electric => {
-                let draw = d.electric_w.unwrap_or(d.jet_w() / d.eff());
+                let draw = draw_of(d);
+                if d.electric_w.is_none() && d.efficiency.is_none() {
+                    why.push(format!(
+                        "{}: states neither its draw nor its efficiency, so it is taken to draw its jet power, the least it could",
+                        if d.name.is_empty() { "engine" } else { &d.name }
+                    ));
+                }
                 let got = draw * share * n;
                 // The books: the stated jet power against what the stated draw can give.
-                let short = (d.jet_w() - d.eff() * draw).max(0.0) * n;
+                let short = (d.jet_w() - d.eff().unwrap_or(1.0) * draw).max(0.0) * n;
                 // Thrust follows the power it gets, as its stated figures have it at full draw.
                 let f = d.thrust_n * share * n;
                 (got, d.jet_w() * share * n, short * share, f)
@@ -370,11 +393,23 @@ pub fn ledger(
                 reject_k: None,
             });
         }
+        let eff = d.eff();
         if d.energy_from == EnergyFrom::Fuel {
+            let fed = match eff {
+                Some(e) => jet_w / e,
+                None => {
+                    if let EfficiencyHow::Unknown { why: w } = crate::mix::efficiency(d).how {
+                        why.push(format!(
+                            "{name}: its efficiency is not known ({w}), so its fuel is shown carrying only its jet power"
+                        ));
+                    }
+                    jet_w
+                }
+            };
             flows.push(Flow {
                 from: "propellant".into(),
                 to: name.clone(),
-                amount_w: jet_w / d.eff(),
+                amount_w: fed,
                 kind: "fuel".into(),
                 reject_k: None,
             });
@@ -402,12 +437,28 @@ pub fn ledger(
             kind: "jet".into(),
             reject_k: None,
         });
-        let loss = match d.energy_from {
-            EnergyFrom::Electric => (got_w - (jet_w - short_w)).max(0.0),
-            _ => jet_w * (1.0 / d.eff() - 1.0),
+        let loss = match (d.energy_from, eff) {
+            (EnergyFrom::Electric, _) => (got_w - (jet_w - short_w)).max(0.0),
+            (_, Some(e)) => jet_w * (1.0 / e - 1.0),
+            (_, None) => 0.0,
         };
-        let reject_k = heat(&mut heat_by_k, d.reject_k, loss);
-        if loss > 0.0 {
+        if d.energy_from == EnergyFrom::Fuel && d.efficiency.is_none() {
+            // Worked against its mix's ideal, a rocket's shortfall leaves in
+            // its exhaust (heat not turned into speed, unburned or dissociated
+            // propellant), not through its radiators; what a drive leaves
+            // aboard is its drive heat. A stated efficiency is the engine's
+            // own books, its loss to its radiators.
+            if loss > 0.0 {
+                flows.push(Flow {
+                    from: name.clone(),
+                    to: "exhaust".into(),
+                    amount_w: loss,
+                    kind: "spent".into(),
+                    reject_k: None,
+                });
+            }
+        } else if loss > 0.0 {
+            let reject_k = heat(&mut heat_by_k, d.reject_k, loss);
             flows.push(Flow {
                 from: name.clone(),
                 to: "radiators".into(),
@@ -450,23 +501,24 @@ pub fn ledger(
     }
 }
 
-/// Thrust from power for an electric engine: F = 2 η P / v_e (plan 11.2), N.
+/// Thrust from power for an electric engine (plan 11.2), N: the jet carries
+/// η P, and the block `sse.ship.jet_power` says how many watts each newton
+/// of thrust carries at this exhaust speed (2 / v_e at chemical speeds).
 pub fn thrust_from_power(power_w: f64, efficiency: f64, exhaust_km_s: f64) -> f64 {
-    2.0 * efficiency * power_w / (exhaust_km_s * 1000.0).max(1e-9)
+    let per_newton = crate::sums::jet_power(1.0, (exhaust_km_s * 1000.0).max(1e-9));
+    efficiency * power_w / per_newton
 }
 
 /// The ship's readings from its fitted engines: acceleration (g) at a mass
-/// in tonnes, and the thrust-weighted exhaust speed (km/s).
+/// in tonnes (`sse.ship.thrust_to_weight`), and the exhaust speed of them
+/// all firing together, thrust over mass flow (`sse.ship.blended_exhaust`),
+/// km/s.
 pub fn readings(l: &Ledger, mass_t: f64) -> (f64, f64) {
-    let a = l.thrust_n / (mass_t * 1000.0).max(1e-9) / G0;
-    let ve = if l.thrust_n > 0.0 {
+    let a = crate::sums::thrust_to_weight(l.thrust_n, (mass_t * 1000.0).max(1e-9));
+    let (_, ve) = crate::sums::blend(
         l.engines
             .iter()
-            .map(|e| e.thrust_n * e.exhaust_km_s)
-            .sum::<f64>()
-            / l.thrust_n
-    } else {
-        0.0
-    };
-    (a, ve)
+            .map(|e| (e.thrust_n, e.exhaust_km_s * 1000.0)),
+    );
+    (a, ve / 1000.0)
 }

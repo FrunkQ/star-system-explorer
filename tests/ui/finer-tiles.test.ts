@@ -198,6 +198,53 @@ test("the stack of fact levels (DN1): read coarse first while moving, never past
   r.stop();
 });
 
+test("the stack asks again for a tile refused for now (a Solar System world still fetching its heights), and reads nothing Land kept", async () => {
+  const { nearStack, keepNear, resetNear, STACK_RETRY_MS } = await import("../../packages/views/body/src/finer-tiles.ts");
+  resetNear();
+  const S = 16;
+  const tile = (k: { face: number; level: number; x: number; y: number }) => ({ key: { ...k }, samples: S, spacing_m: 1, hash: `h${k.face}${k.level}${k.x}${k.y}`, elevation_dm: new Array(S * S).fill(0), cover: new Array(S * S).fill(0), material: new Array(S * S).fill(0), albedo: new Array(S * S).fill(300) }) as unknown as SurfaceTile;
+  let first: string | null = null;
+  const asked: string[] = [];
+  const session = {
+    async surfaceTilesAt(_s: string, _b: string, keys: readonly { face: number; level: number; x: number; y: number }[]) {
+      const ok: SurfaceTile[] = [];
+      const refused: { why: string }[] = [];
+      for (const k of keys) {
+        const id = `${k.face}/${k.level}/${k.x}/${k.y}`;
+        asked.push(id);
+        first ??= id;
+        // The first tile asked is "not yet" the first time; above level 4 is below the floor.
+        if (k.level > 4) refused.push({ why: "BelowFactFloor { level: 5, floor_level: 4 }" });
+        else if (id === first && asked.filter((a) => a === id).length === 1) refused.push({ why: "MeasuredNotLoaded: fetching the world's height files" });
+        else ok.push(tile(k));
+      }
+      return { ok: true as const, tiles: ok, refused };
+    },
+  };
+  const R = 1e6;
+  const reports: { laid: number[]; stack: { levels: ({ rgba: Uint8Array } | null)[] } }[] = [];
+  const r = nearStack(session, "s", "later", R, S, { n: 16, got: (x) => reports.push(x) });
+  const toward: [number, number, number] = [0.3, 0.4, 0.86];
+  r.aim({ toward, m_per_px: 2000 });
+  await r.settled();
+  const before = asked.filter((a) => a === first).length;
+  assert.equal(before, 1, "asked once, refused for now");
+  await new Promise((res) => setTimeout(res, STACK_RETRY_MS + 300));
+  await r.settled();
+  assert.equal(asked.filter((a) => a === first).length, 2, "asked again after the wait");
+  r.stop();
+  // Tiles Land kept are not read again.
+  resetNear();
+  const k0 = { face: 0, level: 3, x: 1, y: 2 };
+  keepNear("s|kept", [tile(k0)]);
+  asked.length = 0;
+  const r2 = nearStack(session, "s", "kept", R, S, { n: 16, got: () => {} });
+  r2.aim({ toward: [1, 0, 0], m_per_px: 2000 });
+  await r2.settled();
+  r2.stop();
+  assert.ok(!asked.includes("0/3/1/2"), "a kept tile is not read again");
+});
+
 test("laying finer tiles recomposes only the faces they touch, and the picture is the same as composing afresh", async () => {
   const { composeFaces, withFiner } = await import("../../packages/renderer/src/texture-ladder.ts");
   const S = 8;

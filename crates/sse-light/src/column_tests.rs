@@ -53,6 +53,7 @@ fn gas(x: f64) -> GasLight {
         wavelengths_m: wl,
         rayleigh_m2,
         absorb_m2,
+        held: vec![],
     }
 }
 

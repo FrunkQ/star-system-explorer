@@ -28,6 +28,7 @@ pub mod pulse;
 #[cfg(test)]
 mod pulse_tests;
 pub mod regions;
+pub mod scenario;
 #[cfg(test)]
 mod tests;
 

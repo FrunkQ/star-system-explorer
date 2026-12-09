@@ -43,13 +43,14 @@ pub(crate) struct Ask {
 /// Adds each cell's colour from above to a field or patch read, and what
 /// was stood in for.
 fn with_colour(
+    gs: &sse_weather::giants::GiantSettings,
     mut out: serde_json::Value,
     cells: &[sse_weather::contract::Cell],
     c: &Conditions,
     a_sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
-    let k = crate::giant_colour::colour_cells(c, a_sheet, light_t_k, cells)
+    let k = crate::giant_colour::colour_cells(gs, c, a_sheet, light_t_k, cells)
         .map_err(|e| err("no_colour", e))?;
     if let Some(list) = out.get_mut("cells").and_then(|v| v.as_array_mut()) {
         for (cell, rgb) in list.iter_mut().zip(&k.seen) {
@@ -61,8 +62,10 @@ fn with_colour(
 }
 
 /// The rule block the weather op reads (the giant lab lays out its decks with the same one).
+/// It is the block in force (the settings door, SD2): the stack's weather and climate blocks, base-weather and
+/// base-climate as the floor, parsed once per physics.
 pub(crate) fn rule_block() -> sse_weather::RuleBlock {
-    sse_weather::scenario::block()
+    (*sse_weather::rules::in_force()).clone()
 }
 
 pub(crate) fn weather(a: Ask) -> Out {
@@ -80,9 +83,9 @@ pub(crate) fn weather(a: Ask) -> Out {
             if id == block.id() {
                 None
             } else {
-                let stack = [sse_weather::scenario::base_weather_pack()];
+                // The other block reads the settings in force too (the settings door).
                 Some(
-                    sse_weather::swap::block_for(&stack, &id)
+                    sse_weather::swap::block_for(sse_physics::in_force().stack(), &id)
                         .map_err(|e| err("unknown_block", e))?,
                 )
             }
@@ -171,7 +174,14 @@ pub(crate) fn weather(a: Ask) -> Out {
             let n = a.n.unwrap_or(16).clamp(1, 64);
             let t = chosen.field(&c, date, key, n, &pins);
             if a.colour {
-                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+                with_colour(
+                    &block.giants,
+                    to_json(&t),
+                    &t.cells,
+                    &c,
+                    &a.sheet,
+                    a.light_t_k,
+                )?
             } else {
                 to_json(&t)
             }
@@ -188,13 +198,18 @@ pub(crate) fn weather(a: Ask) -> Out {
         }
         "carry" => {
             rule_only("carry")?;
-            let t = block.carry(&c, date).ok_or_else(|| {
-                err(
-                    "not_a_giant",
-                    "a carry table is a giant's whose cloud is renewed: its jets, storms and eddies over two renewals",
-                )
-            })?;
-            to_json(&t)
+            // A giant's carry table, or any other world's flow (RC1): the same names for the common part, so the
+            // folds read either.
+            if let Some(t) = block.carry(&c, date) {
+                to_json(&t)
+            } else if let Some(t) = block.flow_table(&c, date, &pins) {
+                to_json(&t)
+            } else {
+                return Err(err(
+                    "no_flow",
+                    "nothing carries cloud here: a giant's deck with no renewal time, an airless world, or air where nothing condenses",
+                ));
+            }
         }
         "mixing" => {
             rule_only("mixing")?;
@@ -238,7 +253,14 @@ pub(crate) fn weather(a: Ask) -> Out {
             let n = a.n.unwrap_or(16).clamp(1, 64);
             let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins);
             if a.colour {
-                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+                with_colour(
+                    &block.giants,
+                    to_json(&t),
+                    &t.cells,
+                    &c,
+                    &a.sheet,
+                    a.light_t_k,
+                )?
             } else {
                 to_json(&t)
             }

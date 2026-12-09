@@ -7,6 +7,7 @@
 // sentence is the pack's own. Where the sources give more dead than names, the page says so in the pack's words.
 import type { Json } from "./json.ts";
 import { shownName } from "./rollcall.ts";
+import { safeHref } from "./safe-text.ts";
 
 export interface MemorySource {
   text: string;
@@ -65,7 +66,9 @@ const sourcesOf = (v: Json | undefined): MemorySource[] =>
   (Array.isArray(v) ? v : []).flatMap((s) => {
     const o = s as Record<string, Json>;
     const text = str(o?.text);
-    return text ? [{ text, ...(str(o.url) ? { url: str(o.url)! } : {}) }] : [];
+    // A pack's link is untrusted: only an http(s) address becomes a link.
+    const url = safeHref(str(o.url));
+    return text ? [{ text, ...(url ? { url } : {}) }] : [];
   });
 
 /** The page from a pack's `in-memory.json` and its `crews.json` (for names and kinds of being of pack people). */

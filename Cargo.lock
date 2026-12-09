@@ -564,6 +564,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-formation",
  "sse-pack",
@@ -684,6 +685,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-field",
  "sse-flow",
@@ -720,6 +722,7 @@ dependencies = [
 name = "sse-kernel"
 version = "0.1.0"
 dependencies = [
+ "semver",
  "serde",
  "serde_json",
  "sse-activity",
@@ -747,6 +750,7 @@ dependencies = [
  "sse-nav",
  "sse-nebula",
  "sse-observe",
+ "sse-op-table",
  "sse-pack",
  "sse-physics",
  "sse-record",
@@ -780,7 +784,6 @@ dependencies = [
  "sse-pack",
  "sse-physics",
  "sse-reference",
- "sse-suite",
  "sse-world",
 ]
 
@@ -844,6 +847,7 @@ dependencies = [
  "sse-light-door",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
 ]
 
 [[package]]
@@ -875,6 +879,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-op-table"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "sse-pack"
 version = "0.1.0"
 dependencies = [
@@ -893,6 +906,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-formula",
@@ -1017,19 +1031,9 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-formation",
+ "sse-kept",
  "sse-physics",
  "sse-reference",
-]
-
-[[package]]
-name = "sse-suite"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sse-chronicle",
- "sse-core",
- "sse-flow",
 ]
 
 [[package]]
@@ -1094,21 +1098,26 @@ name = "sse-wasm"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "sse-activity",
  "sse-builtin",
+ "sse-codes",
  "sse-core",
  "sse-cosmos",
  "sse-formation",
  "sse-gravity",
  "sse-kernel",
  "sse-life",
+ "sse-light",
  "sse-nav",
+ "sse-nebula",
  "sse-observe",
  "sse-place",
  "sse-resolve",
  "sse-sift",
- "sse-suite",
  "sse-surface",
+ "sse-survey",
  "sse-time",
+ "sse-weather",
  "wasm-bindgen",
 ]
 
@@ -1134,7 +1143,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
- "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-physics",

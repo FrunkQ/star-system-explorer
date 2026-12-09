@@ -2,14 +2,13 @@
   A world's globe drawn as the system chart's True draws it (world pictures, "one picture, drawn once"; Alex, 2 Dec:
   Callisto's card globe "should be identical" to the main view). The look is the shared store's (true-store.ts), the
   same faces, finer ground, clouds, air and shape the main view wears, through the same door (renderer true-body.ts
-  `trueLook`) and the same GPU drawing and finish (gpu.ts), in the system's own frame: lit from where its star really
-  is, its sky's stars behind it as True has them. The card turns it (lon, lat about its own axes); at rest a few
-  jittered frames sharpen its edges. Presentation only: it reads nothing from the kernel itself.
+  `trueLook`) on the one world stage (renderer stage/stage.ts), in the system's own frame: lit from where its star
+  really is, its sky's stars behind it as True has them. The card turns it (lon, lat about its own axes); the stage
+  sharpens it at rest. Presentation only: it reads nothing from the kernel itself.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { trueLook, starsBehind, skyDome, longDome, domeGain, longGain, startGpu, type Gpu, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
-  import { halton } from "../../../renderer/src/photograph.ts";
+  import { trueLook, starsBehind, skyDome, longDome, domeGain, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
@@ -36,7 +35,7 @@
     onnogpu?: () => void;
   } = $props();
 
-  /** Jittered frames drawn at rest to sharpen the edges (the finish's running mean). */
+  /** Jittered frames the stage averages at rest to sharpen the edges (the finish's running mean). */
   const REST_FRAMES = 8;
   /** The camera's field, radians, and how much of it the globe spans. */
   const FOV = 0.5;
@@ -105,35 +104,32 @@
   });
 
   let canvas = $state<HTMLCanvasElement | undefined>();
-  let gpu = $state.raw<Gpu | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   $effect(() => {
     const c = canvas;
-    if (!c) return;
-    let live = true;
-    let made: Gpu | null = null;
-    void startGpu(c).then((g) => {
-      if (!live) return void g?.dispose();
-      if (!g) return void onnogpu?.();
-      made = g;
-      gpu = g;
+    if (!c?.parentElement) return;
+    const st = createStage({
+      host: c.parentElement,
+      canvas: c,
+      size: () => ({ width: size, height: size }),
+      rest: REST_FRAMES,
+      fallback: "none",
+      onnogpu: () => onnogpu?.(),
+      frame,
+      ondrawn: () => (drawnOnce = true),
     });
+    stage = st;
     return () => {
-      live = false;
-      made?.dispose();
-      gpu = null;
+      st.dispose();
+      stage = null;
     };
   });
 
-  const px = $derived(Math.max(1, Math.round(size * (typeof devicePixelRatio === "number" ? Math.min(2, devicePixelRatio) : 1))));
-  let frame = 0;
-  let k = 0;
-  function draw() {
-    frame = 0;
-    const g = gpu;
+  /** The scene and camera for one frame (the stage asks; nothing is drawn until the look has a surface). */
+  function frame(): { scene: StageScene; camera: StageCamera } | null {
     const c = canvas;
     const s = look.surface;
-    if (!g || !c || !s) return;
-    if (c.width !== px) c.width = c.height = px;
+    if (!c || !s) return null;
     const [e0, e1, z] = axes;
     const a = look.air;
     // The camera about the world's own axes, its turn counted from the star's side (true-globe-camera.ts); north up.
@@ -162,36 +158,15 @@
         pole: z,
       }),
     };
-    g.draw({
-      items: [item],
-      rings: [],
-      forward: [-cam[0], -cam[1], -cam[2]],
-      up: [upRaw[0] / ul, upRaw[1] / ul, upRaw[2] / ul],
-      fovY: FOV,
-      width: px,
-      height: px,
-      ground: "black",
-      light: { from: sunFrom },
-      near: 0.05,
-      far: 100 * reach,
-      finish: { glare: false, accumulate: k },
-      ...(k > 0 ? { jitter: [halton(k, 2) - 0.5, halton(k, 3) - 0.5] as [number, number] } : {}),
-      ...(stars ? { stars } : {}),
-    });
-    drawnOnce = true;
-    if (++k < REST_FRAMES) frame = requestAnimationFrame(draw);
-  }
-  // A new turn, look, sky or light draws again from the first frame, then sharpens at rest.
-  $effect(() => {
-    void [gpu, look, lon, lat, stars, sunFrom, axes, px, figure, reach, toward, body];
-    untrack(() => {
-      k = 0;
-      if (!frame) frame = requestAnimationFrame(draw);
-    });
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
+    return {
+      scene: { look: "true", items: [item], rings: [], ground: "black", light: { from: sunFrom }, finish: { glare: false }, ...(stars ? { stars } : {}) },
+      camera: { forward: [-cam[0], -cam[1], -cam[2]], up: [upRaw[0] / ul, upRaw[1] / ul, upRaw[2] / ul], fovY: FOV, near: 0.05, far: 100 * reach },
     };
+  }
+  // A new turn, look, sky or light draws again, then sharpens at rest.
+  $effect(() => {
+    void [stage, look, lon, lat, stars, sunFrom, axes, size, figure, reach, toward, body];
+    untrack(() => stage?.invalidate());
   });
 </script>
 

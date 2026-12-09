@@ -232,6 +232,7 @@ How rows are counted: Proxima is counted unverified (its radius is verified, but
 | Where | Reference | Relied on | Status | What was checked |
 |---|---|---|---|---|
 | `sse.light.mie_scattering`, `sse_atoms::mie` | Bohren, C. F. and Huffman, D. R. 1983, Absorption and Scattering of Light by Small Particles, Wiley. doi:10.1002/9783527618156 | the Mie series: equations 4.53 (aₙ, bₙ), 4.61 and 4.62 (efficiencies, asymmetry), 4.74 (S₁, S₂); appendix A's method (downward logarithmic derivative) | textbook | Written fresh, not copied. Reproduces the book's own example (n 1.55, x 5.213: Q_ext = Q_sca = 3.1054), the Rayleigh limit at x = 0.01, and Q_ext → 2 at x = 2000. |
+| `sse.light.mie_size_spread`, `sse_atoms::mie::mie_spread` | Hansen, J. E. and Travis, L. D. 1974, Light scattering in planetary atmospheres, Space Science Reviews 16, 527. doi:10.1007/BF00168069 | section 2.4, equation 2.56: the gamma distribution of sizes by effective radius and effective variance; efficiencies averaged over cross-section, asymmetry over scattered light | review | Written fresh (L4). 48-point trapezoid over a to a(1+7√b); variance 0 is one sphere. Test: a 1 µm, n 1.42 spread keeps extinction 2.25 to 2.5 across the visible where one sphere dips below 1.9 in the red |
 | `sse_atoms::mie` term count | Wiscombe, W. J. 1980, Improved Mie scattering algorithms, Applied Optics 19, 1505. doi:10.1364/AO.19.001505 | x + 4 x^⅓ + 2 terms | textbook | As quoted. |
 
 ## O4 part 1: forbidden lines in glowing gas (added 25 Nov 2026)
@@ -277,3 +278,10 @@ remembered and checked only against the relations they are cited for; each needs
 Visual polish (VP-A5, VP-A2): the per-kind phase table from Mie theory (K-e) and the Rhines scale with the eddy speed
 are added here with the status `handover/design/SSE4-visual-polish-citation-check.md` gives, in the PR that first
 relies on each.
+
+### One light system (track LT)
+
+| Where | Reference | What it gives | Check status | Notes |
+|---|---|---|---|---|
+| renderer/src/lights.ts `lampGlow`, gpu-lights.ts `glowAlong` (LT1) | Kulla and Fajardo 2012, Importance Sampling Techniques for Path Tracing in Production Rendering (equiangular sampling of a point light in a medium), SIGGRAPH 2012 course notes | stepping a beam's in-scattering by the angle seen from the lamp, t = t_c + h tan θ, so the inverse square cancels against dt | unverified (from memory; the closed form for a line past a point lamp is checked in lights.test.ts) | a sampling method, not physics: the integral marched is single scattering |
+| renderer/src/lights.ts `luminousEfficacy` (LT1) | CIE 1931 2° observer through Wyman, Sloan and Shirley 2013 (as aurora.ts `cieXyz`); the candela's definition, 683 lm/W at 540 THz | a thermal source's luminous efficacy from its temperature, so a lamp's lumens are weighed against the star's lux | the curve fit as aurora.ts; 683 lm/W is the SI definition | the Sun comes out near 93 lm/W, the tables' value for a 5,800 K blackbody |

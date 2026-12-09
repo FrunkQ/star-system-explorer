@@ -8,14 +8,44 @@ no golden change. DN is a code only, never shown in the product.
 
 | Package | State |
 |---|---|
-| DN1 the stack above the floor | part 1 built (this PR): the fact levels in System True, drawn while moving, the deep patch gone; the speed tests' first cloud run. Part 2 next: the levels in the shared ground module with Land (relief, sphere bend, depth; GU7), morph of shape, the descent film check, the speed tests on Alex's PC and a phone |
-| DN2 aim ahead and the speed cap | next after DN1; the cloud numbers below set the cap's first values |
+| DN1 the stack above the floor | part 1 done (PR 1016, 6 Dec); Land now reuses its tiles and tiles refused "for now" are asked again (PR after 1016): the fact levels in System True, drawn while moving, the deep patch gone; the speed tests' first cloud run. Part 2 next: the levels in the shared ground module with Land (relief, sphere bend, depth; GU7), morph of shape, the descent film check, the speed tests on Alex's PC and a phone |
+| DN2 aim ahead and the speed cap | core built (PR after 1016): the cap from the measured kernel rate, aim ahead, the note line; still to do: screen-centre order, cancel when stale, edge detail deferred, haze, motion blur, Fly's speed, pre-fill on a known path |
 | DN3 one sky top to bottom | not started (with the air thread, after PR 999) |
 | DN4 decks on the way down | waits on GU6 |
-| DN5 no cut | not started; the camera shared with "Build one world stage in the renderer" (its step D moves the ground into the stage shell) |
+| DN5 no cut | part 1 done (PR after 1052's branch, 7 Dec): Zoom in at System True's lowest point goes on down into Land over the same spot, same height, same look, no descent (GM only, `mayScout`); the wheel in Land moves the hover height. Part 1b (7 Dec): wheel up past the top goes back into System True with the camera as it was; Land says where it is coming down while it reads, instead of flashing the landing map. Still to do: one drawing for both (stage step D, which also removes the cut and the brightness step the grand zoom timing measured: 0.83 to 0.68 on the RTX 4070), the morph between them |
 | DN6 a ship's descent rides it | not started; with the flight thread |
 | DN7 3D and Wireframe on the way down | not started; needs the wire module (thread "Build Wireframe looks for every level") |
 | DN8 Chart on the way down | not started |
+
+## DN5 part 1: zoom on down to the ground (7 Dec 2026)
+
+Alex 7 Dec 12:52: zooming into a world in System True ended "flat and boring"; "only landings do that". Found: System
+True stops at a grazing orbit (3 km, `CLOSE_FLOOR_M`) with the stack worn as a picture only; relief, materials, rocks
+and the dusty sky are Land's alone; the Body globe has no zoom. Alex 12:54: "great on a GM view (player view should
+not allow it by default - they need to land)... for GMs 'scouting for locations' it is a great tool".
+
+- One way onto the ground without landing: `Place.site.arrive` (`{ height_m, heading_deg, pitch_deg }`, `&over=<m>` in
+  a link), made by `groundPlace` and gone to by `ctx.goPlace` (ui-contract `place.ts`, `view.ts`). Absent: today's
+  choose-then-land. The map press of "Build on-planet navigation by map" uses the same entry.
+- System3D: at the floor, Zoom in (button, wheel) calls `ondown` with `standOver` (where the eye stands and looks, on
+  the globe's own axes) instead of stopping; the chart opens Land there (`groundDown` only over a world the stack
+  reads, so giants and worlds with no surface stop at the floor as before). Page: `data-ground-down`, `data-zoom-down`.
+- Surface: `land(arrive)` reads the ground (near rung tiles reused) and stands the eye there at once, no plan and no
+  lander; `hover` metres over the ground, the wheel from eye height to the System True floor. Page: `data-arrive`
+  (over or ground), `data-arrived`, `data-hover-m`.
+- Who may: `mayScout` (ui-contract `scout.ts`, need `scout`): the GM and any seat holding the role; it becomes
+  `access.holds(seat, "scout")` when AC1 (PR 1052) is on main. Players still land.
+- Fixed on the way: the ground under the camera was taken in the drawing's frame, not the globe's own, so on a turned
+  world (any with a spin model, Mars and Earth included) the moving stack was laid off the spot in view.
+  `groundUnder` now takes the globe's axes (`globeAxes`, the same turn gpu.ts gives the mesh).
+- Headless on Mars (`tests/ui/way-down-shots.mjs <dir> Mars 0`): the hand-over fires at the floor, Land stands at
+  3000 m over 53.87 N 22.75 E 6.9 s later, the wheel brings it to eye height. Shots
+  `sse4/handover-screens/DN-screens/DN5/`. Lever for later (DN2): stand on the near and far ground first and read the
+  clip tiles after (a map hop measured 8.5 to 9 s headless, 2 to 3 s of it kernel work).
+- Part 1b: `Arrive.back` (the place and the System True camera, never in a link) lets Land's wheel go back up past
+  the top of the hover; while an arrival is read the page says "Coming down over ..." (`data-arriving`). Grand zoom
+  timing on the RTX 4070 (thread "Record the grand zoom in every view", Earth, main d3ae42ab): hand-over at 49.9 s
+  into the descent, standing at 51.5 s.
 
 ## DN1 part 1 (6 Dec 2026)
 
@@ -59,3 +89,22 @@ complex (Europa, Moon, Mercury, Mars, Earth, Venus; Sol has no supplied-height w
   dropped doubles the speed allowed (one level coarser at 0.4, two at 0.8, and so on).
 - Levers for DN2 and after: aim ahead (fill where the eye will be), read the finest level first when moving fast,
   more than one kernel worker, and WP5's packed tiles.
+
+## After PR 1016 (6 Dec 2026, evening)
+
+- **Land reuses the way down's tiles.** Surface's ground read takes tiles already in the near rung, starts at the floor
+  a refusal already named, and keeps what it reads there (`keepNear`), so going back up reads none of it again. The
+  near rung now keeps tiles as the kernel gave them; the stack lays the world's measured ground colour and stains on
+  its own copies.
+- **"Not yet" is not "never".** A tile refused for a reason other than the floor (L7's Solar System heights load as
+  files on first touch) is asked again after `STACK_RETRY_MS` (2 s); a level laid without it is laid again when it
+  comes. The level above shows meanwhile.
+- **DN2 core.** `ground-stack.ts` `speedCap`: the deepest level whose tiles the kernel can make at its measured rate
+  (`tilesWanted` = 4 v / (samples × finest spacing), with `SPEED_CAP_SHARE` 0.6 of the rate); `aimAhead`: levels
+  centred where the eye will be after one level's making time. System True gives the reader the point's motion from
+  successive views and says "Ground drawn to X while moving; it sharpens when you slow" in its note while the cap
+  holds (`data-stack-capped`); half a second after the camera stops, the cap lifts.
+- **Speed tests with the cap** (`--cap`, Mars and Earth, 8 s passes): at 50 km and 50 km/s over Mars the stack draws
+  to about 650 m, ready under the eye 89% of the time to that level (without the cap the finest wanted level was
+  ready 4% of the time, and even 650 m only 15%). At 5 km and 25 km/s it draws to 160 m. Where the cap does not bite
+  (0.2 heights a second and under, or the floor already coarser than the pixels) nothing changes.

@@ -3,6 +3,7 @@
 //! the scene each audience would be sent, so what the GM is told a seat
 //! knows is exactly what reaches that seat.
 
+use crate::protocol::args;
 use crate::protocol::Response;
 use crate::{err, latest_hash, Kernel};
 use sse_chronicle::{Publisher, UniverseTime};
@@ -98,10 +99,14 @@ impl Kernel {
 
     pub(crate) fn known_to(
         &mut self,
-        address: &str,
-        field: Option<&str>,
-        at_s: Option<i64>,
+        args::KnownTo {
+            address,
+            field,
+            at_s,
+        }: args::KnownTo,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let field: Option<&str> = field.as_deref();
         let setup = self.known_setup()?;
         let a = self.known_address(address)?;
         let at_s = self.known_now(at_s)?;
@@ -195,14 +200,21 @@ impl Kernel {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn set_known(
         &mut self,
-        address: &str,
-        audience: &str,
-        landmark: Option<&str>,
-        field: Option<&str>,
-        scope: Option<&serde_json::Value>,
-        from_s: Option<i64>,
-        at_s: i64,
+        args::SetKnown {
+            address,
+            audience,
+            landmark,
+            field,
+            scope,
+            from_s,
+            at_s,
+        }: args::SetKnown,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let audience: &str = &audience;
+        let landmark: Option<&str> = landmark.as_deref();
+        let field: Option<&str> = field.as_deref();
+        let scope: Option<&serde_json::Value> = scope.as_ref();
         let setup = self.known_setup()?;
         if audience == GM || audience.is_empty() || audience.contains('.') {
             return Err(bad(
@@ -315,7 +327,11 @@ impl Kernel {
         }
     }
 
-    pub(crate) fn undo_known(&mut self, undo: &str, at_s: i64) -> Result<Response, Response> {
+    pub(crate) fn undo_known(
+        &mut self,
+        args::UndoKnown { undo, at_s }: args::UndoKnown,
+    ) -> Result<Response, Response> {
+        let undo: &str = &undo;
         let u = self.universe()?;
         let id = u
             .chronicle
@@ -341,9 +357,9 @@ impl Kernel {
 
     pub(crate) fn known_in(
         &mut self,
-        bounds: &str,
-        at_s: Option<i64>,
+        args::KnownIn { bounds, at_s }: args::KnownIn,
     ) -> Result<Response, Response> {
+        let bounds: &str = &bounds;
         let setup = self.known_setup()?;
         let b = self.known_address(bounds)?;
         let at_s = self.known_now(at_s)?;

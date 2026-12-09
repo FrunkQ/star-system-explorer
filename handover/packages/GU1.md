@@ -66,6 +66,19 @@ through half floats).
   it glow); and a zenith sample for the eye's adaptation swung with the dust's forward lobe, drawing Mars darker at noon
   than at dusk.
 
+## Follow-up: the eye adapts to what is in view (6 Dec)
+
+Found by "Build ground materials and rocks" on the RTX 4070 and reproduced headless on main: Mars at dusk drew brighter
+than at noon (mean grey 160 to 170 against 130 to 150; Earth's sea likewise). The eye's rule opened by how much darker
+level ground of albedo 0.1 had become, about one over the sun's height, while the sky's glow and slopes facing the low
+sun stayed bright. Now `adaptedExposureView` takes the log-average luminance of 24 looks over the view (`viewLooks`:
+rays to the kernel's ground or the sky, a sea mirroring the sky) and maps it to a key that falls as the light falls
+(Krawczyk et al. 2005), using the star's real illuminance (`sunLux`). Headless after: Mars dusk ground darker than
+noon, the sky by the sun bright; Earth dusk 53 to 87 against noon 106 to 126. Unit test: for level ground, a slope
+facing the sun and the horizon, the ground never reads brighter than at noon as the sun sinks to −8°, a 4° sun reads
+dimmer, twilight dim; the old rule fails it. The materials' fine relief is still unshadowed at grazing sun; that
+thread adds Hapke roughness shadowing (agreed). Fudge row `GU1-eye-in-view.md`.
+
 ## Not done, honestly
 
 - The blue sunset glow is checked in numbers, not seen: the headless runs could not turn the camera toward the setting

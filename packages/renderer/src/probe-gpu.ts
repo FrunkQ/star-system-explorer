@@ -5,7 +5,8 @@
 // otherwise by frames closed with a one-pixel read-back. About half a second, once per adapter and browser (cached by
 // probe.ts); "Measure again" in More › Performance runs it again. Nothing leaves the device.
 import { BufferGeometry, DataTexture, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RGBAFormat, RenderTarget, Scene, SphereGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { openWorkDevice } from "./stage/device.ts";
 import { Fn, Loop, dot, float, max, normalView, sin, texture, uv, vec2, vec3, vec4 } from "three/tsl";
 import { factorsFrom, PROBE_SIDE, probeKey, type Capabilities, type ProbeResult, type ProbeScene } from "./probe.ts";
 
@@ -82,16 +83,9 @@ export async function measureProbe(caps: Capabilities, o: ProbeOptions = {}): Pr
   if (!caps.backend || typeof document === "undefined") return null;
   const runs = o.runs ?? 7;
   const cap = o.cap_ms ?? 300;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: false, trackTimestamp: caps.timestamps });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+  const device = await openWorkDevice({ timing: caps.timestamps });
+  if (!device) return null;
+  const { renderer, backend } = device;
   const rt = new RenderTarget(PROBE_SIDE, PROBE_SIDE, { depthBuffer: true });
   const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new PlaneGeometry(2, 2);

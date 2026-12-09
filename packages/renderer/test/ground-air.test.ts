@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, airFromTables, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -188,4 +188,75 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
       assert.ok(top > 0.01 && top < 10, `largest entry ${top}`);
     }
   }
+});
+
+test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at noon", () => {
+  const R = 3.39e6;
+  const ga = groundAir({ ...airShapeOf({ rayleigh_m: [1.6e-7, 3.6e-7, 8.8e-7], scale_height_m: 11.1e3 }, R), haze: { tau: 0.5, albedo: dustAlbedo, g: 0.7, phase: grainPhase(1.5, dustAlbedo)! } }, R);
+  const lux = sunLux(1, 2.279e11, 5772);
+  assert.ok(lux > 5e4 && lux < 6.5e4, `sunlight at Mars ${lux} lx`);
+  // Views facing the sun's bearing (+x): level ground at the feet, the horizon with sky above, and a slope tilted 30°
+  // toward the sun (the shots that drew dusk brighter than noon on the RTX 4070).
+  const tilt = (30 * Math.PI) / 180;
+  const views: Record<string, ViewSample[]> = {
+    feet: [],
+    horizon: [],
+    slope: [],
+  };
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 4; j++) {
+      const az = ((i - 2.5) * 10 * Math.PI) / 180;
+      const elFeet = ((-60 + j * 8) * Math.PI) / 180;
+      const elHor = ((-12 + j * 8) * Math.PI) / 180;
+      const dir = (el: number) => [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+      const dF = dir(elFeet);
+      views.feet!.push({ d: dF, hit: { dist_m: 1.7 / -dF[2]!, z_m: 0, n: [0, 0, 1], albedo: 0.25 } });
+      views.slope!.push({ d: dF, hit: { dist_m: 1.7 / -dF[2]!, z_m: 0, n: [Math.sin(tilt), 0, Math.cos(tilt)], albedo: 0.25 } });
+      const dH = dir(elHor);
+      views.horizon!.push({ d: dH, hit: dH[2]! < 0 ? { dist_m: 1.7 / -dH[2]!, z_m: 0, n: [0, 0, 1], albedo: 0.25 } : null });
+    }
+  }
+  // What the ground in view shows: each look's radiance times the exposure, averaged over the looks that meet the
+  // ground (looking at the low sun, its glow is brighter than a noon sky, as it is: the ground is what was wrong).
+  const shown = (v: ViewSample[], sunDeg: number) => {
+    const sun = sunAt(sunDeg);
+    const k = adaptedExposureView(ga, 6, sun, 1.7, v, lux);
+    let sum = 0;
+    const S = [0, 0, 0];
+    const T = [0, 0, 0];
+    const tr = [0, 0, 0];
+    const E = [0, 0, 0];
+    for (const l of v) {
+      if (!l.hit) continue;
+      {
+        sunThrough(ga, 0, sun[2], T);
+        skyOnGround(ga, sun[2], 0, E);
+        const n = l.hit.n;
+        const cosI = Math.max(0, n[0]! * sun[0] + n[1]! * sun[1] + n[2]! * sun[2]);
+        scatterAlong(ga, 1.7, l.d, sun, l.hit.dist_m, S, 8, tr);
+        sum += ((0.25 * (cosI * T[1]! + E[1]! * (1 + n[2]!) * 0.5)) / Math.PI) * tr[1]! + S[1]!;
+      }
+    }
+    return (k * sum) / v.filter((l) => l.hit).length;
+  };
+  for (const [name, v] of Object.entries(views)) {
+    const by = [60, 30, 15, 8, 4, 1, -3, -8].map((deg) => shown(v, deg));
+    for (let i = 1; i < by.length; i++) assert.ok(by[i]! <= by[0]! * 1.02, `${name}: brightness by sun height ${by.map((x) => x.toPrecision(3))}`);
+    assert.ok(by[4]! < 0.9 * by[0]!, `${name}: a 4° sun reads dimmer than noon (${by[4]} vs ${by[0]})`);
+    console.log(name, by.map((x) => x.toPrecision(3)).join(" "));
+    assert.ok(by[7]! < 0.5 * by[0]!, `${name}: twilight reads dim (${by[7]} vs ${by[0]})`);
+  }
+});
+
+test("GU1 eye looks: rays meet level ground where they should, and the sky above the horizon", () => {
+  const looks = viewLooks({ eye: [0, 0, 2], forward: [1, 0, -0.3], up: [0, 0, 1], fovY: Math.PI / 3, aspect: 1.5 }, () => 0, () => ({ albedo: 0.25 }));
+  assert.equal(looks.length, 24);
+  for (const l of looks) {
+    if (l.d[2]! >= 0) assert.equal(l.hit, null);
+    else if (l.hit) {
+      assert.ok(Math.abs(l.hit.dist_m - 2 / -l.d[2]!) / (2 / -l.d[2]!) < 0.05, `distance ${l.hit.dist_m} vs ${2 / -l.d[2]!}`);
+      assert.ok(Math.abs(l.hit.n[2]! - 1) < 1e-9 && l.hit.albedo === 0.25);
+    }
+  }
+  assert.ok(looks.some((l) => l.hit) && looks.some((l) => !l.hit));
 });

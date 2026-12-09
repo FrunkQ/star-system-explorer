@@ -230,7 +230,20 @@ pub struct ExchangeSettings {
     /// Thermal emissivity of a frosted band (one value for every ice until
     /// the sheet carries per-ice optics).
     pub frost_emissivity: f64,
+    /// IC1: the frost's own Bond albedo by gas, measured where a world shows
+    /// it. A frost not listed keeps the ground's albedo (it changes nothing
+    /// it cannot cite).
+    #[serde(default)]
+    pub frost_albedo: BTreeMap<String, f64>,
+    /// IC1: most the bare ground's albedo moves to keep the world's Bond
+    /// albedo when frost brightens it.
+    #[serde(default = "default_ground_shift_max")]
+    pub ground_shift_max: f64,
     pub source: String,
+}
+
+fn default_ground_shift_max() -> f64 {
+    0.3
 }
 
 /// The base master data sheet (`packs/base-reference`).
@@ -243,14 +256,13 @@ fn num(v: Option<&serde_json::Value>) -> Option<f64> {
     v?.get("v")?.as_f64()
 }
 
-/// The master data sheet in the stack, or the base one when the stack carries none.
+/// The master data sheet settings read: the stack's when it is a whole sheet, else the shipped one. One rule
+/// with every settings reader (`sse_reference::refs::sheet_of`, settings door SD1): a stack whose sheet only
+/// edits a few constants for its flows (a teaching sheet with no speed of light) still has the shipped
+/// substances. It once fell back only when no pack carried any sheet at all, so a partial sheet left
+/// settings with no substances.
 pub fn sheet(stack: &[sse_pack::PackManifest]) -> Result<sse_reference::Reference, String> {
-    if stack.iter().any(|p| !p.provides.reference.is_empty()) {
-        sse_reference::Reference::from_packs(stack)
-    } else {
-        sse_reference::Reference::from_packs(&[base_reference_pack()])
-    }
-    .map_err(|e| format!("master data sheet: {}", e.join("; ")))
+    Ok(sse_reference::refs::sheet_of(stack))
 }
 
 /// The volatile species (`sse.volatile.species`): every substance on the
@@ -711,6 +723,9 @@ pub struct ShadeSettings {
     pub node_steps: u32,
     /// Points across the sunlit half of a day under a ring.
     pub hour_steps: u32,
+    /// GA2: below this share of the year's light taken, the shade is applied
+    /// as its year's share at every moment (the year's light stays right).
+    pub whole_year_below: f64,
     pub source: String,
 }
 
@@ -749,6 +764,10 @@ pub struct ClimateSettings {
     /// pack may not list its own (retired with W8).
     #[serde(default)]
     pub substances: Vec<Substance>,
+    /// VC1: every gas's heat capacity, filled from the master data sheet
+    /// ([`crate::air_heat::gas_heat`]); a climate pack does not list its own.
+    #[serde(default)]
+    pub gas_cp: std::collections::BTreeMap<String, crate::air_heat::GasCp>,
     pub references: Vec<Reference>,
 }
 
@@ -805,6 +824,7 @@ impl ClimateSettings {
             return Err("climate.substances is retired (W8): substances come from the master data sheet's rows with a vapour curve".into());
         }
         s.substances = species;
+        s.gas_cp = crate::air_heat::gas_heat(stack)?;
         if s.substances.is_empty() {
             return Err(
                 "climate needs at least one substance with a vapour curve on the master data sheet"

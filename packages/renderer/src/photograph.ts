@@ -12,7 +12,10 @@ import { prepare, type Prepared } from "./surface.ts";
 import { drawCanvas } from "./canvas.ts";
 import { air as airOf, type AirFacts } from "./atmosphere.ts";
 import { airRender, type GlobeRunOptions } from "./runtime.ts";
+import { globeScene } from "./globe-scene.ts";
+import { drawStill } from "./stage/stills.ts";
 import { exposeAurora } from "./aurora.ts";
+import { luxOfStar } from "./lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import { speedNow } from "./device.ts";
 import { PROBE_SIDE, type ProbeResult } from "./probe.ts";
@@ -51,18 +54,7 @@ export interface Photo {
   note: string;
 }
 
-/** The k-th point of the Halton sequence in a base, in [0, 1). */
-export function halton(k: number, base: number): number {
-  let f = 1;
-  let r = 0;
-  for (let i = k; i > 0; i = Math.floor(i / base)) {
-    f /= base;
-    r += f * (i % base);
-  }
-  return r;
-}
 
-const nextFrame = () => new Promise<void>((r) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
 /**
  * The side of a still this device can afford (KR1): the full side where the measured speed allows, smaller on a
@@ -89,47 +81,26 @@ export async function photograph(o: PhotoOptions): Promise<Photo> {
   const a = o.air ? airOf(o.air) : null;
   const airPhys = a && o.air ? { air: a, radius_m: o.air.radius_m } : null;
   if (still) {
-    const { createGlobeGpu } = await import("./gpu-globe.ts");
-    const glCanvas = document.createElement("canvas");
-    const gpu = await createGlobeGpu(glCanvas);
-    if (gpu) {
-      try {
-        const pl = plan(still.doc, o.library, "still", 0, o.knobs);
-        const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
-        const colour = String(relief.colour ?? "survey");
-        const exaggeration = Number(relief.exaggeration ?? 12);
-        const prepared = o.prepared?.(o.globe, colour, exaggeration) ?? prepare(o.globe, colour, exaggeration);
-        const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
-        const air = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
-        const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-        const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? constant("S_sun"), Number(auPass.lift_target ?? 0.6)) : null;
-        const most = Math.max(1, Math.min(64, Math.round(o.frames)));
-        const budget = o.budget_ms ?? 6000;
-        let n = 0;
-        let slowest = 0;
-        for (let k = 0; k < most; k++) {
-          const f0 = performance.now();
-          gpu.draw(prepared, pl, o.lon, o.lat, o.size, air, [halton(k + 1, 2) - 0.5, halton(k + 1, 3) - 0.5], aurora);
-          // Running average: frame k weighs 1/(k+1). Read back in the same task as the draw.
-          acc.globalAlpha = 1 / (k + 1);
-          acc.drawImage(glCanvas, 0, 0, o.size, o.size);
-          n = k + 1;
-          o.onProgress?.(n, most);
-          await nextFrame();
-          // The first frame carries shader compiling, so later frames are timed on their own.
-          const took = performance.now() - f0;
-          if (k > 0) slowest = Math.max(slowest, took);
-          if (performance.now() - t0 + (k > 0 ? slowest : took) > budget) break;
-        }
-        acc.globalAlpha = 1;
-        const note = `${still.doc.name}, still tier on ${gpu.backend === "webgpu" ? "WebGPU" : "WebGL2"}: ${n} frame${n === 1 ? "" : "s"} averaged at ${o.size} px${n < most ? ` (this device had time for ${n} of ${most})` : ""}.${still.stood_in ? ` ${still.stood_in}.` : ""}`;
-        return { canvas: out, tier: "still", backend: gpu.backend, recipe: still.doc.id, frames: n, ms: performance.now() - t0, note };
-      } finally {
-        gpu.dispose();
-      }
+    // The still tier on the shared still layer (stage/stills.ts): the same scene the live globe draws (globe-scene.ts),
+    // at the photograph's size, jittered frames averaged.
+    const pl = plan(still.doc, o.library, "still", 0, o.knobs);
+    const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
+    const colour = String(relief.colour ?? "survey");
+    const exaggeration = Number(relief.exaggeration ?? 12);
+    const prepared = o.prepared?.(o.globe, colour, exaggeration) ?? prepare(o.globe, colour, exaggeration);
+    const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
+    const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
+    const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
+    const { scene, camera } = globeScene({ shown: prepared, plan: pl, lon: o.lon, lat: o.lat, air: atm ? airPhys : null, aurora, shape: null });
+    const most = Math.max(1, Math.min(32, Math.round(o.frames)));
+    const got = await drawStill(scene, camera, { width: o.size, height: o.size, frames: most, budget_ms: Math.max(0, (o.budget_ms ?? 6000) - (performance.now() - t0)), ...(o.onProgress ? { onProgress: o.onProgress } : {}) });
+    if (got) {
+      acc.drawImage(got.canvas, 0, 0, o.size, o.size);
+      const n = got.frames;
+      const note = `${still.doc.name}, still tier on ${got.backend === "webgpu" ? "WebGPU" : "WebGL2"}: ${n} frame${n === 1 ? "" : "s"} averaged at ${o.size} px${n < most ? ` (this device had time for ${n} of ${most})` : ""}.${still.stood_in ? ` ${still.stood_in}.` : ""}`;
+      return { canvas: out, tier: "still", backend: got.backend, recipe: still.doc.id, frames: n, ms: performance.now() - t0, note };
     }
   }
-  // No GPU: the canvas tier at twice the size, scaled down.
   const c = pickRecipe(o.registry, o.recipe, "canvas");
   if (!c) throw new Error(`no recipe of ${o.recipe}'s family draws on a canvas`);
   const pl = plan(c.doc, o.library, "canvas", 0, o.knobs);

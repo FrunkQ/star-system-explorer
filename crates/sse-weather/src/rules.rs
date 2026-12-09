@@ -16,6 +16,23 @@ use sse_surface::atlas::{direction, TileKey};
 pub const BLOCK_ID: &str = "sse.weather.rules";
 pub const BLOCK_VERSION: &str = "1";
 
+/// SD2: the weather rule block is read through the settings door, parsed
+/// once per physics from the settings in force (`weather*`, `climate`, the
+/// sheet), floored by base-weather and base-climate.
+impl sse_physics::Settings for RuleBlock {
+    const KEY: &'static str = "weather";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        RuleBlock::from_packs(stack)
+    }
+}
+
+/// The weather rule block in force (the settings door): the stack's blocks,
+/// base-weather's where it carries none; the built-in block outside a call.
+pub fn in_force() -> std::sync::Arc<RuleBlock> {
+    sse_physics::read::<RuleBlock>()
+}
+
+#[derive(Clone)]
 pub struct RuleBlock {
     pub settings: WeatherSettings,
     pub formations: FormationSettings,
@@ -96,6 +113,12 @@ pub struct Prepared {
     pub cond: Option<circulation::Condensation>,
     pub itcz_deg: f64,
     pub phase: f64,
+    /// The aerosols' and a giant's own working-out for the same world and
+    /// date, made by the first cell that needs them and read by every other
+    /// cell of the call (audit `slow-work-2026-12-06` item 1: each cell made
+    /// them again, two fifths of a ground world's field).
+    aerosols: std::cell::OnceCell<aerosols::Prepared>,
+    giant: std::cell::OnceCell<giants::GiantPrepared>,
 }
 
 impl RuleBlock {
@@ -185,8 +208,10 @@ impl RuleBlock {
         lon: f64,
     ) -> Cell {
         if Self::is_giant(p) {
-            let gp = giants::prepare(&self.giants, c, date);
-            let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
+            let gp = p
+                .giant
+                .get_or_init(|| giants::prepare(&self.giants, c, date));
+            let mut cell = giants::giant_cell(&self.giants, c, gp, lat, lon);
             giants::set_heights(&self.giants, c, &gp.layout, &mut cell);
             return cell;
         }
@@ -211,15 +236,10 @@ impl RuleBlock {
             &mut cell,
         );
         let sea = terrain.map(|t| t.ground(formations::dir(lat, lon)).1);
-        aerosols::imprint_aerosols(
-            &self.aerosols,
-            &self.settings,
-            c,
-            date,
-            &self.sources,
-            sea,
-            &mut cell,
-        );
+        let ap = p.aerosols.get_or_init(|| {
+            aerosols::prepare(&self.aerosols, &self.settings, c, date, &self.sources)
+        });
+        aerosols::imprint(ap, &self.aerosols, c, sea, &mut cell);
         cell
     }
 
@@ -277,6 +297,42 @@ impl RuleBlock {
         }
         let l = giants::layout(&self.giants, c);
         crate::stirred::carry_table(&self.giants, &self.settings.climate, c, &l, date.day)
+    }
+
+    /// What carries a rocky world's cloud on a date (RC1, `want: "carry"` for a world that is not a giant): the low
+    /// layer's prevailing wind by latitude, how it rises with height, the pattern's renewal time and every spinning
+    /// storm, the same sums `cell_at` carries the day's cloud by (folds.rs); `None` for a giant (its own table),
+    /// an airless world, or air with nothing that condenses.
+    pub fn flow_table(
+        &self,
+        c: &Conditions,
+        date: Date,
+        pins: &[Pin],
+    ) -> Option<crate::folds::FlowTable> {
+        let p = self.prepare(c, date);
+        let omega = c.spin_rate();
+        if Self::is_giant(&p)
+            || p.circ.regime == "airless"
+            || p.cond.is_none()
+            || omega.is_nan()
+            || omega <= 0.0
+        {
+            return None;
+        }
+        let systems = self.systems_at(c, &p, date, pins);
+        let turners = formations::turners(&systems, p.circ.spin_sign);
+        let (_, renew_s) =
+            crate::synoptic::eddy_scales(&self.formations, &self.settings, c, &p, omega);
+        let u = |lat: f64| circulation::zonal_wind(&self.settings, &p.circ, lat);
+        Some(crate::folds::FlowTable::new(
+            date.day,
+            c.radius_m,
+            p.circ.spin_sign,
+            renew_s / sse_core::sheet::DAY,
+            self.settings.clouds.wind_rise_per_layer,
+            &u,
+            &turners,
+        ))
     }
 
     /// How a giant's old cloud is mixed and how far back its picture follows its cloud (JB3, `want: "mixing"`):
@@ -410,6 +466,8 @@ impl RuleBlock {
             cond,
             itcz_deg: itcz,
             phase,
+            aerosols: Default::default(),
+            giant: Default::default(),
         }
     }
 
@@ -495,8 +553,12 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, base) = circulation::deck_place(s, c, pr);
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
+                if let Some((b, t)) = base {
+                    layers[li].base_m = b;
+                    layers[li].top_m = t;
+                }
             }
         }
         if precip > 0.0 {
@@ -571,6 +633,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
             at_nm: 0.0,
+            absorption: 1.0,
         })
         .collect()
 }

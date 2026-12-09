@@ -8,16 +8,19 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, skyStore, SKY_LIMIT, type Json, type SystemScene, type Table, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, skyStore, SKY_LIMIT, type Json, type SystemScene, type Table, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { Card } from "../../../chart-grammar/src/index.ts";
   import { B_CRIT, PICTURE_BANDS, brightest, discOf, discSubject, marksOf, type BendTable, type HoleView, type LightPathsRead, type PictureBand } from "../../../renderer/src/light-path.ts";
   import { galactic, holeSky, type HoleSkyStar } from "../../../renderer/src/hole-sky.ts";
   import { seenLights } from "../../../renderer/src/stars-behind.ts";
   import type { HoleLayer, HolePicture, HoleSky } from "../../../renderer/src/gpu-light-path.ts";
+  import { createStage, type Stage } from "../../../renderer/src/stage/stage.ts";
+  import { orbitOfPose, poseOfOrbit } from "../../../renderer/src/stage/port.ts";
+  import type { OrbitCam } from "../../../renderer/src/stage/control.ts";
   import { BLACK_HOLE_CONTROLS } from "./controls.ts";
   import { BACKDROPS, bandShares, GREY, isNatural, layersFor, sci, SEEN_TILT_DEG, tiltWords, whiteLog } from "./picture.ts";
 
-  let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
+  let { ctx, scene, onport }: { ctx: ViewContext; scene: SystemScene; onport?: (p: ViewPort | null) => void } = $props();
 
   const ws = $derived(ctx.workspace);
   const opts = $derived(viewOptions(BLACK_HOLE_CONTROLS, ws.view ?? DEFAULT_VIEW));
@@ -124,20 +127,64 @@
   let noGpu = $state(false);
   let cw = $state(640);
   let ch = $state(480);
+  let frameEl = $state<HTMLDivElement | null>(null);
+  let world = $state.raw<Stage | null>(null);
+  // Frames still to draw after a change, and what the last change drew (the canvas's `data-drawn` once they are done).
+  let left = 0;
+  let said = "";
+  // The picture is a layer on the world stage (step D): the stage owns the renderer, its size and the frames.
   $effect(() => {
     const cv = canvas;
-    if (!cv) return;
-    let live = true;
-    let made: HolePicture | null = null;
-    void import("../../../renderer/src/gpu-light-path.ts").then(async (m) => {
-      made = await m.startHolePicture(cv);
-      if (!live) return made?.dispose();
-      if (!made) noGpu = true;
-      pic = made;
+    if (!cv || !frameEl) return;
+    const s = createStage({
+      host: frameEl,
+      canvas: cv,
+      // One full-screen pass: no smoothing of edges.
+      layer: { antialias: false },
+      fallback: "none",
+      onnogpu: () => (noGpu = true),
+      animate: () => left > 0,
+      // The one camera controller on the canvas: drag up and down tips the disc, the wheel narrows or widens the lens;
+      // and the port, the far viewer's camera as a pose in metres about the hole.
+      camera: {
+        target: cv,
+        get: camNow,
+        set: camTake,
+        limits: () => CAM_LIMITS,
+        fovY: () => fovOf(half),
+        zoom: (o, f) => ({ ...o, fov: fovOf(Math.min(HALF_MAX, Math.max(HALF_MIN, halfOf(o.fov ?? fovOf(half)) * f))) }),
+        toPose: (o) => (hole ? poseOfOrbit(o, camFrame(hole)) : null),
+        fromPose: (p, now) => {
+          if (!hole) return "this view has no black hole yet";
+          const c = orbitOfPose(p, camFrame(hole), CAM_LIMITS, { fov: [fovOf(HALF_MIN), fovOf(HALF_MAX)] });
+          return typeof c === "string" ? c : { ...now, ...c, yaw: 0, dist: DISTANCE, pan: [0, 0] };
+        },
+      },
+      drawLayer: (f) => {
+        const p = pic;
+        if (!p || !table || !hole || (hole.feed && !disc)) return false;
+        p.draw({ table, disc, view, layers, sky: sky?.sky ?? null, skyGain: skyGainFor(), orders, width: f.width, height: f.height });
+        return true;
+      },
+      ondrawn: (_f, ms) => {
+        drawMs = ms;
+        cv.dataset.ms = String(Math.round(drawMs));
+        if (left <= 0 || --left > 0) return;
+        // Where the shadow's edge and the arch should be, in CSS pixels up from the middle: what a frame is measured against.
+        const m = table && hole ? marksOf(table, disc, view) : null;
+        if (m) ((cv.dataset.shadowPx = String((m.shadow * ch) / 2)), (cv.dataset.archPx = m.arch === null ? "" : String((m.arch * ch) / 2)));
+        cv.dataset.drawn = said;
+      },
+    });
+    world = s;
+    untrack(() => onport)?.(s.port);
+    void s.setLayer(async (d) => (await import("../../../renderer/src/gpu-light-path.ts")).holePicture(d)).then((m) => {
+      if (world === s) pic = m;
     });
     return () => {
-      live = false;
-      made?.dispose();
+      untrack(() => onport)?.(null);
+      s.dispose();
+      world = null;
       pic = null;
     };
   });
@@ -155,48 +202,36 @@
   // Drawn when something changes, and again on the next frames for a moment: the first frames after a change of
   // shader can come out black while the device compiles it, and nothing moves on its own here (no disc texture yet).
   $effect(() => {
-    const p = pic;
-    if (!p || !table || !hole) return;
+    if (!pic || !table || !hole || !canvas) return;
     // A fed hole waits for its disc table (baked by the kernel), so no frame is drawn without its disc.
     if (hole.feed && !disc) return;
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-    const frame = { table, disc, view, layers, sky: sky?.sky ?? null, skyGain: skyGainFor(), orders, width: Math.round(cw * dpr), height: Math.round(ch * dpr) };
-    const said = `${hole.address}|${Math.round(view.tilt * 1e4)}|${layers.map((l) => l.band).join("+")}|${sky ? "sky" : "nosky"}`;
-    let left = 30;
-    let raf = 0;
-    const tick = () => {
-      const t0 = performance.now();
-      p.draw(frame);
-      drawMs = performance.now() - t0;
-      if (canvas) canvas.dataset.ms = String(Math.round(drawMs));
-      if (--left > 0) raf = requestAnimationFrame(tick);
-      else if (canvas) {
-        // Where the shadow's edge and the arch should be, in CSS pixels up from the middle: what a frame is measured against.
-        const m = table && hole ? marksOf(table, disc, view) : null;
-        if (m) ((canvas.dataset.shadowPx = String((m.shadow * ch) / 2)), (canvas.dataset.archPx = m.arch === null ? "" : String((m.arch * ch) / 2)));
-        canvas.dataset.drawn = said;
-      }
-    };
-    if (canvas) delete canvas.dataset.drawn;
-    tick();
-    return () => cancelAnimationFrame(raf);
+    void [disc, view, layers, sky, orders, cw, ch, skyGainFor()];
+    said = `${hole.address}|${Math.round(view.tilt * 1e4)}|${layers.map((l) => l.band).join("+")}|${sky ? "sky" : "nosky"}`;
+    left = 30;
+    delete canvas.dataset.drawn;
+    untrack(() => world)?.invalidate();
   });
 
-  // The hands: drag up and down tips the disc, the wheel narrows or widens the lens.
-  let drag: { y: number; t: number } | null = null;
-  const down = (e: PointerEvent) => {
-    drag = { y: e.clientY, t: tiltDeg };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
-  const move = (e: PointerEvent) => {
-    if (!drag) return;
-    tiltDeg = Math.min(179, Math.max(1, drag.t + (e.clientY - drag.y) * 0.3));
-  };
-  const up = () => (drag = null);
-  const wheel = (e: WheelEvent) => {
-    e.preventDefault();
-    half = Math.min(200, Math.max(7, half * Math.exp(e.deltaY * 0.001)));
-  };
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): the far viewer
+  // always at DISTANCE gravitational radii, tipped by `pitch` (the tilt to the disc less a right angle, so a drag down
+  // tips it further, as before), the field from the picture's half height; the turn round the axis changes nothing.
+  const RAD = Math.PI / 180;
+  const HALF_MIN = 7;
+  const HALF_MAX = 200;
+  const CAM_LIMITS = { pitch: 89 * RAD, near: DISTANCE, far: DISTANCE };
+  const fovOf = (h: number) => 2 * Math.atan(h / DISTANCE);
+  const halfOf = (fov: number) => DISTANCE * Math.tan(fov / 2);
+  const camNow = (): OrbitCam => ({ yaw: 0, pitch: (tiltDeg - 90) * RAD, dist: DISTANCE, pan: [0, 0], fov: fovOf(half) });
+  function camTake(o: OrbitCam) {
+    tiltDeg = Math.min(179, Math.max(1, 90 + o.pitch / RAD));
+    if (o.fov !== undefined) half = Math.min(HALF_MAX, Math.max(HALF_MIN, halfOf(o.fov)));
+  }
+  const camFrame = (h: { address: string; gravitational_radius_m: number }) => ({ about: h.address, m_per_unit: h.gravitational_radius_m, fovY: fovOf(half), frame: "still" as const });
+  // The camera moved (the hand, the port, a "Seen from" pick): the port's listeners hear it.
+  $effect(() => {
+    void [tiltDeg, half];
+    untrack(() => world?.moved());
+  });
 
   // HUD: the shadow's edge and the disc's inner edge as rings, at the sizes the kernel gives.
   const marks = $derived(table && hole ? marksOf(table, disc, view) : null);
@@ -220,16 +255,11 @@
         <button class:on={i === which} aria-pressed={i === which} data-hole-pick={p.address} onclick={() => (which = i)}>{p.name ?? p.address}</button>
       {/each}
     </div>
-    <div class="frame" bind:clientWidth={cw} bind:clientHeight={ch}>
+    <div class="frame" bind:this={frameEl} bind:clientWidth={cw} bind:clientHeight={ch}>
       <canvas
         bind:this={canvas}
         data-hole-canvas
         aria-label="{hole.name}: drawn from the bending of light, seen {tiltWords(tiltDeg)}"
-        onpointerdown={down}
-        onpointermove={move}
-        onpointerup={up}
-        onpointercancel={up}
-        onwheel={wheel}
       ></canvas>
       {#if hud && marks}
         <svg class="hud" viewBox="{-cw / 2} {-ch / 2} {cw} {ch}" aria-hidden="true">

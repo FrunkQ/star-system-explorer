@@ -600,6 +600,7 @@ impl Placer<'_> {
                 within: None,
                 properties: props(&[("pore_water_fraction", 0.01)]),
                 provides: vec![],
+                ..Default::default()
             },
             sse_world::Shell {
                 key: "mantle".into(),
@@ -610,6 +611,7 @@ impl Placer<'_> {
                 within: None,
                 properties: BTreeMap::new(),
                 provides: vec!["heat".into()],
+                ..Default::default()
             },
         ];
         if p > 0.0 {
@@ -624,6 +626,7 @@ impl Placer<'_> {
                     within: None,
                     properties: BTreeMap::new(),
                     provides: vec![],
+                    ..Default::default()
                 },
             );
         }
@@ -661,6 +664,7 @@ impl Placer<'_> {
                 within: Some("basins".into()),
                 properties: props(&[]),
                 provides: vec![],
+                ..Default::default()
             });
         }
         sse_world::WorldStack {
@@ -671,6 +675,7 @@ impl Placer<'_> {
             shells,
             regions,
             features: vec![],
+            ..Default::default()
         }
     }
 

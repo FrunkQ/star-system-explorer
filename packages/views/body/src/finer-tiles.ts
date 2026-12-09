@@ -13,7 +13,7 @@
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
 import { backgroundHeld, BuildTimes, countPictures, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
 import { composePatchSteps, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
-import { stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
+import { aimAhead, levelSpacing, speedCap, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_TILES, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
 import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
@@ -36,6 +36,8 @@ export const tileBytes = (samples: number) => samples * samples * 48;
 
 /** Keyed `${system}|${body}`: every finer tile read so far (level 0 stays with each screen's own read). */
 const kept = new Map<string, Map<string, SurfaceTile>>();
+/** The kernel's picture key each world's finer tiles were read under (KR2c). */
+const pictures = new Map<string, string | undefined>();
 /** Tiles the kernel refused (no surface there): not asked again this session. */
 const refused = new Set<string>();
 const tileKey = (k: TileKey) => `${k.face}/${k.level}/${k.x}/${k.y}`;
@@ -84,6 +86,8 @@ export function keepSystem(system: string): void {
 
 export interface FinerReader extends Partial<MatterReader> {
   surfaceTilesAt(system: string, body: string, keys: readonly TileKey[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused?: readonly { why: string }[] } | { ok: false; code: string; message: string }>;
+  /** KR2c: the key of what the world's picture is drawn from (`ViewSession.pictureKey`). */
+  pictureKey?(system: string, body: string): Promise<string | undefined>;
 }
 
 /** Tiles as read, with bare ground's measured colour laid on when the session can read the sheet (ground-optics.ts). */
@@ -253,6 +257,16 @@ async function pump(): Promise<void> {
       return;
     }
     const key = `${j.system}|${j.body}`;
+    // KR2c: the finer tiles kept are the world's as the kernel's picture key names it; an edit to the world gives a
+    // new key, and its old tiles go (read again for the world as it is now). An edit elsewhere keeps them.
+    const pk = await j.session.pictureKey?.(j.system, j.body);
+    if (pictures.has(key) && pictures.get(key) !== pk) {
+      cache.forget(key);
+      deep.delete(key);
+      for (const r of [...refused]) if (r.startsWith(`${key}|`)) refused.delete(r);
+      if (kept.delete(key)) for (const f of dropListeners) f(key);
+    }
+    pictures.set(key, pk);
     const todo = nextTiles(key, j.level, j.toward, j.px === 0);
     if (!todo.length) {
       jobs.delete(key);
@@ -299,6 +313,7 @@ export const finerSettled = async (): Promise<void> => {
 /** Forget everything (tests). */
 export function resetFiner(): void {
   kept.clear();
+  pictures.clear();
   refused.clear();
   jobs.clear();
   keptSystem = "";
@@ -318,7 +333,7 @@ export function resetNear(): void {
 
 // ------------------------------------------------------------------ the stack of fact levels under a close camera (DN1)
 
-/** Keyed `${system}|${body}`: fact-level tiles read so far round close cameras, by tile key (all levels). */
+/** Keyed `${system}|${body}`: fact-level tiles read so far round close cameras, by tile key (all levels), as the kernel gave them. */
 const deep = new Map<string, Map<string, SurfaceTile>>();
 /** The kernel's fact floor per world, once a refusal has named it: no tile deeper than this is asked for. */
 const floors = new Map<string, number>();
@@ -327,6 +342,12 @@ const floors = new Map<string, number>();
  * tiles: six levels of four round the eye, and the levels just left behind, so turning back is instant.
  */
 export const NEAR_BUDGET_BYTES = 40 * tileBytes(256);
+/**
+ * A tile the kernel refused for a reason other than the fact floor is asked again after this long (ms): a Solar
+ * System world's measured heights arrive as files fetched on first touch, and until then its tiles are "not yet"
+ * (L7). The level above shows meanwhile; nothing is drawn as a hole.
+ */
+export const STACK_RETRY_MS = 2000;
 /** A level is laid again once the eye is past this share of its half-width from its centre (a quarter tile in). */
 export const STACK_KEEP_INNER = 0.5;
 /** A level is drawn under the eye while the eye is inside this share of its half-width (its eased edge starts at 0.86). */
@@ -345,6 +366,20 @@ countPictures("ground-near", () => {
 /** The fact-level tiles held for a world (all levels), so Land's ground reads none twice. */
 export function nearTiles(key: string): ReadonlyMap<string, SurfaceTile> {
   return deep.get(key) ?? new Map();
+}
+
+/**
+ * Keep tiles a screen read for itself in the near rung (Land's ground round its site), as read from the kernel:
+ * neither stained nor grounded, as the stack keeps them. The way back up then reads none of them again.
+ */
+export function keepNear(key: string, tiles: readonly SurfaceTile[]): void {
+  let m = deep.get(key);
+  if (!m) deep.set(key, (m = new Map()));
+  for (const t of tiles) {
+    m.set(tileKey(t.key), t);
+    nearUsed.set(`${key}|${tileKey(t.key)}`, ++nearTick);
+  }
+  trimNear();
 }
 
 /** The fact floor a refusal has named for a world, if any. */
@@ -381,6 +416,8 @@ export interface StackReport {
   /** Levels laid for the current view. */
   laid: number[];
   floor: number | null;
+  /** While moving faster than the kernel can follow: the finest spacing drawn, m (DN2's speed cap); null when uncapped. */
+  capped_m: number | null;
 }
 
 /**
@@ -400,8 +437,16 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
   let view: StackView | null = null;
   let stopped = false;
   let running: Promise<void> | null = null;
-  /** Laid pictures by level id (the snapped centre), the last few kept. */
+  /** Laid pictures by level id (the snapped centre), the last few kept, and the tiles each was laid from. */
   const laid = new Map<string, PatchPicture>();
+  const laidFrom = new Map<string, { keys: string[]; from: Set<string> }>();
+  /** The near tiles as this world's picture wears them: its measured ground colour and its stains laid on. */
+  const prepared = new Map<string, SurfaceTile>();
+  /** Tiles refused for now (not the floor), by key: when to ask again. */
+  const notYet = new Map<string, number>();
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  const waiting = (k: TileKey) => (notYet.get(tileKey(k)) ?? 0) > performance.now();
+  const missing = (k: TileKey) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`) && !waiting(k);
   let shown = "";
   const frame = () => new Promise<void>((r) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
   /**
@@ -426,8 +471,12 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
     const stack: GroundStack = { levels, signature: stackSignature(levels) };
     if (stack.signature === shown) return;
     shown = stack.signature;
-    opts.got({ stack, live: plan.map((l) => l.level), laid: plan.filter((_, i) => levels[i]).map((l) => l.level), floor: floors.get(key) ?? null });
+    opts.got({ stack, live: plan.map((l) => l.level), laid: plan.filter((_, i) => levels[i]).map((l) => l.level), floor: floors.get(key) ?? null, capped_m: cappedAt });
   };
+  /** The kernel's tile rate as this reader measured it (tiles a second), and a level's laying time (ms). */
+  let tileMs: number | null = null;
+  let layMs = 60;
+  let cappedAt: number | null = null;
   async function pump() {
     for (;;) {
       if (stopped || !view) return;
@@ -437,34 +486,62 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
         if (cur) m = cur;
         else deep.set(key, (m = new Map()));
         laid.clear();
+        laidFrom.clear();
+        prepared.clear();
       }
-      const cap = Math.min(floors.get(key) ?? 30, opts.finestCap?.() ?? 30);
-      const plan = stackPlan(view, radius_m, samples, cap);
-      report(plan);
+      const floorCap = Math.min(floors.get(key) ?? 30, opts.finestCap?.() ?? 30);
+      // DN2: moving, ask only for what the kernel can make in time (the speed cap), centred where the eye will be
+      // once a level is made (aim ahead). The picture shows what covers the eye now.
+      const moveCap = speedCap(view.v_m_s ?? 0, radius_m, samples, tileMs ? 1000 / tileMs : null);
+      const cap = Math.min(floorCap, moveCap);
+      const lead_s = tileMs ? (STACK_TILES * tileMs + layMs) / 1000 : 0;
+      const ahead = { ...view, toward: aimAhead(view.toward, view.velocity ?? null, lead_s) };
+      const plan = stackPlan(ahead, radius_m, samples, cap);
+      const wanted = stackPlan(view, radius_m, samples, floorCap);
+      cappedAt = moveCap < floorCap && (wanted.at(-1)?.level ?? 0) > (plan.at(-1)?.level ?? 0) && plan.length ? levelSpacing(plan.at(-1)!.level, radius_m, samples) : null;
+      report(stackPlan(view, radius_m, samples, cap));
       for (const l of plan) for (const k of l.keys) nearUsed.set(`${key}|${tileKey(k)}`, ++nearTick);
       // The first level, coarse first, with tiles still to read; else the first not yet laid.
-      const need = plan.find((l) => l.keys.some((k) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`)));
+      const need = plan.find((l) => l.keys.some(missing));
       if (need) {
-        const todo = need.keys.filter((k) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`)).slice(0, FINER_BATCH);
+        const todo = need.keys.filter(missing).slice(0, FINER_BATCH);
         const t0 = performance.now();
         const r = await session.surfaceTilesAt(system, body, todo);
         if (!r.ok) return;
-        const got = await grounded(session, r.tiles);
-        const stained = opts.stains?.length ? stainTiles(got, opts.stains) : got;
-        for (const t of stained) m!.set(tileKey(t.key), t);
+        for (const t of r.tiles) {
+          const tk = tileKey(t.key);
+          m!.set(tk, t);
+          notYet.delete(tk);
+          // A level laid before this tile came (it was "not yet") is laid again with it.
+          for (const [id, f] of laidFrom) if (f.keys.includes(tk) && !f.from.has(tk)) (laid.delete(id), laidFrom.delete(id));
+        }
         let floor: number | null = null;
         for (const x of r.refused ?? []) floor ??= floorFromRefusal(x.why);
         if (floor !== null) floors.set(key, Math.min(floors.get(key) ?? 30, floor));
-        else for (const k of todo) if (!m!.has(tileKey(k))) refused.add(`${key}|${tileKey(k)}`);
+        else for (const k of todo) if (!m!.has(tileKey(k))) notYet.set(tileKey(k), performance.now() + STACK_RETRY_MS);
         if (r.tiles.length) stackTimes.record(`stack.read.L${need.level}`, (performance.now() - t0) / r.tiles.length);
         opts.measured?.({ kind: "read", level: need.level, ms: performance.now() - t0, tiles: r.tiles.length });
+        if (r.tiles.length) tileMs = tileMs === null ? (performance.now() - t0) / r.tiles.length : 0.7 * tileMs + (0.3 * (performance.now() - t0)) / r.tiles.length;
         trimNear();
         continue;
       }
       // Laid again only once the eye has left the middle of what is laid at that level (hysteresis).
-      const lay = plan.find((l) => !laid.has(l.id) && !covering(l.level, view!.toward, STACK_KEEP_INNER));
-      if (!lay) return;
-      const tiles = lay.keys.map((k) => m!.get(tileKey(k))).filter((t): t is SurfaceTile => !!t);
+      const lay = plan.find((l) => !laid.has(l.id) && !covering(l.level, ahead.toward, STACK_KEEP_INNER));
+      if (!lay) {
+        // Tiles refused for now under the eye: look again once they may have come.
+        const soonest = Math.min(...plan.flatMap((l) => l.keys.map((k) => notYet.get(tileKey(k)) ?? Infinity)));
+        if (Number.isFinite(soonest) && !retry) retry = setTimeout(() => ((retry = null), view && this_.aim(view)), Math.max(50, soonest - performance.now()));
+        return;
+      }
+      const raw = lay.keys.map((k) => m!.get(tileKey(k))).filter((t): t is SurfaceTile => !!t);
+      const unready = raw.filter((t) => !prepared.has(tileKey(t.key)));
+      if (unready.length) {
+        const got = await grounded(session, unready);
+        for (const t of opts.stains?.length ? stainTiles(got, opts.stains) : got) prepared.set(tileKey(t.key), t);
+      }
+      const tiles = raw.map((t) => prepared.get(tileKey(t.key)) ?? t);
+      // Prepared copies only for the tiles still held.
+      if (prepared.size > 3 * STACK_LEVELS * STACK_TILES) for (const k of [...prepared.keys()]) if (!m!.has(k)) prepared.delete(k);
       const t0 = performance.now();
       let busy = 0;
       const steps = composePatchSteps(tiles, lay.centre, radius_m, n, STACK_HALF_TILES, { east: lay.east, north: lay.north });
@@ -481,15 +558,17 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       }
       busy += performance.now() - slice;
       stackTimes.record("stack.lay", busy);
+      layMs = 0.7 * layMs + 0.3 * (performance.now() - t0);
       stackTimes.record("stack.lay.wall", performance.now() - t0);
       opts.measured?.({ kind: "lay", level: lay.level, ms: busy, tiles: tiles.length, wall_ms: performance.now() - t0 });
       // A level with no tile at all (refused everywhere) is laid as nothing, never asked again for this centre.
+      laidFrom.set(lay.id, { keys: lay.keys.map(tileKey), from: new Set(raw.map((t) => tileKey(t.key))) });
       laid.set(lay.id, s.value ?? { n, rgba: new Uint8Array(n * n * 4), normal: new Float32Array(n * n * 3), centre: lay.centre, east: [0, 1, 0], north: [0, 0, 1], half: 1, level: lay.level, signature: `none:${lay.id}` });
       // Keep the pictures of the live levels and a few just left (turning back is instant), no more.
-      if (laid.size > 3 * STACK_LEVELS) for (const id of [...laid.keys()].slice(0, laid.size - 3 * STACK_LEVELS)) laid.delete(id);
+      if (laid.size > 3 * STACK_LEVELS) for (const id of [...laid.keys()].slice(0, laid.size - 3 * STACK_LEVELS)) (laid.delete(id), laidFrom.delete(id));
     }
   }
-  return {
+  const this_ = {
     /** Where the eye looks down now (null: not close; the stack stays as last laid). */
     aim(v: StackView | null) {
       view = v;
@@ -510,6 +589,8 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
     },
     stop() {
       stopped = true;
+      if (retry) clearTimeout(retry);
     },
   };
+  return this_;
 }

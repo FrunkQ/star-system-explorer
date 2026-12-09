@@ -279,7 +279,7 @@ fn energy_is_conserved_over_a_life() {
     for f in fixtures() {
         let mut core = None;
         let kept = crate::core::energy_ledger::kept(|| {
-            core = crate::envelope_fresh(&settings(), &f.body).core;
+            core = crate::envelope_fresh(settings().envelope_settings(), &f.body).core;
         });
         if core.is_none() {
             continue;
@@ -351,6 +351,44 @@ fn crust_never_exceeds_its_lid_or_the_melt_made() {
             now.crust_km <= made_km * 1.0 + 1e-9,
             "{w}: crust {} km from {made_km} km of melt",
             now.crust_km
+        );
+    }
+}
+
+#[test]
+fn iron_melts_on_anzellinis_lines() {
+    // Anzellini et al. 2013: the triple point at 98.5 GPa and 3,712 K, and
+    // hexagonal iron melting at 6,230 K at the inner core boundary's 330 GPa.
+    let t = |p: f64| crate::core::iron_melt_k(p);
+    assert!((t(98.5) - 3712.0).abs() < 5.0, "{}", t(98.5));
+    assert!((t(330.0) - 6230.0).abs() < 30.0, "{}", t(330.0));
+    assert!(t(364.0) > t(330.0) && t(50.0) < t(98.5));
+}
+
+#[test]
+fn a_lava_world_never_cools_its_mantle_below_its_surface() {
+    // A small rocky world close to a bright star (found by the field draw
+    // re-roll: 0.03 Earth masses at 0.29 AU from a 5 solar-mass star): its
+    // surface at 3,590 K is hotter than the mantle's start. The mantle can
+    // neither start colder than its surface nor be cooled below it.
+    let mut b = crate::scenario::fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Moon")
+        .expect("fixture")
+        .body;
+    b.climate = crate::Climate::Fixed {
+        t_surface_k: 3590.0,
+        then: None,
+    };
+    let c = crate::envelope(&crate::scenario::settings(), &b)
+        .core
+        .expect("an iron core");
+    for st in &c.steps {
+        assert!(
+            st.t_mantle_k >= 3590.0,
+            "mantle {:.0} K at {:.3} Gyr",
+            st.t_mantle_k,
+            st.t_gyr
         );
     }
 }

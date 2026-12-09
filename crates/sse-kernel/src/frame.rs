@@ -105,9 +105,8 @@ impl Frame {
 /// Sol: the J2000 ecliptic pole and equinox from `packs/base-sol`.
 pub(crate) fn sol() -> Frame {
     let pack: serde_json::Value =
-        serde_json::from_str(include_str!("../../../packs/base-sol/pack.json"))
-            .expect("base-sol pack");
-    let sun = &pack["provides"]["other"]["sol"]["bodies"][0]["values"];
+        serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json")).expect("base-sol pack");
+    let sun = &pack["provides"]["other"]["systems"]["sol"]["bodies"][0]["values"];
     let v = |k: &str| {
         sun[format!("system.frame.{k}")]["v"]
             .as_f64()

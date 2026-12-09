@@ -13,6 +13,7 @@
     address,
     facts,
     results,
+    fresh = true,
     cls,
     depth,
     label,
@@ -23,6 +24,8 @@
     address: string;
     facts: Record<string, Json>;
     results: Record<string, Json>;
+    /** The results were read at the workspace's revision; until then what it offers may be the undone world's. */
+    fresh?: boolean;
     cls: string;
     depth: Depth;
     /** The world's name, for the Curious sentence ("Mars could have a field of its own"). */
@@ -35,8 +38,10 @@
   const offered = $derived(couldBeNow(results).filter((c) => !(ctx.workspace.could_quiet ?? []).includes(quietKey(c))));
   function quiet(c: CouldBe) {
     ctx.workspace.could_quiet = [...(ctx.workspace.could_quiet ?? []), quietKey(c)];
+    asking++;
     open = null;
     steps = null;
+    working = false;
   }
   let open = $state<CouldBe | null>(null);
   let steps = $state.raw<RecipeStep[] | null>(null);
@@ -44,16 +49,22 @@
   let said = $state<string | null>(null);
   const name = (h: Handle) => (depth === "curious" ? h.names.curious : h.names.science);
   const sayIt = (h: Handle, si: number) => say(Math.abs(si), h.part.kind as FigureKind, aboutFor(h, cls), { depth }).text;
+  /** The recipe being worked out: one closed or replaced while it works is dropped when it lands. */
+  let asking = 0;
   async function show(c: CouldBe) {
+    asking++;
+    working = false;
     if (open?.id === c.id) return void ((open = null), (steps = null));
     open = c;
     steps = null;
     said = null;
     working = true;
+    const mine = asking;
     try {
-      steps = await recipeFor(ctx.session, c, { system, address, facts, at_yr: ctx.workspace.now_yr });
+      const got = await recipeFor(ctx.session, c, { system, address, facts, at_yr: ctx.workspace.now_yr });
+      if (mine === asking) steps = got;
     } finally {
-      working = false;
+      if (mine === asking) working = false;
     }
   }
   async function doIt(s: RecipeStep) {
@@ -68,7 +79,7 @@
     {#if depth === "curious"}<span class="lead">{label} could</span>{:else}<span class="lead">Could be</span>{/if}
     {#each offered as c, i (c.id)}
       {#if i}<span class="dot" aria-hidden="true">{depth === "curious" ? (i === offered.length - 1 ? "or" : ",") : "·"}</span>{/if}
-      <button type="button" class="opt" class:open={open?.id === c.id} aria-expanded={open?.id === c.id} data-could={c.id} onclick={() => show(c)}>{c.label}</button>
+      <button type="button" class="opt" class:open={open?.id === c.id} aria-expanded={open?.id === c.id} data-could={c.id} disabled={!fresh} onclick={() => show(c)}>{c.label}</button>
     {/each}
   </div>
   {#if open}
@@ -84,7 +95,8 @@
         {/each}
       {:else if steps}<p>Nothing within eight times any of its handles would {open.label}.</p>{/if}
       {#if said}<p class="problem">{said}</p>{/if}
-      {#if !working}<p class="quiet"><button type="button" class="link" data-could-quiet={open.id} onclick={() => quiet(open!)}>Stop suggesting this for {label}</button></p>{/if}
+      <!-- Offered from the first moment, not after the recipe: stopping a suggestion never waits on working it out. -->
+      <p class="quiet"><button type="button" class="link" data-could-quiet={open.id} onclick={() => quiet(open!)}>Stop suggesting this for {label}</button></p>
     </div>
   {/if}
 {/if}

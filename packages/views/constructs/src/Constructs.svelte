@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, PICTURE_FIELDS, FUEL_FIELDS, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, byKind, constructsIn, factOf, kindOf, placeHash, secondsToYears, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { BOOKKEEPING, PICTURE_FIELDS, FUEL_FIELDS, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, secondsToYears, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -88,7 +88,6 @@
     note = `${newName.trim() || chosen.label} added ${whereWords(r.result.address)}.`;
     adding = false;
     picked = r.result.address;
-    ws.revision++;
   }
 
   // ---- The log (V3 gap 16) ----
@@ -150,7 +149,6 @@
     if (!current || !gm || ws.desk !== "build") return;
     const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: JSON.stringify(r), at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = res.status === "applied" ? null : res.status === "refused" ? res.reason : "Sent to the game master.";
-    ws.revision++;
   }
   async function setFact(field: string, raw: string, was: unknown) {
     if (!current) return;
@@ -159,7 +157,6 @@
     const r = await session.send({ kind: "set_value", address: current.address, field, value, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = r.status === "applied" ? null : r.status === "refused" ? r.reason : "Sent to the game master.";
     delete edits[field];
-    ws.revision++;
   }
   // Known to (SV2): each construct's eye in a narrow column on the left, sortable so "what the table does not know"
   // is one press; the eye shows on Edit and Play once secrecy matters here. A GM-made base is where it most often does.
@@ -189,12 +186,12 @@
   const why = (r: IntentResult) => (r.status === "refused" ? r.reason : r.status === "pending" ? "sent to the GM" : r.status === "error" ? r.message : "");
   const setKnownOf = (address: string) => async (c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> => {
     const r = await session.send({ kind: "set_known", address, ...c, ...knownAt() });
-    if (r.status === "applied") return (ws.revision++, { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) });
+    if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: why(r) };
   };
   async function undoKnown(undo: string): Promise<string | null> {
     const r = await session.send({ kind: "undo_known", undo, ...knownAt() });
-    return r.status === "applied" ? (ws.revision++, null) : why(r);
+    return r.status === "applied" ? null : why(r);
   }
 
   let retiring = $state(false);
@@ -208,7 +205,6 @@
     retiring = false;
     reason = "";
     picked = null;
-    ws.revision++;
   }
   // The party's ship (landing run-through): a ship that names a nav ship can be the one the table travels in.
   const shipRows = $derived.by(() => {
@@ -216,7 +212,33 @@
     const st = session.stack();
     return shipChoices(IN_SYSTEM_SHIPS, [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown as Parameters<typeof shipChoices>[1]);
   });
-  const navOf = (s: PlayerSubject) => navShipOf(factOf(s, "construct.nav_ship"), shipRows);
+  // A construct with a build kept on its Edit desk flies as that build (SS1): its ship record is the kernel's ship_sums
+  // of the build, worked out from the parts' figures by the ship blocks, so every flight number follows what was built.
+  // One that points at a design the campaign keeps (SD1, `{ design: <id> }`) flies as that design with its own crew and
+  // propellant aboard.
+  let built = $state.raw<Record<string, NavShip>>({});
+  const builtKey: Record<string, string> = {};
+  $effect(() => {
+    void ws.revision;
+    for (const s of listed) {
+      const v = factOf(s, DESIGN_FIELD);
+      const ref = designRefOf(v);
+      const b = ref ? null : buildOf(v);
+      const ask = ref ? { design: ref, aboard: aboardOf(s.facts) } : b ? { build: b } : null;
+      const key = ask ? JSON.stringify(ask) + (ref ? `@${ws.revision}` : "") : "";
+      if (builtKey[s.address] === key) continue;
+      builtKey[s.address] = key;
+      if (!ask) {
+        if (untrack(() => built)[s.address]) built = Object.fromEntries(Object.entries(untrack(() => built)).filter(([a]) => a !== s.address));
+        continue;
+      }
+      const at = s.address;
+      void session.shipSums(ask).then((r) => {
+        if (builtKey[at] === key && r.ok) built = { ...untrack(() => built), [at]: r.sums.record as unknown as NavShip };
+      });
+    }
+  });
+  const navOf = (s: PlayerSubject) => built[s.address] ?? navShipOf(factOf(s, "construct.nav_ship"), shipRows);
   const isParty = (s: PlayerSubject) => ws.party?.ship === s.address;
   function makeParty(s: PlayerSubject) {
     const nav = navOf(s);

@@ -303,6 +303,15 @@ pub fn band_sunlight(cs: &ClimateSettings, c: &Conditions, lat: &[f64], phase: f
     let q = lat
         .iter()
         .map(|l| ebm::insolation(c.flux_w_m2 * near, *l, decl));
+    // GA2: a shade that takes less than `whole_year_below` of the year's
+    // light is applied as its year's share: the year's light stays right and
+    // only how the take spreads over the year is dropped (Mars's moons take
+    // about 1e-5; summed at every moment of the ice ages they cost 1.7 s).
+    if let Some(k) = c.shade.kept {
+        if 1.0 - k < cs.shade.whole_year_below {
+            return q.map(|q| q * k).collect();
+        }
+    }
     let Some(b) = (!c.shade.is_empty()).then(blocks).flatten() else {
         return q.collect();
     };

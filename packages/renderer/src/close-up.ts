@@ -85,15 +85,66 @@ export interface GroundView {
 /**
  * The ground under a camera at `eye` over a world of drawn radius `r` (and true radius `radius_m`) centred on
  * `centre`, seen with a vertical field `fovY` across `height_px` pixels; null when the camera is not near it (beyond
- * `CLOSE_REACH` radii) or the world's size is not known. The world's frame is the drawing's (no spin, as System3D).
+ * `CLOSE_REACH` radii) or the world's size is not known. `axes` are the axes the globe is drawn turned to (`globeAxes`),
+ * so `toward` is in the world's own frame, where its tiles are; left out, the drawing's own.
  */
-export function groundUnder(body: string, eye: Vec3, centre: Vec3, r: number, radius_m: number | null | undefined, fovY: number, height_px: number): GroundView | null {
+export function groundUnder(body: string, eye: Vec3, centre: Vec3, r: number, radius_m: number | null | undefined, fovY: number, height_px: number, axes?: Axes): GroundView | null {
   if (!(r > 0) || !(radius_m && radius_m > 0)) return null;
   const v: Vec3 = [eye[0] - centre[0], eye[1] - centre[1], eye[2] - centre[2]];
   const d = Math.hypot(v[0], v[1], v[2]);
   if (!(d > r) || d > CLOSE_REACH * r) return null;
   const height_m = ((d - r) / r) * radius_m;
-  return { body, toward: norm(v), m_per_px: (height_m * 2 * Math.tan(fovY / 2)) / Math.max(1, height_px), height_m };
+  const t = norm(v);
+  return { body, toward: axes ? intoAxes(t, axes) : t, m_per_px: (height_m * 2 * Math.tan(fovY / 2)) / Math.max(1, height_px), height_m };
+}
+
+/** A globe's own axes in the drawing (x toward longitude 0, y, z its north pole), as the drawing turns it. */
+export type Axes = readonly [Vec3, Vec3, Vec3];
+
+/**
+ * The axes a globe is drawn turned to (gpu.ts): its spin frame when it has one; else its pole by the shortest turn from
+ * z, when it is drawn turned to its pole (a flattened world); else unturned.
+ */
+export function globeAxes(frame?: Axes | null, pole?: Vec3 | null): Axes {
+  if (frame) return frame;
+  if (pole) {
+    const [px, py, pz] = norm(pole);
+    // The shortest turn taking z onto the pole (Rodrigues), its columns; turned right round, about x.
+    if (pz < -1 + 1e-12) return [[1, 0, 0], [0, -1, 0], [0, 0, -1]];
+    const k = 1 / (1 + pz);
+    return [[1 - px * px * k, -px * py * k, -px], [-px * py * k, 1 - py * py * k, -py], [px, py, pz]];
+  }
+  return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+}
+/** A direction in the drawing as the globe's own (its components on `axes`). */
+export const intoAxes = (v: Vec3, a: Axes): Vec3 => [dot(v, a[0]), dot(v, a[1]), dot(v, a[2])];
+/** A direction in the globe's own frame back in the drawing. */
+export const fromAxes = (v: Vec3, a: Axes): Vec3 => [0, 1, 2].map((i) => v[0] * a[0][i]! + v[1] * a[1][i]! + v[2] * a[2][i]!) as Vec3;
+
+/**
+ * DN5: where a camera over a world stands and looks, as the ground screen (Land) takes it: the point under the eye
+ * (latitude and longitude on the world's own axes), the height over it, and the way it looks there (heading clockwise
+ * from north, pitch up from the level). `eye` and `look` are in the drawing, the world centred on `centre`.
+ */
+export function standOver(eye: Vec3, look: Vec3, centre: Vec3, r: number, radius_m: number, axes: Axes): { lat_deg: number; lon_deg: number; height_m: number; heading_deg: number; pitch_deg: number } | null {
+  const v: Vec3 = [eye[0] - centre[0], eye[1] - centre[1], eye[2] - centre[2]];
+  const d = Math.hypot(v[0], v[1], v[2]);
+  if (!(r > 0) || !(d > r) || !(radius_m > 0)) return null;
+  const up = intoAxes(norm(v), axes);
+  const fwd = intoAxes(norm([look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]]), axes);
+  // East and north on the ground there; at a pole, east is taken along y.
+  let east: Vec3 = [-up[1], up[0], 0];
+  if (Math.hypot(east[0], east[1]) < 1e-9) east = [0, 1, 0];
+  east = norm(east);
+  const north: Vec3 = [up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]];
+  const deg = 180 / Math.PI;
+  return {
+    lat_deg: Math.asin(Math.max(-1, Math.min(1, up[2]))) * deg,
+    lon_deg: Math.atan2(up[1], up[0]) * deg,
+    height_m: ((d - r) / r) * radius_m,
+    heading_deg: (((Math.atan2(dot(fwd, east), dot(fwd, north)) * deg) % 360) + 360) % 360,
+    pitch_deg: Math.asin(Math.max(-1, Math.min(1, dot(fwd, up)))) * deg,
+  };
 }
 
 /** The orbit camera of a view about the world at its centre: turned `yaw` about the pole, raised `pitch`, at `dist`. */

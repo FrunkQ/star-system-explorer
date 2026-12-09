@@ -31,7 +31,6 @@ use sse_reference::Reference as Sheet;
 mod tests;
 
 const SETTINGS: &str = include_str!("../data/hazard.json");
-const SOL: &str = include_str!("../../../packs/base-sol/pack.json");
 
 /// The blocks the reading runs, in the order their references are listed.
 const BLOCKS: &[&str] = &[
@@ -1083,8 +1082,9 @@ pub fn solar_system_ask(
     sheet: &Sheet,
 ) -> Result<Ask, String> {
     let id = id.strip_prefix("sol/").unwrap_or(id);
-    let v: serde_json::Value = serde_json::from_str(SOL).map_err(|e| format!("base-sol: {e}"))?;
-    let b = v["provides"]["other"]["sol"]["bodies"]
+    let v: serde_json::Value = serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json"))
+        .map_err(|e| format!("base-sol: {e}"))?;
+    let b = v["provides"]["other"]["systems"]["sol"]["bodies"]
         .as_array()
         .ok_or("base-sol has no bodies")?
         .iter()

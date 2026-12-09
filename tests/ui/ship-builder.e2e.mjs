@@ -4,27 +4,20 @@
 // over the blueprint room; a tank made longer grows the delta-v; a part armed from the list shows glowing points, and
 // pressing one clips it on; the shopping list for a plan shows its bars; Chart draws the plans; "What can it do?" asks
 // the kernel; Example ships opens a blank build that a part starts. Phone width fits. Nothing is written.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = await chromium.launch();
     const gm = await (await browser.newContext({ viewport, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     const shot = async (n, sel = "[data-builder-screen]") => {
       if (!screens) return;
       mkdirSync(screens, { recursive: true });
@@ -33,9 +26,7 @@ try {
       await gm.screenshot({ path: `${screens}/${n}-${vp}.png`, ...(box ? { clip: box } : {}) });
     };
     const phone = vp === "phone";
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    await startAt(gm, base, "sol");
     // The door is through once the chart shows the Solar System (the place line names it when it finishes); going to the
     // Workshop before then is undone when it does.
     await gm.waitForFunction(() => document.querySelector(".place")?.textContent?.includes("The Solar System"), null, { timeout: 60000 });
@@ -221,8 +212,8 @@ try {
     await blank.locator('[data-fitting="liquid-couch"]').fill("2");
     assert.match(await blank.locator("[data-fit-short]").innerText(), /^1 of the crew has no seat/);
     await blank.locator("[data-shield]").fill("10");
-    // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t.
-    assert.match(await blank.locator("[data-shield-said]").innerText(), /^12\.6 t of shielding: 10 g\/cm2/);
+    // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t (the kernel's ship_sums, answered after the edit).
+    await blank.locator("[data-shield-said]").getByText(/^12\.6 t of shielding: 10 g\/cm2/).waitFor({ timeout: 20000 });
     await gm.waitForFunction(() => /in range out to/.test(document.querySelector("[data-builder] [data-fit-weapons] [data-weapon]")?.textContent ?? ""), null, { timeout: 30000 }).catch(async (e) => {
       throw new Error(`no range for the laser: ${await blank.locator("[data-fit-weapons]").innerText()} (${e.message})`);
     });

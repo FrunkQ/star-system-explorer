@@ -5,24 +5,14 @@
 // screen alone by pressing its dot and then the screen; "Back with Table" ends that. Hold all holds both; Undo takes it
 // back. A send to the table's role, then a Send to Everyone, is a layer: Lift gives the role its own send again.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, more, pinClock } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9400 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 600 });
 
 try {
   const browser = pinClock(await chromium.launch());
@@ -30,8 +20,8 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 1000 });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await desk(gm, "Play");
 
@@ -45,7 +35,7 @@ try {
   const join = async (name) => {
     const p = await context.newPage();
     await p.setViewportSize({ width: 1024, height: 700 });
-    p.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
+    collectErrors(p, errors, name);
     await p.goto(`${link}&name=${encodeURIComponent(name)}`);
     await p.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     return p;
@@ -172,7 +162,7 @@ try {
   assert.equal(await gm.locator('[data-output-link="table"]').count(), 1);
   const out = await context.newPage();
   await out.setViewportSize({ width: 1600, height: 1000 });
-  out.on("pageerror", (e) => errors.push(`output: ${e.message}`));
+  collectErrors(out, errors, "output");
   await out.goto(`${link}&clean=1&ground=none&name=Stream`);
   await out.waitForSelector("[data-clean] footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { state: "attached", timeout: 30000 });
   assert.equal(await out.locator("header.bar, section.ask, .soundbar").count(), 0, "no controls on the output");
@@ -180,8 +170,9 @@ try {
   assert.ok(Math.abs(size[0] / size[1] - 16 / 9) < 0.01, `16:9, got ${size}`);
   assert.equal(await out.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)", "clear ground");
   // Every part on the output is a picture (AT13 rule 6): inert, so not one control is reached by keyboard either.
-  // The footer's link can be live a moment before the screen's parts are mounted (seen 6 Dec: none counted yet).
-  await out.locator("[data-clean] section.area").first().waitFor({ state: "attached", timeout: 15000 });
+  // The live link (the footer's state hash) comes before the screen's scene does, so the parts are counted once the
+  // table's screen is drawn: counted on arrival, a slow runner saw none and failed (CI, 4 to 6 Dec 2026, six times).
+  await out.locator('[data-clean] [data-screen-id="sse.screen.players.bridge"] section.area').first().waitFor({ timeout: 15000 });
   const parts = await out.locator("[data-clean] section.area").count();
   assert.ok(parts > 0 && (await out.locator("[data-clean] section.area[data-picture][inert]").count()) === parts, "every part a picture");
   for (let i = 0; i < 6; i++) await out.keyboard.press("Tab");
@@ -199,7 +190,7 @@ try {
   await gm.locator("[data-on-this-computer] [data-otc-find]").click();
   await gm.locator("[data-on-this-computer] [data-otc-failed]").waitFor();
   const [win] = await Promise.all([context.waitForEvent("page"), gm.locator("[data-on-this-computer] [data-otc-open]").click()]);
-  win.on("pageerror", (e) => errors.push(`window: ${e.message}`));
+  collectErrors(win, errors, "window");
   await win.locator("[data-fill-screen]").waitFor({ timeout: 30000 });
   await box("This computer").locator(".sub", { hasText: "· this computer" }).waitFor({ timeout: 60000 });
   await shot(gm, "on-this-computer");
@@ -213,6 +204,17 @@ try {
   await gm.locator("[data-otc-window] [data-otc-close]").click();
   await closed;
   assert.equal(await gm.locator("[data-otc-window]").count(), 0);
+  // The screen is kept on this computer with its role and split: "Open my screens" brings it back split, at a press.
+  await gm.locator('[data-otc-kept="This computer"]', { hasText: "Three" }).waitFor();
+  assert.match(await gm.evaluate(() => localStorage.getItem("sse4.screens.kept") ?? ""), /"split":"three"/);
+  const [again] = await Promise.all([context.waitForEvent("page"), gm.locator("[data-otc-open-kept]").click()]);
+  await again.locator('[data-split="three"] iframe[data-split-part="3"]').waitFor({ timeout: 30000 });
+  await gm.locator("[data-otc-said]", { hasText: "Opened 1 of 1." }).waitFor();
+  const closedAgain = again.waitForEvent("close", { timeout: 10000 });
+  await gm.locator("[data-otc-window] [data-otc-close]").click();
+  await closedAgain;
+  await gm.locator('[data-otc-kept="This computer"] [data-otc-forget]').click();
+  assert.equal(await gm.locator("[data-otc-kept]").count(), 0, "Forget drops it");
   await gm.locator("[data-otc-done]").click();
 
   // On a phone the board is one column, without the drawn lines.

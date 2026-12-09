@@ -117,7 +117,8 @@ struct Step<'a> {
     t_old: &'a [f64],
     absorbed: &'a [f64],
     internal: f64,
-    a_olr: f64,
+    /// What a bare band radiates, linearised about its last temperature.
+    em: ebm::Emission,
     /// What a frosted band radiates per εσT⁴: the world's own outgoing
     /// flux at its mean temperature over σT̄⁴ (its greenhouse), times the
     /// frost's emissivity.
@@ -142,8 +143,9 @@ fn solve(st: &Step, latent: f64, tf: f64, ice: &[f64], dt: f64) -> (Vec<f64>, Ve
                 di[j] = 1.0;
                 r[j] = tf;
             } else {
-                di[j] = st.k + g.b + g.lo[j] + g.up[j];
-                r[j] = st.k * st.t_old[j] + st.absorbed[j] + st.internal - st.a_olr;
+                let (b, a) = st.em.line(st.t_old[j]);
+                di[j] = st.k + b + g.lo[j] + g.up[j];
+                r[j] = st.k * st.t_old[j] + st.absorbed[j] + st.internal - a;
             }
         }
         t = ebm::thomas(&lo, &di, &up, &r);
@@ -272,7 +274,24 @@ pub fn cycle(
         .zip(&alb0)
         .map(|(a, al)| a * (1.0 - al))
         .collect();
-    let mut a_olr = ebm::weighted_mean(&g.w, &abs0) + c.internal_flux_w_m2 - g.b * t_bar;
+    let mut em = ebm::Emission::new(cs, c, &g);
+    em.refit(
+        &g.w,
+        &t,
+        t_bar,
+        ebm::weighted_mean(&g.w, &abs0) + c.internal_flux_w_m2,
+    );
+    // IC1: the frost's own albedo, mixed in by the share its depth hides.
+    let frost_albedo = es.frost_albedo.get(&sub.gas).copied();
+    let (cover_top, cover) = crate::water::cover_share_table(64);
+    let settled = cs.water.snow_settled_share;
+    let frost_share = |kg: f64| {
+        let d = crate::water::lying_depth_m(settled, kg, sub.condensed_kg_m3);
+        crate::water::cover_share_at(cover_top, &cover, d)
+    };
+    // The bare ground's albedo moves by this, refitted each year so the
+    // world's year-round sunlight-weighted albedo stays its Bond albedo.
+    let mut ground_shift = 0.0;
     let grav = c.gravity_m_s2.max(1e-9);
     let p_given = share * c.pressure_bar * 1.0e5;
     let given = c
@@ -292,7 +311,8 @@ pub fn cycle(
     let run_year = |t: &mut Vec<f64>,
                     ice: &mut Vec<f64>,
                     air: &mut f64,
-                    a_olr: &mut f64,
+                    em: &mut ebm::Emission,
+                    shift: &mut f64,
                     record: bool|
      -> (f64, Vec<SeasonSum>) {
         let mut year_abs = 0.0;
@@ -309,8 +329,28 @@ pub fn cycle(
             );
             ns
         ];
+        let (mut sum_q, mut sum_r, mut sum_bare) = (0.0, 0.0, 0.0);
+        let mut year_t = vec![0.0; n];
         for (s, q) in qs.iter().enumerate() {
-            let alb = ebm::albedo(cs, c, &g, q, t);
+            let base = ebm::albedo(cs, c, &g, q, t);
+            let alb: Vec<f64> = (0..n)
+                .map(|j| {
+                    let ground = (base[j] + *shift).clamp(0.0, 0.95);
+                    match frost_albedo {
+                        Some(af) => {
+                            let f = frost_share(ice[j]);
+                            ground * (1.0 - f) + af * f
+                        }
+                        None => ground,
+                    }
+                })
+                .collect();
+            for j in 0..n {
+                let f = frost_albedo.map(|_| frost_share(ice[j])).unwrap_or(0.0);
+                sum_q += g.w[j] * q[j];
+                sum_r += g.w[j] * q[j] * alb[j];
+                sum_bare += g.w[j] * q[j] * (1.0 - f);
+            }
             let absorbed: Vec<f64> = q.iter().zip(&alb).map(|(a, al)| a * (1.0 - al)).collect();
             year_abs += ebm::weighted_mean(&g.w, &absorbed);
             let st = Step {
@@ -319,8 +359,8 @@ pub fn cycle(
                 t_old: t,
                 absorbed: &absorbed,
                 internal: c.internal_flux_w_m2,
-                a_olr: *a_olr,
-                frost_emission: es.frost_emissivity * (*a_olr + g.b * t_bar)
+                em: *em,
+                frost_emission: es.frost_emissivity * em.at(t_bar)
                     / (SIGMA_SB * t_bar * t_bar * t_bar * t_bar).max(1e-30),
             };
             let total = *air + mean_w(ice);
@@ -370,6 +410,9 @@ pub fn cycle(
             }
             *air = (total - mean_w(ice)).max(0.0);
             *t = tt;
+            for j in 0..n {
+                year_t[j] += t[j] / steps as f64;
+            }
             p_sum += p;
             if record {
                 let e = &mut acc[s / per];
@@ -384,12 +427,31 @@ pub fn cycle(
                 e.5 = ice.clone();
             }
         }
-        *a_olr = year_abs / steps as f64 + c.internal_flux_w_m2 - g.b * t_bar;
+        em.refit(
+            &g.w,
+            &year_t,
+            t_bar,
+            year_abs / steps as f64 + c.internal_flux_w_m2,
+        );
+        // A step toward the Bond albedo weighted by the bare ground's share
+        // of the year's sunlight: where frost covers nearly everything the
+        // bare ground cannot carry the difference, and does not try to.
+        if frost_albedo.is_some() && sum_q > 0.0 && sum_bare > 0.0 {
+            *shift = (*shift + (c.albedo * sum_q - sum_r) / sum_q)
+                .clamp(-es.ground_shift_max, es.ground_shift_max);
+        }
         (p_sum / steps as f64, acc)
     };
 
     for _ in 0..hc.spin_up_years.max(1) {
-        let (p_mean, _) = run_year(&mut t, &mut ice, &mut air, &mut a_olr, false);
+        let (p_mean, _) = run_year(
+            &mut t,
+            &mut ice,
+            &mut air,
+            &mut em,
+            &mut ground_shift,
+            false,
+        );
         if !buffered {
             // The air is the inventory: hold the world's given mean pressure.
             air = (air + (p_given - p_mean) / grav).max(0.0);
@@ -402,7 +464,14 @@ pub fn cycle(
                 break;
             }
             let start = ice.clone();
-            run_year(&mut t, &mut ice, &mut air, &mut a_olr, false);
+            run_year(
+                &mut t,
+                &mut ice,
+                &mut air,
+                &mut em,
+                &mut ground_shift,
+                false,
+            );
             let years_per = c.year_days / 365.25;
             // Carry the year's change forward until the first band that is
             // losing ice would run out.
@@ -435,7 +504,7 @@ pub fn cycle(
             migrated += (1.0 + f) * years_per;
         }
     }
-    let (_, acc) = run_year(&mut t, &mut ice, &mut air, &mut a_olr, true);
+    let (_, acc) = run_year(&mut t, &mut ice, &mut air, &mut em, &mut ground_shift, true);
     let seasons: Vec<Season> = acc
         .iter()
         .map(|(t, alb, q, ..)| ebm::diagnose(cs, c, q, t, alb))

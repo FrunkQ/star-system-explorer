@@ -6,32 +6,22 @@
 // from the campaign. On the chart, Measure gives the distance between two
 // bodies. On a phone the screen menu reaches Sizes with no sideways scroll.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const h0 = await gm.locator("[data-state-hash]").getAttribute("data-state-hash");
 
@@ -67,7 +57,7 @@ try {
     const labCard = cmp.locator("[data-lab-card]");
     assert.match(await labCard.innerText(), /60 K at 1 bar.*Decks, deepest first: .*methane/s);
     await labCard.locator("[data-lab-copy]").click();
-    const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse.air-clip") ?? "null"));
+    const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.air-clip") ?? "null"));
     assert.equal(kept?.kind, "sse.air/1");
     assert.ok(kept.mix.some((g) => g.gas === "ch4" && Math.abs(g.share - 0.023) < 1e-9), JSON.stringify(kept));
     await shot(gm, `giant-lab-${name}`);
@@ -193,8 +183,8 @@ try {
 
     // Phone.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "compare");
     await phone.getByRole("region", { name: "Size comparison" }).waitFor();

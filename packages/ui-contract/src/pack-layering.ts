@@ -10,6 +10,45 @@ export interface OneAtATime { family: string; packs: string[]; in_force: string 
 export interface Layering { clashes: Clash[]; one_at_a_time: OneAtATime[] }
 
 type Obj = Record<string, unknown>;
+const wholeKeys = new Set(table.keys.filter((k) => k.rule === "whole").map((k) => k.key));
+const rows = new Map(table.keys.map((k) => [k.key, k]));
+
+/** How packs layer a key (the key table, settings door SD1): whole, by_id or by_value; undefined for a key it does not know. */
+export const keyRule = (key: string): string | undefined => rows.get(key)?.rule;
+
+/** Whether a clash is under a by-id key, which the kernel refuses until the higher pack names it in `replaces`. */
+export const refusedClash = (c: Clash): boolean => keyRule(c.thing.split("/")[0]!) === "by_id";
+
+/** Entries a pack names outside its own namespace (pack contract sse.pack/2, handover/design/SSE4-pack-contract.md):
+ * an official `sse.*` pack may name its entries bare; any other pack names each new thing under a by-id key with its
+ * maker segment (`acme.ion` in `acme.drives`; `local.` for a pack not yet published). A thing it names in `replaces`
+ * is someone else's, on purpose, and is fine. The store refuses a pack with any; the editors show them. */
+export function outsideNamespace(p: PackDoc): string[] {
+  const id = typeof p.id === "string" ? p.id : "";
+  if (id.startsWith("sse.")) return [];
+  const prefix = `${id.split(".")[0]}.`;
+  const replaced = new Set((p.replaces ?? []).map((r) => r.flow));
+  const other = ((p.provides as { other?: Obj } | undefined)?.other ?? {}) as Obj;
+  const out: string[] = [];
+  for (const key of sortedKeys(other)) {
+    if (keyRule(key) !== "by_id") continue;
+    for (const [path, thing] of things(key, other[key])) {
+      const at = `${path}/${thing}`;
+      if (!thing.startsWith(prefix) && !replaced.has(at)) out.push(at);
+    }
+  }
+  return out;
+}
+
+/** Keys a stack's packs carry that nothing reads, as the kernel reports them (`sse_pack::keys::unread`), in stack order. */
+export function unreadKeys(stack: readonly PackDoc[]): { pack: string; key: string }[] {
+  const out: { pack: string; key: string }[] = [];
+  for (const p of stack) {
+    const other = isObj(p.provides?.other) ? (p.provides!.other as Obj) : {};
+    for (const k of sortedKeys(other)) if ((rows.get(k)?.read_by ?? "nobody") === "nobody") out.push({ pack: p.id, key: k });
+  }
+  return out;
+}
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const looksLikeId = (k: string) => k.includes(".") || k.includes("-");
 const sortedKeys = (m: Obj) => Object.keys(m).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -45,7 +84,8 @@ export function layeringOf(stack: readonly PackDoc[]): Layering {
     const other = isObj(p.provides?.other) ? (p.provides!.other as Obj) : {};
     for (const k of sortedKeys(other)) {
       if (table.neutral.includes(k)) continue;
-      if (table.one_at_a_time.includes(k)) {
+      // A whole-block key has one block in force, the top pack's (the key table, settings door SD1).
+      if (wholeKeys.has(k)) {
         once.set(k, [...(once.get(k) ?? []), p.id]);
         continue;
       }

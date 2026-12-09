@@ -601,19 +601,15 @@ fn gm_orders_clear_skies_and_calm() {
     let storm = trigger_storm(&b, &e, "gm-storm-2", "cyclone", 50.0, 10.0, 0.0, 3.0);
     let clear = order_clear("gm-clear-1", 50.0, 10.0, 500.0, 0.0, 2.0);
     let calm = order_calm("gm-calm-1", 50.0, 10.0, 500.0, 0.0, 2.0);
-    let r = b.report(
-        &e,
-        Date { day: 0.1 },
-        50.0,
-        10.0,
-        &[storm.clone(), clear, calm],
-        None,
-    );
+    // Half way through the storm's life, once its cloud has wound up (RC2: a storm a few hours old has barely
+    // touched the day's cloud, and the place was clear that morning).
+    let day = Date { day: 1.5 };
+    let r = b.report(&e, day, 50.0, 10.0, &[storm.clone(), clear, calm], None);
     assert_eq!(r.cloud_cover, 0.0);
     assert!(r.wind_km_h < 10.0, "{}", r.wind_km_h);
-    // Before the order starts, the storm's cloud is there.
-    let before = b.report(&e, Date { day: 0.1 }, 50.0, 10.0, &[storm], None);
-    assert!(before.cloud_cover > 0.5);
+    // Without the order, the storm's cloud is there.
+    let before = b.report(&e, day, 50.0, 10.0, &[storm], None);
+    assert!(before.cloud_cover > 0.5, "{}", before.cloud_cover);
 }
 
 #[test]

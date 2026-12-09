@@ -172,10 +172,7 @@ fn declared_atom_ids() -> BTreeSet<String> {
         .map(|p| p.file_stem().expect("stem").to_string_lossy().into_owned())
         .collect();
     on_disk.sort();
-    let mut read: Vec<String> = formulas::files()
-        .iter()
-        .map(|(f, _)| f.to_string())
-        .collect();
+    let mut read: Vec<String> = formulas::FAMILIES.iter().map(|f| f.to_string()).collect();
     read.sort();
     assert_eq!(
         on_disk, read,
@@ -645,8 +642,17 @@ fn build_pack() -> serde_json::Value {
         .iter()
         .map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap())
         .collect();
+    // ER3a: the formulas are the base pack's data, in the order of
+    // `formulas::FAMILIES`, so the library loads from the stack.
+    let formulas: Vec<serde_json::Value> = formulas::FAMILIES
+        .iter()
+        .map(|f| {
+            let p = root().join(format!("packs/base-physics/formulas/{f}.json"));
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+        })
+        .collect();
     serde_json::json!({
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-physics",
         "version": "0.1.0",
         "kind": ["base-physics"],
@@ -656,6 +662,7 @@ fn build_pack() -> serde_json::Value {
             "quantity_kinds": kinds().into_values().collect::<Vec<_>>(),
             "units": units(),
             "flows": flows,
+            "formulas": formulas,
         }
     })
 }
@@ -2389,4 +2396,31 @@ fn plasma_mirrors_match_their_blocks() {
     assert!((d[0] / m - 1.0).abs() <= 1e-12 && (d[1] / e - 1.0).abs() <= 1e-12);
     // Absolute: 500 kg/s for forty days is 1.73 million tonnes.
     assert!((m - 1.728e9).abs() < 1e6, "{m}");
+}
+
+/// A spread of sizes smooths the single sphere's ripples (Hansen and Travis
+/// 1974): Braude et al. 2020's 1 µm, index 1.42 cloud with effective
+/// variance 0.05 keeps its extinction near 2.4 across the visible where one
+/// sphere dips to 1.8 in the red; no spread is the single sphere; small
+/// spheres stay Rayleigh-like (g near 0).
+#[test]
+fn mie_size_spread_smooths_the_ripples() {
+    use crate::mie::{mie, mie_spread};
+    let one = mie(2.0 * m::PI * 1e-6 / 650e-9, 1.42, 1e-9, &[]).unwrap();
+    assert!(one.q_ext < 1.9, "{}", one.q_ext);
+    let mut q = vec![];
+    for nm in [450.0, 550.0, 650.0] {
+        let (e, s, g) = mie_spread(1e-6, 0.05, nm * 1e-9, 1.42, 1e-9).unwrap();
+        assert!(
+            (e - s).abs() < 1e-6 && (0.6..0.8).contains(&g),
+            "{nm}: {e} {s} {g}"
+        );
+        q.push(e);
+    }
+    assert!(q.iter().all(|e| (2.25..2.5).contains(e)), "{q:?}");
+    let (e0, _, g0) = mie_spread(1e-6, 0.0, 650e-9, 1.42, 1e-9).unwrap();
+    assert!((e0 - one.q_ext).abs() < 1e-12 && (g0 - one.g).abs() < 1e-12);
+    let (_, _, gs) = mie_spread(0.05e-6, 0.05, 550e-9, 1.4, 0.016).unwrap();
+    assert!(gs.abs() < 0.1, "{gs}");
+    assert!(mie_spread(1e-6, 0.6, 550e-9, 1.42, 0.0).is_err());
 }

@@ -90,6 +90,8 @@ export const POWER_COLUMNS = ["Comes from", "Used by", "Ends up as"] as const;
 export const NOWHERE = "Nowhere";
 export const JET = "Jet";
 export const FUEL_NODE = "Fuel";
+/** Where a rocket's loss ends (YD17a): heat and unburned propellant thrown out with its jet, not radiated. */
+export const EXHAUST = "Exhaust";
 
 /** The end node for heat leaving at a temperature. */
 export const radiatorNode = (k: number): string => `Radiators at ${Math.round(k)} K`;
@@ -126,6 +128,10 @@ export function powerFlowRows(p: PowerBooks, o: { gm: boolean; ship?: unknown })
     }
     if (f.to === "jet") {
       rows.push({ from: f.from, to: JET, amount: f.amount_w, kind: "jet" });
+      continue;
+    }
+    if (f.to === "exhaust") {
+      rows.push({ from: f.from, to: EXHAUST, amount: f.amount_w, kind: "spent" });
       continue;
     }
     if (f.to === "radiators") {
@@ -169,20 +175,21 @@ export function heatTemperatures(p: PowerBooks, ship: unknown): (part: string) =
   };
 }
 
-/** Column of a Power card node: sources, fuel and Nowhere; the parts; jet and radiators. */
+/** Column of a Power card node: sources, fuel and Nowhere; the parts; jet, exhaust and radiators. */
 export function powerColumn(rows: readonly FlowRow[]): (id: string) => number {
-  const ends = new Set(rows.filter((r) => r.to === JET || r.to === RADIATORS || r.to.startsWith("Radiators at ")).map((r) => r.to));
+  const ends = new Set(rows.filter((r) => r.to === JET || r.to === EXHAUST || r.to === RADIATORS || r.to.startsWith("Radiators at ")).map((r) => r.to));
   const feeds = new Set(rows.map((r) => r.to));
   return (id) => (ends.has(id) ? 2 : id === NOWHERE || id === FUEL_NODE || !feeds.has(id) ? 0 : 1);
 }
 
-/** Order in a column: Nowhere on top, then sources as listed; engines first among the parts; jet, then hottest radiators. */
+/** Order in a column: Nowhere on top, then sources as listed; engines first among the parts; jet, exhaust, then hottest radiators. */
 export function powerRank(p: PowerBooks): (id: string) => number {
   const engines = p.ledger.engines.map((e) => e.name);
   return (id) => {
     if (id === NOWHERE) return -2;
     if (id === FUEL_NODE) return -1;
     if (id === JET) return 0;
+    if (id === EXHAUST) return 1;
     const k = /^Radiators at (\d+) K$/.exec(id);
     if (k) return 1e5 - Number(k[1]);
     if (id === RADIATORS) return 1e5;
@@ -219,12 +226,6 @@ export function areaText(m2: number): string {
   return m2 >= 1e6 ? `${sayNumber(m2 / 1e6, 3, { decimals: 2 })} km²` : m2 >= 100 ? `${sayNumber(m2, 3, { decimals: 0 })} m²` : `${sayNumber(m2, 3, { decimals: 1 })} m²`;
 }
 
-/** Panel area to shed `w` watts at `k` kelvin: A = W / (faces × ε × σ T⁴). */
-export function radiatorArea(w: number, k: number, rule: RadiatorRule): number {
-  const flux = (rule.two_sided ? 2 : 1) * rule.emissivity * constant("sigma_SB") * k ** 4;
-  return flux > 0 ? w / flux : 0;
-}
-
 /** How far a craft's output spreads: at this distance it lands as this many W/m² (inverse square, all directions). */
 export const VISIBLE_AT_M = 1e9;
 
@@ -255,9 +256,9 @@ export function powerReadings(p: PowerBooks, rule: RadiatorRule): PowerReading[]
   temps.forEach((k, i) => {
     const w = l.heat_by_k[String(k)]!;
     const label = temps.length === 1 ? "Radiators" : i === 0 ? "Hot radiators" : i === temps.length - 1 ? "Cool radiators" : "Warm radiators";
-    // The kernel's block when it sized them; the same sum here for an answer asked without the panel rule.
+    // The kernel's block sizes them (asked with the panel rule); an answer asked without it has no area to show.
     const sized = p.radiators?.find((r) => r.reject_k === k);
-    out.push({ id: "radiators", label, value: areaText(sized ? sized.area_m2 : radiatorArea(w, k, rule)), ...(sized ? { block: sized.block } : {}), words: `at ${k} K for ${wattsText(w)}, emissivity ${rule.emissivity}${rule.two_sided ? ", both faces" : ""}` });
+    out.push({ id: "radiators", label, value: sized ? areaText(sized.area_m2) : "not sized", ...(sized ? { block: sized.block } : {}), words: `at ${k} K for ${wattsText(w)}, emissivity ${rule.emissivity}${rule.two_sided ? ", both faces" : ""}` });
   });
   if (!temps.length) out.push({ id: "radiators", label: "Radiators", value: "none", words: "no heat to shed" });
   const given = jet + Object.values(l.heat_by_k).reduce((a, b) => a + b, 0);

@@ -1251,8 +1251,7 @@
   "save": "not json"
  },
  {
-  "op": "read_world_stack",
-  "fixture": "tarn"
+  "op": "read_world_stack"
  },
  {
   "op": "read_world_stack",
@@ -1278,7 +1277,7 @@
  },
  {
   "op": "read_world_stack",
-  "fixture": "pluto"
+  "body": "u:kestrel/sys:1/body:3"
  },
  {
   "op": "read_light",
@@ -2901,7 +2900,7 @@
   "op": "classify_preview",
   "packs": [
    {
-    "format": "sse.pack/1",
+    "format": "sse.pack/2",
     "id": "campaign.tables",
     "version": "0.1.0",
     "kind": [
@@ -2979,7 +2978,7 @@
   "op": "classify_preview",
   "packs": [
    {
-    "format": "sse.pack/1",
+    "format": "sse.pack/2",
     "id": "campaign.tables",
     "version": "0.1.0",
     "kind": [

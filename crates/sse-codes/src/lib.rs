@@ -38,6 +38,7 @@ pub mod import;
 pub mod mix;
 pub mod plan;
 pub mod roll;
+pub mod scenario;
 
 #[cfg(test)]
 mod import_tests;

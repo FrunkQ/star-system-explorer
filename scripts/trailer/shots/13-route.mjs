@@ -2,11 +2,11 @@
 export default {
   id: "13-route",
   title: "Plan a voyage: courses compared by fuel, time and dose",
-  feature: "Route, the astrogation console (V8, T3)",
+  feature: "Voyages, the flight computer (V8, T3, FL1)",
   trailers: ["features"],
   async run(page, d) {
     await d.caption('Plan a voyage', 'Courses compared by time, fuel, radiation dose and what they pass.');
-    await d.click(page.locator('.rail [data-go="route"]').first());
+    await d.click(page.locator('.rail [data-go="voyages"]').first());
     const cards = page.locator("[data-course]");
     await cards.first().waitFor({ timeout: 60000 }).catch(() => {});
     await d.hold(2500);
