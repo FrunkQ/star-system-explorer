@@ -281,23 +281,15 @@ impl World {
         (self.mass_earth() / (MSUN_IN_EARTH * host))
             * (self.a_au / (self.radius_earth() * R_EARTH_AU))
     }
-    /// Radius, Earth radii, for encounter physics: 11.2 for giants (as F6),
-    /// Zeng 2016 rock with water, plus a Lopez and Fortney 2014 envelope.
+    /// Radius, Earth radii, for encounter physics: the one radius door
+    /// (`early::world_radius`), young and at Earth's insolation.
     pub fn radius_earth(&self) -> f64 {
-        if self.is_giant() {
-            return 11.2;
-        }
         let s = self.solid_earth().max(1e-6);
         let rm = (self.solid[0] + self.solid[1]).max(1) as f64;
         let cmf = self.solid[0] as f64 / rm;
         let wf = self.solid[W] as f64 / self.solid.iter().sum::<u64>().max(1) as f64;
-        let core = crate::early::rocky_radius(s, cmf) * (1.0 + 0.5 * wf);
         let fenv = self.gas_earth() / self.mass_earth().max(1e-9);
-        if fenv > 1e-3 {
-            core + crate::early::envelope_thickness(s.clamp(1.0, 20.0), fenv.min(0.2), 1.0, 0.1)
-        } else {
-            core
-        }
+        crate::early::world_radius(s, cmf, wf, fenv, 1.0, 0.1, self.is_giant())
     }
     fn energy(&self) -> f64 {
         -self.mass_earth() / (2.0 * self.a_au)

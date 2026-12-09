@@ -65,6 +65,25 @@ growth. `SB_N` sets the count.
 - Close-in 4 to 8 Earth-mass planets now leave the violent phase with 18% gas (median) and keep about 3%
   after 5 Gyr (median of those kept, radius about 2.9 Earth radii): growth still hands over too much gas.
 
+## CF6: one mass-to-radius door (done before CF4, so the radius rows read true while CF4 is judged)
+
+- `early::world_radius` is the only radius: Zeng et al. 2016 rock and iron, swollen by water by Zeng et
+  al. 2019's f = 1 + 0.55x - 0.14x^2, plus Lopez and Fortney 2014's envelope; giants by Chen and Kipping
+  2017's slopes (M^0.589 below 0.414 Jupiter masses, M^-0.044 above) anchored on Jupiter (register row:
+  no heating by the star). `early_life` and the violent phase's encounter radius both use it; the flat
+  "half its water fraction" and the flat 11.2 Earth radii are gone.
+- Not built: steam over hot water worlds (Aguichine et al. 2021). Their fit form is eq. 29,
+  log R = a log M + b + exp(-d (log M + c)), but the coefficients are only on Zenodo
+  (doi:10.5281/zenodo.4552188), which this sandbox cannot reach. A session that can fetch it should add
+  them as an editable table with a register row.
+- What fills the valley and the over-4 bin (2,000 Sun-like systems, inside 100 days, 1 Earth mass up):
+  1.8 to 2.4 Earth radii: 85 planets, mean core 7.4 Earth masses, 59 water-rich, mostly bare; over 4:
+  101 planets, mean core 9.5, 80 water-rich, all keeping about 15% of their mass as gas (they leave the
+  disc with 24%). Boil-off does not bite on them (0.1 Bondi radius is about 9 Earth radii at 1000 K for
+  10 Earth masses), as Owen and Wu 2016 also find for heavy cores. The excess is gas taken in the disc by
+  cores that sit at 10 to 15 days for millions of years: CF4 (when inner cores form) and CF5 (chains
+  breaking into impacts after the gas) are the remaining levers.
+
 ## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
 
 | Row | Range | Before | CF1 | +CF2 | +CF3 |

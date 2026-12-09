@@ -234,6 +234,57 @@ pub fn rocky_radius(mass_earth: f64, cmf: f64) -> f64 {
     (1.07 - 0.21 * cmf) * m::pow(mass_earth, 1.0 / 3.7)
 }
 
+pub const REF_ZENG19: &str = "Zeng, L. et al. 2019, PNAS 116, 9723: rocky cores R = M^(1/3.7); icy cores R = f M^(1/3.7), f = 1 + 0.55 x - 0.14 x^2 for ice mass fraction x";
+pub const REF_CK17: &str = "Chen, J. and Kipping, D. 2017, ApJ 834, 17: Neptunian worlds R proportional to M^0.589 up to 0.414 Jupiter masses, Jovian worlds M^-0.044 beyond (their Table 1)";
+/// Jupiter's mass and radius, Earth units, anchoring the giant branch.
+const JUPITER: (f64, f64) = (317.8, 11.2);
+/// Chen and Kipping 2017's Neptunian-to-Jovian turn, Earth masses, and the slopes either side.
+const CK17_TURN_EARTH: f64 = 131.6;
+const CK17_NEPTUNIAN: f64 = 0.589;
+const CK17_JOVIAN: f64 = -0.044;
+
+/// Zeng et al. 2019's swelling of a core by its water (ice mass fraction).
+pub fn water_swell(wf: f64) -> f64 {
+    let x = wf.clamp(0.0, 1.0);
+    1.0 + 0.55 * x - 0.14 * x * x
+}
+
+/// A giant's radius, Earth radii, by mass: Chen and Kipping 2017's slopes
+/// either side of their Neptunian-to-Jovian turn, anchored on Jupiter
+/// (docs/fudges.md: no heating by the star yet).
+pub fn giant_radius(mass_earth: f64) -> f64 {
+    let at_turn = JUPITER.1 * m::pow(CK17_TURN_EARTH / JUPITER.0, CK17_JOVIAN);
+    if mass_earth >= CK17_TURN_EARTH {
+        at_turn * m::pow(mass_earth / CK17_TURN_EARTH, CK17_JOVIAN)
+    } else {
+        at_turn * m::pow(mass_earth / CK17_TURN_EARTH, CK17_NEPTUNIAN)
+    }
+}
+
+/// The one door from mass and make-up to radius, Earth radii: rock and iron
+/// (Zeng et al. 2016) swollen by water (Zeng et al. 2019), a hydrogen
+/// envelope's thickness (Lopez and Fortney 2014) at insolation `flux` and
+/// `age_gyr`, or the giant branch when the gas is the planet.
+pub fn world_radius(
+    solids: f64,
+    cmf: f64,
+    wf: f64,
+    fenv: f64,
+    flux: f64,
+    age_gyr: f64,
+    giant: bool,
+) -> f64 {
+    if giant {
+        return giant_radius(solids / (1.0 - fenv.min(0.999)));
+    }
+    let core = rocky_radius(solids.max(1e-6), cmf) * water_swell(wf);
+    if fenv > 1e-4 {
+        core + envelope_thickness(solids.clamp(1.0, 20.0), fenv.min(0.2), flux, age_gyr)
+    } else {
+        core
+    }
+}
+
 /// Lopez and Fortney 2014 envelope thickness, Earth radii (solar metallicity,
 /// enhanced opacity), at `age_gyr` and insolation `flux` (Earth units).
 pub fn envelope_thickness(core_earth: f64, fenv: f64, flux: f64, age_gyr: f64) -> f64 {
@@ -359,8 +410,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         0.0
     };
     let wf = if solids > 0.0 { water / solids } else { 0.0 };
-    // Solid radius: rock and metal by Zeng, a water mantle adds about half its mass fraction (Zeng et al. 2019: 50 percent water, about 25 percent larger).
-    let solid_radius = rocky_radius(solids.max(1e-6), cmf) * (1.0 + 0.5 * wf);
+    let solid_radius = world_radius(solids, cmf, wf, 0.0, 1.0, 5.0, false);
 
     let l_form = host_l(fits, host, p.formed_myr.max(1.0));
     let flux = l_form / (p.a_au * p.a_au);
@@ -392,11 +442,8 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         }
     };
     let radius = match envelope {
-        Envelope::Kept => solid_radius + envelope_thickness(solids, fenv, flux, 5.0),
-        Envelope::Giant => {
-            // Giants: about a Jupiter radius over a wide mass range (sketch until F3's giant block).
-            11.2
-        }
+        Envelope::Kept => world_radius(solids, cmf, wf, fenv, flux, 5.0, false),
+        Envelope::Giant => world_radius(solids, cmf, wf, fenv, flux, 5.0, true),
         _ => solid_radius,
     };
     // Magma ocean: Hamano 2013 type I (a few Myr) beyond the runaway limit, type
