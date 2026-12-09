@@ -149,6 +149,9 @@ async function openShot(page, s, ctx, rec) {
   await pressView(page, "View style", s.style ?? (s.frame === "window" ? null : "True"));
   await pressView(page, "Seen from", s.seen);
   await pressView(page, "HUD", s.hud ?? "Off");
+  // HUD and Band can sit behind the "Show" chip; close it again if pressing them left it open over the view.
+  const chip = page.locator('[data-view-more][aria-expanded="true"]').first();
+  if (await chip.count().catch(() => 0)) await chip.click({ timeout: 3000 }).catch(() => {});
   if (s.frame !== "window" && s.frame !== "live") await settle(page, s);
 }
 
@@ -157,7 +160,8 @@ async function filmPicture(page, s, dir) {
   const box = await markPicture(page);
   if (!box) throw new Error("no picture on screen");
   if (s.play) await play(page);
-  await page.addStyleTag({ content: ALONE });
+  // A view drawn in more than one layer (Sizes draws its worlds apart from its canvas) keeps its page round the picture.
+  if (!s.keepLayers) await page.addStyleTag({ content: ALONE });
   const n = Math.round(s.secs * fps) + Math.round(2 * FADE * fps);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -230,11 +234,12 @@ async function filmLive(page, s, ctx, dir) {
   list.push(`file '${frames.at(-1).file.replace(/\\/g, "/")}'`);
   writeFileSync(join(dir, "list.txt"), list.join("\n"));
   // A live shot keeps only the picture: crop the screencast to the view's box (screencast pixels are window pixels times its scale).
+  // Taken as shares of the window, so it fits whatever size the screencast frames came in.
   let crop = "";
   if (live) {
     const box = await nav.mainPictureBox(page);
-    const k = (await page.evaluate(() => devicePixelRatio)) || 1;
-    if (box) crop = `crop=${Math.floor(box.width * k)}:${Math.floor(box.height * k)}:${Math.floor(box.x * k)}:${Math.floor(box.y * k)},`;
+    const f = (x) => x.toFixed(5);
+    if (box) crop = `crop=iw*${f(box.width / VIEW.width)}:ih*${f(box.height / VIEW.height)}:iw*${f(box.x / VIEW.width)}:ih*${f(box.y / VIEW.height)},`;
   }
   const want = s.secs + 2 * FADE;
   const raw = join(dir, "raw.mp4");

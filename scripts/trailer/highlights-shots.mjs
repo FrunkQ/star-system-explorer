@@ -23,10 +23,16 @@ import { comeDown, onTheGround, toCaveMouth, worldLink } from "./ladder-rungs.mj
 
 const enc = encodeURIComponent;
 
-/** Press the campaign clock's play (the time strip's ▶). */
+/** Press the campaign clock's play (the time strip's ▶, TimeRuler.svelte), first setting its step to a month a
+ * second where offered, so worlds visibly go round in a few seconds (a day a second barely moves them). */
 export async function play(page) {
-  const b = page.locator('.timebar button[aria-label="Play"], [data-play]').first();
-  if (await b.count().catch(() => 0)) await b.click({ timeout: 5000 }).catch(() => {});
+  const bar = page.locator('[role=toolbar][aria-label="Time controls"]').first();
+  const step = bar.locator("select").last();
+  const pick = await step
+    .evaluate((sel) => [...sel.options].map((o) => o.label).find((t) => /month/i.test(t)) ?? [...sel.options].map((o) => o.label).find((t) => /week/i.test(t)) ?? null)
+    .catch(() => null);
+  if (pick) await step.selectOption({ label: pick }).catch(() => {});
+  await bar.getByRole("button", { name: "Play", exact: true }).first().click({ timeout: 5000 });
 }
 
 export const SHOTS = [
@@ -41,7 +47,7 @@ export const SHOTS = [
     seen: "Tilted",
     play: true,
   },
-  { id: "05-sizes", words: "Every world to scale", secs: 4, hash: (c) => worldLink(c, "body:2", "compare"), move: { drag: [0, 0] } },
+  { id: "05-sizes", words: "Every world to scale", secs: 4, hash: (c) => worldLink(c, "body:2", "compare"), keepLayers: true },
   { id: "06a-jupiter", words: "Giants coloured by their own gases", secs: 3, hash: (c) => worldLink(c, "body:4"), seen: "Free", move: { drag: [120, 0] } },
   { id: "06b-neptune", words: "Giants coloured by their own gases", secs: 2.5, hash: (c) => worldLink(c, "body:7"), seen: "Free", move: { drag: [90, 0] } },
   { id: "07-phobos", words: "Small worlds, lumpy and cratered", secs: 4, hash: (c) => worldLink(c, "body:3/body:0"), seen: "Free", move: { drag: [260, 30] } },
