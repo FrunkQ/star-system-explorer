@@ -13,10 +13,9 @@
 //! This replaces T2's per-system `system.now_year`, which is still read on
 //! old saves but never written.
 
+use crate::author::author_event;
 use crate::orbits::{CAMPAIGN_NOW, CAMPAIGN_NOW_FIELD};
-use sse_chronicle::{
-    kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, State, UniverseTime,
-};
+use sse_chronicle::{kinds, Chronicle, Event, EventBody, Evidence, Publisher, State, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::Address;
 use std::collections::BTreeMap;
@@ -84,25 +83,16 @@ pub fn timeless_set(
     kind: &str,
     publisher: Publisher,
 ) -> Result<Event, String> {
-    let mut set = BTreeMap::new();
-    set.insert(a.clone(), f);
-    Event::new(EventBody {
-        kind: if kind.is_empty() {
-            kinds::AUTHORED_SET.into()
-        } else {
-            kind.into()
-        },
-        subject: vec![a.clone()],
-        occurred_at: UniverseTime::ORIGIN,
-        activated_at: UniverseTime::ORIGIN,
-        recognised_at: ch.next_stamp(),
+    let kind = if kind.is_empty() {
+        kinds::AUTHORED_SET
+    } else {
+        kind
+    };
+    let set = BTreeMap::from([(a.clone(), f)]);
+    let body = EventBody {
         causes,
-        payload: Payload {
-            set,
-            ..Default::default()
-        },
         evidence,
-        publisher,
-    })
-    .map_err(|e| format!("{e}"))
+        ..author_event(kind, UniverseTime::ORIGIN, ch.next_stamp(), set, publisher)
+    };
+    Event::new(body).map_err(|e| format!("{e}"))
 }

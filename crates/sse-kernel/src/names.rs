@@ -464,7 +464,7 @@ pub(crate) fn inject(state: &mut State, lib: &Library, seed: &Seed, root: &Addre
 
 use crate::protocol::Response;
 use crate::{err, in_universe, latest_hash, withdraw};
-use sse_chronicle::{kinds, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{kinds, Event, Evidence, Publisher, UniverseTime};
 
 /// One dated event setting and unsetting facts on several addresses.
 fn event(
@@ -477,23 +477,10 @@ fn event(
     publisher: Publisher,
 ) -> Result<Event, Response> {
     let t = UniverseTime::seconds(at_s);
-    let subject: BTreeSet<Address> = set.keys().chain(unset.keys()).cloned().collect();
-    Event::new(EventBody {
-        kind: kind.into(),
-        subject: subject.into_iter().collect(),
-        occurred_at: t,
-        activated_at: t,
-        recognised_at: u.chronicle.next_stamp(),
-        causes: vec![],
-        payload: Payload {
-            set,
-            unset,
-            ..Default::default()
-        },
-        evidence,
-        publisher,
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    let mut body = crate::author::author_event(kind, t, u.chronicle.next_stamp(), set, publisher);
+    body.payload.unset = unset;
+    body.evidence = evidence;
+    crate::author::seal(body)
 }
 
 fn layer_checked(l: &str) -> Result<(), Response> {
