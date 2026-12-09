@@ -2546,8 +2546,13 @@ pub(crate) fn resolved_system(
                                 ..x.plasma()
                             }))
                         }) {
-                            let t = (b.age_gyr + shift_gyr).max(0.0)
-                                * 1e9
+                            // At the atlas's thousand-year grain, as the
+                            // ground it lies on: read at the raw date it moved
+                            // at its last digit every clock step, and with it
+                            // the world's picture key (KR2c).
+                            let t = sse_surface::detail::orbit_epoch_gyr(
+                                (b.age_gyr + shift_gyr).max(0.0),
+                            ) * 1e9
                                 * sse_core::quantity::consts::JULIAN_YEAR;
                             let one = |at: &sse_surface::top_layer::LayerAt| {
                                 serde_json::json!({
