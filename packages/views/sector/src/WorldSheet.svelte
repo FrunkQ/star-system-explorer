@@ -40,7 +40,6 @@
       const n = r.result.steps.filter((x) => x.how === "rolled" || x.how === "zero").length;
       rollNote = `${n} code${n === 1 ? "" : "s"} written as hand-set codes, each with how it was rolled. Change any of them by hand.`;
       rolled = null;
-      ws.revision++;
     } else ((rolled = r.result), (rollNote = null));
   }
 

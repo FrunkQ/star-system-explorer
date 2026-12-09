@@ -4,21 +4,18 @@
 // downloaded file is gzipped and carries every free pack whole (launch review question 5, Alex 7 Dec 2026: yes), so
 // another browser that never had the pack opens it. A kept save whose pack is gone says which pack to add first.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
 const asked = process.argv.slice(2).filter((a) => ["chromium", "firefox", "webkit"].includes(a));
 const engines = asked.length ? asked : ["chromium"];
-const port = 9800 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 const paper = readFileSync("packages/ui-contract/test/fixtures/paper.pack.json");
 const paperId = JSON.parse(paper.toString("utf8")).id;
 try {
@@ -26,7 +23,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     const ready = () => gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     await gm.goto(`http://localhost:${port}/#chart`);
@@ -58,7 +55,7 @@ try {
     const bytes = readFileSync(path);
     assert.deepEqual([bytes[0], bytes[1]], [0x1f, 0x8b], "the file is gzipped");
     const file = JSON.parse(gunzipSync(bytes).toString("utf8"));
-    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "the file carries the free pack whole");
+    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "the file carries the free pack whole");
     assert.equal(file.export.events.format, "sse.events.packed/1", "the file's events are packed");
     assert.equal(file.state_hash, h1);
 
@@ -71,7 +68,7 @@ try {
 
     // Another browser, without the pack: the file opens, the pack comes with it.
     const other = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    other.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(other, errors);
     await other.goto(`http://localhost:${port}/#chart`);
     await other.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     await more(other, "Campaign…");

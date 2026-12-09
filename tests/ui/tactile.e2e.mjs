@@ -5,21 +5,14 @@
 // the ruler glides to a new span while its readout answers at once. With
 // reduced motion asked for, nothing animates and everything still works.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 
 // Animations with real length on an element (CSS or script), right now.
 const moving = (loc) => loc.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && Number(a.effect?.getTiming().duration) > 0).length);
@@ -31,11 +24,11 @@ try {
     for (const reduced of [false, true]) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: reduced ? "reduce" : "no-preference" });
       const page = await context.newPage();
-      page.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(page, errors);
       const shot = async (n) => {
         if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/tactile-${n}.png` }));
       };
-      await page.goto(base + "#chart");
+      await startAt(page, base);
       await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
       // Peek on hover.

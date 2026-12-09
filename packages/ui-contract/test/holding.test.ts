@@ -10,7 +10,7 @@ import type { PackDoc } from "../src/physics.ts";
 const root = new URL("../../../", import.meta.url);
 const base: PackDoc = JSON.parse(readFileSync(new URL("packs/base-presentation/pack.json", root), "utf8"));
 const pack = (id: string, holding_cards: unknown): PackDoc => ({
-  format: "sse.pack/1",
+  format: "sse.pack/2",
   id,
   version: "0.1.0",
   kind: ["presentation"],

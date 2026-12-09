@@ -14,7 +14,7 @@
     {
       "id": "packs",
       "line": "packs and the stack: how SSE4 is extended without code",
-      "text": "A pack (sse.pack/1) is declarative data: id, semver version, kind, kernel_range, licence and `provides` (flows, boxes, units, quantity kinds, reference rows for the data sheet, and `other` content such as classes, sifters, programs, data views, screens and skins). Packs stack bottom to top: base packs, then game-system, universe and campaign packs. A later pack overrides an earlier one only on purpose (`replaces`), never by accident. A pack marked `fictional` labels everything downstream of it as fictional. Orac writes only into the campaign's own packs (campaign.programs, campaign.sifters, campaign.boxes, campaign.tables, campaign.reference and the like); accepting stacks that pack as a chronicled stack change the GM can undo, and the campaign can export it for others to load."
+      "text": "A pack (sse.pack/2) is declarative data: id, semver version, kind, kernel_range, licence and `provides` (flows, boxes, units, quantity kinds, reference rows for the data sheet, and `other` content such as classes, sifters, programs, data views, screens and skins). Packs stack bottom to top: base packs, then game-system, universe and campaign packs. A later pack overrides an earlier one only on purpose (`replaces`), never by accident. A pack marked `fictional` labels everything downstream of it as fictional. Orac writes only into the campaign's own packs (campaign.programs, campaign.sifters, campaign.boxes, campaign.tables, campaign.reference and the like); accepting stacks that pack as a chronicled stack change the GM can undo, and the campaign can export it for others to load."
     },
     {
       "id": "data-sheet",

@@ -5,9 +5,12 @@
 // come from ship-build.ts through the same ship-mesh.ts every ship uses, and nothing here works out a figure. A layer
 // of the world stage (step D): the stage makes the canvas's renderer (clear, so the blueprint room's page shows),
 // sizes it and runs the frames.
-import { AdditiveBlending, AmbientLight, CylinderGeometry, type Material, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LinearMipmapLinearFilter, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, RGBAFormat, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
+import { AdditiveBlending, AmbientLight, CylinderGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { StageDevice } from "./stage/stage.ts";
-import { panelTexture, shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
+import { shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
+import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial, type Looks } from "./materials/library.ts";
+import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
+import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
@@ -31,8 +34,11 @@ export interface BuilderShow {
   /** The part being placed, drawn as a see-through ghost where it would go. */
   ghost?: string | null;
   selected?: readonly string[];
-  /** Part key to a colour (#rrggbb) for its hull and tanks. */
+  /** Part key to its paint for its hull and tanks: a colour (#rrggbb), which keeps the surface's textures, or a
+   * library material's id (materials/library.ts). */
   paints?: Readonly<Record<string, string>>;
+  /** Materials and textures the build adds to the library (a texturized finish of its own). */
+  looks?: Looks;
   markers?: readonly BuilderMarker[];
   hover?: number | null;
   /** Wireframe (WF1): the build drawn through the shared Wireframe looks (wire-look.ts); `true` is Lines. */
@@ -58,6 +64,9 @@ export interface BuilderScene {
   show(s: BuilderShow): void;
   /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
   draw(c: BuilderCamera, width: number, height: number): void;
+  /** The sphere the camera frames and how far it stands (radii at a zoom of 1), as the last draw placed it: for the
+   * camera's port (stage/port.ts `ModelFrame`). */
+  framing(): { radius_m: number; dist_k: number; fovY: number };
   /** What is under a point of the canvas (CSS pixels): a connection point first, then a part. */
   pick(x: number, y: number, width: number, height: number): { marker: number | null; part: string | null };
   /** Where a point of the build falls on the canvas, in CSS pixels. */
@@ -114,26 +123,8 @@ function textPlane(text: string, h: number, colour = "#A9CBFF", weight = 500): M
   return new Mesh(g, new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.85, side: DoubleSide }));
 }
 
-/** Solar cells: dark blue squares with pale gaps between them. */
-function cellTexture(): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#1d3568";
-  x.fillRect(0, 0, 256, 128);
-  x.strokeStyle = "rgba(143,176,232,.4)";
-  x.lineWidth = 1.5;
-  for (let i = 0; i <= 256; i += 16) x.beginPath(), x.moveTo(i, 0), x.lineTo(i, 128), x.stroke();
-  for (let j = 0; j <= 128; j += 16) x.beginPath(), x.moveTo(0, j), x.lineTo(256, j), x.stroke();
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  t.wrapS = t.wrapT = RepeatWrapping;
-  return t;
-}
-
 /** The ship's name along the side of a part that faces the viewer (the -y side), in ink that stands off its hull. */
-function lettering(host: PlacedPart, name: string, paint: string | null, skin: SkinSpec): Mesh<CylinderGeometry, MeshBasicMaterial> {
+function lettering(host: PlacedPart, name: string, base: Color): Mesh<CylinderGeometry, MeshBasicMaterial> {
   const L = host.part.shape.length_m;
   const R = host.part.shape.radius_m * 1.03;
   const arc = 0.9;
@@ -144,7 +135,6 @@ function lettering(host: PlacedPart, name: string, paint: string | null, skin: S
   c.width = W;
   c.height = H;
   const x = c.getContext("2d")!;
-  const base = paint ? new Color(paint) : new Color(...(host.part.kind === "habitat" ? skin.surfaces.hull.albedo : skin.surfaces.tanks.albedo));
   x.fillStyle = base.r * 0.3 + base.g * 0.59 + base.b * 0.11 > 0.45 ? "rgba(16,19,26,.95)" : "rgba(244,247,252,.95)";
   x.translate(W / 2, H / 2);
   x.rotate(-Math.PI / 2);
@@ -165,22 +155,14 @@ function lettering(host: PlacedPart, name: string, paint: string | null, skin: S
 }
 
 /** The builder's view for a layer stage made `clear` (`stage.setLayer(builderLayer(...))`). */
-export function builderLayer(skin: SkinSpec, o: { segments: number }): (d: StageDevice) => BuilderScene {
+export function builderLayer(skin: SkinSpec, o: { segments: number; /** The material library's pack data (library.ts readLooks). */ looks?: readonly Looks[] }): (d: StageDevice) => BuilderScene {
   return (d) => buildBuilder(d, skin, o);
 }
 
-function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { segments: number }): BuilderScene {
+function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Parameters<typeof builderLayer>[1]): BuilderScene {
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
 
-  const px = 128;
-  const tex = new DataTexture(panelTexture(1, px, skin), px, px, RGBAFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.repeat.set(0.25, 0.25);
-  tex.colorSpace = SRGBColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.needsUpdate = true;
   const ring = ringTexture();
 
   const scene = new Scene();
@@ -203,16 +185,20 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
   const shadowFill = new MeshBasicMaterial({ color: ink.line, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
   const lineMat = (opacity: number) => new LineBasicMaterial({ color: ink.line, transparent: true, opacity, depthWrite: false });
 
-  // The few looks the skin has no entry for yet: solar cells, windows and dark openings (fixed, named here).
-  const cells = cellTexture();
-  const finishMaterial = (f: Finish, paint: string | undefined): Material => {
-    if (f === "cells") return new MeshStandardMaterial({ map: cells, roughness: 0.35, metalness: 0.3, side: DoubleSide });
-    if (f === "window") return new MeshStandardMaterial({ color: 0x0b0f16, emissive: 0xffd890, emissiveIntensity: 0.25, roughness: 0.2 });
-    if (f === "dark") return new MeshStandardMaterial({ color: 0x14171c, roughness: 0.8, side: DoubleSide });
+  // Every surface from the material library (YD9): the skin's surfaces, painted with a colour or a library finish,
+  // and the few finishes that are not a skin surface (solar cells, lit windows, dark openings). The studio's key light
+  // gives a white surface 2.4/π back: glow is measured on it. A build's own looks join the library when shown.
+  const packLooks = o.looks ?? [];
+  let maker = materialMaker(new Library(...packLooks), { backend, white: 2.4 / Math.PI });
+  let looksKey = "";
+  const finishMaterial = (f: Finish, paint: string | undefined): { m: LookMaterial; side: "front" | "double" } => {
+    if (f === "cells" || f === "window" || f === "dark") return { m: maker.library.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] }, side: f === "window" ? "front" : "double" };
     const look = (f === "shield" ? skin.surfaces.shield : skin.surfaces[f]) ?? skin.surfaces.hull;
-    const painted = paint && (f === "hull" || f === "tanks");
-    return new MeshStandardMaterial({ color: painted ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: Math.min(look.metalness, 0.7), side: DoubleSide });
+    const surface = skinMaterial(maker.library, `skin.${f}`, look, skin);
+    return { m: f === "hull" || f === "tanks" ? paintedMaterial(maker.library, surface, paint) : surface, side: "double" };
   };
+  // Selected parts get a material of their own (lit with the accent); let them go at the next show.
+  let mine: LibMaterial[] = [];
 
   let ship = new Group();
   let room = new Group();
@@ -440,20 +426,33 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
     show(s) {
       scene.remove(ship);
       disposeAll();
+      for (const m of mine.splice(0)) maker.release(m);
+      // A build's own looks (a texturized finish) join the library; a new set of them makes a new maker.
+      const key = JSON.stringify(s.looks ?? null);
+      if (key !== looksKey) {
+        maker.dispose();
+        maker = materialMaker(new Library(...packLooks, s.looks), { backend, white: 2.4 / Math.PI });
+        looksKey = key;
+      }
       ship = new Group();
       scene.add(ship);
       parts = [];
       const sel = new Set(s.selected ?? []);
       const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
       const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
-      const addMesh = (key: string, g: BufferGeometry, mat: Material) => {
+      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }) => {
         const ghost = isGhost(key);
         owned.push(g);
+        let mat: LibMaterial["material"] | null = null;
         if (!ghost) {
-          owned.push(mat);
-          if (sel.has(key) && mat instanceof MeshStandardMaterial) (mat.emissive = ACCENT.clone()), (mat.emissiveIntensity = 0.35);
-        } else mat.dispose();
-        const mesh = new Mesh(g, ghost ? ghostMat : mat);
+          if (sel.has(key)) {
+            const lm = maker.make(look.m, { side: look.side, own: true });
+            lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
+            mine.push(lm);
+            mat = lm.material;
+          } else mat = maker.make(look.m, { side: look.side }).material;
+        }
+        const mesh = new Mesh(g, ghost || !mat ? ghostMat : mat);
         mesh.userData.key = ghost ? null : key;
         ship.add(mesh);
         if (!ghost) parts.push({ key, mesh });
@@ -470,7 +469,9 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
         for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]));
         const host = s.name ? nameCarrier(s.placed.filter((q) => !isGhost(q.key))) : null;
         if (host && s.name && !s.wire && !(s.cut && host.part.kind !== "tank")) {
-          const lt = lettering(host, s.name, s.paints?.[host.key] ?? null, skin);
+          // The ink stands off the colour of what it is on (its paint or finish, through the library).
+          const under = maker.library.resolve(finishMaterial(host.part.kind === "habitat" ? "hull" : "tanks", s.paints?.[host.key]).m).colour;
+          const lt = lettering(host, s.name, new Color(...under));
           owned.push(lt.geometry, lt.material, lt.material.map!);
           ship.add(lt);
         }
@@ -479,11 +480,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
         for (const key of keys) {
           const pieces = s.layout.pieces.filter((p) => (p.member ?? "") === key);
           if (!pieces.length) continue;
-          const m = shipMesh({ ...s.layout, pieces }, { segments: o.segments, panel_m: skin.panel_m });
+          const m = shipMesh({ ...s.layout, pieces }, { segments: o.segments, panel_m: 1 });
           for (const [name, b] of Object.entries(m.surfaces) as [Surface, NonNullable<(typeof m.surfaces)[Surface]>][]) {
-            const look = (name === "shield" ? skin.surfaces.shield : skin.surfaces[name]) ?? skin.surfaces.hull;
             const paint = s.paints?.[key];
-            addMesh(key, geometryOf(b), new MeshStandardMaterial({ color: paint && (name === "hull" || name === "tanks") ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: look.metalness, map: tex }));
+            addMesh(key, geometryOf(b), finishMaterial(name, paint));
           }
         }
       }
@@ -525,6 +525,11 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
         marks.add(sp);
         markers.push(sp);
       });
+    },
+    framing() {
+      const half = (cam.fov * Math.PI) / 360;
+      const fit = Math.min(half, Math.atan(Math.tan(half) * cam.aspect));
+      return { radius_m: radius, dist_k: 1.15 / Math.sin(fit), fovY: (cam.fov * Math.PI) / 180 };
     },
     draw(c, width, height) {
       size = { w: width, h: height };
@@ -568,8 +573,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { s
     dispose() {
       disposeAll();
       for (const m of [ghostMat, shadowFill]) m.dispose();
-      tex.dispose();
-      cells.dispose();
+      for (const m of mine.splice(0)) maker.release(m);
+      maker.dispose();
       ring.dispose();
     },
   };

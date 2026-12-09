@@ -30,8 +30,8 @@ export interface BrokerJob {
   year: number;
 }
 
-/** A drive the broker can fit: a flown engine with its thrust, exhaust speed and mass known, and a fuel the sheet
- * can store (its propellants match one of the sheet's fuel mixtures). */
+/** A drive the broker can fit: a flown engine with its thrust, exhaust speed and mass known, burning a mix the sheet
+ * can store in tanks (YD17a: its reactant mix is stored apart, every reactant with a density). */
 export interface BrokerDrive {
   part: Part;
   fuel: string;
@@ -41,19 +41,17 @@ export interface BrokerDrive {
   year: number;
 }
 
-/** Fuels the sheet can store, by base-nav fuel id, with the substances each is mixed from. */
+/** Mixes the sheet can store in tanks, by mix id (the fuel ids ships and builds name), with the row each store holds. */
 export type FuelRecipes = Readonly<Record<string, readonly string[]>>;
-
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 /** Every drive the broker can fit, best first: the highest exhaust speed (least propellant), then the most thrust. */
 export function brokerDrives(palette: PartsPalette, fuels: FuelRecipes): BrokerDrive[] {
   const out: BrokerDrive[] = [];
   for (const p of palette.parts) {
     const f = p.figures;
-    if (p.kind !== "engine" || p.advance || p.year === undefined || !f.thrust_n?.v || !f.exhaust_km_s?.v || !f.dry_t?.v || !p.fuels?.length) continue;
-    const fuel = Object.entries(fuels).find(([, subs]) => same(subs, p.fuels!))?.[0];
-    if (!fuel) continue;
+    if (p.kind !== "engine" || p.advance || p.year === undefined || !f.thrust_n?.v || !f.exhaust_km_s?.v || !f.dry_t?.v || !p.mix) continue;
+    const fuel = fuels[p.mix] ? p.mix : undefined;
+    if (!fuel || p.carries?.length) continue;
     out.push({ part: p, fuel, thrust_n: f.thrust_n.v, exhaust_m_s: f.exhaust_km_s.v * 1e3, dry_t: f.dry_t.v, year: p.year });
   }
   return out.sort((a, b) => b.exhaust_m_s - a.exhaust_m_s || b.thrust_n - a.thrust_n || a.part.id.localeCompare(b.part.id));
@@ -164,14 +162,27 @@ export function brokerRecipe(job: BrokerJob, drive: BrokerDrive, size: BrokerSiz
   };
 }
 
-/** The sheet's fuel mixtures ("fuel-<id>" rows mixed by mass), as the substances each is mixed from. */
+/** The sheet's reactant mixes that tanks can hold (YD17a): stored apart, no antimatter, every reactant a substance
+ * with a liquid density or a mixture with a density, as the kernel's ship sums size tanks. Each with the rows its
+ * stores hold. */
 export async function readFuelRecipes(k: MatterReader): Promise<Record<string, string[]>> {
-  const l = await k.readMatter({ table: "mixtures" });
-  const ids = l.ok ? (((l.value as unknown as { mixtures?: string[] }).mixtures ?? []) as string[]) : [];
+  const l = await k.readMatter({ table: "mixes" });
+  const ids = l.ok ? (((l.value as unknown as { mixes?: string[] }).mixes ?? []) as string[]) : [];
   const out: Record<string, string[]> = {};
-  for (const id of ids.filter((x) => x.startsWith("fuel-"))) {
-    const m = await readRow<{ recipe?: Record<string, number>; by?: string }>(k, "mixtures", id);
-    if (m?.row.recipe && (!m.row.by || m.row.by === "mass")) out[id.slice(5)] = Object.keys(m.row.recipe);
+  const dense = async (id: string): Promise<boolean> => {
+    const s = await readRow<{ phases?: { density_liquid?: { v?: number } } }>(k, "substances", id);
+    if (s) return (s.row.phases?.density_liquid?.v ?? 0) > 0;
+    const m = await readRow<{ density?: { v?: number } }>(k, "mixtures", id);
+    return (m?.row.density?.v ?? 0) > 0;
+  };
+  for (const id of ids) {
+    const m = await readRow<{ stored?: string; reactants?: { of: string; kept_as?: string }[] }>(k, "mixes", id);
+    if (m?.row.stored !== "apart" || !m.row.reactants?.length) continue;
+    const rows = m.row.reactants.map((t) => t.kept_as ?? t.of);
+    if (rows.some((r) => r.startsWith("anti:"))) continue;
+    let ok = true;
+    for (const r of rows) if (!(await dense(r))) ok = false;
+    if (ok) out[id] = rows;
   }
   return out;
 }

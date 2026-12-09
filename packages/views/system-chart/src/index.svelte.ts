@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import type { ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
 import SystemChart from "./SystemChart.svelte";
 
@@ -20,13 +20,17 @@ export const systemChart: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The camera's port (step E): there from mount, joined to System 3D's stage while 3D is shown.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(SystemChart, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

@@ -97,6 +97,29 @@ fn commit_moves_branch_onto_main() {
 }
 
 #[test]
+fn a_second_branch_with_the_same_label_never_replaces_the_first() {
+    let mut c = Chronicle::new();
+    let base = c.append(set_event(0, 0, 1, "x", 1, vec![])).unwrap();
+    let a = c.branch("held (scratch)");
+    c.branch_append(&a, set_event(1, 100, 1, "x", 2, vec![base]))
+        .unwrap();
+    let b = c.branch("held (scratch)");
+    assert_ne!(a, b, "two open branches, two ids");
+    c.branch_append(&b, set_event(1, 100, 1, "x", 3, vec![base]))
+        .unwrap();
+    // Each keeps its own edit, and discarding one leaves the other.
+    let at = UniverseTime::seconds(200);
+    assert_ne!(
+        c.branch_state_at(&a, at).unwrap(),
+        c.branch_state_at(&b, at).unwrap()
+    );
+    c.discard(&a).unwrap();
+    assert!(c.branch_state_at(&b, at).is_ok());
+    // Once the first is gone, its label names the first id again.
+    assert_eq!(c.branch("held (scratch)"), a);
+}
+
+#[test]
 fn manifest_round_trips() {
     let mut c = Chronicle::new();
     c.append(set_event(0, 0, 1, "x", 1, vec![])).unwrap();

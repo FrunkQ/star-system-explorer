@@ -56,9 +56,10 @@ export interface SolSheet {
 /** What the system is called on the chart's list. */
 export const SOL_TITLE = "The Solar System";
 
-/** The sheet inside a base-sol pack document, or null when the pack does not carry one. */
-export function readSol(pack: unknown): SolSheet | null {
-  const s = (pack as { provides?: { other?: { sol?: SolSheet } } } | null)?.provides?.other?.sol;
+/** A catalogued system's sheet inside a pack document (`provides.other.systems.<id>`, contract sse.pack/2: base-sol
+ * carries `sol`, base-starters the double stars), or null when the pack does not carry it. */
+export function readSol(pack: unknown, id = "sol"): SolSheet | null {
+  const s = (pack as { provides?: { other?: { systems?: Record<string, SolSheet> } } } | null)?.provides?.other?.systems?.[id];
   return s && Array.isArray(s.bodies) && Array.isArray(s.regions) && Array.isArray(s.sources) ? s : null;
 }
 

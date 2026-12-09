@@ -3,14 +3,16 @@
 // light; the SVG form gives the same four looks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AdditiveBlending, BoxGeometry, LineSegments, Mesh, MeshLambertMaterial, Points, SphereGeometry } from "three";
+import { AdditiveBlending, BoxGeometry, LineSegments, Mesh, MeshLambertMaterial, Points, SphereGeometry, Sprite } from "three";
 import { wireEdges, wireLines, wireMesh, wireSvg, wireGround, VECTOR_GROUND, WIRE_KEEP } from "../src/wire-look.ts";
 
 const parts = (g: { children: unknown[] }) => ({
   fills: g.children.filter((c) => c instanceof Mesh) as Mesh[],
   lines: g.children.filter((c) => c instanceof LineSegments) as LineSegments[],
-  dots: g.children.filter((c) => c instanceof Points) as Points[],
+  dots: g.children.filter((c) => c instanceof Points || (c instanceof Sprite && c.userData.wireSpots)) as (Points | Sprite)[],
 });
+/** How many places a set of dots marks: a Points' vertices, or the spots a sprite is drawn at. */
+const marks = (d: Points | Sprite) => (d instanceof Sprite ? d.count : d.geometry.getAttribute("position").count);
 
 test("a cube's edges are its twelve, never the faces' diagonals, and are built once", () => {
   const cube = new BoxGeometry(1, 1, 1);
@@ -50,10 +52,32 @@ test("Vector: edges added as light, with a dot on every edge end (so corners, wh
   const cube = new BoxGeometry();
   const p = parts(wireMesh(cube, "vector", "#336699", "#f4efe4"));
   assert.equal(p.dots.length, 1);
-  assert.equal(p.dots[0]!.geometry.getAttribute("position").count, 24, "two ends for each of 12 edges: three dots a corner");
+  assert.equal(marks(p.dots[0]!), 8, "one spot at each of the cube's 8 corners, where three edges meet");
   assert.equal((p.lines[0]!.material as { blending: number }).blending, AdditiveBlending);
   assert.equal(wireGround("vector", "#f4efe4"), VECTOR_GROUND);
   assert.equal(wireGround("flat", "#f4efe4"), "#f4efe4");
+});
+
+test("Vector's apexes glow (Alex 7 Dec: the mock-up's bright spots): a soft round spot, hotter than the stroke", async () => {
+  const { LineBasicMaterial } = await import("three");
+  const p = parts(wireMesh(new BoxGeometry(), "vector", "#336699", "#f4efe4"));
+  const spot = p.dots[0]!.material as unknown as { size: number; map: { image: unknown } | null; color: { r: number; g: number; b: number }; blending: number };
+  assert.ok(p.dots[0] instanceof Sprite, "a sprite per apex: the WebGPU renderer draws a Points one pixel across whatever its size");
+  const line = p.lines[0]!.material as InstanceType<typeof LineBasicMaterial>;
+  assert.ok(spot.size >= 8, `a spot is a glow, not a pixel: ${spot.size} px`);
+  assert.ok(spot.map, "the spot has its soft round shape");
+  const img = spot.map!.image as { data: Uint8Array; width: number };
+  const n = img.width;
+  const alpha = (x: number, y: number) => img.data[(y * n + x) * 4 + 3]!;
+  assert.equal(alpha(n / 2, n / 2), 255, "a full bright core");
+  assert.equal(alpha(0, 0), 0, "nothing past the halo: round, not square");
+  assert.ok(alpha(n / 2, n / 2) > alpha(Math.round(n * 0.8), n / 2) && alpha(Math.round(n * 0.8), n / 2) > 0, "a halo that falls off");
+  const lum = (c: { r: number; g: number; b: number }) => c.r + c.g + c.b;
+  assert.ok(lum(spot.color) > lum(line.color) + 0.3, "the spot burns hotter than its stroke");
+  assert.equal(spot.blending, AdditiveBlending, "spots add up where edges meet");
+  const v = wireSvg("vector", { ground: "#f4efe4", line: "#336699" });
+  assert.match(v.dot.filter ?? "", /drop-shadow/, "SVG views glow their spots too");
+  assert.equal(wireSvg("lines", { ground: "#f4efe4", line: "#336699" }).dot.filter, undefined);
 });
 
 test("polylines: closed orbits close; Vector dots only a short shape's corners, never a smooth orbit's steps", () => {
@@ -61,8 +85,12 @@ test("polylines: closed orbits close; Vector dots only a short shape's corners, 
   const g = wireLines([sq], "vector", "#ffffff", "#000000", true);
   assert.equal(parts(g).lines[0]!.geometry.getAttribute("position").count, 8);
   assert.equal(parts(g).dots.length, 1);
-  const orbit = Array.from({ length: 64 }, (_, i) => [Math.cos(i / 10), Math.sin(i / 10), 0] as [number, number, number]);
+  const orbit = Array.from({ length: 64 }, (_, i) => [Math.cos((i / 64) * 2 * Math.PI), Math.sin((i / 64) * 2 * Math.PI), 0] as [number, number, number]);
   assert.equal(parts(wireLines([orbit], "vector", "#ffffff", "#000000", true)).dots.length, 0);
+  assert.equal(marks(parts(g).dots[0]!), 4, "a square's four corners");
+  // An open line: its two ends; a smooth arc between them has no apex.
+  const arc = Array.from({ length: 30 }, (_, i) => [Math.cos(i / 20), Math.sin(i / 20), 0] as [number, number, number]);
+  assert.equal(marks(parts(wireLines([arc], "vector", "#ffffff", "#000000")).dots[0]!), 2);
 });
 
 test("the SVG form: no fill for Lines and Vector, ground for Flat, shaded tone for Flat lit; Vector screens", () => {

@@ -115,7 +115,7 @@
     if (solDoc) return;
     fetch(new URL(SOL, document.baseURI))
       .then((r) => r.json())
-      .then((d) => (solDoc = (d?.provides?.other?.sol as SolDoc | undefined) ?? null))
+      .then((d) => (solDoc = (d?.provides?.other?.systems?.sol as SolDoc | undefined) ?? null))
       .catch(() => {});
   });
 

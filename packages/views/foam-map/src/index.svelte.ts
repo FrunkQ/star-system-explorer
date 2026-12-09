@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import { FOAM_CONTROLS, type ViewModule } from "../../../ui-contract/src/index.ts";
+import { FOAM_CONTROLS, portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import FoamMap from "./FoamMap.svelte";
 
 /**
@@ -21,13 +21,17 @@ export const foamMap: ViewModule = {
   ],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene, params: ctx.params });
+    // The camera's port (step E): there from mount, joined to the 3D stage when one is drawn.
+    const ph = portHost();
+    const props = $state({ ctx, scene, params: ctx.params, onport: ph.attach });
     const c = mount(FoamMap, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

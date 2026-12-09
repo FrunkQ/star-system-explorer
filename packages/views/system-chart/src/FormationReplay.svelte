@@ -9,7 +9,7 @@
   stage chips jump. Nothing here simulates.
 -->
 <script lang="ts">
-  import { bandWords, isShell, replayAt, replayClock, replayModel, flatChart, DEFAULT_VIEW, type FormationRan, type ReplayFrame, type ViewChoice } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, bandWords, isShell, replayAt, replayClock, replayModel, flatChart, DEFAULT_VIEW, type FormationRan, type ReplayFrame, type ViewChoice } from "../../../ui-contract/src/index.ts";
   import { radius, scaleRings, reducedMotion, ViewControls } from "../../../chart-grammar/src/index.ts";
   import { onDestroy } from "svelte";
 
@@ -41,7 +41,8 @@
   const frame: ReplayFrame = $derived(replayAt(m, t));
   const hasEventAt = $derived(new Set(m.events.map((e) => Number(e.t_myr.toPrecision(9)))));
 
-  let raf = 0;
+  // Played on the picture time (CLK4).
+  let raf = () => {};
   let last = 0;
   function tick(now: number) {
     if (!playing) return;
@@ -52,16 +53,16 @@
     const linger = hasEventAt.has(Number((m.beats[i] ?? 0).toPrecision(9))) ? 1400 : 260;
     pos = Math.min(m.beats.length - 1, pos + dt / linger);
     if (pos >= m.beats.length - 1) playing = false;
-    else raf = requestAnimationFrame(tick);
+    else raf = pictureFrame(tick);
   }
   function play() {
     if (playing) return void (playing = false);
     if (pos >= m.beats.length - 1) pos = 0;
     playing = true;
     last = 0;
-    raf = requestAnimationFrame(tick);
+    raf = pictureFrame(tick);
   }
-  onDestroy(() => cancelAnimationFrame(raf));
+  onDestroy(() => raf());
   function jumpTo(myr: number) {
     playing = false;
     const i = m.beats.findIndex((b) => b >= myr);

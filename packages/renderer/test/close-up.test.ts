@@ -2,7 +2,7 @@
 // ground under it for the detail ladder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, grazeLook, outlineRadius, groundUnder, orbitEye, orbitOf, zoomNear } from "../src/close-up.ts";
+import { CLOSE_FLOOR_M, CLOSE_REACH, STAR_CLOSE_SHARE, closeMin, globeAxes, grazeLook, intoAxes, fromAxes, outlineRadius, groundUnder, orbitEye, orbitOf, standOver, zoomNear, type Axes } from "../src/close-up.ts";
 
 test("the camera comes down to a few km over a big world, a small share of the radius over a small one", () => {
   const earth = 6.371e6;
@@ -53,6 +53,32 @@ test("the orbit camera goes to a postcard's camera and back", () => {
   const back = orbitOf(e.dir, e.radii, 0.55);
   for (const k of ["yaw", "pitch", "dist"] as const) assert.ok(Math.abs(back[k] - o[k]) < 1e-12, k);
   assert.equal(orbitEye(o, 0), null);
+});
+
+test("DN5: the ground under the camera and where it stands are on the globe's own axes, as its tiles are", () => {
+  // A world turned 90 degrees about z: its longitude 0 lies along the drawing's y.
+  const turned: Axes = [[0, 1, 0], [-1, 0, 0], [0, 0, 1]];
+  const g = groundUnder("w", [0, 2, 0], [0, 0, 0], 1, 1e6, 0.8, 800, turned)!;
+  assert.ok(Math.abs(g.toward[0] - 1) < 1e-12 && Math.abs(g.toward[1]) < 1e-12, `${g.toward}`);
+  const back = fromAxes(intoAxes([0.3, -0.4, 0.866], turned), turned);
+  assert.ok(Math.abs(back[0] - 0.3) + Math.abs(back[1] + 0.4) + Math.abs(back[2] - 0.866) < 1e-12);
+  // Over 0 N 0 E of that world, 1000 km up (radius 1e6 m, drawn 1), looking due north and level.
+  const at = standOver([0, 2, 0], [0, 2, 1], [0, 0, 0], 1, 1e6, turned)!;
+  assert.ok(Math.abs(at.lat_deg) < 1e-9 && Math.abs(at.lon_deg) < 1e-9, `${at.lat_deg},${at.lon_deg}`);
+  assert.ok(Math.abs(at.height_m - 1e6) < 1e-6);
+  assert.ok(Math.abs(at.heading_deg) < 1e-9 || Math.abs(at.heading_deg - 360) < 1e-9, `${at.heading_deg}`);
+  assert.ok(Math.abs(at.pitch_deg) < 1e-9);
+  // Looking east (the globe's own y, which is the drawing's -x) and 45 degrees down.
+  const east = standOver([0, 2, 0], [-1, 1, 0], [0, 0, 0], 1, 1e6, turned)!;
+  assert.ok(Math.abs(east.heading_deg - 90) < 1e-9 && Math.abs(east.pitch_deg + 45) < 1e-9, `${east.heading_deg} ${east.pitch_deg}`);
+  // A pole drawn along x by the shortest turn from z: the globe's own z is the pole, and 30 N lies 30 degrees up from
+  // the equator toward it.
+  const a = globeAxes(null, [1, 0, 0]);
+  assert.deepEqual(a[2], [1, 0, 0]);
+  const p = standOver([Math.sin(Math.PI / 6) * 2, 0, -Math.cos(Math.PI / 6) * 2], [0, 0, 0], [0, 0, 0], 1, 1e6, a)!;
+  assert.ok(Math.abs(p.lat_deg - 30) < 1e-9, `${p.lat_deg}`);
+  // No frame and no pole: unturned.
+  assert.deepEqual(globeAxes(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
 });
 
 test("over a star the camera stops where the whole disc fills the view, its face drawn to the sphere's outline", () => {
