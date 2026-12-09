@@ -5,11 +5,14 @@
   build as one of the campaign's ship designs (SD1, kernel `keep_design`), and kept designs open from the same list; a build is kept with one ship on its card's Edit desk pictures, where it then flies as built.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { BuildRecipe, DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, shipRecordOf, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, shipRecordOf, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
 
-  let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
+  let { ctx, scene = null, onport }: { ctx: ViewContext; scene?: SystemScene | null; onport?: (p: ViewPort | null) => void } = $props();
+  // Opens in the look the GM's view is in (Wireframe or 3D), so a postcard taken here keeps it.
+  const look = untrack(() => (ctx.workspace.view?.style === "wireframe" ? "wire" : "3d"));
   let pick = $state<string>(STOCK_SHIPS[0]?.id ?? "");
   let ship = $state<DesignShip | null>(null);
   let note = $state<string | null>(null);
@@ -70,7 +73,7 @@
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
   {#if note}<p class="note">{note}</p>{/if}
-  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" />{/key}
+  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" {onport} {look} about={design ? `design:${design.id}` : undefined} />{/key}
 </section>
 
 <style>

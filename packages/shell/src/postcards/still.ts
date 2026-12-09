@@ -3,23 +3,26 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyStore, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyStore, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
+import { DESIGN_ABOUT, photographBuild } from "../../../views/ship-builder/src/index.ts";
 
 export type Still = { ok: true; photo: Photo; lon: number; lat: number } | { ok: false; why: string };
 
 /** What in the look itself keeps the front from being drawn (the view, the camera, the band); null when it can be. */
 function lookBlocker(p: Postcard, view: PostcardView): string | null {
   const b = p.bookmark;
-  if (b.instrument !== GLOBE_INSTRUMENT && b.instrument !== SYSTEM_INSTRUMENT) return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
+  if (b.instrument !== GLOBE_INSTRUMENT && b.instrument !== SYSTEM_INSTRUMENT && b.instrument !== SHIP_BUILDER_INSTRUMENT) return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
   if (!b.pose) return "It has no camera, so it cannot be drawn the same way again.";
   // The system view (PC2): drawn in True from its camera, whatever band (the view draws the bands it can and says so).
   if (b.instrument === SYSTEM_INSTRUMENT) return null;
+  // A ship design (the Shipyard): drawn in 3D or Wireframe from its build camera.
+  if (b.instrument === SHIP_BUILDER_INSTRUMENT) return b.pose.about.startsWith(DESIGN_ABOUT) ? null : "It shows a build that was not kept as a design, so it cannot be drawn again.";
   const band = choiceBand(view);
   if (band !== "visible" && band !== "mag") return `The globe is drawn in visible light for now, not ${band === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[band]}.`;
   return null;
@@ -32,6 +35,8 @@ export const drawnInVisit = (p: Postcard, scene: SystemScene) => p.world.how ===
 export function stillBlocker(p: Postcard, scene: SystemScene, lens?: string): string | null {
   const b = p.bookmark;
   const view = frontView(b.view, lens ? { lens } : {});
+  // A ship design lives in its campaign (the chronicle's kept designs), not in a system: drawn wherever the campaign is open.
+  if (b.instrument === SHIP_BUILDER_INSTRUMENT) return p.world.how === "here" ? lookBlocker(p, view) : "A ship design's postcard is drawn in the campaign it was taken in; the kept picture is shown until then.";
   if (drawnInVisit(p, scene)) return lookBlocker(p, view);
   if (p.world.how === "address" && b.scope !== scene.system) return "A place from another universe is drawn once visits can open one; the kept picture is shown until then.";
   if (b.scope !== scene.system) return "It is a postcard of another system in this campaign: open that system to draw it.";
@@ -49,6 +54,16 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   if (why) return { ok: false, why };
   const pose = p.bookmark.pose!;
   const view = frontView(p.bookmark.view, { ...(opts.lens ? { lens: opts.lens } : {}), ev: pose.exposure.ev });
+  if (p.bookmark.instrument === SHIP_BUILDER_INSTRUMENT) {
+    // The same square front as the globe's, the build drawn by the ship builder off screen.
+    try {
+      const shot = await photographBuild({ ctx, pose, view, width: size, height: size });
+      opts.onProgress?.(1, 1);
+      return { ok: true, photo: { canvas: shot.canvas, tier: "still", backend: shot.backend, recipe: "ship-build", frames: 0, ms: shot.ms, note: shot.note }, lon: 0, lat: 0 };
+    } catch (e) {
+      return { ok: false, why: e instanceof Error ? e.message : String(e) };
+    }
+  }
   let where: { ctx: ViewContext; scene: SystemScene; system: string; about: string; kind: string; label: string };
   if (drawnInVisit(p, scene)) {
     const v = await layVisit(p, ctx.session.stack().base);

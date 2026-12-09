@@ -272,3 +272,10 @@ test("a campaign stamp rides on the envelope, never in its bookmark, and never i
   const l = postcardLink(p);
   if (l.ok) assert.ok(!l.url.includes("UklGR"));
 });
+
+test("the Shipyard's ship builder takes postcards: a kept design from its build camera", () => {
+  const ship = makeBookmark([], { ...at, instrument: "sse.workspace.gm.ship-builder", scale: "workshop", view: { style: "wireframe", seen: "free" }, selected: null, pose: { ...pose, about: "design:chemical-transfer-ship" } }, "Chemical transfer ship", "Ship builder");
+  assert.equal(postcardBlocker(ship), null);
+  assert.ok(isPostcard({ ...ship, at_yr: 2026 }));
+  assert.match(postcardBlocker({ ...ship, pose: undefined }) ?? "", /No camera/);
+});
