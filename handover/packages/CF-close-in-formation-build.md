@@ -102,28 +102,64 @@ growth. `SB_N` sets the count.
   38 at 0.1 to 1 Gyr, 4 later, 1,467 never. So (a) and (b) break 13% of chains, where Dai et al. 2024's
   fall from 70% to 15% of pairs near resonance needs most to break. Reported to the design thread.
 
+## CF5 (second half): rule (c), the fitted hazard
+
+- The design thread's switch: (c) goes on only if the mature resonant share after (a) and (b) exceeds
+  about 0.46. It read 0.70 (young 0.78, adolescent 0.72), so (c) is on: a chain that (a) and (b) leave
+  standing breaks with probability `CHAIN_HAZARD_SHARE` 0.95, at a date log-uniform in
+  `CHAIN_HAZARD_MYR` 30 to 3,000 Myr after the gas, keyed per system (`chain-hazard`). Fitted to Dai et
+  al. 2024's system-level shares (86% under 100 Myr, 38% at 0.1 to 1 Gyr, 23% past 1 Gyr). Register row
+  `cf-chain-ncrit` says so; the three `resonant_systems_*` rows are by construction, not evidence.
+- Result: young 0.73, adolescent 0.50, mature 0.28. Cost: the violent phase's breaking is destructive,
+  so hosts rise 0.33 to 0.45, planets per host fall 2.22 to 1.84, median period ratio 2.28 to 2.80,
+  near-resonant pairs 0.20 to 0.12 (now in range).
+
+## CF4: tried, made the board worse, reverted
+
+- Lambrechts and Johansen 2014 pebble front flux with Birnstiel 2012 fragmentation-limited Stokes
+  numbers, as designed. Whole package: hosts 0.17, planets per host 1.31, giants inside 10 au 0.07,
+  metal-rich ratio 0.55, F/A ratio 1.0. Stokes number alone: hosts 0.84, hot Jupiters 12.5%, giants 29%.
+  Worse on most rows, so stopped and reverted by the rule (a package that makes the board worse is
+  stopped, not tuned). Patch kept at project file `sse4/formation-build/cf4-front-and-stokes.patch`.
+- The old flux and Stokes number stay, each with its register row (0170, 0180) saying it is a sketch
+  and what was tried. Liu 2020 seeds alone were not tried; the 0260 seed row is unchanged.
+
+## CF7: register and the suite
+
+- New rows: `cf-alpha-turb`, `cf-lc16-depletion`, `cf-boil-off-temperature`, `cf-xuv-efficiency`,
+  `cf-steam-worlds` (Turbet 2020's table could not be read reliably, so steam worlds are logged short;
+  Aguichine 2021's coefficients sit on Zenodo, which this environment cannot reach), `cf-chain-ncrit`.
+  Rewritten: 0140, 0150, 0170, 0180, 0190, 0200, 0210, 0220, 0250, 0330, 0520, 0530, 0560, and 0090.
+- Multiplicity is the track's logged shortfall under Alex's question 4: about 1.8 to 2.2 planets per
+  Kepler-like host against about 3.0. Every constant behind it is cited; it is logged, not tuned.
+- Two existing checks go red and were not edited (loosening a check is Alex's call):
+  `growth_tests::population_of_10000_systems` (giants at -0.3 dex: metal ratio 3.79 against 1.5 to 3.5)
+  and `violent_tests::population_spacing_and_eccentricities` (giant mean eccentricity 0.107 against
+  Kipping 2013's 0.12 to 0.35). The chains check passes (4 of 237 multis keep a chain).
+
 ## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
 
-| Row | Range | Before | CF1 | +CF2 | +CF3 |
-|---|---|---|---|---|---|
-| kepler_like_hosts | 0.24-0.36 | 0.440 | 0.386 | 0.405 | 0.378 |
-| planets_per_kepler_host | 2.4-3.6 | 1.53 | 1.76 | 1.56 | 1.56 |
-| close_in_core_median (Me) | 2-8 | 15.0 | 7.5 | 6.6 | 6.6 |
-| close_in_gas_share_4_to_8 | 0.005-0.04 | 0.005 | 0.000 | 0.000 | 0.006 |
-| close_in_over_4_radii | 0-0.10 | 0.55 | 0.14 | 0.21 | 0.22 |
-| radius_gap_hump | 1.5+ | 1.80 | 0.47 | 0.07 | 0.34 |
-| radius_gap_peak | 1.5+ | 4.0 | 1.26 | 1.18 | 1.17 |
-| hot_neptunes_per_star | 0-0.01 | 0.001 | 0.033 | 0.025 | 0.023 |
-| hot_jupiters | 0.004-0.016 | 0.065 | 0.0045 | 0.032 | 0.031 |
-| giants_inside_10_au | 0.10-0.20 | 0.220 | 0.056 | 0.118 | 0.122 |
-| giant_core_median (Me) | 8-25 | 32.7 | 22.3 | 19.2 | 19.3 |
-| giants_metal_rich | 1.5-3.5 | 1.78 | 2.53 | 1.84 | 1.84 |
-| giants_metal_poor | 1.5-3.5 | 2.78 | 8.43 | 2.59 | 2.59 |
-| giants_f_a_stars | 1.4-1.8 | 1.24 | 2.83 | 2.31 | 2.31 |
-| giants_m_dwarfs | 0.25-0.6 | 0.11 | 0.00 | 0.07 | 0.07 |
-| period_ratio_median | 1.9-2.2 | 6.27 | 2.44 | 3.04 | 3.09 |
-| hill_spacing_median | 15-25 | 27.2 | 23.8 | 25.0 | 23.7 |
-| pairs_near_resonance | 0.11-0.19 | 0.047 | 0.128 | 0.135 | 0.142 |
+| Row | Range | Before | CF1 | +CF2 | +CF3 | +CF6, CF5 (a, b) | Final, (c) on |
+|---|---|---|---|---|---|---|---|
+| kepler_like_hosts | 0.24-0.36 | 0.440 | 0.386 | 0.405 | 0.378 | 0.33 | 0.452 |
+| planets_per_kepler_host | 2.4-3.6 | 1.53 | 1.76 | 1.56 | 1.56 | 2.22 | 1.84 |
+| close_in_core_median (Me) | 2-8 | 15.0 | 7.5 | 6.6 | 6.6 | 6.3 | 6.7 |
+| close_in_gas_share_4_to_8 | 0.005-0.04 | 0.005 | 0.000 | 0.000 | 0.006 | 0.020 | 0.012 |
+| close_in_over_4_radii | 0-0.10 | 0.55 | 0.14 | 0.21 | 0.22 | 0.23 | 0.22 |
+| radius_gap_hump | 1.5+ | 1.80 | 0.47 | 0.07 | 0.34 | 0.41 | 0.43 |
+| radius_gap_peak | 1.5+ | 4.0 | 1.26 | 1.18 | 1.17 | 1.46 | 1.39 |
+| hot_neptunes_per_star | 0-0.01 | 0.001 | 0.033 | 0.025 | 0.023 | 0.048 | 0.048 |
+| hot_jupiters | 0.004-0.016 | 0.065 | 0.0045 | 0.032 | 0.031 | 0.041 | 0.042 |
+| giants_inside_10_au | 0.10-0.20 | 0.220 | 0.056 | 0.118 | 0.122 | 0.113 | 0.113 |
+| giant_core_median (Me) | 8-25 | 32.7 | 22.3 | 19.2 | 19.3 | 18.7 | 18.7 |
+| giants_metal_rich | 1.5-3.5 | 1.78 | 2.53 | 1.84 | 1.84 | 2.03 | 2.03 |
+| giants_metal_poor | 1.5-3.5 | 2.78 | 8.43 | 2.59 | 2.59 | 3.79 | 3.79 |
+| giants_f_a_stars | 1.4-1.8 | 1.24 | 2.83 | 2.31 | 2.31 | 2.12 | 2.12 |
+| giants_m_dwarfs | 0.25-0.6 | 0.11 | 0.00 | 0.07 | 0.07 | 0.04 | 0.04 |
+| period_ratio_median | 1.9-2.2 | 6.27 | 2.44 | 3.04 | 3.09 | 2.28 | 2.80 |
+| hill_spacing_median | 15-25 | 27.2 | 23.8 | 25.0 | 23.7 | 20.6 | 24.8 |
+| pairs_near_resonance | 0.11-0.19 | 0.047 | 0.128 | 0.135 | 0.142 | 0.204 | 0.122 |
+| resonant_systems young / adolescent / mature | 0.60-1 / 0.14-0.62 / 0.17-0.29 | | | | | 0.78 / 0.72 / 0.70 | 0.73 / 0.50 / 0.28 |
 
 CF1 alone dropped giants (the tuned cooling time was still in), as the design expected; with CF2 the
 giant rows, core masses and spacing are near or in range. Worse: the radius rows (the valley fills
