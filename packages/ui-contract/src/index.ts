@@ -48,6 +48,9 @@ export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.t
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
 export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
+export * from "./push.ts";
+export * from "./push-goes.ts";
+export type { BuiltOn } from "./pack-label.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";
@@ -237,7 +240,7 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
-export { SCREEN_COMMANDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
+export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
 export { say, sayText, readFigure, readingsFor, nextReading, waitingUnits, choiceKey, chosenReading, withChoice, significantFigures, factAbout, factUnit, sayFact, readFact, figureTable, sayNumber, roundTo, drawn, FIGURE_KINDS, SCALE_CLASSES, UNIT_FAMILIES } from "./figures.ts";
@@ -296,7 +299,7 @@ export type { AuthoredZone, ProfileSpan, RingMark, RingStructure, RingZone, Scul
 export { GRAMMAR_PARTS, partOfScale } from "./grammar.ts";
 export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
-export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
+export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, stackPalette, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
