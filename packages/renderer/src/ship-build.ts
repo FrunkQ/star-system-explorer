@@ -146,6 +146,8 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   light: "sensors",
   shell: "spine",
   decoration: "spine",
+  drive: "drive",
+  store: "tanks",
 };
 
 const FLAT: readonly string[] = ["panel", "dish"];

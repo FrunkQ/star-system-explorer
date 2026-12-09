@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clips, flownBy, paletteByUse, partWarnings, shapeVolume, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
+import { clips, flownBy, lineParts, type Line, paletteByUse, partWarnings, shapeVolume, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
 
 const PACK = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const PAL = PACK.provides.other.palette as PartsPalette;
@@ -87,6 +87,15 @@ test("points clip by place and size, never by pack, and pass the lines both carr
   assert.equal(r.ok, false);
   assert.match(r.why!, /adapter/, "a 10 m stage meets a 6.6 m one through an adapter, as the real stack did");
   assert.equal(clips(front, front).ok, false, "two fronts do not meet");
+});
+
+test("a named propellant line meets a bare one or the same name, and the joint carries the name (YD18)", () => {
+  const front = { ...part("tank-4m").points.find((c) => c.place === "front")!, lines: ["propellant:hydrogen", "power"] as Line[] };
+  const behind = part("tank-4m").points.find((c) => c.place === "behind")!;
+  assert.deepEqual(clips(front, behind).lines, ["propellant:hydrogen"], "a bare propellant line carries whatever flows");
+  const oxy = { ...behind, lines: ["propellant:oxygen"] as Line[] };
+  assert.deepEqual(clips(front, oxy).lines, [], "hydrogen and oxygen lines do not join");
+  assert.deepEqual(lineParts("propellant:antimatter"), { kind: "propellant", flows: "antimatter" });
 });
 
 test("stretch and widen follow the part's own law; a fixed part says why it will not", () => {

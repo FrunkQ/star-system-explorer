@@ -2604,6 +2604,53 @@ fn top_layer_colours_icy_ground() {
     );
 }
 
+/// The catalogued Earth, read as the app reads it, grows a solid inner core
+/// from its own core history (TE1 found it liquid at every age: iron melted
+/// on face-centred iron's line carried far past its triple point, against a
+/// constant-expansion adiabat). Absolute: real Earth's is 1,221 km (PREM).
+#[test]
+fn catalogued_earth_has_a_solid_inner_core() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":"u:home/sys:sol"}),
+    );
+    let addr = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Earth")
+        .map(|(a, _)| a.clone())
+        .expect("Earth");
+    let (_, _, b, _) = k
+        .body_conditions("u:home/sys:sol", &addr, None)
+        .expect("Earth's conditions");
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &b);
+    let c = env.core.expect("an iron core");
+    let now = c
+        .steps
+        .iter()
+        .rfind(|s| s.t_gyr <= b.age_gyr)
+        .expect("today");
+    assert!(
+        (600.0..2400.0).contains(&now.inner_core_km),
+        "inner core {:.0} km today in a {:.0} km core",
+        now.inner_core_km,
+        c.core_radius_km
+    );
+    assert!(c.dynamo_now, "{}", c.why_now);
+    let born: Vec<_> = c
+        .events
+        .iter()
+        .filter(|e| e.kind == "inner-core-birth")
+        .map(|e| b.age_gyr - e.t_gyr)
+        .collect();
+    assert!(
+        born.len() == 1 && born[0] > 0.0 && born[0] < 2.0,
+        "inner core born {born:?} Gyr ago"
+    );
+}
+
 /// L4: Uranus is the paler of the ice giants in green and Neptune the bluer (Irwin et al. 2022, at the
 /// reflectance peaks Neptune is slightly less bright; Irwin et al. 2024 in true colour), from the deep methane the
 /// hazes' fit was made with and Uranus's thicker methane-level haze. Saturn's sunlight-made haze leaves its two
