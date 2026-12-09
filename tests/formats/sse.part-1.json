@@ -1,0 +1,50 @@
+{
+  "about": "Shared format cases for sse.part/1 (YD0, Yard design section 9.5). One file, read by the kernel's tests (crates/sse-nav/src/part_tests.rs) and, when they land, the Yard's and the store's checkers. `base` is a good part; each case applies `set` (top-level keys replaced; null removes) and expects ok, or an error containing `error`.",
+  "base": {
+    "id": "acme.torch-1", "name": "Torch one", "kind": "engine", "alone": false,
+    "figures": {
+      "thrust_n": {"v": 400000, "unit": "N", "src": "maker", "mark": "authored"},
+      "exhaust_km_s": {"v": 300, "unit": "km s-1", "src": "maker", "mark": "authored"}
+    },
+    "points": [{"id": "mount", "place": "front", "size_m": 4, "lines": ["propellant", "power"], "at": [3, 0, 0], "facing": [1, 0, 0]}],
+    "shape": {"hint": "lathe", "length_m": 3, "radius_m": 1.5, "profile": [[0, 1], [0.7, 0.5], [1, 0.4]]},
+    "scale": {"law": "fixed", "stretch": false, "widen": false, "src": "maker"},
+    "advance": "fusion-torch", "year": 2110,
+    "rules": [{"kind": "keep_away", "v": 60, "why": "neutrons", "src": "maker"}],
+    "does": {"fitting": "couch", "count": 2},
+    "surface": {"paint_areas": ["bell"], "finish": "matte"},
+    "cost": {"v": 12, "unit": "MCr"},
+    "where": {"heat": "into the radiators"}
+  },
+  "cases": [
+    {"name": "the base part reads", "set": {}, "ok": true},
+    {"name": "format may be stated", "set": {"format": "sse.part/1"}, "ok": true},
+    {"name": "an engine names its reactant mix and the reaction mass it carries", "set": {"mix": "deuterium-helium-3", "carries": ["hydrogen"]}, "ok": true},
+    {"name": "a mix is an id, not words", "set": {"mix": "Deuterium and helium"}, "error": "must be a mix id"},
+    {"name": "the old fuels list is gone", "set": {"fuels": ["d2", "he3"]}, "error": "fuels"},
+    {"name": "a wrong format is refused", "set": {"format": "sse.part/2"}, "error": "format must be"},
+    {"name": "an unknown field is refused", "set": {"colour": "red"}, "error": "unknown field"},
+    {"name": "an id with capitals is refused", "set": {"id": "Acme.Torch"}, "error": "id"},
+    {"name": "an unknown kind is refused", "set": {"kind": "phaser"}, "error": "kind"},
+    {"name": "a decoration needs no figures", "set": {"kind": "decoration", "figures": {}, "advance": null}, "ok": true},
+    {"name": "a shape with no size is refused", "set": {"shape": {"hint": "box", "length_m": 0, "radius_m": 1}}, "error": "length_m"},
+    {"name": "an unknown shape key is refused", "set": {"shape": {"hint": "box", "length_m": 1, "radius_m": 1, "mesh": "x.glb"}}, "error": "unknown field"},
+    {"name": "a profile out of order is refused", "set": {"shape": {"hint": "lathe", "length_m": 1, "radius_m": 1, "profile": [[0.5, 1], [0.2, 1]]}}, "error": "profile"},
+    {"name": "a figure with an unknown mark is refused", "set": {"figures": {"thrust_n": {"v": 1, "unit": "N", "src": "x", "mark": "trust me"}}}, "error": "mark"},
+    {"name": "a figure field the format lacks is refused", "set": {"figures": {"thrust_n": {"v": 1, "unit": "N", "src": "x", "mark": "authored", "range": 5}}}, "error": "unknown field"},
+    {"name": "a point on an unknown place is refused", "set": {"points": [{"id": "a", "place": "roof", "size_m": 1, "lines": [], "at": [0, 0, 0], "facing": [1, 0, 0]}]}, "error": "place"},
+    {"name": "two points with one id are refused", "set": {"points": [{"id": "a", "place": "front", "size_m": 1, "lines": [], "at": [0, 0, 0], "facing": [1, 0, 0]}, {"id": "a", "place": "behind", "size_m": 1, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "error": "different"},
+    {"name": "a scale naming a missing figure is refused", "set": {"scale": {"law": "volume", "stretch": true, "widen": false, "with_volume": ["volume_m3"], "src": "x"}}, "error": "scale names"},
+    {"name": "a negative cost is refused", "set": {"cost": {"v": -1, "unit": "MCr"}}, "error": "cost"},
+    {"name": "a weapon must name its kind", "set": {"weapon": {"beam_power_w": 1000}}, "error": "weapon"},
+    {"name": "a weapon term must be a number", "set": {"weapon": {"kind": "beam", "beam_power_w": "lots"}}, "error": "weapon"},
+    {"name": "does refuses an unknown function", "set": {"does": {"teleport": true}}, "error": "unknown field"},
+    {"name": "a sensor names its kind through does", "set": {"kind": "sensor", "does": {"sense": "visual"}}, "ok": true},
+    {"name": "a name with a control character is refused", "set": {"name": "Torch\u0007"}, "error": "control character"},
+    {"name": "a rule the builder does not know is refused", "set": {"rules": [{"kind": "warp_bubble", "v": 1}]}, "error": "rule"},
+    {"name": "a rule with an extra key is refused", "set": {"rules": [{"kind": "couches_past_g", "v": 3, "g": 3}]}, "error": "unknown field"},
+    {"name": "the reserved look fields are read as opaque objects", "set": {"form": {"format": "sse.form/1", "body": "hull"}, "materials": [{"format": "sse.material/1", "id": "brushed-steel"}], "looks": {"worn": {"form": {}, "materials": []}}}, "ok": true},
+    {"name": "a form that is not an object is refused", "set": {"form": "hull"}, "error": "form must be an object"},
+    {"name": "a look with a bad name is refused", "set": {"looks": {"Worn Out": {}}}, "error": "look name"}
+  ]
+}

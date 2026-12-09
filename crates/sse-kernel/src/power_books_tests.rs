@@ -96,7 +96,7 @@ fn engines_by_id_come_from_the_stack() {
     let mut k = Kernel::new();
     let pack = json!({"format": "sse.pack/2", "id": "t.engines", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {"engines": {"rl10": {"name": "RL10", "fuels": ["hydrogen-oxygen"],
+        "provides": {"other": {"engines": {"rl10": {"name": "RL10", "mix": "hydrogen-oxygen",
             "thrust_n": 110000.0, "exhaust_km_s": 4.5, "energy_from": "fuel"}}}}});
     let r = ask(&mut k, json!({"op": "load_stack", "packs": [pack]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");

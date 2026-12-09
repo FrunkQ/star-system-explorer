@@ -664,7 +664,7 @@ impl Kernel {
             (id, String::new(), String::new())
         } else {
             let v = design.ok_or_else(|| bad("give the design".into()))?;
-            let d = sse_nav::design::Design::read(&v).map_err(bad)?;
+            let mut d = sse_nav::design::Design::read(&v).map_err(bad)?;
             if id.as_ref().is_some_and(|i| *i != d.id) {
                 return Err(bad(format!(
                     "id {:?} is not the design's own {:?}",
@@ -674,18 +674,14 @@ impl Kernel {
             }
             // Refused unless it sums: a pack ship that is not there, or a
             // build or record that does not read, is said now, not in flight.
-            let (ship, build) = match &d.made {
-                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
-                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
-                sse_nav::design::Made::Of(i) => (Some(serde_json::Value::String(i.clone())), None),
-            };
+            let (ship, build) = d.ship_or_build();
             crate::ship_sums::answer(
                 &sse_physics::read::<sse_nav::build::ShipParts>(),
                 &self.observe.reference,
                 crate::ship_sums::Ask {
                     ship: ship.as_ref(),
                     build: build.as_ref(),
-                    year: None,
+                    year: d.year.map(|y| y as f64),
                     shell_m2: None,
                     waste_per_jet: None,
                     legs: None,
@@ -695,6 +691,30 @@ impl Kernel {
                     aboard: None,
                 },
             )?;
+            // YD0: a kept build records the packs its parts came from, pinned
+            // by the fingerprint the stack was loaded with.
+            if d.parts_from.is_empty() {
+                if let Some(r) = build
+                    .as_ref()
+                    .and_then(|b| serde_json::from_value::<sse_nav::build::Recipe>(b.clone()).ok())
+                {
+                    let ids = sse_physics::read::<sse_nav::build::ShipParts>().packs_of(&r);
+                    let loaded = self
+                        .stack
+                        .as_ref()
+                        .map(|(st, _)| st.packs.clone())
+                        .unwrap_or_default();
+                    d.parts_from = ids
+                        .iter()
+                        .filter_map(|id| loaded.iter().find(|(i, _, _)| i == id))
+                        .map(|(id, version, hash)| sse_nav::design::PackPin {
+                            id: id.clone(),
+                            version: version.clone(),
+                            fingerprint: format!("{id}@{version}#{}", hash.hex()),
+                        })
+                        .collect();
+                }
+            }
             let text = serde_json::to_string(&d).expect("plain");
             (d.id, d.name, text)
         };

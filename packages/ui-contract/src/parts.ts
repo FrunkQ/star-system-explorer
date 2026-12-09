@@ -10,7 +10,11 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration";
+
+/** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
+ * tests/formats/sse.part-1.json. Unknown fields are refused. */
+export const PART_FORMAT = "sse.part/1";
 
 /** Where a figure comes from: read in a cited source, set for play, predicted from a trend (CM15), worked out here from
  * cited ones, or a stand-in until read. */
@@ -80,8 +84,9 @@ export interface PartScale {
 
 /** A drive's need on the rest of the ship (ruling 14A.5), read by the builder, which warns and offers, never refuses. */
 export interface ShapeRule {
-  kind: "keep_away" | "shadow_cone" | "pusher_plate" | "radiator_area" | "clear_view";
-  /** keep_away: metres the crew must be kept from it; shadow_cone: half angle in degrees; radiator_area: m2. */
+  kind: "keep_away" | "shadow_cone" | "pusher_plate" | "radiator_area" | "clear_view" | "couches_past_g";
+  /** keep_away: metres the crew must be kept from it; shadow_cone: half angle in degrees; radiator_area: m2;
+   * couches_past_g: the push in g past which the crew must lie in couches. */
   v: number;
   why: string;
   src: string;
@@ -102,8 +107,10 @@ export interface Part {
   year?: number;
   year_src?: string;
   maker?: string;
-  /** Substances it holds or burns, by the sheet's ids. */
-  fuels?: string[];
+  /** The reactant mix it burns (YD17a): a base-reference `mixes` id, whose ideal energy its efficiency is judged against. */
+  mix?: string;
+  /** Reaction mass it carries besides its mix (a nuclear rocket's hydrogen, the A-4's water), as mix ids. */
+  carries?: string[];
   rules?: ShapeRule[];
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */
@@ -126,6 +133,29 @@ export interface Part {
   /** A tank's wall material, by the master data sheet's mixtures id: the thin-wall block sizes the wall from its
    * density and strength (CM14c part 3). */
   wall_material?: string;
+  /** What a part with a function does, by reference to the table that holds it (YD0): a sensor kind from a pack's
+   * `sensors.kinds`, or a fitting from the palette's `fittings` and how many. */
+  does?: { sense?: string; fitting?: string; count?: number };
+  /** Paint areas, a finish, where a name and a logo may go: presentation only. */
+  surface?: { paint_areas?: string[]; finish?: string; name_at?: [number, number, number]; logo_at?: [number, number, number] };
+  /** A price in a named unit of account: shown, never summed (Yard question 6). */
+  cost?: { v: number; unit: string };
+  /** Overrides the pack's licence where it differs. */
+  licence?: string;
+  /** A fictional part's answers to base-tech's `fictional_where` questions (light, heat, momentum, energy). */
+  where?: Record<string, string>;
+  /** Reserved for what a part looks like (design section 10): an `sse.form/1`
+   *  record, a list of `sse.material/1`, and named alternative looks. Opaque
+   *  objects until the look lands. */
+  form?: Record<string, unknown>;
+  materials?: Record<string, unknown>[];
+  looks?: Record<string, Record<string, unknown>>;
+  check?: "unverified";
+  size_src?: string;
+  energy_from?: string;
+  /** A stage's engine, by part id. */
+  engine?: string;
+  format?: typeof PART_FORMAT;
 }
 
 /** A light part's numbers (one light design): lumens out, the beam's half-angle (180 all round), its colour temperature

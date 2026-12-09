@@ -126,6 +126,8 @@ export const OPS = {
   set_tech: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", touches: ["system", "record"], answers: ["tech_set"], args: ["holder", "level", "gain", "lose", "writer", "reason", "at_s"] },
   tech_of: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["tech_read"], args: ["holder", "at_s"] },
   tech_reading: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["tech_availability"], args: ["holder", "parts", "at_s"] },
+  check_part: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["part_checked"], args: ["part", "year"] },
+  check_set: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["set_checked"], args: ["pack"] },
   disclosures: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["disclosed"], args: ["audience", "at_s"] },
   rules_step: { cost: "light", reads: false, gm: true, needs: "gm", door: "shared", touches: ["system", "flights", "known", "record", "session"], answers: ["rules_stepped"], args: ["at_s"] },
   rules_pending: { cost: "trivial", reads: true, gm: true, needs: "gm", answers: ["rules_pending"], args: [] },

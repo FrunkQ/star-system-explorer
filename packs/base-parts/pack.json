@@ -1409,10 +1409,9 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "HVP",
-      "fuels": [
-       "o2",
-       "ethanol",
-       "h2o"
+      "mix": "ethanol-oxygen",
+      "carries": [
+       "water"
       ],
       "energy_from": "fuel",
       "to_read": [
@@ -1498,11 +1497,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "AJGC",
-      "fuels": [
-       "n2o4",
-       "n2h4",
-       "udmh"
-      ],
+      "mix": "aerozine-nto",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -1595,10 +1590,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "AJGC",
-      "fuels": [
-       "n2o4",
-       "mmh"
-      ],
+      "mix": "mmh-nto",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1690,10 +1682,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "RDYNE",
-      "fuels": [
-       "o2",
-       "rp-1"
-      ],
+      "mix": "kerosene-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1785,10 +1774,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "RDYNE",
-      "fuels": [
-       "o2",
-       "h2"
-      ],
+      "mix": "hydrogen-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1880,11 +1866,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "AJGC",
-      "fuels": [
-       "n2o4",
-       "n2h4",
-       "udmh"
-      ],
+      "mix": "aerozine-nto",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1976,11 +1958,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "AJGC",
-      "fuels": [
-       "n2o4",
-       "n2h4",
-       "udmh"
-      ],
+      "mix": "aerozine-nto",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2064,10 +2042,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "RPEW",
-      "fuels": [
-       "n2o4",
-       "n2h4"
-      ],
+      "mix": "hydrazine-nto",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2160,10 +2135,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "SPXTX",
-      "fuels": [
-       "o2",
-       "rp-1"
-      ],
+      "mix": "kerosene-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2247,10 +2219,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "SPXTX",
-      "fuels": [
-       "o2",
-       "rp-1"
-      ],
+      "mix": "kerosene-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2328,9 +2297,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "L3HED",
-      "fuels": [
-       "xe"
-      ],
+      "mix": "xenon",
       "energy_from": "electric",
       "to_read": [
        "mass_t",
@@ -2417,10 +2384,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "PRIMX",
-      "fuels": [
-       "n2o4",
-       "mmh"
-      ],
+      "mix": "mmh-nto",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2513,10 +2477,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "PWFL",
-      "fuels": [
-       "o2",
-       "h2"
-      ],
+      "mix": "hydrogen-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2600,9 +2561,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "THKU",
-      "fuels": [
-       "pban-ap-al"
-      ],
+      "mix": "solid-pban",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2695,10 +2654,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "RDYNE",
-      "fuels": [
-       "o2",
-       "h2"
-      ],
+      "mix": "hydrogen-oxygen",
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2776,9 +2732,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "THKE",
-      "fuels": [
-       "htpb-ap-al"
-      ],
+      "mix": "solid-htpb",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2863,9 +2817,7 @@
        "src": "real hardware comes in the size it flew"
       },
       "maker": "UTC",
-      "fuels": [
-       "htpb-ap-al"
-      ],
+      "mix": "solid-htpb",
       "energy_from": "fuel",
       "to_read": [
        "mass_t",

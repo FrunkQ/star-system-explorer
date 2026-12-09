@@ -1,0 +1,3855 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.expanse-sol",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "Unofficial fan pack: facts and figures about The Expanse (the novels by James S. A. Corey, the Expanse Roleplaying Game by Green Ronin Publishing, and the TV series), written in our own words with a source beside each, for a free campaign setting. No text, art, plans or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "The Expanse: Sol, 2351 (unofficial fan pack)",
+    "title": "The Expanse: Sol, 2351 (unofficial fan pack)",
+    "text": "The Expanse version of our Solar System just after Eros falls into Venus, where a typical Expanse RPG campaign starts: the stations, cities and yards of Earth, Mars, the Belt and the outer moons, the powers that run them, the trade lanes between them, and every named ship from the RPG books, the novels and the TV series, each with its source and a line for fans.",
+    "fictional": true,
+    "start": "2351-03-01",
+    "note": "Free fan content (Alex, 8 Dec 2026). Not built into SSE4, not featured, never sold. Built by scripts/build-expanse-pack.py; plan in project file sse4/designs/SSE4-expanse-pack-plan.md."
+   },
+   "notice": {
+    "text": "Unofficial fan content about The Expanse. Not affiliated with or endorsed by the authors, Green Ronin Publishing or the TV series' makers."
+   },
+   "credits": [
+    "The Expanse novels and novellas by James S. A. Corey (Orbit Books): setting facts, read for facts only.",
+    "The Expanse Roleplaying Game (Green Ronin Publishing, 2019), its GM's Kit (The Ganymede Insurance Job), Abzu's Bounty and Salvage Op: ship figures and places, cited by page (Core p., AB p., GIJ p., SO p.).",
+    "The Expanse TV series (Syfy 2015 to 2018, Amazon 2019 to 2022): ship names and moments, cited by season."
+   ],
+   "tags": {
+    "groups": [
+     {
+      "id": "fan.expanse.faction",
+      "label": "Expanse: who runs it",
+      "about": "The power a ship or place answers to, in the Expanse setting.",
+      "applies_to": [
+       "construct",
+       "body"
+      ],
+      "exclusive": true
+     }
+    ],
+    "tags": [
+     {
+      "id": "fan.expanse.faction.andersen-security",
+      "label": "Andersen Security, Ltd.",
+      "group": "fan.expanse.faction",
+      "colour": "#9a8f7a"
+     },
+     {
+      "id": "fan.expanse.faction.anderson-hyosung",
+      "label": "Anderson-Hyosung Cooperative Industries Group",
+      "group": "fan.expanse.faction",
+      "colour": "#8c7a5b"
+     },
+     {
+      "id": "fan.expanse.faction.annansec",
+      "label": "AnnanSec",
+      "group": "fan.expanse.faction",
+      "colour": "#6b8fb0"
+     },
+     {
+      "id": "fan.expanse.faction.belter-independent",
+      "label": "Belter independents",
+      "group": "fan.expanse.faction",
+      "colour": "#c78a3b"
+     },
+     {
+      "id": "fan.expanse.faction.belter-pirates",
+      "label": "Belter pirates",
+      "group": "fan.expanse.faction",
+      "colour": "#8b1e3f"
+     },
+     {
+      "id": "fan.expanse.faction.caracara",
+      "label": "Caracara Electronics",
+      "group": "fan.expanse.faction",
+      "colour": "#c96f3b"
+     },
+     {
+      "id": "fan.expanse.faction.cpm",
+      "label": "Carne Por la Machina",
+      "group": "fan.expanse.faction",
+      "colour": "#7a4b2a"
+     },
+     {
+      "id": "fan.expanse.faction.free-fools",
+      "label": "Free Fools",
+      "group": "fan.expanse.faction",
+      "colour": "#7da35a"
+     },
+     {
+      "id": "fan.expanse.faction.free-navy",
+      "label": "Free Navy",
+      "group": "fan.expanse.faction",
+      "colour": "#b03a2e"
+     },
+     {
+      "id": "fan.expanse.faction.gray-savannah",
+      "label": "Gray Savannah Extractions",
+      "group": "fan.expanse.faction",
+      "colour": "#8d8f6a"
+     },
+     {
+      "id": "fan.expanse.faction.inner-civilian",
+      "label": "Inner civilian shipping",
+      "group": "fan.expanse.faction",
+      "colour": "#7f9bb3"
+     },
+     {
+      "id": "fan.expanse.faction.krystal-kleer",
+      "label": "Krystal Kleer",
+      "group": "fan.expanse.faction",
+      "colour": "#a8dcef"
+     },
+     {
+      "id": "fan.expanse.faction.laconia",
+      "label": "Laconian Empire",
+      "group": "fan.expanse.faction",
+      "colour": "#6c3483"
+     },
+     {
+      "id": "fan.expanse.faction.lds",
+      "label": "Church of Latter-Day Saints",
+      "group": "fan.expanse.faction",
+      "colour": "#e8dcc0"
+     },
+     {
+      "id": "fan.expanse.faction.loca-greiga",
+      "label": "Loca Greiga",
+      "group": "fan.expanse.faction",
+      "colour": "#4d7a3a"
+     },
+     {
+      "id": "fan.expanse.faction.mao-kwikowski",
+      "label": "Mao-Kwikowski Mercantile",
+      "group": "fan.expanse.faction",
+      "colour": "#b08d57"
+     },
+     {
+      "id": "fan.expanse.faction.masstech",
+      "label": "Masstech",
+      "group": "fan.expanse.faction",
+      "colour": "#b3473f"
+     },
+     {
+      "id": "fan.expanse.faction.mcr",
+      "label": "Martian Congressional Republic",
+      "group": "fan.expanse.faction",
+      "colour": "#c4532d"
+     },
+     {
+      "id": "fan.expanse.faction.mcrn",
+      "label": "Martian Congressional Republic Navy",
+      "group": "fan.expanse.faction",
+      "colour": "#9e2f1f"
+     },
+     {
+      "id": "fan.expanse.faction.mercenary",
+      "label": "Mercenary crews",
+      "group": "fan.expanse.faction",
+      "colour": "#7f8c8d"
+     },
+     {
+      "id": "fan.expanse.faction.mss-duarte",
+      "label": "Duarte's faction (rogue MSS and MCRN)",
+      "group": "fan.expanse.faction",
+      "colour": "#6e2a3a"
+     },
+     {
+      "id": "fan.expanse.faction.opa",
+      "label": "Outer Planets Alliance",
+      "group": "fan.expanse.faction",
+      "colour": "#d9a520"
+     },
+     {
+      "id": "fan.expanse.faction.opa-tycho",
+      "label": "OPA (Tycho, Fred Johnson)",
+      "group": "fan.expanse.faction",
+      "colour": "#e0b84a"
+     },
+     {
+      "id": "fan.expanse.faction.pinkwater",
+      "label": "Pinkwater Security",
+      "group": "fan.expanse.faction",
+      "colour": "#e58fa8"
+     },
+     {
+      "id": "fan.expanse.faction.pnn",
+      "label": "Pyramid News Network",
+      "group": "fan.expanse.faction",
+      "colour": "#d4c94a"
+     },
+     {
+      "id": "fan.expanse.faction.pope",
+      "label": "Pope Enterprises",
+      "group": "fan.expanse.faction",
+      "colour": "#7b5ea7"
+     },
+     {
+      "id": "fan.expanse.faction.protogen",
+      "label": "Protogen",
+      "group": "fan.expanse.faction",
+      "colour": "#5d6b2e"
+     },
+     {
+      "id": "fan.expanse.faction.pss",
+      "label": "Pope-Sanchez Shipping",
+      "group": "fan.expanse.faction",
+      "colour": "#9c7fc9"
+     },
+     {
+      "id": "fan.expanse.faction.pur-n-kleen",
+      "label": "Pur'n'Kleen Water Company",
+      "group": "fan.expanse.faction",
+      "colour": "#5fb3d9"
+     },
+     {
+      "id": "fan.expanse.faction.royal-charter",
+      "label": "Royal Charter Energy",
+      "group": "fan.expanse.faction",
+      "colour": "#1abc9c"
+     },
+     {
+      "id": "fan.expanse.faction.star-helix",
+      "label": "Star Helix Security",
+      "group": "fan.expanse.faction",
+      "colour": "#3d8f8f"
+     },
+     {
+      "id": "fan.expanse.faction.tmec",
+      "label": "Tycho Manufacturing and Engineering Concern",
+      "group": "fan.expanse.faction",
+      "colour": "#8a9aa8"
+     },
+     {
+      "id": "fan.expanse.faction.transport-union",
+      "label": "Transport Union",
+      "group": "fan.expanse.faction",
+      "colour": "#2e86c1"
+     },
+     {
+      "id": "fan.expanse.faction.un",
+      "label": "United Nations",
+      "group": "fan.expanse.faction",
+      "colour": "#4a7fb5"
+     },
+     {
+      "id": "fan.expanse.faction.unn",
+      "label": "United Nations Navy",
+      "group": "fan.expanse.faction",
+      "colour": "#2b5d8c"
+     },
+     {
+      "id": "fan.expanse.faction.vector-security",
+      "label": "Vector Security",
+      "group": "fan.expanse.faction",
+      "colour": "#2e2e33"
+     },
+     {
+      "id": "fan.expanse.faction.voltaire-collective",
+      "label": "Voltaire Collective",
+      "group": "fan.expanse.faction",
+      "colour": "#5a5a5a"
+     }
+    ]
+   },
+   "designs": [
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.rocinante",
+     "name": "Rocinante",
+     "class": "ship",
+     "about": "A Martian corvette four ice-haulers insist they came by honestly, named after the horse of a man who fought windmills. The coffee machine outranks the captain, and the pilot talks to her like a sweetheart.",
+     "made": {
+      "stated": {
+       "name": "Rocinante",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 4,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tachi",
+     "name": "MCRN Tachi",
+     "class": "ship",
+     "about": "The Rocinante's maiden name. Mars still has her on its books, and would like a word with the people who list her as salvage.",
+     "made": {
+      "stated": {
+       "name": "MCRN Tachi",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.canterbury",
+     "name": "Canterbury",
+     "class": "ship",
+     "about": "A tired old water hauler whose crew mostly wanted coffee, pay and a quiet run home. Its executive officer could not walk past a distress call, and the whole system has been paying for that ever since.",
+     "made": {
+      "stated": {
+       "name": "Canterbury",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 50,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 50
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.knight",
+     "name": "Knight",
+     "class": "ship",
+     "about": "A shuttle built for short errands that carried five survivors, the same clothes, and a great deal of arguing a very long way. Its cabin air still remembers.",
+     "made": {
+      "stated": {
+       "name": "Knight",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 5,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 5
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.scopuli",
+     "name": "Scopuli",
+     "class": "ship",
+     "about": "Julie Mao's ship, found empty with a helpful little distress beacon bolted on. Belters now treat every beacon as guilty until proven innocent.",
+     "made": {
+      "stated": {
+       "name": "Scopuli",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.donnager",
+     "name": "MCRN Donnager",
+     "class": "ship",
+     "about": "A Martian flagship as tall as a 130-storey office block. It picked up four castaways for a quiet interrogation and was dead within the day. Martians will tell you she went out on her own terms.",
+     "made": {
+      "stated": {
+       "name": "MCRN Donnager",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.guy-molinari",
+     "name": "Guy Molinari",
+     "class": "ship",
+     "about": "Fred Johnson's go-to freighter for lying with a straight face: at Thoth it told the system the Rocinante was a runaway cargo container. Shares its name with a Staten Island ferry, and about as menacing.",
+     "made": {
+      "stated": {
+       "name": "Guy Molinari",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.anubis",
+     "name": "Anubis",
+     "class": "ship",
+     "about": "Protogen's errand ship went to Phoebe for a sample and came back with no one at the controls. Found later on a rock, very quiet, with an important video in the safe.",
+     "made": {
+      "stated": {
+       "name": "Anubis",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.nauvoo",
+     "name": "LDSS Nauvoo",
+     "class": "ship",
+     "about": "The Mormons spent decades of tithes on a ship to the stars; the OPA borrowed it to play billiards with Eros and missed, because Eros moved. Now coasting away with nobody aboard, and the church would like its deposit back.",
+     "made": {
+      "stated": {
+       "name": "LDSS Nauvoo",
+       "accel_g": 0.1,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 87791495.2,
+       "dry_t": 43895747.6,
+       "crew": 8192,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 8192
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.zhang-fei",
+     "name": "UNN Zhang Fei",
+     "class": "ship",
+     "about": "The UN warship where a young Lieutenant Holden settled a disagreement with a superior officer by hand. His naval career did not survive the meeting; the officer's nose may not have either.",
+     "made": {
+      "stated": {
+       "name": "UNN Zhang Fei",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.bandon",
+     "name": "MCRN Bandon",
+     "class": "ship",
+     "about": "Alex Kamal's old Martian posting, the source of two decades of pilot stories that get a little longer with every telling.",
+     "made": {
+      "stated": {
+       "name": "MCRN Bandon",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.augustin-gamarra",
+     "name": "Augustin Gamarra",
+     "class": "ship",
+     "about": "A Ceres transport whose loss is the darkest page in Naomi Nagata's past. She has checked every line of her code twice ever since.",
+     "made": {
+      "stated": {
+       "name": "Augustin Gamarra",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.guanshiyin",
+     "name": "Guanshiyin",
+     "class": "ship",
+     "about": "Jules-Pierre Mao's flying palace: real wood, good liquor, a racing yacht in the garage, and guest suites that lock from the outside. A certain UN deputy undersecretary can confirm all four.",
+     "made": {
+      "stated": {
+       "name": "Guanshiyin",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.ebenezer-hazard",
+     "name": "PSS Ebenezer Hazard",
+     "class": "ship",
+     "about": "Pope-Sanchez's dependable Tycho-to-Vesta mail van, if dependable includes fourteen-hour detours that never reach the logbook and a torpedo tube no mail van has ever needed.",
+     "made": {
+      "stated": {
+       "name": "PSS Ebenezer Hazard",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 3,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 3
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.cassandra",
+     "name": "Cassandra",
+     "class": "ship",
+     "about": "A Luna-registered sundiver that mines within sight of the Sun with radiators one size too small and a cabin kept five degrees too hot to save money. With a story titled like hers, nobody is planning the retirement party.",
+     "made": {
+      "stated": {
+       "name": "Cassandra",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171.4,
+       "dry_t": 85.7,
+       "crew": 4,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.atargatis",
+     "name": "Atargatis",
+     "class": "ship",
+     "about": "Officially carries farmed Martian seafood to Ceres. The fish are the least explosive thing in the hold.",
+     "made": {
+      "stated": {
+       "name": "Atargatis",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tall-ship",
+     "name": "Tall Ship",
+     "class": "ship",
+     "about": "The Luong family rock-hopper: four parents, three children, one wheezing Epstein, and an insurance policy sold by exactly the wrong man.",
+     "made": {
+      "stated": {
+       "name": "Tall Ship",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171.4,
+       "dry_t": 85.7,
+       "crew": 4,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tongzhi",
+     "name": "MCRN Tongzhi",
+     "class": "ship",
+     "about": "The Martian patrol boat over Ganymede whose main job is shouting at ships that leave without the paperwork, which on Ganymede is most of them. Pigs on leashes get extra questions.",
+     "made": {
+      "stated": {
+       "name": "MCRN Tongzhi",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.abzus-bounty",
+     "name": "Abzu's Bounty",
+     "class": "ship",
+     "about": "A century-old colony ship turned ice skimmer, held together by Krystal Kleer's maintenance budget and hope. Lots of ice, no guns, and a sensor officer who can be bought: the pirates' favourite combination.",
+     "made": {
+      "stated": {
+       "name": "Abzu's Bounty",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 128,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 128
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.anne-bonny",
+     "name": "Anne Bonny",
+     "class": "ship",
+     "about": "Built at Opportunity as the honest merchant Anne Marie, then renamed after a famous pirate by people who took the name as a career plan. The inner airlock door has stuck since the day she left the yard.",
+     "made": {
+      "stated": {
+       "name": "Anne Bonny",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.mary-read",
+     "name": "Mary Read",
+     "class": "ship",
+     "about": "The Anne Bonny's sister and Captain Gwenda's ship. For hire to anyone, and the worst possible guest at a black-tie auction on Titan.",
+     "made": {
+      "stated": {
+       "name": "Mary Read",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.rockhound",
+     "name": "Rockhound",
+     "class": "ship",
+     "about": "A lunar survey scout whose captain, on meeting a ship called the Anne Bonny, assumed the worst. Fair, really.",
+     "made": {
+      "stated": {
+       "name": "Rockhound",
+       "accel_g": 5.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171.4,
+       "dry_t": 85.7,
+       "crew": 6,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 6
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.coronet",
+     "name": "MCRN Coronet",
+     "class": "ship",
+     "about": "The Martian frigate that arrives ten hours after you call for help, spends twelve more taking statements, and delivers prisoners to Callisto with real enthusiasm.",
+     "made": {
+      "stated": {
+       "name": "MCRN Coronet",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.dotted-line",
+     "name": "Dotted Line",
+     "class": "ship",
+     "about": "An Earther's contract freighter hauling one crate from Mars to Luna. Do not ask what is in the crate. It is stolen Martian power armour.",
+     "made": {
+      "stated": {
+       "name": "Dotted Line",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.scrimshaw",
+     "name": "Scrimshaw",
+     "class": "ship",
+     "about": "Erin Lee's gunship, crewed by people the UN Navy asked to leave and paid through a Mao-Kwik ledger line nobody reads aloud.",
+     "made": {
+      "stated": {
+       "name": "Scrimshaw",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 4,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.picus",
+     "name": "Picus",
+     "class": "ship",
+     "about": "A pirate freighter found drifting with its transponder off, one survivor, and three Martian combat drones in the hold that are much less dead than the ship.",
+     "made": {
+      "stated": {
+       "name": "Picus",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 296.2,
+       "dry_t": 148.1,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.cybelle",
+     "name": "Cybelle",
+     "class": "ship",
+     "about": "The Picus's sister, back to collect what her sibling dropped, with a boarding party that does not take no for an answer.",
+     "made": {
+      "stated": {
+       "name": "Cybelle",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 296.2,
+       "dry_t": 148.1,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.diana-mercenary-ship",
+     "name": "Diana's mercenary ship (unnamed)",
+     "class": "ship",
+     "about": "Diana's nameless gunship, crewed by former Martian spooks. It has everything the Anne Bonny has except the torpedoes and the scruples.",
+     "made": {
+      "stated": {
+       "name": "Diana's mercenary ship (unnamed)",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.prinzessin-victoria-luise",
+     "name": "Prinzessin Victoria Luise",
+     "class": "ship",
+     "about": "Pope's spin-gravity liner, with a stateroom of real wood and leather, a fake window the size of a wall, and a taser turret that checks your name tag. The walk from bridge to owner's suite is very long, which matters later.",
+     "made": {
+      "stated": {
+       "name": "Prinzessin Victoria Luise",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.wild-sparrow",
+     "name": "Wild Sparrow",
+     "class": "ship",
+     "about": "A famous pirate that met a Martian gunship and lost. Bits of her hull now sell at a Titan auction as conversation pieces.",
+     "made": {
+      "stated": {
+       "name": "Wild Sparrow",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.pope-shuttles",
+     "name": "Pope's private shuttles (two)",
+     "class": "ship",
+     "about": "Two little shuttles at Pope's lunar lab whose flights never reach Luna's logs, because someone pays handsomely for the oversight.",
+     "made": {
+      "stated": {
+       "name": "Pope's private shuttles (two)",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 2,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.loca-greiga-tugs",
+     "name": "Loca Greiga tugs (Ganymede)",
+     "class": "ship",
+     "about": "Gang-owned tugs in Ganymede orbit, always happy to give your ship a push towards wherever their boss would like it to be.",
+     "made": {
+      "stated": {
+       "name": "Loca Greiga tugs (Ganymede)",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 2,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.protogen-stealth-frigate",
+     "name": "Protogen stealth frigate (one of six)",
+     "class": "ship",
+     "about": "Six black ships built quietly at Earth's yards and flown for Protogen. The entire design brief was not being seen, and they managed it right up until they started a war.",
+     "made": {
+      "stated": {
+       "name": "Protogen stealth frigate (one of six)",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.osiris",
+     "name": "Osiris",
+     "class": "ship",
+     "about": "Thoth Station's guard dog, another Protogen ship named after an Egyptian god of the dead, which in hindsight was a branding warning.",
+     "made": {
+      "stated": {
+       "name": "Osiris",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.epstein-yacht",
+     "name": "Solomon Epstein's yacht",
+     "class": "ship",
+     "about": "A three-seat yacht with one passenger and a drive that worked far too well. It is still out there, bound for the stars at a fraction of light speed: the longest send-off in history.",
+     "made": {
+      "stated": {
+       "name": "Solomon Epstein's yacht",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 1,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 1
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.razorback",
+     "name": "Razorback",
+     "class": "ship",
+     "about": "Julie Mao's teenage racer: a cockpit bolted to a drive. It turns up at every crisis for thirty years and once flew under a false name so loud that no Martian marine would ever choose it.",
+     "made": {
+      "stated": {
+       "name": "Razorback",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 2,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.weeping-somnambulist",
+     "name": "Weeping Somnambulist",
+     "class": "ship",
+     "about": "The saddest name in the shipping register on a century-old food hauler with seventy-year-old couches. All it ever wanted was to bring soybeans to the Belt.",
+     "made": {
+      "stated": {
+       "name": "Weeping Somnambulist",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.chetzemoka",
+     "name": "Chetzemoka",
+     "class": "ship",
+     "about": "A stripped-out ship gift-wrapped as a bomb for the Rocinante. Naomi returned it unopened, from the outside.",
+     "made": {
+      "stated": {
+       "name": "Chetzemoka",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.barkeith",
+     "name": "MCRN Barkeith",
+     "class": "ship",
+     "about": "A Martian heavyweight that came through the Free Navy war in the books. On TV it chased a small yacht, then took a ring gate at the wrong moment and was never seen again.",
+     "made": {
+      "stated": {
+       "name": "MCRN Barkeith",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.agatha-king",
+     "name": "UNN Agatha King",
+     "class": "ship",
+     "about": "A UN dreadnought whose admiral learned that bringing an alien bioweapon aboard your own flagship is a career-limiting move.",
+     "made": {
+      "stated": {
+       "name": "UNN Agatha King",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.arboghast",
+     "name": "UNN Arboghast",
+     "class": "ship",
+     "about": "A UN destroyer refitted as a science ship and sent for a closer look at Venus. Venus looked back and filed it away in neat, numbered pieces.",
+     "made": {
+      "stated": {
+       "name": "UNN Arboghast",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.thomas-prince",
+     "name": "UNN Thomas Prince",
+     "class": "ship",
+     "about": "The UN flagship that carried an admiral, a delegation of very important people and one Methodist pastor all the way to the edge of the known universe.",
+     "made": {
+      "stated": {
+       "name": "UNN Thomas Prince",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.seung-un",
+     "name": "UNN Seung Un",
+     "class": "ship",
+     "about": "The first UN ship sent to the Ring, which discovered its newest maintenance tech had a slightly different resumé than advertised.",
+     "made": {
+      "stated": {
+       "name": "UNN Seung Un",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.cerisier",
+     "name": "Cerisier",
+     "class": "ship",
+     "about": "A civilian ship that hired a quiet electrician called Melba, which was neither her name nor, it turned out, her real line of work.",
+     "made": {
+      "stated": {
+       "name": "Cerisier",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.ravi",
+     "name": "UNN Ravi",
+     "class": "ship",
+     "about": "A UN corvette whose captain spent an afternoon near Eros debating James Holden. Nobody ever wins those, but she got to listen to all of it.",
+     "made": {
+      "stated": {
+       "name": "UNN Ravi",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.edward-israel",
+     "name": "Edward Israel",
+     "class": "ship",
+     "about": "Royal Charter Energy's science ship to a brand-new world: a fine research team, plus a security chief whose answer to every problem is the same answer.",
+     "made": {
+      "stated": {
+       "name": "Edward Israel",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.y-que",
+     "name": "Y Que",
+     "class": "ship",
+     "about": "A tiny Belter racer that tried to be first through the Ring at full burn, and found the universe has a speed limit enforced with no tolerance at all.",
+     "made": {
+      "stated": {
+       "name": "Y Que",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 1,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 1
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.barbapiccola",
+     "name": "Barbapiccola",
+     "class": "ship",
+     "about": "A Belter freighter that dropped Ganymede's refugees on an alien planet and then argued with a mining corporation over who saw it first. The planet settled it.",
+     "made": {
+      "stated": {
+       "name": "Barbapiccola",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.giambattista",
+     "name": "Giambattista",
+     "class": "ship",
+     "about": "An ice hauler that swapped its ice for thousands of cheap drones and became the biggest cork ever pushed into a bottle.",
+     "made": {
+      "stated": {
+       "name": "Giambattista",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 50,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 50
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.mark-watney",
+     "name": "Mark Watney",
+     "class": "ship",
+     "about": "Named after a famous fictional Martian botanist. We assume the hydroponics bay grows outstanding potatoes.",
+     "made": {
+      "stated": {
+       "name": "Mark Watney",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.forgiveness",
+     "name": "Forgiveness",
+     "class": "ship",
+     "about": "Ekko Levy's ship. With that name, it has heard every excuse in the Belt and is tired of most of them.",
+     "made": {
+      "stated": {
+       "name": "Forgiveness",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.musafir",
+     "name": "Musafir",
+     "class": "ship",
+     "about": "Its name means traveller and it carries a linguist, which may be the most sensible crewing decision in the whole saga.",
+     "made": {
+      "stated": {
+       "name": "Musafir",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.pella",
+     "name": "Pella",
+     "class": "ship",
+     "about": "Marco Inaros's flagship, which spends most of its time as a broadcasting studio with torpedoes. The captain's speeches lasted longer than the ship.",
+     "made": {
+      "stated": {
+       "name": "Pella",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.connaught",
+     "name": "Connaught",
+     "class": "ship",
+     "about": "Michio Pa's frigate, which mutinied against its own navy to feed the stations that navy was starving. Piracy, but with a soup kitchen.",
+     "made": {
+      "stated": {
+       "name": "Connaught",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.azure-dragon",
+     "name": "Azure Dragon",
+     "class": "ship",
+     "about": "The Free Navy's quiet spotter for the rock strikes, which ended its war as a prison shuttle to Luna. Its data core was more talkative than its crew.",
+     "made": {
+      "stated": {
+       "name": "Azure Dragon",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.malaclypse",
+     "name": "Malaclypse",
+     "class": "ship",
+     "about": "Saba's ship, named after a prophet of holy chaos, which is the correct energy for a Belter engineer whose partner runs the Transport Union.",
+     "made": {
+      "stated": {
+       "name": "Malaclypse",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.heart-of-the-tempest",
+     "name": "Heart of the Tempest",
+     "class": "ship",
+     "about": "Laconia's Magnetar-class battleship: it knocks an entire star system out for a few minutes, then asks politely for its surrender. Grown rather than built, and it heals.",
+     "made": {
+      "stated": {
+       "name": "Heart of the Tempest",
+       "accel_g": 0.3,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10973936.8,
+       "dry_t": 5486968.4,
+       "crew": 8192,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 8192
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.eye-of-the-typhoon",
+     "name": "Eye of the Typhoon",
+     "class": "ship",
+     "about": "The Tempest's sister, sent to hold Medina. It never got the war it was built for, because something far older ate the slow zone first.",
+     "made": {
+      "stated": {
+       "name": "Eye of the Typhoon",
+       "accel_g": 0.3,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10973936.8,
+       "dry_t": 5486968.4,
+       "crew": 8192,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 8192
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.gathering-storm",
+     "name": "Gathering Storm",
+     "class": "ship",
+     "about": "A Laconian destroyer the underground stole and flew for years. It ended its life buying the Rocinante time, the best review any ship can get.",
+     "made": {
+      "stated": {
+       "name": "Gathering Storm",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.mammatus",
+     "name": "Mammatus",
+     "class": "ship",
+     "about": "A Storm-class destroyer named after the cloud that looks like a ceiling made of bubble wrap.",
+     "made": {
+      "stated": {
+       "name": "Mammatus",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.monsoon",
+     "name": "Monsoon",
+     "class": "ship",
+     "about": "A Storm-class destroyer, wet season permanently on.",
+     "made": {
+      "stated": {
+       "name": "Monsoon",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.rising-shamal",
+     "name": "Rising Shamal",
+     "class": "ship",
+     "about": "Named for a desert wind. Laconia's naming committee clearly owns a very thick atlas of weather.",
+     "made": {
+      "stated": {
+       "name": "Rising Shamal",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.voice-of-the-whirlwind",
+     "name": "Voice of the Whirlwind",
+     "class": "ship",
+     "about": "A Laconian warship whose admiral was talked out of a terrible idea by a teenage girl. Not something they put on the recruiting posters.",
+     "made": {
+      "stated": {
+       "name": "Voice of the Whirlwind",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371742.2,
+       "dry_t": 685871.1,
+       "crew": 2048,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2048
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.falcon",
+     "name": "Falcon",
+     "class": "ship",
+     "about": "Elvi Okoye's research ship, the most advanced laboratory ever to fly. It has seen alien wonders up close, and one crewman left a foot behind as the price.",
+     "made": {
+      "stated": {
+       "name": "Falcon",
+       "accel_g": 7.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.preiss",
+     "name": "Preiss",
+     "class": "ship",
+     "about": "A ship Duarte personally kept from going missing, which tells you how much the emperor likes being in control of everything.",
+     "made": {
+      "stated": {
+       "name": "Preiss",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tori-byron",
+     "name": "Tori Byron",
+     "class": "ship",
+     "about": "The Transport Union cruiser that met the Heart of the Tempest at Medina and lasted exactly two shots. Brave, briefly.",
+     "made": {
+      "stated": {
+       "name": "Tori Byron",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.vanderpoele",
+     "name": "Vanderpoele",
+     "class": "ship",
+     "about": "The Union president's official ride: the one ship in the Union where somebody always checks the coffee first.",
+     "made": {
+      "stated": {
+       "name": "Vanderpoele",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.independence",
+     "name": "Independence",
+     "class": "ship",
+     "about": "A Union ship with a name that reads very differently once Laconia arrives.",
+     "made": {
+      "stated": {
+       "name": "Independence",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.guard-of-passage",
+     "name": "Guard of Passage",
+     "class": "ship",
+     "about": "A Union escort whose name is also its job description, which saves time at the briefings.",
+     "made": {
+      "stated": {
+       "name": "Guard of Passage",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.bhikaji-cama",
+     "name": "Bhikaji Cama",
+     "class": "ship",
+     "about": "A Union ice hauler, sister to the Mosley and the Verity Close; the family business is frozen water.",
+     "made": {
+      "stated": {
+       "name": "Bhikaji Cama",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.mosley",
+     "name": "Mosley",
+     "class": "ship",
+     "about": "A Union ice hauler and the plainest-named of three sisters, which has never bothered it.",
+     "made": {
+      "stated": {
+       "name": "Mosley",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.verity-close",
+     "name": "Verity Close",
+     "class": "ship",
+     "about": "The third of three sister ice haulers, and the one that sounds like a detective novel.",
+     "made": {
+      "stated": {
+       "name": "Verity Close",
+       "accel_g": 0.5,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.pendulum-arc",
+     "name": "Pendulum Arc",
+     "class": "ship",
+     "about": "A Union cargo hauler that goes out and comes back, out and back, exactly as its name promised.",
+     "made": {
+      "stated": {
+       "name": "Pendulum Arc",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.peoples-home",
+     "name": "People's Home",
+     "class": "ship",
+     "about": "A Belter void city big enough to call itself a city and a ship at once, and to be right both times.",
+     "made": {
+      "stated": {
+       "name": "People's Home",
+       "accel_g": 0.3,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10973936.8,
+       "dry_t": 5486968.4,
+       "crew": 8192,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 8192
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.assurance-of-peace",
+     "name": "Assurance of Peace",
+     "class": "ship",
+     "about": "A void city at Pallas that was never finished: a cathedral of good intentions with the scaffolding still up.",
+     "made": {
+      "stated": {
+       "name": "Assurance of Peace",
+       "accel_g": 0.3,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10973936.8,
+       "dry_t": 5486968.4,
+       "crew": 8192,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 8192
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.duarte-fleet",
+     "name": "MCRN Duarte's breakaway fleet (a group)",
+     "class": "ship",
+     "about": "A sizeable slice of the Martian navy that one day simply left, taking its admiral, its ships and Mars's future with it. Mars noticed eventually.",
+     "made": {
+      "stated": {
+       "name": "MCRN Duarte's breakaway fleet (a group)",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.marco-ring-fleet",
+     "name": "Marco's Ring fleet (a group)",
+     "class": "ship",
+     "about": "The Free Navy's last sprint for the Ring, which found that the gate had a strict policy on overcrowding.",
+     "made": {
+      "stated": {
+       "name": "Marco's Ring fleet (a group)",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.io-hybrid-rockets",
+     "name": "Io hybrid rockets (a group)",
+     "class": "ship",
+     "about": "Mao's delivery service for things that should never be delivered. Thankfully nobody signed for the parcels.",
+     "made": {
+      "stated": {
+       "name": "Io hybrid rockets (a group)",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 2,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.scirocco",
+     "name": "MCRN Scirocco",
+     "class": "ship",
+     "about": "The Martian cruiser sent to tidy up Phoebe, which it did with nuclear thoroughness. The class name became shorthand for a very bad day.",
+     "made": {
+      "stated": {
+       "name": "MCRN Scirocco",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.nathan-hale",
+     "name": "Nathan Hale",
+     "class": "ship",
+     "about": "Raced the Scirocco to Phoebe and lost, which in hindsight was the race to lose.",
+     "made": {
+      "stated": {
+       "name": "Nathan Hale",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.xuesen",
+     "name": "MCRN Xuesen",
+     "class": "ship",
+     "about": "A Scirocco-class cruiser named for a rocket pioneer, sent to look at an alien ring. Its namesake would have approved.",
+     "made": {
+      "stated": {
+       "name": "MCRN Xuesen",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.hammurabi",
+     "name": "MCRN Hammurabi",
+     "class": "ship",
+     "about": "A Martian cruiser named for an ancient lawgiver, which spent the war offering its enemies rules for surrendering politely.",
+     "made": {
+      "stated": {
+       "name": "MCRN Hammurabi",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.karakum",
+     "name": "MCRN Karakum",
+     "class": "ship",
+     "about": "A Martian ship named after a desert, whose wreckage gave a protomolecule monster a lift to the Rocinante's airlock. Worst carpool ever.",
+     "made": {
+      "stated": {
+       "name": "MCRN Karakum",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.scipio-africanus",
+     "name": "MCRN Scipio Africanus",
+     "class": "ship",
+     "about": "A Martian warship that challenged the Rocinante and was sent home by a password from the Martian navy's own book. Embarrassing for everyone.",
+     "made": {
+      "stated": {
+       "name": "MCRN Scipio Africanus",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.ambedkar",
+     "name": "MCRN Ambedkar",
+     "class": "ship",
+     "about": "Another Martian ship that took the Rocinante's word for it. The Martian navy later held a long meeting about codewords.",
+     "made": {
+      "stated": {
+       "name": "MCRN Ambedkar",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.marasmus",
+     "name": "Marasmus",
+     "class": "ship",
+     "about": "An aid ship rented from Pallas by people determined to help Eros. Good intentions, very bad destination.",
+     "made": {
+      "stated": {
+       "name": "Marasmus",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.xinglong",
+     "name": "Xinglong",
+     "class": "ship",
+     "about": "A Belter ship whose loss to a Martian warship stoked the fires in the Belt. Belters still bring it up.",
+     "made": {
+      "stated": {
+       "name": "Xinglong",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.jefferson-mays",
+     "name": "Jefferson Mays",
+     "class": "ship",
+     "about": "A Belter transport freighter drafted into refugee work; it has carried more lives in one year than in twenty before.",
+     "made": {
+      "stated": {
+       "name": "Jefferson Mays",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.sojourner",
+     "name": "Sojourner",
+     "class": "ship",
+     "about": "A colony ship meant for a fresh start somewhere else, until Marco Inaros borrowed it for a publicity stunt.",
+     "made": {
+      "stated": {
+       "name": "Sojourner",
+       "accel_g": 0.3,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.pizzouza",
+     "name": "Pizzouza",
+     "class": "ship",
+     "about": "An OPA ship whose name sounds like a lunch order and whose war was about that long.",
+     "made": {
+      "stated": {
+       "name": "Pizzouza",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tynan",
+     "name": "OPAS Tynan",
+     "class": "ship",
+     "about": "Drummer's flagship and home to the busiest family in the Belt. It has been stolen, stripped and taken back, and it still smells of everyone's cooking.",
+     "made": {
+      "stated": {
+       "name": "OPAS Tynan",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.dewalt",
+     "name": "Dewalt",
+     "class": "ship",
+     "about": "A Drummer ship that took a bounty hunter with it on the way out. Never chase a Belter who has nothing left to lose.",
+     "made": {
+      "stated": {
+       "name": "Dewalt",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.mowteng",
+     "name": "Mowteng",
+     "class": "ship",
+     "about": "One of Drummer's escorts, best known for doing what it was told, which in Drummer's fleet is a rare and valued trait.",
+     "made": {
+      "stated": {
+       "name": "Mowteng",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.jotunn",
+     "name": "Jotunn",
+     "class": "ship",
+     "about": "A bounty hunter named after a giant, who learned the bigger they are the more reactor they catch.",
+     "made": {
+      "stated": {
+       "name": "Jotunn",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.zmeya",
+     "name": "Zmeya",
+     "class": "ship",
+     "about": "The fast ship carrying the protomolecule sample stolen from Tycho. Holden caught it anyway, and its crew chose a bright exit.",
+     "made": {
+      "stated": {
+       "name": "Zmeya",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.granicus",
+     "name": "Granicus",
+     "class": "ship",
+     "about": "A Free Navy raider named after an ancient battle. It fell back from the Roci to help a friend, a gentlemanly gesture from a pirate.",
+     "made": {
+      "stated": {
+       "name": "Granicus",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.lauber",
+     "name": "Lauber",
+     "class": "ship",
+     "about": "A Martian-built Free Navy raider that learned exactly how hard the Rocinante's keel gun hits.",
+     "made": {
+      "stated": {
+       "name": "Lauber",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.serrio-mal",
+     "name": "Serrio Mal",
+     "class": "ship",
+     "about": "A Martian-built Free Navy raider that took six railgun rounds from the Roci; the reactor took the hint.",
+     "made": {
+      "stated": {
+       "name": "Serrio Mal",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.koto",
+     "name": "Koto",
+     "class": "ship",
+     "about": "A Martian-built raider that the Roci left disabled and thinking about its choices.",
+     "made": {
+      "stated": {
+       "name": "Koto",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.hasami",
+     "name": "UNS Hasami",
+     "class": "ship",
+     "about": "A UN picket that saw the rock coming and got the warning out. Not a funny one; Earth remembers.",
+     "made": {
+      "stated": {
+       "name": "UNS Hasami",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.un-one",
+     "name": "UN One",
+     "class": "ship",
+     "about": "The Secretary-General's spaceplane: the best-polished ship in the UN, and the one everybody waves at.",
+     "made": {
+      "stated": {
+       "name": "UN One",
+       "accel_g": 3.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 11.0,
+       "dry_t": 5.5,
+       "crew": 2,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.sagarmatha",
+     "name": "MCRN Sagarmatha",
+     "class": "ship",
+     "about": "Named for the tallest mountain on Earth, which is a brave choice for a Martian ship. Ended its days watching the Ring.",
+     "made": {
+      "stated": {
+       "name": "MCRN Sagarmatha",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.tripoli",
+     "name": "UNN Tripoli",
+     "class": "ship",
+     "about": "A UN warship that drew Ring picket duty, the dullest posting in the Navy until suddenly it was not.",
+     "made": {
+      "stated": {
+       "name": "UNN Tripoli",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.montenegro",
+     "name": "UNN Montenegro",
+     "class": "ship",
+     "about": "A UN warship on Ring picket beside the Tripoli; both learned that rogue Martians do not phone ahead.",
+     "made": {
+      "stated": {
+       "name": "UNN Montenegro",
+       "accel_g": 10.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 10974.0,
+       "dry_t": 5487.0,
+       "crew": 64,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 64
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.inazami",
+     "name": "Inazami",
+     "class": "ship",
+     "about": "A Golden Bough raider who switched to Drummer's side, bringing an appetite for Free Navy supply depots.",
+     "made": {
+      "stated": {
+       "name": "Inazami",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.galt",
+     "name": "Galt",
+     "class": "ship",
+     "about": "A Belter raider with a name straight out of a libertarian novel, now working for the most collectivist woman in the Belt.",
+     "made": {
+      "stated": {
+       "name": "Galt",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.saberhagen",
+     "name": "Saberhagen",
+     "class": "ship",
+     "about": "A Belter raider named like a science-fiction author, pointed at a Free Navy supply base. It went well.",
+     "made": {
+      "stated": {
+       "name": "Saberhagen",
+       "accel_g": 12.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1000.0,
+       "dry_t": 500.0,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.matar-kubileya-ships",
+     "name": "Matar Kubileya ships (three)",
+     "class": "ship",
+     "about": "Three neutral Belter ships that learned the Free Navy's idea of neutrality. Drummer's people made sure nothing was wasted.",
+     "made": {
+      "stated": {
+       "name": "Matar Kubileya ships (three)",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.zenobia",
+     "name": "UNN Zenobia",
+     "class": "ship",
+     "about": "The UN warship lucky enough to host Chrisjen Avasarala, which is to say its crew learned several new swear words.",
+     "made": {
+      "stated": {
+       "name": "UNN Zenobia",
+       "accel_g": 8.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 171467.8,
+       "dry_t": 85733.9,
+       "crew": 512,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 512
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.herculina-freighter",
+     "name": "Freighter docked at Herculina (unnamed)",
+     "class": "ship",
+     "about": "The supply run to a lab that does not exist, flown by a freighter that does not appear in anyone's schedule. The torpedo tube is purely decorative, probably.",
+     "made": {
+      "stated": {
+       "name": "Freighter docked at Herculina (unnamed)",
+       "accel_g": 1.0,
+       "sustained": true,
+       "exhaust_km_s": 5000.0,
+       "wet_t": 1371.8,
+       "dry_t": 685.9,
+       "crew": 16,
+       "fuels": [
+        "water"
+       ],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.edward-israel-shuttles",
+     "name": "Edward Israel's shuttles (a group)",
+     "class": "ship",
+     "about": "RCE's landing shuttles, which had a dreadful run of luck on Ilus; the last one was turned into a missile, which is not in the brochure.",
+     "made": {
+      "stated": {
+       "name": "Edward Israel's shuttles (a group)",
+       "accel_g": 3.0,
+       "sustained": false,
+       "exhaust_km_s": 4.5,
+       "wet_t": 171.4,
+       "dry_t": 85.7,
+       "crew": 4,
+       "fuels": [],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.expanse.barbapiccola-shuttle",
+     "name": "Barbapiccola's heavy shuttle",
+     "class": "ship",
+     "about": "The squatters' heavy shuttle: half moving van, half ore truck, all of it parked where Royal Charter wanted to land.",
+     "made": {
+      "stated": {
+       "name": "Barbapiccola's heavy shuttle",
+       "accel_g": 3.0,
+       "sustained": false,
+       "exhaust_km_s": 4.5,
+       "wet_t": 133.6,
+       "dry_t": 66.8,
+       "crew": 4,
+       "fuels": [],
+       "marks": {
+        "accel_g": "authored",
+        "exhaust_km_s": "authored",
+        "wet_t": "authored",
+        "dry_t": "authored",
+        "crew": "imported"
+       }
+      }
+     },
+     "year": 2351,
+     "fit_out": {
+      "crew": 4
+     }
+    }
+   ],
+   "files": {
+    "ships": "ships.json",
+    "places": "places.json",
+    "factions": "factions.json"
+   }
+  }
+ }
+}

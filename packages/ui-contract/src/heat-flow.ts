@@ -273,7 +273,7 @@ export function heatCaveats(env: HeatEnvelope, s: HeatStep): HeatCaveat[] {
     out.push({ id: "tides-one-response", fixedBy: "HF3 and HF6", words: "Tidal heat uses one response for every world, not this world's own interior, and the orbit side of tides is not modelled yet. Strongly heated moons come out one to two orders too cool." });
   }
   if (s.inner_core_km > 0) {
-    out.push({ id: "inner-core-early", fixedBy: "the core nucleation fudge (fudge register)", words: "Inner cores freeze too early and grow too big: a stand-in rule for when the core's centre starts to freeze. Earth's comes out about 3,000 km in radius against 1,221 km measured." });
+    out.push({ id: "inner-core-size", fixedBy: "MP21 (light elements in the core) and the core nucleation fudge (fudge register)", words: "An inner core's size is very sensitive to the core's temperature, and the light elements that lower iron's melting point are a straight-line stand-in. Catalogued Earth's comes out about 1,700 km in radius against 1,221 km measured." });
   }
   out.push({ id: "readers-made", fixedBy: "HF2", words: "Landforms on the surface (volcanoes, plates, lava plains) still read the heat made inside, not the heat lost shown here." });
   return out;

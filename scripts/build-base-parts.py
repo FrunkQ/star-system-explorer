@@ -87,6 +87,28 @@ ENGINE_KG = {
 PI = 3.141592653589793
 
 
+
+# YD17a: an engine names the reactant mix it burns (a base-reference `mixes` row) and any
+# reaction mass it carries besides, not the substances its tanks hold. GCAT's propellant
+# pairs (as sheet substances in sol-today's parts.json) to mixes; the A-4 burned its alcohol
+# watered to 75%, so it carries water.
+MIX_OF_FUELS = {
+    ("o2", "h2"): ("hydrogen-oxygen", []),
+    ("o2", "rp-1"): ("kerosene-oxygen", []),
+    ("o2", "ethanol", "h2o"): ("ethanol-oxygen", ["water"]),
+    ("n2o4", "n2h4"): ("hydrazine-nto", []),
+    ("n2o4", "n2h4", "udmh"): ("aerozine-nto", []),
+    ("n2o4", "mmh"): ("mmh-nto", []),
+    ("htpb-ap-al",): ("solid-htpb", []),
+    ("pban-ap-al",): ("solid-pban", []),
+    ("xe",): ("xenon", []),
+}
+
+
+def mix_of(e):
+    mix, carries = MIX_OF_FUELS[tuple(e["fuels"])]
+    return {"mix": mix, **({"carries": carries} if carries else {})}
+
 def _can(m_kg, length_m, diameter_m):
     return m_kg / (PI * (diameter_m / 2) ** 2 * length_m)
 
@@ -322,7 +344,7 @@ def real_parts():
             "shape": {"hint": "lathe", "length_m": round(2.2 * r, 9), "radius_m": round(r, 9), "profile": [[0, 1], [0.7, 0.45], [1, 0.35]], "shape_src": "estimated: a bell sized to fit its stage's cluster; the real size is to be read"},
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"},
             "maker": e["maker"],
-            "fuels": e["fuels"],
+            **mix_of(e),
             "energy_from": e["energy_from"],
             "to_read": to_read,
             "credit": GCAT,

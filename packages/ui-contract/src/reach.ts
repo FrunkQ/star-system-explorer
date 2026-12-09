@@ -45,8 +45,18 @@ export type Reached =
  * move one way as the input does, as a surface's warmth does with its distance from the star; when the ends do not
  * straddle the target, the nearer end is how close it can come).
  */
+/**
+ * A scratch branch's label, new each time. The kernel names a branch from the chronicle's head and its label, and a
+ * second branch opened with the same label on the same head takes the first one's place: two held-value answers in
+ * flight at once (a drag moves on while the last answer is still out) wiped each other's edits, and the first to finish
+ * threw away the other's branch, so it was refused as unknown and the strip never said "Held here" (9 Dec 2026,
+ * editing walk on CI).
+ */
+let scratchCount = 0;
+const scratchLabel = (what: string) => `${what} (scratch ${++scratchCount})`;
+
 export async function reachIt(session: ViewSession, ask: ReachAsk): Promise<Reached> {
-  const opened = await session.openBranch("Reach it (scratch)");
+  const opened = await session.openBranch(scratchLabel("Reach it"));
   if (!opened.ok) return { ok: false, why: opened.message, tries: 0 };
   const branch = opened.branch;
   let tries = 0;
@@ -114,7 +124,7 @@ export async function resolveWith(session: ViewSession, ask: { system: string; a
 }
 
 async function scratchResolve(session: ViewSession, ask: { system: string; at_yr: number; edits: { address: string; field: string; value: Json }[] }): Promise<{ ok: true; result: SystemResolved } | { ok: false; why: string }> {
-  const opened = await session.openBranch("Held value (scratch)");
+  const opened = await session.openBranch(scratchLabel("Held value"));
   if (!opened.ok) return { ok: false, why: opened.message };
   try {
     for (const e of ask.edits) {
