@@ -3,6 +3,7 @@
 packs/base-atlas/pack.json
 packs/base-climate/pack.json
 packs/base-cosmology/pack.json
+packs/base-cosmos/levels.json
 packs/base-cosmos/pack.json
 packs/base-life/pack.json
 packs/base-light/pack.json

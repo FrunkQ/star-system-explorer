@@ -200,6 +200,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/spaceflight.md` | Build real spaceflight history pack | RS |
 | `status/spaceflight-history.md` | none yet: to be opened as "Build roll call and In memory" (design: "Design spaceflight history view and memorial") | SH: Roll call (who was in space on any day), the count on the ruler, In memory, the real memorials where they are; accepted 25 Nov; SH is a code only, never shown in the product |
 | `status/performance.md` | no live owner (thread finished) | PF |
+| `status/one-engine.md` | "Build the one collapse engine" (opened 6 Dec 2026) | R: one engine turning anything statistical into a kept thing at every level (level rows in packs, one `Thing` record, `keep_thing`, one test harness); R0 the engine and stars, R1 to R7 per `audits/one-collapse-logic-2026-12-06.md` |
 | `status/kept-results.md` | Assess speed for real-time pictures | KR: kept results and quick speed wins (the speed plan of 2 Dec 2026) |
 | `status/ground-atlas.md` | Build one ground atlas per world | GA: each world's one ground atlas in the kept-results store, read by the globe, the survey, the ground character, caves, descents, landforms and the weather |
 | `status/atlas.md` | Build star atlas and editions (design: "Design star atlas and reports") | AT: the Atlas view, editions, print, margin notes, letterhead and ASCII art, interface kits and the four starters; AT is a code only, never shown in the product |
