@@ -74,3 +74,20 @@ which GPU drew; `sheet.html` and `sheet.png` lay it all out. `--poi` adds points
 (GU3d) find labelled features on Mars, the Moon, Io, Earth and Mercury, and each is shot from the ground and the
 drone, standing south and looking north; `poi/poi.json` records world, place, feature id, kind and name. Pictures go
 to project files `sse4/handover-screens/L1-screens/`, never the repo.
+
+## The visual highlights trailer
+
+`highlights.mjs` films the shots in `highlights-shots.mjs` (one list: place link, words on screen, seconds, camera move)
+and cuts them into one 1920x1080 film with the words faded in and out. Picture shots hide everything but the view's
+own picture and film on held picture time (`ssePictureTime`), one exact step per frame; window shots film the whole
+window in real time with the soft pointer; the descent films live and drops frames where ground is still being laid.
+
+```
+npm run build
+node scripts/trailer/highlights.mjs --gpu --channel chrome --out C:\Development\sse4-project-files\sse4\handover-screens\TRAILER-screens\run-1
+node scripts/trailer/highlights.mjs --out DIR --only 07-phobos,17-made-up-system     # some shots
+node scripts/trailer/highlights.mjs --out DIR --cut-only                            # re-cut after changing words
+```
+
+Writes `clips/<id>.mp4` (no words), `cards/`, `trailer.mp4`, `trailer.srt`, `report.json`, `sheet.png`. Films go to
+project files `sse4/handover-screens/TRAILER-screens/`, never the repo.
