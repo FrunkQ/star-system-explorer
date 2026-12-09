@@ -2,7 +2,7 @@
   // Publish to Explorers (push to the store, PS4; design section 10): one sheet, four short parts, all filled in.
   // 1 What goes (picked, comes with it, needs, stays here), 2 the listing, 3 checks, 4 one statement and Publish.
   // Every press and every change is a screen command through the one door (`drive`), never a direct call.
-  import { LICENCES, TICKS } from "../../../ui-contract/src/index.ts";
+  import { LICENCES, SCREENS, TICKS } from "../../../ui-contract/src/index.ts";
   import type { PublishSheet } from "./publish.svelte.ts";
 
   let { sheet, drive }: { sheet: PublishSheet; drive: (id: string, args?: Record<string, unknown>) => unknown } = $props();
@@ -69,20 +69,30 @@
 
   <section data-publish-pictures>
     <h3>Pictures</h3>
-    <p class="hint" data-publish-picture-words>{sheet.pictureWords}. Several show as a slideshow on the listing.</p>
+    <p class="hint" data-publish-picture-words>{sheet.pictureWords}. Several show as a slideshow on the listing. Frame the view first (True or Wireframe), then take a postcard of it.</p>
     <div class="gallery">
       {#each sheet.gallery as g (g.id)}
         <figure class:cover={sheet.cover === g.id} data-publish-picture={g.id}>
-          <img src={g.url} alt={g.title} />
+          {#if g.url}<img src={g.url} alt={g.title} />{:else}<div class="blank">{g.look === "vector" ? "Vector" : "Real"} postcard: drawn when chosen</div>{/if}
           <figcaption>
-            <label><input type="checkbox" checked={sheet.chosen.includes(g.id)} onchange={(e) => void drive("publish_set", { field: (e.currentTarget as HTMLInputElement).checked ? "picture" : "unpicture", value: g.id })} /> {g.title}</label>
+            <label><input type="checkbox" checked={sheet.chosen.includes(g.id)} onchange={(e) => void drive("publish_set", { field: (e.currentTarget as HTMLInputElement).checked ? "picture" : "unpicture", value: g.id })} /> {g.title}{g.look ? ` (${g.look})` : ""}</label>
             <label><input type="radio" name="publish-cover" checked={sheet.cover === g.id} onchange={() => void drive("publish_set", { field: "cover", value: g.id })} /> cover</label>
+            <label>Screen <select value={sheet.screens[g.id] ?? ""} onchange={(e) => void drive("publish_set", { field: "screen", value: `${g.id}=${(e.currentTarget as HTMLSelectElement).value}` })}><option value="">as taken</option>{#each SCREENS as sc (sc)}<option value={sc}>{sc}</option>{/each}</select></label>
           </figcaption>
         </figure>
       {/each}
+      <figure class:cover={!sheet.cover} data-publish-picture="card">
+        <div class="blank">Explorers' diagram card, drawn by the store</div>
+        <figcaption>
+          <label><input type="radio" name="publish-cover" checked={!sheet.cover} onchange={() => void drive("publish_set", { field: "cover", value: "" })} /> cover</label>
+          <label>Screen <select value={sheet.screens.card ?? ""} onchange={(e) => void drive("publish_set", { field: "screen", value: `card=${(e.currentTarget as HTMLSelectElement).value}` })}><option value="">night</option>{#each SCREENS.filter((x) => x !== "night") as sc (sc)}<option value={sc}>{sc}</option>{/each}</select></label>
+        </figcaption>
+      </figure>
     </div>
-    <p class="row"><button type="button" data-publish-add-pictures onclick={() => void drive("publish_add_pictures")}>Add pictures…</button>
-      {#if sheet.cover}<button type="button" onclick={() => void drive("publish_set", { field: "cover", value: "" })}>No cover: Explorers draws a plain card</button>{/if}</p>
+    <p class="row">
+      <button type="button" data-publish-postcard onclick={() => void drive("publish_postcard")}>Take a postcard of the view</button>
+      <button type="button" data-publish-add-pictures onclick={() => void drive("publish_add_pictures")}>Add pictures…</button>
+    </p>
     {#each sheet.pictureNotes as n (n)}<p class="hint">Left out: {n}.</p>{/each}
   </section>
 
@@ -127,4 +137,5 @@
   .gallery figure.cover { border-color: var(--accent, #E0A030); }
   .gallery img { width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; display: block; border-radius: 2px; }
   .gallery figcaption { font-size: 0.8rem; display: flex; flex-direction: column; }
+  .gallery .blank { aspect-ratio: 1200 / 630; display: grid; place-items: center; text-align: center; font-size: 0.75rem; padding: 0.3rem; background: #151619; color: #ECEFF4; border-radius: 2px; }
 </style>

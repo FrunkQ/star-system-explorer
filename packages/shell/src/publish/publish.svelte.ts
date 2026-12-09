@@ -34,21 +34,22 @@ import {
   type BuiltOn,
   PUBLISH_FIELDS,
   type StoreAnswer,
-  coverStyle,
-  coverWords,
+  lookOfView,
   picturesForPush,
+  SCREENS,
   type Asset,
-  type CoverStyle,
-  type PartsPalette,
+  type Holds,
   type PictureChoice,
+  type PictureLook,
+  type Screen,
+  type Sketch,
   homeOfPick,
   copiedFrom,
   homesAfter,
   nextVersion,
   type PushHome,
 } from "../../../ui-contract/src/index.ts";
-import type { BuildRecipe } from "../../../renderer/src/index.ts";
-import { drawCover, shrinkPicture } from "./cover.ts";
+import { fitCanvas, shrinkPicture } from "./pictures.ts";
 
 export type PublishField = (typeof PUBLISH_FIELDS)[number];
 
@@ -63,8 +64,14 @@ export interface PublishHost {
   /** Offer bytes as a download. */
   offer: (bytes: Uint8Array, name: string) => void;
   appVersion?: string;
-  /** The view as the GM sees it, drawn off screen at this size (a campaign's auto cover); null where it cannot. */
-  view?: (width: number, height: number) => Promise<HTMLCanvasElement | null>;
+  /** The campaign's postcards (the one camera's pictures), and one drawn at full size by its own still. */
+  postcards?: () => { id: string; name: string; style?: string; stamp?: string }[];
+  drawPostcard?: (id: string) => Promise<HTMLCanvasElement | string>;
+  /** Take a postcard of the view as it is now ("Take a postcard", the only picture action); its id, or why not. */
+  takePostcard?: () => string | { id: string };
+  /** What the campaign holds, and its system as a sketch, for the store's card and Diagram cover. */
+  holds?: () => Promise<Holds>;
+  sketch?: () => Sketch | null;
   /** The campaign's own pictures (photos taken in the app, uploaded art), the gallery's first source. */
   pictures?: () => Promise<Asset[]>;
   /** Keep a picture the maker added as the campaign's art (one store for pictures); its asset id, or why not. */
@@ -78,8 +85,9 @@ export interface PublishHost {
 export interface GalleryItem {
   id: string;
   title: string;
-  /** An object URL for the small picture on the sheet. */
-  url: string;
+  /** A small picture for the sheet (a postcard's stamp, a picture's object URL); null when it is drawn only once chosen. */
+  url: string | null;
+  look?: PictureLook;
 }
 
 type Status = { busy: string | null; note: string | null; problems: string[] };
@@ -107,17 +115,19 @@ export class PublishSheet {
   pairing = $state<Pairing | null>(null);
   answer = $state<StoreAnswer | null>(null);
   status = $state<Status>({ busy: null, note: null, problems: [] });
-  /** The listing's pictures: the auto cover ("auto") and the maker's own, which are chosen, and which is the cover. */
+  /** The listing's pictures: postcards and the campaign's own, which are chosen, which is the cover ("" for the
+   * store's diagram card), and the store's screen for each and for the card. */
   gallery = $state<GalleryItem[]>([]);
-  chosen = $state<string[]>(["auto"]);
-  cover = $state<string>("auto");
-  coverStyle = $state<CoverStyle | null>(null);
+  chosen = $state<string[]>([]);
+  cover = $state<string>("");
+  screens = $state<Record<string, Screen>>({});
   /** The pack the picked things already live in, when they have one (PS3). */
   home = $state<{ pack: string; version: string } | null>(null);
   /** Packs the picked designs were copied from (PS6), credited in built_on. */
   copied = $state<BuiltOn[]>([]);
   pictureNotes = $state<string[]>([]);
   #choices: PictureChoice[] = [];
+  #assets = new Map<string, Asset>();
   #urls: string[] = [];
   #bytes: { name: string; bytes: Uint8Array }[] = [];
 
@@ -171,8 +181,9 @@ export class PublishSheet {
       this.summary = "";
       this.changes = "";
       this.version = "0.1.0";
-      this.chosen = ["auto"];
-      this.cover = "auto";
+      this.chosen = [];
+      this.cover = "";
+      this.screens = {};
       this.copied = [];
     }
     this.pick = next;
@@ -212,16 +223,34 @@ export class PublishSheet {
     else if (field === "mine") this.mine = [...new Set([...this.mine, value])];
     else if (field === "picture") {
       if (!this.gallery.some((g) => g.id === value)) return `No picture ${value} on the sheet`;
+      const why = await this.#ready(value);
+      if (why) return this.#problem(why);
       this.chosen = [...new Set([...this.chosen, value])];
       return this.#pictures();
     } else if (field === "unpicture") {
       this.chosen = this.chosen.filter((c) => c !== value);
-      if (this.cover === value) this.cover = this.chosen[0] ?? "";
+      if (this.cover === value) this.cover = "";
       return this.#pictures();
     } else if (field === "cover") {
       if (value !== "" && !this.gallery.some((g) => g.id === value)) return `No picture ${value} on the sheet`;
+      if (value) {
+        const why = await this.#ready(value);
+        if (why) return this.#problem(why);
+        this.chosen = [...new Set([value, ...this.chosen])];
+      }
       this.cover = value;
-      if (value) this.chosen = [...new Set([value, ...this.chosen])];
+      return this.#pictures();
+    } else if (field === "screen") {
+      // "<picture id or card>=<screen>", or with nothing after "=" for as taken.
+      const eq = value.lastIndexOf("=");
+      const id = eq < 0 ? value : value.slice(0, eq);
+      const sc = eq < 0 ? "" : value.slice(eq + 1);
+      if (id !== "card" && !this.gallery.some((g) => g.id === id)) return `No picture ${id} on the sheet`;
+      if (sc && !(SCREENS as readonly string[]).includes(sc)) return `${sc} is not a screen: ${SCREENS.join(", ")}`;
+      const next = { ...this.screens };
+      if (sc) next[id] = sc as Screen;
+      else delete next[id];
+      this.screens = next;
       return this.#pictures();
     }
     else if (field === "licence") {
@@ -264,7 +293,9 @@ export class PublishSheet {
     });
     const stays = (full.stack?.added ?? []).length - added.length;
     const withStack: CampaignSave = full.stack ? { ...full, stack: { ...full.stack, added } } : full;
-    const c = await campaignFile(withStack, { ticks: this.ticks, licence: this.licence, built_on: this.builtOn(), title: this.title });
+    const holds = (await this.host.holds?.().catch(() => ({}))) ?? {};
+    const sketch = this.host.sketch?.() ?? null;
+    const c = await campaignFile(withStack, { ticks: this.ticks, licence: this.licence, built_on: this.builtOn(), title: this.title, holds, sketch });
     this.files = [c.file];
     this.#bytes = [{ name: c.file.name, bytes: c.bytes }];
     this.left = [...c.left, ...(stays ? [{ path: "stack.added", why: `${stays} ${stays === 1 ? "pack" : "packs"} from a file stay: nobody else could fetch them` }] : [])];
@@ -312,67 +343,81 @@ export class PublishSheet {
     this.left = f.left;
   }
 
-  /** The auto cover drawn again, and the campaign's own pictures offered beside it. */
+  /** The pictures on offer: the campaign's postcards (the one camera, drawn at full size once chosen) and its own
+   * photos and art. The cover is the store's card (its Diagram cover) unless one of these is chosen. */
   async #gallery(): Promise<void> {
-    const pack = this.planned?.pack ?? null;
-    const style = coverStyle(this.isCampaign, pack);
-    this.coverStyle = style;
-    const designs = style.style === "ships" ? designsOf(pack, style.designs) : [];
-    const palette = style.style === "ships" ? await this.#palette(pack) : undefined;
-    const n = this.planned ? this.planned.plan.goes.length + this.planned.plan.comes.length : 0;
-    const holds = this.isCampaign ? "a campaign for SSE4" : n ? `${n} ${n === 1 ? "thing" : "things"} for SSE4` : "";
-    const auto = await drawCover({
-      style,
-      title: this.title,
-      ...(this.handle ? { maker: this.handle } : {}),
-      ...(holds ? { holds } : {}),
-      ...(this.host.view ? { view: () => this.host.view!(1200, 630) } : {}),
-      designs,
-      ...(palette ? { palette } : {}),
-    }).catch(() => null);
-    const own = (await this.host.pictures?.().catch(() => [] as Asset[])) ?? [];
-    const choices: PictureChoice[] = auto ? [{ id: "auto", picture: auto, title: "Drawn cover" }] : [];
-    for (const a of own) {
-      if (!a.blob || !a.mime.startsWith("image/")) continue;
-      const p = await shrinkPicture(a.blob);
-      if (p) choices.push({ id: a.id, title: a.title ?? a.name ?? a.caption ?? a.id, picture: { base64: p.base64, mime: p.mime, ...(a.caption ? { caption: a.caption } : {}) } });
-    }
+    const items: GalleryItem[] = [];
+    for (const p of this.host.postcards?.() ?? []) items.push({ id: `postcard:${p.id}`, title: p.name, url: p.stamp ?? null, look: lookOfView(p.style) });
     for (const u of this.#urls) URL.revokeObjectURL(u);
     this.#urls = [];
-    this.#choices = choices;
-    this.gallery = choices.map((c) => {
-      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(c.picture.base64), (ch) => ch.charCodeAt(0))], { type: c.picture.mime }));
+    const own = (await this.host.pictures?.().catch(() => [] as Asset[])) ?? [];
+    for (const a of own) {
+      if (!a.blob || !a.mime.startsWith("image/")) continue;
+      const url = URL.createObjectURL(a.blob);
       this.#urls.push(url);
-      return { id: c.id, title: c.title ?? c.id, url };
-    });
-    // Choices that went away (a removed picture) leave the list; the cover falls back to the drawn one.
-    this.chosen = this.chosen.filter((id) => choices.some((c) => c.id === id));
-    if (this.cover && !this.chosen.includes(this.cover)) this.cover = this.chosen[0] ?? "";
+      items.push({ id: a.id, title: a.title ?? a.name ?? a.caption ?? a.id, url });
+      this.#assets.set(a.id, a);
+    }
+    this.gallery = items;
+    this.chosen = this.chosen.filter((id) => items.some((g) => g.id === id));
+    if (this.cover && !this.chosen.includes(this.cover)) this.cover = "";
     this.#pictures();
   }
 
-  /** The palette the pack's ships are drawn from: the standard parts the kernel names as used, the stack's palettes,
-   * the pack's own parts. */
-  async #palette(pack: unknown): Promise<PartsPalette | undefined> {
-    const parts = [...((this.planned?.drawn ?? []) as PartsPalette["parts"])];
-    const add = (doc: unknown) => {
-      const pal = (doc as { provides?: { other?: { palette?: PartsPalette } } } | null)?.provides?.other?.palette;
-      for (const p of pal?.parts ?? []) if (!parts.some((x) => x.id === p.id)) parts.push(p);
-    };
-    for (const p of this.#packs()) add(p.pack);
-    add(pack);
-    return parts.length ? ({ parts } as PartsPalette) : undefined;
+  /** A picture made ready to send (a postcard drawn, a photo shrunk), once; why not, in words. */
+  async #ready(id: string): Promise<string | null> {
+    if (this.#choices.some((c) => c.id === id)) return null;
+    const item = this.gallery.find((g) => g.id === id);
+    if (!item) return `No picture ${id} on the sheet`;
+    if (id.startsWith("postcard:")) {
+      if (!this.host.drawPostcard) return "Postcards cannot be drawn here";
+      this.status = { ...this.status, busy: `Drawing ${item.title}` };
+      try {
+        const c = await this.host.drawPostcard(id.slice("postcard:".length));
+        if (typeof c === "string") return `${item.title}: ${c}`;
+        const p = await fitCanvas(c);
+        if (!p) return `${item.title} could not be made small enough`;
+        this.#choices.push({ id, title: item.title, picture: { ...p, ...(item.look ? { look: item.look } : {}) } });
+        // Once drawn, the sheet shows it.
+        const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(p.base64), (ch) => ch.charCodeAt(0))], { type: p.mime }));
+        this.#urls.push(url);
+        this.gallery = this.gallery.map((g) => (g.id === id ? { ...g, url } : g));
+      } finally {
+        this.status = { ...this.status, busy: null };
+      }
+      return null;
+    }
+    const a = this.#assets.get(id);
+    if (!a?.blob) return `${item.title} has no picture to send`;
+    const p = await shrinkPicture(a.blob);
+    if (!p) return `${item.title} could not be read as a picture`;
+    this.#choices.push({ id, title: item.title, picture: { base64: p.base64, mime: p.mime, ...(a.caption ? { caption: a.caption } : {}) } });
+    return null;
+  }
+
+  /** Take a postcard of the view as it is now and choose it (the maker framed it, in True or Wireframe). */
+  async shoot(): Promise<string | void> {
+    if (!this.host.takePostcard) return "Postcards cannot be taken here";
+    const r = this.host.takePostcard();
+    if (typeof r === "string") return this.#problem(r);
+    await this.#gallery();
+    return this.set("picture", `postcard:${r.id}`);
+  }
+
+  /** The pictures as they would be sent, each with its screen. */
+  #sent(): ReturnType<typeof picturesForPush> {
+    const choices = this.#choices.map((c) => (this.screens[c.id] ? { ...c, picture: { ...c.picture, screen: this.screens[c.id] } } : c));
+    return picturesForPush(choices, this.chosen, this.cover || null);
   }
 
   /** What the pictures would be as sent now, and anything left out, in words. */
   #pictures(): void {
-    const r = picturesForPush(this.#choices, this.chosen, this.cover || null);
-    this.pictureNotes = r.left;
+    this.pictureNotes = this.#sent().left;
   }
 
   get pictureWords(): string {
-    const n = picturesForPush(this.#choices, this.chosen, this.cover || null).pictures.length;
-    const cover = this.cover === "auto" && this.coverStyle ? `the drawn cover (${coverWords(this.coverStyle)})` : this.cover ? (this.gallery.find((g) => g.id === this.cover)?.title ?? this.cover) : "Explorers' own plain card";
+    const n = this.#sent().pictures.length;
+    const cover = this.cover ? (this.gallery.find((g) => g.id === this.cover)?.title ?? this.cover) : "Explorers' own diagram card";
     return `${n} ${n === 1 ? "picture" : "pictures"}; cover: ${cover}`;
   }
 
@@ -390,8 +435,13 @@ export class PublishSheet {
       if (typeof a === "string") bad.push(`${f.name}: ${a}`);
       else added.push(a.id);
     }
-    this.chosen = [...new Set([...this.chosen, ...added])];
     await this.#gallery();
+    for (const id of added) {
+      const why = await this.#ready(id);
+      if (why) bad.push(why);
+      else this.chosen = [...new Set([...this.chosen, id])];
+    }
+    this.#pictures();
     if (bad.length) return this.#problem(bad.join("; "));
   }
 
@@ -446,8 +496,8 @@ export class PublishSheet {
     if (!this.connected) return "Connect to Explorers first, or save the file instead";
     if (!this.files.length) return this.status.problems[0] ?? "Nothing to send yet";
     this.status = { busy: release ? "Publishing" : "Sending for a private look", note: null, problems: [] };
-    const listing = { title: this.title, ...(this.summary ? { summary: this.summary } : {}), licence: this.licence, ...(this.fan_setting ? { fanSetting: this.fan_setting } : {}), ...(this.changes ? { whatChanged: this.changes } : {}) };
-    const { pictures } = picturesForPush(this.#choices, this.chosen, this.cover || null);
+    const listing = { title: this.title, ...(this.summary ? { summary: this.summary } : {}), licence: this.licence, ...(this.fan_setting ? { fanSetting: this.fan_setting } : {}), ...(this.changes ? { whatChanged: this.changes } : {}), ...(this.screens.card ? { screen: this.screens.card } : {}) };
+    const { pictures } = this.#sent();
     const a = await sendPush(this.connected.token, $state.snapshot(this.files) as PushFile[], listing, { release, pictures });
     return this.#answered(a);
   }
@@ -490,11 +540,3 @@ export class PublishSheet {
   }
 }
 
-/** The designs of a made pack to draw on its cover, each with the build it is made from. */
-function designsOf(pack: unknown, ids: readonly string[]): { id: string; name: string; build: BuildRecipe }[] {
-  const list = ((pack as { provides?: { other?: { designs?: unknown[] } } } | null)?.provides?.other?.designs ?? []) as { id?: string; name?: string; made?: { build?: BuildRecipe } }[];
-  return ids.flatMap((id) => {
-    const d = list.find((x) => x.id === id);
-    return d?.made?.build ? [{ id, name: d.name ?? id, build: d.made.build }] : [];
-  });
-}

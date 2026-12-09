@@ -67,34 +67,6 @@ fn reachable_keys(pick: &[String]) -> Vec<String> {
     out
 }
 
-/// The standard parts a plan uses, as their sources hold them (for drawing
-/// the made pack's designs; never sent). None when it uses none.
-fn standard_parts(sources: &[Source], plan: &push::Plan) -> Option<Vec<serde_json::Value>> {
-    let mut out = Vec::new();
-    for (pack, things) in &plan.standard {
-        let Some(src) = sources.iter().find(|s| &s.id == pack) else {
-            continue;
-        };
-        let parts = src
-            .other
-            .get("palette")
-            .and_then(|p| p.get("parts"))
-            .and_then(|p| p.as_array());
-        for t in things {
-            let Some(id) = t.strip_prefix("palette/parts/") else {
-                continue;
-            };
-            if let Some(p) = parts.and_then(|ps| {
-                ps.iter()
-                    .find(|p| p.get("id").and_then(|v| v.as_str()) == Some(id))
-            }) {
-                out.push(p.clone());
-            }
-        }
-    }
-    (!out.is_empty()).then_some(out)
-}
-
 impl Kernel {
     pub(crate) fn plan_push(
         &mut self,
@@ -189,7 +161,6 @@ impl Kernel {
                 fingerprint: None,
                 renamed: None,
                 refused: None,
-                drawn: None,
             });
         };
         let meta: PushMeta =
@@ -200,7 +171,6 @@ impl Kernel {
                 fingerprint: sse_pack::PackManifest::from_value(&made.pack)
                     .ok()
                     .map(|m| m.fingerprint()),
-                drawn: standard_parts(&sources, &plan),
                 pack: Some(made.pack),
                 renamed: (!made.renamed.is_empty()).then_some(made.renamed),
                 refused: None,
@@ -211,7 +181,6 @@ impl Kernel {
                 fingerprint: None,
                 renamed: None,
                 refused: Some(why),
-                drawn: None,
             },
         })
     }

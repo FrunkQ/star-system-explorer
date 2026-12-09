@@ -6,7 +6,7 @@
 // (or the same press when nothing is wrong). Shapes agreed with the Explorers builder in project file
 // sse4/push/store-push-api.md. Nothing here publishes on its own: every step is a screen command a person runs.
 import { EXPLORERS_ORIGIN } from "./pack-needs.ts";
-import type { PushPicture } from "./push-pictures.ts";
+import { packHolds, type PushPicture } from "./push-pictures.ts";
 import { builtOnList, type BuiltOn } from "./pack-label.ts";
 import { builtOnFor, campaignForPush, packForPush, type Left } from "./push-goes.ts";
 import { gzipText } from "./zip.ts";
@@ -55,8 +55,6 @@ export interface PushPlanned {
   fingerprint?: string;
   renamed?: Record<string, string>;
   refused?: string;
-  /** The standard parts the made pack's designs use, to draw them on the cover (never sent). */
-  drawn?: unknown[];
 }
 
 /** The campaign's own designs, as the kernel names their pseudo-pack. */
@@ -103,7 +101,15 @@ export function pushSlug(words: string): string {
 }
 
 /** One file of a push, as the store takes it. */
-export interface PushFile { name: string; base64: string; fingerprint?: string }
+export interface PushFile {
+  name: string;
+  base64: string;
+  fingerprint?: string;
+  /** What it holds, in the store's things, for its card (push-pictures.ts `packHolds`, `campaignHolds`). */
+  holds?: import("./push-pictures.ts").Holds;
+  /** A campaign's system, for the store's Diagram cover (`campaignSketch`). */
+  sketch?: import("./push-pictures.ts").Sketch;
+}
 
 /** A pack as a push file: only its manifest's fields, as JSON. */
 export function packFile(pack: unknown, fingerprint?: string): { file: PushFile; left: Left[]; bytes: Uint8Array } {
@@ -111,18 +117,22 @@ export function packFile(pack: unknown, fingerprint?: string): { file: PushFile;
   const bytes = new TextEncoder().encode(JSON.stringify(doc));
   const id = typeof doc.id === "string" ? doc.id : "pack";
   const version = typeof doc.version === "string" ? doc.version : "0.0.0";
-  return { file: { name: `${id}-${version}.json`, base64: toBase64(bytes), ...(fingerprint ? { fingerprint } : {}) }, left, bytes };
+  const holds = packHolds(doc);
+  return { file: { name: `${id}-${version}.json`, base64: toBase64(bytes), ...(fingerprint ? { fingerprint } : {}), ...(Object.keys(holds).length ? { holds } : {}) }, left, bytes };
 }
 
 /** A campaign as a push file: built from the goes list with the ticks chosen, gzipped. */
-export async function campaignFile(save: unknown, o: { ticks?: Iterable<string>; licence?: string; built_on?: BuiltOn[]; title?: string } = {}): Promise<{ file: PushFile; left: Left[]; bytes: Uint8Array }> {
+export async function campaignFile(save: unknown, o: { ticks?: Iterable<string>; licence?: string; built_on?: BuiltOn[]; title?: string; holds?: import("./push-pictures.ts").Holds; sketch?: import("./push-pictures.ts").Sketch | null } = {}): Promise<{ file: PushFile; left: Left[]; bytes: Uint8Array }> {
   const { doc, left } = campaignForPush(save, o);
   const bytes = await gzipText(JSON.stringify(doc));
-  return { file: { name: `${pushSlug(o.title ?? String(doc.title ?? "campaign"))}.sse-campaign.json.gz`, base64: toBase64(bytes) }, left, bytes };
+  return { file: { name: `${pushSlug(o.title ?? String(doc.title ?? "campaign"))}.sse-campaign.json.gz`, base64: toBase64(bytes), ...(o.holds && Object.keys(o.holds).length ? { holds: o.holds } : {}), ...(o.sketch ? { sketch: o.sketch } : {}) }, left, bytes };
 }
 
 /** The listing that rides with a push (the store's page; not part of any file). */
-export interface PushListing { title?: string; summary?: string; licence?: string; fanSetting?: string; whatChanged?: string }
+export interface PushListing { title?: string; summary?: string; licence?: string; fanSetting?: string; whatChanged?: string; /** The store's card in one of its screens (night, amber, mono, green). */ screen?: Screen }
+/** The store's screens (its palette table), applied by the store to a picture or its card; left out: as taken. */
+export const SCREENS = ["night", "amber", "mono", "green"] as const;
+export type Screen = (typeof SCREENS)[number];
 
 export interface StoreItem { name?: string; licence?: string; kind: string; slug: string; listing: string; title: string; packId?: string; version?: string; revision?: number; problems: string[]; warnings: string[] }
 export interface StorePush { id: string; expiresAt: string; state: string }

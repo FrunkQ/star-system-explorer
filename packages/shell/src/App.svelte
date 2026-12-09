@@ -8,7 +8,7 @@
   import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
-  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
@@ -90,7 +90,8 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -725,9 +726,27 @@
     fromStore: cameFromExplorers,
     offer: offerBytes,
     appVersion: APP_VERSION,
-    // The listing's pictures: the view as the GM sees it (a campaign's drawn cover), the campaign's own photos and art,
-    // and the maker's added pictures kept as the campaign's art.
-    view: async (width, height) => (await handles.find((h) => h.port)?.port?.still({ width, height }))?.canvas ?? null,
+    // The listing's pictures: the campaign's postcards (the one camera; drawn by the postcard's own still), its photos
+    // and art, and the maker's added pictures kept as its art. What it holds and its system, for the store's card.
+    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b)).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
+    drawPostcard: async (id) => {
+      const b = (ws.bookmarks ?? []).find((x) => x.id === id);
+      if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
+      const r = await drawStill(viewContext(), scene, envelope(b as Bookmark & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      return r.ok ? r.photo.canvas : r.why;
+    },
+    takePostcard: () => {
+      const before = new Set((ws.bookmarks ?? []).map((b) => b.id));
+      seat.takePostcard();
+      const made = (ws.bookmarks ?? []).find((b) => !before.has(b.id));
+      return made && isPostcard(made) ? { id: made.id } : (clipNote ?? "This view cannot be a postcard");
+    },
+    holds: async () => {
+      const d = session ? await session.designs() : null;
+      const marks = ws.bookmarks ?? [];
+      return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.filter((b) => isPostcard(b)).length, bookmarks: marks.filter((b) => !isPostcard(b)).length });
+    },
+    sketch: () => campaignSketch(scene.subjects),
     pictures: async () => (await listAssets()).filter((a) => a.kind === "photo" || a.kind === "art"),
     homes: () => ws.homes ?? [],
     keepHomes: (h) => ((ws.homes = h), ws.revision++),
@@ -2454,6 +2473,7 @@
     publishSet: (field, value) => publishSheet.set(field, value),
     publishConnect: () => publishSheet.connect(),
     publishSaveFile: () => publishSheet.saveFile(),
+    publishPostcard: () => publishSheet.shoot(),
     publishAddPictures: () =>
       new Promise((done) => {
         const input = document.createElement("input");
@@ -2484,8 +2504,12 @@
     };
   });
 
+  /** The context every view is mounted with (and a postcard's still is drawn with). */
+  function viewContext(params: Record<string, Json> = {}): ViewContext {
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+  }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
+    const h = m.module.mount(node, viewContext(m.params), shown);
     handles.push(h);
     return {
       destroy: () => {
