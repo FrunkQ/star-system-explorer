@@ -128,15 +128,15 @@ test("the band switch reads its words from the master sheet's Bands table, one v
   assert.equal(VIEW_BAND_PLAIN.infrared, "heat light");
 });
 
-test("True opens at a long exposure where the view draws one (Alex, 24 Nov), Eye is the choice; elsewhere the eye's (VP2)", () => {
+test("True draws faint light at its true brightness (Alex 9 Dec 2026: Eye over Long); the camera opens in Auto, with Human eye and Manual its other settings", () => {
   const spec = { styles: { chart: true as const, true: true as const }, long: true as const };
-  assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.exposure, "long");
-  assert.equal(viewOptions(spec, { style: "true", seen: "free", exposure: "eye" }).shown.exposure, "eye");
-  assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", exposure: "eye" })).exposure, "eye");
-  assert.equal(viewOptions(spec, { style: "true", seen: "free", exposure: "long" }).shown.exposure, "long");
-  assert.equal(viewOptions(spec, { style: "chart", seen: "above", exposure: "long" }).shown.exposure, "eye");
-  assert.ok(viewOptions({ styles: { true: true } }, { style: "true", seen: "free", exposure: "long" }).exposures.find((e) => e.value === "long")!.unavailable);
-  assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", exposure: "long" })).exposure, "long");
+  assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.exposure, "eye");
+  assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.camera.mode, "auto", "views open in Auto");
+  const eye = viewOptions(spec, { style: "true", seen: "free", camera: "eye" });
+  assert.equal(eye.shown.camera.mode, "eye");
+  assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", camera: "eye" })).camera, "eye", "a postcard keeps the eye");
+  assert.equal(viewOptions(spec, { style: "chart", seen: "above", camera: "eye" }).shown.camera.mode, "auto", "a chart has no camera setting");
+  assert.equal("exposure" in readViewChoice(JSON.stringify({ style: "true", seen: "free", exposure: "long" })), false, "the old lift is not a view choice");
 });
 
 test("Stops and Relief are True's, with the Lens: read back safely, said on the lens line, relief only where a view shades by it", () => {

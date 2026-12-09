@@ -21,7 +21,7 @@
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
-  import { shutterFor, splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
+  import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
@@ -148,7 +148,7 @@
     exposure?: number;
     /** True: the camera's meter (camera.ts): auto's shutter time for a grey card face-on in the star's light at the
      * selected world (or the first lit one), for the camera's dials; null where nothing is lit. */
-    onmetered?: (auto_s: number | null) => void;
+    onmetered?: (read: CameraMetered | null) => void;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
     /** DN5: Zoom in at the nearest the camera comes over the world at the centre goes on down to its ground (Land). */
@@ -1112,8 +1112,8 @@
     const b = byId(selection) ?? moving.find((x) => daylightOf(x));
     const day = b ? daylightOf(b) : null;
     const lux = day ? starLuxAtTop(daylightFlux(day), day.t_k) : 0;
-    const t = isTrue && lux > 0 ? shutterFor((0.18 * lux) / Math.PI) : null;
-    untrack(() => onmetered?.(t));
+    const read = isTrue && lux > 0 ? meteredAt((0.18 * lux) / Math.PI) : null;
+    untrack(() => onmetered?.(read));
   });
   const auroraNote = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => aurorae.has(b.id)).map((b) => `${b.name}: ${aurorae.get(b.id)!.plan.note}`).join(" ") : "");
   const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];

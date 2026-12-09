@@ -4,15 +4,67 @@
 // Presentation only: the camera never changes a fact, and a postcard keeps its settings in its view (PostcardView is
 // a ViewChoice), so it draws the same again.
 //
+// Three settings (Alex, 9 Dec 2026: "human eye (has eye parameters - can add alien eyes later in 4.1), auto (the best
+// exposed view) and manual (user controlled)"; views open in Auto, his pick the same day). Human eye sees as an eye
+// adapted to the scene does, from the eye's numbers (EyeModel, one row per kind of eye): dim scenes read dim and below
+// its night limit nothing shows. Auto is the best-exposed view. Manual holds the viewer's shutter time. The faint-glow
+// lift that True once offered as "Long exposure" folds into this camera: a long shutter brings faint light out for real.
+//
 // The model is a real camera's: a reflected-light meter reads the scene (renderer camera.ts), auto picks the shutter
 // time that puts the reading at middle grey, compensation moves that in stops, and Manual holds a shutter time the
 // viewer chose. The iris and the sensitivity are held at f/8 and ISO 100: nothing here models depth of field or
 // sensor noise, so a dial for them would only repeat the shutter's work (and a real camera's aperture and ISO change
 // the picture in ways we do not draw). Exposure here is one number per frame, the renderer's `exposure`.
 
-/** How the camera is set: auto meters every frame; manual holds the shutter time the viewer chose. */
-export type CameraMode = "auto" | "manual";
-export const CAMERA_MODES: readonly CameraMode[] = ["auto", "manual"];
+/** How the camera is set: an eye adapted to the scene; auto meters every frame for the best exposure; manual holds the
+ * shutter time the viewer chose. */
+export type CameraMode = "eye" | "auto" | "manual";
+export const CAMERA_MODES: readonly CameraMode[] = ["eye", "auto", "manual"];
+export const CAMERA_MODE_WORDS: Record<CameraMode, string> = { eye: "Human eye", auto: "Auto", manual: "Manual" };
+
+/**
+ * An eye, as numbers (a row: another species' eye is another row, Alex 9 Dec 2026, "alien eyes later in 4.1"). How it
+ * draws: adapted to the scene's luminance La it maps the scene's average to a key that falls as the light falls
+ * (`adaptedKey`), and below its night limit it cannot adapt further, so a darker scene draws darker still.
+ */
+export interface EyeModel {
+  id: string;
+  name: string;
+  /** The pupil's diameter, mm, fully closed and fully open. */
+  pupil_mm: readonly [number, number];
+  /** The eye's focal length, mm (the pupil over it gives the eye's f-number). */
+  focal_mm: number;
+  /** The eye's integration time, s (its "shutter"; Bloch's law holds below it). */
+  integration_s: number;
+  /** The dimmest luminance the eye adapts to, cd/m² (its absolute threshold, dark-adapted). */
+  floor_cd: number;
+  /** The scene the eye's key is reckoned from, cd/m²: 18% grey under the Sun at 45° on Earth (about 9e4 lx). */
+  day_cd: number;
+}
+
+export const HUMAN_EYE: EyeModel = { id: "human", name: "Human eye", pupil_mm: [2, 8], focal_mm: 17, integration_s: 0.1, floor_cd: 1e-6, day_cd: (0.18 * 9e4 * Math.SQRT1_2) / Math.PI };
+
+/**
+ * The middle grey an eye adapted to luminance La (cd/m²) maps the scene's average to (Krawczyk et al. 2005, after
+ * Reinhard et al. 2002): about 0.7 by day, falling as the light falls, so dusk reads dimmer than noon and night dark
+ * however open the eye is.
+ */
+export const adaptedKey = (La: number): number => Math.max(0.01, 1.03 - 2 / (2 + Math.log10(Math.max(0, La) + 1)));
+
+/**
+ * How bright an eye draws a scene whose meter reads La (cd/m²), over a perfect meter's exposure (which puts La at
+ * middle grey): its key against its daylight key, and nothing more below its night limit. 1 for a daylit scene.
+ */
+export function eyeOver(La_cd: number, eye: EyeModel = HUMAN_EYE): number {
+  if (!(La_cd > 0)) return 0;
+  return Math.min(1, La_cd / eye.floor_cd) * (adaptedKey(La_cd) / adaptedKey(eye.day_cd));
+}
+
+/** The eye's pupil for an adapted luminance (Moon and Spencer 1944: D = 4.9 − 3 tanh(0.4 log10 L)), held in its range. */
+export function pupilFor(La_cd: number, eye: EyeModel = HUMAN_EYE): number {
+  const d = 4.9 - 3 * Math.tanh(0.4 * Math.log10(Math.max(1e-9, La_cd)));
+  return Math.min(eye.pupil_mm[1], Math.max(eye.pupil_mm[0], d));
+}
 
 /** The fixed iris (f-number) and sensitivity (ISO) the shutter times are given at. */
 export const CAMERA_F = 8;
@@ -51,18 +103,23 @@ export interface CameraSetting {
 }
 
 /**
- * How much brighter than auto's own exposure the frame is drawn: 2^comp in auto; in manual the chosen time over the
- * time auto would pick (`auto_s`, from the view's meter). With no meter reading manual draws as auto.
+ * How much brighter than auto's own exposure the frame is drawn: 2^comp in auto; the eye's over auto's (`eye_scale`,
+ * from the view's meter) for the eye; in manual the chosen time over the time auto would pick (`auto_s`). With no
+ * meter reading the eye and manual draw as auto.
  */
-export function exposureScale(set: CameraSetting, auto_s: number | null | undefined): number {
+export function exposureScale(set: CameraSetting, auto_s: number | null | undefined, eye_scale?: number | null): number {
   if (set.mode === "auto") return 2 ** set.comp_ev;
+  if (set.mode === "eye") return eye_scale !== undefined && eye_scale !== null && Number.isFinite(eye_scale) ? eye_scale : 1;
   return auto_s && auto_s > 0 && Number.isFinite(auto_s) ? set.shutter_s / auto_s : 1;
 }
 
-/** The shutter time the frame is drawn at: auto's metered time moved by compensation, or manual's own. */
-export function shutterInUse(set: CameraSetting, auto_s: number | null | undefined): number | null {
+/** The shutter time the frame is drawn at: auto's metered time moved by compensation, the time that would give the
+ * eye's picture, or manual's own. */
+export function shutterInUse(set: CameraSetting, auto_s: number | null | undefined, eye_scale?: number | null): number | null {
   if (set.mode === "manual") return set.shutter_s;
-  return auto_s && auto_s > 0 && Number.isFinite(auto_s) ? auto_s * 2 ** set.comp_ev : null;
+  if (!(auto_s && auto_s > 0 && Number.isFinite(auto_s))) return null;
+  if (set.mode === "eye") return eye_scale && eye_scale > 0 ? auto_s * eye_scale : null;
+  return auto_s * 2 ** set.comp_ev;
 }
 
 /** A shutter time as a camera writes it: "1/250 s", "1/2 s", "4 s", "2 min", "1 h". */
@@ -94,4 +151,20 @@ export interface CameraMetered {
   auto_s: number;
   /** The lens's vertical field of view, degrees, where the view knows it. */
   fov_deg?: number;
+  /** The eye's exposure over auto's for the scene (`eyeOver`), where the view meters one. */
+  eye_scale?: number;
+  /** The luminance the meter read, cd/m² (the eye's pupil follows it). */
+  La_cd?: number;
 }
+
+/** A view's meter reading from the luminance it metered (cd/m²): auto's shutter and the eye's over auto's. */
+export function meteredAt(La_cd: number, fov_deg?: number): CameraMetered {
+  return { auto_s: shutterFor(La_cd), eye_scale: eyeOver(La_cd), La_cd, ...(fov_deg ? { fov_deg } : {}) };
+}
+
+/** Where the eye's numbers come from. */
+export const EYE_REFS = [
+  { what: "Pupil diameter against adapting luminance (D = 4.9 − 3 tanh(0.4 log10 L), about 2 to 8 mm)", cite: "Moon, P. and Spencer, D. E. 1944, On the Stiles-Crawford effect, J. Opt. Soc. Am. 34, 319; Watson, A. B. and Yellott, J. I. 2012, A unified formula for light-adapted pupil size, J. Vision 12(10):12", url: "https://doi.org/10.1167/12.10.12" },
+  { what: "The adapted key: middle grey falls as the adapting luminance falls", cite: "Krawczyk, G., Myszkowski, K. and Seidel, H.-P. 2005, Perceptual effects in real-time tone mapping, SCCG '05", url: "https://doi.org/10.1145/1090122.1090154" },
+  { what: "The dark-adapted eye's absolute threshold, about 1e-6 cd/m², and its integration time, about 0.1 s", cite: "Hood, D. C. and Finkelstein, M. A. 1986, Sensitivity to light, Handbook of Perception and Human Performance vol. 1, ch. 5", url: "https://www.worldcat.org/title/handbook-of-perception-and-human-performance/oclc/12081659" },
+];

@@ -14,7 +14,7 @@
 -->
 <script module lang="ts">
   import type { Arrive, Landmark, Part, PartsPalette, PlacedLight, ShipNeeds, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
-  import { exposureScale, nextLightId, onGround, shutterFor } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -1022,7 +1022,8 @@
    * The camera (ui-contract camera.ts) over auto's exposure `auto`: the metered shutter time is the one that shows grey
    * level ground under a 45° sun (`day`, 6) at auto's exposure, from the star's lux here (a reflected-light meter's
    * reading, K = 12.5, at f/8 and ISO 100); compensation and Manual scale from it. The meter's reading goes to the
-   * view controls, so the dials move as auto picks (rounded to a third of a stop, so they do not flicker).
+   * view controls, so the dials move as auto picks (rounded to a third of a stop, so they do not flicker). The eye
+   * (camera.ts `eyeOver`) reads the same luminance.
    */
   // The meter's reading leaves with the view (or when it is not True).
   $effect(() => {
@@ -1032,11 +1033,11 @@
   function cameraOn(auto: number): number {
     const lux = sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0);
     const greyAt = (0.18 * Math.SQRT1_2 * lux) / Math.PI;
-    const t = greyAt > 0 && auto > 0 ? shutterFor((greyAt * 6) / auto) : null;
-    const said = t ? 2 ** (Math.round(Math.log2(t) * 3) / 3) : null;
+    const La = greyAt > 0 && auto > 0 ? (greyAt * 6) / auto : 0;
+    const read = La > 0 ? meteredAt(2 ** (Math.round(Math.log2(La) * 3) / 3), 60) : null;
     const m = ctx?.workspace;
-    if (m && (m.metered?.auto_s ?? null) !== said) m.metered = said ? { auto_s: said, fov_deg: 60 } : null;
-    return auto * exposureScale(shown.camera, said);
+    if (m && (m.metered?.auto_s ?? null) !== (read?.auto_s ?? null)) m.metered = read;
+    return auto * exposureScale(shown.camera, read?.auto_s, read?.eye_scale);
   }
   /**
    * The eye's adaptation to what is in view (ground-air.ts `adaptedExposureView`): a grid of looks over the picture,
@@ -1382,9 +1383,10 @@
     if (rvn !== groundRivers) groundRivers = rvn;
     return true;
   }
-  /** The aurora for this frame: its plan at the site, lifted for the view's exposure, and its words kept for the note. */
+  /** The aurora for this frame: its plan at the site at its true brightness under the frame's exposure (the camera's
+   * long shutter brings it out), and its words kept for the note. */
   function skyAurora(p: AuroraPlan, host_lsun: number, orbit_m: number) {
-    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "long", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
+    const a = auroraSky(p, world!.radius_m, { lat_deg: site!.lat, lon_deg: site!.lon }, "eye", sunLux(host_lsun, orbit_m, world!.star_k), seenExposure);
     const words = a ? `${p.note} ${a.says}` : "";
     if (words !== auroraSays) auroraSays = words;
     return a;

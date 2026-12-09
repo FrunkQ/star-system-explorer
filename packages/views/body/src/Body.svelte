@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, shutterFor } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, meteredAt } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addBookmark, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -369,10 +369,11 @@
       }),
     );
   });
-  const autoShutter = $derived(starLux && starLux.address === subject?.address && starLux.lux > 0 ? shutterFor((0.18 * starLux.lux) / Math.PI) : null);
-  const exposureNow = $derived(shownView.style === "true" ? exposureScale(shownView.camera, autoShutter) : 1);
+  // The camera's meter: an incident reading in the star's light at the world (auto's shutter and the eye's picture).
+  const metered = $derived(starLux && starLux.address === subject?.address && starLux.lux > 0 ? meteredAt((0.18 * starLux.lux) / Math.PI) : null);
+  const exposureNow = $derived(shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1);
   $effect(() => {
-    const m = shownView.style === "true" && autoShutter ? { auto_s: autoShutter } : null;
+    const m = shownView.style === "true" ? metered : null;
     untrack(() => (ctx.workspace.metered = m));
     return () => untrack(() => (ctx.workspace.metered = null));
   });

@@ -19,7 +19,7 @@ import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type 
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
-import { constant } from "../../ui-contract/src/index.ts";
+import { adaptedKey, constant } from "../../ui-contract/src/index.ts";
 import { starLuxAtTop } from "./lights.ts";
 import { AUTO_DIM_FLOOR, AUTO_RANGE, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 
@@ -518,12 +518,8 @@ export function sunLux(host_lsun: number, orbit_m: number, star_k: number): numb
   return orbit_m > 0 ? starLuxAtTop((host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m), star_k) : 0;
 }
 
-/**
- * The middle grey an eye adapted to luminance La (cd/m²) maps the scene's average to (Krawczyk et al. 2005,
- * after Reinhard et al. 2002): about 0.7 by day, falling as the light falls, so dusk reads dimmer than
- * noon and night dark however open the eye is.
- */
-export const adaptedKey = (La: number): number => Math.max(0.01, 1.03 - 2 / (2 + Math.log10(Math.max(0, La) + 1)));
+// The adapted key is the camera's (ui-contract camera.ts, where the eye's numbers live).
+export { adaptedKey };
 
 /**
  * The eye's adaptation to what is in view (GU1 follow-up). The old rule (`adaptedExposureIn`) opened the eye by how
