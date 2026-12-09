@@ -19,6 +19,9 @@
   "cases": [
     {"name": "the base part reads", "set": {}, "ok": true},
     {"name": "format may be stated", "set": {"format": "sse.part/1"}, "ok": true},
+    {"name": "an engine names its reactant mix and the reaction mass it carries", "set": {"mix": "deuterium-helium-3", "carries": ["hydrogen"]}, "ok": true},
+    {"name": "a mix is an id, not words", "set": {"mix": "Deuterium and helium"}, "error": "must be a mix id"},
+    {"name": "the old fuels list is gone", "set": {"fuels": ["d2", "he3"]}, "error": "fuels"},
     {"name": "a wrong format is refused", "set": {"format": "sse.part/2"}, "error": "format must be"},
     {"name": "an unknown field is refused", "set": {"colour": "red"}, "error": "unknown field"},
     {"name": "an id with capitals is refused", "set": {"id": "Acme.Torch"}, "error": "id"},

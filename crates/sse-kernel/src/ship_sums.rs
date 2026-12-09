@@ -1,7 +1,7 @@
 //! `ship_sums` (SS1): the one set of ship sums every screen reads. The
 //! sums are sse-nav's (`sums`, `build`), each figure its block's; this file
 //! only gathers what they read: the parts palette and ship rules in force,
-//! and how the master data sheet stores each fuel and rates each alloy.
+//! and how the master data sheet stores each fuel (its reactant mix) and rates each alloy.
 
 use crate::protocol::Response;
 use crate::{err, nav};
@@ -17,35 +17,20 @@ fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a
     r.row(table, id)
 }
 
-/// How the sheet stores a fuel: its mixture `fuel-<id>` mixed by mass, each
-/// substance at its liquid density. A fuel with no mixture row, or a part
-/// with no density, is left out (its tanks are not sized).
+/// How the sheet stores a fuel: its reactant mix (`sse_nav::mix::stores`),
+/// each reactant by mass at its usual ratio and stored density. A fuel that
+/// is no mix, or a part with no density (antimatter), is left out (its tanks
+/// are not sized).
 fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>> {
-    let mix = row(r, "mixtures", &format!("fuel-{fuel}"))?;
-    if mix
-        .get("by")
-        .and_then(J::as_str)
-        .is_some_and(|b| b != "mass")
-    {
-        return None;
-    }
-    let recipe = mix.get("recipe")?.as_object()?;
-    let mut out = vec![];
-    for (id, share) in recipe {
-        let sub = row(r, "substances", id)?;
-        let d = &sub.get("phases")?["density_liquid"];
-        let v = d["v"].as_f64().filter(|v| *v > 0.0)?;
-        let plain = sub
-            .get("names")
-            .and_then(|n| n["plain"].as_str())
-            .unwrap_or(id);
-        out.push(StoredPart {
-            name: format!("liquid {plain}"),
-            share: share.as_f64()?,
-            kg_m3: v,
-            src: d["src"].as_str().unwrap_or("").into(),
-        });
-    }
+    let out: Vec<StoredPart> = sse_nav::mix::stores(r, fuel)?
+        .into_iter()
+        .map(|s| StoredPart {
+            name: s.name,
+            share: s.share,
+            kg_m3: s.kg_m3,
+            src: s.src,
+        })
+        .collect();
     (!out.is_empty()).then_some(out)
 }
 

@@ -267,8 +267,12 @@ pub struct Part {
     pub check: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_src: Option<String>,
+    /// The reactant mix it burns (YD17a): a data sheet `mixes` id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<String>,
+    /// Reaction mass it carries besides its mix, as mix ids.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fuels: Vec<String>,
+    pub carries: Vec<String>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,
@@ -390,6 +394,13 @@ impl Part {
         }
         if self.name.trim().is_empty() {
             return Err("a part needs a name".into());
+        }
+        for m in self.mix.iter().chain(&self.carries) {
+            if !valid_entry_id(m) {
+                return Err(format!(
+                    "mix {m:?} must be a mix id (a-z, 0-9, '-' and '.')"
+                ));
+            }
         }
         text("name", &self.name, MAX_NAME)?;
         one_of("kind", &self.kind, KINDS)?;

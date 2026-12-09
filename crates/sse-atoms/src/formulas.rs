@@ -59,6 +59,8 @@ pub const FAMILIES: &[&str] = &[
     "flight",
     // One set of station sums (SS2).
     "station",
+    // Reactant mixes: the most a mix can give (YD17a).
+    "mix",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

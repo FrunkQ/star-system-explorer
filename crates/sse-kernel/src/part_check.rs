@@ -11,7 +11,7 @@
 //! balance checks (energy pays for the exhaust, jet power, momentum, heat
 //! runs downhill) run on the part's own quantities through the same
 //! Equation blocks `tech_reading` uses. A part's fuel is the advance's, or
-//! the sheet's fuel mixture whose recipe is the part's fuels. Its year is
+//! its reactant mix. Its year is
 //! read against the palette's eras; its volume and area against its shape.
 
 use crate::protocol::Response;
@@ -33,32 +33,13 @@ fn rank(v: &str) -> usize {
 }
 
 /// The fuel a part burns, as the tech marks name fuels: the advance's, else
-/// the sheet's fuel mixture whose recipe is exactly the part's fuels.
-fn fuel_of(part: &Part, t: &Tech, r: &sse_reference::Reference) -> Option<String> {
-    if let Some(f) = part
-        .advance
+/// the part's reactant mix (YD17a: the marks' fuel ids are mix ids).
+fn fuel_of(part: &Part, t: &Tech) -> Option<String> {
+    part.advance
         .as_ref()
         .and_then(|a| t.advances.get(a))
         .and_then(|a| a.fuel.clone())
-    {
-        return Some(f);
-    }
-    if part.fuels.is_empty() {
-        return None;
-    }
-    let mut want: Vec<&str> = part.fuels.iter().map(String::as_str).collect();
-    want.sort_unstable();
-    r.tables.get("mixtures")?.iter().find_map(|(id, row)| {
-        let fuel = id.strip_prefix("fuel-")?;
-        let mut have: Vec<&str> = row
-            .get("recipe")?
-            .as_object()?
-            .keys()
-            .map(String::as_str)
-            .collect();
-        have.sort_unstable();
-        (have == want).then(|| fuel.to_string())
-    })
+        .or_else(|| part.mix.clone())
 }
 
 /// One stated value against a tech figure's marks. A part whose fuel is
@@ -233,7 +214,7 @@ pub(crate) fn check_one(
             "figures": [], "balances": [], "unchecked": [], "shape": [], "year": null,
         }));
     }
-    let fuel = fuel_of(p, t, reference);
+    let fuel = fuel_of(p, t);
     let mut worst = 0;
     let mut figures = vec![];
     for (k, f) in &p.figures {
@@ -282,6 +263,15 @@ pub(crate) fn check_one(
     };
     let (mut balances, mut unchecked) = (vec![], vec![]);
     tech::balance_rows(t, &need, &leaned, &mut balances, &mut unchecked)?;
+    // A mix or carried reaction mass the sheet does not hold: said, not refused.
+    for m in p.mix.iter().chain(&p.carries) {
+        if reference.mix(m).is_none() {
+            unchecked.push(json!({
+                "part": p.id, "balance": "mix", "name": "reactant mix",
+                "missing": [format!("{m} is not a reactant mix on the data sheet")],
+            }));
+        }
+    }
     if balances.iter().any(|b| b["closes"] == false) {
         worst = 2;
     }
