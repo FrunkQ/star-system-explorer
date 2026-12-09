@@ -168,3 +168,13 @@ test("steep ground shows a rock face of its own kind, and every face is in the k
   assert.equal(t[k * 12 + 8], STRUCTURE["bedded cliff"]);
   assert.equal(t[k * 12 + 9], 6);
 });
+
+test("sand caught on the ground shows as rippled sand at its share; none, and the recipe is as before", () => {
+  const base: RecipeIn = { material: 0, era: 8, snow: 0, dust: 0, air: false, rock_share: 0.1 };
+  const without = recipeOf(base);
+  assert.notEqual(without.b, STRUCTURE["rippled sand"]);
+  const withSand = recipeOf({ ...base, sand: 0.4 });
+  assert.equal(withSand.b, STRUCTURE["rippled sand"]);
+  assert.ok(Math.abs(withSand.wb - 0.4) < 1e-9);
+  assert.deepEqual(recipeOf({ ...base, sand: 0 }), without);
+});

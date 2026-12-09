@@ -403,6 +403,8 @@ export interface RecipeIn {
   /** Share under lying snow or frost, and under a dust mantle (0 to 1). */
   snow: number;
   dust: number;
+  /** Share of bare ground under loose sand (the kernel's `sand` channel; its darkness is already in the albedo). */
+  sand?: number;
   /** Whether the world has air (a dust mantle and wind-laid grains need one). */
   air: boolean;
   /** The ground character's numbers (absent: not read). */
@@ -490,8 +492,11 @@ export function recipeOf(r: RecipeIn): Recipe {
       a = S["dust"]!;
   }
   const rs = r.rock_share ?? 0;
-  const b = (r.roundness ?? 0.5) > 0.5 ? S["gravel lag"]! : S["angular rubble"]!;
-  const wb = a === b ? 0 : Math.max(0, Math.min(0.5, rs * 1.2));
+  const sand = clamp01(r.sand ?? 0);
+  // Sand caught on the ground takes the second place where it lies more than rock does (its share, hollows first).
+  const sandy = sand > 0.02 && sand >= rs && a !== S["rippled sand"];
+  const b = sandy ? S["rippled sand"]! : (r.roundness ?? 0.5) > 0.5 ? S["gravel lag"]! : S["angular rubble"]!;
+  const wb = a === b ? 0 : sandy ? Math.min(0.9, sand) : Math.max(0, Math.min(0.5, rs * 1.2));
   const snow = clamp01(r.snow);
   const dust = r.air ? clamp01(r.dust) : 0;
   const over = snow > 0.02 ? S["firn and snow"]! : S["dust"]!;

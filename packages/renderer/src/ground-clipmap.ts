@@ -392,6 +392,7 @@ export class GroundClipmap {
     let slope = 0;
     let snow = 0;
     let dust = 0;
+    let sand = 0;
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
@@ -418,6 +419,8 @@ export class GroundClipmap {
       snow = (t.snow?.[a] ?? 0) / 255;
       // Absent dust on a world with air: the whole tile is mantled (globe.ts SurfaceTile.dust).
       dust = t.dust ? t.dust[a]! / 255 : s.air ? 1 : 0;
+      // Loose sand caught on a crater floor (kernel channel `sand`, "Draw rays, caps and marks"; absent: none).
+      sand = ((t as { sand?: ArrayLike<number> }).sand?.[a] ?? 0) / 255;
       if (g) {
         const ch = g.channels;
         const v16 = (c: string) => {
@@ -469,7 +472,7 @@ export class GroundClipmap {
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;
     // The ground recipe (GU4): which structures, at what scale, under what overlay, from the kernel's numbers.
-    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
+    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, sand, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
     packRecipe(rc, this.recipe0, this.recipe1, q);
     this.structuresUsed.add(rc.a);
     if (rc.wb > 0) this.structuresUsed.add(rc.b);
