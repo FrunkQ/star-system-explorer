@@ -1394,6 +1394,8 @@ export class Session implements ViewSession {
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
+    // No ground to show (a giant's decks are read whole; a world with no atlas): no record read either.
+    if (!x.tiles?.length) return { ok: true, tiles: [], refused: x.refused ?? [] };
     const rs = this.seat.authority === "gm" ? await this.resolvedSystem(system) : null;
     const record = rs?.ok ? (rs.result.surfaces as { address?: string; regime_label?: string; kind?: string }[]).find((s2) => s2.address === body) : undefined;
     const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
