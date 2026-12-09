@@ -16,6 +16,22 @@ use sse_surface::atlas::{direction, TileKey};
 pub const BLOCK_ID: &str = "sse.weather.rules";
 pub const BLOCK_VERSION: &str = "1";
 
+/// SD2: the weather rule block is read through the settings door, parsed
+/// once per physics from the settings in force (`weather*`, `climate`, the
+/// sheet), floored by base-weather and base-climate.
+impl sse_physics::Settings for RuleBlock {
+    const KEY: &'static str = "weather";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        RuleBlock::from_packs(stack)
+    }
+}
+
+/// The weather rule block in force (the settings door): the stack's blocks,
+/// base-weather's where it carries none; the built-in block outside a call.
+pub fn in_force() -> std::sync::Arc<RuleBlock> {
+    sse_physics::read::<RuleBlock>()
+}
+
 #[derive(Clone)]
 pub struct RuleBlock {
     pub settings: WeatherSettings,
@@ -537,8 +553,12 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, base) = circulation::deck_place(s, c, pr);
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
+                if let Some((b, t)) = base {
+                    layers[li].base_m = b;
+                    layers[li].top_m = t;
+                }
             }
         }
         if precip > 0.0 {
@@ -613,6 +633,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
             at_nm: 0.0,
+            absorption: 1.0,
         })
         .collect()
 }

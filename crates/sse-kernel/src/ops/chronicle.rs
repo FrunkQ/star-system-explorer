@@ -784,6 +784,7 @@ impl Kernel {
         let mut declare: Vec<String> = vec![];
         for e in edits {
             let a = in_universe(&u.root, &e.address)?;
+            cosmos::check_inked(&u.seed, &u.root, &a, &e.field, &e.value)?;
             let v = json_to_value(&e.value)
                 .map_err(|m| err("bad_value", format!("{a} {}: {m}", e.field)))?;
             if let (Some(tag), Value::Bool(true)) = (e.field.strip_prefix("tag."), &v) {
@@ -809,29 +810,21 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(occurred_at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: subject.clone(),
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: u.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                data: source
-                    .map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))]))),
-                ..Default::default()
-            },
-            evidence: if impossible {
-                Evidence::AuthoredImpossible
-            } else if catalogued {
-                Evidence::Catalogued
-            } else {
-                Evidence::Authored
-            },
-            publisher: Publisher::new("gm", "edit", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let mut body = author_event(
+            kinds::AUTHORED_SET,
+            t,
+            u.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "edit", "1"),
+        );
+        body.payload.data =
+            source.map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))])));
+        body.evidence = if catalogued && !impossible {
+            Evidence::Catalogued
+        } else {
+            author::evidence(impossible)
+        };
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)

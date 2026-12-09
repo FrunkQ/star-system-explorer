@@ -12,6 +12,7 @@
 use crate::shade::{band_sunlight, year_kept, Body, Ring, Shade};
 use crate::*;
 use serde::Deserialize;
+use sse_core::math as m;
 
 #[derive(Deserialize)]
 struct Fx {
@@ -210,4 +211,60 @@ fn nothing_in_the_way_changes_nothing() {
         .map(|l| ebm::insolation(earth.flux_w_m2 * near, *l, decl))
         .collect();
     assert_eq!(band_sunlight(&cs, &earth, &lat, 0.4), q);
+}
+
+/// GA2: a shade that takes less than `whole_year_below` of the year's light
+/// (a Phobos in front of a Mars) is applied as its year's share: every
+/// moment's light is the open light times the kept share, and the year's
+/// light over the sphere is what the full sums give. A big shade (Io in
+/// Jupiter's shadow) is still summed moment by moment.
+#[test]
+fn a_shade_that_takes_almost_nothing_is_applied_as_its_years_share() {
+    let cs = base_settings();
+    assert!(cs.shade.whole_year_below > 0.0);
+    let mut mars = world("Earth");
+    mars.radius_m = 3_389.5e3;
+    mars.shade = Shade {
+        bodies: vec![Body {
+            label: "Phobos".into(),
+            radius_m: 11.1e3,
+            orbit_m: 9_376e3,
+            equator_tilt_deg: None,
+            inclination_deg: 1.1,
+        }],
+        ..Default::default()
+    };
+    let kept = year_kept(&cs, &mars);
+    assert!(
+        kept < 1.0 && 1.0 - kept < cs.shade.whole_year_below,
+        "{kept}"
+    );
+    let summed = mars.clone();
+    mars.shade.kept = Some(kept);
+    let bare = Conditions {
+        shade: Shade::default(),
+        ..mars.clone()
+    };
+    let lat = ebm::lats(&cs);
+    let w: Vec<f64> = lat.iter().map(|l| m::cos(l.to_radians())).collect();
+    let n = 48;
+    let (mut quick, mut full) = (0.0, 0.0);
+    for k in 0..n {
+        let phase = (k as f64 + 0.5) / n as f64;
+        let q = band_sunlight(&cs, &mars, &lat, phase);
+        let open = band_sunlight(&cs, &bare, &lat, phase);
+        for (a, b) in q.iter().zip(&open) {
+            assert_eq!(a.to_bits(), (b * kept).to_bits(), "phase {phase}");
+        }
+        quick += ebm::weighted_mean(&w, &q);
+        full += ebm::weighted_mean(&w, &band_sunlight(&cs, &summed, &lat, phase));
+    }
+    assert!((quick - full).abs() <= 1e-9 * full, "{quick} vs {full}");
+    // Io's shadow takes about 5 %: still summed moment by moment.
+    let mut io = galilean(1_821.5e3, 421_800e3, 0.04);
+    let k_io = year_kept(&cs, &io);
+    assert!(1.0 - k_io > cs.shade.whole_year_below);
+    let exact = band_sunlight(&cs, &io, &lat, 0.3);
+    io.shade.kept = Some(k_io);
+    assert_eq!(band_sunlight(&cs, &io, &lat, 0.3), exact);
 }

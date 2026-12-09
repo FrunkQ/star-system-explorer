@@ -1,12 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   // A station or land construct built from its description (renderer station-design.ts): plans from above and from the
-  // side with call-outs, or the 3D model; a shape switch and a remix. Sizes come from the record and the base-ships
-  // rules; the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
+  // side with call-outs, or the 3D model; a shape switch and a remix. Every figure is the kernel's station sums (SS2,
+  // asked twice: what the shape is sized from, then the frame it drew); the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { createStage, designStation, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { buildStation, createStage, modelOfPose, poseOfModel, type OrbitCam, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage, type Looks } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type StationSums, type StationSumsAsk, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
@@ -15,23 +15,30 @@
     station,
     rules,
     shapes,
-    limits,
+    sums,
     skin,
+    looks,
     recipe,
     locked = false,
     segments = 32,
     onchange,
+    onport,
   }: {
     station: StationRecord;
     rules: StationRules;
     shapes: Record<string, StationShape>;
-    limits: StationLimits;
+    /** The kernel's station sums (`session.stationSums`). */
+    sums: (a: StationSumsAsk) => Promise<{ ok: true; sums: StationSums } | { ok: false; message: string }>;
     skin?: StationSkin;
+    /** The material library's records (YD9: base-ships `built_materials`, `built_textures`, renderer readLooks); left out, plain paint. */
+    looks?: Looks;
     /** Where the plans start; left out, the shape the description fits best. */
     recipe?: StationRecipe;
     locked?: boolean;
     segments?: number;
     onchange?: (r: StationRecipe) => void;
+    /** The model camera's port (step E2): handed up once the stage is made, null when it goes. */
+    onport?: (p: ViewPort | null) => void;
   } = $props();
 
   // Shapes for this construct's place only: a ring is not offered for a town on the ground.
@@ -51,10 +58,26 @@
   }
   const W = 560;
   const H = 240;
-  const layout = $derived<StationLayout>(designStation(station, rules, shapes, limits, { shape: shapeId, seed, ...(overrides ? { overrides } : {}) }));
-  const views = $derived(stationViews(layout, [W, H], framing));
-  const words = $derived(narrateStation(layout, shapes[layout.shape]!));
-  const canClose = $derived(layout.parts.some((p) => p.surface === "solar" || p.surface === "radiators"));
+  // The kernel's sums, two asks per design; only the latest design's answer lands.
+  let layout = $state.raw<StationLayout | null>(null);
+  let sumsFailed = $state<string | null>(null);
+  let asked = 0;
+  $effect(() => {
+    const recipeNow: StationRecipe = { shape: shapeId, seed, ...(overrides ? { overrides } : {}) };
+    const rec = $state.snapshot(station) as StationRecord;
+    const id = ++asked;
+    const ask = async (a: StationSumsAsk) => {
+      const r = await sums(a);
+      if (!r.ok) throw new Error(r.message);
+      return r.sums;
+    };
+    void buildStation(rec, rules, shapes, recipeNow, ask)
+      .then((l) => id === asked && ((layout = l), (sumsFailed = null)))
+      .catch((e) => id === asked && (sumsFailed = e instanceof Error ? e.message : String(e)));
+  });
+  const views = $derived(layout ? stationViews(layout, [W, H], framing) : null);
+  const words = $derived(layout ? narrateStation(layout, shapes[layout.shape]!) : "");
+  const canClose = $derived(layout?.parts.some((p) => p.surface === "solar" || p.surface === "radiators") ?? false);
 
   let canvas = $state<HTMLCanvasElement | null>(null);
   // The 3D model: a layer on the world stage (step D), built once per design and redrawn as the camera turns.
@@ -81,6 +104,25 @@
       layer: SHIP_DEVICE,
       fallback: "none",
       onnogpu: () => (failed = true),
+      // The one camera controller on the canvas (drag turns, Shift or two fingers slide across the picture, two fingers
+      // apart or together and the wheel zoom; only while "Seen from" is Free) and the model camera's port.
+      camera: {
+        target: c,
+        get: camNow,
+        set: camTake,
+        limits: () => CAM_LIMITS,
+        fovY: () => MODEL_FOV,
+        slide: "screen",
+        enabled: () => view.seen === "free",
+        toPose: (o) => {
+          const f = modelFrame();
+          return f ? poseOfModel(o, f) : null;
+        },
+        fromPose: (p) => {
+          const f = modelFrame();
+          return f ? modelOfPose(p, f, CAM_LIMITS) : "this view has no model yet";
+        },
+      },
       drawLayer: (f) => {
         if (!model) return false;
         const cs = getComputedStyle(c);
@@ -89,7 +131,9 @@
       },
     });
     stage = s;
+    untrack(() => onport)?.(s.port);
     return () => {
+      untrack(() => onport)?.(null);
       s.dispose();
       stage = null;
       model = null;
@@ -97,50 +141,39 @@
   });
   $effect(() => {
     const s = stage;
-    if (!s || !skin) return;
-    void s.setLayer(stationLayer(layout, skin, { segments, seed })).then((m) => {
+    const l = layout;
+    if (!s || !skin || !l ) return;
+    void s.setLayer(stationLayer(l, skin, { segments, seed, ...(looks ? { looks: [looks] } : {}) })).then((m) => {
       if (stage === s) model = m;
     });
   });
   $effect(() => {
     void [yaw, pitch, zoom, pan, framing, wireNow];
-    stage?.invalidate();
+    untrack(() => stage?.moved());
   });
-  let drag: { x: number; y: number; slide: boolean } | null = null;
-  const touches = new Map<number, [number, number]>();
-  function down(e: PointerEvent) {
-    if (view.seen !== "free") return;
-    touches.set(e.pointerId, [e.clientX, e.clientY]);
-    drag = { x: e.clientX, y: e.clientY, slide: e.shiftKey || touches.size > 1 };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): turn and tilt in
+  // radians, `dist` the inverse of the zoom, the slide across the picture in framed radii.
+  const RAD = Math.PI / 180;
+  /** The model camera's field (gpu-ship.ts, gpu-station.ts: 35 degrees). */
+  const MODEL_FOV = 35 * RAD;
+  const CAM_LIMITS = { pitch: 85 * RAD, near: 1 / 200, far: 1 / 0.3 };
+  const camNow = (): OrbitCam => ({ yaw: yaw * RAD, pitch: pitch * RAD, dist: 1 / zoom, pan: [pan[0], pan[1]] });
+  function camTake(o: OrbitCam) {
+    yaw = o.yaw / RAD;
+    if (view.seen === "free") freePitch = o.pitch / RAD;
+    zoom = 1 / o.dist;
+    pan = [o.pan[0], o.pan[1]];
   }
-  function move(e: PointerEvent) {
-    if (!drag) return;
-    const before = [...touches.values()];
-    touches.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touches.size === 2) {
-      const after = [...touches.values()];
-      const span = (p: [number, number][]) => Math.hypot(p[0]![0] - p[1]![0], p[0]![1] - p[1]![1]);
-      if (before.length === 2 && span(before) > 0) zoom = Math.max(0.3, Math.min(200, (zoom * span(after)) / span(before)));
-    }
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    if (drag.slide || touches.size > 1) pan = [pan[0] - (dx / W) * 2, pan[1] + (dy / H) * 2];
-    else {
-      yaw -= dx * 0.4;
-      freePitch = Math.max(-85, Math.min(85, freePitch + dy * 0.4));
-    }
-    drag = { x: e.clientX, y: e.clientY, slide: drag.slide || touches.size > 1 };
+  /** The framed sphere the model draws round (as its draw does), in metres. */
+  function modelFrame() {
+    const m = model?.mesh;
+    if (!m) return null;
+    const which = framing === "core" ? "core" : "all";
+    const b = which === "core" ? m.core_bounds : m.bounds;
+    const radius_m = 0.5 * Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]);
+    return Number.isFinite(radius_m) && radius_m > 0 ? { about: `design:${station.name}`, radius_m, fovY: MODEL_FOV } : null;
   }
-  function up(e: PointerEvent) {
-    touches.delete(e.pointerId);
-    if (!touches.size) drag = null;
-  }
-  function wheel(e: WheelEvent) {
-    if (view.seen !== "free") return;
-    e.preventDefault();
-    zoom = Math.max(0.3, Math.min(200, zoom * Math.exp(-e.deltaY * 0.0015)));
-  }
+
   function change(next: Partial<StationRecipe>) {
     if (next.shape !== undefined) shapeId = next.shape;
     if (next.seed !== undefined) seed = next.seed;
@@ -162,7 +195,7 @@
   </figure>
 {/snippet}
 
-<section class="plans" data-station-plans data-shape={layout.shape} data-mega={layout.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
+<section class="plans" data-station-plans data-shape={layout?.shape} data-mega={layout?.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
   <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
     {#if !locked}
@@ -180,9 +213,14 @@
   {#if modelShown && skin}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
-      <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas></div>
+      <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model></canvas></div>
     </figure>
   {/if}
+  {#if sumsFailed}
+    <p class="notes" data-station-sums-failed>The station's sums could not be worked out: {sumsFailed}</p>
+  {:else if !layout || !views}
+    <p class="words" data-station-sums-waiting>Working out the station's sums…</p>
+  {:else}
   {#if !modelShown || failed || !skin}
     {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
     {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
@@ -198,6 +236,7 @@
     <ul class="notes">
       {#each layout.notes as n, i (i)}<li>{n}</li>{/each}
     </ul>
+  {/if}
   {/if}
 </section>
 

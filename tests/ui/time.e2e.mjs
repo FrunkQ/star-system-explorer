@@ -8,21 +8,14 @@
 // On the Play desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
 // (nothing until the kernel's happenings op), and "Jump to a date…" says where it lands before it moves the campaign.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk } from "./nav.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 const DAY = 86_400 / 31_557_600;
 
 try {
@@ -31,7 +24,7 @@ try {
     const errors = [];
     for (const [vpName, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
       const page = await (await browser.newContext({ viewport })).newPage();
-      page.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(page, errors);
       const shot = async (n) => {
         if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${vpName}-${n}.png` }));
       };
@@ -39,7 +32,7 @@ try {
       const readout = () => ruler.locator(".now").innerText();
       const linked = () => ruler.getAttribute("data-linked");
       const viewing = async () => Number(await ruler.locator(".now").getAttribute("data-viewing"));
-      await page.goto(base + "#chart");
+      await startAt(page, base);
       await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
       // Opens at the campaign's now. On Explore at a system that is human time, with "Whole life ›" beside it (top-level
@@ -175,16 +168,14 @@ try {
     // system's now): the window goes with it, at its span, so the ticks read the days around today.
     {
       const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-      page.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(page, errors);
       const ruler = page.locator(".area-ruler .ruler");
       const at = async () => ({
         from: Number(await ruler.getAttribute("data-from")),
         to: Number(await ruler.getAttribute("data-to")),
         viewing: Number(await ruler.locator(".now").getAttribute("data-viewing")),
       });
-      await page.goto(base);
-      await page.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 120000 });
-      await page.locator('[data-door="sol"]').click();
+      await startAt(page, base, "sol", { timeout: 120000 });
       await page.locator('.area-chart .body[aria-label^="Jupiter,"]').first().waitFor({ timeout: 120000 });
       // Sol's time in view is today, the Sun's age (4.5673 Gyr); the sample system's was 4.61 Gyr.
       await page.waitForFunction(() => Math.abs(Number(document.querySelector(".area-ruler .ruler .now")?.getAttribute("data-viewing")) - 4.5673e9) < 1e6, null, { timeout: 60000 });

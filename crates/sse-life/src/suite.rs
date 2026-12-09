@@ -1,22 +1,12 @@
 //! The empty life suite of stage L0.
 
 use crate::*;
-use sse_suite::{AdvanceOutput, InputDataset, NullSuite, SuiteAdapter, SuiteError, SuiteManifest};
 
 pub const NO_MODEL: &str = "no life model installed";
 
 /// Installed, takes inputs, claims nothing, and says so when asked why.
-#[derive(Clone, Debug, PartialEq)]
-pub struct NoLifeModel {
-    manifest: SuiteManifest,
-}
-impl Default for NoLifeModel {
-    fn default() -> Self {
-        NoLifeModel {
-            manifest: NullSuite::life().manifest,
-        }
-    }
-}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NoLifeModel;
 
 impl LifeSuite for NoLifeModel {
     fn id(&self) -> &str {
@@ -62,20 +52,5 @@ impl LifeSuite for NoLifeModel {
     }
     fn explain(&self, _: &Address, _: &str) -> String {
         NO_MODEL.into()
-    }
-}
-
-impl SuiteAdapter for NoLifeModel {
-    fn manifest(&self) -> &SuiteManifest {
-        &self.manifest
-    }
-    fn provide(&mut self, _: &sse_core::Seed, _: &InputDataset) -> Result<(), SuiteError> {
-        Ok(())
-    }
-    fn advance(&mut self, _: UniverseTime) -> Result<AdvanceOutput, SuiteError> {
-        Ok(AdvanceOutput::default())
-    }
-    fn explain(&self, _: &Address, _: &str) -> Option<String> {
-        Some(NO_MODEL.into())
     }
 }

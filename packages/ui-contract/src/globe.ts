@@ -5,6 +5,12 @@
 // colours, and the numbers the view states in words. The kernel builds the
 // tiles; nothing here invents terrain.
 
+/**
+ * One tile channel: the plain answer's numbers, or (unpacked from a packed tile, KR5 and OT2) a typed array of the
+ * kernel's own width, a quarter to an eighth of the memory. Read it by index and `length`.
+ */
+export type Channel = number[] | Uint8Array | Uint16Array | Int32Array | Uint32Array;
+
 /** One S1 tile as `resolved_system` returns it. Elevation in decimetres; layers indexed j * samples + i. */
 export interface SurfaceTile {
   address: string;
@@ -12,33 +18,39 @@ export interface SurfaceTile {
   samples: number;
   spacing_m: number;
   epoch_myr: number;
-  elevation_dm: number[];
-  material: number[];
-  cover: number[];
-  albedo: number[];
-  slope_ddeg: number[];
-  surface_age_myr: number[];
+  elevation_dm: Channel;
+  material: Channel;
+  cover: Channel;
+  albedo: Channel;
+  slope_ddeg: Channel;
+  surface_age_myr: Channel;
   pending: string[];
   hash: string;
   /** Space weathering of bare ground (kernel SW1), 0 fresh to 255 fully mature; absent where nothing from space reaches the ground. */
-  maturity?: number[];
+  maturity?: Channel;
   /** Share of the ground hidden by lying snow or an air's frost (kernel PQ15c), 0 to 255; absent where none lies. */
-  snow?: number[];
+  snow?: Channel;
   /**
    * Share of bare ground under a dust mantle (kernel PQ19), 0 to 255; absent where the whole tile is mantled or no mantle
    * is worked out (no air): read as fully mantled. A stain the air lays on the dust (rust) shows by it.
    */
-  dust?: number[];
+  dust?: Channel;
   /**
    * PQ10a: the kernel's top layer of open airless ice, reflectance at 650, 550 and 450 nm in thousandths, three per
    * sample (0, 0, 0 where the ground is not open airless ice). Its 550 nm value is `albedo`.
    */
-  top_rgb?: number[];
+  top_rgb?: Channel;
   /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
    */
   ground_rgb?: Float32Array | number[];
+  /**
+   * Presentation only: the world's lying snow or frost where it hides all the ground, sRGB 0..255 as r, g, b, laid on
+   * by the renderer at the kernel's own albedo for it (renderer ground-optics.ts `withGround`). The clean ice hue where
+   * absent.
+   */
+  frost_rgb?: readonly number[];
 }
 
 /**
@@ -60,34 +72,42 @@ const PACKED_CHANNELS: Readonly<Record<string, readonly [1 | 2 | 4, boolean]>> =
   maturity: [1, false],
   snow: [1, false],
   dust: [1, false],
+  top_rgb: [2, false],
 };
 
+/** The typed array a channel of `width` bytes per value unpacks to. */
+function typedOf(width: 1 | 2 | 4, signed: boolean, bytes: Uint8Array): Exclude<Channel, number[]> {
+  // A fresh, aligned buffer of exactly the channel's bytes (a lane segment already is one; base64 text is decoded into one).
+  const buf = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
+  if (width === 1) return new Uint8Array(buf);
+  if (width === 2) return new Uint16Array(buf);
+  return signed ? new Int32Array(buf) : new Uint32Array(buf);
+}
+
 /**
- * A tile as the kernel sends it, packed or plain, as the plain tile: a packed tile's `packed` object (each channel as
- * base64 of its little-endian values) becomes the same number arrays a plain tile carries. Unknown channels are refused
- * rather than dropped, so a kernel that packs a new channel fails loudly here.
+ * A tile as the kernel sends it, packed or plain, as the plain tile: each channel of a packed tile's `packed` object
+ * (base64 of its little-endian values, or on the binary lane the typed array itself) becomes a typed array of the
+ * kernel's width with the same numbers a plain tile carries. Unknown channels are refused rather than dropped, so a
+ * kernel that packs a new channel fails loudly here.
  */
 export function unpackTile(raw: Record<string, unknown>): SurfaceTile {
-  const packed = raw.packed as Record<string, string> | undefined;
+  const packed = raw.packed as Record<string, string | Exclude<Channel, number[]>> | undefined;
   if (!packed) return raw as unknown as SurfaceTile;
   const out: Record<string, unknown> = { ...raw };
   delete out.packed;
-  for (const [key, text] of Object.entries(packed)) {
+  for (const [key, value] of Object.entries(packed)) {
     const spec = PACKED_CHANNELS[key];
     if (!spec) throw new Error(`packed tile channel ${key} is not known`);
-    const bin = atob(text);
+    const [width, signed] = spec;
+    if (typeof value !== "string") {
+      if (value.BYTES_PER_ELEMENT !== width) throw new Error(`packed tile channel ${key} came ${value.BYTES_PER_ELEMENT} bytes wide, not ${width}`);
+      out[key] = value;
+      continue;
+    }
+    const bin = atob(value);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const [width, signed] = spec;
-    const view = new DataView(bytes.buffer);
-    const n = bytes.length / width;
-    const values = new Array<number>(n);
-    for (let i = 0; i < n; i++) {
-      const at = i * width;
-      values[i] =
-        width === 1 ? view.getUint8(at) : width === 2 ? view.getUint16(at, true) : signed ? view.getInt32(at, true) : view.getUint32(at, true);
-    }
-    out[key] = values;
+    out[key] = typedOf(width, signed, bytes);
   }
   return out as unknown as SurfaceTile;
 }
@@ -374,6 +394,17 @@ const MATERIAL_RGB: Record<string, V3> = {
 };
 
 const ICE_RGB: V3 = [232, 240, 246];
+const toLin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
+const toSrgb = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.4) - 0.055);
+
+/**
+ * Lying snow or frost at reflectance `albedo` (550 nm, the green channel), in the clean ice hue, sRGB 0..255: what the
+ * renderer lays on as a tile's `frost_rgb` from the kernel's own albedo for the snow.
+ */
+export function frostAt(albedo: number): V3 {
+  const k = Math.min(1, Math.max(0, albedo)) / toLin(ICE_RGB[1]);
+  return [toSrgb(toLin(ICE_RGB[0]) * k), toSrgb(toLin(ICE_RGB[1]) * k), toSrgb(toLin(ICE_RGB[2]) * k)];
+}
 
 /** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
 export function bareColour(t: SurfaceTile, i: number): V3 {
@@ -404,8 +435,12 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   } else if (cover === "magma") c = [235, 110, 40];
   else if (cover === "hydrocarbon") c = [60, 46, 30];
   else if (snow > 0 && (cover === "ice" || cover === "none")) {
+    // Mixed by area in linear light, as the kernel mixes the place's albedo (PQ15d), with the snow at the world's own
+    // albedo for it where the renderer laid one on (`frost_rgb`).
     const g = bareColour(t, i);
-    c = [g[0] + (ICE_RGB[0] - g[0]) * snow, g[1] + (ICE_RGB[1] - g[1]) * snow, g[2] + (ICE_RGB[2] - g[2]) * snow];
+    const f = t.frost_rgb ?? ICE_RGB;
+    const mix = (k: number) => toSrgb(toLin(g[k]!) + (toLin(f[k]!) - toLin(g[k]!)) * snow);
+    c = [mix(0), mix(1), mix(2)];
   } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
   else c = bareColour(t, i);
   const g = cover === "magma" ? 1 : light;

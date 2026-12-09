@@ -278,3 +278,10 @@ remembered and checked only against the relations they are cited for; each needs
 Visual polish (VP-A5, VP-A2): the per-kind phase table from Mie theory (K-e) and the Rhines scale with the eddy speed
 are added here with the status `handover/design/SSE4-visual-polish-citation-check.md` gives, in the PR that first
 relies on each.
+
+### One light system (track LT)
+
+| Where | Reference | What it gives | Check status | Notes |
+|---|---|---|---|---|
+| renderer/src/lights.ts `lampGlow`, gpu-lights.ts `glowAlong` (LT1) | Kulla and Fajardo 2012, Importance Sampling Techniques for Path Tracing in Production Rendering (equiangular sampling of a point light in a medium), SIGGRAPH 2012 course notes | stepping a beam's in-scattering by the angle seen from the lamp, t = t_c + h tan θ, so the inverse square cancels against dt | unverified (from memory; the closed form for a line past a point lamp is checked in lights.test.ts) | a sampling method, not physics: the integral marched is single scattering |
+| renderer/src/lights.ts `luminousEfficacy` (LT1) | CIE 1931 2° observer through Wyman, Sloan and Shirley 2013 (as aurora.ts `cieXyz`); the candela's definition, 683 lm/W at 540 THz | a thermal source's luminous efficacy from its temperature, so a lamp's lumens are weighed against the star's lux | the curve fit as aurora.ts; 683 lm/W is the SI definition | the Sun comes out near 93 lm/W, the tables' value for a 5,800 K blackbody |

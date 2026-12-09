@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -19,7 +19,7 @@ import type { Vec3 } from "./frames.ts";
 import type { StageCamera } from "./stage/project.ts";
 import type { StageScene } from "./stage/stage.ts";
 import { equirect, type TrueTexture } from "./true-look.ts";
-import { composeFaces } from "./texture-ladder.ts";
+import { composeFaces, type Composite, type FacePicture } from "./texture-ladder.ts";
 import { airLuts, airShapeOf, type AirLuts, type AirShape } from "./air-luts.ts";
 import type { Air } from "./atmosphere.ts";
 import type { AuroraDraw } from "./aurora.ts";
@@ -52,6 +52,17 @@ export interface GlobeLook {
    * (globe-wire.ts), in the view's inks. Absent or null: the recipe's picture.
    */
   wire?: { look: WireLook; line: string; ground: string; coast: string; faint: string } | null;
+}
+
+/**
+ * The store's look under a surface the view wears itself (a time lapse, the weather or a face): the world's own shape,
+ * rings and air stay (a giant wearing its face keeps its rings and its flattening), but the ground and clouds are the
+ * worn picture's, never the store's under them. Dropping the whole look lost Saturn's rings (7 Dec 2026).
+ */
+export function underWorn(s: Omit<TrueBody, "pole"> | null | undefined): Omit<TrueBody, "pole"> | null {
+  if (!s) return null;
+  const { surface: _s, clouds: _c, cloudsNext: _n, cloudsAt_s: _a, flow: _f, roll: _r, ...rest } = s;
+  return rest;
 }
 
 /** The camera's distance in globe radii. */
@@ -149,24 +160,52 @@ export function chartMesh(p: Prepared, grid: number, shape: GlobeLook["shape"]):
   return mesh;
 }
 
-/** The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. */
-function picture(p: Prepared): TrueTexture {
+/**
+ * The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. Both come
+ * from the colours shown: a surface worn with a face, weather or a time lapse (`Prepared.worn`) bakes its faces from
+ * those colours, never from the tiles under them (a giant's tiles are its grey cloud; its colour is the face).
+ */
+export function picture(p: Prepared): TrueTexture {
   let t = pictures.get(p);
   if (!t) {
     const tiles = p.globe.filter((x): x is NonNullable<typeof x> => !!x);
-    pictures.set(p, (t = { ...equirect(p), ...(tiles.length ? { faces: composeFaces(tiles) } : {}) }));
+    const faces = !tiles.length ? null : p.worn ? wornFaces(p, tiles) : composeFaces(tiles);
+    pictures.set(p, (t = { ...equirect(p), ...(faces ? { faces } : {}) }));
   }
   return t;
+}
+
+/** Face pictures from a worn surface's own colours, one texel a sample; heights from the tiles only where it keeps their relief. */
+function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
+  const relief = p.worn === "relief";
+  const faces = p.faces.map((f): FacePicture | null => {
+    if (!f) return null;
+    const n = f.s;
+    const height_m = new Float32Array(n * n);
+    const liquid = new Uint8Array(n * n);
+    if (relief)
+      for (let k = 0; k < n * n; k++) {
+        const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
+        const wet = cover !== "none" && cover !== "ice";
+        liquid[k] = wet ? 1 : 0;
+        height_m[k] = wet ? 0 : f.elev[k]!;
+      }
+    return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
+  });
+  const t = tiles.find((x) => x.spacing_m > 0);
+  // No tiles kept: finer ground laid over it (texture-ladder.ts `withFiner`) would hide what it wears.
+  return { faces, signature: `worn:${idOf(p)}`, radius_m: t ? (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2) : 0, tiles: [] };
 }
 
 function airOf(a: { air: Air; radius_m: number }, thickness: number): { key: string; shape: AirShape; luts: AirLuts } {
   // Drawn thicker (the recipe's choice, said in the air note): fewer scatterers per metre over a taller column.
   const k = Math.max(1, thickness);
   const rayleigh = a.air.rayleigh_m.map((b) => b / k) as [number, number, number];
-  const key = `air:${rayleigh.join(",")}|${a.air.scale_height_m * k}|${a.radius_m}`;
+  const absorb = a.air.absorb_m?.map((x) => x / k) as [number, number, number] | undefined;
+  const key = `air:${rayleigh.join(",")}|${absorb?.join(",") ?? ""}|${a.air.scale_height_m * k}|${a.radius_m}`;
   let e = airs.get(key);
   if (!e) {
-    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k }, a.radius_m);
+    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k, ...(absorb ? { absorb_m: absorb } : {}) }, a.radius_m);
     e = { shape, luts: airLuts(shape) };
     if (airs.size > 16) airs.delete(airs.keys().next().value!);
     airs.set(key, e);
@@ -227,8 +266,8 @@ function wireScene(g: GlobeLook, w: NonNullable<GlobeLook["wire"]>): { scene: St
   const lines = g.shape
     ? []
     : [
-        { lines: segmentsSeen(gw.contours, frame), colour: w.faint },
-        { lines: segmentsSeen(gw.coast, frame), colour: w.coast },
+        { lines: segmentsSeen(gw.contours, frame), colour: w.faint, spots: "none" as const },
+        { lines: segmentsSeen(gw.coast, frame), colour: w.coast, spots: "none" as const },
       ];
   const scene: StageScene = { look: "lines", items: [item], rings: [], ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
   return { scene, camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2.04, height: 2.04, near: 0.1, far: 10 } } };

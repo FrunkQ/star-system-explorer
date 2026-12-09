@@ -254,6 +254,29 @@ J2 = {"saturn": 16298.0}
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
+# Which way the orbit lies, for a world no motion series places (IC2: the
+# seasons' timing reads the orbit's perihelion against the spin axis). The
+# NSSDCA sheet's mean orbital elements (J2000 ecliptic, read 6 Dec 2026):
+# inclination, longitude of the ascending node, longitude of perihelion.
+# The argument of periapsis is the last less the node.
+ORIENT = {
+    "pluto": (17.14175, 110.30347, 224.06676),
+}
+
+
+def orient_facts(pid, src):
+    if pid not in ORIENT:
+        return {}
+    inc, node, varpi = ORIENT[pid]
+    note = "J2000 ecliptic, from the sheet's mean orbital elements"
+    return {
+        "orbit.inclination": val(inc, "deg", src, note=note),
+        "orbit.ascending_node": val(node, "deg", src, note=note),
+        "orbit.argument_of_periapsis": val(round(varpi - node, 5), "deg", src,
+                                           note=note + " (longitude of perihelion less the node)"),
+    }
+
+
 def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     src = "nssdca-" + pid
     values = {
@@ -275,6 +298,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     values.update(interior_facts(pid))
     values.update(tide_facts(pid))
     values.update(motion_facts(pid))
+    values.update(orient_facts(pid, src))
     if pid in NOTES:
         row["note"] = NOTES[pid]
     return row
@@ -568,6 +592,8 @@ DEEP_SOURCES = [
      "status": "verified", "doi": "10.1029/98JE01050"},
     {"id": "molter2021", "text": "Molter, E. M. et al. 2021, Planet. Sci. J. 2, 3: Tropospheric composition and circulation of Uranus with ALMA and the VLA (abstract: deep H2S/H2 8.7 +3.1/-1.5 e-4, 37 times solar; deep NH3/H2 1.7 +0.7/-0.4 e-4, 1.4 times solar)",
      "status": "verified", "doi": "10.3847/PSJ/abc48a"},
+    {"id": "irwin2022", "text": "Irwin, P. G. J. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy blue worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (table 2: deep methane Uranus 3 +/- 1 percent, Neptune 7 +/- 1 percent)",
+     "status": "verified", "doi": "10.1029/2022JE007189"},
     {"id": "tollefson2019", "text": "Tollefson, J. et al. 2019, Astron. J. 157, 251: Neptune's latitudinal variations as viewed with ALMA (nominal deep air: H2S 30 times protosolar, NH3 1 times, protosolar S/H2 2.89e-5 and N/H2 1.48e-4)",
      "status": "unverified", "doi": "10.3847/1538-3881/ab1fdf"},
 ]
@@ -579,9 +605,11 @@ DEEP = {
                        "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
                "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
     "uranus": {"h2s": (8.7e-4 * 0.825, "molter2021", "by volume, the deep air below the NH4SH cloud near 35 bar (H2S/H2 8.7e-4 times H2)"),
-               "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar")},
+               "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar"),
+               "ch4": (0.03, "irwin2022", "by volume, the deep air below the methane cloud (3 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with); about 2.3 percent at 1 bar")},
     "neptune": {"h2s": (30 * 2.89e-5 * 0.80, "tollefson2019", "by volume, the nominal deep air: 30 times protosolar H2S/H2 (2.89e-5) times H2"),
-                "nh3": (1.48e-4 * 0.80, "tollefson2019", "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2")},
+                "nh3": (1.48e-4 * 0.80, "tollefson2019", "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2"),
+                "ch4": (0.07, "irwin2022", "by volume, the deep air below the methane cloud (7 +/- 1 percent, the value the aerosol fit the weather pack's ice giant hazes come from was made with; they call it not robust); about 1.5 percent at 1 bar")},
 }
 
 
@@ -591,8 +619,17 @@ def composition_facts(pid, src):
     mix, where = COMPOSITION[pid]
     out = {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
            for g, x in mix.items()}
-    for g, (x, s, note) in DEEP.get(pid, {}).items():
+    deep = DEEP.get(pid, {})
+    for g, (x, s, note) in deep.items():
         out["atmosphere.composition." + g] = val(float(f"{x:.6g}"), "1", s, note=note, check="unverified")
+    # A deep methane share far from the 1 bar one (the ice giants, whose methane condenses above 1 bar) moves
+    # hydrogen and helium with it, in their own ratio, so the shares still sum to one.
+    if "ch4" in deep:
+        total = sum(deep.get(g, (x,))[0] for g, x in mix.items()) + sum(x for g, (x, _, _) in deep.items() if g not in mix)
+        k = 1.0 + (1.0 - total) / (mix["h2"] + mix["he"])
+        for g in ("h2", "he"):
+            out["atmosphere.composition." + g] = val(float(f"{mix[g] * k:.6g}"), "1", src,
+                                                     note="by volume, the deep air: " + where.split(";")[0].replace("at the 1 bar level", "the 1 bar share") + f" times {k:.4f}, making room for the deep methane")
     return out
 
 
@@ -616,17 +653,18 @@ def build():
     sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
-        "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
+        "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {"sol": {
+        # Contract sse.pack/2: catalogued systems sit under one `systems` key by id.
+        "provides": {"other": {"systems": {"sol": {
             "about": "The catalogued Solar System: the Sun, the planets, the Moon and the large moons, Ceres, Pluto and Charon, and the belts and the Oort cloud, as measured. Built by scripts/build-base-sol.py; every value names its source. Body facts, not the master data sheet's reference objects.",
             "bodies": bodies, "regions": regions, "sources": sources,
-        }}},
+        }}}},
     }
 
 
 def validate(pack):
-    sol = pack["provides"]["other"]["sol"]
+    sol = pack["provides"]["other"]["systems"]["sol"]
     ids = {s["id"] for s in sol["sources"]}
     assert len(ids) == len(sol["sources"]), "duplicate source id"
     for s in sol["sources"]:
@@ -682,7 +720,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    print("wrote packs/base-sol/pack.json (%d bodies, %d regions)" % (len(pack["provides"]["other"]["sol"]["bodies"]), len(pack["provides"]["other"]["sol"]["regions"])))
+    print("wrote packs/base-sol/pack.json (%d bodies, %d regions)" % (len(pack["provides"]["other"]["systems"]["sol"]["bodies"]), len(pack["provides"]["other"]["systems"]["sol"]["regions"])))
     return 0
 
 

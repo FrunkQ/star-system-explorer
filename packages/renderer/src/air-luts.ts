@@ -14,6 +14,8 @@ export interface AirShape {
   beta: [number, number, number];
   /** Scale height over the radius. */
   scale_height: number;
+  /** LT3: the gas's absorption at the ground per radius, red, green, blue (methane's red bands): extinction only. */
+  absorb?: [number, number, number];
   /**
    * PQ4: the weather's haze, spread up with the same scale height. `tau` its vertical optical depth from the ground
    * (grey: the same at every colour), `albedo` each colour's single-scattering albedo (read back from the haze's
@@ -30,8 +32,8 @@ export interface AirShape {
 
 /** The haze's extinction at the ground per radius (its vertical depth over the scale height), 0 with none. */
 export const hazeExt = (a: AirShape): number => (a.haze && a.haze.tau > 0 ? a.haze.tau / a.scale_height : 0);
-/** Extinction per radius at relative density rho, one colour: Rayleigh scattering plus the haze's extinction. */
-const extinction = (a: AirShape, c: number, rho: number) => (a.beta[c]! + hazeExt(a)) * rho;
+/** Extinction per radius at relative density rho, one colour: Rayleigh scattering, the gas's absorption and the haze's extinction. */
+const extinction = (a: AirShape, c: number, rho: number) => (a.beta[c]! + (a.absorb?.[c] ?? 0) + hazeExt(a)) * rho;
 /** Scattering per radius at relative density rho, one colour: Rayleigh plus the haze's scattered share. */
 const scattering = (a: AirShape, c: number, rho: number) => (a.beta[c]! + hazeExt(a) * (a.haze?.albedo[c] ?? 1)) * rho;
 
@@ -181,8 +183,10 @@ export function readMultiple(l: AirLuts, h: number, muS: number, out: number[]):
 }
 
 /** A world's air shape in its own radius from the kernel's optics (atmosphere.ts `Air`) and its radius in metres. */
-export function airShapeOf(air: { rayleigh_m: [number, number, number]; scale_height_m: number }, radius_m: number): AirShape {
-  return { beta: air.rayleigh_m.map((b) => b * radius_m) as [number, number, number], scale_height: air.scale_height_m / radius_m };
+export function airShapeOf(air: { rayleigh_m: [number, number, number]; scale_height_m: number; absorb_m?: [number, number, number] }, radius_m: number): AirShape {
+  const shape: AirShape = { beta: air.rayleigh_m.map((b) => b * radius_m) as [number, number, number], scale_height: air.scale_height_m / radius_m };
+  if (air.absorb_m && air.absorb_m.some((x) => x > 0)) shape.absorb = air.absorb_m.map((x) => x * radius_m) as [number, number, number];
+  return shape;
 }
 
 export const AIR_LUT_REFS = [{ what: "Transmittance and multiple-scattering look-up tables for sky and aerial perspective", cite: "Hillaire 2020, Computer Graphics Forum 39(4), 13-22", url: "https://doi.org/10.1111/cgf.14050" }];

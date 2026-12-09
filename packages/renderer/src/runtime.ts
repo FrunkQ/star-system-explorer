@@ -18,7 +18,7 @@ import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from
 import { REST_FRAMES, type RestState } from "./still.ts";
 import { createStage, type Stage, type StageFrame, type StageScene } from "./stage/stage.ts";
 import type { StageCamera } from "./stage/project.ts";
-import { globeScene, type GlobeLook } from "./globe-scene.ts";
+import { globeScene, underWorn, type GlobeLook } from "./globe-scene.ts";
 import type { TrueBody } from "./true-body.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
@@ -31,9 +31,9 @@ export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
 export const TRUE_RELIEF = 0;
 import { exposeAurora, type AuroraDraw, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
 import { STAR_LIGHT } from "./star-light.ts";
+import { luxOfStar } from "./lights.ts";
 
 /** The Sun's light at 1 au, W/m² (Kopp and Lean 2011), when a world's own is not handed in. */
-const SOLAR_FLUX_1AU = constant("S_sun");
 
 /** The air in render units for the canvas painter (canvas.ts): coefficients and scale height per globe radius, its top. */
 export interface AirRender {
@@ -65,8 +65,9 @@ export interface GlobeRunOptions {
   label: string;
   /** The world's air facts (absent or null: no air, and the atmosphere pass draws nothing). */
   air?: AirFacts | null;
-  /** The world's aurora (aurora.ts `planAurora` from read_field), its radius, and the star's light at it in W/m² (for Eye). */
-  aurora?: { plan: AuroraPlan; radius_m: number; flux_w_m2?: number } | null;
+  /** The world's aurora (aurora.ts `planAurora` from read_field), its radius, and its star's light there (W/m² and the
+   * star's temperature, aurora.ts `starFluxAt`): the shells are exposed against it as the eye weighs it. */
+  aurora?: { plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number } } | null;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
   /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
@@ -205,7 +206,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     if (!o.aurora) return "No aurora drawn: the kernel has not read this world's field.";
     if (!pass) return `${o.aurora.plan.note} Drawn in True on the GPU only.`;
     const cav = o.aurora.plan.caveats.length ? ` Not yet: ${o.aurora.plan.caveats.join("; ")}.` : "";
-    return `${o.aurora.plan.note}${d ? ` ${d.says}` : ""}${o.aurora.flux_w_m2 ? "" : d && pass.exposure === "eye" ? " The star's light here is taken as the Sun's at Earth." : ""}${cav}`;
+    return `${o.aurora.plan.note}${d ? ` ${d.says}` : ""}${o.aurora.star ? "" : d && pass.exposure === "eye" ? " The star's light here is taken as the Sun's at Earth." : ""}${cav}`;
   };
   let lastStatus: GlobeStatus | null = null;
 
@@ -301,7 +302,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
+    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
     return { pl, surface, airNow, auNow, auPass };
   }
 
@@ -317,7 +318,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? null : stored, wire: o.wire ?? null });
+    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null });
   }
 
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {

@@ -61,7 +61,7 @@ fn a_new_volatile_on_the_sheet_gets_frost_and_cloud_with_no_code() {
     // A fixture pack adds "xenoice", with a triple point, a Clausius-Clapeyron
     // curve and a colour: nothing else.
     let fx = pack(
-        r#"{"format": "sse.pack/1", "id": "test.xenoice", "version": "0.1.0", "kind": ["physics"],
+        r#"{"format": "sse.pack/2", "id": "test.xenoice", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"reference": {
           "sources": [{"id": "made-up", "text": "Fictional, for the W8 test"}],

@@ -32,8 +32,10 @@ export class Governor {
   /** The longest frame seen, for the badge. */
   peak = 0;
   #over = 0;
+  #overMs = 0;
   #under = 0;
   #settle = 0;
+  #settleMs = 0;
   #upAfter: number;
   #lastUp = -1;
   #frames = 0;
@@ -55,8 +57,13 @@ export class Governor {
   sample(ms: number, predictUp?: (level: number) => number | null): GovernorMove {
     this.#frames++;
     if (!(ms >= 0) || !Number.isFinite(ms)) return null;
+    // Settling and stepping down are counted in frames, or in time where frames are slow: the same wall time as that
+    // many frames at the budget (at least one frame to settle, two over). A frame of half a second (a GPU in software)
+    // otherwise took fourteen frames, seven seconds, for every step, and the page waited on each (7 Dec 2026).
     if (this.#settle > 0) {
       this.#settle--;
+      this.#settleMs -= ms;
+      if (this.#settleMs <= 0) this.#settle = 0;
       return null;
     }
     const a = this.#o.alpha;
@@ -64,12 +71,15 @@ export class Governor {
     this.peak = Math.max(this.peak, ms);
     if (this.ewma > this.budget_ms) {
       this.#over++;
+      this.#overMs += ms;
       this.#under = 0;
     } else {
       this.#over = 0;
+      this.#overMs = 0;
       this.#under = this.ewma < this.budget_ms * this.#o.up_margin ? this.#under + 1 : 0;
     }
-    if (this.#over >= this.#o.down_after && this.level < this.max) {
+    const longOver = this.#over >= 2 && this.#overMs >= this.#o.down_after * this.budget_ms;
+    if ((this.#over >= this.#o.down_after || longOver) && this.level < this.max) {
       // A step up taken back soon after: be slower to try again.
       if (this.#lastUp >= 0 && this.#frames - this.#lastUp < this.#upAfter * 2) this.#upAfter = Math.min(this.#upAfter * 2, 3600);
       this.level++;
@@ -99,8 +109,10 @@ export class Governor {
 
   #reset() {
     this.#over = 0;
+    this.#overMs = 0;
     this.#under = 0;
     this.#settle = this.#o.settle;
+    this.#settleMs = this.#o.settle * this.budget_ms;
     // Carry the smoothed time forward: the next level is judged on its own frames from here.
     this.ewma = Number.NaN;
   }

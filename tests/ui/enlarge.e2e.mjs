@@ -8,8 +8,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import assert from "node:assert/strict";
+import { chromium } from "./harness.mjs";
 
 const root = new URL("../../", import.meta.url).pathname;
 const dir = mkdtempSync(join(tmpdir(), "sse-enlarge-"));
@@ -22,7 +22,6 @@ const server = createServer((req, res) => {
     res.writeHead(404).end();
   }
 }).listen(0);
-const { chromium } = createRequire(import.meta.url)("playwright");
 /** Pixels across the edge: those between 10% and 90%. */
 const width = (xs) => xs.filter((v) => v > 0.1 && v < 0.9).length;
 try {

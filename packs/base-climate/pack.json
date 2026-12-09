@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-climate",
  "version": "0.1.0",
  "kind": [
@@ -78,7 +78,8 @@
      "orbit_steps": 48,
      "node_steps": 8,
      "hour_steps": 48,
-     "source": "SH1: how finely the climate sums the light a body or a ring in the way takes. orbit_steps: points across the stretch of a relative orbit where the two discs can overlap; node_steps: positions of a tilted orbit's turning node, averaged over because the node turns in years to centuries; hour_steps: points across the sunlit half of a day under a ring. Quadrature resolution, not physics (handover/packages/SH1.md)."
+     "whole_year_below": 0.001,
+     "source": "SH1: how finely the climate sums the light a body or a ring in the way takes. orbit_steps: points across the stretch of a relative orbit where the two discs can overlap; node_steps: positions of a tilted orbit's turning node, averaged over because the node turns in years to centuries; hour_steps: points across the sunlit half of a day under a ring. Quadrature resolution, not physics (handover/packages/SH1.md). whole_year_below (GA2): when everything in the way takes less than this share of the year's light, each moment's light is the open light times the year's kept share: the year's light stays right and only how the take spreads over the year is dropped; Phobos and Deimos take about 1e-5 of Mars's, and summing them at every moment of 201 ice-age samples cost 1.7 s (handover/packages/GA2-first-visit-speed.md)."
     },
     "wind10": {
      "gust_share": 0.5,
@@ -658,7 +659,9 @@
      "migration_steps": 40,
      "migration_span_yr": 1000000.0,
      "frost_emissivity": 0.9,
-     "source": "W8 part 2: frost pins the ground at the main gas's frost point (Fray and Schmitt 2009's curves on the master data sheet); latent heat from the curve's slope; the gas's partial pressure is its inventory less the ground's ice (vapour-pressure buffering, Bertrand and Forget 2016; Forget et al. 2017). Without ground ice the air is the inventory and the given mean pressure holds; with it, a year's change carries forward until a band would run out."
+     "frost_albedo": {"co2": 0.45, "h2o": 0.43},
+     "ground_shift_max": 0.3,
+     "source": "W8 part 2: frost pins the ground at the main gas's frost point (Fray and Schmitt 2009's curves on the master data sheet); latent heat from the curve's slope; the gas's partial pressure is its inventory less the ground's ice (vapour-pressure buffering, Bertrand and Forget 2016; Forget et al. 2017). Without ground ice the air is the inventory and the given mean pressure holds; with it, a year's change carries forward until a band would run out. IC1: a frosted band reflects with the frost's own Bond albedo, mixed with the ground's by the share its depth hides (sse.surface.snow_cover_fraction), and each year the bare ground's albedo steps toward keeping the world's year-round, sunlight-weighted albedo at its Bond albedo, by the bare ground's share of the sunlight, at most 0.3 either way (docs/fudges.md). CO2 frost 0.45: Pollack et al. 1993's best fit to the Viking pressures and cap edges, which they found consistent with photometry, and between Gary-Bicas et al. 2020's MCS means of 0.39 (north) and 0.51 (south). Water ice 0.43: Mars's dusty north residual cap in late summer, Viking IRTM (Kieffer et al. 1976). A frost not listed keeps the ground's albedo. Nitrogen is left out on purpose: a world covered in it (Pluto, Triton) already carries its frost's brightness in its catalogued Bond albedo, and with New Horizons' 0.83 (Lewis et al. 2021) the buffered ice runs to whichever pole wins, the sensitivity Forget et al. 2017 report, which the one-band-per-latitude model cannot check (docs/fudges.md)."
     }
    }
   }

@@ -113,7 +113,10 @@ fn intrigue_is_optional_seeded_and_gm_only() {
     // With every chance at 1 the hooks all land, and the GM sees them; a
     // player sees none (the tags carry no tier: GM-only until disclosed).
     let mut sure = pack("packs/intrigue/pack.json");
-    for r in sure["provides"]["other"]["rules"].as_array_mut().unwrap() {
+    for r in sure["provides"]["other"]["tag_rules"]
+        .as_array_mut()
+        .unwrap()
+    {
         r["chance"] = 1.0.into();
     }
     let (mut k, sys) = sol_with(stack(vec![pack("packs/base-hooks/pack.json"), sure]));
@@ -135,12 +138,12 @@ fn intrigue_is_optional_seeded_and_gm_only() {
     let view = "survey";
     let r = send(
         &mut k,
-        serde_json::json!({"op": "grant", "address": earth, "audience": "players", "view": view, "at_s": 0}),
+        serde_json::json!({"op": "grant", "address": earth, "audience": "crew", "view": view, "at_s": 0}),
     );
     assert_eq!(r["type"], "granted", "{r}");
     let r = send(
         &mut k,
-        serde_json::json!({"op": "scene", "audience": "players", "scope": sys, "at_s": 0}),
+        serde_json::json!({"op": "scene", "audience": "crew", "scope": sys, "at_s": 0}),
     );
     assert_eq!(r["type"], "scene", "{r}");
     assert!(!r["scene"]["subjects"].as_array().unwrap().is_empty());

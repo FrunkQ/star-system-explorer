@@ -46,7 +46,8 @@ fn note(said: &mut Vec<String>, s: String) {
 #[derive(Clone, PartialEq)]
 enum Key {
     Deck(String, f64),
-    Haze(String, [f64; 3], f64, f64),
+    /// Kind, stand-in colour, radius µm, reference wavelength nm, absorption factor.
+    Haze(String, [f64; 3], f64, f64, f64),
 }
 
 /// What is the same for every cell of one world: the eye, the star's light,
@@ -240,6 +241,7 @@ struct HazeAsk {
     radius_um: u64,
     colour: [u64; 3],
     at_nm: u64,
+    absorption: u64,
 }
 
 impl Book {
@@ -278,6 +280,7 @@ impl Book {
             radius_um: a.particle_radius_um.to_bits(),
             colour: a.colour.map(f64::to_bits),
             at_nm: haze_at_nm(a).to_bits(),
+            absorption: a.absorption.to_bits(),
         };
         if let Some((_, i, rule)) = self.hazes.iter().find(|(k, _, _)| *k == ask) {
             return Ok((*i, rule.depth(a.optical_depth)));
@@ -292,7 +295,13 @@ impl Book {
             };
         let i = self.index(
             sheet,
-            Key::Haze(a.kind.clone(), a.colour, radius_um, haze_at_nm(a)),
+            Key::Haze(
+                a.kind.clone(),
+                a.colour,
+                radius_um,
+                haze_at_nm(a),
+                a.absorption,
+            ),
             said,
         )?;
         self.hazes.push((ask, i, rule));
@@ -351,9 +360,25 @@ impl Book {
                 }
                 m
             }
-            Key::Haze(kind, colour, radius_um, at) => {
+            Key::Haze(kind, colour, radius_um, at, absorption) => {
                 match self.haze_optics(sheet, kind, radius_um * 1e-6)? {
-                    Some(optics) => Material::new(&optics, HAZE_G, *at, 0.0, wl)?,
+                    Some(optics) => {
+                        // L4: a photochemical haze's particles darker or paler than the sheet's by the
+                        // sunlight they have taken in.
+                        let optics = match optics {
+                            Optics::Index {
+                                mut table,
+                                radius_m,
+                            } if *absorption != 1.0 => {
+                                for k in table.k.iter_mut() {
+                                    *k *= absorption.max(0.0);
+                                }
+                                Optics::Index { table, radius_m }
+                            }
+                            o => o,
+                        };
+                        Material::new(&optics, HAZE_G, *at, 0.0, wl)?
+                    }
                     None => {
                         let ang = if *at != 550.0 {
                             note(said, format!("{kind}: drawn from its stand-in colour, its depth carried from {at} nm to the visible by the stand-in's slope, until the sheet holds its optics"));
@@ -467,7 +492,7 @@ mod gallery {
     use sse_weather::{Date, WeatherBlock};
 
     fn mean(c: &sse_climate::Conditions) -> [f64; 3] {
-        let block = sse_weather::scenario::block();
+        let block = sse_weather::rules::in_force();
         let key = TileKey::new(0, 0, 0, 0).unwrap();
         let tile = block.field(c, Date { day: 0.0 }, key, 8, &[]);
         let sheet = sse_reference::Reference::base();

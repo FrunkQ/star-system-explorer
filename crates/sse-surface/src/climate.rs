@@ -171,7 +171,7 @@ pub fn conditions(
         obliquity_deg,
         year_days,
         eccentricity: place.map(|p| p.e).unwrap_or(0.0),
-        perihelion_lon_deg: x.perihelion_lon_deg.unwrap_or(0.0),
+        perihelion_lon_deg: x.perihelion_lon_deg.or(b.perihelion_ls_deg).unwrap_or(0.0),
         flux_w_m2: flux,
         albedo,
         t_surface_k: t,
@@ -444,8 +444,10 @@ pub fn land_extra(
     let h = match orbit_run {
         Some(h) => h,
         None => {
-            own = crate::plates::history(&os, env, seed, epoch_gyr);
-            &own
+            // The Orbit atlas's own plate run, from the store (stage
+            // `surface.plates`): never run a second time for the weather.
+            own = crate::kept::plates(&os.plates, env, seed, epoch_gyr);
+            &*own
         }
     };
     let raw = crate::wear::base_heights(&os, env, seed, h);

@@ -5,9 +5,9 @@
   region. Features sit at their heights. The ladder beside it lists the
   same things top to bottom in words, and under a picked line the kernel's
   physics notes for it. Stack, ladder and notes come from the kernel
-  (read_world_stack): by the body's address, else by the P4 fixture the
-  campaign names for it. It draws what the stack says and nothing else:
-  no stack, no picture.
+  (read_world_stack), which builds the stack for any world from its own
+  results, so an edit to the world reaches the cut. It draws what the stack
+  says and nothing else: no stack, no picture.
 -->
 <script lang="ts">
   import { cutRadius, formatKm, viewOptions, DEFAULT_VIEW, kindPhrase, regionCounts, type Json, type LadderLine, type WorldStackRead, type SystemScene, type ViewContext, type WorldShell, type WorldStack } from "../../../ui-contract/src/index.ts";
@@ -18,32 +18,24 @@
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
-  // The worlds the kernel has a stack for, offered when the one picked has none (a name alone is not a stack: ask).
-  let withStacks = $state<typeof scene.subjects>([]);
-  $effect(() => {
-    const named = scene.subjects.filter((s) => s.world_fixture);
-    let live = true;
-    Promise.all(named.map(async (s) => ((await ctx.session.readWorldStack({ fixture: s.world_fixture! })).ok ? s : null))).then((ok) => {
-      if (live) withStacks = ok.filter((s) => s !== null);
-    });
-    return () => (live = false);
-  });
-  // The kernel's read for the selected body: by address first, then by the fixture the campaign names.
+  // The kernel's read for the selected body, read again after any change to the campaign (an edit reaches the cut).
   let read = $state<WorldStackRead | null>(null);
+  let why = $state("");
   let loading = $state(false);
   let gen = 0;
   $effect(() => {
     const sub = subject;
+    void ws.revision;
     const g = ++gen;
-    read = null;
-    if (!sub) return;
+    if (!sub) return void ((read = null), (why = ""));
+    if (read?.body !== sub.address) read = null;
     loading = true;
     (async () => {
-      let r = await ctx.session.readWorldStack({ body: sub.address });
-      if (!r.ok && r.code === "no_world_stack" && sub.world_fixture) r = await ctx.session.readWorldStack({ fixture: sub.world_fixture });
+      const r = await ctx.session.readWorldStack({ body: sub.address });
       if (g !== gen) return;
       loading = false;
       read = r.ok && !r.result.invalid.length ? r.result : null;
+      why = r.ok ? (r.result.invalid.length ? r.result.invalid.map((i) => `${i.at}: ${i.message}`).join("; ") : "") : r.message;
     })();
   });
   const w = $derived<WorldStack | undefined>(read?.stack);
@@ -177,20 +169,14 @@
           </ol>
         {/if}
       </div>
-      {#if read?.source.startsWith("fixture:")}<p class="note" role="note">The kernel serves this stack from its P4 fixture "{read.source.slice(8)}" until it builds world stacks from each world's history.</p>{/if}
+      {#if read?.held?.length}<p class="note" role="note" data-held>Not shown yet: {read.held.join("; ")}.</p>{/if}
       {#if read?.problems.length}<p class="note problem" role="note">Physics problems: {read.problems.map((p) => `${p.at}: ${p.message}`).join("; ")}</p>{/if}
     </Card>
   {:else}
     <Card title={subject ? (loading ? subject.label : `${subject.label}: no cutaway yet`) : "Nothing selected"}>
       <p class="note">
-        {subject ? (loading ? "Asking the kernel for its world stack…" : "The kernel has no world stack for this body yet, so there is nothing true to draw.") : "Pick a world on the chart to cut it open."}
-        {#if withStacks.length}Worlds with a stack:{/if}
+        {subject ? (loading ? "Asking the kernel for its world stack…" : `There is nothing true to draw: ${why || "the kernel has no world stack for this body"}.`) : "Pick a world on the chart to cut it open."}
       </p>
-      {#if withStacks.length}
-        <ul class="pick">
-          {#each withStacks as s (s.address)}<li><button type="button" class="linkbtn" onclick={() => ws.select(s.address)}>{s.label}</button></li>{/each}
-        </ul>
-      {/if}
     </Card>
   {/if}
 </div>
@@ -293,18 +279,5 @@
   }
   .problem {
     color: var(--sse-accent-ink, var(--sse-accent));
-  }
-  .pick {
-    margin: 6px 0 0;
-    padding-left: 18px;
-  }
-  .linkbtn {
-    font: inherit;
-    color: var(--sse-accent);
-    background: none;
-    border: 0;
-    padding: 0;
-    text-decoration: underline;
-    cursor: pointer;
   }
 </style>

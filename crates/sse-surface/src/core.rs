@@ -27,7 +27,7 @@ pub const CORE_VERSION: &str = "core-history-v1";
 
 use sse_core::sheet::{M_EARTH, R_EARTH_MEAN as R_EARTH, R_GAS};
 
-pub const REFS: [&str; 11] = [
+pub const REFS: [&str; 12] = [
     "Stevenson, D. J., Spohn, T. and Schubert, G. 1983, Icarus 54, 466: magnetism and thermal evolution of the terrestrial planets. doi:10.1016/0019-1035(83)90241-5",
     "Driscoll, P. and Bercovici, D. 2014, Physics of the Earth and Planetary Interiors 236, 36: on the thermal and magnetic histories of Earth and Venus (lower-mantle viscosity jump, local critical Rayleigh number). doi:10.1016/j.pepi.2014.08.004",
     "Solomatov, V. S. and Moresi, L.-N. 2000, JGR 105, 21795: scaling of time-dependent stagnant lid convection. doi:10.1029/2000JB900197",
@@ -38,6 +38,7 @@ pub const REFS: [&str; 11] = [
     "Christensen, U. R. 2010, Space Science Reviews 152, 565: dynamo scaling laws (the field from the convected buoyancy flux). doi:10.1007/s11214-009-9553-2",
     "Hirschmann, M. M. 2000, Geochemistry, Geophysics, Geosystems 1, 1042: mantle solidus, experimental constraints and the effects of peridotite composition (the dry solidus fit). doi:10.1029/2000GC000070",
     "Moore, W. B. and Webb, A. A. G. 2013, Nature 501, 501: heat-pipe Earth (volcanism carrying a lid world's heat). doi:10.1038/nature12473",
+    "Alfè, D., Price, G. D. and Gillan, M. J. 2002, Physical Review B 65, 165118: iron under Earth's core conditions, liquid-state thermodynamics and the melting curve from first principles (the liquid's Grüneisen parameter about 1.5). doi:10.1103/PhysRevB.65.165118",
     "Zeng, L. and Jacobsen, S. B. 2017, ApJ 837, 164: a simple analytical model for rocky planet interiors (core radius about the square root of the core mass fraction). doi:10.3847/1538-4357/aa6266",
 ];
 
@@ -50,6 +51,10 @@ pub struct CoreSettings {
     pub k_core: f64,
     pub alpha_core: f64,
     pub cp_core: f64,
+    /// The liquid core's Grüneisen parameter: along its adiabat temperature
+    /// rises as density to this power, T ∝ ρ^γ (Alfè, Price and Gillan
+    /// 2002 find about 1.5 for liquid iron at core conditions).
+    pub gruneisen_core: f64,
     /// Latent and gravitational energy per kg of inner core frozen, J/kg.
     pub latent_j_kg: f64,
     pub gravitational_j_kg: f64,
@@ -59,8 +64,11 @@ pub struct CoreSettings {
     /// Magnesium oxide let out per kelvin of core cooling (mass fraction).
     /// Zero switches the magnesium route off.
     pub mg_per_k: f64,
-    /// Melting point of the core alloy over pure iron's, per unit mass
-    /// fraction of light elements (a stand-in until MP21's iron rows).
+    /// Melting point of the core alloy below pure iron's, as a share of it,
+    /// per unit mass fraction of light elements: a linear stand-in until
+    /// MP21's iron rows, sized to the published drop (about 700 K below
+    /// pure iron's 6,230 K at 330 GPa for Earth's 0.1, Anzellini et al.
+    /// 2013 citing Alfè et al.).
     pub melt_depression_per_light: f64,
     /// Light elements in the core when the body does not say.
     pub light_fraction: f64,
@@ -109,11 +117,12 @@ impl Default for CoreSettings {
             k_core: 75.0,
             alpha_core: 1.25e-5,
             cp_core: 840.0,
+            gruneisen_core: 1.5,
             latent_j_kg: 7.5e5,
             gravitational_j_kg: 3.0e5,
             icb_density_jump: 0.05,
             mg_per_k: 1.0e-5,
-            melt_depression_per_light: 1.0,
+            melt_depression_per_light: 1.124,
             light_fraction: 0.1,
             k_lower_mantle: 10.0,
             nucleation_undercooling_k: 150.0,
@@ -523,9 +532,20 @@ fn tw(w: f64) -> String {
     }
 }
 
-/// Melting point of iron, K, at `p_gpa` (Anzellini et al. 2013, Simon-Glatzel).
-fn iron_melt_k(p_gpa: f64) -> f64 {
-    1991.0 * m::pow(((p_gpa - 5.2) / 27.39 + 1.0).max(1e-6), 1.0 / 2.38)
+/// Melting point of iron, K, at `p_gpa`: Anzellini et al. 2013's two Simon
+/// lines, face-centred (γ) iron's below the γ-ε-liquid triple point at
+/// 98.5 GPa and 3,712 K (their eq. 2), hexagonal (ε) iron's above it (eq. 3,
+/// fitted 50 to 205 GPa, 6,230 K at the inner core boundary's 330 GPa).
+/// Every core deeper than the triple point melts on the ε line: the γ line
+/// carried past it gives iron 400 K too low a melting point at 330 GPa.
+pub(crate) fn iron_melt_k(p_gpa: f64) -> f64 {
+    const P_TP: f64 = 98.5;
+    const T_TP: f64 = 3712.0;
+    if p_gpa <= P_TP {
+        1991.0 * m::pow(((p_gpa - 5.2) / 27.39 + 1.0).max(1e-6), 1.0 / 2.38)
+    } else {
+        T_TP * m::pow((p_gpa - P_TP) / 161.2 + 1.0, 1.0 / 1.72)
+    }
 }
 
 /// Pressure at radius `rc` under a mantle of mean density `rho_m` from `rc`
@@ -719,26 +739,42 @@ pub fn core_history(
     let melt =
         |p_pa: f64| iron_melt_k(p_pa / 1e9) * (1.0 - s.melt_depression_per_light * light).max(0.3);
     let p_at = |rr: f64| p_cmb + 2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * (rc * rc - rr * rr);
-    // The core's adiabat: T(r) = T_cmb exp((R_c² − r²) / D²).
-    let d2 = 3.0 * s.cp_core / (2.0 * m::PI * s.alpha_core * rho_c * g_n);
+    // The core's adiabat: temperature rises as the liquid's density to its
+    // Grüneisen parameter, T(r) = T_cmb (ρ(r) / ρ(R_c))^γ, the density
+    // iron's own compression at the pressure there (the Vinet law that sized
+    // the core). Both it and the melting curve are functions of radius
+    // alone, so they are tabled once: `ad[i]` the adiabat over T_cmb and
+    // `freeze_at[i]` the melting point over it, the T_cmb at which radius i
+    // sits exactly on the melting curve.
+    const NR: usize = 128;
+    let rho_at = |rr: f64| vinet_compression(p_at(rr) / 1e9, s.iron_k0_gpa, s.iron_k0_prime);
+    let rho_top = rho_at(rc);
+    let ad: Vec<f64> = (0..=NR)
+        .map(|i| {
+            m::pow(
+                rho_at(rc * i as f64 / NR as f64) / rho_top,
+                s.gruneisen_core,
+            )
+        })
+        .collect();
+    let freeze_at: Vec<f64> = (0..=NR)
+        .map(|i| melt(p_at(rc * i as f64 / NR as f64)) / ad[i])
+        .collect();
+    // The inner core at `t_cmb`: out to where the adiabat meets the melting
+    // curve, walking out from the centre (frozen where t_cmb is below
+    // `freeze_at`) and interpolating the crossing.
     let inner = |t_cmb: f64| -> f64 {
-        let f = |rr: f64| melt(p_at(rr)) - t_cmb * m::exp((rc * rc - rr * rr) / d2);
-        if f(0.0) <= 0.0 {
+        if t_cmb >= freeze_at[0] {
             return 0.0;
         }
-        if f(rc) >= 0.0 {
-            return rc;
-        }
-        let (mut lo, mut hi) = (0.0, rc);
-        for _ in 0..30 {
-            let mid = 0.5 * (lo + hi);
-            if f(mid) > 0.0 {
-                lo = mid;
-            } else {
-                hi = mid;
+        for i in 1..=NR {
+            if t_cmb >= freeze_at[i] {
+                let (a, b) = (freeze_at[i - 1], freeze_at[i]);
+                let f = (a - t_cmb) / (a - b).max(1e-12);
+                return rc * ((i - 1) as f64 + f) / NR as f64;
             }
         }
-        lo
+        rc
     };
     let adiabat_ratio = m::exp(rock.alpha * g_s * d / rock.cp);
     let eps_m = 0.5 * (1.0 + adiabat_ratio);
@@ -748,9 +784,11 @@ pub fn core_history(
         let mut num = 0.0;
         let mut den = 0.0;
         for i in 0..n {
-            let rr = rc * (i as f64 + 0.5) / n as f64;
-            let w = rr * rr;
-            num += w * m::exp((rc * rc - rr * rr) / d2);
+            let x = (i as f64 + 0.5) / n as f64;
+            let w = x * x;
+            let j = x * NR as f64;
+            let k = (j as usize).min(NR - 1);
+            num += w * (ad[k] + (ad[k + 1] - ad[k]) * (j - k as f64));
             den += w;
         }
         num / den
@@ -856,7 +894,11 @@ pub fn core_history(
     let mut rock_prev = 0.0;
     let age = b.age_gyr.max(0.0);
     let start = (b.magma_end_myr / 1000.0).clamp(0.0, age);
-    let mut t_u = s.t_mantle_start_k;
+    // The mantle starts where its magma ocean froze, but never colder than
+    // its own surface: a world whose surface is hotter than that (a lava
+    // world close to a bright star) keeps its magma ocean, and a mantle
+    // under it cannot be colder than the rock above it.
+    let mut t_u = s.t_mantle_start_k.max(t_s + 1.0);
     // The core's start (HF7.2): metal last met molten rock at a share of the
     // core-mantle boundary's pressure, on the rock's liquidus there, and
     // warmed on its own adiabat sinking to the core (Rubie et al. 2015). A
@@ -1289,7 +1331,7 @@ pub fn core_history(
         let q_cond = q_cond + ice_heat;
         // The core: cooling plus freezing pays for what leaves its top.
         if !nucleated {
-            let under = melt(p_at(0.0)) - t_c * m::exp(rc * rc / d2);
+            let under = melt(p_at(0.0)) - t_c * ad[0];
             if under >= s.nucleation_undercooling_k {
                 // The undercooled centre freezes at once to the size the
                 // melting curve allows; its latent heat warms the core back.
@@ -1634,8 +1676,20 @@ pub fn core_history(
         // give exactly, so the heat sum closes whatever the halving left.
         let g = at(t_new);
         let mut t_next = t_u + (gain(&g) * h_s - (g.e_phi - e_phi)) / c_m;
+        // The mantle loses at most the heat it holds above its surface (the
+        // rule the lid's own losses follow below): flows read at the floor
+        // of a world whose surface is as hot as its mantle (a lava world)
+        // cannot take it colder than its surface, and what it cannot pay
+        // never leaves through the surface.
+        let floor_short = if t_next < floor {
+            let s = (floor - t_next) * c_m / h_s;
+            t_next = floor;
+            s
+        } else {
+            0.0
+        };
         let (lid_next, lid_store, q_surf) = if mobile {
-            (lid, 0.0, (g.q_m + g.h_cr) * a_s + g.hm)
+            (lid, 0.0, (g.q_m + g.h_cr) * a_s + g.hm - floor_short)
         } else {
             let lid_next = grow(lid, t_next, &g, h_s);
             let (q_s, q_b) = conduct(g.t_lb, lid_next, g.h_cr, g.burial);
@@ -1665,7 +1719,7 @@ pub fn core_history(
             (
                 lid_next,
                 -a_s * a2 * (lid_next - lid),
-                q_s * a_s + g.he + pours - short,
+                q_s * a_s + g.he + pours - short - floor_short,
             )
         };
         #[cfg(test)]

@@ -68,7 +68,7 @@ test("today's ISS has the shape of the real one: the truss about 100 m across, t
 });
 
 test("a pack in the stack hands its parts and assemblies to the builder", () => {
-  const pack = { format: "sse.pack/1", provides: { other: { files: { builds: "builds/" }, builds: { parts: "builds/parts.json", assemblies: ["builds/iss.json"] } } } };
+  const pack = { format: "sse.pack/2", provides: { other: { files: { builds: "builds/" }, builds: { parts: "builds/parts.json", assemblies: ["builds/iss.json"] } } } };
   const files: Record<string, unknown> = { "builds/parts.json": { parts: HIST }, "builds/iss.json": ISS };
   const bundled = bundlePack(pack, (p: string) => (files[p] ?? null) as never, () => Object.keys(files));
   assert.deepEqual(bundled.problems, []);
@@ -78,16 +78,17 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
 });
 
 test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
-  const { buildTotals } = await import("../src/ship-build.ts");
+  const { buildLayout } = await import("../src/ship-build.ts");
+  const { heldPack, shipKernel } = await import("./ship-kernel.ts");
   const { build } = assemblyAt(ISS, "2025-01-01");
-  const { placed } = placeBuild(build, PALETTE);
-  const t = buildTotals(build, placed, {}, BASE.mass_by_kind ?? []);
+  const k = await shipKernel([heldPack({ "builds/parts.json": { parts: HIST } })]);
+  const t = await k.sums({ build }).then((s) => buildLayout(build, PALETTE, s, 2026).totals).finally(() => k.close());
   assert.deepEqual(t.unmassed, []);
   // The elements as launched add to about 300 t; the real station is about 420 t with the racks and supplies carried
   // up since, and its visiting craft, none of which is here yet.
   assert.ok(t.dry_t > 280 && t.dry_t < 340, `${t.dry_t}`);
   // Arrays are inside the truss that carried them up.
-  assert.match(t.mass_from["s6-wing-a"]!, /inside S6 truss/);
+  assert.match(t.mass_said["s6-wing-a"]!, /inside S6 truss/);
 });
 
 test("the robot arms: Canadarm2 on Destiny from 2001, on the truss's base from 2002 and bent over it; Kibo's and Nauka's stowed", () => {

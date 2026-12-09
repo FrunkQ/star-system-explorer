@@ -40,6 +40,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uL = uniform(new Vector3(0, 0, 1));
   const uSun = uniform(STAR_LIGHT);
   const uBeta = uniform(new Vector3(...shape.beta));
+  // LT3: the gas's own absorption (methane's red bands), extinction only.
+  const uAbs = uniform(new Vector3(...(shape.absorb ?? [0, 0, 0])));
   const uH = uniform(shape.scale_height);
   // PQ4: the weather's haze in the same shell (air-luts.ts): its extinction at the ground, each colour's share it
   // scatters, and its forward-throwing phase (Henyey-Greenstein).
@@ -90,7 +92,7 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const muS = dot(p, uL).div(r);
       const tSun = texture(tTex, uvOf(muS, h, TRANS_W, TRANS_H)).xyz;
       const psi = texture(mTex, uvOf(muS, h, MS_N, MS_N)).xyz;
-      const ext = sigma.add(hazeE);
+      const ext = sigma.add(uAbs.mul(rho)).add(hazeE);
       const tv = exp(tau.add(ext.mul(ds).mul(0.5)).negate());
       // Single scattering by each kind with its own phase, and the many-times-scattered light by both.
       const single = tSun.mul(sigma.mul(rayleigh).add(hazeS.mul(henyey)));

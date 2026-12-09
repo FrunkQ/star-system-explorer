@@ -9,9 +9,10 @@
   without a GPU draws the dots turned on a canvas.
 -->
 <script lang="ts">
+  import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { basis, createStage, cubeEdges, DRAG_SLOP_PX, keyCam, mixCss, SPACE_CSS, starCss, turnCam, webThreads, webGlow, webLights, webMarks, webParcelLevels, wheelCam, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, type SeenFrom, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
+  import { constant, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -26,6 +27,7 @@
     aim = null,
     inner = null,
     wire = null,
+    onport,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -53,6 +55,8 @@
     inner?: { radius_mpc: number; alpha: number } | null;
     /** Wireframe (WF2): the web in this look (wire-look.ts), its threads drawn as the bent grid; null draws 3D. */
     wire?: WireLook | null;
+    /** The camera's port (step E): handed up once the stage is made, null when it goes. */
+    onport?: (p: ViewPort | null) => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -122,7 +126,7 @@
   // The one world stage (renderer stage/stage.ts): its GPU, or the same layers projected by hand on the 2D canvas.
   $effect(() => {
     const el = canvas?.parentElement;
-    if (!canvas || !canvas2d || !el) return;
+    if (!canvas || !canvas2d || !el || !host) return;
     const st = createStage({
       host: el,
       canvas,
@@ -134,21 +138,49 @@
       rest: 0,
       frame,
       paint2d,
+      // The one camera controller (renderer stage/control.ts) on the focusable box: drag turns (with a mouse the choice
+      // becomes Free), wheel and arrows, none while a journey carries the camera; and the port, the camera as a pose in
+      // metres about the cube's centre (comoving).
+      camera: {
+        target: host,
+        get: cam,
+        set: setCam,
+        limits: () => limits,
+        fovY: () => FOV,
+        enabled: () => !aim,
+        touchTurns: () => seen === "free",
+        onturned: () => seen !== "free" && onturned?.(),
+        ignore: "button, [data-picture-notes]",
+        scrolls: "[data-picture-notes]",
+        toPose: (c) => (aim ? null : poseOfOrbit(c, camFrame())),
+        fromPose: (p, now) => {
+          if (aim) return "a journey is carrying this view's camera";
+          const c = orbitOfPose(p, camFrame(), limits);
+          return typeof c === "string" ? c : { ...now, ...c, pan: [0, 0] };
+        },
+      },
       onstatus: (s) => {
         using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
         reason = s.reason;
       },
     });
     stage = st;
+    untrack(() => onport)?.(st.port);
     return () => {
+      untrack(() => onport)?.(null);
       st.dispose();
       stage = null;
     };
   });
   // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
   $effect(() => {
-    void [stage, w, h, eye, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads];
+    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads];
     untrack(() => stage?.invalidate());
+  });
+  // The camera moved (the slow turn, a framing, the zoom buttons, the hand, the port): it draws and tells the port.
+  $effect(() => {
+    void [stage, eye];
+    untrack(() => stage?.moved());
   });
 
   const LIGHT = starCss(WEB_LIGHT_K);
@@ -215,7 +247,7 @@
           items: [],
           rings,
           dots: marks.map((m) => ({ points: m.points.map(rel), colour: m.name === "galaxy" ? ink : knot, size: m.size })),
-          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot }] },
+          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink, spots: "none" }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot, spots: "none" }] },
           ground,
         },
         camera: { forward: fw, up: u, fovY: FOV },
@@ -271,42 +303,14 @@
     }
   }
 
-  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom; the one camera
-  // controller's steps (renderer stage/control.ts).
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts). The hand or the
+  // port taking it stops the slow turn.
   const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
-  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
-  let dragFrom: { x: number; y: number; o: OrbitCam } | null = null;
-  function down(e: PointerEvent) {
-    if (aim) return;
-    if ((e.target as HTMLElement).closest("button")) return;
-    if (e.pointerType === "touch" && seen !== "free") return;
-    spinning = false;
-    dragFrom = { x: e.clientX, y: e.clientY, o: cam() };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent) {
-    if (!dragFrom) return;
-    const dx = e.clientX - dragFrom.x;
-    const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > DRAG_SLOP_PX && seen !== "free") onturned?.();
-    setCam(turnCam(dragFrom.o, dx, dy, limits));
-  }
-  const up = () => (dragFrom = null);
-  function wheel(e: WheelEvent) {
-    if (aim) return;
-    e.preventDefault();
-    setCam(wheelCam(cam(), e.deltaY, limits));
-  }
-  function key(e: KeyboardEvent) {
-    if (aim) return;
-    const next = keyCam(cam(), e.key, limits);
-    if (!next) return;
-    if (e.key.startsWith("Arrow") && seen !== "free") onturned?.();
-    setCam(next);
-    spinning = false;
-    e.preventDefault();
-  }
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (spinning = false));
+  /** A megaparsec in metres (IAU 2015 B2). */
+  const MPC_M = 1e6 * constant("pc");
+  const camFrame = () => ({ about: webId(cube.volume.extent), m_per_unit: MPC_M, fovY: FOV, frame: "still" as const });
 </script>
 
 <!-- The canvas takes drag, wheel and arrow keys to turn the cube; the zoom and turn buttons are the controls. -->
@@ -319,12 +323,6 @@
   aria-roledescription="3D cosmic web"
   aria-label={`The cosmic web in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, a cube ${cube.volume.extent} megaparsecs across`}
   tabindex="0"
-  onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={up}
-  onwheel={wheel}
-  onkeydown={key}
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-web-3d
   data-tier={using}
@@ -345,11 +343,11 @@
       <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
       <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
     </div>{/if}
+    {#if !aim}<PictureNotes id="w3d-notes">
+      <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
+      {#if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
+    </PictureNotes>{/if}
   </div>
-  {#if !aim}<p class="note">
-    <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
-    {#if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
-  </p>{/if}
 </div>
 
 <style>
@@ -401,13 +399,5 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     cursor: pointer;
-  }
-  .note {
-    margin: 6px 0 0;
-    font-size: 12px;
-    color: var(--sse-ink-muted);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
   }
 </style>

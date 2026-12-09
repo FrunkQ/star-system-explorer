@@ -17,17 +17,21 @@ impl Kernel {
         }: args::GalaxyChart,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let edits: Vec<sse_cosmos::galaxy::Edit> = edits
-            .unwrap_or_default()
-            .into_iter()
-            .map(serde_json::from_value)
-            .collect::<Result<_, _>>()
+        // Edits in the request preview a change; without them the chart reads
+        // the edits inked in the chronicle.
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
             .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
         let home = u.home();
         let chart = cosmos::galaxy_chart(cosmos::GalaxyAsk {
             cell,
-            home: home.as_deref(),
-            edits: &edits,
+            home: &home,
+            edits: edits.as_deref(),
             seed: &u.seed,
             root: &u.root,
             halo: halo.as_deref(),
@@ -107,20 +111,7 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self.codes.sheets.first().ok_or_else(|| {
-                err(
-                    "no_code_sheets",
-                    "the pack stack defines no code sheets (provides.other.code_sheets)",
-                )
-            })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), None)?;
         let u = self
             .universe
             .as_ref()
@@ -175,25 +166,7 @@ impl Kernel {
             Some(m) => file.with_metadata(sse_sector_io::parse_sector_xml(m)),
             None => file,
         };
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self
-                .codes
-                .sheets
-                .iter()
-                .find(|s| s.import.is_some())
-                .ok_or_else(|| {
-                    err(
-                        "no_code_sheets",
-                        "no code sheet in the stack reads sector files",
-                    )
-                })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), Some("reads"))?;
         let codes = &self.codes;
         let u = self
             .universe
@@ -246,25 +219,16 @@ impl Kernel {
                     if set.is_empty() {
                         continue;
                     }
-                    let e = Event::new(EventBody {
-                        kind: kinds::AUTHORED_SET.into(),
-                        subject: set.keys().cloned().collect(),
-                        occurred_at: t,
-                        activated_at: t,
-                        recognised_at: u.chronicle.next_stamp(),
-                        causes: vec![],
-                        payload: Payload {
+                    let e = author::seal(EventBody {
+                        evidence: author::evidence(impossible),
+                        ..author_event(
+                            kinds::AUTHORED_SET,
+                            t,
+                            u.chronicle.next_stamp(),
                             set,
-                            ..Default::default()
-                        },
-                        evidence: if impossible {
-                            Evidence::AuthoredImpossible
-                        } else {
-                            Evidence::Authored
-                        },
-                        publisher: Publisher::new("gm", "import", "1"),
-                    })
-                    .map_err(|e| err("bad_event", format!("{e}")))?;
+                            Publisher::new("gm", "import", "1"),
+                        )
+                    })?;
                     let id = u
                         .chronicle
                         .append(e)
@@ -387,21 +351,13 @@ impl Kernel {
             }
             if !set.is_empty() {
                 let t = UniverseTime::seconds(at_s);
-                let e = Event::new(EventBody {
-                    kind: kinds::AUTHORED_SET.into(),
-                    subject: vec![body.clone()],
-                    occurred_at: t,
-                    activated_at: t,
-                    recognised_at: u.chronicle.next_stamp(),
-                    causes: vec![],
-                    payload: Payload {
-                        set: BTreeMap::from([(body.clone(), set)]),
-                        ..Default::default()
-                    },
-                    evidence: Evidence::Authored,
-                    publisher: Publisher::new("gm", "roll_profile", "1"),
-                })
-                .map_err(|e| err("bad_event", format!("{e}")))?;
+                let e = author::seal(author_event(
+                    kinds::AUTHORED_SET,
+                    t,
+                    u.chronicle.next_stamp(),
+                    BTreeMap::from([(body.clone(), set)]),
+                    Publisher::new("gm", "roll_profile", "1"),
+                ))?;
                 let id = u
                     .chronicle
                     .append(e)
@@ -451,26 +407,11 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self
-                .codes
-                .sheets
-                .iter()
-                .find(|s| s.import.is_some())
-                .ok_or_else(|| {
-                    err(
-                        "no_code_sheets",
-                        "no code sheet in the stack writes sector files",
-                    )
-                })?,
-        };
-        let hints = sheet.import.clone().expect("chosen for its import hints");
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), Some("writes"))?;
+        let hints = sheet
+            .import
+            .clone()
+            .expect("pick_sheet chose it for its hints");
         let u = self
             .universe
             .as_ref()
@@ -490,20 +431,7 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self.codes.sheets.first().ok_or_else(|| {
-                err(
-                    "no_code_sheets",
-                    "the pack stack defines no code sheets (provides.other.code_sheets)",
-                )
-            })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), None)?;
         let u = self
             .universe
             .as_ref()
@@ -518,7 +446,7 @@ impl Kernel {
 
     pub(crate) fn home_galaxy(&mut self) -> Result<Response, Response> {
         let u = self.universe()?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().as_deref())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
         Ok(Response::HomeGalaxy { home })
     }
 
@@ -658,7 +586,7 @@ impl Kernel {
         let events = cosmos::cell_events(cosmos::CellEventsAsk {
             seed: &u.seed,
             root: &u.root,
-            home: home.as_deref(),
+            home: home.halo(),
             cell: cell.unwrap_or([0, 0, 0]),
             from_myr,
             to_myr,
@@ -686,7 +614,7 @@ impl Kernel {
         let u = self.universe()?;
         let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let cell = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let cell = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             cosmos::star_cell(st, cell, t_myr.unwrap_or(now + elapsed), &pins)
         })?;
         Ok(Response::StarCelled { cell })
@@ -708,7 +636,7 @@ impl Kernel {
         let pins = cosmos::star_pins(&state)?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
         let systems = systems.unwrap_or_default();
-        let local = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let local = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             local_stars::local_stars(
                 st,
                 &state,
@@ -760,39 +688,33 @@ impl Kernel {
         };
         let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let sky = cosmos::with_world(
-            &u.seed,
-            &u.root,
-            u.home().as_deref(),
-            None,
-            |st, world, now| {
-                sky::sky_from_here(
-                    st,
-                    world,
-                    &pins,
-                    &cosmos::sky_params()?,
-                    sky::Ask {
-                        observer: observer.as_deref(),
-                        position_pc,
-                        t_myr: t_myr.unwrap_or(now + elapsed),
-                        limit_mag: limit_mag.unwrap_or(6.5),
-                        band: band.as_deref().unwrap_or("V"),
-                        bands: bands.unwrap_or_default(),
-                        cone,
-                        max_stars: max_stars.unwrap_or(20_000) as usize,
-                        galaxies: galaxies.unwrap_or(true),
-                        stars: stars.unwrap_or(true),
-                        satellite_paths: satellite_paths.unwrap_or(false),
-                        galaxy_light: galaxy_light.unwrap_or(true),
-                        min_halo_msun: min_halo_msun.unwrap_or(0.0),
-                        galaxy_reach_mpc,
-                        points: points.unwrap_or(false),
-                        nebulae: nebulae.unwrap_or(false),
-                        part,
-                    },
-                )
-            },
-        )?;
+        let sky = cosmos::with_world(&u.seed, &u.root, &u.home(), None, |st, world, now| {
+            sky::sky_from_here(
+                st,
+                world,
+                &pins,
+                &cosmos::sky_params()?,
+                sky::Ask {
+                    observer: observer.as_deref(),
+                    position_pc,
+                    t_myr: t_myr.unwrap_or(now + elapsed),
+                    limit_mag: limit_mag.unwrap_or(6.5),
+                    band: band.as_deref().unwrap_or("V"),
+                    bands: bands.unwrap_or_default(),
+                    cone,
+                    max_stars: max_stars.unwrap_or(20_000) as usize,
+                    galaxies: galaxies.unwrap_or(true),
+                    stars: stars.unwrap_or(true),
+                    satellite_paths: satellite_paths.unwrap_or(false),
+                    galaxy_light: galaxy_light.unwrap_or(true),
+                    min_halo_msun: min_halo_msun.unwrap_or(0.0),
+                    galaxy_reach_mpc,
+                    points: points.unwrap_or(false),
+                    nebulae: nebulae.unwrap_or(false),
+                    part,
+                },
+            )
+        })?;
         let mut sky = sky;
         if points == Some(true) {
             sky["system_frame"] = system_frame;
@@ -813,7 +735,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let u = self.universe()?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let glow = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let glow = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             glow::sky_glow(
                 st,
                 &cosmos::sky_params()?,
@@ -860,7 +782,7 @@ impl Kernel {
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().as_deref())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
         Ok(Response::HomeSet {
             home,
             event_id: id.hex(),
@@ -870,5 +792,49 @@ impl Kernel {
                 .hash()
                 .hex(),
         })
+    }
+}
+
+/// The code sheet a codes op reads with: the named one, else the stack's
+/// first. A sector-file op (`sector` names its verb, "reads" or "writes")
+/// needs a sheet with sector-file hints: unnamed, the first that has them;
+/// named, one without them is refused (it used to stop the kernel on export).
+fn pick_sheet<'c>(
+    codes: &'c sse_codes::Codes,
+    id: Option<&str>,
+    sector: Option<&str>,
+) -> Result<&'c sse_codes::CodeSheet, Response> {
+    match (id, sector) {
+        (Some(id), _) => {
+            let sheet = codes.sheet(id).ok_or_else(|| {
+                err(
+                    "unknown_sheet",
+                    format!("no code sheet {id:?} in the stack"),
+                )
+            })?;
+            if sector.is_some() && sheet.import.is_none() {
+                return Err(err(
+                    "bad_sheet",
+                    format!("code sheet {id} says nothing about sector files"),
+                ));
+            }
+            Ok(sheet)
+        }
+        (None, None) => codes.sheets.first().ok_or_else(|| {
+            err(
+                "no_code_sheets",
+                "the pack stack defines no code sheets (provides.other.code_sheets)",
+            )
+        }),
+        (None, Some(verb)) => codes
+            .sheets
+            .iter()
+            .find(|s| s.import.is_some())
+            .ok_or_else(|| {
+                err(
+                    "no_code_sheets",
+                    format!("no code sheet in the stack {verb} sector files"),
+                )
+            }),
     }
 }

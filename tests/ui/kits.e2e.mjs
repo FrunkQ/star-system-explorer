@@ -5,24 +5,14 @@
 // control drawn in the kit's control set (Hauler's `[P]RINT`, Corporate's pills, Deck's caps, the Guide's keys). A
 // palette chosen on the card recolours the screen. Desktop and phone sizes.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9400 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(2500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 2500 });
 
 const KITS = [
   { id: "sse.kit.hauler", look: "phosphor", set: "hauler", edition: "sse.edition.company", frame: "bracket", print: /\[P\]RINT/, palette: "phosphor-amber" },
@@ -37,8 +27,8 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 900 });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
   await desk(gm, "Play");
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
@@ -54,8 +44,8 @@ try {
   await card.locator("[data-role-knows]").selectOption("everyone");
   await card.locator("[data-role-add]").click();
   await card.waitFor({ state: "detached" });
-  await gm.locator("[data-role-open='bridge-crew']").click();
-  const rc = gm.locator("[data-role-card='bridge-crew']");
+  await gm.locator("[data-role-open^='bridge-crew-']").click();
+  const rc = gm.locator("[data-role-card^='bridge-crew-']");
   const href = await rc.locator("[data-seat-link]").first().getAttribute("href");
 
   const desktop = await context.newPage();
@@ -64,7 +54,7 @@ try {
   const phone = await context.newPage();
   await phone.setViewportSize({ width: 390, height: 844 });
   for (const [n, p] of [["desktop", desktop], ["phone", phone]]) {
-    p.on("pageerror", (e) => errors.push(`${n}: ${e.message}`));
+    collectErrors(p, errors, n);
     await p.goto(href);
     await p.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   }

@@ -9,23 +9,14 @@
 // a phone gets the same geometry.
 // Drives the Solar System chart before leaving it (waits for Jupiter on the flat chart), so it keeps Chart (AF2).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go } from "./nav.mjs";
+import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 /** The picture as drawn (the chip and HUD over it set aside): the luminance up the middle column (from the centre to the top), and the mean of each half. */
 const frameOf = async (page) => {
@@ -85,9 +76,7 @@ try {
     const gm = await (await browser.newContext({ viewport })).newPage();
     const errors = [];
     gm.on("pageerror", (e) => (errors.push(e.message), console.error("page error:", e.message)));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-    await gm.locator('[data-door="sol"]').click();
+    await startAt(gm, base, "sol", { timeout: 30000 });
     await gm.waitForSelector("[data-state-hash]", { timeout: 30000 });
     // The door is through once the chart shows the Solar System (it turns to the chart when it finishes).
     await gm.locator('.area-chart .body[aria-label^="Jupiter,"]').first().waitFor({ timeout: 60000 });

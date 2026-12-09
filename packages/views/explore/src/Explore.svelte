@@ -8,7 +8,7 @@
   import type { SystemScene, ViewContext, ViewHandle, ViewModule } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, sections }: { ctx: ViewContext; scene: SystemScene; sections: readonly { id: string; label: string; view: ViewModule }[] } = $props();
-  const KEY = untrack(() => `sse4.explore.section${sections.length < 6 ? `.${sections.map((s) => s.id).join("+")}` : ""}`);
+  const KEY = untrack(() => `sse4.explore.section${sections.length < 5 ? `.${sections.map((s) => s.id).join("+")}` : ""}`);
   const stored = (() => {
     try {
       return localStorage.getItem(KEY);
@@ -17,7 +17,7 @@
     }
   })();
   const start = untrack(() => {
-    const first = String(ctx.params.section ?? "route");
+    const first = String(ctx.params.section ?? "galaxy");
     return sections.some((s) => s.id === stored) ? stored! : sections.some((s) => s.id === first) ? first : sections[0]!.id;
   });
   let current = $state(start);

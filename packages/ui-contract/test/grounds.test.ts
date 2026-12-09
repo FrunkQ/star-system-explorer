@@ -32,7 +32,7 @@ import { playbookFrom, showOf, PLAYBOOK_SCHEMA } from "../src/playbook.ts";
 import type { PackDoc } from "../src/physics.ts";
 
 const pack = (id: string, holding_cards: unknown): PackDoc => ({
-  format: "sse.pack/1",
+  format: "sse.pack/2",
   id,
   version: "0.1.0",
   kind: ["presentation"],
@@ -44,7 +44,7 @@ const pose = poseOfGlobe("u:sol/mars", 30, 20, 3.39e6);
 const at: Whereabouts = {
   scope: "u:sol",
   now_yr: 4.6e9,
-  instrument: "body",
+  instrument: "sse.workspace.gm.body",
   scale: "world",
   view: { style: "true", seen: "free", band: "visible" },
   selected: "u:sol/mars",
