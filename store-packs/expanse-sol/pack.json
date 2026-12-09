@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.expanse-sol",
- "version": "0.1.0",
+ "version": "0.2.0",
  "kind": [
   "universe"
  ],
@@ -263,6 +263,335 @@
      }
     ]
    },
+   "palette": {
+    "parts": [
+     {
+      "id": "fan.expanse.epstein-drive",
+      "name": "Epstein drive",
+      "kind": "engine",
+      "figures": {
+       "thrust_n": {
+        "v": 120000000.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "pushes the 1,000 t frigate (Core p.115, p.126) at the 12 g the RPG's travel table flies (Map sheet); scales with the drive's volume"
+       },
+       "plant_w_per_kg": {
+        "v": 3000000000.0,
+        "unit": "W kg-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "its jet power (thrust times exhaust speed over two: 3e14 W) from a drive of about 100 t: what the stories ask of it, judged by the setting's limits"
+       },
+       "fuel_j_per_kg": {
+        "v": 13200000000000.0,
+        "unit": "J kg-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "deuterium and water as thrown: 15 per cent deuterium by mass at about 8.8e13 J/kg from deuterium fusion (3.65 MeV per two deuterons); the water share is our pick, just enough to pay for the exhaust (needs 1.25e13 J/kg at 5,000 km/s)"
+       },
+       "mass_t": {
+        "v": 100.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "about 100 t for a frigate's drive: the size its jet power asks at the plant figure above; scales with the drive's volume"
+       },
+       "exhaust_km_s": {
+        "v": 5000.0,
+        "unit": "km s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "no source gives one; picked so a tankful flies one hard 1 g crossing between neighbouring worlds, as the stories do"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "front",
+        "size_m": 6.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         8.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 8.0,
+       "radius_m": 3.0,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.6,
+         0.55
+        ],
+        [
+         1,
+         0.45
+        ]
+       ],
+       "shape_src": "pack choice: a frigate's drive cone"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "thrust_n",
+        "mass_t"
+       ],
+       "src": "a bigger drive pushes in proportion to its size (pack choice)"
+      },
+      "mix": "deuterium",
+      "carries": [
+       "water"
+      ],
+      "energy_from": "fuel",
+      "year": 2200,
+      "year_src": "Solomon Epstein's first flight, generations before Leviathan Wakes (Drive, novella)",
+      "rules": [
+       {
+        "kind": "couches_past_g",
+        "v": 3,
+        "why": "past a few g the crew lie in crash couches on the juice (Core p.120)",
+        "src": "Core p.120"
+       },
+       {
+        "kind": "keep_away",
+        "v": 50,
+        "why": "the drive plume; a ship's drive is a weapon (LW)",
+        "src": "LW"
+       }
+      ],
+      "where": {
+       "light": "a fusion plume bright enough to see across the system; the drive is a torch",
+       "heat": "most leaves in the exhaust; the rest into the ship's radiators and hull",
+       "momentum": "pushes on its own exhaust, water heated by fusion",
+       "energy": "fusion of the fuel pellets; the efficiency that lets so small a drive do it is the setting's own (Epstein's secret)"
+      },
+      "maker": "Epstein (setting)",
+      "credit": "The Expanse (novels, RPG); figures ours"
+     },
+     {
+      "id": "fan.expanse.pdc",
+      "name": "point defence cannon (PDC)",
+      "kind": "weapon",
+      "figures": {
+       "slug_kg": {
+        "v": 0.05,
+        "unit": "kg",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "one round; the sources give none"
+       },
+       "mass_t": {
+        "v": 3.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "turret, its blister and a magazine of rounds; the sources give none"
+       },
+       "muzzle_m_s": {
+        "v": 1500.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "a fast cannon round; the sources give none"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 0.05,
+       "muzzle_m_s": 1500.0,
+       "face_m2": 0.0005
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 1.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.0,
+       "radius_m": 0.4,
+       "look": "port",
+       "shape_src": "pack choice"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "pack choice"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 180,
+        "why": "a turret on a blister covers a half sphere (Core p.121)",
+        "src": "Core p.121"
+       }
+      ],
+      "credit": "The Expanse (RPG Core p.121: close range, 2d6); figures ours"
+     },
+     {
+      "id": "fan.expanse.railgun",
+      "name": "keel rail gun",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 30.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "rails, capacitors and a magazine along the spine; the sources give none"
+       },
+       "slug_kg": {
+        "v": 1.0,
+        "unit": "kg",
+        "src": "Core p.121",
+        "mark": "cited",
+        "why": "a 1 kg tungsten slug with a depleted-uranium core"
+       },
+       "muzzle_m_s": {
+        "v": 40000.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "the sources give none; fast enough to cross medium range (5 to 100 km, Core p.121) in seconds"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 1.0,
+       "muzzle_m_s": 40000.0,
+       "face_m2": 0.002
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "truss",
+       "length_m": 30.0,
+       "radius_m": 1.0,
+       "shape_src": "along the spine, so the ship points at its target (Core p.121)"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": true,
+       "widen": false,
+       "src": "pack choice"
+      },
+      "credit": "The Expanse (RPG Core p.121: medium range, 3d6); figures partly ours"
+     },
+     {
+      "id": "fan.expanse.torpedo-tube",
+      "name": "torpedo tube",
+      "kind": "weapon",
+      "figures": {
+       "yield_j": {
+        "v": 4184000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "a one kiloton warhead; the RPG gives none (books: nuclear torpedoes, LW)"
+       },
+       "mass_t": {
+        "v": 4.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "the tube and a rack of four torpedoes; the sources give none"
+       }
+      },
+      "weapon": {
+       "kind": "burst",
+       "yield_j": 4184000000000.0,
+       "xray_share": 0.75
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 1.5,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 0.6,
+       "look": "port",
+       "shape_src": "pack choice"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "pack choice"
+      },
+      "credit": "The Expanse (RPG Core p.121: long range, 4d6, a tiny Epstein with a warhead); figures ours"
+     }
+    ]
+   },
    "designs": [
     {
      "format": "sse.design/1",
@@ -271,24 +600,98 @@
      "class": "ship",
      "about": "A Martian corvette four ice-haulers insist they came by honestly, named after the horse of a man who fought windmills. The coffee machine outranks the captain, and the pilot talks to her like a sweetheart.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Rocinante",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 4,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 4,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 11.13,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 12.01,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.91,
+         "radius_m": 2.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -303,24 +706,90 @@
      "class": "ship",
      "about": "The Rocinante's maiden name. Mars still has her on its books, and would like a word with the people who list her as salvage.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Tachi",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -335,24 +804,62 @@
      "class": "ship",
      "about": "A tired old water hauler whose crew mostly wanted coffee, pay and a quiet run home. Its executive officer could not walk past a distress call, and the whole system has been paying for that ever since.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Canterbury",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 50,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 50,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -431,24 +938,124 @@
      "class": "ship",
      "about": "A Martian flagship as tall as a 130-storey office block. It picked up four castaways for a quiet interrogation and was dead within the day. Martians will tell you she went out on her own terms.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Donnager",
-       "accel_g": 7.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371742.2,
-       "dry_t": 685871.1,
-       "crew": 2048,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 2048,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 225.0,
+         "radius_m": 38.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
+         "radius_m": 38.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 46.95,
+         "radius_m": 17.61
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube4",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "along": 0.5
+        },
+        {
+         "key": "rail2",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -495,24 +1102,90 @@
      "class": "ship",
      "about": "Protogen's errand ship went to Phoebe for a sample and came back with no one at the controls. Found later on a rock, very quiet, with an important video in the safe.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Anubis",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -559,24 +1232,98 @@
      "class": "ship",
      "about": "The UN warship where a young Lieutenant Holden settled a disagreement with a superior officer by hand. His naval career did not survive the meeting; the officer's nose may not have either.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Zhang Fei",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -591,24 +1338,90 @@
      "class": "ship",
      "about": "Alex Kamal's old Martian posting, the source of two decades of pilot stories that get a little longer with every telling.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Bandon",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -815,24 +1628,90 @@
      "class": "ship",
      "about": "The Martian patrol boat over Ganymede whose main job is shouting at ships that leave without the paperwork, which on Ganymede is most of them. Pigs on leashes get extra questions.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Tongzhi",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -847,24 +1726,62 @@
      "class": "ship",
      "about": "A century-old colony ship turned ice skimmer, held together by Krystal Kleer's maintenance budget and hope. Lots of ice, no guns, and a sensor officer who can be bought: the pirates' favourite combination.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Abzu's Bounty",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 128,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 128,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -879,24 +1796,90 @@
      "class": "ship",
      "about": "Built at Opportunity as the honest merchant Anne Marie, then renamed after a famous pirate by people who took the name as a career plan. The inner airlock door has stuck since the day she left the yard.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Anne Bonny",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371.8,
-       "dry_t": 685.9,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 22.5,
+         "radius_m": 3.85
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.48,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.31,
+         "radius_m": 3.85
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 8.32,
+         "radius_m": 3.12
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -911,24 +1894,90 @@
      "class": "ship",
      "about": "The Anne Bonny's sister and Captain Gwenda's ship. For hire to anyone, and the worst possible guest at a black-tie auction on Titan.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Mary Read",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371.8,
-       "dry_t": 685.9,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 22.5,
+         "radius_m": 3.85
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.48,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.31,
+         "radius_m": 3.85
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 8.32,
+         "radius_m": 3.12
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -975,24 +2024,126 @@
      "class": "ship",
      "about": "The Martian frigate that arrives ten hours after you call for help, spends twelve more taking statements, and delivers prisoners to Callisto with real enthusiasm.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Coronet",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.62,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.46,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.79,
+         "radius_m": 2.92
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 60.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc3",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 120.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc4",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc5",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 240.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc6",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 300.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1135,24 +2286,72 @@
      "class": "ship",
      "about": "Diana's nameless gunship, crewed by former Martian spooks. It has everything the Anne Bonny has except the torpedoes and the scruples.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Diana's mercenary ship (unnamed)",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371.8,
-       "dry_t": 685.9,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 22.5,
+         "radius_m": 3.85
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.3,
+         "radius_m": 3.85
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.12,
+         "radius_m": 3.85
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 8.27,
+         "radius_m": 3.1
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1295,24 +2494,90 @@
      "class": "ship",
      "about": "Six black ships built quietly at Earth's yards and flown for Protogen. The entire design brief was not being seen, and they managed it right up until they started a war.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Protogen stealth frigate (one of six)",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1327,24 +2592,90 @@
      "class": "ship",
      "about": "Thoth Station's guard dog, another Protogen ship named after an Egyptian god of the dead, which in hindsight was a branding warning.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Osiris",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1487,24 +2818,124 @@
      "class": "ship",
      "about": "A Martian heavyweight that came through the Free Navy war in the books. On TV it chased a small yacht, then took a ring gate at the wrong moment and was never seen again.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Barkeith",
-       "accel_g": 7.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371742.2,
-       "dry_t": 685871.1,
-       "crew": 2048,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 2048,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 225.0,
+         "radius_m": 38.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
+         "radius_m": 38.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 46.95,
+         "radius_m": 17.61
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube4",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "along": 0.5
+        },
+        {
+         "key": "rail2",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1519,24 +2950,124 @@
      "class": "ship",
      "about": "A UN dreadnought whose admiral learned that bringing an alien bioweapon aboard your own flagship is a career-limiting move.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Agatha King",
-       "accel_g": 7.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371742.2,
-       "dry_t": 685871.1,
-       "crew": 2048,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 2048,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 225.0,
+         "radius_m": 38.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
+         "radius_m": 38.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 46.95,
+         "radius_m": 17.61
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube4",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "along": 0.5
+        },
+        {
+         "key": "rail2",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1551,24 +3082,98 @@
      "class": "ship",
      "about": "A UN destroyer refitted as a science ship and sent for a closer look at Venus. Venus looked back and filed it away in neat, numbered pieces.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Arboghast",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1583,24 +3188,124 @@
      "class": "ship",
      "about": "The UN flagship that carried an admiral, a delegation of very important people and one Methodist pastor all the way to the edge of the known universe.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Thomas Prince",
-       "accel_g": 7.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371742.2,
-       "dry_t": 685871.1,
-       "crew": 2048,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 2048,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 225.0,
+         "radius_m": 38.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
+         "radius_m": 38.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 46.95,
+         "radius_m": 17.61
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube4",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "along": 0.5
+        },
+        {
+         "key": "rail2",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1615,24 +3320,107 @@
      "class": "ship",
      "about": "The first UN ship sent to the Ring, which discovered its newest maintenance tech had a slightly different resumé than advertised.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Seung Un",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1679,24 +3467,90 @@
      "class": "ship",
      "about": "A UN corvette whose captain spent an afternoon near Eros debating James Holden. Nobody ever wins those, but she got to listen to all of it.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Ravi",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1807,24 +3661,62 @@
      "class": "ship",
      "about": "An ice hauler that swapped its ice for thousands of cheap drones and became the biggest cork ever pushed into a bottle.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Giambattista",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 50,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 50,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1935,24 +3827,98 @@
      "class": "ship",
      "about": "Marco Inaros's flagship, which spends most of its time as a broadcasting studio with torpedoes. The captain's speeches lasted longer than the ship.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Pella",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 11.13,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 12.01,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.91,
+         "radius_m": 2.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -1967,24 +3933,90 @@
      "class": "ship",
      "about": "Michio Pa's frigate, which mutinied against its own navy to feed the stations that navy was starving. Piracy, but with a soup kitchen.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Connaught",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2127,24 +4159,98 @@
      "class": "ship",
      "about": "A Laconian destroyer the underground stole and flew for years. It ended its life buying the Rocinante time, the best review any ship can get.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Gathering Storm",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2159,24 +4265,98 @@
      "class": "ship",
      "about": "A Storm-class destroyer named after the cloud that looks like a ceiling made of bubble wrap.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Mammatus",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2191,24 +4371,98 @@
      "class": "ship",
      "about": "A Storm-class destroyer, wet season permanently on.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Monsoon",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2223,24 +4477,98 @@
      "class": "ship",
      "about": "Named for a desert wind. Laconia's naming committee clearly owns a very thick atlas of weather.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Rising Shamal",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2255,24 +4583,124 @@
      "class": "ship",
      "about": "A Laconian warship whose admiral was talked out of a terrible idea by a teenage girl. Not something they put on the recruiting posters.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Voice of the Whirlwind",
-       "accel_g": 7.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1371742.2,
-       "dry_t": 685871.1,
-       "crew": 2048,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 2048,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 225.0,
+         "radius_m": 38.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 32.31,
+         "radius_m": 38.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 34.87,
+         "radius_m": 38.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 46.95,
+         "radius_m": 17.61
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube4",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "along": 0.5
+        },
+        {
+         "key": "rail2",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2319,24 +4747,90 @@
      "class": "ship",
      "about": "A ship Duarte personally kept from going missing, which tells you how much the emperor likes being in control of everything.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Preiss",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2351,24 +4845,107 @@
      "class": "ship",
      "about": "The Transport Union cruiser that met the Heart of the Tempest at Medina and lasted exactly two shots. Brave, briefly.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Tori Byron",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2383,24 +4960,90 @@
      "class": "ship",
      "about": "The Union president's official ride: the one ship in the Union where somebody always checks the coffee first.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Vanderpoele",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2447,24 +5090,90 @@
      "class": "ship",
      "about": "A Union escort whose name is also its job description, which saves time at the briefings.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Guard of Passage",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2479,24 +5188,62 @@
      "class": "ship",
      "about": "A Union ice hauler, sister to the Mosley and the Verity Close; the family business is frozen water.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Bhikaji Cama",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2511,24 +5258,62 @@
      "class": "ship",
      "about": "A Union ice hauler and the plainest-named of three sisters, which has never bothered it.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Mosley",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2543,24 +5328,62 @@
      "class": "ship",
      "about": "The third of three sister ice haulers, and the one that sounds like a detective novel.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Verity Close",
-       "accel_g": 0.5,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 10.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 15.0,
+         "radius_m": 6.25
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "hab",
+         "place": "behind",
+         "length_m": 62.5,
+         "radius_m": 3.12
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 137.5,
+         "radius_m": 20.83
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 29.68,
+         "radius_m": 20.83
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 16.02,
+         "radius_m": 6.01
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2671,24 +5494,98 @@
      "class": "ship",
      "about": "A sizeable slice of the Martian navy that one day simply left, taking its admiral, its ships and Mars's future with it. Mars noticed eventually.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Duarte's breakaway fleet (a group)",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2703,24 +5600,90 @@
      "class": "ship",
      "about": "The Free Navy's last sprint for the Ring, which found that the gate had a strict policy on overcrowding.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Marco's Ring fleet (a group)",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2767,24 +5730,107 @@
      "class": "ship",
      "about": "The Martian cruiser sent to tidy up Phoebe, which it did with nuclear thoroughness. The class name became shorthand for a very bad day.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Scirocco",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2799,24 +5845,107 @@
      "class": "ship",
      "about": "Raced the Scirocco to Phoebe and lost, which in hindsight was the race to lose.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Nathan Hale",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2831,24 +5960,107 @@
      "class": "ship",
      "about": "A Scirocco-class cruiser named for a rocket pioneer, sent to look at an alien ring. Its namesake would have approved.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Xuesen",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2863,24 +6075,107 @@
      "class": "ship",
      "about": "A Martian cruiser named for an ancient lawgiver, which spent the war offering its enemies rules for surrendering politely.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Hammurabi",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2895,24 +6190,90 @@
      "class": "ship",
      "about": "A Martian ship named after a desert, whose wreckage gave a protomolecule monster a lift to the Rocinante's airlock. Worst carpool ever.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Karakum",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2927,24 +6288,90 @@
      "class": "ship",
      "about": "A Martian warship that challenged the Rocinante and was sent home by a password from the Martian navy's own book. Embarrassing for everyone.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Scipio Africanus",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -2959,24 +6386,90 @@
      "class": "ship",
      "about": "Another Martian ship that took the Rocinante's word for it. The Martian navy later held a long meeting about codewords.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Ambedkar",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3119,24 +6612,90 @@
      "class": "ship",
      "about": "An OPA ship whose name sounds like a lunch order and whose war was about that long.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Pizzouza",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3151,24 +6710,90 @@
      "class": "ship",
      "about": "Drummer's flagship and home to the busiest family in the Belt. It has been stolen, stripped and taken back, and it still smells of everyone's cooking.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "OPAS Tynan",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3215,24 +6840,90 @@
      "class": "ship",
      "about": "One of Drummer's escorts, best known for doing what it was told, which in Drummer's fleet is a rare and valued trait.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Mowteng",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3247,24 +6938,90 @@
      "class": "ship",
      "about": "A bounty hunter named after a giant, who learned the bigger they are the more reactor they catch.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Jotunn",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3279,24 +7036,90 @@
      "class": "ship",
      "about": "The fast ship carrying the protomolecule sample stolen from Tycho. Holden caught it anyway, and its crew chose a bright exit.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Zmeya",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3311,24 +7134,90 @@
      "class": "ship",
      "about": "A Free Navy raider named after an ancient battle. It fell back from the Roci to help a friend, a gentlemanly gesture from a pirate.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Granicus",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3343,24 +7232,90 @@
      "class": "ship",
      "about": "A Martian-built Free Navy raider that learned exactly how hard the Rocinante's keel gun hits.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Lauber",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3375,24 +7330,90 @@
      "class": "ship",
      "about": "A Martian-built Free Navy raider that took six railgun rounds from the Roci; the reactor took the hint.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Serrio Mal",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3407,24 +7428,90 @@
      "class": "ship",
      "about": "A Martian-built raider that the Roci left disabled and thinking about its choices.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Koto",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3439,24 +7526,90 @@
      "class": "ship",
      "about": "A UN picket that saw the rock coming and got the warning out. Not a funny one; Earth remembers.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNS Hasami",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3503,24 +7656,98 @@
      "class": "ship",
      "about": "Named for the tallest mountain on Earth, which is a brave choice for a Martian ship. Ended its days watching the Ring.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "MCRN Sagarmatha",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3535,24 +7762,98 @@
      "class": "ship",
      "about": "A UN warship that drew Ring picket duty, the dullest posting in the Navy until suddenly it was not.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Tripoli",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3567,24 +7868,98 @@
      "class": "ship",
      "about": "A UN warship on Ring picket beside the Tripoli; both learned that rogue Martians do not phone ahead.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Montenegro",
-       "accel_g": 10.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 10974.0,
-       "dry_t": 5487.0,
-       "crew": 64,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 64,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 7.69
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 12.71,
+         "radius_m": 7.69
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 13.72,
+         "radius_m": 7.69
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 13.25,
+         "radius_m": 4.97
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3599,24 +7974,90 @@
      "class": "ship",
      "about": "A Golden Bough raider who switched to Drummer's side, bringing an appetite for Free Navy supply depots.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Inazami",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3631,24 +8072,90 @@
      "class": "ship",
      "about": "A Belter raider with a name straight out of a libertarian novel, now working for the most collectivist woman in the Belt.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Galt",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3663,24 +8170,90 @@
      "class": "ship",
      "about": "A Belter raider named like a science-fiction author, pointed at a Free Navy supply base. It went well.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "Saberhagen",
-       "accel_g": 12.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 1000.0,
-       "dry_t": 500.0,
-       "crew": 16,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 16,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 20.25,
+         "radius_m": 3.46
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 10.28,
+         "radius_m": 3.46
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 11.09,
+         "radius_m": 3.46
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 7.7,
+         "radius_m": 2.89
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        }
+       ]
       }
      },
      "year": 2351,
@@ -3727,24 +8300,107 @@
      "class": "ship",
      "about": "The UN warship lucky enough to host Chrisjen Avasarala, which is to say its crew learned several new swear words.",
      "made": {
-      "stated": {
+      "build": {
+       "format": "sse.build/1",
        "name": "UNN Zenobia",
-       "accel_g": 8.0,
-       "sustained": true,
-       "exhaust_km_s": 5000.0,
-       "wet_t": 171467.8,
-       "dry_t": 85733.9,
-       "crew": 512,
        "fuels": [
         "water"
        ],
-       "marks": {
-        "accel_g": "authored",
-        "exhaust_km_s": "authored",
-        "wet_t": "authored",
-        "dry_t": "authored",
-        "crew": "imported"
-       }
+       "crew": 512,
+       "shield_g_cm2": 50.0,
+       "parts": [
+        {
+         "key": "hab",
+         "part": "habitat-10m",
+         "length_m": 112.5,
+         "radius_m": 19.23
+        },
+        {
+         "key": "port",
+         "part": "docking-port",
+         "on": "hab",
+         "place": "front"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "hab",
+         "place": "behind",
+         "fuel": "water",
+         "length_m": 19.88,
+         "radius_m": 19.23
+        },
+        {
+         "key": "d2",
+         "part": "tank-10m",
+         "on": "tank",
+         "place": "behind",
+         "fuel": "deuterium",
+         "length_m": 21.45,
+         "radius_m": 19.23
+        },
+        {
+         "key": "drive",
+         "part": "fan.expanse.epstein-drive",
+         "on": "d2",
+         "place": "behind",
+         "length_m": 26.3,
+         "radius_m": 9.86
+        },
+        {
+         "key": "pdc1",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "along": 0.2,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "pdc2",
+         "part": "fan.expanse.pdc",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.8,
+         "sym": "pdc-g"
+        },
+        {
+         "key": "tube1",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube2",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "tube3",
+         "part": "fan.expanse.torpedo-tube",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "along": 0.85,
+         "sym": "tube-g"
+        },
+        {
+         "key": "rail1",
+         "part": "fan.expanse.railgun",
+         "on": "hab",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "along": 0.5
+        }
+       ]
       }
      },
      "year": 2351,

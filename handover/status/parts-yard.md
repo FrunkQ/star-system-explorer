@@ -17,4 +17,4 @@ Design questions: thread "Design a ship parts creator site".
 | YD5 | Inner system set, built in the Yard | after YD4 |
 | YD6 | Fusion, Interstellar, Past the limits sets | after YD5 |
 | YD7 | Explorers: checker reads parts and designs, covers, set page | any time after YD0 |
-| YD8 | Connect and Publish from the Yard | closed 9 Dec: replaced by the push-to-store design (PS1 to PS7, its own thread) |
+| YD8 | Connect and Publish from the Yard | replaced by the push to the store (PS4 sheet, PS7 Shipyard door; `status/push-to-store.md`). Until the Shipyard's menu entry lands, `drive("publish", { pick: "designs/<id>" })` opens the sheet on a kept design |
