@@ -21,12 +21,14 @@
 //! `sse-surface` (wear, cover) and `sse-weather` (both blocks) depend on this
 //! crate and compute none of it themselves.
 
+pub mod air_heat;
 pub mod circulation;
 pub mod climate;
 pub mod conditions;
 pub mod ebm;
 pub mod exchange;
 pub mod forcing;
+pub mod ice;
 pub mod saltation;
 pub mod settings;
 pub mod shade;
@@ -55,10 +57,30 @@ pub fn base_settings() -> ClimateSettings {
         .clone()
 }
 
+/// SD3: climate settings through the settings door (key `climate`, floor base-climate).
+impl sse_physics::Settings for ClimateSettings {
+    const KEY: &'static str = "climate";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        ClimateSettings::from_packs(stack)
+    }
+}
+
+/// The climate settings in force (the settings door): the stack's `climate`
+/// block, base-climate's where it carries none; the built-in settings outside
+/// a call. Parsed once per physics. Compiled code reads these; `base_settings`
+/// is the built-in pack's, for tests and goldens.
+pub fn settings() -> std::sync::Arc<ClimateSettings> {
+    sse_physics::read::<ClimateSettings>()
+}
+
+#[cfg(test)]
+mod air_heat_tests;
 #[cfg(test)]
 mod exchange_tests;
 #[cfg(test)]
 mod forcing_tests;
+#[cfg(test)]
+mod ice_tests;
 #[cfg(test)]
 mod land_sea_tests;
 #[cfg(test)]

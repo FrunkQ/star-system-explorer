@@ -209,9 +209,10 @@ pub struct GiantClouds {
     /// none.
     #[serde(default)]
     pub main_layer: Option<MainLayer>,
-    /// The haze held where a gas condenses (L4: Uranus's and Neptune's Aerosol-2); without it there is none.
+    /// The hazes held where a gas condenses (L4: Uranus's and Neptune's Aerosol-2 at the methane deck, Aerosol-1
+    /// at the hydrogen sulphide deck); none: no such haze.
     #[serde(default)]
-    pub condensation_haze: Option<CondensationHaze>,
+    pub condensation_hazes: Vec<CondensationHaze>,
     pub source: String,
 }
 
@@ -233,6 +234,10 @@ pub struct CondensationHaze {
     /// The retrieved worlds, by their own heat from inside: between them the depth follows the heat on a log scale,
     /// beyond them it holds the nearer world's.
     pub anchors: Vec<HazeAnchor>,
+    /// The sheet's row for the same haze darkened, drawn for a share of it inside a dark spot (Irwin et al. 2022:
+    /// dark spots are this layer's particles darkened); none: a dark spot thins the top deck instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub darkened: Option<String>,
     pub source: String,
 }
 
@@ -290,10 +295,18 @@ pub struct MainLayer {
     pub fade_k: f64,
     /// Temperature at its base, K: it sits where the giant's profile reaches this temperature.
     pub base_k: f64,
-    /// Its depth, in pressure scale heights.
+    /// Its depth as a deck, in pressure scale heights (where it is placed; its optical depth comes from the
+    /// retrieved profile below).
     pub depth_h: f64,
-    /// Mass of cloud in each cubic metre of air, kg/m³.
-    pub cloud_kg_m3: f64,
+    /// The retrieval as published: optical depth per bar at the profile's peak over a zone, at `at_nm`.
+    pub per_bar: f64,
+    pub at_nm: f64,
+    /// The same at 550 nm, the colour column's reference, and the particles' extinction efficiency there: both
+    /// from the sheet's `main-cloud` index by Mie over the size spread (a kernel test holds them to it).
+    pub per_bar_550: f64,
+    pub extinction_550: f64,
+    /// The profile's width in ln p (it is Gaussian in ln p, peaking at the layer's base).
+    pub width_ln_p: f64,
     /// The particles' effective radius, µm, and density, kg/m³.
     pub particle_um: f64,
     pub particle_kg_m3: f64,
@@ -549,11 +562,15 @@ impl GiantSettings {
                 ml.particle_um,
                 ml.particle_kg_m3,
                 ml.fade_k,
+                ml.at_nm,
+                ml.extinction_550,
+                ml.width_ln_p,
             ];
             let bad_needs = ml.needs.values().any(|v| !(*v > 0.0 && v.is_finite()));
             if pos.iter().any(|v| !(*v > 0.0 && v.is_finite()))
-                || ml.cloud_kg_m3 < 0.0
-                || ml.cloud_kg_m3.is_nan()
+                || [ml.per_bar, ml.per_bar_550]
+                    .iter()
+                    .any(|v| !(*v >= 0.0 && v.is_finite()))
                 || bad_needs
                 || ml.t1_range_k[0] > ml.t1_range_k[1]
                 || ml.t1_range_k.iter().any(|t| !t.is_finite())
@@ -561,13 +578,13 @@ impl GiantSettings {
                 return Err("clouds.main_layer: temperatures, depth, fade, shares and particles must be more than zero, the range low to high".into());
             }
         }
-        if let Some(h) = &s.clouds.condensation_haze {
+        for h in &s.clouds.condensation_hazes {
             let bad = h.anchors.iter().any(|a| {
                 !(a.heat_w_m2 > 0.0 && a.tau >= 0.0 && a.tau_550 >= 0.0 && a.at_nm > 0.0)
                     || !(a.heat_w_m2.is_finite() && a.tau_550.is_finite())
             });
             if h.anchors.is_empty() || bad || h.particle_um <= 0.0 || h.particle_um.is_nan() {
-                return Err("clouds.condensation_haze: at least one anchor, each with heat above zero and depths zero or more, and particles above zero".into());
+                return Err("clouds.condensation_hazes: at least one anchor, each with heat above zero and depths zero or more, and particles above zero".into());
             }
         }
         s.condensables = condensables(stack)?;
@@ -578,6 +595,13 @@ impl GiantSettings {
 /// The base weather pack's giant settings.
 pub fn base_settings() -> GiantSettings {
     GiantSettings::from_packs(&[crate::scenario::base_weather_pack()]).expect("giant settings")
+}
+
+impl sse_physics::Settings for GiantSettings {
+    const KEY: &'static str = "weather_giants";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        GiantSettings::from_packs(stack)
+    }
 }
 
 // ---------------------------------------------------------------- layout
@@ -736,6 +760,9 @@ pub struct SeenAs {
     /// Optical depth at 550 nm, the same over zones and belts (retrieved as one layer over the world).
     pub optical_depth: f64,
     pub particle_um: f64,
+    /// The sheet's row for it darkened, which a dark spot draws for a share of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub darkened: Option<String>,
     pub why: String,
 }
 
@@ -1034,12 +1061,57 @@ fn haze_at_condensation(h: &CondensationHaze, c: &Conditions, decks: &mut [Deck]
         condensate: h.material.clone(),
         optical_depth: tau,
         particle_um: h.particle_um,
+        darkened: h.darkened.clone(),
         why,
     });
 }
 
 /// The temperature table's three decks (the cited fallback where nothing in the air condenses): base where the
 /// deck's vapour first saturates on the profile, else the pack's fallback pressure, kept in order low to high.
+/// A gas held to its own vapour curve above its deck (L4): above the deck's base the gas can hold no more than
+/// saturates, x = p_sat(T) / p, and none of it rises past the coldest level below (the cold trap), so above the
+/// tropopause it stays at that level's share. Returned for each gas that makes a deck from the mix by itself:
+/// the gas and its share at pressures falling from the deck's base to a thousandth of a bar, `(p_bar, x)`.
+/// The colour column counts the gas above the deck at these shares, not at its deep share.
+pub fn held_shares(gs: &GiantSettings, c: &Conditions) -> Vec<(String, Vec<(f64, f64)>)> {
+    let prof = Profile::of(gs, c);
+    let mut out: Vec<(String, Vec<(f64, f64)>)> = vec![];
+    for d in mix_decks(gs, c)
+        .iter()
+        .filter(|d| d.from_mix && d.gases.len() == 1)
+    {
+        let g = &d.gases[0];
+        let Some(sub) = gs
+            .condensables
+            .iter()
+            .find(|k| k.gases.len() == 1 && &k.gases[0] == g)
+            .and_then(|k| k.vapour.as_ref())
+        else {
+            continue;
+        };
+        if out.iter().any(|(h, _)| h == g) {
+            continue;
+        }
+        let deep = c.gases.get(g).copied().unwrap_or(0.0);
+        let (p_hi, p_lo) = (d.base_bar, 1e-3_f64);
+        if p_hi <= p_lo || p_hi.is_nan() || deep <= 0.0 {
+            continue;
+        }
+        const STEPS: usize = 32;
+        let mut x_min = deep;
+        let rows = (0..=STEPS)
+            .map(|i| {
+                let p = p_hi * m::pow(p_lo / p_hi, i as f64 / STEPS as f64);
+                let x = sse_climate::ebm::p_sat(sub, prof.t_at(p)) / (p * BAR_PA);
+                x_min = x_min.min(x.max(0.0));
+                (p, x_min)
+            })
+            .collect();
+        out.push((g.clone(), rows));
+    }
+    out
+}
+
 /// The observed main cloud (P3) where the pack's `clouds.main_layer` reaches this giant: its air holds every
 /// gas the layer needs (and, with reach `catalogued`, comes from the world's own record), and the profile
 /// reaches the layer's base temperature. None otherwise.
@@ -1066,15 +1138,15 @@ pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
     let prof = Profile::of(gs, c);
     let top = prof.top_bar();
     let base = first_saturation(top, &|p| prof.t_at(p) <= ml.base_k)?;
-    let h = c.scale_height_m() * ml.base_k / t1.max(1.0);
     let v = sse_physics::run(
         "sse.weather.cloud_layer_seen",
         &[
-            w * ml.cloud_kg_m3,
-            h,
-            ml.depth_h,
+            w * ml.per_bar_550 / 1e5,
+            base * 1e5,
+            ml.width_ln_p,
             ml.particle_kg_m3,
             ml.particle_um * 1e-6,
+            ml.extinction_550,
         ],
     )
     .ok()?;
@@ -1095,8 +1167,8 @@ pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
         observed: true,
         seen: None,
         why: format!(
-            "{}: an observed layer that no condensation model here explains (fudge row P3-main-cloud): the air is {:.0}% inside the state Jupiter's and Saturn's retrievals cover, so base at {:.2} bar where it reaches {:.0} K, {:.1} scale heights deep, {:.1e} kg/m³ of cloud, {:.3} kg/m², optical depth {:.1} with {:.0} µm particles (`sse.weather.cloud_layer_seen`).",
-            ml.condensate, 100.0 * w, base, ml.base_k, ml.depth_h, w * ml.cloud_kg_m3, v[0], v[1], ml.particle_um
+            "{}: an observed layer that no condensation model here explains (fudge row P3-main-cloud): the air is {:.0}% inside the state Jupiter's and Saturn's retrievals cover, so it peaks at {:.2} bar where it reaches {:.0} K with optical depth {:.1} per bar at {:.0} nm ({:.1} at 550 nm) over a zone, a profile {:.2} wide in ln p: optical depth {:.1} at 550 nm, {:.3} kg/m² of {:.0} µm particles (`sse.weather.cloud_layer_seen`).",
+            ml.condensate, 100.0 * w, base, ml.base_k, w * ml.per_bar, ml.at_nm, w * ml.per_bar_550, ml.width_ln_p, v[1], v[0], ml.particle_um
         ),
     })
 }
@@ -1236,7 +1308,7 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
             .unwrap_or(decks.len());
         decks.insert(at, seen);
     }
-    if let Some(h) = &gs.clouds.condensation_haze {
+    for h in &gs.clouds.condensation_hazes {
         haze_at_condensation(h, c, &mut decks);
     }
     let chem: Vec<String> = decks.iter().map(|d| d.condensate.clone()).collect();
@@ -1618,6 +1690,21 @@ pub fn set_heights(gs: &GiantSettings, c: &Conditions, l: &GiantLayout, cell: &m
             layer.top_m = -h * m::ln(d.top_bar);
         }
     }
+    // A darkened share of a haze (a dark spot, L4) sits where the haze does.
+    let n = l.decks.len().min(cell.layers.len());
+    for i in n..cell.layers.len() {
+        let name = cell.layers[i].condensate.clone();
+        if let Some(d) = l.decks.iter().find(|d| {
+            d.seen
+                .as_ref()
+                .is_some_and(|v| v.darkened.as_deref() == Some(name.as_str()))
+        }) {
+            if d.base_bar > 0.0 && d.top_bar > 0.0 {
+                cell.layers[i].base_m = -h * m::ln(d.base_bar);
+                cell.layers[i].top_m = -h * m::ln(d.top_bar);
+            }
+        }
+    }
 }
 
 /// Longitude at `day` of something at `lat` that was at `lon0` on `born`,
@@ -1993,17 +2080,27 @@ pub struct GiantPrepared {
     /// Plumes rising on the day (WS3): counted by the heat from inside, not named.
     pub plumes: Vec<crate::eddies::Plume>,
     pub day: f64,
+    /// L4: each colourant's sunlight by latitude on the date, over its particles' life
+    /// ([`crate::colourants::sun_table`]), in the order of the layout's colourants; empty where it is even.
+    pub colourant_sun: Vec<Vec<f64>>,
 }
 
 pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared {
     let l = layout(gs, c);
     let systems = systems_for(gs, c, &l, date);
     let plumes = crate::eddies::plumes_between(gs, c, &l, date.day, date.day);
+    let phase = crate::rules::year_phase(c, date);
+    let colourant_sun = l
+        .colourants
+        .iter()
+        .map(|k| crate::colourants::sun_table(c, k, phase))
+        .collect();
     GiantPrepared {
         layout: l,
         systems,
         plumes,
         day: date.day,
+        colourant_sun,
     }
 }
 
@@ -2398,18 +2495,31 @@ pub fn giant_cell(
     let mut aerosols = vec![];
     // The colourants the air makes (TC1): those on the cloud tops more over belts (w 0) than zones (w 1), a high
     // layer evenly.
-    for c in &l.colourants {
+    // L4: one made by sunlight is as much as the sunlight here over its particles' life, and darkens with it.
+    for (i, c) in l.colourants.iter().enumerate() {
         let k = if c.sits == "cloud_top" { w } else { 0.0 };
+        let sun = crate::colourants::sun_at(p.colourant_sun.get(i).map_or(&[][..], |v| v), lat);
+        let (amount, absorption) = c.local(sun);
         aerosols.push(Aerosol {
             kind: c.material.clone(),
-            optical_depth: c.tau_belt + (c.tau_zone - c.tau_belt) * k,
+            optical_depth: (c.tau_belt + (c.tau_zone - c.tau_belt) * k) * amount,
             colour: c.colour,
             particle_radius_um: c.radius_belt_um + (c.radius_zone_um - c.radius_belt_um) * k,
             at_nm: c.at_nm,
+            // In steps of 1/32, so a face's cells share a few materials.
+            absorption: m::round(absorption * 32.0) / 32.0,
         });
     }
     let mut precip = "none";
     let turn = spin_sign(l);
+    // The deck whose haze a dark spot darkens (L4), and how much of it is darkened here.
+    let darkenable = l
+        .decks
+        .iter()
+        .enumerate()
+        .find_map(|(k, d)| Some((k, d.seen.as_ref()?.darkened.clone()?)))
+        .filter(|(k, _)| *k < ly.len());
+    let mut dark = 0.0_f64;
     for s in &p.systems {
         let rr = 0.5 * s.size_km.max(1.0);
         let r = storm_r(a, s, lat, lon);
@@ -2428,8 +2538,15 @@ pub fn giant_cell(
                 spin(-1.0, &mut wind);
             }
             "dark-spot" => {
-                ly[top].optical_depth *= 1.0 - 0.85 * g;
-                ly[top].cloud_cover *= 1.0 - 0.6 * g;
+                // Irwin et al. 2022: a dark spot is the deep haze's particles darkened, a share of them following
+                // the spot's own Gaussian; a giant without that layer has its top deck thinned instead (the
+                // clearing they find a poorer fit).
+                if darkenable.is_some() {
+                    dark = dark.max(g);
+                } else {
+                    ly[top].optical_depth *= 1.0 - 0.85 * g;
+                    ly[top].cloud_cover *= 1.0 - 0.6 * g;
+                }
                 // Bright companion clouds on the poleward side.
                 let h = if s.lat_deg >= 0.0 { 1.0 } else { -1.0 };
                 let lat_c = (s.lat_deg + h * 0.8 * rr * 1000.0 / a * DEG).clamp(-90.0, 90.0);
@@ -2467,6 +2584,7 @@ pub fn giant_cell(
                         colour: [0.85, 0.9, 0.95],
                         particle_radius_um: 0.0,
                         at_nm: 0.0,
+                        absorption: 1.0,
                     });
                 }
             }
@@ -2486,6 +2604,17 @@ pub fn giant_cell(
                 turb += 0.5 * gg;
             }
             _ => {}
+        }
+    }
+    if let Some((k, name)) = &darkenable {
+        let dark = dark.clamp(0.0, 1.0);
+        if dark > 0.01 {
+            let tau = ly[*k].optical_depth;
+            ly[*k].optical_depth = tau * (1.0 - dark);
+            let mut dl = ly[*k].clone();
+            dl.condensate = name.clone();
+            dl.optical_depth = tau * dark;
+            ly.push(dl);
         }
     }
     // Plumes from inside (WS3): fresh bright cloud on the top deck, as an outbreak's head, at their own size.

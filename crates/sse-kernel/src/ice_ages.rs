@@ -28,16 +28,11 @@ pub(crate) fn orbit_inputs(
     orbit_inputs_from(cs, seed, bodies, body, 0.0)
 }
 
-/// The same, with the window starting `start_yr` from the epoch (negative:
-/// the window before it). The secular theory runs either way in time.
-pub(crate) fn orbit_inputs_from(
-    cs: &sse_climate::ClimateSettings,
-    seed: &Seed,
-    bodies: &[Body],
-    body: &Body,
-    start_yr: f64,
-) -> (Option<OrbitTrack>, Vec<MoonPull>) {
-    let moons: Vec<MoonPull> = bodies
+/// The world's moons as the tides read them: nested under the world, or a
+/// sibling whose orbit's host is the world's own mass (an import that lists
+/// moons flat). The weather's tides need only these, not the orbit track.
+pub(crate) fn moon_pulls(bodies: &[Body], body: &Body) -> Vec<MoonPull> {
+    bodies
         .iter()
         .filter(|b| {
             // Nested under the world, or a sibling whose orbit's host is the
@@ -57,7 +52,19 @@ pub(crate) fn orbit_inputs_from(
                 a_m: o.a_au * AU_M,
             })
         })
-        .collect();
+        .collect()
+}
+
+/// The same, with the window starting `start_yr` from the epoch (negative:
+/// the window before it). The secular theory runs either way in time.
+pub(crate) fn orbit_inputs_from(
+    cs: &sse_climate::ClimateSettings,
+    seed: &Seed,
+    bodies: &[Body],
+    body: &Body,
+    start_yr: f64,
+) -> (Option<OrbitTrack>, Vec<MoonPull>) {
+    let moons = moon_pulls(bodies, body);
     let Some(own) = body.orbit.as_ref() else {
         return (None, moons);
     };
@@ -86,33 +93,98 @@ pub(crate) fn orbit_inputs_from(
     if sibs.len() < 2 {
         return (None, moons);
     }
-    let f = &cs.forcing;
+    let me = sibs
+        .iter()
+        .position(|b| b.address == body.address)
+        .expect("in list");
+    let ask = TrackAsk {
+        forcing: &cs.forcing,
+        seed,
+        host_msun: own.host_msun,
+        planets: sibs
+            .iter()
+            .map(|b| {
+                let o = b.orbit.as_ref().expect("filtered");
+                TrackPlanet {
+                    address: &b.address,
+                    mass_earth: b.mass_earth,
+                    a_au: o.a_au,
+                    e: o.e,
+                }
+            })
+            .collect(),
+        me,
+        start_yr,
+    };
+    (sse_kept::get::<TrackStage>(&ask).0.clone(), moons)
+}
+
+/// The record of a world's orbit track: exactly what the secular theory
+/// reads (the forcing settings, the seed its angles are drawn from, the star,
+/// each sibling's address, mass and orbit, which one is the world, and where
+/// the window starts), so an edit to a radius or an air keeps it and an edit
+/// to a sibling's mass or orbit is a new key (KR2c: the picture key reads it
+/// for every world on every read).
+#[derive(serde::Serialize)]
+struct TrackAsk<'a> {
+    forcing: &'a sse_climate::settings::ForcingSettings,
+    seed: &'a Seed,
+    host_msun: f64,
+    planets: Vec<TrackPlanet<'a>>,
+    me: usize,
+    start_yr: f64,
+}
+
+#[derive(serde::Serialize)]
+struct TrackPlanet<'a> {
+    address: &'a sse_core::address::Address,
+    mass_earth: f64,
+    a_au: f64,
+    e: f64,
+}
+
+/// The track worked out.
+#[derive(serde::Serialize)]
+struct Track(Option<OrbitTrack>);
+sse_kept::weigh_by_serde!(Track);
+
+/// A world's orbit through the window (stage `climate.orbit_track`).
+struct TrackStage;
+
+impl sse_kept::Stage for TrackStage {
+    const ID: &'static str = "climate.orbit_track";
+    const VERSION: u32 = 1;
+    type Ask<'a> = TrackAsk<'a>;
+    type Out = Track;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| Track(Some(track_fresh(a)));
+}
+
+/// The secular theory over the record's planets, sampled through the window.
+fn track_fresh(a: &TrackAsk<'_>) -> OrbitTrack {
+    let f = a.forcing;
     let stream = Stream::new("climate.orbit.v1").expect("valid");
-    let planets: Vec<sse_time::secular::Planet> = sibs
+    let planets: Vec<sse_time::secular::Planet> = a
+        .planets
         .iter()
         .map(|b| {
-            let d = Draws::new(*seed, b.address.clone(), stream.clone());
-            let o = b.orbit.as_ref().expect("filtered");
+            let d = Draws::new(*a.seed, b.address.clone(), stream.clone());
             sse_time::secular::Planet {
                 mass: b.mass_earth * M_EARTH_MSUN,
-                a: o.a_au,
-                e: o.e,
+                a: b.a_au,
+                e: b.e,
                 varpi: d.uniform(0, 0.0, m::TAU),
                 i: d.uniform(1, 0.0, f.drawn_inclination_deg) * m::PI / 180.0,
                 node: d.uniform(2, 0.0, m::TAU),
             }
         })
         .collect();
-    let me = sibs
-        .iter()
-        .position(|b| b.address == body.address)
-        .expect("in list");
-    let sec = sse_time::secular::Secular::new(own.host_msun, &planets);
+    let me = a.me;
+    let sec = sse_time::secular::Secular::new(a.host_msun, &planets);
     let n = m::ceil(f.window_yr / f.sample_yr.max(1.0)).max(1.0) as usize;
     let samples = (0..=n)
         .map(|k| {
             let t = k as f64 * f.sample_yr;
-            let p = sec.advance(&planets, start_yr + t)[me];
+            let p = sec.advance(&planets, a.start_yr + t)[me];
             TrackSample {
                 t_yr: t,
                 e: p.e,
@@ -122,14 +194,11 @@ pub(crate) fn orbit_inputs_from(
             }
         })
         .collect();
-    (
-        Some(OrbitTrack {
-            samples,
-            source: format!(
-                "T1 secular theory over {} planets (inclinations, nodes and perihelia drawn: formation does not publish them)",
-                sibs.len()
-            ),
-        }),
-        moons,
-    )
+    OrbitTrack {
+        samples,
+        source: format!(
+            "T1 secular theory over {} planets (inclinations, nodes and perihelia drawn: formation does not publish them)",
+            a.planets.len()
+        ),
+    }
 }

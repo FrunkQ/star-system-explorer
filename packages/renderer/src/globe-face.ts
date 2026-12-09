@@ -1,6 +1,6 @@
 // A world's True face on the Body globe (VP3 part 3): the same face the system chart wears (true-air.ts
 // `readTrueFace`), laid onto the globe's samples, so a giant shows its cloud decks there rather than a grey stand-in
-// for ground it does not have. One lookup for both tiers: the canvas tier and gpu-globe.ts draw the recoloured samples.
+// for ground it does not have. One lookup for both tiers: the canvas tier and the world layer's chart globe (globe-scene.ts) draw the recoloured samples.
 // A world with ground keeps the tiles' own colours and relief (its clouds are the Body globe's weather layer).
 import type { TrueTexture } from "./true-look.ts";
 
@@ -70,6 +70,6 @@ export function withFace<P extends { faces: ({ s: number; rgb: Uint8ClampedArray
       }
     return { ...f, rgb, normal, albedo };
   });
-  return { ...p, faces };
+  return { ...p, faces, worn: "flat" };
 }
 

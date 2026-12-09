@@ -380,8 +380,8 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let c = fixture("Jupiter");
     let p = prepare(&gs, &c, Date { day: 0.0 });
     let l = &p.layout;
-    // Sromovsky et al. 2017: 0.05 to 0.76 at 1 µm, radius 0.12 to 0.29 µm, before the world's own draw inside the
-    // row's spread (TC1).
+    // Braude et al. 2020 table 5 (L4): 0.027 over the Equatorial Zone to 0.060 over the North Equatorial Belt at
+    // 890 nm, radius 0.05 µm, before the world's own draw inside the row's spread (TC1).
     let row = gs
         .clouds
         .colourants
@@ -406,11 +406,11 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     assert!(b.optical_depth > z.optical_depth);
     for a in [&z, &b] {
         assert!(
-            (0.05..=0.76).contains(&(a.optical_depth / drawn)),
+            (0.025..=0.065).contains(&(a.optical_depth / drawn)),
             "{} drawn {drawn}",
             a.optical_depth
         );
-        assert!((0.12..=0.29).contains(&a.particle_radius_um));
+        assert!((a.particle_radius_um - 0.05).abs() < 1e-9);
     }
     assert_eq!(l.layers.last().map(String::as_str), Some("ammonia ice"));
     assert_eq!(rz, 1.0, "ammonia ice deck radius");
@@ -1091,9 +1091,10 @@ fn the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch() {
     jup.gases.insert("nh3".into(), 6.0e-4);
     let j = seen(&gs, &jup).expect("Jupiter's main cloud");
     assert!((1.1..1.7).contains(&j.base_bar), "base {}", j.base_bar);
-    // Braude et al.'s solution, 1.7e-6 kg/m³ of 1 µm particles: optically thick, tens.
+    // Braude et al.'s table 5 (L4): 10.6 per bar at 890 nm over a zone, a profile 0.75 wide in ln p, about 18 at
+    // 550 nm: optically thick, but not so thick that a belt cannot look darker.
     assert!(
-        (20.0..200.0).contains(&j.optical_depth),
+        (12.0..30.0).contains(&j.optical_depth),
         "tau {}",
         j.optical_depth
     );

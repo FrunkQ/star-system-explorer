@@ -23,6 +23,7 @@
 //!   pressure, for the "Suggest an atmosphere" button. Nothing is written by
 //!   this op.
 
+use crate::protocol::args;
 use crate::protocol::Response;
 use crate::{err, json_to_value, Kernel};
 use sse_core::cbor::Value;
@@ -530,10 +531,10 @@ impl Kernel {
     /// `atmosphere_advice`: the body's facts at `at_s`, with `facts` laid over.
     pub(crate) fn atmosphere_advice(
         &mut self,
-        body: &str,
-        at_s: Option<i64>,
-        facts: Option<&serde_json::Value>,
+        args::AtmosphereAdvice { body, at_s, facts }: args::AtmosphereAdvice,
     ) -> Result<Response, Response> {
+        let body: &str = &body;
+        let facts: Option<&serde_json::Value> = facts.as_ref();
         let a: sse_core::Address = body
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;

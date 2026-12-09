@@ -1,6 +1,6 @@
 // One Open door (V3 gap 28): whatever file is given, say what it is by looking inside it, and offer the one way to
 // open it. V3 named a wrong file ("this is a campaign, open it as one?"); SSE4 never asks which door to use.
-import { CAMPAIGN_SCHEMA, type CampaignSave } from "./campaign.ts";
+import { campaignVersion, type CampaignSave } from "./campaign.ts";
 import { CLIP_VERSION } from "./clip.ts";
 import { exportEvents } from "./chronicle-pack.ts";
 import { POSTCARD_SCHEMA } from "./postcard.ts";
@@ -11,7 +11,7 @@ export type FileKind =
   | "v4-postcard" // a postcard (.ssepostcard.json): a place, a date and a camera, drawn live (track PC)
   | "v3-clip" // a clip from Star System Explorer 3
   | "v3-save" // a Star System Explorer 3 save: starmap.json, system.json or .sse.zip
-  | "pack" // an sse.pack/1 document
+  | "pack" // an sse.pack/2 document
   | "diagnostic" // a diagnostic file from Your data
   | "other-app" // Universe Sandbox or SpaceEngine: through the converter
   | "unknown";
@@ -42,7 +42,7 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
     return { kind: "unknown", what: "Not a file SSE4 can read: it is not JSON, a .sse.zip, a .ubox or a SpaceEngine file." };
   }
   if (!isObj(doc)) return { kind: "unknown", what: "A JSON file, but not one SSE4 recognises.", doc };
-  if (doc.schema === CAMPAIGN_SCHEMA) {
+  if (campaignVersion(doc.schema) !== null) {
     const s = doc as unknown as CampaignSave;
     const ev = exportEvents(s.export);
     return { kind: "v4-campaign", what: `A campaign saved from SSE4${s.title ? `: ${s.title}` : ""}${s.saved_at ? `, kept ${new Date(s.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}${ev !== null ? `, ${ev} ${ev === 1 ? "event" : "events"}` : ""}. Opening it replaces the campaign open now.`, doc };
@@ -53,7 +53,7 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
   }
   if (doc.schema === POSTCARD_SCHEMA) return { kind: "v4-postcard", what: `A postcard${typeof doc.name === "string" ? `: ${doc.name}` : ""}. It opens as a visit, drawn live; nothing in this campaign changes.`, doc };
   if (doc.sseClip === 1) return { kind: "v3-clip", what: "A clip from Star System Explorer 3. V3 clips come in through the V3 importer, with the next part of paste.", doc };
-  if (doc.format === "sse.pack/1") return { kind: "pack", what: `A pack: ${String(doc.title ?? doc.id ?? "untitled")}${doc.version ? ` ${String(doc.version)}` : ""}. Adding it shows every value it would change first.`, doc };
+  if (doc.format === "sse.pack/2") return { kind: "pack", what: `A pack: ${String(doc.title ?? doc.id ?? "untitled")}${doc.version ? ` ${String(doc.version)}` : ""}. Adding it shows every value it would change first.`, doc };
   if (doc.kind === "sse4-diagnostic") return { kind: "diagnostic", what: "A diagnostic file from Your data. Tars reads these; it opens nothing here.", doc };
   if ("bundleFormat" in doc || (Array.isArray(doc.systems) && !("schema" in doc)) || (Array.isArray(doc.bodies) && ("name" in doc || "id" in doc))) {
     const n = Array.isArray(doc.systems) ? doc.systems.length : 1;

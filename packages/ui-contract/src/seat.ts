@@ -2,6 +2,8 @@
 // all knowledge and whose intents apply at once (H8.8).
 import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
+import { GM } from "./access.ts";
+import { GM_FIELDS, INTENT_GATES } from "../../contracts/src/generated/intent-gates.ts";
 import { INTENT_KINDS, type Intent, type IntentKind } from "./intent.ts";
 
 /**
@@ -71,11 +73,13 @@ export interface AutoApprove {
 export interface Seat {
   id: string;
   label: string;
-  /** Whose knowledge the seat shows; "all" for the GM, "everyone" for the default table. */
+  /** Whose knowledge the seat shows; "gm" for the GM, "everyone" for the default table (access.ts). */
   audience: string;
   authority: "gm" | "player";
   may_send: IntentKind[];
   auto_approve?: AutoApprove[];
+  /** Roles the seat holds beyond "seat" (access.ts; crew roles later): ops that need a role ask for it. */
+  roles?: string[];
   sealed: boolean;
   /** Screen documents this seat opens (V10): one or several, each its own window or device. Absent: the default player screen. */
   screens?: string[];
@@ -109,7 +113,7 @@ export interface Seat {
 export type Decision = { action: "apply" } | { action: "ask_gm" } | { action: "refuse"; reason: string };
 
 export function gmSeat(): Seat {
-  return { id: "gm", label: "Game master", audience: "all", authority: "gm", may_send: [...INTENT_KINDS], sealed: false };
+  return { id: "gm", label: "Game master", audience: GM, authority: "gm", may_send: [...INTENT_KINDS], sealed: false };
 }
 
 export function tableSeat(): Seat {
@@ -130,30 +134,32 @@ export function within(inner: string, outer: string): boolean {
   return inner === outer || inner.startsWith(outer + "/");
 }
 
+/**
+ * The approval rule for one intent from one seat. The gates are the kernel's (`INTENT_GATES`, written from
+ * `crates/sse-trigger/src/intents.rs` GATES), so the chart room and the kernel decide alike and the rule is said once:
+ * a kind the seat may not send is refused; the GM applies; a field only the GM sets, or a kind gated "gm", is refused;
+ * a kind gated "ask" goes to the GM; anything else applies inside the seat's auto-approve and goes to the GM outside it.
+ */
 export function decide(seat: Seat, intent: Intent): Decision {
   if (!seat.may_send.includes(intent.kind)) return { action: "refuse", reason: `seat ${seat.label} may not send ${intent.kind}` };
   if (seat.authority === "gm") return { action: "apply" };
-  // What an audience knows is the GM's to grant (V10): a player seat never sets disclosure, even with auto-approve.
-  if (intent.kind === "set_value" && (intent.field === "observe" || intent.field.startsWith("observe."))) return { action: "refuse", reason: "what players know is set by the game master" };
-  // Physics, pack and disclosure changes are never auto-approved: they go to the GM (H8.8).
-  if (intent.kind === "adopt_physics" || intent.kind === "stack_packs" || intent.kind === "scan_toggle" || intent.kind === "grant") return { action: "ask_gm" };
-  // Placing and withdrawing bodies is the GM's (paste and cut on the Edit desk): never auto-approved.
-  if (intent.kind === "set_values" || intent.kind === "withdraw" || intent.kind === "restore") return { action: "ask_gm" };
-  // Adding a system to the universe is the GM's (V13).
-  if (intent.kind === "adopt") return { action: "refuse", reason: "only the game master adds systems to the universe" };
-  // Flight logs, kept values and every other write by op are made on the GM's machine; seats ask in other ways.
-  if (intent.kind === "write") return { action: "refuse", reason: "the game master writes the shared universe; seats ask" };
-  // Who knows what is the GM's (SV): a player seat never reveals or hides, even with auto-approve.
-  if (intent.kind === "set_known" || intent.kind === "undo_known") return { action: "refuse", reason: "what players know is set by the game master" };
-  // What things are called is the GM's (NM2): a player's rename goes to the GM.
-  if (intent.kind === "rename" || intent.kind === "set_naming") return { action: "ask_gm" };
+  if (intent.kind === "set_value" && gmField(intent.field)) return { action: "refuse", reason: "what players know is set by the game master" };
+  const g = (INTENT_GATES as Record<string, { gate: string; why: string }>)[intent.kind] ?? { gate: "ask", why: "" };
+  if (g.gate === "gm") return { action: "refuse", reason: g.why };
+  if (g.gate === "ask") return { action: "ask_gm" };
+  const address = "address" in intent ? intent.address : undefined;
   const ok = (seat.auto_approve ?? []).some(
-    (a) => a.intent === intent.kind && a.scope.some((s) => within(intent.address, s)) && (!a.fields || (intent.kind === "set_value" && a.fields.includes(intent.field))),
+    (a) => a.intent === intent.kind && (address === undefined ? a.scope.length === 0 : a.scope.some((s) => within(address, s))) && (!a.fields || (intent.kind === "set_value" && a.fields.includes(intent.field))),
   );
   return ok ? { action: "apply" } : { action: "ask_gm" };
 }
 
+/** A set_value field only the GM sets (the kernel's GM_FIELDS). */
+function gmField(field: string): boolean {
+  return GM_FIELDS.some((p) => (p.endsWith("*") ? field.startsWith(p.slice(0, -1)) : field === p));
+}
+
 /** The kernel audience a seat sees as. */
 export function audienceOf(seat: Pick<Seat, "audience" | "authority">): string {
-  return seat.authority === "gm" && seat.audience === "all" ? "gm" : seat.audience;
+  return seat.authority === "gm" ? GM : seat.audience;
 }

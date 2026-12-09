@@ -52,7 +52,7 @@ test("a folder with a missing file fails, and says which", () => {
   try {
     mkdirSync(join(d, "data"));
     const pack = {
-      format: "sse.pack/1", id: "acme.yards", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", licence: "CC-BY-4.0",
+      format: "sse.pack/2", id: "acme.yards", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", licence: "CC-BY-4.0",
       about: { title: "Acme yards" },
       provides: { other: { files: { crews: "crews.json", craft: "data/" } } },
     };
@@ -68,7 +68,8 @@ test("a folder with a missing file fails, and says which", () => {
 });
 
 test("a pack the store would refuse is refused here in words", () => {
-  const c = checkPack({ format: "sse.pack/1", id: "Acme", version: "1", kind: [], kernel_range: "", licence: "" });
-  assert.equal(c.problems.length, 5);
+  const c = checkPack({ format: "sse.pack/2", id: "Acme", version: "1", kind: [], kernel_range: "", licence: "" });
+  // Format, id, version, kind and licence; kernel_range is an optional label since sse.pack/2.
+  assert.equal(c.problems.length, 4);
   assert.ok(c.problems.some((p) => p.includes("not a pack id")));
 });

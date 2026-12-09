@@ -22,6 +22,7 @@ sse-record = { path = "../sse-record" }
 sse-trigger = { path = "../sse-trigger" }
 sse-sift = { path = "../sse-sift" }
 sse-logic = { path = "../sse-logic" }
+semver.workspace = true
 sse-time = { path = "../sse-time" }
 sse-life = { path = "../sse-life" }
 sse-formation.workspace = true
@@ -47,6 +48,7 @@ sse-codes = { path = "../sse-codes" }
 sse-names = { path = "../sse-names" }
 sse-sector-io = { path = "../sse-sector-io" }
 sse-catalogue = { path = "../sse-catalogue" }
+sse-op-table = { path = "../sse-op-table" }
 serde.workspace = true
 serde_json.workspace = true
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }

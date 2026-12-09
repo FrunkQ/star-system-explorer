@@ -171,6 +171,36 @@ fn tile_hashes_stream_as_tuples() {
     assert_eq!(shapes.len(), 4, "shapes seen {shapes:?}");
 }
 
+/// GA3: a tile laid over its kept ground (worked out for another season, or
+/// for the year's mean as the register reads it) is the tile built cold, at
+/// every season and on every face.
+#[test]
+fn a_season_laid_over_a_kept_ground_is_the_tile_built_cold() {
+    let s = quick();
+    let (_, layered) = earth_layered(&s, |_| {});
+    let seasons = [None, Some(0.0), Some(1.6), Some(3.1), Some(4.7)];
+    for face in 0..6 {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let warm = layered.clone().without_kept_grounds();
+        for (n, ma) in seasons.iter().enumerate() {
+            let kept = warm.build_in(k, *ma);
+            let cold = layered.clone().without_kept_grounds().build_in(k, *ma);
+            assert_eq!(kept.hash, cold.hash, "face {face}, season {ma:?} after {n}");
+            assert_eq!(kept.tags, cold.tags, "face {face}, season {ma:?}");
+        }
+    }
+    // The seasons differ on some face, so the kept ground is not a kept tile.
+    let moved = (0..6).any(|face| {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let hashes: std::collections::BTreeSet<_> = seasons
+            .iter()
+            .map(|ma| layered.build_in(k, *ma).hash)
+            .collect();
+        hashes.len() > 1
+    });
+    assert!(moved, "no face changes with the season");
+}
+
 /// KR5: a cap answers "within r of the centre" exactly as the angle does,
 /// even for directions a hair either side of its edge.
 #[test]
@@ -331,19 +361,40 @@ fn ice_where_it_is_cold_enough() {
     }
     assert!(polar.1 * 10 >= polar.0 * 9, "polar ice {polar:?}");
     assert_eq!(tropic.1, 0, "no ice on low tropical ground {tropic:?}");
-    // A dry world keeps ice only in its cold trap; an airless one without water has none.
+    // A dry world keeps ice only where its climate keeps it all year (IC1:
+    // vapour stability, so Mars needs its own air with its water vapour; this
+    // fixture's orbit is circular, so both poles keep a trap). An airless one
+    // without water has none.
     let mars = body("Mars");
     let e = envelope(&s, &mars);
     let am = Atlas::new(&s, &e, &seed(), mars.age_gyr, vec![]);
-    let cl = wc(&s, &mars, &e, Some(24.62));
+    let x = sse_climate::Extra {
+        rotation_hours: Some(24.62),
+        gases: Some(
+            [
+                ("co2", 0.951),
+                ("n2", 0.0259),
+                ("ar", 0.0194),
+                ("h2o", 0.00021),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
+        ),
+        mean_molar_kg: Some(0.04349),
+        ..Default::default()
+    };
+    let cl = crate::climate::world_climate(&s, &mars, &e, &x, mars.age_gyr * 1000.0);
     let mut inp = inputs(&s, &mars, &e, None, &cl);
     inp.water = true;
     let am = am.clone().with_layers(layers(&s, &e, &seed(), &am, &inp));
-    let t = am.build(TileKey::new(4, 0, 0, 0).unwrap());
-    assert!(
-        t.cover.iter().any(|c| COVERS[*c as usize] == "ice"),
-        "Mars north cap"
-    );
+    // The circular orbit leaves the poles tied, so the cold trap (and the
+    // cap) falls to whichever pole the numbers favour: ask for one cap.
+    let caps = [4u8, 5].map(|f| {
+        let t = am.build(TileKey::new(f, 0, 0, 0).unwrap());
+        t.cover.iter().any(|c| COVERS[*c as usize] == "ice")
+    });
+    assert!(caps.iter().any(|c| *c), "Mars keeps a polar cap {caps:?}");
     let t = am.build(TileKey::new(0, 0, 0, 0).unwrap());
     assert!(
         t.cover.iter().all(|c| COVERS[*c as usize] != "ice"),

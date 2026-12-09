@@ -20,6 +20,7 @@
 //! the layers its data view discloses. `naming.*` and `names.fixed.*` are
 //! bookkeeping and never reach a scene.
 
+use crate::protocol::args;
 use sse_chronicle::State;
 use sse_core::cbor::Value;
 use sse_core::{Address, Seed};
@@ -463,7 +464,7 @@ pub(crate) fn inject(state: &mut State, lib: &Library, seed: &Seed, root: &Addre
 
 use crate::protocol::Response;
 use crate::{err, in_universe, latest_hash, withdraw};
-use sse_chronicle::{kinds, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{kinds, Event, Evidence, Publisher, UniverseTime};
 
 /// One dated event setting and unsetting facts on several addresses.
 fn event(
@@ -476,23 +477,10 @@ fn event(
     publisher: Publisher,
 ) -> Result<Event, Response> {
     let t = UniverseTime::seconds(at_s);
-    let subject: BTreeSet<Address> = set.keys().chain(unset.keys()).cloned().collect();
-    Event::new(EventBody {
-        kind: kind.into(),
-        subject: subject.into_iter().collect(),
-        occurred_at: t,
-        activated_at: t,
-        recognised_at: u.chronicle.next_stamp(),
-        causes: vec![],
-        payload: Payload {
-            set,
-            unset,
-            ..Default::default()
-        },
-        evidence,
-        publisher,
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    let mut body = crate::author::author_event(kind, t, u.chronicle.next_stamp(), set, publisher);
+    body.payload.unset = unset;
+    body.evidence = evidence;
+    crate::author::seal(body)
 }
 
 fn layer_checked(l: &str) -> Result<(), Response> {
@@ -604,10 +592,14 @@ impl crate::Kernel {
     /// `read_names` (NM2).
     pub(crate) fn read_names(
         &mut self,
-        address: &str,
-        at_s: Option<i64>,
-        audience: Option<&str>,
+        args::ReadNames {
+            address,
+            at_s,
+            audience,
+        }: args::ReadNames,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let audience: Option<&str> = audience.as_deref();
         let at = at_s.unwrap_or(i64::MAX);
         let lib = self.observe.names.clone();
         let u = self.universe()?;
@@ -658,13 +650,20 @@ impl crate::Kernel {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn set_naming(
         &mut self,
-        address: &str,
-        layer: &str,
-        scheme: Option<&str>,
-        kind: Option<&str>,
-        at_s: i64,
-        rename_fixed: bool,
+        args::SetNaming {
+            address,
+            layer,
+            scheme,
+            kind,
+            at_s,
+            rename_fixed,
+        }: args::SetNaming,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let layer: &str = &layer;
+        let scheme: Option<&str> = scheme.as_deref();
+        let kind: Option<&str> = kind.as_deref();
+        let rename_fixed: bool = rename_fixed.unwrap_or(false);
         layer_checked(layer)?;
         let lib = self.observe.names.clone();
         if let Some(s) = scheme.filter(|s| !s.is_empty()) {
@@ -770,11 +769,16 @@ impl crate::Kernel {
     /// `rename` (NM2).
     pub(crate) fn rename(
         &mut self,
-        address: &str,
-        layer: &str,
-        text: Option<&str>,
-        at_s: i64,
+        args::Rename {
+            address,
+            layer,
+            text,
+            at_s,
+        }: args::Rename,
     ) -> Result<Response, Response> {
+        let address: &str = &address;
+        let layer: &str = layer.as_deref().unwrap_or("common");
+        let text: Option<&str> = text.as_deref();
         layer_checked(layer)?;
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
@@ -819,7 +823,11 @@ impl crate::Kernel {
     }
 
     /// `fix_names` (NM2).
-    pub(crate) fn fix_names(&mut self, address: &str, at_s: i64) -> Result<Response, Response> {
+    pub(crate) fn fix_names(
+        &mut self,
+        args::FixNames { address, at_s }: args::FixNames,
+    ) -> Result<Response, Response> {
+        let address: &str = &address;
         let lib = self.observe.names.clone();
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;

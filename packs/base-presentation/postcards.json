@@ -8,12 +8,12 @@
    "id": "sse.base.1",
    "name": "Earth (sample), the day side",
    "bookmark": {
-    "schema": "sse.bookmark/1",
+    "schema": "sse.bookmark/2",
     "id": "b1",
     "name": "Earth (sample), Body",
     "scope": "u:kestrel/sys:@1",
     "at_yr": 4570000000,
-    "instrument": "body",
+    "instrument": "sse.workspace.gm.body",
     "scale": "world",
     "view": {
      "style": "true",
@@ -667,12 +667,12 @@
    "id": "sse.base.2",
    "name": "Earth (sample), over the pole",
    "bookmark": {
-    "schema": "sse.bookmark/1",
+    "schema": "sse.bookmark/2",
     "id": "b1",
     "name": "Earth (sample), Body",
     "scope": "u:kestrel/sys:@1",
     "at_yr": 4570000000,
-    "instrument": "body",
+    "instrument": "sse.workspace.gm.body",
     "scale": "world",
     "view": {
      "style": "true",
@@ -1326,12 +1326,12 @@
    "id": "sse.base.3",
    "name": "Moon (sample)",
    "bookmark": {
-    "schema": "sse.bookmark/1",
+    "schema": "sse.bookmark/2",
     "id": "b1",
     "name": "Moon (sample), Body",
     "scope": "u:kestrel/sys:@1",
     "at_yr": 4570000000,
-    "instrument": "body",
+    "instrument": "sse.workspace.gm.body",
     "scale": "world",
     "view": {
      "style": "true",

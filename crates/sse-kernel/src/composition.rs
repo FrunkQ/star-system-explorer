@@ -66,7 +66,7 @@ pub(crate) fn holdings(
         Level::Survey,
         &settings,
     );
-    let ores = &sse_surface::scenario::settings().cover.ores;
+    let ores = &sse_surface::settings().cover.ores;
     sse_surface::composition::holdings(&c, layers, ores, settings.crust_density)
 }
 
@@ -93,7 +93,7 @@ pub(crate) fn read(
         Some(b) => Some(b.parse().map_err(|e| err("bad_address", format!("{e}")))?),
         None => None,
     };
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let rows = Sheet::read(sheet);
     let settings = Settings::default();

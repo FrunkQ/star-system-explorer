@@ -2,13 +2,15 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
+import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
-import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
+import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
+import { openDevice } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
@@ -24,7 +26,7 @@ import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
-import { disposeWireEdges, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
+import { disposeWireEdges, VECTOR_SPOTS_FROM_PX, type WireSpots, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
 const CLOUD_LIFT = 1.002;
@@ -100,6 +102,14 @@ export interface GpuItem {
    * of a contact binary), in units of `radius`, its long axis on x and spin axis on z. Keyed: built once.
    */
   mesh?: { key: string; positions: Float32Array; normals: Float32Array; index: Uint32Array; uvs?: Float32Array };
+  /**
+   * A chart globe (the survey looks: relief, time lapse, weather): `mesh` carries the prepared surface's own colours
+   * (`colours`, 0..1 RGB per vertex in display values) and its relief normals, shaded in display values by a lamp
+   * fixed to the view as the canvas tier shades them (surface.ts `lit`): 1 - shade + shade (ambient + (1 - ambient)
+   * max(0, n·lamp)). Unlit by the star and drawn without the finish, so a chart matches its canvas form. Keyed: the
+   * mesh is built once a key, and the last key's dropped when a new one comes.
+   */
+  chart?: { key: string; colours: Float32Array; lamp: Vec3; shade: number; ambient: number };
   /** True look: how much the world's spin flattens it (true-shape.ts, TA6), drawn along its pole, volume kept. */
   flatten?: number;
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
@@ -146,6 +156,8 @@ export interface GpuRing {
   colour: string;
   /** Drawn over everything, not hidden behind (lines already trimmed to what faces the viewer: a globe's graticule). */
   over?: boolean;
+  /** How much the line covers, 0..1 (1 when left out): a chart globe's graticule at its recipe's opacity. */
+  opacity?: number;
 }
 
 /** A haze of single-pixel points (a shell such as the Oort cloud), camera-relative like everything else. */
@@ -223,7 +235,8 @@ export interface WireDraw {
    * faces for Flat and Flat lit, and the lines drawn in every look. */
   shapes?: WireShape[];
   /** Many lines in one ink, drawn as one set (a cosmic web's threads): camera-relative, like the rings. */
-  lines?: { lines: readonly (readonly Vec3[])[]; colour: string }[];
+  /** Line sets, and where Vector spots them (wire-look.ts `WireSpots`; default at every corner). */
+  lines?: { lines: readonly (readonly Vec3[])[]; colour: string; spots?: WireSpots }[];
 }
 /** A shape for Wireframe alone: its faces and its own lines in its own frame, placed at `at` (camera-relative).
  * Built once per key and version. */
@@ -237,7 +250,7 @@ export interface WireShape {
   colour: string;
 }
 /** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
-export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw };
+export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[] };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -250,15 +263,10 @@ export interface Gpu {
   dispose(): void;
 }
 
-export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean } = {}): Promise<Gpu | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, trackTimestamp: !!opts.timing });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean; /** The canvas can be clear where nothing is drawn (GpuDraw `clear`). */ alpha?: boolean } = {}): Promise<Gpu | null> {
+  const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
+  if (!device) return null;
+  const { renderer, backend } = device;
   // Frame timing: each frame's timestamp queries are read back after it (a frame late), so the pool never fills.
   const timed = !!opts.timing && !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
   let gpuMs: number | null = null;
@@ -383,6 +391,40 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       meshGeoms.set(mesh.key, g);
     }
     return g;
+  };
+  // Chart globes (GpuItem.chart): one geometry per item id, rebuilt when its key changes (a time lapse recolours often).
+  const chartGeoms = new Map<string, { key: string; g: BufferGeometry }>();
+  const chartGeom = (id: string, mesh: NonNullable<GpuItem["mesh"]>, chart: NonNullable<GpuItem["chart"]>) => {
+    const k = `${mesh.key}|${chart.key}`;
+    const hit = chartGeoms.get(id);
+    if (hit && hit.key === k) return hit.g;
+    hit?.g.dispose();
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(mesh.positions, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(mesh.normals, 3));
+    g.setAttribute("color", new Float32BufferAttribute(chart.colours, 3));
+    g.setIndex(Array.from(mesh.index));
+    chartGeoms.set(id, { key: k, g });
+    return g;
+  };
+  const chartMats = new Map<string, { m: MeshBasicNodeMaterial; lamp: { value: Vector3 }; shade: { value: number }; amb: { value: number } }>();
+  const chartMat = (id: string, c: NonNullable<GpuItem["chart"]>) => {
+    let e = chartMats.get(id);
+    if (!e) {
+      const lamp = uniform(new Vector3(0, 0, 1));
+      const shade = uniform(0.8);
+      const amb = uniform(0.16);
+      const m = new MeshBasicNodeMaterial();
+      const ndl = max(float(0), dot(normalView, lamp));
+      // Shaded in display values as the canvas tier shades them, then decoded to linear for the sRGB output.
+      const shaded = clamp(vertexColor().rgb.mul(float(1).sub(shade).add(shade.mul(amb.add(float(1).sub(amb).mul(ndl))))), 0, 1);
+      m.colorNode = sRGBTransferEOTF(vec4(shaded, 1)) as ReturnType<typeof vec4>;
+      chartMats.set(id, (e = { m, lamp, shade, amb }));
+    }
+    e.lamp.value.set(c.lamp[0], c.lamp[1], c.lamp[2]);
+    e.shade.value = c.shade;
+    e.amb.value = c.ambient;
+    return e.m;
   };
   const versions = new Map<string, number | string>();
   // Each world's shadow uniforms (gpu-shade.ts), shared by its surface, cloud and ring materials; set every frame.
@@ -646,9 +688,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (!m) addMats.set(k, (m = new PointsMaterial({ color: new Color().setScalar(1), size: 1.5, sizeAttenuation: false, transparent: true, opacity: q / 64, blending: AdditiveBlending, depthWrite: false })));
     return m;
   };
-  const lineMat = (c: string, over = false) => {
-    const key = `${c}|${over}`;
-    return lineMats.get(key) ?? (lineMats.set(key, new LineBasicMaterial({ color: new Color(c), depthTest: !over })), lineMats.get(key)!);
+  const lineMat = (c: string, over = false, opacity = 1) => {
+    const key = `${c}|${over}|${opacity}`;
+    return lineMats.get(key) ?? (lineMats.set(key, new LineBasicMaterial({ color: new Color(c), depthTest: !over, ...(opacity < 1 ? { transparent: true, opacity, depthWrite: false } : {}) })), lineMats.get(key)!);
   };
   // Wireframe (WF1): one faceted globe (poles on z, as the true globe), its edges cached by the shared module, and
   // Flat lit's lamps made once (three keys compiled materials by its lights, so new lamps each frame rebuild them).
@@ -663,8 +705,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (!wireLamps || wireLamps.at !== at) wireLamps = { at, lamps: wireLights(w.light) };
       for (const l of wireLamps.lamps) scene.add(l);
     }
+    // A globe's size on screen in pixels (Vector spots its corners only where they read apart: about 40 pixels across).
+    const px = (it: GpuItem) => (o.ortho ? (it.radius * o.height) / o.ortho.height : (it.radius / Math.max(1e-9, Math.hypot(it.rel[0], it.rel[1], it.rel[2]))) * (o.height / 2 / Math.tan(o.fovY / 2)));
     for (const it of o.items) {
-      const g = wireMesh(it.mesh ? meshGeom(it.mesh) : wireGlobe, w.look, it.colour, ground);
+      const g = wireMesh(it.mesh ? meshGeom(it.mesh) : wireGlobe, w.look, it.colour, ground, { spots: px(it) >= VECTOR_SPOTS_FROM_PX });
       g.position.set(it.rel[0], it.rel[1], it.rel[2]);
       g.scale.setScalar(it.radius);
       if (it.frame) {
@@ -708,7 +752,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.add(g);
     }
     for (const ring of o.rings) scene.add(wireLines([ring.points], w.look, ring.colour, ground));
-    for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground));
+    for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground, false, set.spots));
     // A galaxy's sheet: a polar grid on its plane, bent by its warp where it has one.
     for (const sh of o.sheets ?? []) {
       if (sh.weight <= 0) continue;
@@ -758,7 +802,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       }
       scene.clear();
       // Space is black in the true look: a physical choice, not a theme colour.
-      scene.background = new Color(o.wire ? wireGround(o.wire.look, o.ground) : (o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
+      // A clear backdrop (a globe over the page) draws on nothing; the canvas must have been made with `alpha`.
+      scene.background = o.clear && !o.wire ? null : new Color(o.wire ? wireGround(o.wire.look, o.ground) : (o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
+      if (o.clear && !o.wire) renderer.setClearColor(0x000000, 0);
       if (o.wire) drawWire(o, o.wire);
       else {
       if (o.light) {
@@ -796,7 +842,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           shadeOf(it.id).set({ rel: it.rel, radius: it.radius, toStar: toStarOf(), ...(it.shade ? { shade: it.shade } : {}), rings: rs && it.rings ? { normal: it.rings.normal, inner: it.rings.inner, outer: it.rings.outer, tex: rs.tex } : null, glint: it.glint ?? null });
         }
         const surfaceMat = lit && it.surface?.texture.faces ? bakedMat(it, disc_px) : null;
-        const m = new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? (dist < 1.5 * it.radius ? fineGlobe : globe) : sphere, it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+        const m =
+          it.chart && it.mesh
+            ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
+            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? (dist < 1.5 * it.radius ? fineGlobe : globe) : sphere, it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
@@ -920,7 +969,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       for (const ring of o.rings) {
         const g = new BufferGeometry();
         g.setAttribute("position", new Float32BufferAttribute(ring.points.flat(), 3));
-        const line = new Line(g, lineMat(ring.colour, ring.over));
+        const line = new Line(g, lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         if (ring.over) line.renderOrder = 1;
         scene.add(line);
       }
@@ -1007,14 +1056,18 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       cam.up.set(o.up[0], o.up[1], o.up[2]);
       cam.lookAt(new Vector3(o.forward[0], o.forward[1], o.forward[2]));
       // A sub-pixel shift of the projection for the running mean at rest; cleared otherwise.
-      if (o.jitter && (o.jitter[0] !== 0 || o.jitter[1] !== 0)) cam.setViewOffset(o.width, o.height, -o.jitter[0], o.jitter[1], o.width, o.height);
+      // The line of sight moved off the middle (stage/project.ts `centre`): the picture slides, the field stays.
+      const jx = (o.jitter?.[0] ?? 0) + ((o.centre?.[0] ?? 0.5) - 0.5) * o.width;
+      const jy = (o.jitter?.[1] ?? 0) - ((o.centre?.[1] ?? 0.5) - 0.5) * o.height;
+      if (jx !== 0 || jy !== 0) cam.setViewOffset(o.width, o.height, -jx, jy, o.width, o.height);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
       renderer.setSize(o.width, o.height, false);
-      if (o.finish && !o.wire) (finish ??= startFinish(renderer)).render(scene, cam, { exposure: o.finish.exposure ?? 1, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
+      if (o.finish && !o.wire) (finish ??= startFinish(renderer)).render(scene, cam, { ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
       else renderer.render(scene, cam);
       resolveTiming();
-      scene.traverse((x) => (x instanceof Line || x instanceof Points) && x !== starPoints && !x.userData[WIRE_KEEP] && x.geometry.dispose());
+      // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
+      scene.traverse((x) => (x instanceof Line || x instanceof Points || (x instanceof Sprite && x.userData.wireSpots)) && x !== starPoints && !x.userData[WIRE_KEEP] && x.geometry.dispose());
     },
     dispose() {
       sphere.dispose();
@@ -1030,6 +1083,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       filterMats.forEach((m) => m.dispose());
       deckMats.forEach((e) => e.m.dispose());
       meshGeoms.forEach((g) => g.dispose());
+      chartGeoms.forEach((e) => e.g.dispose());
+      chartMats.forEach((e) => e.m.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());
       rolls.forEach((r) => r.dispose());

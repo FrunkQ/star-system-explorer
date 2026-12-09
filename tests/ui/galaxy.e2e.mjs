@@ -7,37 +7,27 @@
 // layer, an earlier time and the dwarf galaxy all redraw. Night chart and
 // phone (no sideways scroll) too.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { desk, go, more } from "./nav.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n, full = false) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: full }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     // The place line hears where the view is (sse:place).
     await gm.addInitScript(() => {
       window.__places = [];
       document.addEventListener("sse:place", (e) => window.__places.push(e.detail));
     });
-    await gm.goto(base + "#chart");
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "galaxy");
     await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });
@@ -51,7 +41,11 @@ try {
     assert.equal(await gal.locator("circle.ring").count(), 24, "24 rings");
     assert.ok((await gal.locator("path.arm").count()) >= 2, "arms");
     assert.equal(await gal.locator("circle.green").count(), 1, "a green band now");
-    assert.match(await gal.locator(".lede").innerText(), /barred spiral/);
+    // Kestrel's home (cell 1.2.2, halo 3) is an unbarred spiral disc: v_max 223 km/s, disc 3.2e10 solar masses, scale
+    // length 3.96 kpc give Efstathiou, Lake and Negroponte's epsilon 1.20, above the 1.1 bar line (worked natively,
+    // 6 Dec 2026). The lede says what the kernel answered; the barred case is the Milky-Way-like galaxy below.
+    assert.equal(await gal.getAttribute("data-morphology"), "disc", "Kestrel's home galaxy is not barred");
+    assert.match(await gal.locator(".lede").innerText(), /^A spiral disc of /);
     assert.ok((await gal.locator("path.curve").count()) === 3, "three history curves");
     assert.match(await gal.locator(".ledger h3").innerText(), /at the Sun's distance/);
     assert.match(await gal.locator(".ledger").innerText(), /Neutron-star mergers/);
@@ -98,6 +92,9 @@ try {
     await gal.locator("[data-halo]").selectOption("milky-way-like");
     await gm.waitForFunction(() => /halo:milky-way-like$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 30000 });
     await gal.locator("[data-green]").waitFor({ timeout: 20000 });
+    // The bar rule in the browser: the Milky-Way-like galaxy's disc is bar-unstable (epsilon below 1.1).
+    assert.equal(await gal.getAttribute("data-morphology"), "barred", "the Milky-Way-like galaxy is barred");
+    assert.match(await gal.locator(".lede").innerText(), /barred spiral/);
 
     // Ink history (G6): a major merger at 8 Gyr redraws the galaxy from then on, with a ghost of the past.
     assert.equal(await gal.locator("[data-inked]").count(), 0);
@@ -117,14 +114,27 @@ try {
     await shot(gm, "u6-galaxy-inked");
     await gal.locator("[data-ink-clear]").click();
     await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]") && !document.querySelector(".gal path.ghost"), null, { timeout: 30000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "preview", "a reference galaxy is only previewed");
+    // On the Edit desk our own galaxy's history is one authored fact: inked into the campaign, and undone like any edit.
+    await desk(gm, "Edit");
+    await gal.locator("[data-halo]").selectOption("home");
+    await gm.waitForFunction(() => /\/cell:[^/]+\/halo:\d+$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 60000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "campaign");
+    await gal.locator("[data-ink-kind]").selectOption("starburst");
+    await gal.locator("[data-ink-t]").fill("9");
+    await gal.locator("[data-ink-add]").click();
+    await gal.locator("[data-inked]").waitFor({ timeout: 60000 });
+    await gm.keyboard.press("Control+z");
+    await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]"), null, { timeout: 60000 });
+    await desk(gm, "Explore");
 
     await more(gm, "Night chart");
     await gm.waitForTimeout(300);
     await shot(gm, "u6-galaxy-night");
 
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-    phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors, "phone");
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "galaxy");
     await phone.waitForSelector(".gal [data-ring]", { timeout: 30000 });

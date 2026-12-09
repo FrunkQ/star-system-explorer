@@ -100,12 +100,11 @@ fn the_table_gives_the_traced_points_their_shift_and_temperature() {
 }
 
 fn edited(formula_from: &str, formula_to: &str, face_on_g: f64) -> Vec<Arc<dyn Atom>> {
-    let text = sse_atoms::formulas::files()
+    let doc = sse_atoms::formulas::files()
         .into_iter()
         .find(|(f, _)| *f == "light")
         .unwrap()
         .1;
-    let doc: serde_json::Value = serde_json::from_str(text).unwrap();
     let mut entry = doc["atoms"]
         .as_array()
         .unwrap()

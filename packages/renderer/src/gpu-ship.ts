@@ -1,49 +1,45 @@
 // V3 gap item 14, stage 3: draw a designed ship in 3D (WebGPU, else WebGL2). The buffers come from ship-mesh.ts,
-// built once from the layout; this only wraps them in materials from the style's skin, lights them with one star
-// and turns the camera. Hot radiators glow with the colour of a body at their temperature (Planck, through the
+// built once from the layout; this only wraps them in the material library's materials for the style's skin
+// (materials/, YD9), lights them with one star
+// and turns the camera. A layer of the world stage (step D): the stage makes the canvas's renderer, sizes it and runs
+// the frames; this is the ship's scene on it. Hot radiators glow with the colour of a body at their temperature (Planck, through the
 // sky's thermal colour table), dimmed by the style of display rather than physics: the glow is there to be seen.
-import { AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, Vector2, Vector3 } from "three";
-import { WebGPURenderer } from "three/webgpu";
+import { AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, LatheGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector2, Vector3 } from "three";
+import type { StageDevice } from "./stage/stage.ts";
 import { wireGround, wireTwin, type WireLook } from "./wire-look.ts";
-import { panelTexture, shipMesh, type ShipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
+import { shipMesh, type ShipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
+import { Library, skinMaterial, type Looks } from "./materials/library.ts";
+import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
 import { starRgb } from "./sky.ts";
 import type { ShipLayout } from "./ship-design.ts";
 
 export interface ShipView3D {
   readonly backend: "webgpu" | "webgl2";
   readonly mesh: ShipMesh;
-  /** Turn the camera: yaw and pitch in degrees about the ship's centre; `zoom` 1 frames the whole ship, or with
+  /** Turn the camera on the stage's renderer, already sized `width` by `height`: yaw and pitch in degrees about the ship's centre; `zoom` 1 frames the whole ship, or with
    * `frame: "hull"` the ship without its radiators (which may be kilometres across). */
   draw(o: { yaw_deg: number; pitch_deg: number; zoom?: number; frame?: "all" | "hull" | "front"; /** Slide across the view, in framed radii: [right, up]. */ pan?: [number, number]; width: number; height: number; ground: string; glow?: boolean; /** Wireframe (WF1): the ship through the shared Wireframe looks (wire-look.ts), its lines in `line`. */ wire?: { look: WireLook; line: string } | null }): void;
   dispose(): void;
 }
 
-/** Build and draw a ship once; later draws only move the camera. `segments` comes from the device tier. */
-export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: SkinSpec, o: { segments: number; seed: number; /** See-through ground (the builder draws its fixed blueprint behind the model, ruling 14A.2): `draw` with ground "transparent". */ clear?: boolean; /** An aerobraking pass at its hottest (ship-abilities passGlow): radiators folded away, the shield glowing at its face temperature, the bow shock ahead. */ pass?: { shield_k: number; standoff_rn: number; shock_curve_rn: number; glow: number } }): Promise<ShipView3D | null> {
-  let renderer: WebGPURenderer;
-  try {
-    // Kilometre radiators beside metre-scale modules need a logarithmic depth buffer to sort cleanly.
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: o.clear === true, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
-  const mesh = shipMesh(l, { segments: o.segments, panel_m: skin.panel_m });
+/**
+ * The ship's scene for a layer stage (`stage.setLayer(shipLayer(...))`): built once on the stage's renderer; later
+ * draws only move the camera. `segments` comes from the device tier. Ground "transparent" needs a stage made `clear`.
+ */
+export function shipLayer(l: ShipLayout, skin: SkinSpec, o: { segments: number; seed: number; /** An aerobraking pass at its hottest (ship-abilities passGlow): radiators folded away, the shield glowing at its face temperature, the bow shock ahead. */ pass?: { shield_k: number; standoff_rn: number; shock_curve_rn: number; glow: number }; /** The material library's pack data (base-ships `built_materials`, `built_textures`: library.ts readLooks), and any looks the build adds. */ looks?: readonly Looks[] }): (d: StageDevice) => ShipView3D {
+  return (d) => buildShip(d, l, skin, o);
+}
+
+function buildShip({ renderer, backend }: StageDevice, l: ShipLayout, skin: SkinSpec, o: Parameters<typeof shipLayer>[2]): ShipView3D {
+  // Texture coordinates in plain metres: the library's textures are sized in metres (the skin's panel size is its
+  // panels layer's scale).
+  const mesh = shipMesh(l, { segments: o.segments, panel_m: 1 });
   const scene = new Scene();
-  const px = 128;
-  const tex = new DataTexture(panelTexture(o.seed, px, skin), px, px, RGBAFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  // The texture covers 4 x 4 panels; the buffers' coordinates count panels.
-  tex.repeat.set(0.25, 0.25);
-  tex.colorSpace = SRGBColorSpace;
-  // Kilometre radiators carry thousands of panels: mipmaps keep the seams from shimmering at a distance.
-  tex.generateMipmaps = true;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
+  // The star's light as the scene's key light gives a white surface 3/π back (three's Lambert): glow is measured on it.
+  const maker = materialMaker(new Library(...(o.looks ?? [])), { backend, white: 3 / Math.PI });
   const heat = l.needs.radiator_k;
-  const materials: MeshStandardMaterial[] = [];
+  // Each surface's library material, and the glow this view adds to it (radiators' heat, the shield in a pass).
+  const surfaces: { lm: LibMaterial; glow: [number, number, number] | null; strength: number }[] = [];
   const solids: Mesh[] = [];
   const glowMaterials: MeshBasicMaterial[] = [];
   const geometries: BufferGeometry[] = [];
@@ -56,19 +52,14 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
     g.setAttribute("uv", new BufferAttribute(b.uvs, 2));
     g.setIndex(new BufferAttribute(b.indices, 1));
     const s = (name === "shield" ? skin.surfaces.shield : skin.surfaces[name]) ?? skin.surfaces.hull;
-    const m = new MeshStandardMaterial({ color: new Color(...s.albedo), roughness: s.roughness, metalness: s.metalness, map: tex });
-    if (name === "shield" && o.pass) {
-      m.emissive = new Color(...starRgb(o.pass.shield_k));
-      m.userData.glow = 0.4 + 1.6 * o.pass.glow;
-    }
-    if (name === "radiators" && heat > 0) {
-      m.emissive = new Color(...starRgb(heat));
-      m.emissiveMap = tex;
-      m.userData.glow = Math.min(2, 0.6 * (heat / 1500) ** 4);
-    }
-    materials.push(m);
+    const lm = maker.make(skinMaterial(maker.library, `skin.${name}`, s, skin));
+    let glow: [number, number, number] | null = null;
+    let strength = 0;
+    if (name === "shield" && o.pass) (glow = starRgb(o.pass.shield_k)), (strength = 0.4 + 1.6 * o.pass.glow);
+    if (name === "radiators" && heat > 0) (glow = starRgb(heat)), (strength = Math.min(2, 0.6 * (heat / 1500) ** 4));
+    surfaces.push({ lm, glow, strength });
     geometries.push(g);
-    const solid = new Mesh(g, m);
+    const solid = new Mesh(g, lm.material);
     solids.push(solid);
     scene.add(solid);
   }
@@ -108,7 +99,6 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
     backend,
     mesh,
     draw(v) {
-      renderer.setSize(v.width, v.height, false);
       camera.aspect = v.width / v.height;
       const { centre, radius } = v.frame === "hull" ? hull : v.frame === "front" ? front : whole;
       const dist = radius / Math.sin((camera.fov * Math.PI) / 360) / (v.zoom ?? 1);
@@ -123,7 +113,7 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
       camera.up.set(0, 0, 1);
       camera.lookAt(at);
       camera.updateProjectionMatrix();
-      for (const m of materials) m.emissiveIntensity = v.glow === false ? 0 : ((m.userData.glow as number | undefined) ?? 0);
+      for (const f of surfaces) f.lm.addGlow(f.glow, v.glow === false ? 0 : f.strength);
       const ground = v.ground === "transparent" ? "#000000" : v.ground;
       twin.show(v.wire?.look ?? null, v.wire?.line ?? "#ffffff", ground);
       for (const m of glowMaterials) m.visible = !v.wire;
@@ -133,10 +123,8 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
     dispose() {
       twin.dispose();
       for (const g of geometries) g.dispose();
-      for (const m of materials) m.dispose();
+      maker.dispose();
       for (const m of glowMaterials) m.dispose();
-      tex.dispose();
-      renderer.dispose();
     },
   };
 }

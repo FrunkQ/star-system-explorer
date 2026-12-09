@@ -484,13 +484,25 @@ pub struct GroundTable {
     pub worlds: BTreeMap<String, GroundEntry>,
 }
 
-/// The table in force: the stack's `real_ground` settings block where a pack provides one, else the shipped
-/// table (`scenario::ground_table`).
+/// SD3: the measured-ground table through the settings door (key `real_ground`, floor the built-in file
+/// `base-sol/ground/ground.json`).
+impl sse_physics::Settings for GroundTable {
+    const KEY: &'static str = "real_ground";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let v = stack
+            .iter()
+            .rev()
+            .find_map(|p| p.provides.other.get("real_ground"))
+            .ok_or("no pack provides a measured-ground table")?;
+        let text = serde_json::to_string(v).map_err(|e| format!("measured-ground table: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("measured-ground table: {e}"))
+    }
+}
+
+/// The table in force (the settings door): the stack's `real_ground` block where a pack provides one, else the
+/// built-in file. Parsed once per physics.
 pub fn table() -> std::sync::Arc<GroundTable> {
-    sse_physics::settings("real_ground")
-        .and_then(|v| serde_json::from_str(&serde_json::to_string(&v).ok()?).ok())
-        .map(std::sync::Arc::new)
-        .unwrap_or_else(crate::scenario::ground_table)
+    sse_physics::read::<GroundTable>()
 }
 
 /// A world's measured heights by its id in the table, decoded once and shared; Err with the on-demand files still

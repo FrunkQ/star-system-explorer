@@ -6,24 +6,14 @@
 // with the card's words over it, and nothing of the place it was showing; a quote stands alone (no waiting line);
 // ground None takes the picture away again.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(
-  process.execPath,
-  ["scripts/serve.mjs", "packages/shell/dist", String(port)],
-  { stdio: "ignore" },
-);
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 const shot = async (page, n) => {
   await page.waitForTimeout(400);
   if (screens)
@@ -38,8 +28,8 @@ try {
   });
   const errors = [];
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", {
     timeout: 20000,
   });
@@ -107,7 +97,7 @@ try {
     .getAttribute("data-players-link");
   const tv = await context.newPage();
   await tv.setViewportSize({ width: 1280, height: 720 });
-  tv.on("pageerror", (e) => errors.push(`tv: ${e.message}`));
+  collectErrors(tv, errors, "tv");
   await tv.goto(`${link}&name=${encodeURIComponent("Wall TV")}`);
   await tv.waitForSelector(
     "footer[data-link='live'][data-state-hash]:not([data-state-hash=''])",

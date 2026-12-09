@@ -30,7 +30,7 @@
 use super::{direction, face_of, near_blocks, Atlas, TileFeatures, TileKey, TileLandforms};
 use crate::cover::TileLayer;
 use crate::ground::{GroundSettings, GroundWorld, Sample};
-use crate::landforms::{decide, profile, Here, LandformTable};
+use crate::landforms::{decide, most_expected, profile, row_reaches, Here, LandformTable};
 use crate::place_hash::{fnv1a32, fold, unit};
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,22 @@ pub struct Stamp {
     /// A dot product with `dir` below this is beyond its footprint.
     #[serde(skip)]
     pub reach_cos: f64,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests turn the early test off to show it changes no answer.
+    static EARLY: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+#[cfg(test)]
+fn early_test() -> bool {
+    EARLY.with(|e| e.get())
+}
+
+#[cfg(not(test))]
+fn early_test() -> bool {
+    true
 }
 
 /// The share of its size a feature's footprint reaches from its centre (a
@@ -176,6 +192,12 @@ pub(crate) struct Run<'a> {
     base_m: f64,
     classes: u32,
     cache: std::sync::MutexGuard<'a, StampCache>,
+    /// Per class, the most each row can expect in one cell before boosts
+    /// ([`most_expected`]), worked out when the class is first visited.
+    most: Vec<Option<Vec<f64>>>,
+    /// Per class, whether any row that switches others on can be kept in
+    /// it (only those classes' stamps can boost a smaller one).
+    switches: Vec<Option<bool>>,
 }
 
 impl<'a> Run<'a> {
@@ -205,6 +227,8 @@ impl<'a> Run<'a> {
             base_m,
             classes,
             cache,
+            most: vec![None; classes as usize],
+            switches: vec![None; classes as usize],
         })
     }
 
@@ -332,6 +356,98 @@ impl<'a> Run<'a> {
         s
     }
 
+    /// The larger classes' stamps whose cells lie round `d`, in the order
+    /// a candidate stacks them, and the boost each row gets from them.
+    /// `visit` picks the classes walked; a class left out adds nothing.
+    fn stamps_over(
+        &mut self,
+        j: u32,
+        d: [f64; 3],
+        t: &LandformTable,
+        visit: impl Fn(u32) -> bool,
+    ) -> (Vec<Stamp>, Vec<f64>) {
+        let r = self.atlas.radius_m;
+        let mut near = vec![];
+        let mut boost = vec![1.0; t.rows.len()];
+        for jl in j + 1..self.classes {
+            if !visit(jl) {
+                continue;
+            }
+            for (fl, il, jjl) in self.cells_near(jl, d, 0.0) {
+                let Some(p) = self.cell(jl, fl, il, jjl) else {
+                    continue;
+                };
+                let dist = m::acos(dot(d, p.dir).clamp(-1.0, 1.0)) * r;
+                if let Some(pr) = t.rows.iter().position(|x| x.id == p.row) {
+                    for th in &t.rows[pr].then {
+                        if dist <= th.within * p.size_m {
+                            if let Some(ti) = t.rows.iter().position(|x| x.id == th.row) {
+                                boost[ti] *= th.boost;
+                            }
+                        }
+                    }
+                }
+                near.push(p);
+            }
+        }
+        (near, boost)
+    }
+
+    /// The most a class-`j` cell at `d` can expect over all rows, capped at
+    /// one (`decide` scales a sum over one down to one), with a margin for
+    /// rounding; infinite where a row's count has no bound. The boosts are
+    /// the ones the candidate would find, from the larger classes that can
+    /// hold a row that switches others on (no other class's stamp can), and
+    /// only when a row they switch on can be kept here at all; most cells
+    /// need no walk.
+    fn most_here(
+        &mut self,
+        j: u32,
+        d: [f64; 3],
+        lo: f64,
+        hi: f64,
+        edge_m: f64,
+        t: &LandformTable,
+    ) -> f64 {
+        if self.most[j as usize].is_none() {
+            let world = &self.world;
+            self.most[j as usize] = Some(most_expected(
+                world,
+                t,
+                [lo, hi],
+                edge_m * edge_m / 1.0e6,
+                |f| world.field_most(f),
+            ));
+        }
+        let most = self.most[j as usize].clone().expect("just set");
+        let boosted = t.rows.iter().enumerate().any(|(ri, r)| {
+            most[ri] > 0.0
+                && t.rows
+                    .iter()
+                    .any(|s| s.then.iter().any(|th| th.row == r.id))
+        });
+        let boost = if boosted {
+            for jl in j + 1..self.classes {
+                if self.switches[jl as usize].is_none() {
+                    let (l, h) = self.sizes(jl);
+                    let world = &self.world;
+                    let any = (0..t.rows.len())
+                        .any(|ri| !t.rows[ri].then.is_empty() && row_reaches(world, t, ri, l, h));
+                    self.switches[jl as usize] = Some(any);
+                }
+            }
+            let switches: Vec<bool> = self.switches.iter().map(|x| x.unwrap_or(true)).collect();
+            self.stamps_over(j, d, t, |jl| switches[jl as usize]).1
+        } else {
+            vec![1.0; t.rows.len()]
+        };
+        let sum: f64 = most.iter().zip(&boost).map(|(x, b)| x * b).sum();
+        if sum.is_nan() {
+            return f64::INFINITY;
+        }
+        sum.min(1.0) * (1.0 + 1e-9)
+    }
+
     /// One cell's candidate, if it is kept: it reads the land as the level
     /// just too coarse to carry its class holds it, with the larger classes'
     /// stamps on it (their height and slope, and the rows they switch on).
@@ -344,40 +460,35 @@ impl<'a> Run<'a> {
         let du = (i as f64 + unit(key(1))) / cn;
         let dv = (jj as f64 + unit(key(2))) / cn;
         let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
+        let t = self.kit.table.clone();
+        // The draw first: more than 99% of cells keep nothing (Mars 6,207
+        // cells keep 24), and whether one can is known before the land is
+        // read. `decide` keeps a row only when the keyed unit falls under
+        // the cell's expected count (at most one); if it is at or above the
+        // most the rows could expect here, whatever the land, nothing is
+        // kept, as `decide` would find after reading it. The same draw and
+        // the same answer (audit `slow-work-2026-12-06` item 11).
+        if early_test() && unit(key(0)) >= self.most_here(j, d, lo, hi, edge_m, &t) {
+            return None;
+        }
+        // The larger classes' stamps here, and the rows they switch on.
+        let (near, boost) = self.stamps_over(j, d, &t, |_| true);
         let level = self.floor.saturating_sub(j as u8 + 1);
         let pt = self.point(d, level)?;
         let r = self.atlas.radius_m;
         let (e, nn) = frame(d);
-        // The larger classes' stamps here.
-        let t = self.kit.table.clone();
-        let mut boost = vec![1.0; t.rows.len()];
         let mut sample = pt.sample;
         let (mut gx, mut gy) = pt.grad;
-        for jl in j + 1..self.classes {
-            for (fl, il, jjl) in self.cells_near(jl, d, 0.0) {
-                let Some(p) = self.cell(jl, fl, il, jjl) else {
-                    continue;
-                };
-                let dist = m::acos(dot(d, p.dir).clamp(-1.0, 1.0)) * r;
-                if dot(d, p.dir) >= p.reach_cos {
-                    let k = 0.05 * p.size_m / r;
-                    sample.height_m += p.height_at(d, r);
-                    gx += (p.height_at(offset(d, e, nn, k, 0.0), r)
-                        - p.height_at(offset(d, e, nn, -k, 0.0), r))
-                        / (2.0 * k * r);
-                    gy += (p.height_at(offset(d, e, nn, 0.0, k), r)
-                        - p.height_at(offset(d, e, nn, 0.0, -k), r))
-                        / (2.0 * k * r);
-                }
-                if let Some(pr) = t.rows.iter().position(|x| x.id == p.row) {
-                    for th in &t.rows[pr].then {
-                        if dist <= th.within * p.size_m {
-                            if let Some(ti) = t.rows.iter().position(|x| x.id == th.row) {
-                                boost[ti] *= th.boost;
-                            }
-                        }
-                    }
-                }
+        for p in &near {
+            if dot(d, p.dir) >= p.reach_cos {
+                let k = 0.05 * p.size_m / r;
+                sample.height_m += p.height_at(d, r);
+                gx += (p.height_at(offset(d, e, nn, k, 0.0), r)
+                    - p.height_at(offset(d, e, nn, -k, 0.0), r))
+                    / (2.0 * k * r);
+                gy += (p.height_at(offset(d, e, nn, 0.0, k), r)
+                    - p.height_at(offset(d, e, nn, 0.0, -k), r))
+                    / (2.0 * k * r);
             }
         }
         sample.slope_deg = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
@@ -497,7 +608,7 @@ impl<'a> Run<'a> {
         let gy =
             (h_at(offset(d, e, nn, 0.0, k)).0 - h_at(offset(d, e, nn, 0.0, -k)).0) / (2.0 * sp);
         let slope = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
-        let g = a.ground_base(d, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
+        let g = a.ground_base(d, h0, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
                 let (c, w, du) = ly.land_at(tl, d, h0, g.cover);

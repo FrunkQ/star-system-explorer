@@ -47,6 +47,18 @@ pub fn axes(id: &str, at_s: i64, anchor_s: i64) -> Option<[[f64; 3]; 2]> {
     t.body(body).map(|e| t.axes(e, jd))
 }
 
+/// Whether the spin model `id` turns the body backwards about the pole it
+/// names north (the IAU's planets' north is the pole on the ecliptic's north
+/// side, so Venus's and Uranus's prime meridians run backwards). The spin
+/// axis itself, right-handed, is then that pole's opposite.
+pub fn spins_backwards(id: &str) -> bool {
+    let t = spin_elements();
+    id.strip_prefix(t.id())
+        .and_then(|r| r.strip_prefix(':'))
+        .and_then(|b| t.body(b))
+        .is_some_and(|e| e.w_per_day < 0.0)
+}
+
 /// Whether the kernel holds the spin model `id`.
 pub fn holds_spin(id: &str) -> bool {
     let t = spin_elements();

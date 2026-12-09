@@ -32,7 +32,7 @@ pub use belts::{
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
 pub use hot::{HotAtMoon, HotIons, HotSettings};
 pub use plasma::{PlasmaDisc, PlasmaSource};
-pub use sol::{solar_system, MeasuredField, SolField, WindField};
+pub use sol::{solar_system, MeasuredField, SolField, SolFields, SolarSystem, WindField};
 pub use sse_atoms::belts::Electron;
 
 /// The stellar wind at a body (or at its host).

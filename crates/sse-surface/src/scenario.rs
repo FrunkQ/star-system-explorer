@@ -10,56 +10,12 @@ pub fn base_surface_pack() -> PackManifest {
         .expect("base-surface pack")
 }
 
-/// The base-surface settings. Read from the built-in pack once and kept: callers ask for them inside per-world and
-/// per-tile work (giant field facts, the atlas), and parsing the pack each time made one recompute after an edit
-/// take about 5 s (2 Dec 2026). The pack is a constant, so the kept copy is exactly what a fresh parse gives.
+/// The built-in base-surface settings, parsed once: for tests, unit goldens and examples. Compiled code reads the
+/// settings in force, `crate::settings()` (the settings door, SD3).
 pub fn settings() -> SurfaceSettings {
     static S: std::sync::OnceLock<SurfaceSettings> = std::sync::OnceLock::new();
     S.get_or_init(|| SurfaceSettings::from_packs(&[base_surface_pack()]).expect("surface settings"))
         .clone()
-}
-
-/// GU3: the shipped ground character settings, parsed once.
-pub fn ground_settings() -> std::sync::Arc<crate::ground::GroundSettings> {
-    static S: std::sync::OnceLock<std::sync::Arc<crate::ground::GroundSettings>> =
-        std::sync::OnceLock::new();
-    S.get_or_init(|| {
-        std::sync::Arc::new(
-            crate::ground::GroundSettings::from_json(sse_builtin::text(
-                "packs/base-surface/ground.json",
-            ))
-            .expect("ground settings"),
-        )
-    })
-    .clone()
-}
-
-/// L7: the shipped measured-ground table, parsed once.
-pub fn ground_table() -> std::sync::Arc<crate::measured::GroundTable> {
-    static T: std::sync::OnceLock<std::sync::Arc<crate::measured::GroundTable>> =
-        std::sync::OnceLock::new();
-    T.get_or_init(|| {
-        std::sync::Arc::new(
-            serde_json::from_str(sse_builtin::text("packs/base-sol/ground/ground.json"))
-                .expect("packs/base-sol/ground/ground.json parses"),
-        )
-    })
-    .clone()
-}
-
-/// GU3: the shipped landform table, parsed once.
-pub fn landform_table() -> std::sync::Arc<crate::landforms::LandformTable> {
-    static T: std::sync::OnceLock<std::sync::Arc<crate::landforms::LandformTable>> =
-        std::sync::OnceLock::new();
-    T.get_or_init(|| {
-        std::sync::Arc::new(
-            crate::landforms::LandformTable::from_json(sse_builtin::text(
-                "packs/base-surface/landforms.json",
-            ))
-            .expect("landform table"),
-        )
-    })
-    .clone()
 }
 
 #[derive(Deserialize)]

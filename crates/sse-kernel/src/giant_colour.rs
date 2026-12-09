@@ -7,8 +7,8 @@
 
 use sse_climate::Conditions;
 use sse_light::column::{
-    at_retrieved_size, condensate_optics, haze_optics, substance_named, AirShape, Deck, GasLight,
-    Haze, Material, Optics, Painter, CLOUD_G, HAZE_G,
+    condensate_optics, haze_table, retrieved_size_rule, substance_named, AirShape, Deck, DepthRule,
+    GasLight, Haze, Material, Optics, Painter, CLOUD_G, HAZE_G,
 };
 use sse_weather::contract::Cell;
 
@@ -46,7 +46,8 @@ fn note(said: &mut Vec<String>, s: String) {
 #[derive(Clone, PartialEq)]
 enum Key {
     Deck(String, f64),
-    Haze(String, [f64; 3], f64, f64),
+    /// Kind, stand-in colour, radius µm, reference wavelength nm, absorption factor.
+    Haze(String, [f64; 3], f64, f64, f64),
 }
 
 /// What is the same for every cell of one world: the eye, the star's light,
@@ -66,6 +67,7 @@ pub(crate) struct Prepared {
 }
 
 pub(crate) fn prepare(
+    gs: &sse_weather::giants::GiantSettings,
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
@@ -158,10 +160,43 @@ pub(crate) fn prepare(
         }
         p.optical_depth
     };
+    // L4: a gas that condenses is held to its vapour curve above its deck, so the gas above counts only what it
+    // can hold there (methane over an ice giant's methane cloud), not its deep share.
+    let mut held = vec![];
+    let h = c.scale_height_m();
+    for (g, rows) in sse_weather::giants::held_shares(gs, c) {
+        let Some(i) = amounts.iter().position(|a| a.gas == g) else {
+            continue;
+        };
+        let one = sse_light::gas::Passage {
+            address: c.address.to_string(),
+            layers: vec![sse_light::gas::Layer {
+                t_k: c.t_surface_k,
+                path_m: 1.0,
+                gases: vec![sse_light::gas::Amount {
+                    gas: g.clone(),
+                    number_density_m3: 1.0,
+                }],
+            }],
+            path_factor: 1.0,
+        };
+        let per = sse_light::gas::pass(&one, &gas_optics[i..=i], &wl, &light, sheet)?;
+        let p0 = c.pressure_bar.max(1e-9);
+        held.push(sse_light::column::HeldGas {
+            absorb_m2: per.optical_depth,
+            deep_share: amounts[i].number_density_m3,
+            heights_m: rows
+                .iter()
+                .map(|(p, _)| h * sse_core::math::ln(p0 / p))
+                .collect(),
+            shares: rows.iter().map(|(_, x)| *x).collect(),
+        });
+    }
     let gas = GasLight {
         wavelengths_m: wl.clone(),
         rayleigh_m2,
         absorb_m2,
+        held,
     };
     let shape = AirShape {
         p0_pa: c.pressure_bar * 1.0e5,
@@ -190,6 +225,23 @@ pub(crate) struct Book {
     keys: Vec<Key>,
     pub materials: Vec<Material>,
     wl: Vec<f64>,
+    /// Each haze as asked (kind, radius, colour, wavelength, as bits) with
+    /// its material and the rule that carries its depth: the sheet is
+    /// searched by name and the Mie series run once per haze, not once per
+    /// cell (audit `slow-work-2026-12-06` item 1).
+    hazes: Vec<(HazeAsk, usize, DepthRule)>,
+    /// Each haze kind's index table on the sheet, if any, searched once.
+    tables: Vec<(String, Option<sse_light::haze::IndexTable>)>,
+}
+
+/// A haze as a cell asks for it, less its depth.
+#[derive(PartialEq)]
+struct HazeAsk {
+    kind: String,
+    radius_um: u64,
+    colour: [u64; 3],
+    at_nm: u64,
+    absorption: u64,
 }
 
 impl Book {
@@ -198,6 +250,8 @@ impl Book {
             keys: vec![],
             materials: vec![],
             wl: wl.to_vec(),
+            hazes: vec![],
+            tables: vec![],
         }
     }
 
@@ -221,20 +275,58 @@ impl Book {
         a: &sse_weather::contract::Aerosol,
         said: &mut Vec<String>,
     ) -> Result<(usize, f64), String> {
-        let (radius_um, optical_depth) =
-            match haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
-                Some(o) => match at_retrieved_size(o, a.optical_depth, haze_at_nm(a))? {
-                    (Optics::Index { radius_m, .. }, t) => (radius_m * 1e6, t),
-                    (_, t) => (a.particle_radius_um, t),
+        let ask = HazeAsk {
+            kind: a.kind.clone(),
+            radius_um: a.particle_radius_um.to_bits(),
+            colour: a.colour.map(f64::to_bits),
+            at_nm: haze_at_nm(a).to_bits(),
+            absorption: a.absorption.to_bits(),
+        };
+        if let Some((_, i, rule)) = self.hazes.iter().find(|(k, _, _)| *k == ask) {
+            return Ok((*i, rule.depth(a.optical_depth)));
+        }
+        let (radius_um, rule) =
+            match self.haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
+                Some(o) => match retrieved_size_rule(o, haze_at_nm(a))? {
+                    (Optics::Index { radius_m, .. }, r) => (radius_m * 1e6, r),
+                    (_, r) => (a.particle_radius_um, r),
                 },
-                None => (a.particle_radius_um, a.optical_depth),
+                None => (a.particle_radius_um, DepthRule::AsGiven),
             };
         let i = self.index(
             sheet,
-            Key::Haze(a.kind.clone(), a.colour, radius_um, haze_at_nm(a)),
+            Key::Haze(
+                a.kind.clone(),
+                a.colour,
+                radius_um,
+                haze_at_nm(a),
+                a.absorption,
+            ),
             said,
         )?;
-        Ok((i, optical_depth))
+        self.hazes.push((ask, i, rule));
+        Ok((i, rule.depth(a.optical_depth)))
+    }
+
+    /// `sse_light::column::haze_optics`, the sheet searched once per kind.
+    fn haze_optics(
+        &mut self,
+        sheet: &sse_reference::Reference,
+        kind: &str,
+        radius_m: f64,
+    ) -> Result<Option<Optics>, String> {
+        if radius_m <= 0.0 {
+            return Ok(None);
+        }
+        let table = match self.tables.iter().find(|(k, _)| k == kind) {
+            Some((_, t)) => t.clone(),
+            None => {
+                let t = haze_table(sheet, kind)?;
+                self.tables.push((kind.to_string(), t.clone()));
+                t
+            }
+        };
+        Ok(table.map(|table| Optics::Index { table, radius_m }))
     }
 
     fn index(
@@ -246,14 +338,14 @@ impl Book {
         if let Some(i) = self.keys.iter().position(|k| *k == key) {
             return Ok(i);
         }
-        let wl = &self.wl;
+        let wl = &self.wl.clone();
         let (mat, stretched) = match &key {
             Key::Deck(name, radius_um) => {
                 // A substance's condensate; else a mixture with a retrieved index (L4: a haze held at a
                 // condensation level), drawn as haze particles.
                 let (optics, g) = match substance_named(sheet, name) {
                     Some(id) => (condensate_optics(sheet, &id, radius_um * 1e-6)?, CLOUD_G),
-                    None => match haze_optics(sheet, name, radius_um * 1e-6)? {
+                    None => match self.haze_optics(sheet, name, radius_um * 1e-6)? {
                         Some(o) => (Some(o), HAZE_G),
                         None => (None, CLOUD_G),
                     },
@@ -268,9 +360,25 @@ impl Book {
                 }
                 m
             }
-            Key::Haze(kind, colour, radius_um, at) => {
-                match haze_optics(sheet, kind, radius_um * 1e-6)? {
-                    Some(optics) => Material::new(&optics, HAZE_G, *at, 0.0, wl)?,
+            Key::Haze(kind, colour, radius_um, at, absorption) => {
+                match self.haze_optics(sheet, kind, radius_um * 1e-6)? {
+                    Some(optics) => {
+                        // L4: a photochemical haze's particles darker or paler than the sheet's by the
+                        // sunlight they have taken in.
+                        let optics = match optics {
+                            Optics::Index {
+                                mut table,
+                                radius_m,
+                            } if *absorption != 1.0 => {
+                                for k in table.k.iter_mut() {
+                                    *k *= absorption.max(0.0);
+                                }
+                                Optics::Index { table, radius_m }
+                            }
+                            o => o,
+                        };
+                        Material::new(&optics, HAZE_G, *at, 0.0, wl)?
+                    }
                     None => {
                         let ang = if *at != 550.0 {
                             note(said, format!("{kind}: drawn from its stand-in colour, its depth carried from {at} nm to the visible by the stand-in's slope, until the sheet holds its optics"));
@@ -292,7 +400,28 @@ impl Book {
     }
 }
 
+/// A cell's column exactly as the painter reads it: each deck's material,
+/// cover, depth and height, then each haze's material and depth, as bits.
+fn column_key(decks: &[Deck], hazes: &[Haze]) -> Vec<u64> {
+    let mut k = Vec::with_capacity(2 + 4 * decks.len() + 2 * hazes.len());
+    k.push(decks.len() as u64);
+    for d in decks {
+        k.extend([
+            d.material as u64,
+            d.cover.to_bits(),
+            d.optical_depth.to_bits(),
+            d.height_m.to_bits(),
+        ]);
+    }
+    k.push(hazes.len() as u64);
+    for h in hazes {
+        k.extend([h.material as u64, h.optical_depth.to_bits()]);
+    }
+    k
+}
+
 pub(crate) fn colour_cells(
+    gs: &sse_weather::giants::GiantSettings,
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
@@ -302,7 +431,7 @@ pub(crate) fn colour_cells(
         return Err("a cell's colour from above is worked out for a world with no ground under its air (a giant); a world with ground is drawn over its ground".into());
     }
     let mut said = vec![];
-    let prep = prepare(c, sheet, light_t_k, &mut said)?;
+    let prep = prepare(gs, c, sheet, light_t_k, &mut said)?;
     let mut book = Book::new(&prep.wl);
     let mut cell_decks = vec![];
     let mut cell_hazes = vec![];
@@ -333,9 +462,21 @@ pub(crate) fn colour_cells(
         cell_hazes.push(hazes);
     }
     let mut painter = Painter::new(&prep.eye, &prep.light, prep.shape, prep.gas, book.materials)?;
+    // A giant's face has thousands of cells but only a few hundred distinct
+    // columns (Jupiter 213, Saturn 427: audit `slow-work-2026-12-06` item 1),
+    // so each distinct column is worked out once. Within one painter a column
+    // always gives the same colour, so this changes no answer.
+    let mut columns: std::collections::BTreeMap<Vec<u64>, [f64; 3]> = Default::default();
     let mut seen = Vec::with_capacity(cells.len());
     for (d, h) in cell_decks.iter().zip(&cell_hazes) {
-        seen.push(painter.seen_rgb(d, h)?);
+        let key = column_key(d, h);
+        if let Some(rgb) = columns.get(&key) {
+            seen.push(*rgb);
+            continue;
+        }
+        let rgb = painter.seen_rgb(d, h)?;
+        columns.insert(key, rgb);
+        seen.push(rgb);
     }
     Ok(Coloured { seen, said })
 }
@@ -351,11 +492,18 @@ mod gallery {
     use sse_weather::{Date, WeatherBlock};
 
     fn mean(c: &sse_climate::Conditions) -> [f64; 3] {
-        let block = sse_weather::scenario::block();
+        let block = sse_weather::rules::in_force();
         let key = TileKey::new(0, 0, 0, 0).unwrap();
         let tile = block.field(c, Date { day: 0.0 }, key, 8, &[]);
         let sheet = sse_reference::Reference::base();
-        let k = colour_cells(c, &sheet, None, &tile.cells).unwrap();
+        let k = colour_cells(
+            &sse_weather::giants::base_settings(),
+            c,
+            &sheet,
+            None,
+            &tile.cells,
+        )
+        .unwrap();
         let mut s = [0.0; 3];
         for v in &k.seen {
             for (i, x) in v.iter().enumerate() {
@@ -393,33 +541,106 @@ mod gallery {
     fn the_condensation_haze_depths_agree_with_the_sheet() {
         let sheet = sse_reference::Reference::base();
         let gs = sse_weather::giants::base_settings();
-        let h = gs
+        assert!(
+            !gs.clouds.condensation_hazes.is_empty(),
+            "the base pack holds the ice giants' hazes"
+        );
+        for h in &gs.clouds.condensation_hazes {
+            if let Some(dark) = &h.darkened {
+                assert!(
+                    sse_light::column::haze_optics(&sheet, dark, h.particle_um * 1e-6)
+                        .unwrap()
+                        .is_some(),
+                    "the sheet holds the darkened {dark}'s index"
+                );
+            }
+            let optics = sse_light::column::haze_optics(&sheet, &h.material, h.particle_um * 1e-6)
+                .unwrap()
+                .expect("the sheet holds the haze's index");
+            let sse_light::column::Optics::Index { table, radius_m } = optics else {
+                panic!("an index")
+            };
+            let q = |nm: f64| {
+                let (n, k, _) = table.at(nm);
+                sse_physics::run(
+                    "sse.light.mie_size_spread",
+                    &[
+                        radius_m,
+                        table
+                            .size_variance
+                            .unwrap_or(sse_light::column::SIZE_VARIANCE),
+                        nm * 1e-9,
+                        n,
+                        k,
+                    ],
+                )
+                .unwrap()[0]
+            };
+            for a in &h.anchors {
+                let want = a.tau * q(550.0) / q(a.at_nm);
+                eprintln!(
+                    "{} tau {} at {} nm is {want:.4} at 550 nm",
+                    a.world, a.tau, a.at_nm
+                );
+                assert!(
+                    (a.tau_550 - want).abs() <= 0.01 * want,
+                    "{}: pack {} against {want}",
+                    a.world,
+                    a.tau_550
+                );
+            }
+        }
+    }
+
+    /// The main cloud's retrieval (Braude et al. 2020 table 5, optical depth per bar at 890 nm) carried to the
+    /// colour column's 550 nm, and its extinction efficiency there, both by Mie over the size spread from the
+    /// sheet's `main-cloud` index: the pack's two derived numbers must agree with the sheet.
+    #[test]
+    fn the_main_cloud_depth_agrees_with_the_sheet() {
+        let sheet = sse_reference::Reference::base();
+        let gs = sse_weather::giants::base_settings();
+        let ml = gs
             .clouds
-            .condensation_haze
-            .expect("the base pack holds the ice giants' haze");
-        let optics = sse_light::column::haze_optics(&sheet, &h.material, h.particle_um * 1e-6)
+            .main_layer
+            .expect("the base pack holds the main cloud");
+        let optics = sse_light::column::haze_optics(&sheet, &ml.condensate, ml.particle_um * 1e-6)
             .unwrap()
-            .expect("the sheet holds the haze's index");
+            .expect("the sheet holds the main cloud's index");
         let sse_light::column::Optics::Index { table, radius_m } = optics else {
             panic!("an index")
         };
         let q = |nm: f64| {
             let (n, k, _) = table.at(nm);
-            sse_physics::run("sse.light.mie_scattering", &[radius_m, nm * 1e-9, n, k]).unwrap()[0]
+            sse_physics::run(
+                "sse.light.mie_size_spread",
+                &[
+                    radius_m,
+                    table
+                        .size_variance
+                        .unwrap_or(sse_light::column::SIZE_VARIANCE),
+                    nm * 1e-9,
+                    n,
+                    k,
+                ],
+            )
+            .unwrap()[0]
         };
-        for a in &h.anchors {
-            let want = a.tau * q(550.0) / q(a.at_nm);
-            eprintln!(
-                "{} tau {} at {} nm is {want:.4} at 550 nm",
-                a.world, a.tau, a.at_nm
-            );
-            assert!(
-                (a.tau_550 - want).abs() <= 0.01 * want,
-                "{}: pack {} against {want}",
-                a.world,
-                a.tau_550
-            );
-        }
+        let (q550, q_at) = (q(550.0), q(ml.at_nm));
+        let want = ml.per_bar * q550 / q_at;
+        eprintln!(
+            "main cloud {} per bar at {} nm is {want:.3} at 550 nm, Q {q550:.3}",
+            ml.per_bar, ml.at_nm
+        );
+        assert!(
+            (ml.per_bar_550 - want).abs() <= 0.01 * want,
+            "pack {} against {want}",
+            ml.per_bar_550
+        );
+        assert!(
+            (ml.extinction_550 - q550).abs() <= 0.01 * q550,
+            "pack {} against {q550}",
+            ml.extinction_550
+        );
     }
 
     #[test]

@@ -1,0 +1,5045 @@
+{
+ "about": "Every named ship in the pack with its sources, RPG stats and what it does; its design (the figures physics flies) is in pack.json `designs`. Built from src/ships.json.",
+ "start": "2351-03-01",
+ "ships": [
+  {
+   "id": "rocinante",
+   "name": "Rocinante",
+   "prefix": "",
+   "faction": "opa-tycho",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Corvette-class light frigate (ex-MCRN)",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 4,
+   "crew_min": 4,
+   "crew_src": "books (LW): four people run her; Core p.126 usual frigate crew is 16",
+   "hull": "2d6",
+   "sensors": 4,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System",
+    "Advanced Sensor Package"
+   ],
+   "flaws": [],
+   "stats_src": "Core p.126 frigate, Sensors 4 from Core p.137-138, spinal rail gun (Core p.126 option; TV fits a keel gun at Luna in S4)",
+   "home": "tycho",
+   "works": "free-lance gunship on OPA contract work out of Tycho; pirate hunting, escort and errands for Fred Johnson",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "survives the whole saga; last seen flying off in Leviathan Falls",
+   "sources": [
+    "RPG Core p.124, 137-138, 151, 161, 238",
+    "LW",
+    "TV S1E5"
+   ],
+   "confidence": "H",
+   "about": "A Martian corvette four ice-haulers insist they came by honestly, named after the horse of a man who fought windmills. The coffee machine outranks the captain, and the pilot talks to her like a sweetheart.",
+   "clash": "Core frigate 45 m; TV show material 46 m",
+   "aka": [
+    "MCRN Tachi",
+    "Pinus Contorta (TV S3 false transponder)"
+   ],
+   "same_hull_as": "tachi",
+   "design": "fan.expanse.rocinante"
+  },
+  {
+   "id": "tachi",
+   "name": "Tachi",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Corvette-class light frigate",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "callisto-yards",
+   "works": "rode in the Donnager's hangar with the Jupiter fleet",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "not destroyed: taken from the Donnager's hangar and renamed Rocinante (same hull; do not place both)",
+   "sources": [
+    "RPG Core p.151, 161, 238",
+    "LW",
+    "TV S1E4"
+   ],
+   "confidence": "H",
+   "about": "The Rocinante's maiden name. Mars still has her on its books, and would like a word with the people who list her as salvage.",
+   "same_hull_as": "rocinante",
+   "design": "fan.expanse.tachi"
+  },
+  {
+   "id": "canterbury",
+   "name": "Canterbury",
+   "prefix": "",
+   "faction": "pur-n-kleen",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler (converted colony ship)",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (ice hauler as Abzu's Bounty, AB p.10)",
+   "crew": 50,
+   "crew_min": 16,
+   "crew_src": "books (LW), about 50; crew_min is a pack choice for an automated hauler",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "Abzu's Bounty ice-hauler profile (AB p.10) = medium freighter",
+   "home": "ceres",
+   "works": "hauled ice from Saturn's rings to Ceres",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "destroyed by a stealth ship's nuclear torpedoes after answering the Scopuli's beacon (LW, TV S1E1)",
+   "sources": [
+    "RPG Core p.5, 151, 238",
+    "LW",
+    "TV S1E1"
+   ],
+   "confidence": "H",
+   "about": "A tired old water hauler whose crew mostly wanted coffee, pay and a quiet run home. Its executive officer could not walk past a distress call, and the whole system has been paying for that ever since.",
+   "clash": "TV show material: 1,000 m long, crew 55; the books give no length",
+   "design": "fan.expanse.canterbury"
+  },
+  {
+   "id": "knight",
+   "name": "Knight",
+   "prefix": "",
+   "faction": "pur-n-kleen",
+   "rpg_class": "shuttle",
+   "rpg_size": "Small",
+   "class_name": "ice-hauler shuttle",
+   "role": "shuttle",
+   "length_m": 10,
+   "length_src": "class default (Core p.125)",
+   "crew": 5,
+   "crew_min": 1,
+   "crew_src": "books (LW): five aboard on the Scopuli trip",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "ceres",
+   "works": "the Canterbury's errand boat",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "left in the Donnager's hangar and lost with her (LW)",
+   "sources": [
+    "RPG Core p.161, 226",
+    "LW",
+    "TV S1E1"
+   ],
+   "confidence": "H",
+   "about": "A shuttle built for short errands that carried five survivors, the same clothes, and a great deal of arguing a very long way. Its cabin air still remembers.",
+   "design": "fan.expanse.knight"
+  },
+  {
+   "id": "scopuli",
+   "name": "Scopuli",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "light transport",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "eros",
+   "works": "OPA cell's transport (Mao-Kwik owned on paper)",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "gutted and left near CA-2216862 as bait with a Martian-made beacon (books); broken in two by Canterbury debris (TV)",
+   "sources": [
+    "RPG Core p.151, 238",
+    "LW",
+    "TV S1E1"
+   ],
+   "confidence": "H",
+   "about": "Julie Mao's ship, found empty with a helpful little distress beacon bolted on. Belters now treat every beacon as guilty until proven innocent.",
+   "owner": "Mao-Kwikowski on paper; flown by an OPA cell",
+   "design": "fan.expanse.scopuli"
+  },
+  {
+   "id": "donnager",
+   "name": "Donnager",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "battleship",
+   "rpg_size": "Colossal",
+   "class_name": "Donnager-class battleship",
+   "role": "flagship",
+   "length_m": 500,
+   "length_src": "Core p.164 (nearly 500 m)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.129); books about 2,000 (M)",
+   "hull": "5d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 4,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.129)",
+   "home": "callisto-yards",
+   "works": "flagship of the Martian Jupiter fleet",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "boarded after a fight with six stealth ships and scuttled by her own crew (LW, TV S1E4)",
+   "sources": [
+    "RPG Core p.151, 164, 174, 238",
+    "AB p.33-34",
+    "LW",
+    "TV S1E4"
+   ],
+   "confidence": "H",
+   "about": "A Martian flagship as tall as a 130-storey office block. It picked up four castaways for a quiet interrogation and was dead within the day. Martians will tell you she went out on her own terms.",
+   "clash": "AB p.33-34 says Donnagers are 700 m (Core p.174: Callisto builds hulls to 700 m); TV about 475 m",
+   "design": "fan.expanse.donnager"
+  },
+  {
+   "id": "guy-molinari",
+   "name": "Guy Molinari",
+   "prefix": "",
+   "faction": "opa-tycho",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "freighter",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "tycho",
+   "works": "Tycho's workhorse for cargo, troops and convincing stories",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "survives (M)",
+   "sources": [
+    "RPG Core p.137",
+    "LW",
+    "TV S2"
+   ],
+   "confidence": "M",
+   "about": "Fred Johnson's go-to freighter for lying with a straight face: at Thoth it told the system the Rocinante was a runaway cargo container. Shares its name with a Staten Island ferry, and about as menacing.",
+   "clash": "TV model reused for the Barbapiccola, about 121 m by fan estimate",
+   "design": "fan.expanse.guy-molinari"
+  },
+  {
+   "id": "anubis",
+   "name": "Anubis",
+   "prefix": "",
+   "faction": "protogen",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "stealth corvette (TV); transport (books)",
+   "role": "smuggler",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System",
+    "Stealth"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126) plus Stealth (pack choice)",
+   "home": "phoebe",
+   "works": "Protogen black-ops run to Phoebe",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "found abandoned on an asteroid; destroyed by the Rocinante's torpedoes (TV S1E8)",
+   "sources": [
+    "RPG Core p.238",
+    "LW",
+    "TV S1E8-9"
+   ],
+   "confidence": "M",
+   "about": "Protogen's errand ship went to Phoebe for a sample and came back with no one at the controls. Found later on a rock, very quiet, with an important video in the safe.",
+   "clash": "books call it a transport; TV a stealth corvette",
+   "design": "fan.expanse.anubis"
+  },
+  {
+   "id": "nauvoo",
+   "name": "Nauvoo",
+   "prefix": "LDSS",
+   "faction": "lds",
+   "rpg_class": "other",
+   "rpg_size": "Titanic",
+   "class_name": "generation ship",
+   "role": "generation",
+   "length_m": 2000,
+   "length_src": "books, about (M)",
+   "crew": 8192,
+   "crew_min": 1024,
+   "crew_src": "class default (Core p.119); NB empty at start (Core p.241)",
+   "hull": "6d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "Core p.119 Titanic row, no weapons at start",
+   "home": "tycho",
+   "works": "empty and coasting outbound at high speed after missing Eros; Tycho building a fast ship to chase it",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "recovered and refitted by the OPA as the Behemoth (AG), then became Medina Station in the slow zone; wiped out in TW",
+   "sources": [
+    "RPG Core p.147, 148, 157, 171, 241",
+    "LW",
+    "AG",
+    "TV S2E4",
+    "TV S3E7"
+   ],
+   "confidence": "H",
+   "about": "The Mormons spent decades of tithes on a ship to the stars; the OPA borrowed it to play billiards with Eros and missed, because Eros moved. Now coasting away with nobody aboard, and the church would like its deposit back.",
+   "aka": [
+    "Behemoth (OPAS, AG / TV S3)",
+    "Medina Station"
+   ],
+   "design": "fan.expanse.nauvoo"
+  },
+  {
+   "id": "zhang-fei",
+   "name": "Zhang Fei",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "UNN warship (class not given)",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127); class not given, destroyer is a pack choice",
+   "home": "luna-base",
+   "works": "UN Navy line warship",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "RPG Core p.151",
+    "LW"
+   ],
+   "confidence": "M",
+   "about": "The UN warship where a young Lieutenant Holden settled a disagreement with a superior officer by hand. His naval career did not survive the meeting; the officer's nose may not have either.",
+   "design": "fan.expanse.zhang-fei"
+  },
+  {
+   "id": "bandon",
+   "name": "Bandon",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "MCRN warship (class not given)",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126); class not given, frigate is a pack choice",
+   "home": "hecate-base",
+   "works": "Martian navy service",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "RPG Core p.161"
+   ],
+   "confidence": "M",
+   "about": "Alex Kamal's old Martian posting, the source of two decades of pilot stories that get a little longer with every telling.",
+   "design": "fan.expanse.bandon"
+  },
+  {
+   "id": "augustin-gamarra",
+   "name": "Augustin Gamarra",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "transport",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "ceres",
+   "works": "transport out of Ceres",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "lost",
+   "fate": "sabotaged and destroyed years before the series, using code Naomi wrote (NG backstory)",
+   "sources": [
+    "RPG Core p.169",
+    "NG"
+   ],
+   "confidence": "H",
+   "about": "A Ceres transport whose loss is the darkest page in Naomi Nagata's past. She has checked every line of her code twice ever since.",
+   "design": "fan.expanse.augustin-gamarra"
+  },
+  {
+   "id": "guanshiyin",
+   "name": "Guanshiyin",
+   "prefix": "",
+   "faction": "mao-kwikowski",
+   "rpg_class": "other",
+   "rpg_size": "Huge",
+   "class_name": "luxury yacht",
+   "role": "yacht",
+   "length_m": 100,
+   "length_src": "Core p.119 size table (pack choice)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Luxury Amenities",
+    "Hangar Bay",
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "no stats; Huge size row, carries the Razorback (TV)",
+   "home": "mao-station",
+   "works": "Jules-Pierre Mao's private yacht",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "abandoned after CW (TV, uncertain)",
+   "sources": [
+    "RPG Core p.165",
+    "AB p.42-43",
+    "CW",
+    "TV S2E12-13"
+   ],
+   "confidence": "H",
+   "about": "Jules-Pierre Mao's flying palace: real wood, good liquor, a racing yacht in the garage, and guest suites that lock from the outside. A certain UN deputy undersecretary can confirm all four.",
+   "design": "fan.expanse.guanshiyin"
+  },
+  {
+   "id": "ebenezer-hazard",
+   "name": "Ebenezer Hazard",
+   "prefix": "PSS",
+   "faction": "pope",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "cargo freighter",
+   "role": "courier",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 3,
+   "crew_min": 3,
+   "crew_src": "Core p.245",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 1,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "Core p.246: small freighter, Fragile removed, one torpedo tube",
+   "home": "tycho",
+   "works": "Pope-Sanchez scheduled mail and delivery run, Tycho to Vesta",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "RPG Core p.240, 243, 245-246"
+   ],
+   "confidence": "H",
+   "about": "Pope-Sanchez's dependable Tycho-to-Vesta mail van, if dependable includes fourteen-hour detours that never reach the logbook and a torpedo tube no mail van has ever needed.",
+   "owner": "Pope-Sanchez Shipping",
+   "design": "fan.expanse.ebenezer-hazard"
+  },
+  {
+   "id": "cassandra",
+   "name": "Cassandra",
+   "prefix": "",
+   "faction": "inner-civilian",
+   "rpg_class": "other",
+   "rpg_size": "Medium",
+   "class_name": "rock-hopper sundiver",
+   "role": "prospector",
+   "length_m": 25,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 4,
+   "crew_min": 2,
+   "crew_src": "Core p.5",
+   "hull": "1d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Faulty System",
+    "Poor Amenities"
+   ],
+   "stats_src": "no stats; Medium size row; flaws from the story (fussy Epstein, third-rate recyclers)",
+   "home": "luna",
+   "works": "scrapes ore close to the Sun; prospecting the vulcanoid Xi-Mallow 434",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated (the story title is not encouraging)",
+   "sources": [
+    "RPG Core p.5-7"
+   ],
+   "confidence": "H",
+   "about": "A Luna-registered sundiver that mines within sight of the Sun with radiators one size too small and a cabin kept five degrees too hot to save money. With a story titled like hers, nobody is planning the retirement party.",
+   "design": "fan.expanse.cassandra"
+  },
+  {
+   "id": "atargatis",
+   "name": "Atargatis",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "smuggler",
+   "role": "smuggler",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores",
+    "Hidden Compartments"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126) plus Hidden Compartments (Core smuggler variant)",
+   "home": "ceres",
+   "works": "runs Mars to Ceres; officially farmed Martian seafood, really guns and explosives for the Voltaire Collective",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.50, 62-63, 70-72"
+   ],
+   "confidence": "H",
+   "about": "Officially carries farmed Martian seafood to Ceres. The fish are the least explosive thing in the hold.",
+   "design": "fan.expanse.atargatis"
+  },
+  {
+   "id": "tall-ship",
+   "name": "Tall Ship",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "other",
+   "rpg_size": "Medium",
+   "class_name": "rock-hopper",
+   "role": "miner",
+   "length_m": 25,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 4,
+   "crew_min": 2,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "1d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Faulty System"
+   ],
+   "stats_src": "no stats; Medium size row; damaged drive as Faulty System (pack choice)",
+   "home": "tycho",
+   "works": "family mining and short cargo; laid up at Tycho with a damaged Epstein",
+   "first_seen": "RPG GIJ",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "GIJ p.3-4"
+   ],
+   "confidence": "H",
+   "about": "The Luong family rock-hopper: four parents, three children, one wheezing Epstein, and an insurance policy sold by exactly the wrong man.",
+   "design": "fan.expanse.tall-ship"
+  },
+  {
+   "id": "tongzhi",
+   "name": "Tongzhi",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "patrol ship",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ganymede",
+   "works": "patrols over Ganymede and hails ships leaving without clearance",
+   "first_seen": "RPG GIJ",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "GIJ p.11"
+   ],
+   "confidence": "H",
+   "about": "The Martian patrol boat over Ganymede whose main job is shouting at ships that leave without the paperwork, which on Ganymede is most of them. Pigs on leashes get extra questions.",
+   "design": "fan.expanse.tongzhi"
+  },
+  {
+   "id": "abzus-bounty",
+   "name": "Abzu's Bounty",
+   "prefix": "",
+   "faction": "pope",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler (rebuilt colony ship)",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 128,
+   "crew_min": 49,
+   "crew_src": "AB p.10 stat block 128; text gives 49 on three shifts",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "AB p.10",
+   "home": "saturn-rings",
+   "works": "skims Saturn ring ice for the processing centres",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "torpedoed by the Anne Bonny in Abzu's Bounty chapter 1",
+   "sources": [
+    "AB p.9-14"
+   ],
+   "confidence": "H",
+   "about": "A century-old colony ship turned ice skimmer, held together by Krystal Kleer's maintenance budget and hope. Lots of ice, no guns, and a sensor officer who can be bought: the pirates' favourite combination.",
+   "owner": "Krystal Kleer (Pope)",
+   "design": "fan.expanse.abzus-bounty"
+  },
+  {
+   "id": "anne-bonny",
+   "name": "Anne Bonny",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "converted freighter raider",
+   "role": "pirate",
+   "length_m": 50,
+   "length_src": "AB p.20",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "AB p.20",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Hidden Compartments",
+    "Maneuverable"
+   ],
+   "flaws": [
+    "High Maintenance",
+    "Wanted"
+   ],
+   "stats_src": "AB p.20",
+   "home": "saturn-rings",
+   "works": "raids ice haulers round Saturn under Capt. Claire O'Rourke",
+   "first_seen": "RPG AB",
+   "in_service": [
+    2339,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "becomes the player crew's ship in Abzu's Bounty",
+   "sources": [
+    "AB p.20-24, 51, 54-55"
+   ],
+   "confidence": "H",
+   "about": "Built at Opportunity as the honest merchant Anne Marie, then renamed after a famous pirate by people who took the name as a career plan. The inner airlock door has stuck since the day she left the yard.",
+   "aka": [
+    "Anne Marie"
+   ],
+   "design": "fan.expanse.anne-bonny"
+  },
+  {
+   "id": "mary-read",
+   "name": "Mary Read",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "converted freighter raider",
+   "role": "pirate",
+   "length_m": 50,
+   "length_src": "AB sister of the Anne Bonny (pack choice)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Hidden Compartments",
+    "Maneuverable"
+   ],
+   "flaws": [
+    "High Maintenance",
+    "Wanted"
+   ],
+   "stats_src": "no stat block; Anne Bonny's (AB p.20) as her sister, pack choice",
+   "home": "saturn-rings",
+   "works": "hires out to anyone who pays, including contraband runs between planets",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "its crew raid the Titan's Ball",
+   "sources": [
+    "AB p.4, 92, 104-105, 110"
+   ],
+   "confidence": "H",
+   "about": "The Anne Bonny's sister and Captain Gwenda's ship. For hire to anyone, and the worst possible guest at a black-tie auction on Titan.",
+   "design": "fan.expanse.mary-read"
+  },
+  {
+   "id": "rockhound",
+   "name": "Rockhound",
+   "prefix": "",
+   "faction": "pope",
+   "rpg_class": "ships-boat",
+   "rpg_size": "Medium",
+   "class_name": "mining scout (rock-hopper)",
+   "role": "survey",
+   "length_m": 25,
+   "length_src": "class default (Core p.125)",
+   "crew": 6,
+   "crew_min": 3,
+   "crew_src": "AB p.30",
+   "hull": "1d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 1,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Hull Plating"
+   ],
+   "flaws": [],
+   "stats_src": "AB p.30",
+   "home": "luna",
+   "works": "survey and repair contracting in the Belt",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.30-32, 47"
+   ],
+   "confidence": "H",
+   "about": "A lunar survey scout whose captain, on meeting a ship called the Anne Bonny, assumed the worst. Fair, really.",
+   "owner": "Gray Savannah Extractions (Pope shell)",
+   "design": "fan.expanse.rockhound"
+  },
+  {
+   "id": "coronet",
+   "name": "Coronet",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "frigate",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "AB p.32",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "AB p.32",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none",
+    "pdc_guns": 6
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "AB p.32",
+   "home": "callisto-yards",
+   "works": "patrols the Belt and Jovian space; takes prisoners to Callisto",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.32-33"
+   ],
+   "confidence": "H",
+   "about": "The Martian frigate that arrives ten hours after you call for help, spends twelve more taking statements, and delivers prisoners to Callisto with real enthusiasm.",
+   "design": "fan.expanse.coronet"
+  },
+  {
+   "id": "dotted-line",
+   "name": "Dotted Line",
+   "prefix": "",
+   "faction": "inner-civilian",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "contract freighter",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "AB p.45",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 1,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "AB p.45",
+   "home": "londres-nova",
+   "works": "contract freight between Mars and Luna (Capt. Hugo Hanssen)",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.44-47"
+   ],
+   "confidence": "H",
+   "about": "An Earther's contract freighter hauling one crate from Mars to Luna. Do not ask what is in the crate. It is stolen Martian power armour.",
+   "design": "fan.expanse.dotted-line"
+  },
+  {
+   "id": "scrimshaw",
+   "name": "Scrimshaw",
+   "prefix": "",
+   "faction": "mercenary",
+   "rpg_class": "other",
+   "rpg_size": "Medium",
+   "class_name": "mercenary gunship",
+   "role": "escort",
+   "length_m": 45,
+   "length_src": "AB p.45",
+   "crew": 4,
+   "crew_min": 2,
+   "crew_src": "AB p.45",
+   "hull": "1d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 1,
+    "torpedo_tubes": 0,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Hull Plating"
+   ],
+   "flaws": [
+    "Wanted"
+   ],
+   "stats_src": "AB p.45",
+   "home": "luna",
+   "works": "hunts ships on the Mars-Luna route for whoever pays (Erin Lee's crew)",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.44-47"
+   ],
+   "confidence": "H",
+   "about": "Erin Lee's gunship, crewed by people the UN Navy asked to leave and paid through a Mao-Kwik ledger line nobody reads aloud.",
+   "size_note": "AB prints Medium at 45 m",
+   "design": "fan.expanse.scrimshaw"
+  },
+  {
+   "id": "picus",
+   "name": "Picus",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "other",
+   "rpg_size": "Large",
+   "class_name": "refitted small freighter",
+   "role": "pirate",
+   "length_m": 30,
+   "length_src": "SO p.3",
+   "crew": 16,
+   "crew_min": 6,
+   "crew_src": "SO p.3",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 1,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "SO p.3",
+   "home": "vesta",
+   "works": "derelict in the Belt, transponder off, stolen Martian drones aboard",
+   "first_seen": "RPG SO",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "derelict; salvage target",
+   "sources": [
+    "SO p.3-5"
+   ],
+   "confidence": "H",
+   "about": "A pirate freighter found drifting with its transponder off, one survivor, and three Martian combat drones in the hold that are much less dead than the ship.",
+   "design": "fan.expanse.picus"
+  },
+  {
+   "id": "cybelle",
+   "name": "Cybelle",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "other",
+   "rpg_size": "Large",
+   "class_name": "pirate raider (Picus's sister)",
+   "role": "pirate",
+   "length_m": 30,
+   "length_src": "SO p.7 (as Picus)",
+   "crew": 16,
+   "crew_min": 6,
+   "crew_src": "SO p.7",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 1,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "SO p.7 (same as Picus)",
+   "home": "vesta",
+   "works": "Belt piracy with a six-strong boarding party",
+   "first_seen": "RPG SO",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "SO p.7"
+   ],
+   "confidence": "H",
+   "about": "The Picus's sister, back to collect what her sibling dropped, with a boarding party that does not take no for an answer.",
+   "design": "fan.expanse.cybelle"
+  },
+  {
+   "id": "diana-mercenary-ship",
+   "name": "Diana's mercenary ship (unnamed)",
+   "prefix": "",
+   "faction": "mss-duarte",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "mercenary transport / escort",
+   "role": "escort",
+   "length_m": 50,
+   "length_src": "class default (Core p.119 Large)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "AB p.126",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Hidden Compartments",
+    "Maneuverable"
+   ],
+   "flaws": [
+    "High Maintenance"
+   ],
+   "stats_src": "AB p.126",
+   "home": "luna",
+   "works": "carries Duarte's ex-MSS mercenaries round Luna orbit",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "AB p.126"
+   ],
+   "confidence": "H",
+   "about": "Diana's nameless gunship, crewed by former Martian spooks. It has everything the Anne Bonny has except the torpedoes and the scruples.",
+   "design": "fan.expanse.diana-mercenary-ship"
+  },
+  {
+   "id": "prinzessin-victoria-luise",
+   "name": "Prinzessin Victoria Luise",
+   "prefix": "",
+   "faction": "pope",
+   "rpg_class": "other",
+   "rpg_size": "Colossal",
+   "class_name": "luxury liner",
+   "role": "liner",
+   "length_m": 500,
+   "length_src": "Core p.119 size table (pack choice; AB says massive)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "5d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Luxury Amenities",
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "no stat block (AB); Colossal size row, unarmed",
+   "home": "luna",
+   "works": "Pope Enterprises' liner, about to leave Luna orbit on the long trek to Tycho",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "bridge wrecked in the AB finale; UN Marines storm it",
+   "sources": [
+    "AB p.112-113, 124-130"
+   ],
+   "confidence": "H",
+   "about": "Pope's spin-gravity liner, with a stateroom of real wood and leather, a fake window the size of a wall, and a taser turret that checks your name tag. The walk from bridge to owner's suite is very long, which matters later.",
+   "owner": "Pope Enterprises subsidiary",
+   "design": "fan.expanse.prinzessin-victoria-luise"
+  },
+  {
+   "id": "wild-sparrow",
+   "name": "Wild Sparrow",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "pirate ship",
+   "role": "pirate",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 1,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126), pirate variant (Fragile dropped, PDC added; pack choice)",
+   "home": "saturn-rings",
+   "works": "historic pirate",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "lost",
+   "fate": "destroyed in a famous battle with an MCRN gunship",
+   "sources": [
+    "AB p.103"
+   ],
+   "confidence": "H",
+   "about": "A famous pirate that met a Martian gunship and lost. Bits of her hull now sell at a Titan auction as conversation pieces.",
+   "design": "fan.expanse.wild-sparrow"
+  },
+  {
+   "id": "pope-shuttles",
+   "name": "Pope's private shuttles (two)",
+   "prefix": "",
+   "faction": "pope",
+   "rpg_class": "shuttle",
+   "rpg_size": "Small",
+   "class_name": "shuttle",
+   "role": "shuttle",
+   "length_m": 10,
+   "length_src": "class default (Core p.125)",
+   "crew": 2,
+   "crew_min": 1,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "pope-luna-lab",
+   "works": "unlogged flights between Pope's lunar lab and orbit",
+   "first_seen": "RPG AB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "one is the escape boat to the liner",
+   "sources": [
+    "AB p.119, 124"
+   ],
+   "confidence": "H",
+   "about": "Two little shuttles at Pope's lunar lab whose flights never reach Luna's logs, because someone pays handsomely for the oversight.",
+   "design": "fan.expanse.pope-shuttles"
+  },
+  {
+   "id": "loca-greiga-tugs",
+   "name": "Loca Greiga tugs (Ganymede)",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "shuttle",
+   "rpg_size": "Small",
+   "class_name": "tug",
+   "role": "tug",
+   "length_m": 10,
+   "length_src": "class default (Core p.125)",
+   "crew": 2,
+   "crew_min": 1,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "ganymede",
+   "works": "gang-owned tugs chasing ships in Ganymede orbit",
+   "first_seen": "RPG GIJ",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "GIJ p.11"
+   ],
+   "confidence": "H",
+   "about": "Gang-owned tugs in Ganymede orbit, always happy to give your ship a push towards wherever their boss would like it to be.",
+   "owner": "Loca Greiga",
+   "design": "fan.expanse.loca-greiga-tugs"
+  },
+  {
+   "id": "protogen-stealth-frigate",
+   "name": "Protogen stealth frigate (one of six)",
+   "prefix": "",
+   "faction": "protogen",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "stealth frigate",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System",
+    "Stealth"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "Core p.126 frigate; Sensors 3 and very low Hull from the Thoth example (Core p.137-138); Stealth implied",
+   "home": "thoth",
+   "works": "black-ops hunting in the Belt and guarding Thoth",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "the six killed the Canterbury and fought the Donnager; losses there and at Thoth; one found abandoned (books)",
+   "sources": [
+    "RPG Core p.137-138",
+    "LW",
+    "TV S1E4"
+   ],
+   "confidence": "H",
+   "about": "Six black ships built quietly at Earth's yards and flown for Protogen. The entire design brief was not being seen, and they managed it right up until they started a war.",
+   "design": "fan.expanse.protogen-stealth-frigate"
+  },
+  {
+   "id": "osiris",
+   "name": "Osiris",
+   "prefix": "",
+   "faction": "protogen",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "stealth frigate",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System",
+    "Stealth"
+   ],
+   "flaws": [],
+   "stats_src": "as the Protogen stealth frigate (Core p.137-138)",
+   "home": "thoth",
+   "works": "guard ship for Thoth Station",
+   "first_seen": "TV S2E1",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "disabled or destroyed by the Rocinante at Thoth (TV S2E1-2)",
+   "sources": [
+    "TV S2E1-2"
+   ],
+   "confidence": "M",
+   "about": "Thoth Station's guard dog, another Protogen ship named after an Egyptian god of the dead, which in hindsight was a branding warning.",
+   "design": "fan.expanse.osiris"
+  },
+  {
+   "id": "epstein-yacht",
+   "name": "Solomon Epstein's yacht",
+   "prefix": "",
+   "faction": "inner-civilian",
+   "rpg_class": "other",
+   "rpg_size": "Small",
+   "class_name": "modified three-man yacht",
+   "role": "yacht",
+   "length_m": 10,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 1,
+   "crew_min": 1,
+   "crew_src": "Core p.144",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "Small size row",
+   "home": "londres-nova",
+   "works": "none: still heading out of the system",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "lost",
+   "fate": "first Epstein drive test; never stopped accelerating; still visible in a good telescope heading outward",
+   "sources": [
+    "RPG Core p.144-145",
+    "Drive (novella)"
+   ],
+   "confidence": "H",
+   "about": "A three-seat yacht with one passenger and a drive that worked far too well. It is still out there, bound for the stars at a fraction of light speed: the longest send-off in history.",
+   "design": "fan.expanse.epstein-yacht"
+  },
+  {
+   "id": "razorback",
+   "name": "Razorback",
+   "prefix": "",
+   "faction": "mao-kwikowski",
+   "rpg_class": "other",
+   "rpg_size": "Small",
+   "class_name": "racing pinnace",
+   "role": "racer",
+   "length_m": 10,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 2,
+   "crew_min": 1,
+   "crew_src": "books: two seats (M)",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Maneuverable",
+    "Maneuverable"
+   ],
+   "flaws": [],
+   "stats_src": "no stats; Small size row, Highly Maneuverable (pack choice)",
+   "home": "luna",
+   "works": "Julie Mao's old racing yacht, stored by the family (rides in the Guanshiyin's bay in CW, TV)",
+   "first_seen": "LW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "survives to NG at least; flies Bobbie and Alex, later under a false name (TV S5)",
+   "sources": [
+    "LW",
+    "CW",
+    "NG",
+    "TV S3E1-2",
+    "TV S5E4-5"
+   ],
+   "confidence": "H",
+   "about": "Julie Mao's teenage racer: a cockpit bolted to a drive. It turns up at every crisis for thirty years and once flew under a false name so loud that no Martian marine would ever choose it.",
+   "clash": "TV fan estimate 20-30 m",
+   "aka": [
+    "Screaming Firehawk (TV S5 false transponder)"
+   ],
+   "design": "fan.expanse.razorback"
+  },
+  {
+   "id": "weeping-somnambulist",
+   "name": "Weeping Somnambulist",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "light freighter",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile",
+    "Poor Amenities"
+   ],
+   "stats_src": "class default (Core p.126); TV: 100 years old, 25 years overdue for refit",
+   "home": "ganymede",
+   "works": "hauls food from Ganymede to Ceres, as it has for about twenty years",
+   "first_seen": "CW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "commandeered by the Roci crew at Ganymede; carries on (TV S2E9)",
+   "sources": [
+    "CW",
+    "TV S2E9"
+   ],
+   "confidence": "M",
+   "about": "The saddest name in the shipping register on a century-old food hauler with seventy-year-old couches. All it ever wanted was to bring soybeans to the Belt.",
+   "design": "fan.expanse.weeping-somnambulist"
+  },
+  {
+   "id": "chetzemoka",
+   "name": "Chetzemoka",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "light ship (stripped)",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Free Navy trap ship",
+   "first_seen": "NG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "rigged to blow when the Roci docks; Naomi wards them off from outside the hull (NG, TV S5E8)",
+   "sources": [
+    "NG",
+    "TV S5E7-9"
+   ],
+   "confidence": "M",
+   "about": "A stripped-out ship gift-wrapped as a bomb for the Rocinante. Naomi returned it unopened, from the outside.",
+   "design": "fan.expanse.chetzemoka"
+  },
+  {
+   "id": "barkeith",
+   "name": "Barkeith",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "battleship",
+   "rpg_size": "Colossal",
+   "class_name": "Martian capital ship (Donnager-class, M)",
+   "role": "warship",
+   "length_m": 500,
+   "length_src": "class default (Core p.129)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.129)",
+   "hull": "5d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 4,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.129)",
+   "home": "hecate-base",
+   "works": "Home Fleet capital ship",
+   "first_seen": "BA",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "books: survives the Free Navy war under Capt. Emil Sauveterre (M); TV: lost passing through a ring gate (S5E10)",
+   "sources": [
+    "BA",
+    "TV S5E5",
+    "TV S5E10"
+   ],
+   "confidence": "M",
+   "about": "A Martian heavyweight that came through the Free Navy war in the books. On TV it chased a small yacht, then took a ring gate at the wrong moment and was never seen again.",
+   "clash": "class is not firmly stated anywhere read",
+   "design": "fan.expanse.barkeith"
+  },
+  {
+   "id": "agatha-king",
+   "name": "Agatha King",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "battleship",
+   "rpg_size": "Colossal",
+   "class_name": "Truman-class dreadnought",
+   "role": "flagship",
+   "length_m": 500,
+   "length_src": "class default (Core p.129)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.129)",
+   "hull": "5d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 4,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.129)",
+   "home": "bush-yards",
+   "works": "UN Navy capital ship, soon flagship of the Jovian fleet",
+   "first_seen": "CW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "books: Admiral Nguyen killed aboard; TV: protomolecule loose aboard, destroyed near Io (S3E6)",
+   "sources": [
+    "CW",
+    "TV S3E3-6"
+   ],
+   "confidence": "H",
+   "about": "A UN dreadnought whose admiral learned that bringing an alien bioweapon aboard your own flagship is a career-limiting move.",
+   "design": "fan.expanse.agatha-king"
+  },
+  {
+   "id": "arboghast",
+   "name": "Arboghast",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "third-generation Bush-yard destroyer",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "bush-yards",
+   "works": "UN destroyer (later refitted as a science ship to watch Venus)",
+   "first_seen": "CW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "taken apart by the Venus structure, all hands lost (CW, TV S2E13)",
+   "sources": [
+    "CW",
+    "TV S2E11-13"
+   ],
+   "confidence": "H",
+   "about": "A UN destroyer refitted as a science ship and sent for a closer look at Venus. Venus looked back and filed it away in neat, numbered pieces.",
+   "design": "fan.expanse.arboghast"
+  },
+  {
+   "id": "thomas-prince",
+   "name": "Thomas Prince",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "battleship",
+   "rpg_size": "Colossal",
+   "class_name": "battleship",
+   "role": "flagship",
+   "length_m": 500,
+   "length_src": "class default (Core p.129)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.129)",
+   "hull": "5d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 4,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.129)",
+   "home": "luna-base",
+   "works": "UN capital ship in home waters",
+   "first_seen": "AG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "enters the Ring with the UN flotilla; survives the slow zone (M)",
+   "sources": [
+    "AG",
+    "TV S3E8-10"
+   ],
+   "confidence": "M",
+   "about": "The UN flagship that carried an admiral, a delegation of very important people and one Methodist pastor all the way to the edge of the known universe.",
+   "design": "fan.expanse.thomas-prince"
+  },
+  {
+   "id": "seung-un",
+   "name": "Seung Un",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "fleet support ship (TV); cruiser (books, M)",
+   "role": "escort",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "luna-base",
+   "works": "UN fleet support",
+   "first_seen": "AG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "bombed by Clarissa Mao posing as an engineer; crew abandon it at the Ring (TV S3E8)",
+   "sources": [
+    "AG",
+    "TV S3E7-8"
+   ],
+   "confidence": "M",
+   "about": "The first UN ship sent to the Ring, which discovered its newest maintenance tech had a slightly different resumé than advertised.",
+   "clash": "TV fleet support ship; books cruiser (M)",
+   "design": "fan.expanse.seung-un"
+  },
+  {
+   "id": "cerisier",
+   "name": "Cerisier",
+   "prefix": "",
+   "faction": "inner-civilian",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "civilian expedition / repair tender",
+   "role": "survey",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "luna",
+   "works": "civilian support and repair work",
+   "first_seen": "AG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "goes to the Ring with the flotilla",
+   "sources": [
+    "AG",
+    "TV S3"
+   ],
+   "confidence": "M",
+   "about": "A civilian ship that hired a quiet electrician called Melba, which was neither her name nor, it turned out, her real line of work.",
+   "design": "fan.expanse.cerisier"
+  },
+  {
+   "id": "ravi",
+   "name": "Ravi",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "corvette / patrol ship",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "luna-base",
+   "works": "UN patrol corvette in the inner system",
+   "first_seen": "LW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "survives (M)",
+   "sources": [
+    "LW"
+   ],
+   "confidence": "L",
+   "about": "A UN corvette whose captain spent an afternoon near Eros debating James Holden. Nobody ever wins those, but she got to listen to all of it.",
+   "doubt": "captain's gender and the exact encounter not re-checked",
+   "design": "fan.expanse.ravi"
+  },
+  {
+   "id": "edward-israel",
+   "name": "Edward Israel",
+   "prefix": "",
+   "faction": "royal-charter",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "survey and colony ship",
+   "role": "survey",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores",
+    "Advanced Sensor Package"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128), science fit (pack choice)",
+   "home": "luna",
+   "works": "Royal Charter Energy survey ship, fitting out for the frontier",
+   "first_seen": "CB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "goes through the Ring to Ilus; reactor shut down by alien defences, orbit decays (CB, TV S4)",
+   "sources": [
+    "CB",
+    "TV S4"
+   ],
+   "confidence": "H",
+   "about": "Royal Charter Energy's science ship to a brand-new world: a fine research team, plus a security chief whose answer to every problem is the same answer.",
+   "doubt": "build date unknown; placed in Sol at start as a pack choice",
+   "design": "fan.expanse.edward-israel"
+  },
+  {
+   "id": "y-que",
+   "name": "Y Que",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "other",
+   "rpg_size": "Small",
+   "class_name": "racing ship",
+   "role": "racer",
+   "length_m": 10,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 1,
+   "crew_min": 1,
+   "crew_src": "AG: one pilot",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Maneuverable"
+   ],
+   "flaws": [],
+   "stats_src": "Small size row",
+   "home": "ceres",
+   "works": "Belter hot-rodding",
+   "first_seen": "AG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "stopped dead by the slow zone; its pilot dies (AG, TV S3)",
+   "sources": [
+    "AG",
+    "TV S3"
+   ],
+   "confidence": "H",
+   "about": "A tiny Belter racer that tried to be first through the Ring at full burn, and found the universe has a speed limit enforced with no tolerance at all.",
+   "design": "fan.expanse.y-que"
+  },
+  {
+   "id": "barbapiccola",
+   "name": "Barbapiccola",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "freighter",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "ganymede",
+   "works": "general freight round Jupiter (Mao-Kwik owned at first, TV)",
+   "first_seen": "CB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "takes Ganymede refugees to Ilus; orbit decays and it burns up after the colonists are saved (CB)",
+   "sources": [
+    "CB",
+    "TV S4"
+   ],
+   "confidence": "H",
+   "about": "A Belter freighter that dropped Ganymede's refugees on an alien planet and then argued with a mining corporation over who saw it first. The planet settled it.",
+   "clash": "TV fan estimate about 130 m",
+   "design": "fan.expanse.barbapiccola"
+  },
+  {
+   "id": "giambattista",
+   "name": "Giambattista",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 50,
+   "crew_min": 16,
+   "crew_src": "pack choice, as the Canterbury",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.128)",
+   "home": "saturn-rings",
+   "works": "ice runs out of Saturn's rings",
+   "first_seen": "BA",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "carries thousands of cheap drones to the Ring to flood it with mass (BA)",
+   "sources": [
+    "BA"
+   ],
+   "confidence": "H",
+   "about": "An ice hauler that swapped its ice for thousands of cheap drones and became the biggest cork ever pushed into a bottle.",
+   "design": "fan.expanse.giambattista"
+  },
+  {
+   "id": "mark-watney",
+   "name": "Mark Watney",
+   "prefix": "",
+   "faction": "inner-civilian",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "civilian ship",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "londres-nova",
+   "works": "civilian service",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "later novels (book not checked)"
+   ],
+   "confidence": "L",
+   "about": "Named after a famous fictional Martian botanist. We assume the hydroponics bay grows outstanding potatoes.",
+   "doubt": "which novel and role not checked",
+   "design": "fan.expanse.mark-watney"
+  },
+  {
+   "id": "forgiveness",
+   "name": "Forgiveness",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "Belter ship",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Belter trade (Capt. Ekko Levy)",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "later novels (book not checked)"
+   ],
+   "confidence": "L",
+   "about": "Ekko Levy's ship. With that name, it has heard every excuse in the Belt and is tired of most of them.",
+   "doubt": "which novel not checked",
+   "design": "fan.expanse.forgiveness"
+  },
+  {
+   "id": "musafir",
+   "name": "Musafir",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "ship",
+   "role": "survey",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "medina",
+   "works": "carries the linguist Marrel Imvic",
+   "first_seen": "TW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "later novels (book not checked)"
+   ],
+   "confidence": "L",
+   "about": "Its name means traveller and it carries a linguist, which may be the most sensible crewing decision in the whole saga.",
+   "doubt": "faction, book and where it flies not checked",
+   "design": "fan.expanse.musafir"
+  },
+  {
+   "id": "pella",
+   "name": "Pella",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built corvette (books); light cruiser (TV S5)",
+   "role": "flagship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System",
+    "Stealth"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126) plus stolen Martian stealth coating (M) and keel gun (pack choice)",
+   "home": "ceres",
+   "works": "flagship of Marco Inaros",
+   "first_seen": "NG",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "books: destroyed with Marco at the end of BA (M); TV: rammed and crippled, then lost at the Sol Ring (S6, M)",
+   "sources": [
+    "NG",
+    "BA",
+    "TV S5",
+    "TV S6E3-6"
+   ],
+   "confidence": "M",
+   "about": "Marco Inaros's flagship, which spends most of its time as a broadcasting studio with torpedoes. The captain's speeches lasted longer than the ship.",
+   "clash": "books corvette; TV S5 upgraded to a light cruiser",
+   "design": "fan.expanse.pella"
+  },
+  {
+   "id": "connaught",
+   "name": "Connaught",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built frigate",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Michio Pa's warship",
+   "first_seen": "BA",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "breaks from Marco to feed starving Belt stations; survives (M)",
+   "sources": [
+    "BA"
+   ],
+   "confidence": "H",
+   "about": "Michio Pa's frigate, which mutinied against its own navy to feed the stations that navy was starving. Piracy, but with a soup kitchen.",
+   "design": "fan.expanse.connaught"
+  },
+  {
+   "id": "azure-dragon",
+   "name": "Azure Dragon",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "freighter / strike controller",
+   "role": "warship",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "coordinates the Free Navy rock strikes",
+   "first_seen": "BA",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "disabled by the Roci; crew taken to Luna as prisoners (BA, TV S6E2)",
+   "sources": [
+    "BA",
+    "TV S6E1-2"
+   ],
+   "confidence": "H",
+   "about": "The Free Navy's quiet spotter for the rock strikes, which ended its war as a prison shuttle to Luna. Its data core was more talkative than its crew.",
+   "design": "fan.expanse.azure-dragon"
+  },
+  {
+   "id": "malaclypse",
+   "name": "Malaclypse",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "Belter ship",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "medina",
+   "works": "Saba's ship",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "PR (TV Tropes)"
+   ],
+   "confidence": "L",
+   "about": "Saba's ship, named after a prophet of holy chaos, which is the correct energy for a Belter engineer whose partner runs the Transport Union.",
+   "doubt": "first book (BA or PR) not checked",
+   "design": "fan.expanse.malaclypse"
+  },
+  {
+   "id": "heart-of-the-tempest",
+   "name": "Heart of the Tempest",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "other",
+   "rpg_size": "Titanic",
+   "class_name": "Magnetar-class battleship",
+   "role": "flagship",
+   "length_m": 1000,
+   "length_src": "pack choice: books say much bigger than a Donnager (M)",
+   "crew": 8192,
+   "crew_min": 1024,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "6d6",
+   "sensors": 4,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 6,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "pack choice from the Core battleship block scaled to Titanic; no RPG stats",
+   "home": "laconia",
+   "works": "Admiral Trejo's flagship",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    2389
+   ],
+   "at_start": "not-built",
+   "fate": "destroyed in TW by Bobbie Draper's antimatter charge, at the cost of her life",
+   "sources": [
+    "PR",
+    "TW"
+   ],
+   "confidence": "H",
+   "about": "Laconia's Magnetar-class battleship: it knocks an entire star system out for a few minutes, then asks politely for its surrender. Grown rather than built, and it heals.",
+   "design": "fan.expanse.heart-of-the-tempest"
+  },
+  {
+   "id": "eye-of-the-typhoon",
+   "name": "Eye of the Typhoon",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "other",
+   "rpg_size": "Titanic",
+   "class_name": "Magnetar-class battleship",
+   "role": "warship",
+   "length_m": 1000,
+   "length_src": "pack choice, as the Tempest",
+   "crew": 8192,
+   "crew_min": 1024,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "6d6",
+   "sensors": 4,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 6,
+    "railgun": "2 turrets"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "pack choice, as the Tempest",
+   "home": "medina",
+   "works": "holds Medina for Laconia",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    2389
+   ],
+   "at_start": "beyond-ring",
+   "fate": "annihilated with Medina in TW",
+   "sources": [
+    "PR",
+    "TW"
+   ],
+   "confidence": "H",
+   "about": "The Tempest's sister, sent to hold Medina. It never got the war it was built for, because something far older ate the slow zone first.",
+   "aka": [
+    "Typhoon"
+   ],
+   "design": "fan.expanse.eye-of-the-typhoon"
+  },
+  {
+   "id": "gathering-storm",
+   "name": "Gathering Storm",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "Storm-class destroyer",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "medina",
+   "works": "Laconian guard ship at Medina, later the underground's",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    2391
+   ],
+   "at_start": "not-built",
+   "fate": "stolen by Bobbie's team (Clarissa dies in the attempt); lost covering the Roci at Draper Station (LF)",
+   "sources": [
+    "PR",
+    "TW",
+    "LF"
+   ],
+   "confidence": "H",
+   "about": "A Laconian destroyer the underground stole and flew for years. It ended its life buying the Rocinante time, the best review any ship can get.",
+   "design": "fan.expanse.gathering-storm"
+  },
+  {
+   "id": "mammatus",
+   "name": "Mammatus",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "Storm-class destroyer",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "laconia",
+   "works": "Laconian navy",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "not checked",
+   "sources": [
+    "PR or TW (TV Tropes)"
+   ],
+   "confidence": "M",
+   "about": "A Storm-class destroyer named after the cloud that looks like a ceiling made of bubble wrap.",
+   "design": "fan.expanse.mammatus"
+  },
+  {
+   "id": "monsoon",
+   "name": "Monsoon",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "Storm-class destroyer",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "laconia",
+   "works": "Laconian navy",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "not checked",
+   "sources": [
+    "PR or TW (TV Tropes)"
+   ],
+   "confidence": "M",
+   "about": "A Storm-class destroyer, wet season permanently on.",
+   "design": "fan.expanse.monsoon"
+  },
+  {
+   "id": "rising-shamal",
+   "name": "Rising Shamal",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "Storm-class destroyer",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "laconia",
+   "works": "Laconian navy",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "not checked",
+   "sources": [
+    "PR or TW (TV Tropes)"
+   ],
+   "confidence": "M",
+   "about": "Named for a desert wind. Laconia's naming committee clearly owns a very thick atlas of weather.",
+   "design": "fan.expanse.rising-shamal"
+  },
+  {
+   "id": "voice-of-the-whirlwind",
+   "name": "Voice of the Whirlwind",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "battleship",
+   "rpg_size": "Colossal",
+   "class_name": "Laconian warship",
+   "role": "warship",
+   "length_m": 500,
+   "length_src": "class default (Core p.129)",
+   "crew": 2048,
+   "crew_min": 256,
+   "crew_src": "class default (Core p.129)",
+   "hull": "5d6",
+   "sensors": 3,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 4,
+    "railgun": "2 turrets"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.129)",
+   "home": "laconia",
+   "works": "Laconian navy",
+   "first_seen": "TW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "its admiral is talked down by Teresa Duarte (TV Tropes)",
+   "sources": [
+    "TW or LF (TV Tropes)"
+   ],
+   "confidence": "L",
+   "about": "A Laconian warship whose admiral was talked out of a terrible idea by a teenage girl. Not something they put on the recruiting posters.",
+   "doubt": "class, book and scene not checked",
+   "design": "fan.expanse.voice-of-the-whirlwind"
+  },
+  {
+   "id": "falcon",
+   "name": "Falcon",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "other",
+   "rpg_size": "Large",
+   "class_name": "fast science ship",
+   "role": "science",
+   "length_m": 50,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "2d6",
+   "sensors": 4,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Advanced Sensor Package",
+    "Medical Expert System",
+    "Improved Stores"
+   ],
+   "flaws": [],
+   "stats_src": "Large size row, sensor-heavy (pack choice)",
+   "home": "laconia",
+   "works": "Elvi Okoye's research ship",
+   "first_seen": "TW",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "not checked",
+   "sources": [
+    "TW",
+    "LF"
+   ],
+   "confidence": "M",
+   "about": "Elvi Okoye's research ship, the most advanced laboratory ever to fly. It has seen alien wonders up close, and one crewman left a foot behind as the price.",
+   "design": "fan.expanse.falcon"
+  },
+  {
+   "id": "preiss",
+   "name": "Preiss",
+   "prefix": "",
+   "faction": "laconia",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Laconian ship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "laconia",
+   "works": "Laconian service",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "Duarte keeps it from vanishing in transit (TV Tropes)",
+   "sources": [
+    "later novels (TV Tropes)"
+   ],
+   "confidence": "L",
+   "about": "A ship Duarte personally kept from going missing, which tells you how much the emperor likes being in control of everything.",
+   "doubt": "class, book and scene not checked",
+   "design": "fan.expanse.preiss"
+  },
+  {
+   "id": "tori-byron",
+   "name": "Tori Byron",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "Union cruiser",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "destroyed by the Heart of the Tempest at Medina (PR)",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "The Transport Union cruiser that met the Heart of the Tempest at Medina and lasted exactly two shots. Brave, briefly.",
+   "design": "fan.expanse.tori-byron"
+  },
+  {
+   "id": "vanderpoele",
+   "name": "Vanderpoele",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "VIP transport",
+   "role": "courier",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "The Union president's official ride: the one ship in the Union where somebody always checks the coffee first.",
+   "design": "fan.expanse.vanderpoele"
+  },
+  {
+   "id": "independence",
+   "name": "Independence",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "Union ship",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "A Union ship with a name that reads very differently once Laconia arrives.",
+   "design": "fan.expanse.independence"
+  },
+  {
+   "id": "guard-of-passage",
+   "name": "Guard of Passage",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Union escort",
+   "role": "escort",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "A Union escort whose name is also its job description, which saves time at the briefings.",
+   "design": "fan.expanse.guard-of-passage"
+  },
+  {
+   "id": "bhikaji-cama",
+   "name": "Bhikaji Cama",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.128)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "A Union ice hauler, sister to the Mosley and the Verity Close; the family business is frozen water.",
+   "design": "fan.expanse.bhikaji-cama"
+  },
+  {
+   "id": "mosley",
+   "name": "Mosley",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.128)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "A Union ice hauler and the plainest-named of three sisters, which has never bothered it.",
+   "design": "fan.expanse.mosley"
+  },
+  {
+   "id": "verity-close",
+   "name": "Verity Close",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "ice hauler",
+   "role": "ice-hauler",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.128)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "The third of three sister ice haulers, and the one that sounds like a detective novel.",
+   "design": "fan.expanse.verity-close"
+  },
+  {
+   "id": "pendulum-arc",
+   "name": "Pendulum Arc",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "cargo hauler",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "medina",
+   "works": "Transport Union traffic through the gates",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not stated",
+   "sources": [
+    "Transport Union (fan wiki summary, research-tv-places.md)"
+   ],
+   "confidence": "M",
+   "about": "A Union cargo hauler that goes out and comes back, out and back, exactly as its name promised.",
+   "design": "fan.expanse.pendulum-arc"
+  },
+  {
+   "id": "peoples-home",
+   "name": "People's Home",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "other",
+   "rpg_size": "Titanic",
+   "class_name": "void city",
+   "role": "colony",
+   "length_m": 1000,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 8192,
+   "crew_min": 1024,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "6d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "Titanic size row",
+   "home": "pallas",
+   "works": "vast Belter-built void city",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "not checked",
+   "sources": [
+    "Transport Union (fan wiki summary)"
+   ],
+   "confidence": "L",
+   "about": "A Belter void city big enough to call itself a city and a ship at once, and to be right both times.",
+   "doubt": "role as a battleship (per the TV-research note) not checked",
+   "design": "fan.expanse.peoples-home"
+  },
+  {
+   "id": "assurance-of-peace",
+   "name": "Assurance of Peace",
+   "prefix": "",
+   "faction": "transport-union",
+   "rpg_class": "other",
+   "rpg_size": "Titanic",
+   "class_name": "void city (unfinished)",
+   "role": "colony",
+   "length_m": 1000,
+   "length_src": "class default (Core p.119 size table)",
+   "crew": 8192,
+   "crew_min": 1024,
+   "crew_src": "class default (Core p.119 size table)",
+   "hull": "6d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "Titanic size row",
+   "home": "pallas",
+   "works": "never finished, at Pallas",
+   "first_seen": "PR",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "never finished",
+   "sources": [
+    "Transport Union (fan wiki summary)"
+   ],
+   "confidence": "L",
+   "about": "A void city at Pallas that was never finished: a cathedral of good intentions with the scaffolding still up.",
+   "design": "fan.expanse.assurance-of-peace"
+  },
+  {
+   "id": "duarte-fleet",
+   "name": "Duarte's breakaway fleet (a group)",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "mixed Martian warships",
+   "role": "warship",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "hecate-base",
+   "works": "serving in the Martian navy, for now",
+   "first_seen": "NG",
+   "in_service": [
+    null,
+    2355
+   ],
+   "at_start": "flying",
+   "fate": "taken through the Ring to Laconia by Admiral Duarte; core of the Laconian navy (NG)",
+   "sources": [
+    "NG"
+   ],
+   "confidence": "H",
+   "about": "A sizeable slice of the Martian navy that one day simply left, taking its admiral, its ships and Mars's future with it. Mars noticed eventually.",
+   "doubt": "dozens of ships, none named in NG; one row for the set",
+   "design": "fan.expanse.duarte-fleet"
+  },
+  {
+   "id": "marco-ring-fleet",
+   "name": "Marco's Ring fleet (a group)",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "mixed Free Navy ships",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Free Navy ships that run for the Ring",
+   "first_seen": "BA",
+   "in_service": [
+    null,
+    2357
+   ],
+   "at_start": "not-built",
+   "fate": "vanish when the coalition floods the gate with mass (BA)",
+   "sources": [
+    "BA"
+   ],
+   "confidence": "H",
+   "about": "The Free Navy's last sprint for the Ring, which found that the gate had a strict policy on overcrowding.",
+   "design": "fan.expanse.marco-ring-fleet"
+  },
+  {
+   "id": "io-hybrid-rockets",
+   "name": "Io hybrid rockets (a group)",
+   "prefix": "",
+   "faction": "mao-kwikowski",
+   "rpg_class": "shuttle",
+   "rpg_size": "Small",
+   "class_name": "rockets carrying hybrid soldiers",
+   "role": "courier",
+   "length_m": 10,
+   "length_src": "class default (Core p.125)",
+   "crew": 2,
+   "crew_min": 1,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "io-lab",
+   "works": "launched from the Io lab",
+   "first_seen": "CW",
+   "in_service": [
+    null,
+    2352
+   ],
+   "at_start": "not-built",
+   "fate": "disabled before arrival (CW)",
+   "sources": [
+    "CW"
+   ],
+   "confidence": "H",
+   "about": "Mao's delivery service for things that should never be delivered. Thankfully nobody signed for the parcels.",
+   "design": "fan.expanse.io-hybrid-rockets"
+  },
+  {
+   "id": "scirocco",
+   "name": "Scirocco",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "Scirocco-class assault cruiser",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "saturn-rings",
+   "works": "Martian assault cruiser in the outer system",
+   "first_seen": "TV S2E2",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "nuked Phoebe (S2E2); fired on at Ganymede, captain killed (S2E6)",
+   "sources": [
+    "TV S2E2",
+    "TV S2E6"
+   ],
+   "confidence": "M",
+   "about": "The Martian cruiser sent to tidy up Phoebe, which it did with nuclear thoroughness. The class name became shorthand for a very bad day.",
+   "design": "fan.expanse.scirocco"
+  },
+  {
+   "id": "nathan-hale",
+   "name": "Nathan Hale",
+   "prefix": "",
+   "faction": "unn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "warship",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "saturn-rings",
+   "works": "warship in the Saturn system",
+   "first_seen": "TV S2E2",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "survives (TV)",
+   "sources": [
+    "TV S2E2"
+   ],
+   "confidence": "L",
+   "about": "Raced the Scirocco to Phoebe and lost, which in hindsight was the race to lose.",
+   "clash": "one source puts it with the Scirocco nuking Phoebe (MCRN); another calls it the UN ship racing it there",
+   "design": "fan.expanse.nathan-hale"
+  },
+  {
+   "id": "xuesen",
+   "name": "Xuesen",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "Scirocco-class assault cruiser",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "hecate-base",
+   "works": "Martian cruiser",
+   "first_seen": "TV S3",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "joins the Ring expedition (TV S3)",
+   "sources": [
+    "TV S3"
+   ],
+   "confidence": "M",
+   "about": "A Scirocco-class cruiser named for a rocket pioneer, sent to look at an alien ring. Its namesake would have approved.",
+   "design": "fan.expanse.xuesen"
+  },
+  {
+   "id": "hammurabi",
+   "name": "Hammurabi",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "cruiser",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "ganymede",
+   "works": "Martian cruiser in the Jovian theatre",
+   "first_seen": "TV S3E5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "offers aid to Earth ships that stand down (TV S3E5)",
+   "sources": [
+    "TV S3E5"
+   ],
+   "confidence": "M",
+   "about": "A Martian cruiser named for an ancient lawgiver, which spent the war offering its enemies rules for surrendering politely.",
+   "design": "fan.expanse.hammurabi"
+  },
+  {
+   "id": "karakum",
+   "name": "Karakum",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "warship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ganymede",
+   "works": "Martian warship in the Jovian system",
+   "first_seen": "TV S2E12",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "destroyed near Ganymede in the hybrid crisis (TV S2E12)",
+   "sources": [
+    "TV S2E12"
+   ],
+   "confidence": "M",
+   "about": "A Martian ship named after a desert, whose wreckage gave a protomolecule monster a lift to the Rocinante's airlock. Worst carpool ever.",
+   "design": "fan.expanse.karakum"
+  },
+  {
+   "id": "scipio-africanus",
+   "name": "Scipio Africanus",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hecate-base",
+   "works": "Martian patrol",
+   "first_seen": "TV S1",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "turned away by the Roci's secret codes (TV S1)",
+   "sources": [
+    "TV S1"
+   ],
+   "confidence": "M",
+   "about": "A Martian warship that challenged the Rocinante and was sent home by a password from the Martian navy's own book. Embarrassing for everyone.",
+   "design": "fan.expanse.scipio-africanus"
+  },
+  {
+   "id": "ambedkar",
+   "name": "Ambedkar",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hecate-base",
+   "works": "Martian patrol",
+   "first_seen": "TV S1",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "accepted the Roci's codewords and left it alone",
+   "sources": [
+    "TV (fan list)"
+   ],
+   "confidence": "L",
+   "about": "Another Martian ship that took the Rocinante's word for it. The Martian navy later held a long meeting about codewords.",
+   "design": "fan.expanse.ambedkar"
+  },
+  {
+   "id": "marasmus",
+   "name": "Marasmus",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "relief ship (rented from Pallas)",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "pallas",
+   "works": "Aid Without Allegiance relief run",
+   "first_seen": "TV S2",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "lost near Eros while trying to bring aid (TV S2E3-4)",
+   "sources": [
+    "TV S2E3-4"
+   ],
+   "confidence": "M",
+   "about": "An aid ship rented from Pallas by people determined to help Eros. Good intentions, very bad destination.",
+   "design": "fan.expanse.marasmus"
+  },
+  {
+   "id": "xinglong",
+   "name": "Xinglong",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "Belter ship",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Belter trade",
+   "first_seen": "TV S1",
+   "in_service": [
+    null,
+    2350
+   ],
+   "at_start": "lost",
+   "fate": "destroyed by Martians (TV)",
+   "sources": [
+    "TV (TV Tropes)"
+   ],
+   "confidence": "L",
+   "about": "A Belter ship whose loss to a Martian warship stoked the fires in the Belt. Belters still bring it up.",
+   "doubt": "episode not checked",
+   "design": "fan.expanse.xinglong"
+  },
+  {
+   "id": "jefferson-mays",
+   "name": "Jefferson Mays",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "freighter",
+   "rpg_size": "Huge",
+   "class_name": "transport freighter",
+   "role": "freighter",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.127)",
+   "home": "ceres",
+   "works": "Belter transport, later drafted into refugee service",
+   "first_seen": "TV",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "TV (fan page)"
+   ],
+   "confidence": "L",
+   "about": "A Belter transport freighter drafted into refugee work; it has carried more lives in one year than in twenty before.",
+   "doubt": "episode not checked",
+   "design": "fan.expanse.jefferson-mays"
+  },
+  {
+   "id": "sojourner",
+   "name": "Sojourner",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "medium-freighter",
+   "rpg_size": "Gigantic",
+   "class_name": "colony ship",
+   "role": "colony",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "3d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.128)",
+   "home": "ceres",
+   "works": "Belter colony ship bound for a new world",
+   "first_seen": "TV S4E2",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "stolen by Marco Inaros, diverted at Earth and ordered destroyed (TV S4E5)",
+   "sources": [
+    "TV S4E2",
+    "TV S4E5"
+   ],
+   "confidence": "M",
+   "about": "A colony ship meant for a fresh start somewhere else, until Marco Inaros borrowed it for a publicity stunt.",
+   "design": "fan.expanse.sojourner"
+  },
+  {
+   "id": "pizzouza",
+   "name": "Pizzouza",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "OPA ship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "OPA service",
+   "first_seen": "TV S4E7",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "destroyed in a firefight (TV S4E7)",
+   "sources": [
+    "TV S4E7"
+   ],
+   "confidence": "M",
+   "about": "An OPA ship whose name sounds like a lunch order and whose war was about that long.",
+   "design": "fan.expanse.pizzouza"
+  },
+  {
+   "id": "tynan",
+   "name": "Tynan",
+   "prefix": "OPAS",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "light frigate / gunship",
+   "role": "flagship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Ashford's ship, later Drummer's flagship",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "stripped by Inaros, retaken by Drummer, survives",
+   "sources": [
+    "TV S5-S6",
+    "One Ship webisode Ankawala"
+   ],
+   "confidence": "M",
+   "about": "Drummer's flagship and home to the busiest family in the Belt. It has been stolen, stripped and taken back, and it still smells of everyone's cooking.",
+   "design": "fan.expanse.tynan"
+  },
+  {
+   "id": "dewalt",
+   "name": "Dewalt",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "bait ship",
+   "role": "warship",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Drummer's faction",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "reactor overloaded on purpose to take the Jotunn with it (TV S6E1)",
+   "sources": [
+    "TV S5-S6"
+   ],
+   "confidence": "M",
+   "about": "A Drummer ship that took a bounty hunter with it on the way out. Never chase a Belter who has nothing left to lose.",
+   "design": "fan.expanse.dewalt"
+  },
+  {
+   "id": "mowteng",
+   "name": "Mowteng",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "escort",
+   "role": "escort",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Drummer's escort",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "ordered to break off (TV S5)",
+   "sources": [
+    "TV S5"
+   ],
+   "confidence": "M",
+   "about": "One of Drummer's escorts, best known for doing what it was told, which in Drummer's fleet is a rare and valued trait.",
+   "design": "fan.expanse.mowteng"
+  },
+  {
+   "id": "jotunn",
+   "name": "Jotunn",
+   "prefix": "",
+   "faction": "belter-pirates",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "bounty hunter",
+   "role": "pirate",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Free Navy bounty hunting",
+   "first_seen": "TV S6E1",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "destroyed with the Dewalt (TV S6E1)",
+   "sources": [
+    "TV S6E1"
+   ],
+   "confidence": "M",
+   "about": "A bounty hunter named after a giant, who learned the bigger they are the more reactor they catch.",
+   "design": "fan.expanse.jotunn"
+  },
+  {
+   "id": "zmeya",
+   "name": "Zmeya",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "fast ship",
+   "role": "courier",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Free Navy courier",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "reactor overloaded fighting the Roci; destroyed (TV S5E7)",
+   "sources": [
+    "TV S5E7"
+   ],
+   "confidence": "M",
+   "about": "The fast ship carrying the protomolecule sample stolen from Tycho. Holden caught it anyway, and its crew chose a bright exit.",
+   "design": "fan.expanse.zmeya"
+  },
+  {
+   "id": "granicus",
+   "name": "Granicus",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built warship",
+   "role": "pirate",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hungaria-depot",
+   "works": "Free Navy raiding (hull bought off the Martian black market)",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "fell back to help the Lauber (TV S5)",
+   "sources": [
+    "TV S5 Force Projection"
+   ],
+   "confidence": "M",
+   "about": "A Free Navy raider named after an ancient battle. It fell back from the Roci to help a friend, a gentlemanly gesture from a pirate.",
+   "design": "fan.expanse.granicus"
+  },
+  {
+   "id": "lauber",
+   "name": "Lauber",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built warship",
+   "role": "pirate",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hungaria-depot",
+   "works": "Free Navy raiding (hull bought off the Martian black market)",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "crippled by the Roci's railgun (TV S5)",
+   "sources": [
+    "TV S5 Force Projection"
+   ],
+   "confidence": "M",
+   "about": "A Martian-built Free Navy raider that learned exactly how hard the Rocinante's keel gun hits.",
+   "design": "fan.expanse.lauber"
+  },
+  {
+   "id": "serrio-mal",
+   "name": "Serrio Mal",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built warship",
+   "role": "pirate",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hungaria-depot",
+   "works": "Free Navy raiding (hull bought off the Martian black market)",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "destroyed by the Roci's railgun (TV S5)",
+   "sources": [
+    "TV S5 Nemesis Games"
+   ],
+   "confidence": "M",
+   "about": "A Martian-built Free Navy raider that took six railgun rounds from the Roci; the reactor took the hint.",
+   "design": "fan.expanse.serrio-mal"
+  },
+  {
+   "id": "koto",
+   "name": "Koto",
+   "prefix": "",
+   "faction": "free-navy",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Martian-built warship",
+   "role": "pirate",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "hungaria-depot",
+   "works": "Free Navy raiding (hull bought off the Martian black market)",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "disabled by the Roci (TV S5)",
+   "sources": [
+    "TV S5 Nemesis Games"
+   ],
+   "confidence": "M",
+   "about": "A Martian-built raider that the Roci left disabled and thinking about its choices.",
+   "design": "fan.expanse.koto"
+  },
+  {
+   "id": "hasami",
+   "name": "Hasami",
+   "prefix": "UNS",
+   "faction": "unn",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "earth-un-hq",
+   "works": "picket near Earth",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "spotted a stealth rock, then destroyed by a Free Navy ship (TV S5)",
+   "sources": [
+    "TV S5 Exodus"
+   ],
+   "confidence": "M",
+   "about": "A UN picket that saw the rock coming and got the warning out. Not a funny one; Earth remembers.",
+   "design": "fan.expanse.hasami"
+  },
+  {
+   "id": "un-one",
+   "name": "UN One",
+   "prefix": "",
+   "faction": "un",
+   "rpg_class": "shuttle",
+   "rpg_size": "Small",
+   "class_name": "VIP spaceplane",
+   "role": "courier",
+   "length_m": 10,
+   "length_src": "class default (Core p.125)",
+   "crew": 2,
+   "crew_min": 1,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d3",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Luxury Amenities"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "earth-un-hq",
+   "works": "the Secretary-General's transport",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "lost to the shockwave of a Free Navy rock strike, all aboard (TV S5)",
+   "sources": [
+    "TV S5"
+   ],
+   "confidence": "M",
+   "about": "The Secretary-General's spaceplane: the best-polished ship in the UN, and the one everybody waves at.",
+   "design": "fan.expanse.un-one"
+  },
+  {
+   "id": "sagarmatha",
+   "name": "Sagarmatha",
+   "prefix": "MCRN",
+   "faction": "mcrn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "hecate-base",
+   "works": "Martian warship",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "destroyed by torpedoes as a gate picket at the Sol Ring (TV S5)",
+   "sources": [
+    "TV S5 Nemesis Games"
+   ],
+   "confidence": "M",
+   "about": "Named for the tallest mountain on Earth, which is a brave choice for a Martian ship. Ended its days watching the Ring.",
+   "design": "fan.expanse.sagarmatha"
+  },
+  {
+   "id": "tripoli",
+   "name": "Tripoli",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "luna-base",
+   "works": "UN Navy warship",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "destroyed by torpedoes from rogue MCRN ships at the Sol Ring (TV S5)",
+   "sources": [
+    "TV S5 Nemesis Games"
+   ],
+   "confidence": "M",
+   "about": "A UN warship that drew Ring picket duty, the dullest posting in the Navy until suddenly it was not.",
+   "design": "fan.expanse.tripoli"
+  },
+  {
+   "id": "montenegro",
+   "name": "Montenegro",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "destroyer",
+   "rpg_size": "Huge",
+   "class_name": "warship",
+   "role": "patrol",
+   "length_m": 100,
+   "length_src": "class default (Core p.127)",
+   "crew": 64,
+   "crew_min": 16,
+   "crew_src": "class default (Core p.127)",
+   "hull": "3d6+1",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "spinal"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hull Plating",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.127)",
+   "home": "luna-base",
+   "works": "UN Navy warship",
+   "first_seen": "TV S5",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "destroyed by torpedoes from rogue MCRN ships at the Sol Ring (TV S5)",
+   "sources": [
+    "TV S5 Nemesis Games"
+   ],
+   "confidence": "M",
+   "about": "A UN warship on Ring picket beside the Tripoli; both learned that rogue Martians do not phone ahead.",
+   "design": "fan.expanse.montenegro"
+  },
+  {
+   "id": "inazami",
+   "name": "Inazami",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Belter warship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Golden Bough raider, later with Drummer",
+   "first_seen": "TV S6",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "raids the Free Navy supply base (TV S6)",
+   "sources": [
+    "TV S6 Redoubt"
+   ],
+   "confidence": "M",
+   "about": "A Golden Bough raider who switched to Drummer's side, bringing an appetite for Free Navy supply depots.",
+   "design": "fan.expanse.inazami"
+  },
+  {
+   "id": "galt",
+   "name": "Galt",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Belter warship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Golden Bough raider, later with Drummer",
+   "first_seen": "TV S6",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "raids the Free Navy supply base (TV S6)",
+   "sources": [
+    "TV S6 Redoubt"
+   ],
+   "confidence": "M",
+   "about": "A Belter raider with a name straight out of a libertarian novel, now working for the most collectivist woman in the Belt.",
+   "design": "fan.expanse.galt"
+  },
+  {
+   "id": "saberhagen",
+   "name": "Saberhagen",
+   "prefix": "",
+   "faction": "opa",
+   "rpg_class": "frigate",
+   "rpg_size": "Large",
+   "class_name": "Belter warship",
+   "role": "warship",
+   "length_m": 45,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 2,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Good Juice",
+    "Improved Stores",
+    "Medical Expert System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "Golden Bough raider, later with Drummer",
+   "first_seen": "TV S6",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "not-built",
+   "fate": "raids the Free Navy supply base (TV S6)",
+   "sources": [
+    "TV S6 Redoubt"
+   ],
+   "confidence": "M",
+   "about": "A Belter raider named like a science-fiction author, pointed at a Free Navy supply base. It went well.",
+   "design": "fan.expanse.saberhagen"
+  },
+  {
+   "id": "matar-kubileya-ships",
+   "name": "Matar Kubileya ships (three)",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "Belter ships",
+   "role": "freighter",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "class default (Core p.126)",
+   "home": "ceres",
+   "works": "neutral Belter traffic",
+   "first_seen": "TV S6",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "destroyed by two Martian-built Free Navy ships; wrecks scavenged by Drummer (TV S6)",
+   "sources": [
+    "TV S6 Hard Vacuum"
+   ],
+   "confidence": "M",
+   "about": "Three neutral Belter ships that learned the Free Navy's idea of neutrality. Drummer's people made sure nothing was wasted.",
+   "design": "fan.expanse.matar-kubileya-ships"
+  },
+  {
+   "id": "zenobia",
+   "name": "Zenobia",
+   "prefix": "UNN",
+   "faction": "unn",
+   "rpg_class": "cruiser",
+   "rpg_size": "Gigantic",
+   "class_name": "warship",
+   "role": "warship",
+   "length_m": 250,
+   "length_src": "class default (Core p.128)",
+   "crew": 512,
+   "crew_min": 64,
+   "crew_src": "class default (Core p.128)",
+   "hull": "4d6",
+   "sensors": 2,
+   "weapons": {
+    "pdc": 2,
+    "torpedo_tubes": 3,
+    "railgun": "turret"
+   },
+   "qualities": [
+    "Advanced Sensor Package",
+    "Good Juice",
+    "Hangar Bay",
+    "Improved Stores",
+    "Medical Expert System",
+    "Plasma Torpedoes",
+    "Self-Destruct System"
+   ],
+   "flaws": [],
+   "stats_src": "class default (Core p.128)",
+   "home": "luna-base",
+   "works": "UN warship; carries Avasarala in a webisode",
+   "first_seen": "TV One Ship",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "One Ship webisode Zenobia"
+   ],
+   "confidence": "M",
+   "about": "The UN warship lucky enough to host Chrisjen Avasarala, which is to say its crew learned several new swear words.",
+   "design": "fan.expanse.zenobia"
+  },
+  {
+   "id": "herculina-freighter",
+   "name": "Freighter docked at Herculina (unnamed)",
+   "prefix": "",
+   "faction": "pope",
+   "rpg_class": "small-freighter",
+   "rpg_size": "Large",
+   "class_name": "small freighter, armed",
+   "role": "smuggler",
+   "length_m": 50,
+   "length_src": "class default (Core p.126)",
+   "crew": 16,
+   "crew_min": 4,
+   "crew_src": "class default (Core p.126)",
+   "hull": "2d6",
+   "sensors": 0,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 1,
+    "railgun": "none"
+   },
+   "qualities": [
+    "Improved Stores"
+   ],
+   "flaws": [
+    "Fragile"
+   ],
+   "stats_src": "Core p.251: small freighter plus one torpedo tube",
+   "home": "herculina",
+   "works": "supplies Pope's secret Sandman lab",
+   "first_seen": "RPG Core",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "flying",
+   "fate": "not stated",
+   "sources": [
+    "RPG Core p.251"
+   ],
+   "confidence": "H",
+   "about": "The supply run to a lab that does not exist, flown by a freighter that does not appear in anyone's schedule. The torpedo tube is purely decorative, probably.",
+   "design": "fan.expanse.herculina-freighter"
+  },
+  {
+   "id": "edward-israel-shuttles",
+   "name": "Edward Israel's shuttles (a group)",
+   "prefix": "",
+   "faction": "royal-charter",
+   "rpg_class": "drop-ship",
+   "rpg_size": "Medium",
+   "class_name": "landing shuttles",
+   "role": "shuttle",
+   "length_m": 25,
+   "length_src": "class default (Core p.125)",
+   "crew": 4,
+   "crew_min": 2,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "ilus",
+   "works": "surface runs for the RCE team",
+   "first_seen": "CB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "one destroyed on landing, one burned on descent, one launched as a weapon at the Roci (TV S4)",
+   "sources": [
+    "CB",
+    "TV S4E1",
+    "TV S4E6",
+    "TV S4E9"
+   ],
+   "confidence": "M",
+   "about": "RCE's landing shuttles, which had a dreadful run of luck on Ilus; the last one was turned into a missile, which is not in the brochure.",
+   "design": "fan.expanse.edward-israel-shuttles"
+  },
+  {
+   "id": "barbapiccola-shuttle",
+   "name": "Barbapiccola's heavy shuttle",
+   "prefix": "",
+   "faction": "belter-independent",
+   "rpg_class": "drop-ship",
+   "rpg_size": "Medium",
+   "class_name": "heavy shuttle",
+   "role": "shuttle",
+   "length_m": 23,
+   "length_src": "TV fan estimate, at least 22.5 m",
+   "crew": 4,
+   "crew_min": 2,
+   "crew_src": "class default (Core p.125)",
+   "hull": "1d6",
+   "sensors": 1,
+   "weapons": {
+    "pdc": 0,
+    "torpedo_tubes": 0,
+    "railgun": "none"
+   },
+   "qualities": [],
+   "flaws": [],
+   "stats_src": "class default (Core p.125)",
+   "home": "ilus",
+   "works": "hauls colonists and lithium ore between Ilus and orbit",
+   "first_seen": "CB",
+   "in_service": [
+    null,
+    null
+   ],
+   "at_start": "beyond-ring",
+   "fate": "not stated",
+   "sources": [
+    "CB",
+    "TV S4"
+   ],
+   "confidence": "M",
+   "about": "The squatters' heavy shuttle: half moving van, half ore truck, all of it parked where Royal Charter wanted to land.",
+   "design": "fan.expanse.barbapiccola-shuttle"
+  }
+ ]
+}

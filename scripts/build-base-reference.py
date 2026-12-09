@@ -49,6 +49,8 @@ import melt_rows  # noqa: E402
 import colourant_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
+import gas_heat_rows  # noqa: E402
+import mix_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -783,7 +785,7 @@ MIXTURES = [
          "lambda_nm": [450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
          "n": [1.4] * 11,
          "k": [0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
-         "src": "braude2020", "retrieved_radius_um": 0.05,
+         "src": "braude2020", "retrieved_radius_um": 0.05, "size_variance": 0.05,
          "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
     # L4: the haze Uranus and Neptune hold where their methane condenses (Irwin et al. 2022's Aerosol-2), the layer
     # that sets how pale each is. Its index is a retrieval from the two worlds' own spectra.
@@ -794,18 +796,39 @@ MIXTURES = [
          "lambda_nm": [400.0, 500.0, 600.0, 700.0, 800.0],
          "n": [1.4] * 5,
          "k": [1.37e-3, 1.48e-3, 5.7e-4, 1.80e-3, 3.19e-3],
-         "src": "irwin2022-hazy", "retrieved_radius_um": 0.6,
-         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-2, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 1.61e-3, 1.35e-3, 9.65e-4, 1.37e-3, 4.89e-3; Neptune 1.13e-3, 1.61e-3, 1.76e-4, 2.22e-3, 1.48e-3 at 0.4 to 0.8 um): least absorbing from 0.4 to 0.6 um, as they say. n: held at 1.4, the value they fixed for every layer. Radius 0.6 um, their Uranus sample inside the 0.3 to 0.8 um both worlds span (Neptune's 0.68)"}}},
-    # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
-    {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
-     "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
-    {"id": "fuel-hydrogen-oxygen", "names": {"physics": "liquid hydrogen and liquid oxygen", "plain": "hydrogen and oxygen", "story": "hydrolox"},
-     "recipe": {"h2": 1.0 / 7.0, "o2": 6.0 / 7.0}, "by": "mass", "src": "fudge-register", "check": "authored",
-     "note": "oxidiser to fuel 6:1 by mass, near what hydrogen-oxygen engines burn (the stoichiometric ratio is about 7.9)"},
-    {"id": "fuel-deuterium", "names": {"physics": "liquid deuterium", "plain": "deuterium fuel", "story": "deuterium"},
-     "recipe": {"d2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
-    {"id": "fuel-helium-3", "names": {"physics": "liquid helium-3", "plain": "helium-3 fuel", "story": "helium-3"},
-     "recipe": {"he3": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.6, "size_variance": 0.3,
+         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-2, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 1.61e-3, 1.35e-3, 9.65e-4, 1.37e-3, 4.89e-3; Neptune 1.13e-3, 1.61e-3, 1.76e-4, 2.22e-3, 1.48e-3 at 0.4 to 0.8 um): least absorbing from 0.4 to 0.6 um, as they say. n: held at 1.4, the value they fixed for every layer. Radius 0.6 um, their Uranus sample inside the 0.3 to 0.8 um both worlds span (Neptune's 0.68); gamma size spread of variance 0.3, as they fit it"}}},
+    # L4: the deep haze Uranus and Neptune hold where hydrogen sulphide condenses (Irwin et al. 2022's Aerosol-1),
+    # and the same darkened, as they fit dark spots.
+    {"id": "ice-giant-deep-haze", "names": {"physics": "hydrogen sulphide ice and haze (Aerosol-1)", "plain": "ice giant deep haze", "story": "ice giant deep haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "H2S ice condensed on photochemical haze below about 5 bar on Uranus and Neptune, so not a conservative scatterer",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 500.0, 600.0, 700.0, 800.0],
+         "n": [1.4] * 5,
+         "k": [3.87e-5, 6.5e-6, 3.75e-4, 1.26e-3, 6.71e-4],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.05, "size_variance": 0.05,
+         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-1, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 6.73e-5, 1.10e-6, 2.96e-4, 1.39e-3, 2.12e-4; Neptune 1.00e-5, 1.19e-5, 4.54e-4, 1.13e-3, 1.13e-3 at 0.4 to 0.8 um): least absorbing near 0.4 to 0.5 um, as they say. n 1.4 and radius 0.05 um with a gamma spread of variance 0.05, as they fix them"}}},
+    {"id": "darkened-deep-haze", "names": {"physics": "darkened hydrogen sulphide ice and haze (dark spot)", "plain": "darkened deep haze", "story": "darkened deep haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "the deep haze inside an ice giant's dark spot, its particles darkened",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 800.0],
+         "n": [1.4, 1.4],
+         "k": [1.0e-3, 1.0e-3],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.05, "size_variance": 0.05,
+         "note": "Irwin et al. 2022 section 5: dark spots fitted by setting Aerosol-1's imaginary index to 0.001 at all wavelengths inside the spot (their prior, not a retrieval), which shows the spot at 467 and 547 nm and not at longer wavelengths"}}},
+    # L4: the giants' main cloud as Braude et al. 2020 retrieved it, so the colour column scatters it as the
+    # particles they fitted (Mie over their size spread), not as a stand-in white sheet.
+    {"id": "main-cloud", "names": {"physics": "main tropospheric cloud (retrieved)", "plain": "main cloud", "story": "main cloud"},
+     "recipe": {}, "by": "mass", "src": "braude2020", "check": "verified",
+     "note": "the thick global cloud near 1.4 bar under Jupiter's ammonia ice; its make-up is uncertain (ammonia ice best fits its index; Irwin et al. 2026 suggest water ice mixed in)",
+     "optical": {"refractive_index": {
+         "lambda_nm": [450.0, 950.0],
+         "n": [1.42, 1.42],
+         "k": [1.0e-9, 1.0e-9],
+         "src": "braude2020", "retrieved_radius_um": 1.0, "size_variance": 0.05,
+         "note": "Braude et al. 2020 table 4, their chosen universal solution: cloud real index 1.42 (ammonia ice; 1.6 and above fit poorly, section 4.2) and effective radius 1 um, gamma size spread of variance 0.05; the imaginary index stays at their 1e-9 prior, a conservative cloud. n held flat across the visible"}}},
     {"id": "surface-rock", "names": {"physics": "generic silicate rock", "plain": "rock", "story": "rock"},
      "recipe": {}, "by": "mass", "density": val(3500.0, "kg m-3", "fudge-register", "authored"),
      "yield_strength": val(1.54e8, "Pa", "lineweaver2010", "unverified", note="calibrated so rock rounds at about 300 km")},
@@ -926,6 +949,37 @@ for _m in _solids:
     MIXTURES.append(_m)
 next(x for x in MIXTURES if x["id"] == "rp-1").update(_rp1)
 
+# YD17a: reactant mixes, the one table of what burns, splits, fuses, decays, annihilates or is
+# only thrown (scripts/mix_rows.py; parts yard design section 19). They replace the four fuel-
+# mixtures and the old reactions table.
+for _k, _v in mix_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+for _id, _formula, _physics, _plain, _groups in mix_rows.substances(val):
+    assert all(x["id"] != _id for x in SUBSTANCES), _id
+    SUBSTANCES.append(substance(_id, _formula, _physics, _plain, **_groups))
+for _id, _el, _a, _hl, _mass, _daughter in mix_rows.ISOTOPES:
+    assert all(i["id"] != _id for i in ISOTOPES), _id
+    ISOTOPES.append(iso(_id, _el, _a, _hl, **({"daughter": _daughter} if _daughter else {}), mass=val(_mass, "u", "ame2020")))
+for _id, _mass in mix_rows.MASSES.items():
+    _row = next(i for i in ISOTOPES if i["id"] == _id)
+    assert "mass" not in _row, _id
+    _row["mass"] = val(_mass, "u", "ame2020")
+next(i for i in ISOTOPES if i["id"] == "pu239")["fission_thermal"] = {
+    "total": val(207.06, "MeV", "sher-beck1981-pu239", note="all of it, neutrinos included"),
+    "split": {"neutrinos": val(7.14, "MeV", "sher-beck1981-pu239", note="leave the reactor unseen")},
+}
+# Kerosene is a refinery cut, not one molecule: the surrogate's formula lets a mix balance it and
+# work its heat of formation from its net heating value.
+next(x for x in MIXTURES if x["id"] == "rp-1")["formula"] = {"c": 11.8, "h": 23.0}
+_G0 = next(c for c in CONSTANTS if c[0] == "g0")[2]["v"]
+def _const(k):
+    return next(c for c in CONSTANTS if c[0] == k)[2]["v"]
+
+
+MIXES = mix_rows.mixes(val, lambda m: next(x for x in MIXTURES if x["id"] == m)["isp_theoretical"]["v"], _G0,
+                       lambda i: next(x for x in ISOTOPES if x["id"] == i)["mass"]["v"], _const("c"), _const("e"), _const("m_u"))
+
 # RK10: the Bands table (scripts/band_rows.py).
 for _k, _v in band_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -965,6 +1019,12 @@ for _k, _v in liquid_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 liquid_rows.apply(SUBSTANCES, math.pi, val)
+# YD17a: the heats of formation the reactant mixes need (after every substance is in).
+for _id, _state, _j, _src in mix_rows.DHF:
+    _row = next(x for x in SUBSTANCES if x["id"] == _id)
+    _st = _row.setdefault("chemical", {}).setdefault("states", {}).setdefault(_state, {})
+    assert "dhf" not in _st, (_id, _state)
+    _st["dhf"] = val(_j, "J mol-1", _src, "unverified", at_k=REF_T)
 
 # MP33: optical constants of condensates for bands, hazes and ground stains (scripts/optical_rows.py).
 for _k, _v in optical_rows.SOURCES.items():
@@ -1001,6 +1061,11 @@ for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 photo_rows.apply(SUBSTANCES, val)
+# VC1: gases' heat capacities for the dry adiabat, and sulphuric acid as a cloud (scripts/gas_heat_rows.py).
+for _k, _v in gas_heat_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+gas_heat_rows.apply(SUBSTANCES, val)
 # Lines ions give off: nebular forbidden lines and comet ion tails (scripts/emission_rows.py).
 for _k, _v in emission_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -1076,7 +1141,7 @@ def build():
             s["url"] = url
         sources.append(s)
     return {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-reference",
         "version": "0.1.0",
         "kind": ["base-physics"],
@@ -1093,7 +1158,7 @@ def build():
                 "isotopes": ISOTOPES,
                 "substances": add_widening_figures(SUBSTANCES),
                 "mixtures": MIXTURES,
-                "reactions": nuclear_rows.reactions(ISOTOPES, {c[0]: c[2]["v"] for c in CONSTANTS}, val),
+                "mixes": MIXES,
                 "bands": band_rows.rows(val),
                 "sources": sources,
             }
@@ -1138,7 +1203,7 @@ def validate(pack):
     for i in ref["isotopes"]:
         if i["element"] not in el_ids:
             errors.append(f"isotope {i['id']}: unknown element {i['element']}")
-    for table in ("constants", "units", "elements", "isotopes", "substances", "mixtures", "bands", "sources"):
+    for table in ("constants", "units", "elements", "isotopes", "substances", "mixtures", "mixes", "bands", "sources"):
         ids = [r["id"] for r in ref[table]]
         if len(ids) != len(set(ids)):
             errors.append(f"{table}: duplicate ids")

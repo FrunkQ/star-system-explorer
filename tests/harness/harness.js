@@ -2,10 +2,10 @@ import init, * as wasm from "./pkg/sse_wasm.js";
 import { provideBuiltin, readBuiltin } from "./pkg/client/builtin.js";
 import { benchReport, runBench } from "./bench.js";
 
-const { harness_run, engines_run, engine_names, engine_run, engine_inputs } = wasm;
+const { engine_names, engine_run, engine_inputs } = wasm;
 
 // The files the engine scenarios read that are not built in (a game pack, a
-// test fixture), copied beside the page by scripts/build-harness.sh.
+// test fixture), copied beside the page by scripts/build-harness.sh (the bench's; hash-worker.js reads its own).
 async function engineInputs() {
   const out = {};
   for (const p of JSON.parse(engine_inputs())) out[p] = await (await fetch(`./pkg/inputs/${p}`, { cache: "no-store" })).text();
@@ -15,23 +15,24 @@ const $ = (id) => document.getElementById(id);
 $("ua").textContent = navigator.userAgent;
 
 async function main() {
-  const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
-  await init();
-  // BP1: the kernel compiles in no pack text; hand it the built-in files first.
-  const b = await files;
-  provideBuiltin(wasm, b.texts);
-  // L7: and every on-demand file (measured heights), so a read of a real world answers as natively.
-  for (const [path, url] of b.onDemand) wasm.provide_on_demand(path, new Uint8Array(await (await fetch(url)).arrayBuffer()));
+  // The hash harness and the engine scenarios run in their own worker while the kernel contract runs in its workers
+  // (hash-worker.js): the page's thread stays free to pass the contract's replies along.
+  const hashes = new Promise((done, fail) => {
+    const w = new Worker(new URL("./hash-worker.js", import.meta.url), { type: "module" });
+    w.onmessage = (e) => (w.terminate(), e.data.error ? fail(new Error(e.data.error)) : done(e.data));
+    w.onerror = (e) => (w.terminate(), fail(new Error(e.message || "the hash worker failed")));
+    w.postMessage(null);
+  });
+  const kernel = kernelCheck();
   const golden = await (await fetch("./pkg/golden.json", { cache: "no-store" })).json();
-  const t0 = performance.now(); // display only; never enters a hash
-  const report = JSON.parse(harness_run());
-  const ms = performance.now() - t0;
+  const done = await hashes;
+  const report = JSON.parse(done.report);
   const pass = report.overall === golden.overall && report.encoding_failures === 0;
   const v = $("verdict");
   v.textContent = pass ? "PASS: identical to the native golden hashes" : "FAIL: this device differs from the golden hashes";
   v.className = "verdict " + (pass ? "ok" : "bad");
   $("overall").textContent = report.overall;
-  $("timing").textContent = `Took ${Math.round(ms)} ms.`;
+  $("timing").textContent = `Took ${Math.round(done.ms)} ms.`;
   const rows = Object.entries(report.digests).map(([k, d]) => {
     const same = golden.digests[k] === d;
     return `<tr><td>${same ? "✓" : '<span class="x">✗</span>'} ${k}</td><td class="mono">${d}</td></tr>`;
@@ -40,11 +41,22 @@ async function main() {
   $("copy").onclick = () => navigator.clipboard?.writeText(
     `SSE4 harness ${report.version}: ${pass ? "PASS" : "FAIL"}\noverall ${report.overall}\n${$("kverdict").textContent}\n${navigator.userAgent}`);
   document.body.dataset.overall = report.overall;
-  const epass = await enginesCheck();
-  const kpass = await kernelCheck();
+  const epass = await enginesCheck(done.engines);
+  const kpass = await kernel;
   document.body.dataset.result = pass && epass && kpass ? "pass" : "fail";
   benchSection(report.version);
 }
+
+// The page's own kernel, for the bench alone (it times each engine on the page's thread, as the app runs them).
+let pageReady = null;
+const pageKernel = () =>
+  (pageReady ??= (async () => {
+    const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
+    await init();
+    const b = await files;
+    provideBuiltin(wasm, b.texts);
+    for (const [path, url] of b.onDemand) wasm.provide_on_demand(path, new Uint8Array(await (await fetch(url)).arrayBuffer()));
+  })());
 
 // PF2: the bench. Only on request (a button, or ?bench in the address for the bench script): it takes a while.
 let capability = null;
@@ -57,6 +69,7 @@ function benchSection(version) {
   const runs = Number(new URLSearchParams(location.search).get("runs") ?? 3) || 3;
   const go = async () => {
     $("benchgo").disabled = true;
+    await pageKernel();
     const doc = await (await fetch("./pkg/perf-chunks.json", { cache: "no-store" })).json();
     const results = await runBench({ engine_names, engine_run }, doc, {
       runs,
@@ -133,9 +146,9 @@ async function describe() {
 }
 
 // K7 to K10 and G0: resolve, sift, observe, suite and cosmos scenarios against native digests.
-async function enginesCheck() {
+async function enginesCheck(engines) {
   const golden = await (await fetch("./pkg/engines.json", { cache: "no-store" })).json();
-  const got = JSON.parse(engines_run(await engineInputs()));
+  const got = JSON.parse(engines);
   const keys = Object.keys(golden);
   const bad = keys.filter((k) => JSON.stringify(got[k]) !== JSON.stringify(golden[k]));
   const v = $("everdict");
@@ -174,7 +187,8 @@ async function kernelCheck() {
       w.terminate();
     }
   };
-  const lanes = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  // One core for the core run and one for the hash worker beside it; the rest, up to three, for the areas.
+  const lanes = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 2));
   const [got] = await Promise.all([runContract(client, requests, packs), ...Array.from({ length: lanes }, lane)]);
   const bad = got.map((l, i) => (l === golden[i] ? -1 : i)).filter((i) => i >= 0);
   for (const b of areaBad) bad.push(...b);

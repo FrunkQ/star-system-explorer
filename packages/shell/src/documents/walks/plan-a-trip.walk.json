@@ -11,38 +11,38 @@
   ],
   "steps": [
     {
-      "id": "route",
-      "caption": "Route plots courses between worlds from their real orbits.",
+      "id": "voyages",
+      "caption": "Voyages plots courses between worlds from their real orbits.",
       "target": {
-        "css": ".rail [data-go=\"route\"]"
+        "css": ".rail [data-go=\"voyages\"]"
       },
-      "turn": "Your turn: open Route.",
+      "turn": "Your turn: open Voyages.",
       "done": {
-        "screen": "route"
+        "screen": "voyages"
       }
     },
     {
-      "id": "to",
-      "caption": "Choose where to go. The ship and the start can be changed the same way.",
+      "id": "ship",
+      "caption": "Choose the ship. Where it goes is a press on the map: the world you press is the destination.",
       "target": {
-        "css": "[data-to]"
+        "css": "[data-ship]"
       },
-      "turn": "Your turn: pick a destination.",
+      "turn": "Your turn: pick a ship.",
       "done": {
         "pressed": true
       }
     },
     {
-      "id": "want",
-      "caption": "Say what matters most, and the course that suits it best comes first.",
+      "id": "minimise",
+      "caption": "Say what matters most, and the computer keeps it smallest.",
       "target": {
-        "css": "[data-want=\"safest\"]"
+        "css": "[data-minimise]"
       },
-      "turn": "Your turn: press Keep us safe.",
+      "turn": "Your turn: choose what to keep smallest.",
       "done": {
         "pressed": true
       }
     }
   ],
-  "end": "Each course says its time, fuel, dose and why it is hard. Ships do not fly them on the clock yet; that comes with ship flight."
+  "end": "Each course says its time, fuel and why it is hard; \"In full\" charts it with its burns and dose. \"Fly this\" puts it on the clock."
 }

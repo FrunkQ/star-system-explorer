@@ -7,29 +7,22 @@
 // new style extends a shipped one and is kept; a screen item names a style
 // in the composer; the state hash never moves.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9200 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(base + "#chart");
+    collectErrors(page, errors);
+    await startAt(page, base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     const hash = await page.getAttribute("[data-state-hash]", "data-state-hash");
     await go(page, "styles");
@@ -103,8 +96,8 @@ try {
     assert.equal(await page.getAttribute("[data-state-hash]", "data-state-hash"), hash, "styles never change the state hash");
     // Phone width: no sideways scroll on the Styles screen.
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors);
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
     await go(phone, "styles");
     const pw = await phone.evaluate(() => document.scrollingElement.scrollWidth);

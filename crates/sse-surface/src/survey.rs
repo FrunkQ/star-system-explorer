@@ -1,12 +1,15 @@
-//! The surveyed surface of one world, every stage in order: plates (S2),
-//! wearing down (S3), impacts and volcanism (S4), regime landforms (S6), then
-//! cover, deposits, the built layer and GM edits (S7) and the feature
-//! register. A giant gets its cloud deck only. This is what the kernel's
-//! `survey_surface` op serves; tests and goldens build the same chain.
+//! The ground of one world, every stage in order: plates (S2), wearing down
+//! (S3), impacts and volcanism (S4), regime landforms (S6), then cover,
+//! deposits, the built layer and GM edits (S7). A giant gets its cloud deck
+//! only. This is a world's one ground atlas (stage `surface.atlas`, track GA):
+//! the globe's tiles, the survey, the ground character, caves, descents and
+//! landforms all read it, and the feature register is a reading of it
+//! ([`register_of`], stage `surface.register`), never a second chain.
 
 use crate::atlas::Atlas;
 use crate::climate::{wet_climate, WorldClimate};
 use crate::cover::{aerostat_band, layers, AerostatBand, Air, CoverInputs, Reshape};
+use crate::detail::Level;
 use crate::impacts::{impacts, ImpactHistory, ImpactInputs};
 use crate::named::{register, AuthoredName, Register, Rename};
 use crate::regimes::{regime_surface, RegimeInputs};
@@ -85,13 +88,16 @@ impl SurveyOptions {
     }
 }
 
-/// One surveyed world.
+/// One world's ground: its one atlas and what the chain worked out on the
+/// way (the climate it was worn under, its lava tubes, how it weathers). The
+/// feature register is read from it ([`register_of`]).
 #[derive(Clone, Debug)]
 pub struct Survey {
     pub envelope: SurfaceEnvelope,
     pub atlas: Atlas,
-    /// None for a giant (no ground to name).
-    pub register: Option<Register>,
+    /// The detail level it was worked out at (S16): Orbit is the one every
+    /// screen reads; Survey is the refined run asked for by name.
+    pub level: Level,
     pub aerostat: Result<AerostatBand, String>,
     /// S14a: the lava tubes each lava source holds, as envelopes.
     pub tubes: Vec<crate::tubes::TubeField>,
@@ -105,9 +111,10 @@ pub struct Survey {
     pub weathering: Option<crate::weathering::Weathering>,
     /// IG1: whether its bare ground is ice (None for a giant).
     pub ice_ground: Option<crate::ice_ground::IceGround>,
-    /// GU3: the settings it was surveyed under (the stack's, as handed in),
-    /// so a later read (ground character) reads the same creep, climate and
-    /// fact floor without a side door to the shipped pack.
+    /// GU3: the settings it was worked out under (the level's, from the
+    /// stack's), so a later read (ground character, the register) reads the
+    /// same creep, climate, features and fact floor without a side door to
+    /// the shipped pack.
     pub settings: SurfaceSettings,
 }
 
@@ -123,7 +130,56 @@ pub fn day_hours(env: &SurfaceEnvelope, body: &Body, given: Option<f64>) -> Opti
     })
 }
 
-/// Survey `body` at `epoch_gyr` (Gyr since it formed).
+/// The ground of `body` at `epoch_gyr` (Gyr since it formed) at `level`:
+/// the one chain every reader shares. `s` is the stack's settings; the
+/// Orbit level runs them on the coarse grid of `detail::orbit_settings`
+/// (the plate run a Survey refines). Every feature the chain makes is kept
+/// at every level: what the register names is what the tiles draw.
+pub fn ground(
+    s: &SurfaceSettings,
+    level: Level,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+) -> Result<Survey, String> {
+    ground_measured(s, level, body, seed, epoch_gyr, opts, None)
+}
+
+/// L7: [`ground`] of a real world with measured heights: the atlas reads them from the first stage that reads
+/// ground (the climate's land by latitude, the cover, the floods), so the coasts, ice and snow sit on the real
+/// map; generated features are kept only below the size the map resolves. The register adopts the world's IAU
+/// names ([`register_of`]).
+pub fn ground_measured(
+    s: &SurfaceSettings,
+    level: Level,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Survey, String> {
+    match level {
+        Level::Orbit => {
+            let o = crate::detail::orbit_settings(s);
+            let mut sv = chain(&o, body, seed, epoch_gyr, opts, level, measured)?;
+            if sv.atlas.has_plates() {
+                sv.atlas.address = sv
+                    .envelope
+                    .address
+                    .child_key("shell", &format!("orbit@{}", sv.atlas.epoch_myr))
+                    .expect("valid shell key");
+            }
+            Ok(sv)
+        }
+        Level::Survey => chain(s, body, seed, epoch_gyr, opts, level, measured),
+        Level::Glance | Level::Site => Err(format!(
+            "no ground atlas at the {level:?} level: Orbit or Survey"
+        )),
+    }
+}
+
+/// Survey `body` at `epoch_gyr` (Gyr since it formed): the refined level.
 pub fn survey_world(
     s: &SurfaceSettings,
     body: &Body,
@@ -131,50 +187,10 @@ pub fn survey_world(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Survey, String> {
-    chain(s, body, seed, epoch_gyr, opts, true, None)
+    ground(s, Level::Survey, body, seed, epoch_gyr, opts)
 }
 
-/// L7: [`survey_world`] of a real world with measured heights: the atlas reads them from the first stage that
-/// reads ground (the climate's land by latitude, the cover, the floods), so the coasts, ice and snow sit on the
-/// real map, and the register's mapped features carry their IAU names (the kernel adds those).
-pub fn survey_world_measured(
-    s: &SurfaceSettings,
-    body: &Body,
-    seed: &Seed,
-    epoch_gyr: f64,
-    opts: &SurveyOptions,
-    measured: Option<std::sync::Arc<crate::measured::Measured>>,
-) -> Result<Survey, String> {
-    chain(s, body, seed, epoch_gyr, opts, true, measured)
-}
-
-/// L7: [`survey_world_measured`] of a real world, its IAU names adopted: the register's features the measured map
-/// holds take their real names, and only generated features smaller than the map resolves stay.
-///
-/// # Errors
-/// As the survey; or when the world's names are not loaded (the kernel loads them before it asks).
-pub fn survey_world_real(
-    s: &SurfaceSettings,
-    body: &Body,
-    seed: &Seed,
-    epoch_gyr: f64,
-    opts: &SurveyOptions,
-    measured: Option<std::sync::Arc<crate::measured::Measured>>,
-) -> Result<Survey, String> {
-    let mut sv = survey_world_measured(s, body, seed, epoch_gyr, opts, measured)?;
-    if let (Some(mw), Some(resolved)) = (sv.atlas.measured(), sv.atlas.resolved_km()) {
-        let names = crate::measured::names(&mw.world).map_err(|n| n.to_string())?;
-        let body = sv.envelope.address.clone();
-        if let Some(reg) = &mut sv.register {
-            reg.adopt_real_names(&body, &names, |f| f.extent_km < resolved);
-        }
-    }
-    Ok(sv)
-}
-
-/// The Orbit detail level of `body` (S16): every stage but the feature
-/// register, on the coarse grid of `detail::orbit_settings`. Its plate run
-/// is the one a survey refines.
+/// The Orbit detail level of `body` (S16): the one atlas every screen reads.
 pub fn orbit_world(
     s: &SurfaceSettings,
     body: &Body,
@@ -182,28 +198,41 @@ pub fn orbit_world(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Survey, String> {
-    orbit_world_measured(s, body, seed, epoch_gyr, opts, None)
+    ground(s, Level::Orbit, body, seed, epoch_gyr, opts)
 }
 
-/// L7: [`orbit_world`] of a real world with measured heights.
-pub fn orbit_world_measured(
-    s: &SurfaceSettings,
-    body: &Body,
-    seed: &Seed,
-    epoch_gyr: f64,
-    opts: &SurveyOptions,
-    measured: Option<std::sync::Arc<crate::measured::Measured>>,
-) -> Result<Survey, String> {
-    let o = crate::detail::orbit_settings(s);
-    let mut sv = chain(&o, body, seed, epoch_gyr, opts, false, measured)?;
-    if sv.atlas.has_plates() {
-        sv.atlas.address = sv
-            .envelope
-            .address
-            .child_key("shell", &format!("orbit@{}", sv.atlas.epoch_myr))
-            .expect("valid shell key");
+/// The feature register of a world's ground (S7): its named landscape, read
+/// off the atlas with the GM's names and renames; None for a giant (no
+/// ground to name). A reading, never a second chain.
+pub fn register_of(
+    sv: &Survey,
+    names: &[AuthoredName],
+    renames: &[Rename],
+) -> Option<Result<Register, String>> {
+    if sv.envelope.kind == "cloud-deck" {
+        return None;
     }
-    Ok(sv)
+    let reg = register(
+        &sv.settings.features,
+        &sv.envelope,
+        &sv.seed,
+        &sv.atlas,
+        names,
+        renames.to_vec(),
+    );
+    // L7: on a real world the features the measured map holds take their IAU names; only generated features
+    // smaller than the map resolves keep invented ones. The kernel loads the names before it asks.
+    let reg = match (reg, sv.atlas.measured(), sv.atlas.resolved_km()) {
+        (Ok(mut reg), Some(mw), Some(resolved)) => match crate::measured::names(&mw.world) {
+            Ok(real) => {
+                reg.adopt_real_names(&sv.envelope.address, &real, |f| f.extent_km < resolved);
+                Ok(reg)
+            }
+            Err(n) => Err(n.to_string()),
+        },
+        (r, _, _) => r,
+    };
+    Some(reg)
 }
 
 fn chain(
@@ -212,7 +241,7 @@ fn chain(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &SurveyOptions,
-    named: bool,
+    level: Level,
     measured: Option<std::sync::Arc<crate::measured::Measured>>,
 ) -> Result<Survey, String> {
     let e = envelope(s, body);
@@ -234,7 +263,7 @@ fn chain(
             seed: *seed,
             envelope: e,
             atlas,
-            register: None,
+            level,
             aerostat,
             climate: None,
             stages: vec!["envelope".into(), "cloud-deck".into()],
@@ -243,7 +272,10 @@ fn chain(
             settings: s.clone(),
         });
     }
-    let h = crate::plates::history(s, &e, seed, epoch_gyr);
+    // The plate run, kept on its own (stage `surface.plates`): the weather's
+    // land and coasts read the same run without the rest of the chain.
+    let h = crate::kept::plates(&s.plates, &e, seed, epoch_gyr);
+    let h: &crate::plates::PlateHistory = &h;
     let water = WaterHistory::steady(body.oceans, body.pressure_bar, epoch_gyr);
     // The one climate (W7a): wear's rain and cover's temperature read it.
     // W7c part 2a: land and coasts by latitude from the Orbit-level height
@@ -256,7 +288,7 @@ fn chain(
         epoch_gyr,
         water.oceans,
         &opts.extra(opts.rotation_hours),
-        orbit_level.then_some(&h),
+        orbit_level.then_some(h),
         measured.as_deref(),
     );
     let climate = wet_climate(
@@ -279,18 +311,18 @@ fn chain(
             epoch_gyr * 1000.0,
         ));
     }
-    let w = wear_world(s, &e, seed, &h, &water, &climate, body.magma_end_myr);
-    let atlas = Atlas::from_worn(s, &e, seed, &h, &w, vec![]).with_measured(measured);
+    let w = wear_world(s, &e, seed, h, &water, &climate, body.magma_end_myr);
+    let atlas = Atlas::from_worn(s, &e, seed, h, &w, vec![]).with_measured(measured);
     let hist = ImpactHistory::lunar();
     let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {
         history: &hist,
         water: &water,
         pressure_bar: body.pressure_bar,
-        plates: Some(&h),
+        plates: Some(h),
         ground: Some(crate::impacts::FloodGround(&flood)),
     };
-    let (mut feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
+    let (feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
     let tubes = {
         let rain = |v: [f64; 3]| climate.precip_m_yr(m::asin(v[2].clamp(-1.0, 1.0)));
         let wet = if body.oceans > 0.0 {
@@ -312,29 +344,22 @@ fn chain(
                 craters: &field,
                 rain_m_yr: &rain,
                 wet_myr: wet,
-                plumes: plume_volcanoes(&h, &w, e.reference_radius_m),
+                plumes: plume_volcanoes(h, &w, e.reference_radius_m),
                 shield_slope_deg: m::atan(1.0 / s.impacts.volcanism.shield_aspect.max(1e-3))
                     .to_degrees(),
             },
         )
     };
-    let mut rs = regime_surface(
+    // Every feature is kept at every level (track GA): the Orbit level used
+    // to drop those under two coarse cells from the drawn atlas while the
+    // survey's register still named them (Mars: 1,116 named, 194 drawn).
+    let rs = regime_surface(
         s,
         &e,
         seed,
         &regime_in(Some(&feat), Some(&field)),
         epoch_gyr,
     );
-    if !named {
-        // Orbit detail keeps only features at least two coarse cells across
-        // (S16: the largest craters and a few big landforms); smaller ones
-        // are left to the texture, never given a cause they have not had.
-        let cell_km =
-            e.reference_radius_m * (m::PI / 2.0) / s.plates.cells_per_face as f64 / 1000.0;
-        let min_km = 2.0 * cell_km;
-        feat.craters.retain(|c| c.d_km >= min_km);
-        rs.landforms.retain(|l| l.size_km >= min_km);
-    }
     let ice = crate::ice_ground::ice_ground(s, body, &e, opts.star_distance_au);
     let atlas = atlas
         .with_impacts(feat, field)
@@ -348,7 +373,7 @@ fn chain(
         water: oceans || body.water_fraction > 0.0,
         climate: &climate,
         life: opts.life,
-        plates: Some(&h),
+        plates: Some(h),
         reshape: opts.reshape.clone(),
         settle: opts.settle.clone(),
     };
@@ -367,39 +392,13 @@ fn chain(
             }),
         )
         .with_landforms(s, e.gravity_m_s2);
-    if !named {
-        let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
-        return Ok(Survey {
-            tubes,
-            seed: *seed,
-            envelope: e,
-            atlas,
-            register: None,
-            aerostat,
-            climate: Some(climate),
-            stages: stages.iter().map(|x| x.to_string()).collect(),
-            weathering,
-            ice_ground: ice,
-            settings: s.clone(),
-        });
-    }
-    let reg = register(
-        &s.features,
-        &e,
-        seed,
-        &atlas,
-        &opts.names,
-        opts.renames.clone(),
-    )?;
-    let stages = [
-        "envelope", "plates", "wear", "impacts", "regime", "cover", "register",
-    ];
+    let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
     Ok(Survey {
         tubes,
         seed: *seed,
         envelope: e,
         atlas,
-        register: Some(reg),
+        level,
         aerostat,
         climate: Some(climate),
         stages: stages.iter().map(|x| x.to_string()).collect(),

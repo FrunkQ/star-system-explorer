@@ -11,34 +11,22 @@
 //   read comes back (in True that read waits seconds behind the surface reads), and the change card goes;
 // - the landing buttons stop a finger's margin above the ruler;
 // - a tap during a walk's demonstration reaches the control.
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, view } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const MARS = '[data-address$="sys:sol/body:3"]';
 
 try {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const gm = await ctx.newPage();
-  const errors = [];
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-  await gm.locator('[data-door="sol"]').click();
+  const errors = collectErrors(gm);
+  await startAt(gm, base, "sol", { timeout: 30000 });
   await gm.waitForSelector(MARS, { timeout: 90000 });
 
   // The chart ends above the stuck ruler; what is scrolled to stops above it.
@@ -85,10 +73,8 @@ try {
   for (const [n, name] of [["3", "Mars"], ["4", "Jupiter"], ["1", "Venus"]]) {
     const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
     const sp = await small.newPage();
-    sp.on("pageerror", (e) => errors.push(e.message));
-    await sp.goto(base);
-    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-    await sp.locator('[data-door="sol"]').click();
+    collectErrors(sp, errors);
+    await startAt(sp, base, "sol", { timeout: 30000 });
     await sp.waitForSelector(MARS, { timeout: 90000 });
     await sp.waitForTimeout(3000);
     const host = await sp.locator("[aria-roledescription='3D chart']").boundingBox();
@@ -102,9 +88,7 @@ try {
   {
     const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
     const sp = await small.newPage();
-    await sp.goto(base);
-    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-    await sp.locator('[data-door="sol"]').click();
+    await startAt(sp, base, "sol", { timeout: 30000 });
     await sp.waitForSelector(MARS, { timeout: 90000 });
     await sp.waitForTimeout(3000);
     await view(sp, "HUD", "On");
@@ -121,10 +105,8 @@ try {
   {
     const lc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const lp = await lc.newPage();
-    lp.on("pageerror", (e) => errors.push(e.message));
-    await lp.goto(base);
-    await lp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
-    await lp.locator('[data-door="sol"]').click();
+    collectErrors(lp, errors);
+    await startAt(lp, base, "sol", { timeout: 30000 });
     await lp.waitForSelector(MARS, { timeout: 90000 });
     await lp.waitForTimeout(2000);
     await lp.locator(MARS).first().click({ button: "right", force: true });
@@ -155,7 +137,7 @@ try {
   {
     const wc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const wp = await wc.newPage();
-    wp.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(wp, errors);
     await wp.goto(base + "?walk=age-the-sun");
     await wp.waitForSelector('.ahead > button[data-walk-target]', { timeout: 120000 });
     const tapCentre = async (sel) => {

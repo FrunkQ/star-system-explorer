@@ -216,14 +216,15 @@ def kepler_16():
 
 def build():
     return {
-        "format": "sse.pack/1", "id": "sse.base-starters", "version": "0.2.0", "kind": ["base-physics"],
+        "format": "sse.pack/2", "id": "sse.base-starters", "version": "0.2.0", "kind": ["base-physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {"alpha_centauri": alpha_centauri(), "kepler_16": kepler_16(), "sirius": sirius(), "procyon": procyon(), "61_cygni": cygni_61()}},
+        # Contract sse.pack/2: catalogued systems sit under one `systems` key by id.
+        "provides": {"other": {"systems": {"alpha_centauri": alpha_centauri(), "kepler_16": kepler_16(), "sirius": sirius(), "procyon": procyon(), "61_cygni": cygni_61()}}},
     }
 
 
 def validate(pack):
-    for key, s in pack["provides"]["other"].items():
+    for key, s in pack["provides"]["other"]["systems"].items():
         ids = {x["id"] for x in s["sources"]}
         for x in s["sources"]:
             assert x.get("doi") or x.get("url"), "%s: source %s has no DOI or URL" % (key, x["id"])

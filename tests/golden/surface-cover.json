@@ -25,28 +25,28 @@
         "continent": 7,
         "deep": 1,
         "ice-cap": 16,
-        "island": 20,
+        "island": 18,
+        "lake": 1,
         "mine": 20,
         "ocean": 1,
         "peak": 17,
         "port": 12,
         "range": 18,
-        "sea": 4,
         "settlement": 40
       },
       "first_names": [
         "Nahal Ocean",
-        "Sea of Vencoul",
-        "Sea of Hallodor",
-        "Sea of Zenorna",
-        "Sea of Isis"
+        "Lake Isbe",
+        "Cosara",
+        "Rina",
+        "Anco"
       ],
-      "layers": "92ee85a626e8adc8b94cc5c31e6c319f98dba0b3d68afa1a3b0a8b9113397fc9",
-      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
+      "layers": "a8d0a2349a109f6cb89c679a6e5a9e88146ed287bd297e9721cd5a2b4e07e32f",
+      "register": "a1a1bc7791d2d582d73f6b3dad2499721e57f34cee5acfa5013664b38321ec36",
       "tiles": [
-        "e61d0d95d489298dc87b494dd8afd3a0e1e5d39cce73bfda5c7fd59a9ec83a41",
-        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
-        "2c715d86b131b56102035565ced58f49afb3bee7d6ed8914a3149b7661d1da8a"
+        "f47495e9c1af000b45aa5a9816665e10d8dac8407ad78d1750e0bffe2fa7e273",
+        "84755a5ccbf6779c3cc9012d587907f1327a648531a5bd538e322b689d03a3d5",
+        "28b5871c6ba1024b4295cd3540a05753160f7b63287ff85b6a1013c4956c45e4"
       ]
     },
     {
@@ -71,7 +71,7 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "9742964973fa28ed2e30925cca260f1a65fa1fd2c49e45d1720c8bb7a8f0e075",
+      "layers": "26146f0c99f795fac05cc78f6ea22b9c110adb096402fff1a2e5a3e4390ab5e6",
       "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
       "tiles": [
         "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",

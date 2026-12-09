@@ -87,6 +87,27 @@ fn text(v: &serde_json::Value, key: &str) -> String {
     }
 }
 
+/// The Solar System's fields as a stage of the one kept-results store
+/// (`field.solar_system`): a pure function of the settings and the proton
+/// mass (the measured rows are shipped data), so every system read after
+/// the first reuses it (audit `slow-work-2026-12-06` item 13).
+pub struct SolarSystem;
+
+impl sse_kept::Stage for SolarSystem {
+    const ID: &'static str = "field.solar_system";
+    const VERSION: u32 = 1;
+    type Ask<'a> = (&'a Settings, f64);
+    type Out = Result<SolFields, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
+        |(set, mp)| solar_system(set, *mp).map(SolFields);
+}
+
+/// [`solar_system`]'s answer as the store keeps it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SolFields(pub Vec<SolField>);
+
+sse_kept::weigh_by_serde!(SolFields);
+
 /// Every magnetised planet of the Solar System, read as measured.
 /// `proton_mass_kg` (from the data sheet) turns the wind's count into mass.
 pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>, String> {
@@ -96,7 +117,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
         serde_json::from_str(measured()).map_err(|e| format!("measured fields: {e}"))?;
     let extra: serde_json::Value =
         serde_json::from_str(EXTRA).map_err(|e| format!("sol-field data: {e}"))?;
-    let sol_bodies = sol["provides"]["other"]["sol"]["bodies"]
+    let sol_bodies = sol["provides"]["other"]["systems"]["sol"]["bodies"]
         .as_array()
         .ok_or("base-sol has no bodies")?;
     let sol_of = |id: &str| sol_bodies.iter().find(|b| b["id"] == id);

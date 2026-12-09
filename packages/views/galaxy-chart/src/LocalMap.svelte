@@ -305,7 +305,7 @@
           <circle cx={p.x} cy={p.y} r={r * 0.6} fill={starColour(m.star.teff_k || undefined)} style="mix-blend-mode: screen" />
           <circle cx={p.x} cy={p.y} r={r * 2.2} fill={starColour(m.star.teff_k || undefined)} opacity="0.35" style="mix-blend-mode: screen" />
         {:else if isWire}
-          <circle cx={p.x} cy={p.y} r={ink.dot.r * k} fill={ink.dot.fill} />
+          <circle cx={p.x} cy={p.y} r={ink.dot.r * k} fill={ink.dot.fill} style:filter={ink.dot.filter} />
         {:else}
           <circle class="fstar" cx={p.x} cy={p.y} r={r} />
         {/if}

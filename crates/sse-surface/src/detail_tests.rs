@@ -100,9 +100,9 @@ fn orbit_key(s: &SurfaceSettings, b: &Body, seed: &Seed, epoch_gyr: f64) -> sse_
         stamp: "test".into(),
         physics: sse_kept::Key([0; 32]),
     };
-    sse_kept::key_of::<crate::kept::OrbitAtlas>(
+    sse_kept::key_of::<crate::kept::GroundAtlas>(
         &ctx,
-        &crate::kept::OrbitAsk::new(s, b, seed, epoch_gyr, &opts, None),
+        &crate::kept::AtlasAsk::new(s, Level::Orbit, b, seed, epoch_gyr, &opts, None),
     )
 }
 
@@ -143,6 +143,36 @@ fn orbit_atlases_build_at_their_keys_date() {
         let key = atlas::TileKey::new(face, 0, 0, 0).unwrap();
         assert_eq!(a.build(key), c.build(key), "face {face}");
     }
+}
+
+/// Track GA: the Orbit atlas is a world's one atlas, so it keeps every
+/// feature its chain makes. It used to drop craters under two coarse cells
+/// (Mars: the register named 1,116, the globe drew 194), so what a GM read
+/// in the register was not on the ground the players saw.
+#[test]
+fn the_orbit_atlas_keeps_every_crater_the_register_names() {
+    let s = settings();
+    let b = body("Mars");
+    let sv =
+        crate::survey::orbit_world(&s, &b, &seed(), b.age_gyr, &SurveyOptions::default()).unwrap();
+    let o = orbit_settings(&s);
+    let cell_km = sv.envelope.reference_radius_m * (sse_core::math::PI / 2.0)
+        / o.plates.cells_per_face as f64
+        / 1000.0;
+    let craters = &sv.atlas.features().unwrap().craters;
+    let small = craters.iter().filter(|c| c.d_km < 2.0 * cell_km).count();
+    assert!(
+        small > 100,
+        "{small} of {} craters under two cells ({cell_km:.0} km)",
+        craters.len()
+    );
+    let reg = crate::survey::register_of(&sv, &[], &[]).unwrap().unwrap();
+    let named = reg.features.iter().filter(|f| f.kind == "crater").count();
+    assert!(
+        named > 0 && named <= craters.len(),
+        "{named} named of {}",
+        craters.len()
+    );
 }
 
 #[test]

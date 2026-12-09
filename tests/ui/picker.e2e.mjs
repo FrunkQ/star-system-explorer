@@ -5,31 +5,21 @@
 // Escape clears the search, then closes and gives the chip the keyboard; arrows and Enter pick. Typing also finds
 // things elsewhere in the campaign, and picking one goes there. Moving about writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 400 });
 const names = (loc) => loc.locator(".name").evaluateAll((e) => e.map((x) => x.textContent.trim()));
 
 try {
   const browser = pinClock(await chromium.launch());
   const errors = [];
   const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root);
   await gm.locator('[data-door="sol"]').click();
   await gm.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
@@ -111,7 +101,7 @@ try {
 
   // A phone: a small ▾ beside the name opens the list across the screen.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })).newPage();
-  phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
+  collectErrors(phone, errors, "phone");
   await phone.goto(root);
   await phone.locator('[data-door="sol"]').tap();
   await phone.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
