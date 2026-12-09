@@ -11,7 +11,9 @@ import { fileURLToPath } from "node:url";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { designIdOf } from "../src/ship-design.ts";
+import { stackPalette } from "../src/parts.ts";
 import { checkPack, listingOf, packFile } from "../src/pack-check.ts";
+import { packFile as pushFile, sendPush } from "../src/push.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -62,10 +64,11 @@ test("an Expanse ship goes from idea to a pack another user loads, through the a
 
     // 3. The build, clipped part by part in the Shipyard: crew decks, a docking port, a water tank, a deuterium tank,
     //    the Expanse pack's Epstein drive, two PDCs, two torpedo tubes and a keel rail gun. The builder holds this
-    //    recipe in its own state; no command clips a part, and its palette is base-parts only, so the pack's parts
-    //    (fan.expanse.*) are not even offered.
+    //    recipe in its own state; no command clips a part. Its palette lays the stacked packs' parts over the base
+    //    (stackPalette, PR 1117), so the pack's parts are offered.
     noDoor("build: clip, size and remove parts are builder state, no command");
-    noDoor("build: the builder's palette is base-parts.json, not the stack, so a pack's parts are not offered");
+    const palette = stackPalette(JSON.parse(text("packs/base-parts/pack.json")).provides.other.palette, [...base, expanse.pack]);
+    assert.ok(palette.parts.some((p) => p.id === "fan.expanse.epstein-drive"), "the builder offers the pack's drive");
     const tank = (key: string, on: string, fuel: string, length_m: number) => ({ key, part: "tank-10m", on, place: "behind", fuel, length_m, radius_m: 3.46 });
     const recipe = {
       format: "sse.build/1",
@@ -107,22 +110,22 @@ test("an Expanse ship goes from idea to a pack another user loads, through the a
     const mine = await s.designs();
     assert.ok(mine.ok && mine.designs.some((d) => d.id === id), JSON.stringify(mine));
 
-    // 7. Make a pack of it. Nothing in the app turns kept designs into a pack (store packs SP7, the push walker), so the
-    //    test does by hand what the walker must: give the design an id under the maker's segment, name the packs its
-    //    parts come from (the Expanse pack, already on the store, is named and never copied), and fill the manifest.
-    noDoor("pack: nothing turns kept designs into a pack (SP7, push walker); ids need the maker's segment");
-    const design = mine.designs.find((d) => d.id === id)!.design;
-    const made: Json = {
-      format: "sse.pack/2",
-      id: "yardtest.tachi",
-      version: "0.1.0",
-      kind: ["universe"],
-      fictional: true,
-      licence: "CC-BY-4.0",
-      requires: [{ id: "fan.expanse-sol", range: "^0.2.0" }],
-      about: { title: "The Tachi, built in the yard", summary: "One Expanse frigate built part by part in the Shipyard." },
-      provides: { other: { designs: [{ ...(design as unknown as { [k: string]: Json }), id: "yardtest.tachi.tachi" }] } },
-    };
+    // 7. Make a pack of it through the push walker (`plan_push` with `make`, PS2): the pick is the kept design; the
+    //    Expanse pack is on the store, so its parts are named as a need and never copied; the design is renamed under
+    //    the maker's segment on this first push.
+    const planned = await s.planPush({
+      pick: [`designs/${id}`],
+      packs: [{ pack: expanse.pack, place: "store" }],
+      make: { id: "yardtest.tachi", version: "0.1.0", title: "The Tachi, built in the yard", summary: "One Expanse frigate built part by part in the Shipyard.", licence: "CC-BY-4.0" },
+    });
+    assert.ok(planned.ok, JSON.stringify(planned));
+    assert.equal(planned.planned.refused, undefined, JSON.stringify(planned.planned));
+    assert.ok(planned.planned.plan.needs.some((n) => n.pack === "fan.expanse-sol"), JSON.stringify(planned.planned.plan));
+    const made = planned.planned.pack as unknown as { [k: string]: Json };
+    assert.ok(made, JSON.stringify(planned.planned));
+    assert.ok(JSON.stringify(made.requires ?? []).includes("fan.expanse-sol"), JSON.stringify(made.requires));
+    const theirId = planned.planned.renamed?.[id] ?? id;
+    assert.ok(theirId.startsWith("yardtest."), `renamed under the maker: ${theirId}`);
     const madeText = JSON.stringify(made);
     // SSE_E2E_PACK_OUT: keep the made pack, to run the store's own reader on it by hand (EX5 log).
     if (process.env.SSE_E2E_PACK_OUT) writeFileSync(process.env.SSE_E2E_PACK_OUT, madeText);
@@ -137,9 +140,21 @@ test("an Expanse ship goes from idea to a pack another user loads, through the a
     assert.equal(fp.type, "pack_fingerprints", JSON.stringify(fp));
     assert.match(JSON.stringify(fp), /yardtest\.tachi@0\.1\.0#[0-9a-f]+/);
 
-    // 9. Push to the store: the app cannot sign in or upload (push-to-store design, its questions with Alex), and the
-    //    store's /api/v4/upload is its own web form only. Nothing is sent from a test.
-    noDoor("push: the app has no sign-in or upload; the store takes a web form only");
+    // 9. Push to the store (PS3/PS4): the app's own push, against a stand-in for Explorers (nothing leaves a test).
+    //    Sign-in is the device pairing (startPairing, pollPairing); the push stages the file privately and answers
+    //    with the listing as it will appear.
+    const sent: { url: string; body: { files: { name: string; base64: string }[]; listing: { title?: string }; attest: boolean } }[] = [];
+    const standIn = (async (url: string, init?: { body?: string }) => {
+      sent.push({ url, body: JSON.parse(init?.body ?? "{}") });
+      return new Response(JSON.stringify({ push: { id: "p1", expiresAt: "2026-12-10T00:00:00Z", state: "staged" }, items: [{ kind: "pack", slug: "yardtest.tachi", listing: "yardtest.tachi", title: "The Tachi, built in the yard", problems: [], warnings: [] }], problems: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { file } = pushFile(made, fp.fingerprints[0]);
+    const answer = await sendPush("device-token", [file], { title: listing.title, licence: "CC-BY-4.0" }, { get: standIn });
+    assert.ok(answer.ok, JSON.stringify(answer));
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].url, /\/api\/v4\/push$/);
+    assert.equal(sent[0].body.attest, true);
+    assert.equal(Buffer.from(sent[0].body.files[0].base64, "base64").toString("utf8"), JSON.stringify(JSON.parse(madeText)), "the pack as made is what is sent");
 
     // 10. Another user loads it over the Expanse pack and gets the same ship.
     const k2 = nodeKernel();
@@ -147,7 +162,7 @@ test("an Expanse ship goes from idea to a pack another user loads, through the a
       const s2 = await Session.open(k2.client, gmSeat(), { id: "yard-e2e-friend", seed: "ceres" }, [...base, expanse.pack, made]);
       void s2;
       noDoor("share: Session's shipSums takes no pack design id (the kernel's ship_sums does)");
-      const theirs = JSON.parse(await k2.client.callRaw(JSON.stringify({ op: "ship_sums", design: "yardtest.tachi.tachi" }))) as { type: string; sums: { record: { accel_g: number } } };
+      const theirs = JSON.parse(await k2.client.callRaw(JSON.stringify({ op: "ship_sums", design: theirId }))) as { type: string; sums: { record: { accel_g: number } } };
       assert.equal(theirs.type, "ship_sums_are", JSON.stringify(theirs));
       assert.ok(Math.abs(theirs.sums.record.accel_g - t.record.accel_g) < 1e-9, "the same ship on the other side");
     } finally {
@@ -158,10 +173,7 @@ test("an Expanse ship goes from idea to a pack another user loads, through the a
     assert.deepEqual(NO_DOOR, [
       "idea: the broker's sentence (drawUp) is screen code, no command",
       "build: clip, size and remove parts are builder state, no command",
-      "build: the builder's palette is base-parts.json, not the stack, so a pack's parts are not offered",
       "check: Session has no checkPart, checkSet or packFingerprint; the verdicts reach no screen",
-      "pack: nothing turns kept designs into a pack (SP7, push walker); ids need the maker's segment",
-      "push: the app has no sign-in or upload; the store takes a web form only",
       "share: Session's shipSums takes no pack design id (the kernel's ship_sums does)",
     ]);
   } finally {
