@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { homeInCube, journeySteps, nearbyAim, readyHold, webEye, widthLine, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { homeInCube, journeyPose, journeySteps, nearbyAim, readyHold, webEye, widthLine, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
 import type { Vec3 } from "../src/pose.ts";
@@ -80,6 +81,24 @@ test("at a seam the web cube and the galaxies nearby show the same width and the
   const toward = projectNearby([d[0], d[1], d[2]], "free", S, reach_mpc, 24, turn);
   assert.ok(Math.abs(toward.x - S / 2) < 1e-6 && Math.abs(toward.y - S / 2) < 1e-6, "the line of sight projects onto the middle");
   assert.ok(toward.depth > 0.999, `depth ${toward.depth}`);
+});
+
+test("a journey's camera as a port pose: the picture's width at the target, looking at it, about the frame's centre", () => {
+  const kpc = 3.0856775814913673e19;
+  const target: Vec3 = [8 * kpc, 0, 0];
+  const cam = { width_m: 2 * kpc, eye_dir: [0, 0, 1] as Vec3, up: [0, 1, 0] as Vec3 };
+  const p = journeyPose(cam, { about: "halo", target_m: target, look_at: "cell", fov_deg: 90 });
+  // fov 90: the eye stands half the width from the target, straight above it.
+  const eye = p.eye_dir.map((x) => x * p.eye_m);
+  assert.ok(Math.abs(eye[0]! - 8 * kpc) < 1e6 && Math.abs(eye[1]!) < 1e6 && Math.abs(eye[2]! - kpc) < 1e6, `eye ${eye}`);
+  assert.deepEqual(p.look, { at: "cell" });
+  assert.equal(p.about, "halo");
+  assert.equal(checkPose(p), null);
+  // At the frame's centre it is an orbit: no look, the eye along the line of sight.
+  const o = journeyPose(cam, { about: "halo", fov_deg: 90 });
+  assert.equal(o.look, undefined);
+  assert.deepEqual(o.eye_dir, [0, 0, 1]);
+  assert.ok(Math.abs(o.eye_m - kpc) < 1e6);
 });
 
 test("home in the web cube: the halo of home's mass nearest home's own place, through the cube's step", () => {
