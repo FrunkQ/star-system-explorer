@@ -39,7 +39,7 @@ sheet crates/sse-kernel/src/lib.rs 3
 sheet crates/sse-kernel/src/life.rs 1
 sheet crates/sse-kernel/src/orbits.rs 1
 sheet crates/sse-kernel/src/sea.rs 6
-sheet crates/sse-kernel/src/tech.rs 2
+sheet crates/sse-kernel/src/tech.rs 1
 sheet crates/sse-kernel/src/voyage.rs 2
 sheet crates/sse-life/src/biosphere.rs 2
 sheet crates/sse-life/src/budget.rs 6

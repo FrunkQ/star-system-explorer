@@ -2,7 +2,7 @@
 // (they take about a second to build). Shared by the Body view and the body card's pictures, so a world is built once.
 import { KeptStore, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
-import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, readTrueFace, stainTiles, withGround, type AirFacts, type AirFlow, type FaceReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, readTrueFace, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type FaceReader, type TrueTexture } from "../../../renderer/src/index.ts";
 
 export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string };
 
@@ -123,7 +123,8 @@ export async function loadSurface(ctx: ViewContext, system: string, address: str
     const req = facts ? airRequest(address, facts) : null;
     if (facts && req) {
       const ao = await ctx.session.readAirOptics([req.air]);
-      facts.optics = ao.ok && ao.airs[0] ? airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req) : null;
+      // LT3: with its gases' absorption (methane's red bands on the ice giants), for the rim's long paths.
+      facts.optics = ao.ok && ao.airs[0] ? await withGasAbsorb(ctx.session, address, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req)) : null;
     }
     const v: Surface = { ...ground, air: facts };
     touch(cache, at, { season, picture, surface: v });

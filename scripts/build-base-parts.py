@@ -723,7 +723,7 @@ def build():
             if f["src"] not in SOURCES:
                 raise SystemExit(f"build-base-parts: {p['id']} cites {f['src']}, which the pack does not list")
     return {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-parts",
         "version": "0.1.0",
         "kind": ["base-physics"],

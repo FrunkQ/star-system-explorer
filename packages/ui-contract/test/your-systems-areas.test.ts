@@ -11,7 +11,7 @@ import { placeOnMap, readCampaignSystems, reachInMapUnits } from "../src/your-sy
 import { nodeKernel } from "./node-kernel.ts";
 
 const layerPack = {
-  format: "sse.pack/1", id: "test.powers", version: "0.1.0", kind: ["universe"], kernel_range: "^0.1", licence: "Apache-2.0",
+  format: "sse.pack/2", id: "test.powers", version: "0.1.0", kind: ["universe"], kernel_range: "^0.1", licence: "Apache-2.0",
   provides: { other: { overlays: [{ id: "so.powers", label: "Powers of the Reach", areas: { by: { relation: "holds" }, answers: { from: "actors" }, level: "auto", fill: { between_stars: { reach: { value: 4, unit: "pc" } } }, weigh_by: "count", look: "sse.look.atlas", tier: "obvious" } }] } },
 };
 

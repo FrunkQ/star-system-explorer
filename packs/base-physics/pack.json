@@ -1,5 +1,5 @@
 {
-  "format": "sse.pack/1",
+  "format": "sse.pack/2",
   "id": "sse.base-physics",
   "kernel_range": "^0.1",
   "kind": [

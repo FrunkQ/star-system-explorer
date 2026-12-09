@@ -41,7 +41,7 @@ export function campaignShell(session: ViewSession): PackDoc {
   const base = session.stack().base;
   const top = base[base.length - 1];
   return {
-    format: base[0]?.format ?? "sse.pack/1",
+    format: base[0]?.format ?? "sse.pack/2",
     id: campaignPackId(),
     version: "0.1.0",
     kind: ["physics"],

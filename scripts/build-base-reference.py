@@ -1141,7 +1141,7 @@ def build():
             s["url"] = url
         sources.append(s)
     return {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-reference",
         "version": "0.1.0",
         "kind": ["base-physics"],

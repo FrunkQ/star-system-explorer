@@ -190,7 +190,9 @@ try {
   });
   await gm.waitForTimeout(800);
   await shot(gm, "rt-6b-gm-lander-night");
-  await gm.locator('[data-walk-pad] [data-time="midday"]').click();
+  // Clicked in the page, as the lamps' switch is: a lit night frame on CI's software GL can hold Playwright's click
+  // past its 30 s wait (8 Dec 2026, PR 1109: the button was resolved, visible and stable, the click never returned).
+  await gm.locator('[data-walk-pad] [data-time="midday"]').evaluate((el) => el.click());
   await gm.waitForSelector("[data-surface][data-lander-drawn='dark']", { timeout: 15000 });
   await shot(gm, "rt-6c-gm-lander-day");
   await gm.locator("[data-take-off]").click();

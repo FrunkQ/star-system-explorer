@@ -44,7 +44,7 @@ export async function needsOnce<T extends Record<string, unknown>>(ships: T): Pr
 /** A pack holding builds' parts files (as Sol today holds its historic parts and rockets), bundled as the shell loads
  * a store pack, so the kernel's palette has them. */
 export function heldPack(files: Record<string, unknown>): object {
-  const pack = { format: "sse.pack/1", id: "sse.test.held", version: "0.0.1", kind: ["universe"], kernel_range: "^0.1", licence: "Apache-2.0", name: "Held parts", provides: { other: { files: { builds: "builds/" }, builds: { parts: Object.keys(files) } } } };
+  const pack = { format: "sse.pack/2", id: "sse.test.held", version: "0.0.1", kind: ["universe"], kernel_range: "^0.1", licence: "Apache-2.0", about: { summary: "Held parts" }, provides: { other: { files: { builds: "builds/" }, builds: { parts: Object.keys(files) } } } };
   const got = bundlePack(pack, (p: string) => (files[p] ?? null) as never, () => Object.keys(files));
   if (got.problems.length) throw new Error(got.problems.join("; "));
   return got.pack;

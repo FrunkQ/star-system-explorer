@@ -239,7 +239,7 @@ def norm(s):
 def base_sol():
     """base-sol's bodies by plain name: a catalogue row for one of them is that
     body, not another, so the join (RW4) must not count it twice."""
-    sol = json.load(open(BASE_SOL, encoding="utf-8"))["provides"]["other"]["sol"]["bodies"]
+    sol = json.load(open(BASE_SOL, encoding="utf-8"))["provides"]["other"]["systems"]["sol"]["bodies"]
     return {norm(b["name"]): b for b in sol}
 
 

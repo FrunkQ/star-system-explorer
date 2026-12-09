@@ -294,7 +294,8 @@ fn commands_reference() -> String {
          - **Cost**: trivial, light, medium or heavy; a device below the class gets the edge note instead.\n\
          - **Reads** changes nothing a later call can see. A **write** names its door: `shared` changes the universe \
          everyone shares and travels only as a logged write intent; `local` changes this machine's working state only; \
-         `opening` starts a universe.\n\
+         `opening` starts a universe. It names the scopes of state it **touches** (system, clock, sky, flights, stack, \
+         record, known, branches, jobs, session): a screen re-reads only when a write touches one of its scopes.\n\
          - **GM**: only the game master's machine sends it.\n",
     );
     for d in Request::TABLE {
@@ -305,6 +306,11 @@ fn commands_reference() -> String {
             (Some(door), Some(w)) => {
                 format!("writes ({door}) when `{w}` is given; otherwise reads")
             }
+        };
+        let access = if d.touches.is_empty() {
+            access
+        } else {
+            format!("{access}; touches {}", d.touches.join(", "))
         };
         out.push_str(&format!("\n## `{}`\n\n{}\n\n", d.op, d.doc));
         out.push_str(&format!(
@@ -345,8 +351,8 @@ fn typescript_table() -> String {
          /**\n\
          \x20* Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, who may ask it (`needs`:\n\
          \x20* \"gm\", \"seat\" or a role; ui-contract access.ts), how a write travels (`door`; `writesWhen` names the field that\n\
-         \x20* makes a preview a write), the response types it gives besides `error`, and its argument names. Descriptions and\n\
-         \x20* argument types: `commands.md` beside this file, and `hello`.\n\
+         \x20* makes a preview a write), the scopes a write `touches`, the response types it gives besides `error`, and its\n\
+         \x20* argument names. Descriptions and argument types: `commands.md` beside this file, and `hello`.\n\
          \x20*/\n\
          export const OPS = {\n",
     );
@@ -361,9 +367,15 @@ fn typescript_table() -> String {
             .writes_when
             .map(|x| format!(", writesWhen: {}", q(x)))
             .unwrap_or_default();
+        let touches = if d.touches.is_empty() {
+            String::new()
+        } else {
+            let t: Vec<String> = d.touches.iter().map(|x| q(x)).collect();
+            format!(", touches: [{}]", t.join(", "))
+        };
         let args: Vec<String> = d.fields().map(q).collect();
         out.push_str(&format!(
-            "  {}: {{ cost: {}, reads: {}, gm: {}, needs: {}{}{}, answers: [{}], args: [{}] }},\n",
+            "  {}: {{ cost: {}, reads: {}, gm: {}, needs: {}{}{}{}, answers: [{}], args: [{}] }},\n",
             d.op,
             cost,
             d.reads,
@@ -371,6 +383,7 @@ fn typescript_table() -> String {
             q(d.needs),
             door,
             when,
+            touches,
             answers.join(", "),
             args.join(", ")
         ));
@@ -389,6 +402,16 @@ fn typescript_table() -> String {
          export function needsOf(op: string): string {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op as Op].needs : \"gm\";\n\
          }\n\
+         /** A scope of state a write can touch (KR2c): a screen keeps what it read until a write touching its scope lands. */\n\
+         export type Scope = \"system\" | \"clock\" | \"sky\" | \"flights\" | \"stack\" | \"record\" | \"known\" | \"branches\" | \"jobs\" | \"session\";\n\
+         /** The scopes a write touches; none for a read (or an op this build does not know: every scope, to be safe). */\n\
+         export function touchesOf(op: string): readonly Scope[] {\n\
+         \x20 if (!Object.prototype.hasOwnProperty.call(OPS, op)) return ALL_SCOPES;\n\
+         \x20 const d = OPS[op as Op] as { touches?: readonly Scope[] };\n\
+         \x20 return d.touches ?? [];\n\
+         }\n\
+         /** Every scope. */\n\
+         export const ALL_SCOPES: readonly Scope[] = [\"system\", \"clock\", \"sky\", \"flights\", \"stack\", \"record\", \"known\", \"branches\", \"jobs\", \"session\"];\n\
          /** Whether an op only reads (any other op may write). */\n\
          export function readsOnly(op: string): boolean {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) && OPS[op as Op].reads;\n\

@@ -20,7 +20,7 @@ export interface FlowDoc {
   [other: string]: unknown;
 }
 
-/** The parts of an `sse.pack/1` manifest the editor reads. */
+/** The parts of an `sse.pack/2` manifest the editor reads. */
 export interface PackDoc {
   format: string;
   id: string;

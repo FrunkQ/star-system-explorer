@@ -255,7 +255,7 @@ export interface LensPackMeta {
 /** Lenses shipped in a presentation pack: `provides.other.lenses`. */
 export function lensPack(lenses: readonly Lens[], meta: LensPackMeta): Record<string, unknown> {
   return {
-    format: "sse.pack/1",
+    format: "sse.pack/2",
     id: meta.id,
     version: meta.version ?? "0.1.0",
     kind: "list",

@@ -1,0 +1,8 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "check_part", "part": {"id": "acme.burner", "name": "Burner", "kind": "engine", "fuels": ["h2", "o2"], "figures": {"exhaust_km_s": {"v": 50, "unit": "km s-1", "src": "maker", "mark": "authored"}}, "shape": {"hint": "lathe", "length_m": 2, "radius_m": 1}, "scale": {"law": "fixed"}}},
+  {"op": "check_part", "year": 2030, "part": {"id": "acme.torch", "name": "Torch", "kind": "engine", "advance": "fusion-torch", "shape": {"hint": "lathe", "length_m": 2, "radius_m": 1}, "scale": {"law": "fixed"}}},
+  {"op": "check_part", "part": {"id": "acme.box", "name": "Box", "kind": "decoration", "shape": {"hint": "box", "length_m": 1, "radius_m": 1}, "scale": {"law": "fixed"}}},
+  {"op": "check_part", "part": {"id": "acme.box", "name": "Box", "kind": "teapot", "shape": {"hint": "box", "length_m": 1, "radius_m": 1}, "scale": {"law": "fixed"}}},
+  {"op": "check_set", "pack": {"id": "acme.cans", "provides": {"other": {"palette": {"parts": [{"id": "acme.burner", "name": "Burner", "kind": "engine", "fuels": ["h2", "o2"], "figures": {"exhaust_km_s": {"v": 50, "unit": "km s-1", "src": "maker", "mark": "authored"}}, "shape": {"hint": "lathe", "length_m": 2, "radius_m": 1}, "scale": {"law": "fixed"}}, {"id": "can", "name": "Can", "kind": "decoration", "shape": {"hint": "box", "length_m": 1, "radius_m": 1}, "scale": {"law": "fixed"}}]}, "designs": [{"format": "sse.design/1", "id": "acme.ghost", "made": {"of": "no-such-ship"}}]}}}}
+]

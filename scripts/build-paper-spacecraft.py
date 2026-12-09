@@ -430,7 +430,7 @@ def build():
     for eid, e in ENGINES.items():
         engines[eid] = e
     pack = {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.paper-spacecraft",
         "version": "0.1.0",
         "kind": ["universe"],
@@ -443,7 +443,7 @@ def build():
                 "fictional": False,
                 "note": "Track RK, package RK6 (handover/design/SSE4-atomic-rockets-plan.md section 6). Published on Explorers, not built into SSE4. Built by scripts/build-paper-spacecraft.py; do not edit by hand.",
             },
-            "credit": [
+            "credits": [
                 "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Our selection, arrangement and words are Apache-2.0.",
             ],
             "engines": engines,
@@ -453,7 +453,7 @@ def build():
                 "ships": SHIPS,
             },
             "recipes": RECIPES,
-            "waiting": WAITING,
+            "proposed_craft": WAITING,
             "tech": {"advances": ADVANCES, "sources": SOURCES},
             "tours": tours(),
             "sources": SOURCES,

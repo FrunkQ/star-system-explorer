@@ -131,6 +131,8 @@
 
   const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
+  /** KR2c: the least time between two moves of the screens' revision from writes (see the session watch below). */
+  const REVISION_GAP_MS = 250;
   const ws = createWorkspace(base.now_yr);
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
@@ -421,6 +423,28 @@
   });
 
   let session = $state<ViewSession | null>(null);
+  // KR2c: the screens' revision moves when a write lands that touches what they draw from: the universe's facts, the
+  // galaxy and star map, the packs, or what players know (the op table's `touches`). The clock has its own follow
+  // (`ws.time`), flights their own feed, branches and jobs their own panels, so a clock step or a held flight moves no
+  // revision. Views no longer bump it by hand after a write.
+  // At most one move a quarter second (the first at once, the last when the quarter is up), so a run of writes (rolling
+  // every world of a sector) redraws the screens a few times, not once a write.
+  $effect(() => {
+    let last = 0;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    const bump = () => {
+      trailing = undefined;
+      last = performance.now();
+      ws.revision++;
+    };
+    const stop = session?.watch?.(() => {
+      if (trailing !== undefined) return;
+      const wait = REVISION_GAP_MS - (performance.now() - last);
+      if (wait <= 0) bump();
+      else trailing = setTimeout(bump, wait);
+    }, ["system", "sky", "stack", "known"]);
+    return () => (stop?.(), clearTimeout(trailing));
+  });
   // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
   // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
   // link to share). The chart room behind is on the destination from the start, so it reads while the journey plays;
@@ -1604,6 +1628,8 @@
     adoptedSystems = [...adoptedSystems.filter((x) => !systems.some((y) => y.system === x.system)), ...systems];
     whatNote = note;
     status = { ...status, hash };
+    // Choosing a system is not only a write: the screens read the new system now, even when the adopt landed before
+    // the session's watch was in place (a first visit's Sol door).
     ws.revision++;
   }
   let branchHash = $state("");
@@ -1730,7 +1756,7 @@
       entering = true;
       try {
         const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        const sheet = readSol(doc, id);
         if (!sheet) throw new Error(`the ${title} sheet could not be read`);
         for (const b of solBatches(sheet, address, title).batches) {
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });

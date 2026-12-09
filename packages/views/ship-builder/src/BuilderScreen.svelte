@@ -36,7 +36,6 @@
     const kept = await ctx.session.keepDesign({ format: SHIP_DESIGN_FORMAT, id, name: r.name, class: "ship", made: { build: r } });
     if (!kept.ok) return void (note = `${r.name} was not kept: ${kept.message}.`);
     mine = [...mine.filter((d) => d.id !== id), { id, name: r.name, build: r }];
-    ctx.workspace.revision++;
     note = `${r.name} is kept as a design: it opens from the list, travels with the campaign, and a ship can be built to it.`;
     pick = `${MINE}${id}`;
   }
