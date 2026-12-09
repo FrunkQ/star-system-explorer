@@ -102,12 +102,24 @@ drawn?: Array<string>, burn_event?: string, record_hash: string, } | { "type": "
  * mark?}`: depart, burn (leaving the parking orbit), turnover,
  * capture (into the parking orbit at the far end), arrive.
  */
-marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
+marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flown", flight: unknown, verdict: unknown, holds: unknown, slack: number, slack_from: string, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
 /**
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.
  */
-gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, event_id?: string, state_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, event_id?: string, state_hash?: string, 
+/**
+ * RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
+ */
+ran?: unknown[], 
+/**
+ * RO2: ticks still due when the move's budget ran out (run them with another move to the same now).
+ */
+left?: number, 
+/**
+ * RO2: the record after the programs ran.
+ */
+record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).

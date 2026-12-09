@@ -1173,10 +1173,8 @@ RECORD = {"kept": [
     {"id": "ship.readiness", "shape": "number", "range": [0.0, 1.0], "default": 1, "tier": "scanned",
      "writers": [*KEPT_WRITERS, *[f"effect.{r['id']}" for r in STATUS_RULES]],
      "describes": "how ready it is to go or to fight now, from 0 (dead in space) to 1 (fully ready)"},
-    {"id": "ship.discipline", "shape": "number", "range": [0.0, 1.0], "default": 0.5, "tier": "scanned",
-     "writers": KEPT_WRITERS,
-     "describes": "how well its crew keeps to orders and drill, from 0 to 1; programs read it (a patrol reacts faster when it is high)"},
 ]}
+# ship.discipline is kept by sse.base-manifest since RO1 (any template may write it), so ships of every pack share it.
 
 pack = {
     "format": "sse.pack/2",
@@ -1184,6 +1182,8 @@ pack = {
     "version": "0.1.0",
     "kind": ["game-system"],
     "kernel_range": "^0.1",
+    # RO1: its templates set ship.discipline, which sse.base-manifest keeps for every pack's ships.
+    "requires": [{"id": "sse.base-manifest", "range": "^0.1"}],
     # Alex, 23 Nov: this pack alone is non-commercial, as Mongoose's Fair Use
     # Policy asks of fan work. LICENCE.md beside the pack covers its data,
     # including the tables in this script; the script's code stays Apache-2.0.

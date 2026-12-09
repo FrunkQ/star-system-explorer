@@ -60,6 +60,8 @@ mod flights;
 #[cfg(test)]
 mod flights_tests;
 #[cfg(test)]
+mod fly_tests;
+#[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
 mod form_tests;
@@ -210,6 +212,8 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]

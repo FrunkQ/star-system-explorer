@@ -6,6 +6,12 @@
   "game-system"
  ],
  "kernel_range": "^0.1",
+ "requires": [
+  {
+   "id": "sse.base-manifest",
+   "range": "^0.1"
+  }
+ ],
  "licence": "CC-BY-NC-4.0",
  "replaces": [
   {
@@ -12298,54 +12304,6 @@
        "effect.traveller.status.damaged"
       ],
       "describes": "how ready it is to go or to fight now, from 0 (dead in space) to 1 (fully ready)"
-     },
-     {
-      "id": "ship.discipline",
-      "shape": "number",
-      "range": [
-       0.0,
-       1.0
-      ],
-      "default": 0.5,
-      "tier": "scanned",
-      "writers": [
-       "gm",
-       "template.courier",
-       "template.trader",
-       "template.far_trader",
-       "template.subsidised_merchant",
-       "template.subsidised_liner",
-       "template.yacht",
-       "template.safari_ship",
-       "template.seeker",
-       "template.lab_ship",
-       "template.patrol",
-       "template.mercenary_cruiser",
-       "template.corsair",
-       "template.launch",
-       "template.ships_boat",
-       "template.pinnace",
-       "template.cutter",
-       "template.shuttle",
-       "template.fighter",
-       "template.heavy_lifter",
-       "template.highport_a",
-       "template.highport_b",
-       "template.naval_base",
-       "template.naval_depot",
-       "template.scout_base",
-       "template.way_station",
-       "template.research_station",
-       "template.corsair_base",
-       "template.downport",
-       "template.spaceport_d",
-       "template.beacon_e",
-       "template.military_base",
-       "template.dome_city",
-       "template.arcology",
-       "template.solar_array"
-      ],
-      "describes": "how well its crew keeps to orders and drill, from 0 to 1; programs read it (a patrol reacts faster when it is high)"
      }
     ]
    },
