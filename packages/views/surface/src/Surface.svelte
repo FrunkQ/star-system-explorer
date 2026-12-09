@@ -470,14 +470,27 @@
     // The baked ground's own tiles: the near level over the largest tier's level 0 and the walk beyond it.
     const clipHalf = ((CLIPMAP_TIERS.ultra.n - 1) / 2) * n2.spacing_m + WALK_HALF + 2 * n2.spacing_m;
     clipTiles = [];
-    await readGround(n2.level, clipHalf, () => 3, (laid) => (clipTiles = laid));
-    const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site.lat, lon_deg: site.lon, radius_km: 25 }) : null;
-    openings = cv && cv.ok ? caveOpenings(cv.caves) : [];
+    const finish = async () => {
+      await readGround(n2.level, clipHalf, () => 3, (laid) => (clipTiles = laid));
+      const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon, radius_km: 25 }) : null;
+      return cv && cv.ok ? caveOpenings(cv.caves) : [];
+    };
+    // DN5: arriving over the site, the eye stands on the near and far ground at once; the baked ground's tiles and the
+    // cave survey follow, and the meshes are built again when they come (no blank page while they are read).
+    if (arrive) {
+      const ask = groundCharAsk;
+      void finish().then((o) => {
+        if (near !== n2 || ask !== groundCharAsk) return;
+        openings = o;
+        built = false;
+        void readCharacter();
+      });
+    } else openings = await finish();
     near = n2;
     far = b;
     built = false;
     groundChar = null;
-    void readCharacter();
+    if (!arrive) void readCharacter();
     walk = { x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 };
     t0 = 0;
     if (arrive) {
@@ -1498,7 +1511,17 @@
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}
-    <p class="quiet" data-arriving>Coming down over {fmtLat(arriving.lat)}, {fmtLon(arriving.lon)} at {fmtM(arriving.height_m)}: reading the ground there…</p>
+    <!-- Always a picture (DN5): the world's own map with the place marked, while the ground there is read. -->
+    <div class="arriving" data-arriving>
+      {#if tiles}
+        {@const p = toMap(arriving.lat, arriving.lon)}
+        <div class="map">
+          <canvas bind:this={mapCanvas}></canvas>
+          <span class="site" style:left="{p.x}%" style:top="{p.y}%" data-site-mark></span>
+        </div>
+      {/if}
+      <p class="quiet">Coming down over {fmtLat(arriving.lat)}, {fmtLon(arriving.lon)} at {fmtM(arriving.height_m)}: reading the ground there…</p>
+    </div>
   {:else if !tiles}
     <p class="quiet">Reading {subject.label}'s surface…</p>
   {:else if phase === "choose" || phase === "loading"}
@@ -1630,6 +1653,11 @@
     .choose {
       grid-template-columns: 1fr;
     }
+  }
+  .arriving {
+    display: grid;
+    gap: 10px;
+    max-width: 720px;
   }
   .map {
     position: relative;
