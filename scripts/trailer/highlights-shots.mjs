@@ -101,15 +101,12 @@ export const SHOTS = [
     id: "08-earth-from-moon",
     words: "Earth from the Moon, where it truly is",
     secs: 5,
-    hash: (c) => worldLink(c, "body:2/body:0"),
-    seen: "Free",
-    // Look at Earth from beside the Moon (ERISE1: the rest of the system is drawn where it truly is).
-    async prepare(page) {
-      const earth = page.locator("[aria-roledescription='3D chart'] [data-body$='/body:2']").first();
-      if (await earth.count().catch(() => 0)) {
-        await earth.click({ button: "right", force: true, timeout: 5000 }).catch(() => {});
-        await page.getByRole("menuitem", { name: /Look at .* from here/ }).first().click({ timeout: 5000 }).catch(() => {});
-      }
+    // The Moon's "In space" view (PR 1066): the system's 3D view in True centred on the Moon, the rest of the system
+    // drawn where it truly is; the camera turned to Earth through the screen command door.
+    hash: (c) => worldLink(c, "body:2/body:0", "system"),
+    async prepare(page, ctx) {
+      await page.evaluate((a) => globalThis.sse?.drive?.("camera", { address: a, move: "look-at" }), `${ctx.sys}/body:2`).catch(() => {});
+      await page.waitForFunction(() => /Earth:\d/.test(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-rest") ?? ""), null, { timeout: 60000 }).catch(() => {});
     },
     move: { wheel: -120 },
   },
