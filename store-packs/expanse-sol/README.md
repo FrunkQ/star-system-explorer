@@ -1,0 +1,11 @@
+# The Expanse: Sol, 2351 (unofficial fan pack)
+
+Free fan content (Alex, 8 Dec 2026; ruling row `handover/decisions/0020-rulings-during-the-build/2026-12-08-expanse-fan-pack.md`). Published on Explorers by Alex, **not** built into SSE4, not featured, never sold. Plan: `handover/design/SSE4-expanse-pack-plan.md`.
+
+- `src/ships.json`, `src/places.json`, `src/factions.json` are the authored tables: facts and figures from the Expanse RPG first (Core p., AB p., GIJ p., SO p.), then the novels, then the TV series, in our own words with a source and a confidence (H, M, L) on every row, and our own one-line jokes. Edit these.
+- `pack.json`, `ships.json`, `places.json`, `factions.json` at the top are built by `python3 -I scripts/build-expanse-pack.py` (`--check` fails when stale). Never edit them by hand.
+- Ships are `sse.design/1` designs with `made.stated` figures for now. Mass follows Core p.115's two masses (length cubed through a 500 t, 45 m frigate); the Epstein drive's 5,000 km/s exhaust and the reaction mass equal to dry mass are our picks, marked authored. They are redrawn from parts in the Yard class by class (EX3).
+- Start date: 1 March 2351, just after Eros falls into Venus, the RPG's default campaign start (Core p.227; the day is ours). Ships lost before then (Canterbury, Donnager, Scopuli) are kept, marked `lost`; ships from later books are `not-built`; ships only seen beyond the Ring are `beyond-ring`.
+- Places and ships are not yet placed in a universe or flying: placing needs the campaign file (plan 6A) and flying needs standing orders (design "Ships that fly by role", RO1 and RO2).
+- Bundle: `node scripts/pack.mjs bundle store-packs/expanse-sol <out>.json`. Check: `cargo test -p sse-kernel --test expanse_pack`.
+- Research notes behind the tables (facts with page references, never committed): project files `sse4/expanse/`.
