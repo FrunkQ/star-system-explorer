@@ -59,7 +59,8 @@ export interface PackCalendar {
   format: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
-import { readsOnly, type Answer, type Ask } from "../../contracts/src/index.ts";
+import { needsOf, readsOnly, type Answer, type Ask } from "../../contracts/src/index.ts";
+import { mayNot } from "./access.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
@@ -196,6 +197,13 @@ export interface ViewSession {
   readonly asking?: number;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
   watchAsking?(listener: (asking: number) => void): () => void;
+  /**
+   * Called with the universe's state hash as the kernel returned it with each change applied through this session, the
+   * moment the change lands. A screen that shows the state hash takes it from here rather than asking again: a fresh ask
+   * waits its turn behind queued reads, and an Undo that puts back an earlier state shows that state's hash at once.
+   * Returns a function that stops watching.
+   */
+  watchHash?(listener: (stateHash: string) => void): () => void;
   send(intent: Intent): Promise<IntentResult>;
   /** The events at an address, oldest first; with `changes`, each event's fact changes at exactly that address. */
   history(address: string, opts?: { changes?: boolean }): Promise<HistoryEvent[]>;
@@ -235,6 +243,13 @@ export interface ViewSession {
    * the same picture, whatever else in the universe changed. Undefined where the kernel gives none.
    */
   pictureKey?(system: string, body: string): Promise<string | undefined>;
+  /**
+   * Run `f`, a few asks a person is waiting on (a held value's answer while dragging), ahead of every ask already
+   * queued: the kernel finishes the one it is on, then takes these before anything else, and holds back other asks
+   * between them until `f` is done. Asks made inside keep their own order. The kernel worker is one queue, so without
+   * this an interactive answer waited behind every background read queued before it.
+   */
+  urgently?<T>(f: () => Promise<T>): Promise<T>;
   /**
    * How far a world's level-0 ground read has got (background pictures): `waiting` while it is queued behind other
    * reads, `half` once the first three faces are in; undefined when no read of it is under way (kept, or never asked).
@@ -298,6 +313,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
+  lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
+  setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
@@ -506,6 +525,8 @@ export interface ViewSession {
   stack(): StackInfo;
   /** The flow document the stack uses for `flow` and the pack that provides it. */
   flowDoc(flow: string): { doc: FlowDoc; pack: string } | undefined;
+  /** A shipped block as a form a person can change (kernel `form_of_block`). Read only. */
+  formOfBlock?(ask: Omit<Ask<"form_of_block">, "op">): Promise<{ ok: true; result: BlockFormAnswer } | { ok: false; message: string }>;
   /** Draft one block from a form (or check a box) against the stack in force (kernel `check_block`). Read only. */
   checkBlock?(ask: Omit<Ask<"check_block">, "op">): Promise<{ ok: true; result: BlockChecked } | { ok: false; message: string }>;
   /** Add, remove and rewire a flow's nodes as a draft (kernel `edit_flow`). Read only. */
@@ -650,6 +671,7 @@ export type TrialResult<T> = { ok: true; stack_hash: string; result: T } | { ok:
 type Raw = { type: string; [k: string]: unknown };
 
 /** The kernel's answer to `check_block`: the drafted box, whether it passes, and why not, in words. */
+export type BlockFormAnswer = Extract<Answer<"form_of_block">, { type: "block_form" }>;
 export type BlockChecked = Extract<Answer<"check_block">, { type: "block_checked" }>;
 /** The kernel's answer to `edit_flow`: the edited flow, its problems in words, each change said, the nodes' ports. */
 export type FlowEdited = Extract<Answer<"edit_flow">, { type: "flow_edited" }>;
@@ -687,6 +709,12 @@ export const GROUND_KEEP = 8;
  */
 export const SYSTEMS_KEEP = 6;
 
+/**
+ * How long the kernel waits, between the asks of an urgent run, for its next one before taking other work (`urgently`).
+ * An answer reaches the run's next line within a few tasks; this only bounds a run that pauses for something else.
+ */
+const URGENT_HOLD_MS = 50;
+
 export class Session implements ViewSession {
   readonly #client: KernelClient;
   /** A second kernel with no universe open, for trials: loading a candidate stack there chronicles nothing. */
@@ -702,8 +730,18 @@ export class Session implements ViewSession {
   #added: PackDoc[] = [];
   #campaign: PackDoc | null = null;
   #stackHash = "";
-  /** Requests run one after another, so a trial's temporary stack is never seen by another call. */
-  #queue: Promise<unknown> = Promise.resolve();
+  /**
+   * Requests run one after another, so a trial's temporary stack is never seen by another call. Three lanes, taken in
+   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, then
+   * picture reads (`#picture`). Each lane keeps its own order.
+   */
+  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
+  #running = false;
+  /** Open `urgently` calls: while any is open, its next ask goes first, and other lanes wait for it a moment. */
+  #urgent = 0;
+  #hold: ReturnType<typeof setTimeout> | undefined;
+  /** The moment is up: the other lanes go on until the urgent run asks again. */
+  #held = false;
   /**
    * World pictures, step one (WP1, world-pictures design): each world's level-0 ground as the kernel last answered it,
    * keyed by branch, system and world and filed under the state it was read from (the kernel's state hash and the pack
@@ -758,6 +796,12 @@ export class Session implements ViewSession {
     }
     const r = await call(client, { op: "open_universe", id: universe.id, seed: universe.seed });
     if (r.type !== "universe_opened") throw new Error(`kernel would not open the universe: ${JSON.stringify(r)}`);
+    // Who asks from here on (the one permission check, access.ts): a player's seat lowers its kernel once, after
+    // opening, and the kernel then answers every ask as that seat (its own audience; the GM's ops refused).
+    if (seat.authority !== "gm") {
+      const c = await call(client, { op: "set_caller", caller: { seat: seat.id, authority: seat.authority, audience: audienceOf(seat), ...(seat.roles?.length ? { roles: seat.roles } : {}) } });
+      if (c.type !== "caller_set") throw new Error(`kernel would not take the seat ${seat.id}: ${JSON.stringify(c)}`);
+    }
     const s = new Session(client, seat, { ...universe, root: String(r.root) }, scratch);
     s.#flows = flows;
     s.#opening = structuredClone(packs) as PackDoc[];
@@ -776,6 +820,10 @@ export class Session implements ViewSession {
 
   get asking(): number {
     return this.#asking;
+  }
+
+  watchHash(listener: (stateHash: string) => void): () => void {
+    return this[APPLIED]((_, r) => listener(r.state_hash));
   }
 
   watchAsking(listener: (asking: number) => void): () => void {
@@ -804,14 +852,11 @@ export class Session implements ViewSession {
     return r;
   }
 
-  /** Run `f` after every request already queued, and before any queued after it. */
+  /** Run `f` after every request already queued in its lane, and before any queued after it. */
   #serial<T>(f: () => Promise<T>): Promise<T> {
-    const next = this.#queue.then(f, f);
-    this.#queue = next.catch(() => undefined);
-    return next;
+    return this.#enqueue(this.#urgent > 0 ? 0 : 1, f);
   }
 
-  #pictures: Promise<unknown> = Promise.resolve();
   /**
    * Run a picture read (a world's ground tiles) behind every other request: it waits until nothing else is queued,
    * then takes its turn; a request made while it runs waits for that one read only. Picture reads keep their own order.
@@ -819,25 +864,75 @@ export class Session implements ViewSession {
    * "the kernel queue": one queue for all picture asks, behind clicks and edits, never in front).
    */
   #picture<T>(f: () => Promise<T>): Promise<T> {
-    const run = async () => {
-      for (;;) {
-        const q = this.#queue;
-        await q;
-        if (q === this.#queue) break;
+    return this.#enqueue(this.#urgent > 0 ? 0 : 2, f);
+  }
+
+  #enqueue<T>(lane: 0 | 1 | 2, f: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.#lanes[lane].push(() => {
+        Promise.resolve()
+          .then(f)
+          .then(resolve, reject)
+          .finally(() => {
+            this.#running = false;
+            this.#pump();
+          });
+      });
+      this.#pump();
+    });
+  }
+
+  /** Start the next ask, if the kernel is free: the first lane with one waiting. */
+  #pump(): void {
+    if (this.#running) return;
+    const [urgent, normal, pictures] = this.#lanes;
+    let next = urgent.shift();
+    if (next) this.#held = false;
+    else if (this.#urgent > 0 && !this.#held) {
+      // An urgent run is between asks (its next one comes once the last answer has reached it): give it a moment
+      // rather than start a long read in front of it. Never more than a moment, so nothing stalls.
+      if (this.#hold === undefined && (normal.length || pictures.length)) {
+        this.#hold = setTimeout(() => {
+          this.#hold = undefined;
+          this.#held = true;
+          this.#pump();
+        }, URGENT_HOLD_MS);
       }
-      return this.#serial(f);
-    };
-    const next = this.#pictures.then(run, run);
-    this.#pictures = next.catch(() => undefined);
-    return next;
+      return;
+    }
+    next ??= normal.shift() ?? pictures.shift();
+    if (!next) return;
+    if (this.#hold !== undefined) {
+      clearTimeout(this.#hold);
+      this.#hold = undefined;
+    }
+    this.#running = true;
+    next();
+  }
+
+  async urgently<T>(f: () => Promise<T>): Promise<T> {
+    this.#urgent++;
+    try {
+      return await f();
+    } finally {
+      this.#urgent--;
+      if (this.#urgent === 0) this.#held = false;
+      this.#pump();
+    }
   }
 
   /**
    * Every kernel request but the opening goes through here. A write to the shared universe is refused unless it comes
-   * through the intent path (`door`), so it is always applied, logged and replayed on players' screens (writes.ts). `lane` asks on the binary lane (OT2).
+   * through the intent path (`door`), so it is always applied, logged and replayed on players' screens (writes.ts). `how.lane` asks on the binary lane (OT2); `how.replay` applies a change the GM's machine already decided.
    */
-  #call(request: unknown, door = false, lane = false): Promise<Raw> {
+  #call(request: unknown, door = false, how: { replay?: boolean; lane?: boolean } = {}): Promise<Raw> {
+    const { replay = false, lane = false } = how;
     const op = (request as { op?: unknown } | null)?.op;
+    // The one permission check: what the op table says the op needs, against this session's seat. A change the GM's
+    // machine already decided and logged is replayed as the GM's (`replay`), never re-judged here.
+    if (replay) return this.#serial(() => call(this.#client, { op: "replay", request } as Json));
+    const no = typeof op === "string" ? mayNot(this.#caller, op, needsOf(op)) : null;
+    if (no) return Promise.resolve({ type: "error", code: "not_permitted", message: no });
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
     const writes = typeof op !== "string" || way !== "read" || !readsOnly(op);
@@ -924,6 +1019,12 @@ export class Session implements ViewSession {
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
+    const r = await this.#call({ op: "form_of_block", ...ask });
+    if (r.type === "block_form") return { ok: true as const, result: r as unknown as BlockFormAnswer };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async checkBlock(ask: Omit<Ask<"check_block">, "op">) {
     const r = await this.#call({ op: "check_block", ...ask });
     if (r.type === "block_checked") return { ok: true as const, result: r as unknown as BlockChecked };
@@ -973,11 +1074,16 @@ export class Session implements ViewSession {
     this.#grantedViews = [...views];
   }
 
-  /** Apply an intent the GM already applied (no seat check). */
+  /** Apply an intent the GM already applied: no seat check; the kernel runs it as the GM's (its `replay` op). */
   [REPLAY](intent: Intent): Promise<IntentResult> {
     const bad = checkIntent(intent);
     if (bad) return Promise.resolve({ status: "refused", reason: bad });
-    return this.#apply(intent);
+    return this.#apply(intent, this.seat.authority !== "gm");
+  }
+
+  /** This session's seat as the one permission check sees it. */
+  get #caller() {
+    return { seat: this.seat.id, authority: this.seat.authority, audience: audienceOf(this.seat), roles: this.seat.roles ?? [] };
   }
 
   async send(intent: Intent): Promise<IntentResult> {
@@ -989,16 +1095,21 @@ export class Session implements ViewSession {
       this.#pending.push(intent);
       return { status: "pending", intent };
     }
-    return this.#apply(intent);
+    // A player seat's intent its auto-approve covers was decided just now by the one rule (decide, the kernel's GATES):
+    // its kernel applies it as decided, the GM's way (`replay`), since the kernel lets a player write nothing directly.
+    return this.#apply(intent, this.seat.authority !== "gm");
   }
 
   // Intents apply one at a time, in the order they were sent: each one's state hash is the state after it, so two
   // sent together (a flight log entry and a tank level) must not interleave, or the players' copy replays them in a
   // different order from the one the hashes were taken in and falls out of step.
   #applying: Promise<unknown> = Promise.resolve();
-  #apply(intent: Intent): Promise<IntentResult> {
+  #apply(intent: Intent, replay = false): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
-      const r = await this.#applyRaw(intent);
+      // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
+      // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the
+      // old world meanwhile.
+      const r = await this.urgently(() => this.#applyRaw(intent, replay));
       this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
@@ -1007,9 +1118,9 @@ export class Session implements ViewSession {
     return run;
   }
 
-  async #applyRaw(intent: Intent): Promise<IntentResult> {
+  async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
     this.#era++;
-    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true);
+    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true, { replay });
     if (intent.kind === "adopt_physics" || intent.kind === "stack_packs") {
       if (r.type !== "stack_loaded") return { status: "refused", reason: String(r.report ?? r.message ?? JSON.stringify(r)) };
       if (intent.kind === "adopt_physics") this.#campaign = intent.pack === null ? null : (structuredClone(intent.pack) as unknown as PackDoc);
@@ -1110,7 +1221,7 @@ export class Session implements ViewSession {
   /** One system through the formation pipeline. Pure: nothing is written to the open universe. */
   async runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master generates systems" };
-    const r = await this.#call({ op: "run_formation", ...req });
+    const r = await this.#readOrWrite({ op: "run_formation", ...req });
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1285,7 +1396,7 @@ export class Session implements ViewSession {
 
   async groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads a world's ground" };
-    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, true);
+    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, { lane: true });
     return r.type === "ground_read" ? { ok: true, ground: (r as unknown as { ground: GroundCharacterRead }).ground } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1734,7 +1845,7 @@ export class Session implements ViewSession {
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "waiting for the game master" };
   }
 
-  /** A request that writes only when applied (writes.ts WRITE_WHEN_APPLIED): a preview reads, an applied one goes through the write intent. The kernel's reply either way. */
+  /** A request that writes only when asked (its op's `writesWhen` field, writes.ts): a preview reads, a write goes through the write intent. The kernel's reply either way. */
   async #readOrWrite(request: { op: WriteOp } & Record<string, unknown>): Promise<Raw> {
     if (doorFor(request) === "read") return this.#call(request);
     const { op, ...ask } = request;
@@ -1897,6 +2008,17 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "lights_in", ...ask });
+    return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_light", { ...d });
+    return !w.ok ? w : w.reply.type === "light_set" ? { ok: true, light: String(w.reply.light) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

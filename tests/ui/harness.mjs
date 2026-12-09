@@ -3,8 +3,9 @@
 // It steers nothing and asserts nothing; a test's presses, waits and limits stay in the test.
 //
 // Reaching a start: `startAt(page, base, start)` is the one way in ("chart", the fixture campaign; "sol", the start sheet's
-// Solar System door on the pinned sky date; or a place link). When the app grows a screen command door, `startAt` is where
-// a test will ask it for its start instead of pressing there; the tests that call it do not change.
+// Solar System door on the pinned sky date; or a place link). `drive(page, command, args)` then asks the page's command
+// door (`sse.drive`, DR3b) for the rest of the start, such as the desk. A test drives only to reach its start (Alex,
+// 7 Dec 2026, question 5): the press a test is about is always pressed, and the walk's press budget is never driven.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -90,4 +91,15 @@ export async function startAt(page, base, start = "chart", { timeout = 20000 } =
     return;
   }
   await page.goto(base + start);
+}
+
+/**
+ * Run one screen command through the page's door (`sse.drive`) as the person's own seat, to reach a start: the desk, a
+ * screen, a place. Throws with the door's own words when it refuses, so a start that cannot be reached fails loudly.
+ * Never for the press a test is about.
+ */
+export async function drive(page, command, args = {}, { timeout = 20000 } = {}) {
+  await page.waitForFunction(() => typeof globalThis.sse?.drive === "function", null, { timeout });
+  const r = await page.evaluate(([c, a]) => globalThis.sse.drive(c, a), [command, args]);
+  if (r.status !== "done") throw new Error(`sse.drive("${command}") refused: ${r.why}`);
 }

@@ -379,3 +379,45 @@ fn sites_and_caves_are_kept() {
         );
     }
 }
+
+/// GA3: a read of Mars's and Earth's globes at a date 120 days on works no
+/// ground atlas out again: the atlas's record reads where each world's
+/// perihelion falls in its seasons at the date the atlas is filed under (its
+/// thousand-year grain), not at the raw date, where the measured orbits'
+/// elements wobble from day to day. Ten thousand years on works them out anew.
+#[test]
+fn a_step_inside_the_grain_keeps_every_worlds_atlas() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    k.kept().set_mode(Mode::On);
+    let worlds = [address_of(&mut k, "Mars"), address_of(&mut k, "Earth")];
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.atlas")
+            .map_or(0, |x| x.misses)
+    };
+    let globes = |k: &mut crate::Kernel, at: i64| {
+        let tiles: Vec<_> = worlds
+            .iter()
+            .map(|b| serde_json::json!({"body":b,"face":2,"level":0,"x":0,"y":0}))
+            .collect();
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,
+                "tiles":tiles,"at_s":at}),
+        );
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        misses(k)
+    };
+    let yr = sse_core::sheet::YR_JULIAN;
+    let now = sse_core::math::round(2026.4 * yr) as i64;
+    let first = globes(&mut k, now);
+    assert!(first >= 2, "both atlases worked out once: {first}");
+    assert_eq!(globes(&mut k, now + 120 * 86_400), first, "120 days on");
+    assert_eq!(globes(&mut k, now + 240 * 86_400), first, "240 days on");
+    let far = globes(&mut k, now + sse_core::math::round(1.0e4 * yr) as i64);
+    assert!(
+        far >= first + 2,
+        "ten thousand years on: {far} after {first}"
+    );
+}

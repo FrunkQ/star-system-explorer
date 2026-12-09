@@ -52,13 +52,16 @@ try {
   };
   const wallCard = await open("wall");
   const wall = await wallCard.locator("[data-seat-embed^='wall-']").getAttribute("href");
-  assert.match(wall, /seat=wall-[0-9a-f]{6}&embed=1$/);
+  assert.match(wall, /seat=wall-[0-9a-f]{6}&embed=1#key=[0-9a-f]+$/, "the key rides in the fragment, never the query");
   await wallCard.locator("[data-role-card-close]").click();
   // V3 gap 25: a brand on the role's screens.
   await addRole("Crew", (c) => c.locator("[data-role-brand]").fill("Vesh Navy"));
   const panel = await open("crew");
   await panel.locator("[data-seat-link^='crew-']").waitFor();
-  const crew = `${await panel.locator("[data-seat-link^='crew-']").getAttribute("href")}&embed=1`;
+  // The seat key rides in the link's fragment, so ?embed=1 goes into the query through URL, never appended as text.
+  const crewUrl = new URL(await panel.locator("[data-seat-link^='crew-']").getAttribute("href"));
+  crewUrl.searchParams.set("embed", "1");
+  const crew = crewUrl.href;
   await panel.locator("summary").click();
 
   // The crew's own page (not framed) wears the brand.

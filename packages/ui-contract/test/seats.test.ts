@@ -9,7 +9,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat, decide } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../src/p2p.ts";
-import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, type SeatPlan } from "../src/seats.ts";
+import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, seatKeyOf, withEmbed, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
 import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -56,6 +56,32 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   assert.equal(fogViews({ views: [], campaign: { default_view: "a", before: "a", after: "b" } }), null);
   assert.equal(joinLink("https://v4.example/", "abcd1234"), "https://v4.example/players.html?join=abcd1234");
   assert.equal(joinLink("https://v4.example/", "abcd1234", "empire-vesh", "players.survey.screen.json"), "https://v4.example/players.html?join=abcd1234&seat=empire-vesh&screen=players.survey.screen.json");
+  // The seat key rides in the fragment, never the query, so it stays out of server logs and referrers.
+  const keyed = joinLink("https://v4.example/", "abcd1234", "empire-vesh", undefined, "k".repeat(24));
+  assert.equal(keyed, `https://v4.example/players.html?join=abcd1234&seat=empire-vesh#key=${"k".repeat(24)}`);
+  assert.equal(new URL(keyed).searchParams.get("key"), null);
+  assert.equal(seatKeyOf(new URL(keyed).hash), "k".repeat(24));
+  assert.equal(seatKeyOf(""), undefined);
+  assert.equal(withEmbed(keyed), `https://v4.example/players.html?join=abcd1234&seat=empire-vesh&embed=1#key=${"k".repeat(24)}`);
+  assert.equal(joinLink("https://v4.example/", "abcd1234", "table", undefined, "k".repeat(24)), "https://v4.example/players.html?join=abcd1234", "the table has no key");
+});
+
+test("full control: a role can become another GM screen and back, never the table or a sealed role", () => {
+  let p = addSeat(defaultPlan(), { label: "Second GM" }, (b) => b);
+  p = updateSeat(p, "second-gm", { fullControl: true });
+  const s = p.seats.find((x) => x.id === "second-gm")!;
+  assert.equal(s.authority, "gm");
+  assert.equal(s.audience, "gm");
+  assert.deepEqual(checkSeats(p), [], "a full-control role is a well-formed plan");
+  assert.equal(decide(s, { kind: "set_known", address: "u:x", view: "v", known: true } as never).action, "apply", "it decides as the GM");
+  p = updateSeat(p, "second-gm", { fullControl: false });
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.authority, "player");
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.audience, "second-gm", "back to its own audience");
+  assert.equal(updateSeat(p, "table", { fullControl: true }).seats.find((x) => x.id === "table")!.authority, "player", "never the table");
+  const sealed = addSeat(defaultPlan(), { label: "Spy", sealed: true }, (b) => b);
+  assert.equal(updateSeat(sealed, "spy", { fullControl: true }).seats.find((x) => x.id === "spy")!.authority, "player", "never a sealed role");
+  const bad = { ...p, seats: p.seats.map((x) => (x.id === "second-gm" ? { ...x, authority: "gm" as const } : x)) };
+  assert.ok(checkSeats(bad).some((e) => /full control sees as gm/.test(e)), "full control with a player's audience is refused");
 });
 
 test("three empires: each seat sees only its own discoveries (state inspection, GM and player side)", async () => {
@@ -104,15 +130,16 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     // A Vesh player's own kernel, replaying the GM's events, builds the same Vesh scene and nothing more.
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === "empire-vesh")!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("vesh-1"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    // A seat's link carries its key: the GM's machine joins the screen as that seat only with it.
+    p.join({ id: "scr-vesh-1", name: "Vesh 1", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => p.status.state === "live", "Vesh live");
     assert.equal(p.session!.seat.audience, "empire-vesh");
     assert.deepEqual(await sees(p.session!, "empire-vesh"), [TARN, TARN_A]);
     const two = new PlayerReplica(room.hub("vesh-2"), open, { kernel: version, app: "a", now: () => 0 });
-    two.join();
+    two.join({ id: "scr-vesh-2", name: "Vesh 2", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => two.status.state === "live", "second Vesh window live");
 
     // Taking a discovery back is another event; both Vesh windows follow it in step.
@@ -131,7 +158,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     forger.send({ t: "request", run: "r10", from: "forger", seat: "empire-vesh", id: "x", intent: { kind: "set_value", address: SYS, field: "observe.view.empire-vesh", value: "survey", at_yr: 0 } });
     await until(() => forged !== null, "forged answered");
     assert.equal(forged!.status, "declined");
-    assert.match(forged!.reason!, /game master/);
+    assert.match(forged!.reason!, /not joined/, "a screen that never joined is no seat at all");
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
   }
@@ -159,10 +186,10 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     const host = new GmHost(gm, room.hub("gm"), { run: "ra", kernel: version, app: "a", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: 0, seats: plan.seats });
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === seat.id)!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("ship"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    p.join({ id: "scr-ship", name: "Ship", role: seat.id }, host.seatKey(seat.id));
     await until(() => p.status.state === "live", "live");
     assert.ok((await p.request({ kind: "set_value", address: TARN, field: "name", value: "Haven", at_yr: 0 })).ok);
     await until(() => p.requests()[0]!.status === "approved" && host.state().seq === 1, "applied without the GM");

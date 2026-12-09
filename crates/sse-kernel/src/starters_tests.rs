@@ -23,7 +23,7 @@ fn open(key: &str, sys: &str) -> (crate::Kernel, Vec<(String, String)>) {
         &std::fs::read_to_string(root.join("packs/base-starters/pack.json")).unwrap(),
     )
     .unwrap();
-    let s = &pack["provides"]["other"][key];
+    let s = &pack["provides"]["other"]["systems"][key];
     let mut k = crate::Kernel::new();
     let u = sys.split('/').next().unwrap().trim_start_matches("u:");
     send(

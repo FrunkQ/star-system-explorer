@@ -5,7 +5,7 @@
   // asked twice: what the shape is sized from, then the frame it drew); the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { buildStation, createStage, modelOfPose, poseOfModel, type OrbitCam, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
+  import { buildStation, createStage, modelOfPose, poseOfModel, type OrbitCam, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage, type Looks } from "../../../renderer/src/index.ts";
   import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type StationSums, type StationSumsAsk, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
@@ -17,6 +17,7 @@
     shapes,
     sums,
     skin,
+    looks,
     recipe,
     locked = false,
     segments = 32,
@@ -29,6 +30,8 @@
     /** The kernel's station sums (`session.stationSums`). */
     sums: (a: StationSumsAsk) => Promise<{ ok: true; sums: StationSums } | { ok: false; message: string }>;
     skin?: StationSkin;
+    /** The material library's records (YD9: base-ships `built_materials`, `built_textures`, renderer readLooks); left out, plain paint. */
+    looks?: Looks;
     /** Where the plans start; left out, the shape the description fits best. */
     recipe?: StationRecipe;
     locked?: boolean;
@@ -139,8 +142,8 @@
   $effect(() => {
     const s = stage;
     const l = layout;
-    if (!s || !skin || !l) return;
-    void s.setLayer(stationLayer(l, skin, { segments, seed })).then((m) => {
+    if (!s || !skin || !l ) return;
+    void s.setLayer(stationLayer(l, skin, { segments, seed, ...(looks ? { looks: [looks] } : {}) })).then((m) => {
       if (stage === s) model = m;
     });
   });

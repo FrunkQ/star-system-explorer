@@ -1,0 +1,3 @@
+{"type":"pack_fingerprints","fingerprints":["sse.base-physics@0.1.0#2063fe5d043128ffdfbc5d5c9b589490d2ffb77da73ce6364bc94b75f2e8d025"]}
+{"type":"stack_loaded","stack_hash":"246252d9a55f1c720141cebe115d9c9a8db920c6b38cade00577a66d60f47d5f","flows":["sse.base.body-magnetism","sse.base.body-shape","sse.base.moon-tides","sse.base.orbit-basics","sse.base.planet-bulk","sse.base.planet-climate","sse.base.planet-heat","sse.base.planetesimal-water","sse.base.star-main-sequence"],"publishers":27,"fictional_kinds":[]}
+{"type":"pack_fingerprints","fingerprints":["sse.base-physics@0.1.0#2063fe5d043128ffdfbc5d5c9b589490d2ffb77da73ce6364bc94b75f2e8d025"]}

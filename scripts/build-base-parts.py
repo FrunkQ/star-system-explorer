@@ -473,6 +473,37 @@ def generic_parts():
                 "shape": {"hint": "lathe", "length_m": 6.0, "radius_m": 0.3},
                 "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
                 "to_read": ["its mass, from its coils, capacitors and the power it draws"]})
+    # Lights (track LT, one light design; Alex 6 Dec 2026: "Ships may have BIGGER lights", "one system for all"). A
+    # light part carries the same numbers as a light placed on the ground or a city's (sse-record lights.rs): lumens
+    # out, the beam's half-angle, its colour (absent: white) and its light per watt drawn, so the power books can read
+    # what it costs. Lumens are starting values for play, the GM's to change; the ship's lamps on the ground (LR6) are
+    # floodlights. `carried` lights are a walker's own (a hand lamp), not offered in the ship builder.
+    led = fig(130.0, "lm W-1", "authored", "authored", check="unverified",
+              why="a white LED's light per watt drawn, about 2020 (from memory, unverified)")
+    def light_part(pid, name, lm, beam_deg, why, length_m, radius_m, carried=False, colour_k=None):
+        light = {"flux_lm": lm, "beam_deg": beam_deg, "efficacy_lm_w": led["v"]}
+        if colour_k is not None:
+            light["colour_k"] = colour_k
+        part = {"id": pid, "name": name, "kind": "light", "alone": False,
+                "figures": {"flux_lm": fig(lm, "lm", "authored", "authored", why=why),
+                            "beam_deg": fig(beam_deg, "deg", "authored", "authored", why="the beam's half-angle; 180 shines all round"),
+                            "efficacy_lm_w": led},
+                "light": light,
+                "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [0, 0, -radius_m], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": length_m, "radius_m": radius_m},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "to_read": ["its mass, from its lamp, optics and the power it draws"]}
+        if carried:
+            part["carried"] = True
+        return part
+    out.append(light_part("floodlight", "floodlight", 20000.0, 30.0,
+                          "a large LED floodlight's output (about 150 W drawn), a starting value for play", 0.3, 0.25))
+    out.append(light_part("searchlight", "searchlight", 200000.0, 3.0,
+                          "a narrow beam of about 2×10^7 candela, a starting value for play", 1.0, 0.75))
+    out.append(light_part("beacon", "beacon", 2000.0, 180.0,
+                          "an all-round marker lamp seen kilometres off at night, a starting value for play", 0.2, 0.1))
+    out.append(light_part("hand-lamp", "hand lamp", 1000.0, 20.0,
+                          "a bright hand torch or head lamp, a starting value for play", 0.15, 0.025, carried=True))
     # Crew capsule, docking port, heat and shadow shields and landing legs (CM14c part 2): the mock-up's example ships
     # are assembled from these. Geometry only; their masses are read like every other part's (none typed here).
     cap = [[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]]
@@ -670,7 +701,7 @@ def build():
             if f["src"] not in SOURCES:
                 raise SystemExit(f"build-base-parts: {p['id']} cites {f['src']}, which the pack does not list")
     return {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-parts",
         "version": "0.1.0",
         "kind": ["base-physics"],
