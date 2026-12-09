@@ -1776,6 +1776,7 @@
   data-scale={realScale ? "real" : "readable"}
   data-zoom-down={wentDown || undefined}
   data-ground-down={canGoDown() ? "yes" : undefined}
+  data-close-ground={closeUp && centreBody && !centreStar && dist < centreR * 1.5 ? "" : undefined}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}

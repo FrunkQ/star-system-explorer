@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "plain",
+  "players": {"seat": "live", "part": "sse.view.atlas"},
   "items": [
     {
       "view": "sse.view.atlas",

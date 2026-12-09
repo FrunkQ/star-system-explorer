@@ -689,6 +689,12 @@
             // from the campaign's now, is drawn for the date shown.
             ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, pictureNow())) / 3600) * 3600 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
+            year_s: yearOf(scene.subjects, addr),
+            // Its ground the moment it is laid, while its clouds and air are read: the world shows in the main view
+            // as soon as in the side globe (Alex, 9 Dec), and the whole face takes its place below.
+            ground: (gr) => {
+              if (g === trueGen && !untrack(() => surfaces.has(addr))) surfaces = new Map(untrack(() => surfaces)).set(addr, gr);
+            },
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
             },

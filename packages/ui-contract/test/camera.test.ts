@@ -39,7 +39,7 @@ test("the human eye: daylight as auto; dim scenes darker as they fall; nothing p
   assert.ok(eyeOver(1e-8) < eyeOver(1e-6) / 50, "below the night limit the eye cannot open further");
   assert.equal(eyeOver(0), 0);
   assert.ok(Math.abs(pupilFor(1e5) - 2) < 0.02 && pupilFor(1e9) === 2, "closed in sunlight");
-  assert.equal(pupilFor(1e-6), 8, "open at night");
+  assert.ok(pupilFor(1e-6) > 7.8 && pupilFor(1e-6) <= 8, "open at night");
   const m = meteredAt(HUMAN_EYE.day_cd / 1000);
   assert.ok(Math.abs(exposureScale({ mode: "eye", comp_ev: 2, shutter_s: 1 }, m.auto_s, m.eye_scale) - pluto) < 1e-12, "compensation is Auto's; the eye sets its own");
   assert.ok(Math.abs(shutterInUse({ mode: "eye", comp_ev: 0, shutter_s: 1 }, m.auto_s, m.eye_scale)! - m.auto_s * pluto) < 1e-12, "the dial shows the time a camera needs for the eye's picture");

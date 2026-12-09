@@ -7,6 +7,7 @@
   "vocab": "physics",
   "id": "sse.workspace.gm.postcards",
   "label": "Postcards",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.postcards",

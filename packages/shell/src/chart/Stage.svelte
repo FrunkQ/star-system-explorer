@@ -233,6 +233,22 @@
     overflow: auto;
     padding: 0 6px 6px 0;
   }
+  /* Close over a world's ground (within half a radius, the way down): the card folds to its edge so the ground has the
+     whole view, and slides back while the pointer or the keyboard is on it (trailer check on the RTX 4070, 9 Dec). */
+  @media (min-width: 761px) {
+  .stage:has(:global([data-close-ground])) .area-card {
+    transform: translateX(calc(100% - 36px));
+    opacity: 0.55;
+    transition:
+      transform var(--sse-motion-short, 160ms) ease-out,
+      opacity var(--sse-motion-short, 160ms) ease-out;
+  }
+  .stage:has(:global([data-close-ground])) .area-card:hover,
+  .stage:has(:global([data-close-ground])) .area-card:focus-within {
+    transform: none;
+    opacity: 1;
+  }
+  }
   @media (max-width: 760px) {
     .tools {
       display: none;
