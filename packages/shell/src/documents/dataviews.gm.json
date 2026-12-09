@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "Player data sets what players may know; it is not a picture.", "instead": "sse.workspace.gm"},
   "items": [
     {
       "view": "sse.view.data-views",

@@ -8,6 +8,7 @@
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
   "description": "The place line's galaxy chart scale (U24): the galaxy's rings through time: metals, stars, supernovae, where life could start.",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.galaxy-chart",
