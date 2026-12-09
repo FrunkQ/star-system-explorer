@@ -42,3 +42,11 @@ parts drawing their own camera. Thread "Send players the whole view", 9 Dec 2026
 - The 2D players' chart has no camera; the Atlas and stills take theirs from what was sent already.
 - While driving, the camera is still left off each follow (every turn would be a message to every screen); a send
   carries it.
+
+## What is left on this track (stopped 9 Dec 2026 to save tokens; restarts in a fresh thread)
+
+- **PV3** off-the-shelf sets and Roam: waits for Alex's two words (design question 5, section 9A).
+- **PV4** (design section 8): typed screen names, Identify, and the rest of its list.
+- **True for players**: the players' side drawing True, which brings the lens, the sky and world pictures with it.
+- **Stills that hide what a role doesn't know**: the 19 in `handover/status/run-desk.md` (PV2a), each for its owner.
+- In orbit taking the sent camera.
