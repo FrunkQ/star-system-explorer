@@ -6,12 +6,13 @@ Design questions: thread "Design a ship parts creator site".
 
 | Package | What | State |
 |---|---|---|
-| YD0 | `sse.part/1` strict, shared cases; `sse.design/1` one record (stated form, year, pinned parts packs); pack key `designs` | built (`packages/YD0-YD1-part-and-design-formats.md`) |
-| YD1 | `check_part`, `check_set`: Real, Plausible, Fictional from base-tech's marks and balances | built with YD0 |
+| YD0 | `sse.part/1` strict, shared cases; `sse.design/1` one record (stated form, year, pinned parts packs); pack key `designs` | merged PR 1097 (`packages/YD0-YD1-part-and-design-formats.md`) |
+| YD1 | `check_part`, `check_set`: Real, Plausible, Fictional from base-tech's marks and balances | merged with YD0 |
+| YD18 | Stores (`holds` + keeping rule), `runs_on` for any part, `propellant:<id>` lines, kinds `drive` and `store`; sums: held, keeping power, endurance, checklist lines (design 18.4 fixes 1 to 4) | built on YD17a (`packages/YD18-stores-and-running-parts.md`) |
 | YD2 | The bench in the Shipyard, beside the ship builder in SSE4's Workshop (ruling 8 Dec, design 7.0; no separate shell) | next |
 | YD3 | Sets: pack sheet, builder on a draft set's palette, Keep in this set, Save the file | after YD2 |
 | YD4 | Proving flights; Try it in SSE4 | after YD3 |
 | YD5 | Inner system set, built in the Yard | after YD4 |
 | YD6 | Fusion, Interstellar, Past the limits sets | after YD5 |
 | YD7 | Explorers: checker reads parts and designs, covers, set page | any time after YD0 |
-| YD8 | Connect and Publish from the Yard | with SP8 |
+| YD8 | Connect and Publish from the Yard | replaced by the push to the store (PS4 sheet, PS7 Shipyard door; `status/push-to-store.md`). Until the Shipyard's menu entry lands, `drive("publish", { pick: "designs/<id>" })` opens the sheet on a kept design |

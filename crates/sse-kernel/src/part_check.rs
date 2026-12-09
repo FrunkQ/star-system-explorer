@@ -4,7 +4,8 @@
 //! built, no known law forbids it) or **Fictional** (past a ceiling, or the
 //! books do not close). The verdict is worked out, never typed, and nothing
 //! is refused: a reactionless drive is a fine part that says which law it
-//! steps past.
+//! steps past. A part nothing judges (no mark reads a figure, no balance
+//! runs) is **Unjudged** (YD18), never called Real.
 //!
 //! What judges a stated figure is the setting's technology (`base-tech`,
 //! `observe.tech`): the cited marks of the figure of the same name, and the
@@ -137,8 +138,11 @@ fn from_shape(name: &str, p: &Part) -> Option<f64> {
 }
 
 /// A part's own quantities for the balance checks, from its figures (each
-/// in the unit its name says), plus its plant's watts per kilogram.
-fn quantities(p: &Part) -> BTreeMap<String, f64> {
+/// in the unit its name says), plus its plant's watts per kilogram, and the
+/// most energy per kilogram its mix can give (YD18: the sheet's ideal, when
+/// the part throws only its mix; reaction mass carried besides dilutes it by
+/// a ratio the part does not state).
+fn quantities(p: &Part, reference: &sse_reference::Reference) -> BTreeMap<String, f64> {
     let fig = |k: &str| p.figures.get(k).map(|f| f.v);
     let mut q = BTreeMap::new();
     for k in [
@@ -155,6 +159,15 @@ fn quantities(p: &Part) -> BTreeMap<String, f64> {
     }
     if let Some(w) = fig("plant_w").or(fig("electric_w")) {
         q.insert("plant_w".into(), w);
+    }
+    if let Some(v) = fig("fuel_j_per_kg") {
+        q.insert("fuel_j_per_kg".into(), v);
+    } else if let (Some(m), true) = (&p.mix, p.carries.is_empty()) {
+        if let Ok(i) = sse_nav::mix::ideal_in(reference, m) {
+            if i.j_per_kg > 0.0 {
+                q.insert("fuel_j_per_kg".into(), i.j_per_kg);
+            }
+        }
     }
     q
 }
@@ -259,10 +272,22 @@ pub(crate) fn check_one(
         part: p.id.clone(),
         needs: BTreeMap::new(),
         fuel: fuel.clone(),
-        quantities: quantities(p),
+        quantities: quantities(p, reference),
     };
     let (mut balances, mut unchecked) = (vec![], vec![]);
     tech::balance_rows(t, &need, &leaned, &mut balances, &mut unchecked)?;
+    // Reaction mass carried besides the mix: the energy per kilogram thrown
+    // depends on a ratio the part does not state, so the mix alone does not
+    // close the energy books.
+    if p.mix.is_some() && !p.carries.is_empty() && !p.figures.contains_key("fuel_j_per_kg") {
+        unchecked.push(json!({
+            "part": p.id, "balance": "mix", "name": "energy per kilogram thrown",
+            "missing": [format!(
+                "it carries {} besides its mix, so the energy per kilogram thrown depends on a ratio it does not state (state fuel_j_per_kg)",
+                p.carries.join(", ")
+            )],
+        }));
+    }
     // A mix or carried reaction mass the sheet does not hold: said, not refused.
     for m in p.mix.iter().chain(&p.carries) {
         if reference.mix(m).is_none() {
@@ -340,7 +365,13 @@ pub(crate) fn check_one(
         })
         .map(|(k, _)| k)
         .collect();
-    let verdict = VERDICTS[worst];
+    // Nothing judged it: no mark read a figure and no balance ran. That is
+    // said, not called Real.
+    let verdict = if judged.is_empty() && balances.is_empty() && worst == 0 {
+        "unjudged"
+    } else {
+        VERDICTS[worst]
+    };
     let mut out = json!({
         "part": p.id, "name": p.name, "kind": p.kind, "verdict": verdict,
         "fuel": fuel, "figures": figures, "judged": judged,
