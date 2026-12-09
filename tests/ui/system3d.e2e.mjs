@@ -118,6 +118,22 @@ try {
         await gm.locator('button[aria-label="Play"]').click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
         assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+        // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
+        // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
+        const turnAt = () => live.getAttribute("data-star-turn");
+        await gm.evaluate(() => globalThis.ssePictureTime.hold());
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        const held0 = await turnAt();
+        await gm.waitForTimeout(600);
+        assert.equal(await turnAt(), held0, "held, a playing picture stands still");
+        await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
+        const held1 = await turnAt();
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        await gm.waitForTimeout(300);
+        assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
+        await gm.evaluate(() => globalThis.ssePictureTime.release());
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
         await gm.getByRole("button", { name: "Pause", exact: true }).click();
         // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
@@ -290,7 +306,7 @@ try {
       // same view), and says how it was made on its back.
       if (mode === "gpu" && name === "chromium") {
         const card = { schema: "sse.postcard/1", id: "pc-vault", name: "Vault up close",
-          bookmark: { schema: "sse.bookmark/1", id: "b-vault", name: "Vault up close", scope: "u:kestrel/sys:1", at_yr: 4.6e9, instrument: "system", view: { style: "true", seen: "free" }, selected: VAULT,
+          bookmark: { schema: "sse.bookmark/2", id: "b-vault", name: "Vault up close", scope: "u:kestrel/sys:1", at_yr: 4.6e9, instrument: "sse.workspace.gm", view: { style: "true", seen: "free" }, selected: VAULT,
             pose: { about: VAULT, eye_dir: [0.6, -0.5, 0.62], eye_m: 2.4e8, up: [0, 0, 1], fov_deg: 45, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
           world: { how: "address", root: "u:kestrel", packs: [], made_with: "0.1.0" }, credit: ["Test"] };
         const b64 = Buffer.from(JSON.stringify(card)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

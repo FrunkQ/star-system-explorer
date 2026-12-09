@@ -53,7 +53,7 @@ export { cameraAxes, clearCentre, coverOf, sameCover, discPx, pickItem, pixelSca
 export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
 export { paintScene } from "./stage/paint2d.ts";
 export { modelOfPose, orbitOfPose, poseOfModel, poseOfOrbit, type ModelFrame, type OrbitAsk, type OrbitFrame } from "./stage/port.ts";
-export { betweenCams, bindCam, DRAG_SLOP_PX, FLY_KEYS, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
+export { betweenCams, bindCam, DRAG_SLOP_PX, FLY_KEYS, WALK_KEYS, WALK_TURN_PER_PX, flyCam, fovCam, holdCam, KEY_LOOK_SHARE, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, screenSlideCam, slideCam, turnCam, turnHead, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, zoomOf, type CamControl, type CamInput, type CamLimits, type Head, type OrbitCam } from "./stage/control.ts";
 export type { GpuDraw } from "./gpu.ts";
 // R3: the still tier, "take photograph", and photographs kept on this device.
 export { photograph, stillSide } from "./photograph.ts";
@@ -98,8 +98,18 @@ export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, ShipRecord, 
 // V3 gap item 14, stage 2: ships designed from their parts, in styles from the base-ships pack.
 export { designShip, narrateDesign, needsFrom, remixes, shipViews } from "./ship-design.ts";
 export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, DesignShip, Needs, Piece, ShipLayout, ShipStyle, ShipView, SystemKind, ViewPath } from "./ship-design.ts";
-// V3 gap item 14, stage 3: the 3D model from the same layout, with panel textures from the style's skin.
-export { compoundMesh, panelTexture, PANEL_UNIT, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
+// V3 gap item 14, stage 3: the 3D model from the same layout; its surfaces from the material library (below).
+export { compoundMesh, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
+// YD9: one material and texture library for every built thing (the Yard design 10.3 and 10.4). The GPU side
+// (materials/gpu-material.ts) pulls in three/webgpu, so the layers load it with themselves.
+export { FINISH_MATERIAL, hexToLinear, Library, paintedMaterial, readLooks, skinMaterial, swatch } from "./materials/library.ts";
+export type { Looks, SkinLook, SkinPanels } from "./materials/library.ts";
+export { checkMaterial, DRIVES, MATERIAL_FORMAT, MAX_LAYERS, resolveMaterial } from "./materials/material.ts";
+export type { Drive, Layer as MaterialLayer, Material, Resolved as ResolvedMaterial, Rgb } from "./materials/material.ts";
+export { checkTexture, JOINS, MAX_STEPS, PIECES, TEXTURE_FORMAT, textureStats, textureValue, NUM_T } from "./materials/texture-recipe.ts";
+export type { Step as TextureStep, TextureRecipe, TextureStats } from "./materials/texture-recipe.ts";
+export { DEFAULT_SETTINGS as TEXTURIZER_DEFAULTS, FAMILIES as TEXTURE_FAMILIES, FAMILY_WORDS as TEXTURE_FAMILY_WORDS, settingsOf, surprise, texturize, texturizedLayers } from "./materials/texturizer.ts";
+export type { Family as TextureFamily, TexturizerSettings } from "./materials/texturizer.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
@@ -155,6 +165,9 @@ export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
+// One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
+export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
+export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";
 
 /** What the ground's stage asks of its renderer: a pebble at 5 cm and the far ring 300 km off need a logarithmic depth buffer. */
 export const SURFACE_DEVICE = { logDepth: true } as const;

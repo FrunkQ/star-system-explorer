@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
 
@@ -80,6 +81,9 @@ export interface BuildRecipe {
   shield_g_cm2?: number;
   /** Fit-out: crew fittings by the palette's fitting id, each a count (seats, couches, berths). */
   fittings?: Record<string, number>;
+  /** Materials and textures of the build's own (a texturized finish, YD9), kept with it like its name: presentation
+   * only, never read by a sum. A part's `paint` may name one of these materials. */
+  looks?: Looks;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */
@@ -139,6 +143,7 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   legs: "legs",
   wing: "wings",
   weapon: "sensors",
+  light: "sensors",
   shell: "spine",
   decoration: "spine",
 };

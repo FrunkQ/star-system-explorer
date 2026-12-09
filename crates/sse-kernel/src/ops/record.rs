@@ -226,12 +226,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         inventory::read(
             &u.chronicle,
             &a,
@@ -769,6 +764,119 @@ impl Kernel {
                         serde_json::from_str(&r.design).unwrap_or(serde_json::Value::Null);
                     v
                 })
+                .collect(),
+        })
+    }
+
+    pub(crate) fn set_light(
+        &mut self,
+        args::SetLight {
+            parent,
+            id,
+            kind,
+            name,
+            flux_lm,
+            beam_deg,
+            colour_k,
+            spread_m,
+            at,
+            aim,
+            on,
+            audience,
+            writer,
+            reason,
+            source,
+            withdraw,
+            at_s,
+        }: args::SetLight,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let parent = in_universe(&u.root, &parent)?;
+        let bad = |m: String| err("bad_light", m);
+        let at: sse_record::lights::LightAt = serde_json::from_value(at).map_err(|e| {
+                bad(format!(
+                    "at: {{lat_deg, lon_deg, up_m}} on the ground or {{x_m, y_m, z_m}} in the parent's frame ({e})"
+                ))
+            })?;
+        let aim: Option<sse_record::lights::LightAim> = match aim {
+            None => None,
+            Some(v) => Some(
+                serde_json::from_value(v)
+                    .map_err(|e| bad(format!("aim: {{az_deg, el_deg}} ({e})")))?,
+            ),
+        };
+        let audience: sse_record::Audience = match audience {
+            None => sse_record::Audience::gm(),
+            Some(v) => serde_json::from_value(v)
+                .map_err(|e| bad(format!("audience: \"everyone\", \"gm\" or a list ({e})")))?,
+        };
+        let writer = writer.unwrap_or_else(|| "gm".into());
+        let d = sse_record::lights::LightDraft {
+            parent,
+            id,
+            kind: kind.unwrap_or_default(),
+            name: name.unwrap_or_default(),
+            flux_lm,
+            beam_deg: beam_deg.unwrap_or(180.0),
+            colour_k,
+            spread_m: spread_m.unwrap_or(0.0),
+            at,
+            aim,
+            on: on.unwrap_or(true),
+            audience,
+            writer: writer.clone(),
+            reason,
+            source,
+            withdraw: withdraw.unwrap_or(false),
+        };
+        let (light, ev) = sse_record::lights::set_light(
+            &mut u.record,
+            &d,
+            UniverseTime::seconds(at_s),
+            &Publisher::new(&writer, "set_light", "1"),
+        )
+        .map_err(record_err)?;
+        let rec = sse_record::lights::history(u.record.events(), UniverseTime::seconds(i64::MAX))
+            .into_iter()
+            .find(|l| l.event == ev.hex());
+        Ok(Response::LightSet {
+            light: light.to_string(),
+            event_id: ev.hex(),
+            record: rec
+                .and_then(|r| serde_json::to_value(r).ok())
+                .unwrap_or(serde_json::Value::Null),
+            record_hash: record_hash(u),
+        })
+    }
+
+    pub(crate) fn lights_in(
+        &mut self,
+        args::LightsIn {
+            bounds,
+            at_s,
+            audience,
+            history,
+        }: args::LightsIn,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let bounds = match bounds {
+            Some(b) => in_universe(&u.root, &b)?,
+            None => u.root.clone(),
+        };
+        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let audience = audience.unwrap_or_else(|| "gm".into());
+        let all: Vec<_> = if history.unwrap_or(false) {
+            sse_record::lights::history(u.record.events(), at)
+                .into_iter()
+                .filter(|l| bounds.contains(&l.parent) && l.visible_to(&audience))
+                .collect()
+        } else {
+            sse_record::lights::lights_at(u.record.events(), at, &bounds, &audience)
+        };
+        Ok(Response::LightsListed {
+            lights: all
+                .iter()
+                .filter_map(|l| serde_json::to_value(l).ok())
                 .collect(),
         })
     }

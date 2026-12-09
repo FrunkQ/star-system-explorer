@@ -5,8 +5,7 @@
 // collapses to a dot before the holding card; released, it warms up again. A look without deliveries (Chart) just shows.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, more } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, cli, collectErrors, drive, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -74,8 +73,9 @@ try {
   collectErrors(gm, errors, "gm");
   await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-  await desk(gm, "Play");
-  await go(gm, "switchboard"); // On Run the rail is folded into the view controls (three desks design 3.1).
+  // The start, through the page's door: the Play desk, the Switchboard in front.
+  await drive(gm, "desk", { desk: "run" });
+  await drive(gm, "screen", { screen: "switchboard" });
   await gm.locator("[data-switchboard]").waitFor();
   await gm.locator("[data-go-on-air]").click();
   await gm.locator("[data-on-air]").first().waitFor();

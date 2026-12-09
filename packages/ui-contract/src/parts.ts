@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "shell" | "decoration";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration";
 
 /** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
  * tests/formats/sse.part-1.json. Unknown fields are refused. */
@@ -113,6 +113,10 @@ export interface Part {
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */
   weapon?: import("./range-rings.ts").RangeWeapon;
+  /** A light (track LT): the same numbers as any light, placed or carried (renderer lights.ts `StageLight`). */
+  light?: PartLight;
+  /** A walker's own (a hand lamp): not offered in the ship builder. */
+  carried?: boolean;
   /** A part whose figures are a future tech advance's (base-tech `advances`), read at the setting's level, never copied. */
   advance?: string;
   /** The advance's home level on the ladder. */
@@ -150,6 +154,15 @@ export interface Part {
   /** A stage's engine, by part id. */
   engine?: string;
   format?: typeof PART_FORMAT;
+}
+
+/** A light part's numbers (one light design): lumens out, the beam's half-angle (180 all round), its colour temperature
+ * (absent: white, so colours show true under it) and its light per watt drawn, for the power books. */
+export interface PartLight {
+  flux_lm: number;
+  beam_deg: number;
+  colour_k?: number;
+  efficacy_lm_w: number;
 }
 
 export interface PortSize {
@@ -365,16 +378,18 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
   { label: "Weapons", kinds: ["weapon"] },
+  { label: "Lights", kinds: ["light"] },
 ];
 export function paletteByUse(palette: PartsPalette): { label: string; parts: Part[] }[] {
   const eras = palette.eras ?? [];
   const from = (p: Part) => p.year ?? eraOf(p, eras)?.from ?? -Infinity;
   const out: { label: string; parts: Part[] }[] = [];
+  const offered = palette.parts.filter((p) => !p.carried);
   for (const u of PART_USES) {
-    const ps = palette.parts.filter((p) => u.kinds.includes(p.kind)).sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name));
+    const ps = offered.filter((p) => u.kinds.includes(p.kind)).sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name));
     if (ps.length) out.push({ label: u.label, parts: ps });
   }
-  const rest = palette.parts.filter((p) => !PART_USES.some((u) => u.kinds.includes(p.kind)));
+  const rest = offered.filter((p) => !PART_USES.some((u) => u.kinds.includes(p.kind)));
   if (rest.length) out.push({ label: "Other", parts: rest });
   return out;
 }

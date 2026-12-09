@@ -37,6 +37,10 @@ for SN1's sensor parts) and "Make the V3 importer carry GM content" (the rename;
   (at most 16 objects) and `looks` (at most 16, named by entry id, each an object), each at most 64 KiB as JSON, read
   as opaque until YD9 and YD10 give `sse.form/1` and `sse.material/1` their readers. So the look adds to the format
   and never changes it. Three shared cases in `tests/formats/sse.part-1.json`.
+- **Merged with main after PR 1062 (9 Dec):** LT1's light parts join the strict reader: kind `light`, a `light`
+  block of non-negative numbers (`flux_lm`, `beam_deg`, `colour_k`, `efficacy_lm_w`) and `carried` (a walker's lamp,
+  left out of the builder). The parts-yard area golden's one refusal line re-blessed because its kind list now names
+  `light`; nothing else moved.
 
 ## YD1: `check_part` and `check_set`
 

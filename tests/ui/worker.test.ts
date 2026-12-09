@@ -51,11 +51,132 @@ test("the relay room forwards, addresses and announces leavers", () => {
 test("the Worker serves the site and sends only well-formed room joins to rooms", async () => {
   const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
   assert.equal(await (await worker.fetch(new Request("https://x/"), env)).text(), "site");
-  assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=p1"), env)).status, 426);
-  const ws = { headers: { Upgrade: "websocket" } };
-  assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=BAD!", ws), env)).status, 400);
-  assert.equal(await (await worker.fetch(new Request("https://x/signal/abcd1234?peer=p1", ws), env)).text(), "room");
-  assert.equal(await (await worker.fetch(new Request("https://x/signal/../etc", ws), env)).text(), "site");
+  assert.equal((await worker.fetch(new Request("https://x/signal/v1/abcd1234?peer=p1"), env)).status, 426);
+  const ws = { headers: { Upgrade: "websocket", Origin: "https://x" } };
+  assert.equal((await worker.fetch(new Request("https://x/signal/v1/abcd1234?peer=BAD!", ws), env)).status, 400);
+  assert.equal((await worker.fetch(new Request("https://x/signal/v1/abcd1234?peer=p1", ws), env)).status, 403, "every screen joins with a key");
+  assert.equal(await (await worker.fetch(new Request(`https://x/signal/v1/abcd1234?peer=p1&key=${"k".repeat(24)}`, ws), env)).text(), "room");
+  assert.equal(await (await worker.fetch(new Request("https://x/signal/v1/../etc", ws), env)).text(), "site");
+});
+
+test("the relay room has one GM, and no screen can take another's id: the first key claims an id, any other is refused", async () => {
+  const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
+  const ws = { headers: { Upgrade: "websocket", Origin: "https://x" } };
+  assert.equal((await worker.fetch(new Request("https://x/signal/v1/abcd1234?peer=gm", ws), env)).status, 403, "no key, no GM");
+  assert.equal((await worker.fetch(new Request("https://x/signal/v1/abcd1234?peer=gm&key=short", ws), env)).status, 403);
+
+  const st = fakeState() as ReturnType<typeof fakeState> & { storage: { get(k: string): Promise<unknown>; put(k: string, v: unknown): Promise<void>; setAlarm(t: number): Promise<void>; deleteAll(): Promise<void> } };
+  const kept = new Map<string, unknown>();
+  let alarm = 0;
+  st.storage = { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v), setAlarm: async (t) => void (alarm = t), deleteAll: async () => kept.clear() };
+  (st.storage as unknown as { getAlarm(): Promise<number | null> }).getAlarm = async () => (alarm || null);
+  const accept = st.acceptWebSocket;
+  st.acceptWebSocket = (s: Sock, tags: string[]) => {
+    accept(s, tags);
+    (s as Sock & { tags: string[] }).tags = tags;
+  };
+  st.getTags = (s: Sock) => (s as Sock & { tags?: string[] }).tags ?? [s.tag];
+  // Stand-ins for the Workers runtime's socket pair and its 101 answer, which Node's Response refuses.
+  const g = globalThis as unknown as { WebSocketPair?: unknown; Response: typeof Response };
+  const RealResponse = g.Response;
+  g.WebSocketPair = class {
+    0 = sock("client");
+    1 = sock("server");
+  };
+  g.Response = class extends RealResponse {
+    constructor(body: BodyInit | null, init?: ResponseInit & { webSocket?: unknown }) {
+      super(body, init?.status === 101 ? { status: 200 } : init);
+    }
+  } as typeof Response;
+  try {
+    const room = new SignalRoom(st);
+    const join = (q: string) => room.fetch(new Request(`https://x/signal/v1/abcd1234?${q}`));
+    const gmKey = "a".repeat(48);
+    assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the first GM claims the room");
+    assert.ok(alarm > 0, "the claim is cleared a week on");
+    assert.equal(typeof kept.get("peer:gm"), "string");
+    assert.notEqual(kept.get("peer:gm"), gmKey, "only a hash is kept");
+    assert.equal((await join(`peer=gm&key=${"b".repeat(48)}`)).status, 403, "a player cannot join as the GM");
+    assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the GM reconnects with its key");
+    assert.equal((await join("peer=p1")).status, 403, "a player screen joins with its key too");
+    const p1Key = "p".repeat(32);
+    assert.equal((await join(`peer=p1&key=${p1Key}`)).status, 200, "a player screen claims its id");
+    // A player screen's id is seen by everyone in the room; taking it over (a reconnect under that id) needs its key.
+    assert.equal((await join(`peer=p1&key=${"x".repeat(32)}`)).status, 403, "no screen takes over another's id");
+    assert.equal((await join(`peer=p1&key=${p1Key}`)).status, 200, "the screen itself reconnects");
+    // Even with the stored claims gone, the live sockets' keys still hold their ids.
+    kept.clear();
+    assert.equal((await join(`peer=gm&key=${"c".repeat(48)}`)).status, 403);
+    assert.equal((await join(`peer=p1&key=${"x".repeat(32)}`)).status, 403);
+    await room.alarm();
+  } finally {
+    g.Response = RealResponse;
+    delete g.WebSocketPair;
+  }
+});
+
+test("only this site's pages join its rooms, by the versioned path", async () => {
+  const { originOk } = await import("../../worker/index.js");
+  const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
+  const join = (path: string, origin?: string, e: Record<string, unknown> = env) =>
+    worker.fetch(new Request(`https://v4.example${path}`, { headers: { Upgrade: "websocket", ...(origin ? { Origin: origin } : {}) } }), e);
+  const q = `?peer=p1&key=${"k".repeat(24)}`;
+  assert.equal(await (await join(`/signal/v1/abcd1234${q}`, "https://v4.example")).text(), "room");
+  assert.equal((await join(`/signal/v1/abcd1234${q}`, "https://evil.example")).status, 403, "another site's page");
+  assert.equal((await join(`/signal/v1/abcd1234${q}`)).status, 403, "no Origin at all");
+  assert.equal(await (await join(`/signal/abcd1234${q}`, "https://v4.example")).text(), "site", "the unversioned path is not a room");
+  assert.equal(await (await join(`/signal/v1/abcd1234${q}`, "https://beta.example", { ...env, RELAY_ORIGINS: "https://beta.example, https://x.example" })).text(), "room", "a listed origin");
+  const url = (u: string) => new URL(u);
+  assert.ok(originOk("http://localhost:5173", url("http://localhost:8787/signal/v1/abcd"), ""), "localhost to localhost, for wrangler dev");
+  assert.ok(!originOk("http://localhost:5173", url("https://v4.example/signal/v1/abcd"), ""), "never localhost to the live site");
+  assert.ok(!originOk("null", url("https://v4.example/"), ""));
+});
+
+test("a player screen that floods the room is refused once and not passed on; the GM is not limited", () => {
+  const st = fakeState();
+  const room = new SignalRoom(st);
+  const [gm, p] = ["gm", "p"].map((t) => {
+    const s = sock(t);
+    st.acceptWebSocket(s, [t]);
+    return s;
+  });
+  for (let i = 0; i < 1000; i++) room.webSocketMessage(p, JSON.stringify({ t: "hello", i }));
+  const passed = gm!.sent.length;
+  assert.ok(passed >= 300 && passed <= 400, `the room passed ${passed} of a player's 1000 messages`);
+  const told = p!.sent.map((x) => JSON.parse(x)).filter((m) => m.t === "refused" && m.from === "room");
+  assert.equal(told.length, 1, "told once, not answered with a flood");
+  for (let i = 0; i < 1000; i++) room.webSocketMessage(gm, JSON.stringify({ t: "part", i }));
+  assert.equal(p!.sent.length, 1 + 1000, "every GM message reaches the player");
+});
+
+test("a full room still takes back a screen it holds and the GM, and limits new screen ids", async () => {
+  const st = fakeState() as ReturnType<typeof fakeState> & { storage: Record<string, unknown> };
+  const kept = new Map<string, unknown>();
+  st.storage = { get: async (k: string) => kept.get(k), put: async (k: string, v: unknown) => void kept.set(k, v), setAlarm: async () => {}, getAlarm: async () => 1, deleteAll: async () => kept.clear() };
+  const g = globalThis as unknown as { WebSocketPair?: unknown; Response: typeof Response };
+  const RealResponse = g.Response;
+  g.WebSocketPair = class {
+    0 = sock("client");
+    1 = sock("server");
+  };
+  g.Response = class extends RealResponse {
+    constructor(body: BodyInit | null, init?: ResponseInit & { webSocket?: unknown }) {
+      super(body, init?.status === 101 ? { status: 200 } : init);
+    }
+  } as typeof Response;
+  try {
+    const room = new SignalRoom(st);
+    const join = (peer: string, key: string) => room.fetch(new Request(`https://x/signal/v1/abcd1234?peer=${peer}&key=${key}`));
+    let refused = 0;
+    for (let i = 0; i < 40; i++) if ((await join(`p${i}`, `${i}`.padEnd(24, "k"))).status === 429) refused++;
+    assert.equal(st.socks.length, 30, "no more than thirty new screen ids a minute");
+    assert.equal(refused, 10);
+    assert.equal((await join("p3", "3".padEnd(24, "k"))).status, 200, "a screen the room holds comes back");
+    assert.equal((await join("gm", "g".repeat(32))).status, 200, "the GM joins");
+  } finally {
+    g.Response = RealResponse;
+    delete g.WebSocketPair;
+  }
 });
 
 test("sector data: only named reads pass, answers carry attribution and are cached", async () => {

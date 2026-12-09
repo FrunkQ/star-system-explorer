@@ -85,6 +85,20 @@ try {
     await gm.keyboard.up("ArrowUp");
     const after = await gm.locator("[data-surface]").getAttribute("data-walk");
     assert.notEqual(after, before, `walking moves: ${before} -> ${after}`);
+    // STG5b: a drag turns the head as a walker's does, through the one camera controller: dragging right looks right
+    // (the compass heading grows by about 0.004 rad a pixel, 100 px about 23 degrees), and a drag never walks.
+    const heading = async () => Number((await gm.locator("[data-surface-hud] span").first().innerText()).match(/(\d+)°/)[1]);
+    const h0 = await heading();
+    const gbox = await gm.locator("[data-ground]").boundingBox();
+    await gm.mouse.move(gbox.x + gbox.width / 2, gbox.y + gbox.height / 2);
+    await gm.mouse.down();
+    await gm.mouse.move(gbox.x + gbox.width / 2 + 50, gbox.y + gbox.height / 2, { steps: 4 });
+    await gm.mouse.move(gbox.x + gbox.width / 2 + 100, gbox.y + gbox.height / 2, { steps: 4 });
+    await gm.mouse.up();
+    await gm.waitForFunction((h) => { const t = document.querySelector("[data-surface-hud] span")?.textContent ?? ""; const m = t.match(/(\d+)°/); return m && Number(m[1]) !== h; }, h0, { timeout: 5000 });
+    const turned = ((await heading()) - h0 + 360) % 360;
+    assert.ok(turned > 18 && turned < 28, `a drag right of 100 px turns the walker right about 23 degrees: ${turned}`);
+    assert.equal(await gm.locator("[data-surface]").getAttribute("data-walk"), after, "a drag never walks");
 
     // Every look draws.
     await style(gm, "True");
@@ -124,6 +138,19 @@ try {
     const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
     assert.ok(stars > 500, `stars over the site: ${stars}`);
     await shot(gm, "sl1-ground-true-night");
+    // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
+    // the exposure falls from the starlit night's, and the lamp is drawn.
+    // One press each way, toggled in the page: the picture runs on (the sea moves) and software GL on the CI runners takes
+    // seconds a frame, which Playwright's check() waits on many times over.
+    const carry = (on) => gm.locator("[data-carry-lamp]").evaluate((el, v) => { if (el.checked !== v) el.click(); }, on);
+    await carry(true);
+    // Software GL on the CI runners draws a True frame in seconds, so wait for the frame that takes up the lamp.
+    await gm.waitForSelector("[data-surface][data-lamps-drawn='1']", { timeout: 60000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
+    await gm.waitForTimeout(600);
+    const lit = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
+    assert.ok(lit < darkest.exposure, `the eye settles on the lamp-lit ground: exposure ${lit} after ${darkest.exposure}`);
+    await shot(gm, "lt1-ground-true-night-lamp");
+    await carry(false);
     await gm.locator("[data-hour]").fill("-5.25");
     await gm.locator("[data-drone]").check();
     await gm.waitForTimeout(500);

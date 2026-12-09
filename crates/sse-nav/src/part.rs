@@ -31,6 +31,7 @@ pub const KINDS: &[&str] = &[
     "engine",
     "habitat",
     "legs",
+    "light",
     "node",
     "pod",
     "power",
@@ -279,6 +280,13 @@ pub struct Part {
     /// A weapon's reach terms (sse-sense `reach`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weapon: Option<BTreeMap<String, Value>>,
+    /// A lamp's figures (LT1): `flux_lm`, `beam_deg`, `efficacy_lm_w`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light: Option<BTreeMap<String, f64>>,
+    /// Carried by a person, not fitted to a ship (LT1 hand lamp): the
+    /// builder's palette leaves it out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub carried: bool,
     /// What is still to be read from a source.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub to_read: Vec<String>,
@@ -487,6 +495,13 @@ impl Part {
             for (k, v) in w {
                 if k != "kind" && !v.as_f64().is_some_and(f64::is_finite) {
                     return Err(format!("weapon {k} must be a finite number"));
+                }
+            }
+        }
+        if let Some(l) = &self.light {
+            for (k, v) in l {
+                if !v.is_finite() || *v < 0.0 {
+                    return Err(format!("light {k} must be a finite number, not below 0"));
                 }
             }
         }

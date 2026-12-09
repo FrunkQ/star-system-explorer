@@ -4942,6 +4942,283 @@
       ]
      },
      {
+      "id": "floodlight",
+      "name": "floodlight",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 20000.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a large LED floodlight's output (about 150 W drawn), a starting value for play"
+       },
+       "beam_deg": {
+        "v": 30.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 20000.0,
+       "beam_deg": 30.0,
+       "efficacy_lm_w": 130.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.25
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.25
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ]
+     },
+     {
+      "id": "searchlight",
+      "name": "searchlight",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 200000.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a narrow beam of about 2×10^7 candela, a starting value for play"
+       },
+       "beam_deg": {
+        "v": 3.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 200000.0,
+       "beam_deg": 3.0,
+       "efficacy_lm_w": 130.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.75
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.0,
+       "radius_m": 0.75
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ]
+     },
+     {
+      "id": "beacon",
+      "name": "beacon",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 2000.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "an all-round marker lamp seen kilometres off at night, a starting value for play"
+       },
+       "beam_deg": {
+        "v": 180.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 2000.0,
+       "beam_deg": 180.0,
+       "efficacy_lm_w": 130.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.1
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.2,
+       "radius_m": 0.1
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ]
+     },
+     {
+      "id": "hand-lamp",
+      "name": "hand lamp",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 1000.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a bright hand torch or head lamp, a starting value for play"
+       },
+       "beam_deg": {
+        "v": 20.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 1000.0,
+       "beam_deg": 20.0,
+       "efficacy_lm_w": 130.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.025
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.15,
+       "radius_m": 0.025
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ],
+      "carried": true
+     },
+     {
       "id": "crew-capsule",
       "name": "crew capsule",
       "kind": "habitat",

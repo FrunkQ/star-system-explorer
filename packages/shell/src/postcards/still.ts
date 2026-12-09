@@ -3,7 +3,7 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { COMPOSITE, COMPOSITE_WORD, choiceBand, frontView, globeOfPose, sceneFromResolved, skyStore, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyStore, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -16,10 +16,10 @@ export type Still = { ok: true; photo: Photo; lon: number; lat: number } | { ok:
 /** What in the look itself keeps the front from being drawn (the view, the camera, the band); null when it can be. */
 function lookBlocker(p: Postcard, view: PostcardView): string | null {
   const b = p.bookmark;
-  if (b.instrument !== "body" && b.instrument !== "system") return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
+  if (b.instrument !== GLOBE_INSTRUMENT && b.instrument !== SYSTEM_INSTRUMENT) return "A still of this view comes with the renderer's next step; the kept picture is shown until then.";
   if (!b.pose) return "It has no camera, so it cannot be drawn the same way again.";
   // The system view (PC2): drawn in True from its camera, whatever band (the view draws the bands it can and says so).
-  if (b.instrument === "system") return null;
+  if (b.instrument === SYSTEM_INSTRUMENT) return null;
   const band = choiceBand(view);
   if (band !== "visible" && band !== "mag") return `The globe is drawn in visible light for now, not ${band === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[band]}.`;
   return null;
@@ -54,14 +54,14 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     const v = await layVisit(p, ctx.session.stack().base);
     if (typeof v === "string") return { ok: false, why: v };
     // The visit's own system, read back from its kernel, for a view that draws the whole system.
-    const rs = p.bookmark.instrument === "system" ? await v.session.resolvedSystem(v.system) : null;
+    const rs = p.bookmark.instrument === SYSTEM_INSTRUMENT ? await v.session.resolvedSystem(v.system) : null;
     if (rs && !rs.ok) return { ok: false, why: `Its world could not be read back: ${rs.message}` };
     where = { ctx: { ...ctx, session: v.session }, scene: rs?.ok ? sceneFromResolved(rs.result) : scene, system: v.system, about: v.about, kind: v.kind, label: v.label };
   } else {
     const sub = scene.subjects.find((s) => s.address === pose.about)!;
     where = { ctx, scene, system: scene.system, about: pose.about, kind: sub.kind, label: sub.label };
   }
-  if (p.bookmark.instrument === "system") {
+  if (p.bookmark.instrument === SYSTEM_INSTRUMENT) {
     // The same square front as the globe's.
     const shot = await photographView({ ctx: where.ctx, scene: where.scene, pose: { ...pose, about: where.about }, view, width: size, height: size, ...(opts.onProgress ? { onProgress: () => opts.onProgress!(0, 1) } : {}) });
     opts.onProgress?.(1, 1);

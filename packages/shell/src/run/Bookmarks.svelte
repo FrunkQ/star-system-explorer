@@ -24,7 +24,7 @@
     go: (b: Bookmark) => void;
     onchange: (next: Bookmark[]) => void;
     /** "Make a postcard" (PC5, postcards design 6): opens it on the wall; returns why it cannot be one yet, or null. */
-    postcard?: (b: Bookmark) => string | null;
+    postcard?: (b: Bookmark) => string | null | Promise<string | null>;
   } = $props();
 
   let open = $state(false);
@@ -115,7 +115,7 @@
               {/if}
               {#if isPostcard(b)}<span class="stamp" data-bookmark-stamp={b.id} title="A postcard" aria-label="A postcard"></span>{/if}
               <span class="acts">
-                {#if postcard && bookmarkReachable(b, scope)}<button type="button" class="act" aria-label="Make a postcard of {b.name}" title={isPostcard(b) ? "Open its postcard" : "Make a postcard"} data-bookmark-postcard={b.id} onclick={() => { const why = postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
+                {#if postcard && bookmarkReachable(b, scope)}<button type="button" class="act" aria-label="Make a postcard of {b.name}" title={isPostcard(b) ? "Open its postcard" : "Make a postcard"} data-bookmark-postcard={b.id} onclick={async () => { const why = await postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
                 <button type="button" class="act" aria-label="Rename {b.name}" title="Rename" onclick={() => (renaming = b.id)}>✎</button>
                 <button type="button" class="act" aria-label="Update {b.name} to where I am" title="Update to where I am" data-bookmark-update={b.id} onclick={() => ((note = `${b.name} now keeps where you are.`), onchange(updateBookmark(list, b.id, where())))}>↻</button>
                 <button type="button" class="act" aria-label="Remove {b.name}" title="Remove" data-bookmark-remove={b.id} onclick={() => onchange(removeBookmark(list, b.id))}>×</button>

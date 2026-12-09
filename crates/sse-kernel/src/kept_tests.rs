@@ -250,6 +250,40 @@ fn a_quick_survey_and_a_full_one_share_the_envelope() {
     assert!(hits(&k, "climate.ice_ages") > 0);
 }
 
+/// GA2: the climate and heat panels ask a quick survey for its climate and
+/// envelope only; a world's first register reads its six whole faces at the
+/// year's mean (about 1 s), so `register: false` reads none.
+#[test]
+fn a_survey_without_its_register_reads_none() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.register")
+            .map_or(0, |x| x.misses)
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,
+            "limit":1,"register":false}),
+    );
+    assert_eq!(r["type"], "surface_surveyed", "{r}");
+    assert!(r["survey"]["climate"].is_object(), "{r}");
+    assert!(
+        r["survey"].get("register").is_none(),
+        "{}",
+        r["survey"]["register"]
+    );
+    assert_eq!(misses(&k), 0, "{:?}", k.kept().counts());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,"limit":1}),
+    );
+    assert!(r["survey"]["register"]["features_total"].as_u64().unwrap() > 0);
+    assert_eq!(misses(&k), 1, "{:?}", k.kept().counts());
+}
+
 /// KR2c: each world's surface record carries the key of what its picture is
 /// drawn from, so a screen redraws a world only when that key moves. An edit
 /// to Mars moves Mars's key and leaves worlds it cannot touch alone.
@@ -344,4 +378,46 @@ fn sites_and_caves_are_kept() {
             "{stage} reused: {c:?}"
         );
     }
+}
+
+/// GA3: a read of Mars's and Earth's globes at a date 120 days on works no
+/// ground atlas out again: the atlas's record reads where each world's
+/// perihelion falls in its seasons at the date the atlas is filed under (its
+/// thousand-year grain), not at the raw date, where the measured orbits'
+/// elements wobble from day to day. Ten thousand years on works them out anew.
+#[test]
+fn a_step_inside_the_grain_keeps_every_worlds_atlas() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    k.kept().set_mode(Mode::On);
+    let worlds = [address_of(&mut k, "Mars"), address_of(&mut k, "Earth")];
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.atlas")
+            .map_or(0, |x| x.misses)
+    };
+    let globes = |k: &mut crate::Kernel, at: i64| {
+        let tiles: Vec<_> = worlds
+            .iter()
+            .map(|b| serde_json::json!({"body":b,"face":2,"level":0,"x":0,"y":0}))
+            .collect();
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,
+                "tiles":tiles,"at_s":at}),
+        );
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        misses(k)
+    };
+    let yr = sse_core::sheet::YR_JULIAN;
+    let now = sse_core::math::round(2026.4 * yr) as i64;
+    let first = globes(&mut k, now);
+    assert!(first >= 2, "both atlases worked out once: {first}");
+    assert_eq!(globes(&mut k, now + 120 * 86_400), first, "120 days on");
+    assert_eq!(globes(&mut k, now + 240 * 86_400), first, "240 days on");
+    let far = globes(&mut k, now + sse_core::math::round(1.0e4 * yr) as i64);
+    assert!(
+        far >= first + 2,
+        "ten thousand years on: {far} after {first}"
+    );
 }

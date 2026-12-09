@@ -163,7 +163,8 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     await until(() => desk.p.status.state === "offline", "the GM's goodbye: read-only at once");
 
     // A player built from a different app version is told to reload, and never drifts.
-    const host2 = new GmHost(gm, room.hub("gm2"), { run: "run-2", kernel: version, app: "test-app", universe, packs: [base, playerData], opening_hash: "", clock_yr: 0 });
+    // (The GM's machine is always peer "gm" in a room: players hear the universe's changes from it alone.)
+    const host2 = new GmHost(gm, room.hub("gm"), { run: "run-2", kernel: version, app: "test-app", universe, packs: [base, playerData], opening_hash: "", clock_yr: 0 });
     const old = player("old", "older-app");
     await until(() => old.p.status.state === "reload", "old reload");
     assert.match((old.p.status as { reason: string }).reason, /Reload/);
@@ -203,14 +204,10 @@ test("a player that diverges asks for a snapshot and rebuilds in step", async ()
     await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.6, at_yr: 0 });
     await settle();
     assert.equal((p.status as { seq: number }).seq, 0, "the event never arrived");
-    const room2 = room; // same room, GM reachable again through a fresh hub
-    void room2;
-    // Re-attach: a new hub for the GM that serves the same log.
-    const hub2 = room.hub("gm-again");
-    hub2.onMessage((m) => {
-      if (m.t === "snapshot") hub2.send({ t: "manifest", to: m.from, manifest: host.manifest() });
-    });
-    hub2.send({ t: "beat", run: "r", seq: host.state().seq, state_hash: host.state().state_hash });
+    // The GM is heard again (players take the universe's changes from peer "gm" alone): its next beat shows the player
+    // is behind, the player asks for a snapshot, and the GM's machine answers it.
+    room.undrop("gm");
+    host.beat();
     await until(() => p.status.state === "live" && (p.status as { seq: number }).seq === 1, "rebuilt in step");
     assert.ok(states.includes("resync"));
     assert.equal(sessions, 2, "a fresh session was built from the snapshot");
