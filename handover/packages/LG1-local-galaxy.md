@@ -102,6 +102,16 @@ On branch `claude/project-thread-c0zq2q`; no PR while the open-PR backlog is cle
   `sky_from_here` line of `tests/golden/contract.jsonl` (a late-frame sky read now finds stars it
   missed) and one `local_stars` line of `tests/golden/areas/grand-zoom.jsonl`. Core lane: one at a time.
 
-Next: close passes collapsed to reality in `site_history` (a real pass inside a read window replaces the
-drawn ones for that window, no double counting, kept when found), a rare pass stripping or swapping an
-outer world, and the stream on the map in play.
+- **LG2d, close passes collapse to reality.** `site_history`: over the campaign's lived time (from the
+  frame holding its start to the end of the frame holding its now, anchored at the start so it only
+  grows and a found pass never changes; at most 10 Myr) the close passes are the galaxy's own stars
+  passing on their orbits (`real_passes`, the stream through `encounter_pc`), and the drawn ones there
+  are dropped: none counted twice. Outside it (before the campaign, and the future) they are drawn from
+  the same rate. New `real_passes {from_myr, to_myr, found}` and `passes[]`: for every pass, real or
+  drawn, the orbit beyond which it unbinds the system's bodies (impulse approximation, Spitzer 1958;
+  Binney and Tremaine 2008 section 8.2: a^3 = M_host b^4 v^2 / (4 G M_pass^2), never past b) and whether
+  the passer is slow enough to keep one (below the pair's escape speed at b: field passes never are, so
+  a swap is a birth-cluster event). Area golden: the grand-zoom `site_history` line.
+
+Next: apply a strip to the system's worlds (a world whose orbit lies past a pass's edge goes, or joins the
+passer when a capture is possible), the stream on the map in play, and passes on the history screen.

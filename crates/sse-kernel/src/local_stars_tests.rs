@@ -375,3 +375,79 @@ fn the_stream_level_passes_the_engine_harness() {
     )
     .unwrap();
 }
+
+/// LG2: the impulse edge, against the sum by hand in au, years and suns
+/// (G = 4 pi^2): a sun passing a sun 200 au out at 1 km/s (0.2109 au a
+/// year) unbinds what orbits beyond (200^4 0.2109^2 / (4 G))^(1/3) = 76.7
+/// au. Never beyond the pass itself; a field pass keeps nothing.
+#[test]
+fn a_pass_strips_beyond_the_impulse_edge() {
+    let au_pc = 1.0 / 206_264.806;
+    let a = crate::local_stars::strip_au(1.0, 1.0, 200.0 * au_pc, 1.0);
+    assert!((a - 76.7).abs() < 0.8, "{a}");
+    // b^(4/3) and v^(2/3): twice as far, 2.52 times the edge; three times as fast, 2.08.
+    let far = crate::local_stars::strip_au(1.0, 1.0, 400.0 * au_pc, 1.0);
+    assert!((far / a - 2.519_842_099_789_746).abs() < 1e-3);
+    // At 30 km/s and 1,000 au the edge passes the pass distance: capped there.
+    let fast = crate::local_stars::strip_au(1.0, 0.5, 1000.0 * au_pc, 30.0);
+    assert!((fast - 1000.0).abs() < 1e-3, "{fast}");
+    assert!(!crate::local_stars::capture_possible(
+        1.0,
+        0.5,
+        1000.0 * au_pc,
+        30.0
+    ));
+    assert!(crate::local_stars::capture_possible(
+        1.0,
+        0.5,
+        1000.0 * au_pc,
+        0.5
+    ));
+}
+
+/// LG2: over the campaign's lived time a system's passes are the real ones
+/// and no drawn one is left there; outside it they are drawn as before.
+#[test]
+fn a_systems_history_has_real_passes_over_the_campaign_and_drawn_ones_elsewhere() {
+    let mut k = adopted();
+    let a = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 1.0}),
+    );
+    let now = a["local"]["t_myr"].as_f64().unwrap();
+    let r = send(
+        &mut k,
+        json!({"op": "site_history", "system": SYS, "from_myr": now - 50.0, "to_myr": now + 50.0}),
+    );
+    assert_eq!(r["type"], "site_history", "{r}");
+    let h = &r["history"];
+    let (ra, rb) = (
+        h["real_passes"]["from_myr"].as_f64().unwrap(),
+        h["real_passes"]["to_myr"].as_f64().unwrap(),
+    );
+    // Nothing lived yet: the frame holding now.
+    assert!(
+        ra <= now && now < rb && (rb - ra - 0.1).abs() < 1e-9,
+        "{ra} {rb} {now}"
+    );
+    let mut drawn = 0;
+    for hit in h["hits"].as_array().unwrap() {
+        if hit["kind"] != "encounter" {
+            continue;
+        }
+        let t = hit["occurred_myr"].as_f64().unwrap();
+        let real = hit["id"].as_str().unwrap().contains("/pass/");
+        assert_eq!(real, (ra..rb).contains(&t), "{hit}");
+        drawn += usize::from(!real);
+    }
+    // About 0.06 a Myr within 0.1 pc near the Sun: a few in 100 Myr, and every one has its edge.
+    assert!(drawn < 60, "{drawn}");
+    let passes = h["passes"].as_array().unwrap();
+    assert_eq!(
+        passes.len(),
+        drawn + h["real_passes"]["found"].as_u64().unwrap() as usize
+    );
+    for p in passes {
+        assert!(p["strips_beyond_au"].as_f64().unwrap() > 0.0, "{p}");
+    }
+}

@@ -473,3 +473,90 @@ pub(crate) fn stream(
         ],
     }))
 }
+
+/// LG2: the longest stretch of a campaign's lived time whose close passes
+/// are read from the real star field (100 frames of the fill at the base
+/// rate); lived time past it keeps the event layer's drawn passes.
+pub(crate) const MAX_REAL_PASS_MYR: f64 = 10.0;
+
+/// LG2: where a system's close passes are real. The campaign's lived time,
+/// from the frame holding its start to the end of the frame holding its
+/// now, anchored at the start so it only grows as the campaign goes on
+/// and a pass once found never changes; capped at `MAX_REAL_PASS_MYR`.
+/// Outside it (the system's past before the campaign, and the future) the
+/// event layer's statistical passes stand. Never both: no pass is counted
+/// twice.
+pub(crate) fn real_pass_span(st: &Stars, start_myr: f64, now_myr: f64) -> (f64, f64) {
+    let fm = st.params.frame_myr;
+    let a = st.frame_of(start_myr) as f64 * fm;
+    let b = ((st.frame_of(now_myr) + 1) as f64 * fm).min(a + MAX_REAL_PASS_MYR);
+    (a, b)
+}
+
+/// LG2: a system's real close passes from `t0` to `t1`: the stream through
+/// the galaxy's encounter distance round its star, read a stream window at
+/// a time. Each is `(stream row)` with `close: true`.
+pub(crate) fn real_passes(
+    st: &Stars,
+    pins: &[StarSystem],
+    centre: &StarSystem,
+    t0: f64,
+    t1: f64,
+) -> Result<Vec<serde_json::Value>, Response> {
+    let at = |tt: f64| (centre.orbit.xyz(tt), centre.orbit.velocity(tt));
+    let name = centre.address.to_string();
+    let none = |_: &str| None;
+    let mut out = vec![];
+    let mut a = t0;
+    while a < t1 {
+        let b = t1.min(a + MAX_STREAM_MYR);
+        let s = stream(
+            st,
+            pins,
+            Some(&name),
+            &at,
+            a,
+            b,
+            st.env.params.encounter_pc,
+            &none,
+        )?;
+        if let Some(p) = s["passing"].as_array() {
+            out.extend(p.iter().filter(|r| r["close"] == true).cloned());
+        }
+        a = b;
+    }
+    Ok(out)
+}
+
+/// LG2: beyond what orbit (au) a passing star unbinds a system's bodies, in
+/// the impulse approximation (Spitzer 1958; Binney and Tremaine 2008,
+/// section 8.2): a body at `a` round a host of `m_host` gets a tidal kick
+/// of 2 G m_pass a / (b^2 v) against its host, and on average is unbound
+/// when half that squared reaches its binding energy, G m_host / (2 a). So
+/// a^3 = m_host b^4 v^2 / (4 G m_pass^2). The kick is tidal only while the
+/// body is well inside the pass (a below b); a body beyond the pass
+/// distance feels the passer pull it and not its host, so the edge is at
+/// most `b`. Field stars pass at tens of km/s, so in practice only the
+/// outer comet cloud is ever stripped; a world goes only in a pass a few
+/// hundred au out.
+pub(crate) fn strip_au(m_host_msun: f64, m_pass_msun: f64, b_pc: f64, v_kms: f64) -> f64 {
+    use sse_core::sheet::{AU, G, M_SUN, PC};
+    if m_pass_msun <= 0.0 || v_kms <= 0.0 {
+        return f64::INFINITY;
+    }
+    let b = b_pc * PC;
+    let v = v_kms * 1000.0;
+    let (m1, m2) = (m_host_msun * M_SUN, m_pass_msun * M_SUN);
+    let a3 = m1 * b * b * b * b * v * v / (4.0 * G * m2 * m2);
+    m::cbrt(a3).min(b) / AU
+}
+
+/// LG2: whether a passing star could take a body for its own rather than
+/// fling it off: only when it passes slower than it could escape the pair
+/// at the pass distance, sqrt(2 G (m_host + m_pass) / b); field passes are
+/// far faster, so a swap is a birth-cluster event.
+pub(crate) fn capture_possible(m_host_msun: f64, m_pass_msun: f64, b_pc: f64, v_kms: f64) -> bool {
+    use sse_core::sheet::{G, M_SUN, PC};
+    let v_esc = m::sqrt(2.0 * G * (m_host_msun + m_pass_msun) * M_SUN / (b_pc * PC)) / 1000.0;
+    v_kms < v_esc
+}

@@ -2364,6 +2364,7 @@ impl Kernel {
             )
         })?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let pins = cosmos::star_pins(&state)?;
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
         cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
             let now = now_myr + elapsed_myr;
@@ -2385,9 +2386,73 @@ impl Kernel {
                 address: star.clone(),
                 path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
             };
-            let x = ev
+            let mut x = ev
                 .exposure(&site, from, to)
                 .map_err(|e| err("bad_request", e))?;
+            // LG2: over the campaign's lived time the close passes are the
+            // real ones of the star field, and the drawn ones there go.
+            let (ra, rb) = local_stars::real_pass_span(st, now_myr, now);
+            let (ra, rb) = (ra.max(from), rb.min(to));
+            let mut real = 0;
+            if ra < rb {
+                x.hits.retain(|h| {
+                    !(h.kind == sse_cosmos::events::Kind::Encounter
+                        && h.occurred_myr >= ra
+                        && h.occurred_myr < rb)
+                });
+                for p in local_stars::real_passes(st, &pins, &pin, ra, rb)? {
+                    let num = |k: &str| p[k].as_f64().unwrap_or(0.0);
+                    let (b, v, mass, t) = (
+                        num("closest_pc"),
+                        num("speed_kms"),
+                        num("mass_msun"),
+                        num("closest_myr"),
+                    );
+                    let shower = b <= w.cp.events.shower_pc;
+                    let who = p["address"].as_str().unwrap_or("");
+                    x.hits.push(sse_cosmos::events::Hit {
+                        kind: sse_cosmos::events::Kind::Encounter,
+                        id: format!("{star}/pass/{who}"),
+                        occurred_myr: t,
+                        activated_myr: t,
+                        until_myr: t,
+                        distance_pc: b,
+                        harmful: false,
+                        remnant: false,
+                        shower,
+                        dose: mass / (b.max(1.0e-4) * v.max(1.0)),
+                        passage: Some([b, v, mass]),
+                        why: format!(
+                            "{who}, a {mass:.2} solar-mass star of the galaxy's own field, passes {:.0} au away at {v:.0} km/s{}",
+                            b * 206_264.8,
+                            if shower { "; it shakes the outer comet cloud and a comet shower falls inward over the next few Myr" } else { "" }
+                        ),
+                    });
+                    real += 1;
+                }
+                x.hits.sort_by(|a, b| {
+                    a.activated_myr
+                        .total_cmp(&b.activated_myr)
+                        .then_with(|| a.id.cmp(&b.id))
+                });
+            }
+            // What each pass strips: the orbit beyond which it unbinds the
+            // system's bodies, and whether the passer could keep one.
+            let host = pin.mass_msun + pin.companions.iter().map(|c| c.mass_msun).sum::<f64>();
+            let passes: Vec<serde_json::Value> = x
+                .hits
+                .iter()
+                .filter_map(|h| {
+                    let [b, v, mass] = h.passage?;
+                    Some(serde_json::json!({
+                        "id": h.id,
+                        "t_myr": h.occurred_myr,
+                        "real": h.id.contains("/pass/"),
+                        "strips_beyond_au": local_stars::strip_au(host, mass, b, v),
+                        "capture_possible": local_stars::capture_possible(host, mass, b, v),
+                    }))
+                })
+                .collect();
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             for h in &x.hits {
                 *counts.entry(adopt::json_name(&h.kind)).or_insert(0) += 1;
@@ -2402,8 +2467,12 @@ impl Kernel {
                 "harmful": x.hits.iter().filter(|h| h.harmful).count(),
                 "showers": x.hits.iter().filter(|h| h.shower).count(),
                 "hits": x.hits,
+                "real_passes": {"from_myr": ra, "to_myr": rb.max(ra), "found": real},
+                "passes": passes,
                 "model": [
                     "G6's event layer on the slot star's own orbit: supernovae, kilonovae and gamma-ray bursts from every cell the path comes within reach of, per time bin, from the galaxy's rates there; nucleus episodes, mergers and starbursts of the galaxy; close passes and spiral-arm crossings (sse-cosmos events.rs)",
+                    "LG2: over the campaign's lived time (real_passes, anchored at its start, at most 10 Myr) the close passes are the galaxy's own stars passing on their orbits; the drawn ones there are dropped, so none is counted twice. Outside it they are drawn from the same rate",
+                    "passes: the orbit beyond which each pass unbinds the system's bodies (impulse approximation; never more than the pass distance), and whether the passer is slow enough to keep one",
                 ],
             }))
         })
