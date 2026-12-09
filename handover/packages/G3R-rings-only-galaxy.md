@@ -68,8 +68,10 @@ narrowed; each red below stays red in its test until the owner closes it.
 - **Big quiet haloes stay star-forming** (the biggest web galaxy, 5e13, SFR 20; a single 1e12.5 history flickers):
   black holes reach 0.1 to 0.2% of their bulges (Kormendy and Ho 2013: about 0.5%) because the median smooth
   histories carry no major mergers to feed them. Owner: GW1 (one merger tree with dated mergers).
-- **Satellites**: 69 of 123 small survivors have stopped forming stars (Wetzel, Tollerud and Weisz 2015: nearly
-  all). Infall's gas stripping, not touched here.
+- **Baryonic Tully-Fisher slope** 2.93 (test wants above 3; McGaugh 2012 and Lelli et al. 2016 measure 3.85;
+  it was 3.04 with the old fixed gas-disc ratio, so the model's slope was already low). The gas disc is now
+  measured off the rings and comes out 2.3 to 3.5 times the stars' scale, so less gas sits inside 5 stellar scale
+  lengths. Same cause as the metals: the halo's landing scale is wider than the stars' (owner GW1).
 - **Gaia-Sausage-like meal**: the host's gas metals drop to 0.83 of their value at the meal (test wants below 0.8);
   the host's gas at 3.8 Gyr is about 1.9e10.
 - **After merging the field draw branch** (new draws, so new single realisations): the test galaxy's core-collapse
@@ -86,5 +88,10 @@ Speed: the bar check's concentration bisected the halo's history 3,600 times eve
 time); it now reads one 129-point table per ask. A fed galaxy takes about 0.5 s instead of 5 s natively, and gh3's
 leading-arm population test (300 fed galaxies) about 2 minutes instead of 23.
 
-Closed in the time box: C/O (0.35 to 0.44) with a prompt carbon channel from massive stars (Boyea, Johnson and
+Closed in the time box: satellites. Their grip on their gas (Gunn and Gott) used a fixed gas-disc ratio of 2;
+the galaxy now keeps its gas disc's measured scale (`GalaxyState::gas_kpc`, read by infall's grip and the
+structure block; the ratio stays only as the fallback for states without it). 109 of 125 small survivors now stop
+forming stars (was 64; Wetzel, Tollerud and Weisz 2015: nearly all).
+
+Also closed: C/O (0.35 to 0.44) with a prompt carbon channel from massive stars (Boyea, Johnson and
 Weinberg 2025 best fit; see rings.rs yield_cn_cc).

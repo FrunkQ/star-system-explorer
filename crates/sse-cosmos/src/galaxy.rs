@@ -182,6 +182,22 @@ pub struct GalaxyState {
     pub v_c: f64,
     /// Disc scale length, kpc.
     pub disc_kpc: f64,
+    /// The gas disc's scale length, measured off the rings' gas, kpc (0 in
+    /// states saved before it was kept: readers fall back on the structure
+    /// block's ratio).
+    #[serde(default)]
+    pub gas_kpc: f64,
+}
+
+impl GalaxyState {
+    /// The gas disc's scale over the stellar disc's: measured, or `fallback`.
+    pub fn gas_scale(&self, fallback: f64) -> f64 {
+        if self.gas_kpc > 0.0 && self.disc_kpc > 0.0 {
+            self.gas_kpc / self.disc_kpc
+        } else {
+            fallback
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -725,6 +741,7 @@ pub fn evolve_feeding(
             quenched,
             v_c: v_c1,
             disc_kpc: disc,
+            gas_kpc: rings.gas_scale_length(&geo).unwrap_or(0.0),
         };
         if k % p.history_every == 0 || k + 1 == n {
             history.push(st.clone());

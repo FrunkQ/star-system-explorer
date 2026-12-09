@@ -166,7 +166,7 @@ fn chart(w: &World, name: &str, op: &OrbitParams) -> Vec<(crate::assembly::Proge
                 stars_msun: s.stars,
                 gas_msun: s.gas,
                 disc_kpc: s.disc_kpc,
-                gas_scale: gp.structure.gas_scale_factor,
+                gas_scale: s.gas_scale(gp.structure.gas_scale_factor),
             };
             let b = infall(
                 &w.c,

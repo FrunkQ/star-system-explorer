@@ -516,6 +516,17 @@ impl DiscGas {
         Some(0.5 * mr / ms)
     }
 
+    /// The gas disc's scale length, measured as the stars' (half the
+    /// mass-weighted mean radius).
+    pub fn gas_scale_length(&self, geo: &Geometry) -> Option<f64> {
+        let mg: f64 = self.gas.iter().sum();
+        if mg <= 0.0 {
+            return None;
+        }
+        let mr: f64 = self.gas.iter().zip(&geo.mid).map(|(s, r)| s * r).sum();
+        Some(0.5 * mr / mg)
+    }
+
     pub fn gas_total(&self) -> f64 {
         self.gas.iter().sum()
     }

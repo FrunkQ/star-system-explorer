@@ -271,7 +271,7 @@ impl Structure {
             disc_msun: (g.stars - bulge).max(0.0),
             disc_kpc,
             gas_msun: g.gas.max(0.0),
-            gas_kpc: disc_kpc * sp.gas_scale_factor,
+            gas_kpc: disc_kpc * g.gas_scale(sp.gas_scale_factor),
             bulge_msun: bulge,
             bulge_a_kpc: r_half * sp.hernquist_scale,
             black_hole_msun: g.black_hole.max(0.0),
@@ -653,6 +653,7 @@ mod tests {
             quenched: false,
             v_c: 0.0,
             disc_kpc: 2.6,
+            gas_kpc: 0.0,
         }
     }
 
@@ -722,8 +723,10 @@ mod tests {
                 let mb = g.now.stars + g.now.gas;
                 pts.push((m::log10(vf), m::log10(mb)));
                 eprintln!(
-                    "log M {lm}: v_f {vf:.0} M_b {mb:.2e} A {:.0}",
-                    mb / (vf * vf * vf * vf)
+                    "log M {lm}: v_f {vf:.0} M_b {mb:.2e} A {:.0} rd {:.2} gas/disc {:.2}",
+                    mb / (vf * vf * vf * vf),
+                    s.disc_kpc,
+                    g.now.gas_scale(0.0)
                 );
             }
         }

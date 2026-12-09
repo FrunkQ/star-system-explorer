@@ -269,7 +269,7 @@ pub fn members(
             stars_msun: at.stars,
             gas_msun: at.gas,
             disc_kpc: at.disc_kpc,
-            gas_scale: gp.structure.gas_scale_factor,
+            gas_scale: at.gas_scale(gp.structure.gas_scale_factor),
         };
         let body = infall::infall(
             c,
