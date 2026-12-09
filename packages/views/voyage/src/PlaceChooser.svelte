@@ -19,6 +19,7 @@
     map = true,
     placesAsk,
     picked = null,
+    course = null,
     gm = false,
     moving = null,
     onworld,
@@ -35,6 +36,8 @@
     map?: boolean;
     placesAsk: Parameters<NonNullable<ViewContext["session"]["placesFor"]>>[0] | null;
     picked?: string | null;
+    /** The course to draw on the map (the flight computer's), the kernel's track in the star's frame. */
+    course?: readonly (readonly [number, number, number])[] | null;
     gm?: boolean;
     /** The construct being moved, by name, when the purpose is move. */
     moving?: string | null;
@@ -47,7 +50,7 @@
 
 <div class="chooser" data-place-chooser={purpose}>
   <p class="muted ask" data-chooser-ask>{ASK[purpose]}{world && purpose !== "stop" ? ` ${worldName} is picked.` : ""}</p>
-  {#if map}<PickMap {ctx} {scene} picked={world} onpick={onworld} />{/if}
+  {#if map}<PickMap {ctx} {scene} picked={world} onpick={onworld} {course} />{/if}
   {#if purpose !== "stop" && placesAsk}
     <PlacePicker {ctx} ask={placesAsk} {picked} {gm} moving={purpose === "move" ? moving : null} onpick={onplace} {onmove} />
   {/if}
