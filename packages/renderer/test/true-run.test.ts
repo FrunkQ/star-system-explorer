@@ -118,6 +118,18 @@ test("at rest: the still passes at full size, and the rest clock aims by tier", 
   assert.ok(r.rest.next(1600));
 });
 
+test("at rest on a device far over its budget: sharpened on what it draws moving, not the full-size still passes", async () => {
+  // CI's software GPU drew the Land view's still passes at 4 to 5 s a frame here (longer there) and the page answered
+  // nothing meanwhile (9 Dec 2026, run-through e2e); its moving frames were already far over budget.
+  const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(4) });
+  await r.place();
+  for (let i = 0; i < 40; i++) r.frame(900, i * 900);
+  const moving = r.settings();
+  const s = r.settings(true);
+  assert.notEqual(s.render_scale, 1, "not drawn at full size");
+  assert.deepEqual(s, moving, "the moving plan, sharpened by the running mean");
+});
+
 test("a forced tier stays, and says so", async () => {
   const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", tier: "gpu-high", source: "render.system", device: stub(9) });
   await r.place();

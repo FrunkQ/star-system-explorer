@@ -133,12 +133,23 @@ export class TrueRun {
     if (re || n.pixels !== undefined) void this.place();
   }
 
-  /** What to draw now. At rest, the recipe's still passes at full size. */
+  /**
+   * What to draw now. At rest, the recipe's still passes at full size, where this device draws the moving picture
+   * within its budget. Where it does not (the governor has stepped down, or its frames run over budget), it sharpens at
+   * rest on what it draws moving: the still passes at full size cost many moving frames each, and on CI's software GPU
+   * one took 4 to 5 s here and longer there, and the page answered nothing meanwhile (9 Dec 2026, run-through e2e).
+   */
   settings(atRest = false): TrueSettings {
-    const p = atRest && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
+    const full = atRest && this.#affordsStill();
+    const p = full && this.#o.recipe.tiers.includes("still") ? plan(this.#o.recipe, this.#o.library, "still", 0) : this.#plan;
     const params: TrueSettings["params"] = {};
     for (const x of p.passes) params[x.id.replace(/-(still|basic|high|ultra)$/, "")] = x.params;
-    return { tier: p.tier, render_scale: atRest ? 1 : p.render_scale, params };
+    return { tier: p.tier, render_scale: full ? 1 : p.render_scale, params };
+  }
+
+  /** The moving picture is drawn at its richest and within the budget (or not timed yet). */
+  #affordsStill(): boolean {
+    return this.#gov.level === 0 && !(this.#gov.ewma > this.#budget(this.#tier));
   }
 
   /** The frame budget for the tier it is placed at, ms. */
