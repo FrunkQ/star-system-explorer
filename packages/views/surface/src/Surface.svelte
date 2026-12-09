@@ -32,7 +32,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
-  import { groundPlace, mayScout, poisFromCaves, poisFromLandmarks, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -65,6 +65,8 @@
   let failed = $state<string | null>(null);
   /** The world's ground is measured (L7 `surface.heights`): the map names no feature the kernel made up below the data. */
   let measured = $state(false);
+  /** The world's hand-made places (NAV5), from its system read. */
+  let places = $state<PointOfInterest[]>([]);
   /** A world with no ground: the view goes down into its air instead of landing. */
   /** Days since the campaign began, as the weather counts its clock. */
   function campaignDay(): number {
@@ -73,8 +75,15 @@
   }
   let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
   let gen = 0;
+  /**
+   * Which world is chosen, as text: the ground is read again only when this changes. The scene is built afresh after
+   * every write (a place marked, a name typed, a flight logged), so keying on the subject object itself threw the GM
+   * off the ground at each one.
+   */
+  const subjectKey = $derived(subject ? `${subject.address}\n${subject.kind}` : "");
   $effect(() => {
-    const sub = subject;
+    void subjectKey;
+    const sub = untrack(() => subject);
     const sys = system;
     const fw = followWorld;
     const g = ++gen;
@@ -83,6 +92,7 @@
     landmarks = [];
     world = null;
     measured = false;
+    places = [];
     failed = null;
     inside = null;
     if (!sub || sub.kind === "star") return;
@@ -120,6 +130,7 @@
       const f = facts[sub.address] ?? {};
       // L7: a world whose ground is measured (real heights from its pack); its made-up features are never named on the map.
       measured = f["surface.heights"] !== undefined && f["surface.heights"] !== null;
+      places = poisFromPlaces(facts, sub.address);
       const surf = rs.result.surfaces.find((x) => x.address === sub.address) as { gravity_m_s2?: number; t_surface_now_k?: number; reference_radius_m?: number } | undefined;
       const radius = Number(f["body.radius"] ?? surf?.reference_radius_m ?? 0) || (t.tiles[0]!.spacing_m * t.tiles[0]!.samples * 2) / Math.PI;
       // The star: up the chain of hosts to the one with a temperature; its disc's size from its radius and distance.
@@ -268,7 +279,8 @@
   $effect(() => {
     const s = site;
     const l = JSON.parse(landerKey) as string | Record<string, unknown>;
-    const sub = subject;
+    void subjectKey;
+    const sub = untrack(() => subject);
     const sys = system;
     const g = ++pgen;
     plan = null;
@@ -1486,6 +1498,25 @@
    * its role says, through the one permission check). Players land with their ship.
    */
   const mayHop = $derived(!watching && mayScout(ctx!.session.seat));
+  /** Who may mark a place by hand: the game master (the kernel's `make_thing` needs it). */
+  const mayMark = $derived(!watching && access.holds(ctx!.session.seat, "gm"));
+  /**
+   * Mark a place where the eye stands (NAV5): one thing of the collapse engine's authored `place` level, named with the
+   * one `rename`, both through the one write door so players' screens follow. Null when made, or why not.
+   */
+  async function markPlace(at: { lat: number; lon: number }, name: string, kind: string): Promise<string | null> {
+    if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
+    const body = subject.address;
+    const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": at.lat, "place.lon": at.lon } } });
+    if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
+    // A made place has no date (it is there at every time the map is read), so its name is not dated either.
+    const named = await ctx.session.send({ kind: "rename", address, layer: "common", text: name, at_yr: 0 });
+    if (named.status !== "applied") return `Marked, but not named: ${named.status === "refused" ? named.reason : named.status === "error" ? named.message : "waiting"}`;
+    const rs = await ctx.session.resolvedSystem(system);
+    if (rs.ok && subject?.address === body) places = poisFromPlaces(rs.result.facts as Record<string, Record<string, Json>>, body);
+    return null;
+  }
   /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */
   function hopTo(to: { lat: number; lon: number; label: string }) {
     if (!subject || !mayHop || !ctx?.goPlace) return;
@@ -1597,7 +1628,7 @@
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} {places} {mayMark} onMark={markPlace} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
