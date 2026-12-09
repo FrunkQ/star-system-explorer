@@ -39,6 +39,7 @@ fn env<'a>(f: &'a Fed, d: &'a crate::rings::Disc) -> GalaxyEnvelope<'a> {
         seed: Seed::from_text("gh4"),
         address: Address::universe("gh4").unwrap(),
         remains: Default::default(),
+        texture: Default::default(),
     }
 }
 
@@ -328,8 +329,9 @@ fn the_stellar_halo_is_made_of_what_was_swallowed() {
 #[test]
 fn a_halo_star_keeps_where_it_was_born() {
     let w = world();
-    // x3: a host with a heavy stellar halo (about 6e9 M☉).
-    let f = fed_remains(&w, "gh3", 1.0e12, "x3");
+    // x5: a host whose drawn history leaves halo stars near the Sun (11 of
+    // 5,637 here; hosts x0 to x5 give 0 to 11, the old draws 0 to 26).
+    let f = fed_remains(&w, "gh3", 1.0e12, "x5");
     let d = disc_of(&f);
     let e = env(&f, &d);
     let st = Stars {

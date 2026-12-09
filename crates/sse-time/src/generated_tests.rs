@@ -16,7 +16,16 @@ fn generated_systems_age_with_one_story() {
             serde_json::to_string(&a).unwrap(),
             serde_json::to_string(&b).unwrap()
         );
-        assert_eq!(a.spec.planets.len(), r.worlds.len());
+        // The primary's own worlds (BX6: a companion's worlds are its own
+        // list); a run whose companion held worlds first showed with the
+        // draw change of 6 Dec 2026.
+        let own = r
+            .protoplanets
+            .iter()
+            .zip(&r.worlds)
+            .filter(|(p, _)| r.host_index(&p.address) == 0)
+            .count();
+        assert_eq!(a.spec.planets.len(), own);
         for w in a.story.windows(2) {
             assert!(
                 w[0].age_myr <= w[1].age_myr,
@@ -122,6 +131,60 @@ fn secular_change_keeps_worlds_in_range() {
     eprintln!("sun-like secular: largest e {e_top:.3}, largest tilt {i_top:.1} deg");
     assert!(e_top < 0.9, "e {e_top}");
     assert!(i_top < 90.0, "tilt {i_top}");
+}
+
+#[test]
+fn secular_change_never_makes_orbits_cross() {
+    // A hundred generated Sun-like systems as formation hands them on. Secular
+    // change takes each orbit, at most, to the sum of its modes' shares; no
+    // pair may be brought to cross there, and nothing may be driven onto a
+    // radial orbit or turned over. Formation once judged pairs by today's
+    // orbits only, and 60 of 150 systems held a pair the rest of the system
+    // would bring to cross (sunlike 36: a 0.005 Earth-mass world at 0.23 au
+    // pumped to tilts of 50 degrees, as the n-body integrator also shows).
+    let me = sse_core::sheet::GM_EARTH / sse_core::sheet::GM_SUN;
+    let d = std::f64::consts::PI / 180.0;
+    let mut worst = (f64::INFINITY, 0.0_f64, 0.0_f64);
+    for n in 0..100 {
+        let spec = crate::generated::spec_from_run(&sunlike(n));
+        let mut pl = spec.planets.clone();
+        pl.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
+        if pl.len() < 2 {
+            continue;
+        }
+        let ps: Vec<crate::secular::Planet> = pl
+            .iter()
+            .map(|p| crate::secular::Planet {
+                mass: p.mass_me * me,
+                a: p.a_au,
+                e: p.e,
+                varpi: p.varpi_deg * d,
+                i: p.i_deg * d,
+                node: p.node_deg * d,
+            })
+            .collect();
+        let s = crate::secular::Secular::new(spec.star_mass, &ps);
+        let (e, i) = (s.reach(&ps), s.tilt_reach(&ps));
+        for k in 0..ps.len() - 1 {
+            let gap = ps[k + 1].a * (1.0 - e[k + 1]) - ps[k].a * (1.0 + e[k]);
+            assert!(
+                gap > 0.0,
+                "sunlike {n}: worlds {k} and {} cross (e {:.2}, {:.2})",
+                k + 1,
+                e[k],
+                e[k + 1]
+            );
+            worst.0 = worst.0.min(gap / ps[k].a);
+        }
+        worst.1 = worst.1.max(e.iter().copied().fold(0.0, f64::max));
+        worst.2 = worst.2.max(i.iter().copied().fold(0.0, f64::max) / d);
+    }
+    eprintln!(
+        "secular reach: closest gap {:.3} of the inner a, largest e {:.3}, largest tilt {:.1} deg",
+        worst.0, worst.1, worst.2
+    );
+    assert!(worst.1 < 0.9, "e {}", worst.1);
+    assert!(worst.2 < 90.0, "tilt {}", worst.2);
 }
 
 #[test]

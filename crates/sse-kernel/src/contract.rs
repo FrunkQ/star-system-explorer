@@ -48,6 +48,34 @@ pub fn run(requests: &Value, packs: &BTreeMap<String, Value>) -> Vec<String> {
 /// edited block anywhere moves; the golden keeps the rest of the line, and
 /// masks the hash only when it is one (64 hex digits). That a new physics
 /// bakes afresh is checked in `bake_tests`.
+/// The build id and generator epoch (launch review 3.1) are masked wherever
+/// they appear (hello, the chronicle export): the build is whatever the host
+/// stamped, and the epoch rises with every golden move, so leaving either in
+/// would move a core line on every raise.
+const BUILD_FROM: &str = r#""build":""#;
+const BUILD_MASK: &str = "the build";
+const EPOCH_FROM: &str = r#""generator_epoch":"#;
+const EPOCH_MASK: &str = r#""the generator epoch""#;
+
+/// Mask `"build":"…"` and `"generator_epoch":N` in one golden line.
+pub fn mask_identity(line: &str) -> String {
+    let mut out = line.to_string();
+    if let Some(s) = out.find(BUILD_FROM) {
+        let s = s + BUILD_FROM.len();
+        if let Some(e) = out[s..].find('"') {
+            out = format!("{}{BUILD_MASK}{}", &out[..s], &out[s + e..]);
+        }
+    }
+    if let Some(s) = out.find(EPOCH_FROM) {
+        let s = s + EPOCH_FROM.len();
+        let n = out[s..].bytes().take_while(u8::is_ascii_digit).count();
+        if n > 0 {
+            out = format!("{}{EPOCH_MASK}{}", &out[..s], &out[s + n..]);
+        }
+    }
+    out
+}
+
 const BAKED: &str = r#"{"type":"baked""#;
 const PHYSICS_FROM: &str = r#""physics":""#;
 const PHYSICS_MASK: &str = "the physics in force";
@@ -60,6 +88,8 @@ const PHYSICS_MASK: &str = "the physics in force";
 /// The JavaScript runner (`packages/kernel-client/src/contract.ts`,
 /// `maskOps`) masks the same way.
 pub fn mask_ops(line: &str) -> String {
+    let identity = mask_identity(line);
+    let line = identity.as_str();
     if line.starts_with(BAKED) {
         if let Some(s) = line.find(PHYSICS_FROM) {
             let s = s + PHYSICS_FROM.len();

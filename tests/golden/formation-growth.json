@@ -69,7 +69,7 @@
       }
     ],
     "chains": 0,
-    "digest": "494a3bd80ee9b70478f92bab0422ee01787f14f01a47fbd56046c218991208c8",
+    "digest": "9cc38ae346aee664343bf36184cc410d0253261a546e422d5da77c62eb387974",
     "events": 12,
     "system": 0
   },
@@ -161,7 +161,7 @@
       }
     ],
     "chains": 0,
-    "digest": "e1ff9a98cbbcb34346cecab908229d29f74e714f5705085da6c4c50b195491cc",
+    "digest": "beb702686de187ca1e4ddd5f492891bcf108af68b76e9cbcbd348d1cab93eee0",
     "events": 15,
     "system": 1
   },
@@ -169,51 +169,39 @@
     "bodies": [
       {
         "a_au": 0.08,
-        "gas_earth": 0.052582507096430406,
+        "gas_earth": 0.04846263232319887,
         "id": "embryo-05",
         "solid_earth": 2.8738810088681297
       },
       {
         "a_au": 0.09691309828438077,
-        "gas_earth": 0.13705891787414162,
+        "gas_earth": 0.12580833694135782,
         "id": "embryo-08",
         "solid_earth": 4.124595948622229
       },
       {
         "a_au": 0.12699208415745594,
-        "gas_earth": 0.3797026949459158,
+        "gas_earth": 0.3498157902247966,
         "id": "embryo-07",
         "solid_earth": 5.980673780938504
       },
       {
-        "a_au": 0.15383995416612353,
-        "gas_earth": 0.039463099825991145,
-        "id": "embryo-06",
-        "solid_earth": 2.599808120840421
-      },
-      {
-        "a_au": 0.2114339431497409,
-        "gas_earth": 4.803443037186114,
+        "a_au": 0.1664067058441523,
+        "gas_earth": 4.396019917650761,
         "id": "embryo-10",
         "solid_earth": 15.46829057934774
       },
       {
-        "a_au": 0.2568927838582834,
-        "gas_earth": 4.990936627005392,
+        "a_au": 0.20158736798317964,
+        "gas_earth": 4.5637082100006925,
         "id": "embryo-09",
         "solid_earth": 15.709147434817126
       },
       {
-        "a_au": 0.3383728573432196,
-        "gas_earth": 6.84163504953412,
-        "id": "embryo-11",
-        "solid_earth": 17.38558853887051
-      },
-      {
-        "a_au": 0.6066223264034097,
-        "gas_earth": 2258.5031155830425,
-        "id": "embryo-01+embryo-02+embryo-12+embryo-03+embryo-04",
-        "solid_earth": 24.00016102190645
+        "a_au": 0.3370812468513565,
+        "gas_earth": 2549.8765856886876,
+        "id": "embryo-11+embryo-06+embryo-02+embryo-12+embryo-01+embryo-03+embryo-04",
+        "solid_earth": 43.98555768161738
       },
       {
         "a_au": 1.927310238086989,
@@ -228,9 +216,9 @@
         "solid_earth": 20.58502289134351
       }
     ],
-    "chains": 2,
-    "digest": "e40a4f7291e6763e306f0a4d7311ec2b83a4a8a57e2b94e3b66bb7867b84221e",
-    "events": 50,
+    "chains": 1,
+    "digest": "2517b8cc8d7a706c89d64843d4badd0636df445024f0fd10402946a00ce99c19",
+    "events": 51,
     "system": 2
   },
   {
@@ -297,7 +285,7 @@
       }
     ],
     "chains": 0,
-    "digest": "94faba42e8128f051cfc8554dfaaec2373acf68813e74904a694046fa8e7040d",
+    "digest": "9dba5ba157b74de1d6a0fac8a4413db318982395a9542f2791f4f4603057c962",
     "events": 12,
     "system": 3
   },
@@ -365,7 +353,7 @@
       }
     ],
     "chains": 0,
-    "digest": "a2480cae11f6014f2cee340f7d7ebaf88cef3584217a6b6041aad2fe39086b3e",
+    "digest": "476329287f8cf88f8797a5f336ed1b2f6c039a089e185cb7c070870d1dcdb27d",
     "events": 12,
     "system": 4
   },
@@ -415,9 +403,9 @@
       },
       {
         "a_au": 0.9341086838818585,
-        "gas_earth": 10.281502750064877,
+        "gas_earth": 10.267057884456614,
         "id": "embryo-11",
-        "solid_earth": 20.59797515968263
+        "solid_earth": 20.587252298284
       },
       {
         "a_au": 1.197424552321359,
@@ -426,15 +414,15 @@
         "solid_earth": 0.11292632022476647
       },
       {
-        "a_au": 3.1557195122746897,
-        "gas_earth": 3627.055784688644,
+        "a_au": 3.16617348704094,
+        "gas_earth": 3673.3754295554495,
         "id": "embryo-08+embryo-14+embryo-09+embryo-13+embryo-10",
-        "solid_earth": 69.49872823083871
+        "solid_earth": 68.29717111481936
       }
     ],
     "chains": 1,
-    "digest": "e9e82c8e445752f203c380dec2a591681c3e7e452fa50e0be436471d5b293bac",
-    "events": 37,
+    "digest": "613cd4146d2c6ba2246ef349a0c0679b4907dd2d7d84655fcb82fb16ffea5fa5",
+    "events": 38,
     "system": 5
   }
 ]

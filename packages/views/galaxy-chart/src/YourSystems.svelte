@@ -124,8 +124,7 @@
   function placedOne(system: string, title: string, note: string, hash: string) {
     form = null;
     placedNote = { text: note, system };
-    if (ctx.adopted) ctx.adopted([{ system, title }], note, hash);
-    else ctx.workspace.revision++;
+    ctx.adopted?.([{ system, title }], note, hash);
   }
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && (placing || linking)) (arm(null), (linking = null));
@@ -288,8 +287,7 @@
     const sys = r.result.systems[0] ?? s.address;
     const note = `${systemShort(s.address)} is now a system in the campaign, grown from its own birth.`;
     growNote = note;
-    if (ctx.adopted) ctx.adopted([{ system: sys, title: systemShort(s.address) }], note, r.result.state_hash);
-    else ctx.workspace.revision++;
+    ctx.adopted?.([{ system: sys, title: systemShort(s.address) }], note, r.result.state_hash);
   }
 
   // Link two systems (SSE3's "Link"): press Link on one, then the other on the map or in the list.
@@ -309,7 +307,6 @@
     const r = await ctx.session.setLink({ id, a: f.a, b: f.b, ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.kind.trim() ? { kind: f.kind.trim() } : {}), ...(f.one_way ? { one_way: true } : {}) });
     linkForm = null;
     linkNote = r.ok ? "Linked." : `Could not link them: ${r.message}`;
-    ctx.workspace.revision++;
   }
   async function unlink(r: (typeof routes)[number]) {
     if (!ctx.session.setLink) return;
@@ -318,7 +315,6 @@
       if (l) await ctx.session.setLink({ id: l.id, a: l.a, b: l.b, withdraw: true });
     }
     linkNote = "Link taken away.";
-    ctx.workspace.revision++;
   }
   const titleOf = (sys: string) => all.find((x) => x.system === sys)?.title ?? sys;
   const routeLength = (r: { a: string; b: string }) => {
@@ -592,7 +588,7 @@
           {#if growNote}<span class="hint" data-grow-note>{growNote}</span>{/if}
         </div>
       {/if}
-      <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => (ctx.adopted ? ctx.adopted([{ system, title }], note, hash) : ctx.workspace.revision++)} />
+      <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => ctx.adopted?.([{ system, title }], note, hash)} />
     </aside>
   </div>
 

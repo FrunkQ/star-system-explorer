@@ -127,6 +127,8 @@ export interface ShipSums {
   blocks: Record<string, string>;
   totals?: ShipTotals;
   legs?: ShipLegs;
+  /** Asked by `design`: the design it was made from. */
+  design?: import("./ship-design.ts").ShipDesignAbout;
 }
 
 export interface ShipSumsAsk {
@@ -143,6 +145,11 @@ export interface ShipSumsAsk {
   refuel?: boolean;
   reserve?: number;
   engine_n?: number;
+  /** SD1: a design the campaign keeps, by id (in place of `ship` or `build`), as in force at `at_s`. */
+  design?: string;
+  at_s?: number;
+  /** What the craft has aboard now. */
+  aboard?: import("./ship-design.ts").ShipAboard;
 }
 
 const massWords = (kg: number): string => (kg >= 1e3 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);

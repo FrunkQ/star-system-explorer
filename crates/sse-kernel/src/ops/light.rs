@@ -155,7 +155,13 @@ impl Kernel {
             prominences,
         }: args::ReadActivity,
     ) -> Result<Response, Response> {
-        systems::read_activity(stars, seed.as_deref(), at_s, window, prominences)
+        systems::read_activity(
+            stars,
+            self.seed_or_universe(seed).as_deref(),
+            at_s,
+            window,
+            prominences,
+        )
     }
 
     pub(crate) fn read_light_curve(
@@ -171,7 +177,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         systems::read_light_curve(
             stars,
-            seed.as_deref(),
+            self.seed_or_universe(seed).as_deref(),
             at_s.map(|t| t.0),
             from_s.map(|t| t.0),
             to_s.map(|t| t.0),
@@ -205,12 +211,7 @@ impl Kernel {
                         format!("{a} is not in universe {}", u.root),
                     ));
                 }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
+                u.ensure_run(&system, &a)?;
                 fields::read_system(
                     &u.chronicle,
                     &u.seed,
@@ -245,12 +246,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         composition::read(
             &u.chronicle,
             &a,
@@ -277,7 +273,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         systems::read_nebulae(
             at_s,
-            seed.as_deref(),
+            self.seed_or_universe(seed).as_deref(),
             deaths,
             planetary,
             remnants,

@@ -11,11 +11,11 @@
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
-  import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
+  import { campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { SAMPLE_UNIVERSE, mintUniverse, reroot, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -34,7 +34,7 @@
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { splitApproach } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
@@ -58,13 +58,14 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { MOTION_STEP_S, anchorOf, axesFrom, drawnSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, screenYears, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
   import { EVERYONE, allLenses, tableLenses, checkLens, defaultLens, hasTool, lensAudience, type Lens, type Vocab } from "../../ui-contract/src/index.ts";
   import { OBJECT_ACTIONS, actionById, keyWords, menuFor, type ActionTarget } from "../../ui-contract/src/index.ts";
+  import { commandForKey, describeCommands, driveCommand, isPlaceScale, keyName, startSteps, type CommandArgs, type DriveResult, type FrameAsk, type ScreenSeat, type SeatState } from "../../ui-contract/src/index.ts";
   import ObjectMenu from "./ObjectMenu.svelte";
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
@@ -125,10 +126,18 @@
   import { keepSurfaces } from "../../views/body/src/surface.ts";
   import { mayReadAhead, noteInput } from "../../views/body/src/finer-tiles.ts";
   import { perf } from "../../ui-contract/src/index.ts";
-  import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
+  import type { ChangeRequest, ChangeSet, Json } from "../../ui-contract/src/index.ts";
+  import { buildPhysics } from "../../ui-contract/src/index.ts";
 
-  const base = sceneDoc as unknown as SystemScene;
+  // Every campaign its own universe (launch review 3.2): the sample's hand-made home system and recorded facts are
+  // re-rooted under this campaign's universe id, and everything drawn around them comes from its own seed.
+  const universe = campaignUniverse();
+  const base = { ...reroot(sceneDoc as unknown as SystemScene, SAMPLE_UNIVERSE.id, universe.id), universe };
+  const SAMPLE_TITLE = (sceneDoc as unknown as SystemScene).title;
+  const factsAuthored = { ...reroot(factsDoc as unknown as AuthoredFacts, SAMPLE_UNIVERSE.id, universe.id), universe };
   const derivations = derivationsDoc as unknown as DerivationDoc;
+  /** KR2c: the least time between two moves of the screens' revision from writes (see the session watch below). */
+  const REVISION_GAP_MS = 250;
   const ws = createWorkspace(base.now_yr);
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
@@ -226,7 +235,7 @@
       if (on.length && !on.includes(railScale)) railScale = on[0]!;
     });
   });
-  function go(id: string) {
+  function toScreen(id: string) {
     ws.screen = id;
   }
   /** Down a step: the world selected (or the one given), on a world instrument. */
@@ -284,40 +293,79 @@
       lastCameraScreen = ws.screen;
     }
   });
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentNow(), scale: railScale, ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
+  /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
+  const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
+  const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
   function markHere(): Bookmark {
     const words = SCREENS[instrumentNow()]?.label ?? instrumentNow();
     return makeBookmark(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
   }
   ws.markHere = markHere;
-  function goBookmark(b: Bookmark) {
-    ws.select(b.selected);
-    if (b.scale) railScale = b.scale as RailScale;
-    ws.screen = b.instrument;
-    if (b.at_yr !== null) ws.setTime(b.at_yr);
-    if (b.view) setView({ ...b.view, framed: (ws.view?.framed ?? 0) + 1 });
-    ws.aim = b.pose ?? null;
+  /**
+   * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
+   * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
+   * instrument, the landing site, the date, the view style and the camera. Refused in words, before anything moves, when it
+   * cannot be reached from here.
+   */
+  function go(to: ViewRecord): string | void {
+    // The system as the place line names it: "" is the campaign's own first system.
+    const sys = to.scope === base.system ? "" : to.scope;
+    if (!bookmarkReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
+    if (sys && sys !== (viewing?.system ?? "") && !adoptedSystems.some((x) => x.system === sys)) return "That system is not in this campaign";
+    const key = to.instrument === undefined ? undefined : screenOf(to.instrument);
+    if (to.instrument !== undefined && !key) return "That instrument is not in this version of SSE4";
+    const scale = to.scale && (to.scale === "workshop" || isPlaceScale(to.scale)) ? (to.scale as RailScale) : undefined;
+    // Exact (a bookmark): its selection and camera are set, not kept.
+    const exact = to.selected !== undefined;
+    if (sys !== (viewing?.system ?? "")) showSystem(sys);
+    if (exact) ws.select(to.selected ?? null);
+    const world = to.world ?? (scale === "world" ? (to.selected ?? undefined) : undefined);
+    if (scale === "workshop") toWorkshop();
+    else if (scale === "world") toWorld(world);
+    else if (scale) {
+      // A place above a system that its view is not on yet: open the view on it.
+      if (to.above && to.above !== notes[scale]?.id) {
+        opening = { ...opening, [scale]: to.above };
+        if (railScale === scale) openings++;
+      }
+      toScale(scale);
+      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
+      if (scale === "galaxy" && !key && ws.screen === LOCAL_GALAXY_SCREEN) {
+        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
+        if (first) ws.screen = first;
+      }
+    }
+    // The instrument, where the scale has it (a screen on another scale's rail is not opened at this one).
+    if (key) {
+      const on = scalesOf(SCREENS[key]!);
+      if (!scale || scale === "workshop" || !on.length || on.includes(scale)) ws.screen = key;
+    }
+    // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
+    if (to.site && world) ws.landing_site = { body: world, ...to.site };
+    if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
+    if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
+    // The camera, through the view's camera port (the view takes the aim when it can).
+    if (exact) ws.aim = to.pose ?? null;
   }
+  /** A place, as the record it writes: its screen (the shell's key, as a link writes it) becomes the instrument. */
+  const placeRecord = (p: Place): ViewRecord => {
+    const scope = p.system || base.system;
+    const instrument = p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale) ? instrumentOf(p.screen) : undefined;
+    return { scope, scale: p.scale, ...(p.world ? { world: p.world } : {}), ...(p.id ? { above: p.id } : {}), ...(instrument ? { instrument } : {}), ...(p.site ? { site: p.site } : {}) };
+  };
   // Postcards (PC3, PC4): the wall's Go there and Keep this system, and a postcard opened from outside as a visit.
   $effect(() => {
     const go = (e: Event) => {
       const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) goBookmark(r.postcard.bookmark);
+      if (r.ok) void drive("go", { to: r.postcard.bookmark });
     };
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
-      if (typeof t !== "string") return;
-      if (desk !== "build") chooseDesk("build");
-      pasteText(t);
+      if (typeof t === "string") void drive("keep_clip", { text: t });
     };
     // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
-    const take = () => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
-      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
-      const why = makePostcard(b);
-      if (why) clipNote = why;
-    };
+    const take = () => void drive("take_postcard");
     window.addEventListener(GO_BOOKMARK_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
     window.addEventListener("sse:take-postcard", take);
@@ -380,9 +428,46 @@
   });
 
   let session = $state<ViewSession | null>(null);
-  // The grand zoom (GZ3/GZ8 first part): a journey from the cosmic web down, played over the chart room. Opened from
-  // More, or by a link whose way in starts at the web (`#chart/cluster?from=web`).
+  // KR2c: the screens' revision moves when a write lands that touches what they draw from: the universe's facts, the
+  // galaxy and star map, the packs, or what players know (the op table's `touches`). The clock has its own follow
+  // (`ws.time`), flights their own feed, branches and jobs their own panels, so a clock step or a held flight moves no
+  // revision. Views no longer bump it by hand after a write.
+  // At most one move a quarter second (the first at once, the last when the quarter is up), so a run of writes (rolling
+  // every world of a sector) redraws the screens a few times, not once a write.
+  $effect(() => {
+    let last = 0;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    const bump = () => {
+      trailing = undefined;
+      last = performance.now();
+      ws.revision++;
+    };
+    const stop = session?.watch?.(() => {
+      if (trailing !== undefined) return;
+      const wait = REVISION_GAP_MS - (performance.now() - last);
+      if (wait <= 0) bump();
+      else trailing = setTimeout(bump, wait);
+    }, ["system", "sky", "stack", "known"]);
+    return () => (stop?.(), clearTimeout(trailing));
+  });
+  // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
+  // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
+  // link to share). The chart room behind is on the destination from the start, so it reads while the journey plays;
+  // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
+  /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
+  function journeyFor(hash: string, system: string): { to: LadderRung; system: string; handover: boolean } {
+    const pl = parsePlaceHash(splitApproach(hash).hash);
+    const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
+    const sys = pl?.system || system;
+    return { to, system: sys, handover: !!sys && rungRank(to) > rungRank("galaxy") };
+  }
+  // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after.
+  let journeyGoes = $state<{ to: LadderRung; system: string; handover: boolean } | null>(null);
+  function openJourney() {
+    journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
+    journeyOpen = true;
+  }
   // Style documents (H8.9): checked for this device's measured tier.
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
@@ -413,8 +498,8 @@
       ? tablePort(share, () => here(), {
           session,
           bodies: () => bodies.filter((b) => !b.parent || b.parent === bodies[0]?.address),
-          scope: () => (factsDoc as unknown as AuthoredFacts).scope,
-          at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
+          scope: () => factsAuthored.scope,
+          at_yr: () => factsAuthored.at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
         })
       : undefined;
@@ -426,14 +511,14 @@
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
       const packs = [...opened, ...s.stack().added, ...(s.stack().campaign ? [s.stack().campaign] : [])];
-      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: (factsDoc as unknown as AuthoredFacts).scope });
+      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope });
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
       if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
-        const bad = await enterFacts(s, factsDoc as unknown as AuthoredFacts);
+        const bad = await enterFacts(s, factsAuthored);
         if (bad) throw new Error(`recorded facts refused: ${JSON.stringify(bad)}`);
       }
       scene = await deriveScene(s, { ...base, now_yr: ws.now_yr }, derivations);
@@ -441,6 +526,9 @@
       const listed = await s.listSystems();
       if (listed.ok) adoptedSystems = listed.systems.filter((x) => x.system !== base.system && (x.source !== "facts" || x.system === `u:${base.universe.id}/sys:sol`)).map((x) => ({ system: x.system, title: listedTitle(x) }));
       session = s;
+      // Each change's own state hash, the moment it lands. Asked for afresh, it waited its turn behind queued reads, and an
+      // Undo back to an earlier state (the same hash as before the change) looked like no change until the ask came back.
+      s.watchHash?.((hash) => (status = { ...status, hash }));
       status = { kernel: await s.kernelVersion(), tier: s.device()?.tier ?? "unmeasured", hash: await s.stateHash(), stack: s.stack().hash, campaign: false };
       perf.stamp("startup.first_chart", performance.now());
       // Opened from an Explorers item page: the link is read once, then leaves the address bar.
@@ -489,12 +577,20 @@
   }
   async function reopenSave(s: ViewSession, save: CampaignSave): Promise<Json | null> {
     if (save.stack?.added.length) await s.send({ kind: "stack_packs", packs: save.stack.added });
-    if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
+    // The campaign's own physics: built again from its adopted change sets (track BE), or a hand-made pack as saved.
+    const sets = (save.stack?.changes ?? []) as unknown as ChangeSet[];
+    // A set that no longer builds stays on the list (the Physics screen says why), never dropped at the next autosave.
+    ws.changes = { adopted: sets, draft: null };
+    if (sets.length) {
+      const built = await buildPhysics(s, sets);
+      if (built.status !== "applied") keptNote = `The campaign's own physics changes could not be built again (${built.status === "refused" ? built.reason : "not applied"}), so the shipped physics is in force. The changes are kept: see the Physics screen.`;
+    } else if (save.stack?.campaign) await s.send({ kind: "adopt_physics", pack: save.stack.campaign, requests: [] });
     const im = await s.importChronicle(save.export);
     if (!im.ok) {
       setAside();
       recovery = true;
       keptNote = `The campaign kept in this browser could not be reopened (${im.message}). It is set aside, not lost, and a fresh campaign given.`;
+      ws.changes = { adopted: [], draft: null };
       if (save.stack) await s.send({ kind: "stack_packs", packs: [] }).then(() => s.send({ kind: "adopt_physics", pack: null, requests: [] }));
       return null;
     }
@@ -533,10 +629,20 @@
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
+    // The determinism promise (docs/determinism.md): what the GM made or the table visited is held; a newer generator
+    // may improve the rest. Said once, plainly, when a campaign meets a different epoch.
+    const now = (await s.kernelIdentity()).epoch;
+    const savedEpoch = save.made_by?.epoch;
+    const made = im.made_epoch ?? (typeof savedEpoch === "number" ? savedEpoch : null);
+    if (now !== null && made !== null && made < now) keptNote += ` It was made with an older generator (epoch ${made}; this build is epoch ${now}): everything you made, edited or kept stays as it was, and places nobody has kept may now come out differently.`;
+    else if (now !== null && made !== null && made > now) keptNote += ` It was made with a newer generator (epoch ${made}) than this build (epoch ${now}): reload for the newest build before changing it.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
+    // A bookmark from another version says which way it differs, in words (launch review 3.11).
+    const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
+    if (markWhy) keptNote += ` A bookmark there is ${markWhy}.`;
     return save.export;
   }
   let keptSeats: SeatPlan | null = null;
@@ -558,17 +664,28 @@
     const ex = await s.exportChronicle();
     if (!ex.ok) return null;
     const st = s.stack();
+    const id = await s.kernelIdentity();
     const seats = seatsNow();
     return makeCampaignSave({
-      campaign: { id: campaignId() },
+      campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
       ...(seats ? { seats } : {}),
       title: base.title,
       root: ROOT,
+      made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
       export: ex.export,
       workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
-      ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
+      ...(st.added.length || st.campaign || ws.changes?.adopted.length
+        ? {
+            stack: {
+              added: st.added as unknown as Json[],
+              // The adopted sets are the record; the pack built from them is not saved twice.
+              campaign: (ws.changes?.adopted.length ? null : (st.campaign ?? null)) as unknown as Json,
+              ...(ws.changes?.adopted.length ? { changes: ws.changes.adopted as unknown as Json[] } : {}),
+            },
+          }
+        : {}),
     });
   }
   // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
@@ -591,9 +708,11 @@
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
   });
-  async function saveFile() {
+  // "Include GM notes" (Alex 8 Dec 2026): chosen per download, off unless ticked; backups never mark it.
+  let notesTravel = $state(false);
+  async function saveFile(notes = false) {
     const save = await currentSave();
-    if (save) await download(save, saveFileName(save.title, save.saved_at));
+    if (save) await download(save, saveFileName(save.title, save.saved_at), notes);
   }
   async function diagnosticState(): Promise<DiagnosticState> {
     const save = session ? await currentSave() : null;
@@ -660,7 +779,8 @@
     packNote = null;
     needSheet = null;
     if (sniffed.kind === "v4-campaign") {
-      const problems = checkCampaignSave(sniffed.doc, ROOT);
+      // Any campaign opens, whatever its universe (launch review 3.2): reopening keeps it and the page opens in its universe.
+      const problems = checkCampaignSave(sniffed.doc);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
     }
     if (sniffed.kind === "pack" && session) {
@@ -775,7 +895,14 @@
     await clearAll();
     reloadClean();
   }
-  function startFresh() {
+  // New campaign (launch review 3.2): a universe of its own, from the seed the GM typed or a fresh one, or the sample
+  // (Kestrel) as shipped. The choice is kept for the next page, which opens the campaign in it.
+  let newSeed = $state("");
+  function startFresh(own = false) {
+    if (own) {
+      const bad = chooseNextUniverse(mintUniverse(newSeed));
+      if (bad) return void (keptNote = `A new universe could not be chosen: ${bad}.`);
+    }
     // The old campaign's own things go with it (its file, if downloaded, still has them).
     forgetMade(campaignId());
     clearStored();
@@ -947,7 +1074,7 @@
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
     // The system in view, not the shipped sample's: a lens on the Solar System looks at the Solar System.
-    const sys = scene.system || (factsDoc as unknown as AuthoredFacts).scope;
+    const sys = scene.system || factsAuthored.scope;
     if (!s || !aud) return void (ws.lensScene = null);
     s.scene(sys, { audience: aud, ...(l.data ? { data_view: l.data } : {}) }).then((r) => {
       if (g === lensGen) ws.lensScene = r.ok ? r.scene : null;
@@ -1240,8 +1367,11 @@
   // Scenes come from the kernel's derivations over the authored values; any
   // edit or a move of the ruler re-derives (K9 moves this into the kernel).
   let generation = 0;
+  // The change the chart has caught up with (`data-scene-revision` against `data-revision`): set when a derivation's
+  // scene lands, so a script, a test or a later screen can wait for the chart to show the latest change rather than guess.
+  let sceneRevision = $state(-1);
   $effect(() => {
-    void ws.revision;
+    const rev = ws.revision;
     const now = deriveNow;
     const applied = { ...ws.applied };
     const s = session;
@@ -1273,6 +1403,7 @@
         if (v.fresh) ((v.fresh = false), shiftCampaign(present));
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
+        sceneRevision = rev;
       });
       return;
     }
@@ -1287,6 +1418,7 @@
       if (g !== generation) return;
       mainScene = m;
       scene = w;
+      sceneRevision = rev;
     });
   });
   async function pastedSubjects(s: ViewSession, at: SystemScene): Promise<SystemScene> {
@@ -1309,6 +1441,8 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
+  // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
+  const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
   const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
   let viewAnchor = $state<bigint | null>(null);
@@ -1432,29 +1566,9 @@
       else history.pushState(history.state, "", h);
     });
   });
-  /** Go to a place: its system on the chart, its scale, its world and its instrument. */
-  function goPlace(p: Place) {
-    if (p.system !== (viewing?.system ?? "")) {
-      if (p.system && !adoptedSystems.some((x) => x.system === p.system)) return;
-      showSystem(p.system);
-    }
-    if (p.scale === "world") toWorld(p.world);
-    else {
-      // A place above a system that its view is not on yet: open the view on it.
-      if (p.id && p.id !== notes[p.scale]?.id) {
-        opening = { ...opening, [p.scale]: p.id };
-        if (railScale === p.scale) openings++;
-      }
-      toScale(p.scale);
-      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
-      if (p.scale === "galaxy" && !p.screen && ws.screen === LOCAL_GALAXY_SCREEN) {
-        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
-        if (first) ws.screen = first;
-      }
-    }
-    if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
-    // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (p.site && p.world) ws.landing_site = { body: p.world, ...p.site };
+  /** Go to a place: the record a link writes, through the one `go`. */
+  function goPlace(p: Place): string | void {
+    return go(placeRecord(p));
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
@@ -1468,6 +1582,19 @@
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
+  // The bar slides in under a pointer that has not moved, so a browser that only works out what is under the pointer when
+  // it moves (Firefox) never sees the pointer enter the bar, and then never sees it leave: peek stayed on (7 Dec 2026,
+  // stepper e2e). While peeking, any move below the bar ends it, whatever the bar's own pointer events did.
+  let barEl = $state<HTMLElement | undefined>();
+  $effect(() => {
+    if (!(filled && peek)) return;
+    // The bar's place once shown (offset ignores the slide's transform: mid-slide its box is still above the window).
+    const away = (e: PointerEvent) => {
+      if (barEl && e.clientY > barEl.offsetTop + barEl.offsetHeight) peek = false;
+    };
+    window.addEventListener("pointermove", away);
+    return () => window.removeEventListener("pointermove", away);
+  });
   let fillNote = $state(false);
   let fillTimer: ReturnType<typeof setTimeout> | undefined;
   const canFill = $derived(partShows("fill-screen", desk));
@@ -1506,7 +1633,7 @@
   $effect(() => {
     const go = (e: Event) => {
       const to = SECTION_SCALE[(e as CustomEvent<{ section?: string }>).detail?.section ?? ""];
-      if (to && ws.screen !== "explore") toScale(to);
+      if (to && ws.screen !== "explore") void drive("scale", { scale: to });
     };
     window.addEventListener("sse:explore", go);
     return () => window.removeEventListener("sse:explore", go);
@@ -1523,6 +1650,8 @@
     adoptedSystems = [...adoptedSystems.filter((x) => !systems.some((y) => y.system === x.system)), ...systems];
     whatNote = note;
     status = { ...status, hash };
+    // Choosing a system is not only a write: the screens read the new system now, even when the adopt landed before
+    // the session's watch was in place (a first visit's Sol door).
     ws.revision++;
   }
   let branchHash = $state("");
@@ -1649,7 +1778,7 @@
       entering = true;
       try {
         const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        const sheet = readSol(doc, id);
         if (!sheet) throw new Error(`the ${title} sheet could not be read`);
         for (const b of solBatches(sheet, address, title).batches) {
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
@@ -1697,7 +1826,7 @@
     if (!p || !session) return;
     untrack(() => {
       pendingPlace = null;
-      goPlace(p);
+      void drive("place", { place: p });
     });
   });
   /** A world for the world instruments when none is selected: the selected body's world, else the first planet. */
@@ -1717,12 +1846,10 @@
     startOpen = false;
     // A guided walk (GW3): it opens where it begins, then plays.
     if ("walk" in a) {
-      const g = walkById(a.walk);
-      if (g) startWalk(g);
-      return;
+      return void drive("walk", { id: a.walk });
     }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
-    chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    void drive("desk", { desk: deskFor(desk, (d) => startShows(a, d)) });
     // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
     // that opens a place's screen enters the Solar System first. With one, it opens in the system the last visit was
     // in (Carry on's place), so a person who was in the Solar System is not sent back to the base system (GW6).
@@ -1741,25 +1868,12 @@
               ? (showSystem(back), tick())
               : Promise.resolve()
           : Promise.resolve();
-    // After the desk's parts are drawn, so a control such as Light is there to press.
+    // After the desk's parts are drawn, so a control such as Light is there to press, the line's own steps, each a command of the one table through the one door (DR3a). "Carry on" waits for
+    // the campaign to be open (pendingPlace), so it is gone to from there.
+    // The steps start in the same tick, one after the other, as the presses they replace did.
     void first.then(tick).then(() => {
-      if ("door" in a) {
-        if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
-        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
-        else if (a.door === "grow") openMake("generate");
-        else if (a.door === "bring") openCampaign();
-        else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
-      } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
-      else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
-      else if ("dialog" in a) {
-        if (a.dialog === "ask" && a.orac) askOrac(a.orac);
-        else if (a.dialog === "ask") ((agentsOpen = true), agentsDialog?.showModal());
-        else if (a.dialog === "grow") openMake("generate");
-        else if (a.dialog === "bring") openCampaign();
-        else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
-      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
-      else if ("link" in a && safeHref(a.link)) window.open(safeHref(a.link)!, "_blank", "noopener");
+      if ("door" in a && a.door === "carry") return void (carryOn && carryTo && (pendingPlace = carryTo));
+      for (const st of startSteps(a, { onWorkshop: (sc) => scalesOf(SCREENS[sc] ?? {}).includes("workshop"), world: "world" in a ? someWorld() : undefined })) void drive(st.command, st.args);
     });
   }
   // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
@@ -1791,7 +1905,7 @@
     if (!walkAsked || walkOpened || !session) return;
     walkOpened = true;
     const g = walkById(walkAsked);
-    if (g) untrack(() => startWalk(g));
+    if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
   });
   const agentContext = $derived.by(() => {
@@ -1834,7 +1948,7 @@
           return r.status === "applied" ? null : r.status === "refused" ? r.reason : `not applied (${r.status})`;
         } }),
         programTarget(s, ws),
-        sifterTarget(s, ws, (factsDoc as unknown as AuthoredFacts).scope),
+        sifterTarget(s, ws, factsAuthored.scope),
         boxTarget(s, ws),
         tableTarget(s, ws),
         substanceTarget(s, ws),
@@ -1877,7 +1991,7 @@
   const minervaHost = $derived.by((): MinervaHost | undefined => {
     const s = session;
     if (!s || !oracMay(s.seat)) return undefined;
-    const scope = (factsDoc as unknown as AuthoredFacts).scope;
+    const scope = factsAuthored.scope;
     return {
       audiences: () => (share?.state.plan.audiences ?? [{ id: "everyone", label: "Everyone" }]).map((a) => ({ id: a.id, label: a.label })),
       scene: async (audience) => {
@@ -2106,7 +2220,8 @@
   function openAddConstruct(at?: string) {
     const star = primaryOf(scene);
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
-    const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
+    // Where it goes is the command's to say (round the world selected, else the star): `at` is that world, or none.
+    const sel = at ? scene.subjects.find((x) => x.address === at) : undefined;
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
     const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
@@ -2207,40 +2322,141 @@
     ws.select(address);
     ws.frameAsk = { id: address, ...(move === "frame" ? {} : { move }), n: ++frameAsks };
   }
-  async function runAction(id: string, address: string) {
-    ws.select(address);
-    if (id === "frame" || id === "orbit" || id === "look_at" || id === "look_from") return cameraAction(address, id === "look_at" ? "look-at" : id === "look_from" ? "look-from" : id);
-    if (id === "enter") return (toWorld(address), go("cutaway"));
-    if (id === "open") return toWorld(address);
-    if (id === "describe") return describe(address);
-    if (id === "copy") return copyBody();
-    if (id === "paste") return pasteFromMenu();
-    if (id === "add") return openAdd();
-    if (id === "add_construct") return openAddConstruct(address);
-    if (id === "cut") return cutBody();
-    if (id === "voyage") return go("voyages");
-    if (id === "atlas") return go("atlas");
-    if (id === "land") return (toWorld(address), go("surface"));
-    if (id === "link") {
-      const url = `${location.origin}${location.pathname}${location.search}${placeHash({ scale: "world", system: viewing?.system ?? "", world: address })}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        clipNote = `Copied a link to ${placeName(address) ?? "it"}. It opens the chart room on it.`;
-      } catch {
-        clipNote = `The browser would not let the chart room use the clipboard. The link is ${url}`;
-      }
-      return;
-    }
-    if (id === "send" && share) {
-      toWorld(address);
-      await tick();
-      share.show(here());
-      clipNote = `The players now see ${placeName(address) ?? "it"}, as far as they know it.`;
+  /** A link to an object on the chart, copied for the GM (the object menu's Copy a link). */
+  async function copyLink(address: string) {
+    const url = `${location.origin}${location.pathname}${location.search}${placeHash({ scale: "world", system: viewing?.system ?? "", world: address })}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      clipNote = `Copied a link to ${placeName(address) ?? "it"}. It opens the chart room on it.`;
+    } catch {
+      clipNote = `The browser would not let the chart room use the clipboard. The link is ${url}`;
     }
   }
+  /** The object menu's Show the players: the world on the table, as far as they know it. */
+  async function sendToPlayers(address: string) {
+    if (!share) return;
+    toWorld(address);
+    await tick();
+    share.show(here());
+    clipNote = `The players now see ${placeName(address) ?? "it"}, as far as they know it.`;
+  }
+  // DR3a, the screen's one door (drive API design 4.2): every trigger in the chart room (a button, a key, the object
+  // menu, a start sheet line, a place link, a walk) runs a command of the one table (ui-contract screen-commands.ts)
+  // through `drive`, acting as the GM's own seat. The seat is the small set of moves the table composes; each is the
+  // function above that does it, written once.
+  const seat: ScreenSeat = {
+    state: () => ({
+      desk,
+      selection: ws.selection,
+      scale: railScale as SeatState["scale"],
+      filled,
+      canFill,
+      clipArmed,
+      action: (address) => ({ desk, sharing: !!share?.state.link, canDescribe: !!minervaHost, canCut: !viewing && !baseAddrs.has(address), branch: !!ws.branch }),
+      target: (address) => {
+        const sub = scene.subjects.find((x) => x.address === address);
+        return sub ? { address: sub.address, kind: sub.kind, label: sub.label } : null;
+      },
+    }),
+    screen: toScreen,
+    world: toWorld,
+    system: toSystem,
+    workshop: toWorkshop,
+    scale: toScale,
+    place: goPlace,
+    upAStep,
+    railBack: () => goPlace(trail && trail.system === (viewing?.system ?? "") && placeRank(trail.scale) > placeRank("galaxy") ? trail : { scale: "system", system: viewing?.system ?? "" }),
+    showSystem,
+    pick: pickBody,
+    goTo,
+    select: (a) => ws.select(a),
+    cycle,
+    frame: (id, step) => (ws.frameAsk = { id, ...(step ? { step: step as NonNullable<FrameAsk["step"]> } : {}), n: ++frameAsks }),
+    camera: cameraAction,
+    togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
+    focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
+    openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
+    openJourney,
+    desk: chooseDesk,
+    depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
+    lens: (id) => {
+      if (id !== undefined) return chooseLens(id);
+      const i = lensChoices.findIndex((x) => x.id === lens.id);
+      chooseLens(lensChoices[(i + 1) % lensChoices.length]!.id);
+    },
+    theme: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
+    fill: setFilled,
+    perf: () => (perfOn = !perfOn),
+    pictureNotes: () => setNotesAlways(!pictureNotes.always),
+    openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
+    sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
+    help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
+    agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
+    startSheet: () => (startOpen = true),
+    make: openMake,
+    campaign: (pick) => {
+      if (pick) given = null;
+      offered = null;
+      confirmFresh = false;
+      openCampaign(pick);
+    },
+    fresh: openFresh,
+    sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
+    starter: openStarter,
+    walk: (id) => {
+      const g = walkById(id);
+      if (g) startWalk(g);
+    },
+    // Only a web address opens (PR 1067): a line's link is pack text, never a script.
+    link: (url) => {
+      const href = safeHref(url);
+      if (!href) return "Only a web address can be opened";
+      window.open(href, "_blank", "noopener");
+    },
+    shareOpen: () => void (share && window.open(share.start(here()), "_blank", "noopener")),
+    undo,
+    whatIf,
+    copy: copyBody,
+    cut: cutBody,
+    paste: pasteFromMenu,
+    add: openAdd,
+    addConstruct: openAddConstruct,
+    typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
+    go,
+    openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
+    takePostcard: () => {
+      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
+      const b = markHere();
+      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      const why = makePostcard(b);
+      if (why) clipNote = why;
+    },
+    keepClip: (text) => {
+      if (desk !== "build") chooseDesk("build");
+      pasteText(text);
+    },
+    postcard: (id) => {
+      const b = ws.bookmarks?.find((x) => x.id === id);
+      return b ? makePostcard(b) : "There is no such bookmark";
+    },
+    copyLink,
+    sendToPlayers,
+  };
+  /** The one door: run a command of the screen's table as the GM's own seat. */
+  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
+  // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
+  // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
+  // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
+  $effect(() => {
+    const w = window as unknown as { sse?: Record<string, unknown> };
+    w.sse = { ...(w.sse ?? {}), drive: (command: string, args?: CommandArgs) => drive(command, args ?? {}), commands: describeCommands };
+    return () => {
+      if (w.sse) (delete w.sse.drive, delete w.sse.commands);
+    };
+  });
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => showSystem(sys), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -2275,71 +2491,29 @@
     }
     const t = e.target as HTMLElement;
     if (t.closest("input, textarea, select, dialog")) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    // The key's command, from the one table (its `keys` column). Help's Keyboard page is still written by hand.
+    const name = keyName(e);
+    const hit = name ? commandForKey(name) : undefined;
+    if (hit) {
       e.preventDefault();
-      void undo(!e.shiftKey);
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") {
-      e.preventDefault();
-      given = null;
-      offered = null;
-      openCampaign(true);
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      void undo(false);
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const keys: Record<string, () => void> = {
-      e: () => chooseDesk("build"),
-      a: () => clipArmed && openAdd(),
-      r: () => chooseDesk("run"),
-      p: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
-      v: () => chooseDesk("explore"),
-      d: () => chooseDepth(DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
-      n: () => (theme = theme === "chart-room" ? "night-chart" : "chart-room"),
-      t: () => document.querySelector<HTMLElement>("[role=slider]")?.focus(),
-      c: () => document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]")?.focus(),
-      "]": () => cycle(1),
-      "[": () => cycle(-1),
-      l: () => {
-        const i = lensChoices.findIndex((x) => x.id === lens.id);
-        chooseLens(lensChoices[(i + 1) % lensChoices.length]!.id);
-      },
-      b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
-      f: () => canFill && setFilled(!filled),
-      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
-      // "frame selected" key); "/" opens Find on the place line.
-      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
-      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
-      "?": () => openHelp("keys"),
-      // Esc clears the selection, then goes up a step.
-      Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
-    };
-    const f = keys[e.key];
-    if (f) {
-      e.preventDefault();
-      f();
+      void drive(hit.command.id, hit.args);
     }
   }
 </script>
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
-{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
     {#if fillNote}<p class="fill-note" role="status" data-fill-note>The picture alone. F or Esc brings everything back; the bar is at the top edge.</p>{/if}
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
-  <header class="bar" onpointerleave={() => (peek = false)}>
+  <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
     <!-- Where (top-level design 2.1): the place line is the title, from the largest scale shown to the one in view. -->
     <PlaceLine
       {railScale}
@@ -2356,28 +2530,28 @@
       {viewing}
       {notes}
       {recentElsewhere}
-      {goPlace}
-      {goTo}
-      {toScale}
-      switchSystem={(sys) => (showSystem(sys), toSystem())}
+      goPlace={(p) => void drive("place", { place: p })}
+      goTo={(a) => void drive("go_to", { address: a })}
+      toScale={(scale) => void drive("scale", { scale })}
+      switchSystem={(sys) => void drive("switch_system", { system: sys })}
       stepper={partShows("stepper", desk)}
       framing={ws.framing ?? null}
-      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
-      {pickBody}
+      onframe={(step) => ws.framing && void drive("frame", { address: ws.framing.subject, step })}
+      pickBody={(a) => void drive("pick", { address: a })}
       postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
-      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) void drive("go", { to: b }); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
     <div class="spacer"></div>
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
-    <Segmented label="Desk" value={desk} options={DESKS} onchange={chooseDesk} slide />
-    {#if share && desk === "run"}<OnAir {share} onswitchboard={() => go("switchboard")} bar />{/if}
+    <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
+    {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
     {#if session}
       <!-- The desk's own small menu: see the same place through another lens, for this desk only. -->
       <label class="lens" title="See as: what the chart and cards show at this desk (L)">
         <span class="lens-k">See as</span>
-        <select value={lens.id} onchange={(e) => { chooseLens(e.currentTarget.value); e.currentTarget.value = lens.id; }} aria-label="Lens" data-lens={lens.id}>
+        <select value={lens.id} onchange={(e) => { void drive("lens", { id: e.currentTarget.value }); e.currentTarget.value = lens.id; }} aria-label="Lens" data-lens={lens.id}>
           {#each [["shipped", "For the job"], ["mine", "Your own"], ["pack", "From packs"], ["players", "As players see it"]] as [o, group] (o)}
             {@const ls = lensChoices.filter((x) => x.origin === o)}
             {#if ls.length}<optgroup label={group}>{#each ls as l (l.id)}<option value={l.id}>{l.label}{l.id === deskLensDefault(desk) ? " (this desk)" : ""}</option>{/each}</optgroup>{/if}
@@ -2387,38 +2561,38 @@
       </label>
     {/if}
     <!-- How much (2.4): the depth. On a phone it lives in More. -->
-    {#if partShows("depth", desk)}<div class="depth-bar"><Segmented label="Depth" value={depth} options={DEPTHS} onchange={chooseDepth} slide /></div>{/if}
+    {#if partShows("depth", desk)}<div class="depth-bar"><Segmented label="Depth" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} slide /></div>{/if}
     <!-- Ask (2.5): the agents, promoted from the status line. Tars needs no key. -->
-    <button type="button" class="barbtn ask" onclick={() => ((agentsOpen = true), agentsDialog?.showModal())} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
+    <button type="button" class="barbtn ask" onclick={() => void drive("agents")} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
     <div class="more">
       <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
       {#if moreOpen}
         <div class="menu" id="more-menu" role="group" aria-label="More">
-          <button type="button" data-more-fresh onclick={() => ((moreOpen = false), openFresh())} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
-          <button type="button" class="ask-more" onclick={() => ((moreOpen = false), (agentsOpen = true), agentsDialog?.showModal())}>Ask Tars, Orac or Minerva</button>
-          <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={chooseDepth} /></div>
+          <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
+          <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
+          <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
-            <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(true))}>Undo <kbd>Ctrl+Z</kbd></button>
-            <button type="button" class="undo-more" data-more-redo disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(false))}>Redo <kbd>Ctrl+Shift+Z</kbd></button>
+            <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
+            <button type="button" class="undo-more" data-more-redo disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("redo"))}>Redo <kbd>Ctrl+Shift+Z</kbd></button>
           {/if}
           {#if clipArmed}
             <!-- The edit group reads its words and keys from the one action list (ui-contract actions.ts), as the object menu does. -->
-            <button type="button" data-more-copy disabled={!ws.selection} onclick={() => ((moreOpen = false), void copyBody())}>{moreWords("copy")} {selName ?? "a body"} <kbd>{moreKey("copy")}</kbd></button>
-            {#if cuttable}<button type="button" data-more-cut onclick={() => ((moreOpen = false), void cutBody())}>{moreWords("cut")} {selName} <kbd>{moreKey("cut")}</kbd></button>{/if}
-            <button type="button" data-more-paste onclick={pasteFromMenu}>{moreWords("paste")} <kbd>{moreKey("paste")}</kbd></button>
-            <button type="button" data-more-add onclick={() => ((moreOpen = false), openAdd())}>{moreWords("add")} <kbd>{moreKey("add")}</kbd></button>
+            <button type="button" data-more-copy disabled={!ws.selection} onclick={() => ((moreOpen = false), void drive("copy"))}>{moreWords("copy")} {selName ?? "a body"} <kbd>{moreKey("copy")}</kbd></button>
+            {#if cuttable}<button type="button" data-more-cut onclick={() => ((moreOpen = false), void drive("cut"))}>{moreWords("cut")} {selName} <kbd>{moreKey("cut")}</kbd></button>{/if}
+            <button type="button" data-more-paste onclick={() => void drive("paste")}>{moreWords("paste")} <kbd>{moreKey("paste")}</kbd></button>
+            <button type="button" data-more-add onclick={() => ((moreOpen = false), void drive("add"))}>{moreWords("add")} <kbd>{moreKey("add")}</kbd></button>
           {/if}
-          <button type="button" onclick={() => ((moreOpen = false), toWorkshop())}>Workshop</button>
-          <button type="button" data-more-open onclick={() => ((moreOpen = false), (offered = null), (given = null), (confirmFresh = false), openCampaign(true))}>Open a file… <kbd>Ctrl+O</kbd></button>
-          <button type="button" onclick={() => ((moreOpen = false), (offered = null), (confirmFresh = false), openCampaign())}>Campaign… <small>save, open, your data</small></button>
-          <button type="button" onclick={() => ((moreOpen = false), openMake("import"))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
-          <button type="button" data-more-start onclick={() => ((moreOpen = false), (startOpen = true))}>Start sheet</button>
-          <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), (theme = theme === "chart-room" ? "night-chart" : "chart-room"))}>Night chart <kbd>N</kbd></button>
-          <button type="button" data-more-help onclick={() => ((moreOpen = false), openHelp(newsDot ? "new" : "start"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
-          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), (journeyOpen = true))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
-          <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), setNotesAlways(!pictureNotes.always))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
-          <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), (perfOn = !perfOn))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("workshop"))}>Workshop</button>
+          <button type="button" data-more-open onclick={() => ((moreOpen = false), void drive("campaign", { pick: true }))}>Open a file… <kbd>Ctrl+O</kbd></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("campaign"))}>Campaign… <small>save, open, your data</small></button>
+          <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
+          <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
+          <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
+          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
+          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
+          <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
+          <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}
     </div>
@@ -2448,12 +2622,12 @@
         title={scene.title}
         {selName}
         backWords={trail?.scale === "world" && placeName(trail.world) ? placeName(trail.world)! : scene.title}
-        back={() => goPlace(trail && trail.system === (viewing?.system ?? "") && placeRank(trail.scale) > placeRank("galaxy") ? trail : { scale: "system", system: viewing?.system ?? "" })}
-        {go}
-        toWorld={() => toWorld()}
-        {toSystem}
-        toGalaxy={() => toScale("galaxy")}
-        {toWorkshop}
+        back={() => void drive("rail_back")}
+        go={(id) => void drive("screen", { screen: id })}
+        toWorld={() => void drive("world")}
+        toSystem={() => void drive("system")}
+        toGalaxy={() => void drive("scale", { scale: "galaxy" })}
+        toWorkshop={() => void drive("workshop")}
         workshopDoor={partShows("workshop-door", desk)}
         folded={railFolded && !inMenu}
         {inMenu}
@@ -2477,16 +2651,16 @@
         {cuttable}
         {undoNote}
         {clipNote}
-        {undo}
-        {copyBody}
-        {openAdd}
-        {openAddConstruct}
-        typeAdd={() => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd())}
-        {cutBody}
-        openKeys={() => openHelp("keys")}
+        undo={(back) => void drive(back ? "undo" : "redo")}
+        copyBody={() => void drive("copy")}
+        openAdd={() => void drive("add")}
+        openAddConstruct={() => void drive("add_construct")}
+        typeAdd={() => void drive("type_add")}
+        cutBody={() => void drive("cut")}
+        openKeys={() => void drive("help", { page: "keys" })}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
-        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={goBookmark} onchange={(next) => (ws.bookmarks = next)} postcard={makePostcard} />{/snippet}
+        {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
       {/key}
     </div>
@@ -2505,11 +2679,11 @@
             <span data-whatif-edits={ws.branch.edits.length}>{ws.branch.edits.length} {ws.branch.edits.length === 1 ? "change" : "changes"}</span>
             {#if branchHash}<span class="engine" title="What-if state hash: {branchHash}" data-branch-hash={branchHash}>what-if {branchHash.slice(0, 10)}</span>{/if}
             <button type="button" class="linkbtn" onclick={() => compareDialog?.showModal()}>Compare</button>
-            <button type="button" class="linkbtn" onclick={() => whatIf("keep")} disabled={!ws.branch.edits.length}>Keep it</button>
-            <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
+            <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "keep" })} disabled={!ws.branch.edits.length}>Keep it</button>
+            <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button>
           {:else}
-            {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => void drive("what_if", { does: "open" })} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
           {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
@@ -2523,7 +2697,7 @@
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
-    {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
+    {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={() => void drive("fresh")}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
@@ -2542,7 +2716,7 @@
           {orbitUnsent}
           focus={ws.selection ?? undefined}
           {here}
-          onswitchboard={() => go("switchboard")}
+          onswitchboard={() => void drive("screen", { screen: "switchboard" })}
           chip={desk !== "run"}
           party={ws.party ?? null}
           now_yr={campaignYr}
@@ -2591,7 +2765,7 @@
     {:else}
       <p>No differences yet. Edit on the chart or a card; the edits go to the what-if.</p>
     {/if}
-    <p class="row"><button type="button" onclick={() => whatIf("keep")} disabled={!ws.branch.edits.length}>Keep it</button> <button type="button" onclick={() => whatIf("drop")}>Throw away</button></p>
+    <p class="row"><button type="button" onclick={() => void drive("what_if", { does: "keep" })} disabled={!ws.branch.edits.length}>Keep it</button> <button type="button" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button></p>
   {/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
@@ -2602,7 +2776,7 @@
 </dialog>
 
 <dialog bind:this={makeDialog} class="help make-dialog" aria-label="Make a system" onclose={() => (makeOpen = !!makeDialog?.open)}>
-  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), showSystem(sys[0].system)))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
+  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -2614,7 +2788,7 @@
     <p class="row"><button type="button" data-fresh-settings onclick={freshSettings}>Reset settings</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
   {:else if freshWhich === "everything"}
     <p role="alert">This forgets everything SSE4 keeps in this browser: the campaign and any worlds you made or changed in it, a set-aside copy, installed packs, your settings and your agent keys. It cannot be undone. Download a backup first to keep the campaign.</p>
-    <p class="row"><button type="button" onclick={saveFile}>Download a backup</button> <button type="button" data-fresh-everything onclick={freshEverything}>Clear everything</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
+    <p class="row"><button type="button" onclick={() => saveFile()}>Download a backup</button> <button type="button" data-fresh-everything onclick={freshEverything}>Clear everything</button> <button type="button" onclick={() => (freshWhich = null)}>Back</button></p>
   {:else}
     <p class="row"><button type="button" onclick={() => (freshWhich = "settings")}>Reset settings… <small>keeps your campaign</small></button></p>
     <p class="row"><button type="button" onclick={() => (freshWhich = "everything")}>Clear everything… <small>campaign too</small></button></p>
@@ -2625,7 +2799,7 @@
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
-  <p class="row"><button type="button" onclick={saveFile}>Save campaign</button></p>
+  <p class="row"><button type="button" onclick={() => saveFile(notesTravel)}>Save campaign</button> <label><input type="checkbox" data-notes-travel bind:checked={notesTravel} /> Include GM notes <small>if this file is published, other GMs who open it see your notes; players never do</small></label></p>
   <h3>Open a file</h3>
   <p class="hint">Any file: a saved campaign, a clip, a pack, a Star System Explorer 3 save, or a Universe Sandbox or SpaceEngine file. SSE4 looks inside and says what it is. You can also drop a file anywhere on the chart room.</p>
   <label class="row">File <input type="file" data-open-file onchange={pickFile} /></label>
@@ -2674,14 +2848,16 @@
       {/if}
     </div>
   {/if}
-  <h3>Start fresh</h3>
+  <h3>New campaign</h3>
+  <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
-    <p role="alert">This forgets the campaign kept in this browser and opens {base.title} as shipped. Save campaign first to keep a copy.</p>
-    <p class="row"><button type="button" onclick={startFresh}>Forget it and start fresh</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
+    <p role="alert">This forgets the campaign kept in this browser. Save campaign first to keep a copy.</p>
+    <p class="row"><label>Seed <input type="text" bind:value={newSeed} placeholder="empty for a fresh one" data-new-seed /></label></p>
+    <p class="row"><button type="button" data-new-universe onclick={() => startFresh(true)}>A universe of its own</button> <button type="button" onclick={() => startFresh(false)}>{SAMPLE_TITLE} as shipped</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
   {:else}
-    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>Start fresh…</button></p>
+    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>New campaign…</button></p>
   {/if}
-  {#key campaignOpens}<YourData onbackup={saveFile} report={diagnosticState} />{/key}
+  {#key campaignOpens}<YourData onbackup={() => saveFile()} report={diagnosticState} />{/key}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -2714,11 +2890,11 @@
 </dialog>
 
 <dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => (newsDot = unseenNews())}>
-  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), (startOpen = true))} onask={() => (help?.close(), (agentsOpen = true), agentsDialog?.showModal())} onsol={() => (help?.close(), void openSol())} />
+  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
-{#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void runAction(id, om.target.address)} ondesk={chooseDesk} onclose={() => (objMenu = null)} />{/if}
+{#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void drive(`object.${id}`, { address: om.target.address })} ondesk={(d) => void drive("desk", { desk: d })} onclose={() => (objMenu = null)} />{/if}
 
 <style>
   :global(html, body) {

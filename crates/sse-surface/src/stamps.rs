@@ -31,7 +31,7 @@ use super::{direction, face_of, near_blocks, Atlas, TileFeatures, TileKey, TileL
 use crate::cover::TileLayer;
 use crate::ground::{GroundSettings, GroundWorld, Sample};
 use crate::landforms::{decide, most_expected, profile, row_reaches, Here, LandformTable};
-use crate::place_hash::{fnv1a32, fold, unit};
+use crate::place_hash::{fold, unit};
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -220,7 +220,7 @@ impl<'a> Run<'a> {
             atlas,
             kit,
             world,
-            seed: fnv1a32(&atlas.address.to_string()),
+            seed: atlas.place_seed(),
             floor,
             base_m,
             classes,
@@ -605,7 +605,7 @@ impl<'a> Run<'a> {
         let gy =
             (h_at(offset(d, e, nn, 0.0, k)).0 - h_at(offset(d, e, nn, 0.0, -k)).0) / (2.0 * sp);
         let slope = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
-        let g = a.ground_base(d, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
+        let g = a.ground_base(d, h0, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
                 let (c, w, du) = ly.land_at(tl, d, h0, g.cover);

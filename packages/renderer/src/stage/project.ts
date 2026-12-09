@@ -11,6 +11,13 @@ export interface StageCamera {
   fovY: number;
   near?: number;
   far?: number;
+  /**
+   * Where the line of sight meets the picture, as shares of its width and height from the top left (absent: the
+   * middle, 0.5 and 0.5). A view moves it to the middle of the part of the picture nothing covers (the side card), so
+   * the subject is never drawn under the card (PRESS2, 7 Dec 2026). Shares, so labels in CSS pixels, the 2D painter in
+   * drawing pixels and a still of another size all agree.
+   */
+  centre?: readonly [number, number];
   /** Seen straight on, sizes kept whatever the distance: the view's width and height in display units. */
   ortho?: { width: number; height: number; near: number; far: number };
 }
@@ -46,9 +53,11 @@ export function projectPoint(c: StageCamera, w: number, h: number, p: readonly [
   const x = p[0] * r[0] + p[1] * r[1] + p[2] * r[2];
   const y = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
   const k = pixelScale(c, w, h);
-  if (c.ortho) return { x: w / 2 + x * k, y: h / 2 - y * k, depth: z };
+  const cx = w * (c.centre?.[0] ?? 0.5);
+  const cy = h * (c.centre?.[1] ?? 0.5);
+  if (c.ortho) return { x: cx + x * k, y: cy - y * k, depth: z };
   if (!(z > 0)) return null;
-  return { x: w / 2 + (x * k) / z, y: h / 2 - (y * k) / z, depth: z };
+  return { x: cx + (x * k) / z, y: cy - (y * k) / z, depth: z };
 }
 
 /** A drawn disc's radius in pixels: `radius` display units at `depth`. */
@@ -71,4 +80,39 @@ export function pickItem(c: StageCamera, w: number, h: number, items: readonly {
     if (!best || d < best.d) best = { id: it.id, d };
   }
   return best?.id ?? null;
+}
+
+/** The share of the picture's width and height where its middle is once `clear` (insets in pixels, of a picture `w` by
+ * `h`) is left out: the line of sight goes through the middle of what nothing covers. */
+export function clearCentre(w: number, h: number, clear: { left?: number; top?: number; right?: number; bottom?: number } | null | undefined): [number, number] {
+  if (!clear || !(w > 0) || !(h > 0)) return [0.5, 0.5];
+  const l = Math.max(0, clear.left ?? 0);
+  const r = Math.max(0, clear.right ?? 0);
+  const t = Math.max(0, clear.top ?? 0);
+  const b = Math.max(0, clear.bottom ?? 0);
+  // Never more than half the picture left out on a side: a card as wide as the view would put the subject off it.
+  const lo = (x: number, of: number) => Math.min(x, of / 2);
+  return [(lo(l, w) + (w - lo(r, w))) / 2 / w, (lo(t, h) + (h - lo(b, h))) / 2 / h];
+}
+
+type Rect = { left: number; top: number; right: number; bottom: number; width: number; height: number };
+/** How far a card (`over`, a page rectangle) lies over a picture (`pic`), as insets in from the picture's sides: from the
+ * side nearer the card's middle, or from the top or foot for a sheet wider than three fifths of the picture. Null when
+ * it does not lie over the picture. A small gap keeps a world off the card's edge. */
+export function coverOf(pic: Rect, over: Rect, gap = 12): { left: number; top: number; right: number; bottom: number } | null {
+  if (!(pic.width > 0 && pic.height > 0 && over.width > 0 && over.height > 0)) return null;
+  if (over.right <= pic.left || over.left >= pic.right || over.bottom <= pic.top || over.top >= pic.bottom) return null;
+  const none = { left: 0, top: 0, right: 0, bottom: 0 };
+  if (over.width > pic.width * 0.6) {
+    const mid = (over.top + over.bottom) / 2;
+    return mid > (pic.top + pic.bottom) / 2 ? { ...none, bottom: Math.min(pic.height, pic.bottom - over.top + gap) } : { ...none, top: Math.min(pic.height, over.bottom - pic.top + gap) };
+  }
+  const mid = (over.left + over.right) / 2;
+  return mid > (pic.left + pic.right) / 2 ? { ...none, right: Math.min(pic.width, pic.right - over.left + gap) } : { ...none, left: Math.min(pic.width, over.right - pic.left + gap) };
+}
+
+/** Whether two insets are the same to the pixel (null for none). */
+export function sameCover(a: { left: number; top: number; right: number; bottom: number } | null | undefined, b: { left: number; top: number; right: number; bottom: number } | null | undefined): boolean {
+  if (!a || !b) return !a === !b;
+  return Math.round(a.left) === Math.round(b.left) && Math.round(a.top) === Math.round(b.top) && Math.round(a.right) === Math.round(b.right) && Math.round(a.bottom) === Math.round(b.bottom);
 }

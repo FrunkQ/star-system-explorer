@@ -178,9 +178,23 @@ impl Kernel {
             lane: vec![],
         }
     }
+    /// KR2: the kept-results store's byte budget, set by the host from the
+    /// device's memory (kept-results design 3.5). Past it the least
+    /// recently used results go; dropping one changes no answer.
+    pub fn set_budget(&mut self, bytes: f64) {
+        if bytes.is_finite() && bytes > 0.0 {
+            self.kernel.kept().set_budget(bytes as usize);
+        }
+    }
     pub fn handle(&mut self, request: &str) -> String {
         self.lane.clear();
         self.kernel.handle_json(request)
+    }
+    /// The build id (launch review 3.1): the host's SHA-256 of this wasm's
+    /// bytes, set once before the first call. `hello` reports it as `build`
+    /// and every kept result is keyed under it.
+    pub fn set_stamp(&mut self, stamp: &str) {
+        self.kernel.set_stamp(stamp)
     }
     /// The answer on the binary lane; `lane_count` segments wait to be taken.
     pub fn handle_lane(&mut self, request: &str) -> String {

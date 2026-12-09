@@ -48,6 +48,7 @@ macro_rules! setup {
             seed: Seed::from_text("g4"),
             address: Address::universe("g4").unwrap(),
             remains: Default::default(),
+            texture: Default::default(),
         };
         let $st = Stars {
             env: &env,

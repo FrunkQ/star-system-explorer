@@ -8,7 +8,7 @@
  {"op": "read_neutron_star", "mass_msun": 2.0, "address": "u:remnants/sys:4/star:0", "ages_myr": [5000]},
  {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:remnants/sys:3/star:0", "seed": "pulsar", "ages_myr": [14], "glitches": {"from_myr": 14, "years": 1000}},
  {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:remnants/sys:3/star:0", "seed": "pulsar", "ages_myr": [14], "glitches": {"from_myr": 14, "years": 5000}},
- {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:ns/sys:10/star:0", "ages_myr": [13.96, 14, 15, 30], "bursts": {"from_myr": 13.96, "years": 1000, "min_energy_j": 1e35}},
- {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:ns/sys:10/star:0", "ages_myr": [14], "bursts": {"from_myr": 14, "years": 1000, "min_energy_j": 1e28}},
+ {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:ns/sys:17/star:0", "ages_myr": [13.96, 14, 15, 30], "bursts": {"from_myr": 13.96, "years": 1000, "min_energy_j": 1e35}},
+ {"op": "read_neutron_star", "mass_msun": 15.0, "address": "u:ns/sys:17/star:0", "ages_myr": [14], "bursts": {"from_myr": 14, "years": 1000, "min_energy_j": 1e28}},
  {"op": "age_pair", "to_myr": 13700, "node": {"node": "pair", "a": {"node": "star", "address": "u:t/sys:10/star:0", "mass_msun": 15.0}, "b": {"node": "star", "address": "u:t/sys:10/star:1", "mass_msun": 1.5}, "separation_au": 4.0}}
 ]

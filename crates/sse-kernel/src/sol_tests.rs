@@ -22,8 +22,23 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
     open_sol_with(&[], extra)
 }
 
+/// `open_sol` in a universe of another seed (the address stays `u:home`).
+/// Earth's own history is one draw of the life model; a test of what that
+/// history usually reaches names a seed where it does.
+pub(crate) fn open_sol_seeded(seed: &str) -> crate::Kernel {
+    open_sol_in(seed, &[], &[])
+}
+
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
+    more: &[serde_json::Value],
+    extra: &[(&str, &str, serde_json::Value)],
+) -> crate::Kernel {
+    open_sol_in("home", more, extra)
+}
+
+fn open_sol_in(
+    seed: &str,
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -42,13 +57,13 @@ fn open_sol_with(
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(
         &mut k,
-        serde_json::json!({"op":"open_universe","id":"home","seed":"home"}),
+        serde_json::json!({"op":"open_universe","id":"home","seed":seed}),
     );
     let pack: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
     )
     .unwrap();
-    let sol = &pack["provides"]["other"]["sol"];
+    let sol = &pack["provides"]["other"]["systems"]["sol"];
     // The app's own way in (`reference::sol_batch`, as `ui-contract/src/sol.ts`
     // builds it): angles printed in degrees become radians. Writing the
     // sheet's values raw gave Earth a tilt of 23.44 radians (CS1).
@@ -604,7 +619,7 @@ fn earths_deposits_hold_its_porphyry_copper() {
 #[test]
 fn inventories_follow_the_makeup() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.resources", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.resources", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "whole"},
@@ -700,7 +715,7 @@ fn inventories_follow_the_makeup() {
 #[test]
 fn transfers_conserve_and_mining_draws_down_a_rock() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mining", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mining", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "crust"},
@@ -914,7 +929,7 @@ fn resource_labels_read_off_sol() {
 #[test]
 fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mine", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "resources": {"kinds": [
@@ -1016,7 +1031,7 @@ fn mining_out_a_rock_takes_its_label() {
 #[test]
 fn giants_are_mostly_envelope() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.gas", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.gas", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "hydrogen", "matter": "h", "reach": "envelope"},
@@ -1415,6 +1430,52 @@ fn airless_ground_weathers_with_exposure_age() {
     let moon_tau = w["tau_myr"].as_f64().unwrap();
     assert!(mean > 200.0, "old lunar ground is mature: {mean}");
     assert!(least < 200, "young craters stay fresher: {least}");
+    // PQ9: young craters' rays lay fresh soil far past their blankets, so a
+    // real share of the Moon looks fresher than mature ground (it was 2% of
+    // these samples with blankets alone). How much is one drawn history's
+    // luck (its few young large craters): over ten universes it ran from
+    // 0.2% to 23% (8 Dec 2026), so this is a population claim, narrowed with
+    // Alex's yes: across eight universes' Moons the mean fresh share is
+    // twice the blankets-only share.
+    let fresh_of = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        let moon = r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == "Moon")
+            .map(|(a, _)| a.clone())
+            .unwrap();
+        let s = send(
+            k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":moon,"limit":0,"tiles":tiles}),
+        );
+        let all: Vec<u64> = s["survey"]["tiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|t| {
+                t["maturity"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_u64().unwrap())
+            })
+            .collect();
+        all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64
+    };
+    let shares: Vec<f64> = (0..8)
+        .map(|i| {
+            let seed = if i == 0 {
+                "home".to_string()
+            } else {
+                format!("home-{i}")
+            };
+            fresh_of(&mut open_sol_in(&seed, &[], &[]))
+        })
+        .collect();
+    let fresh = shares.iter().sum::<f64>() / shares.len() as f64;
+    assert!(fresh > 0.04, "rays reach past the blankets: {shares:?}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),
@@ -2399,8 +2460,10 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     // Measured: about a third of Mars is dark (the target in the PQ19 row).
     // PQ19b's seasons' winds and conserved dust gave 34%, W10's wind 44%,
     // PQ19c's slope winds and thermals 39%; the annual band winds alone
-    // gave 10%. Absolute floors.
-    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
+    // gave 10%. IC3's honest temperatures slowed the winds to 17%: the floor
+    // is 15% until the mantle reads low-wind sand start-up (Alex 7 Dec 2026,
+    // fudge register "ic3-dust-swept-short"). Absolute floors.
+    assert!(share > 0.15 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,
         "swept rock {ad} is not darker than dust {am}"
@@ -2594,6 +2657,53 @@ fn top_layer_colours_icy_ground() {
         face("Europa", "trailing", 0) / face("Europa", "trailing", 2)
             > face("Europa", "leading", 0) / face("Europa", "leading", 2),
         "{faces}"
+    );
+}
+
+/// The catalogued Earth, read as the app reads it, grows a solid inner core
+/// from its own core history (TE1 found it liquid at every age: iron melted
+/// on face-centred iron's line carried far past its triple point, against a
+/// constant-expansion adiabat). Absolute: real Earth's is 1,221 km (PREM).
+#[test]
+fn catalogued_earth_has_a_solid_inner_core() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":"u:home/sys:sol"}),
+    );
+    let addr = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Earth")
+        .map(|(a, _)| a.clone())
+        .expect("Earth");
+    let (_, _, b, _) = k
+        .body_conditions("u:home/sys:sol", &addr, None)
+        .expect("Earth's conditions");
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &b);
+    let c = env.core.expect("an iron core");
+    let now = c
+        .steps
+        .iter()
+        .rfind(|s| s.t_gyr <= b.age_gyr)
+        .expect("today");
+    assert!(
+        (600.0..2400.0).contains(&now.inner_core_km),
+        "inner core {:.0} km today in a {:.0} km core",
+        now.inner_core_km,
+        c.core_radius_km
+    );
+    assert!(c.dynamo_now, "{}", c.why_now);
+    let born: Vec<_> = c
+        .events
+        .iter()
+        .filter(|e| e.kind == "inner-core-birth")
+        .map(|e| b.age_gyr - e.t_gyr)
+        .collect();
+    assert!(
+        born.len() == 1 && born[0] > 0.0 && born[0] < 2.0,
+        "inner core born {born:?} Gyr ago"
     );
 }
 

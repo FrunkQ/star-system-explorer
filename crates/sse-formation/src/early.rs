@@ -53,6 +53,12 @@ pub struct Protoplanet {
     /// never merged with another embryo (HF7.2: a giant impact's heat in
     /// the core).
     pub giant_share: f64,
+    /// Orbit angles drawn by the violent phase, which needs them to judge
+    /// how far secular change takes each orbit: longitude of pericentre,
+    /// node and inclination to the system's plane, degrees. None where no
+    /// violent phase ran; the ageing hand-over then draws them by address.
+    #[serde(default)]
+    pub angles: Option<[f64; 3]>,
 }
 
 /// Fate of the primordial hydrogen air.

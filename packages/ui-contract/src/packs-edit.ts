@@ -3,6 +3,7 @@
 // every derived value it would change before anyone accepts. Adding or
 // removing is one intent (stack_packs) through the session.
 import type { Workspace } from "./view.ts";
+import { PACK_FORMAT, validPackId } from "./pack-check.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import type { SystemScene } from "./scene.ts";
 import { sig } from "./derivation.ts";
@@ -64,7 +65,7 @@ export function packSummary(p: PackDoc): PackSummary {
     licence: p.licence,
     flows: (prov.flows ?? []).map((f) => f.id),
     quantity_kinds: (prov.quantity_kinds ?? []).length,
-    replaces: (p.replaces ?? []).map((r) => `${r.flow} from ${r.pack} ${r.range}`),
+    replaces: (p.replaces ?? []).map((r) => (r.pack ? `${r.flow} from ${r.pack} ${r.range}` : `${r.flow} wherever a lower pack has it`)),
     other: Object.keys(prov.other ?? {}).filter((k) => k !== "notice"),
     ...(about.notice ? { notice: about.notice } : noticeOf(prov.other) ? { notice: noticeOf(prov.other)! } : {}),
   };
@@ -187,10 +188,10 @@ export async function stackPacks(session: ViewSession, ws: Workspace, added: rea
 export function checkPackDoc(x: unknown, inStack: readonly string[]): string | null {
   const p = x as PackDoc;
   if (!p || typeof p !== "object" || Array.isArray(p)) return "not a JSON object";
-  if (p.format !== "sse.pack/1") return "not an sse.pack/1 document";
-  if (typeof p.id !== "string" || !/^[a-z0-9-]+\.[a-z0-9.-]+$/.test(p.id)) return "pack id must be publisher.name";
+  if (p.format !== PACK_FORMAT) return `not an ${PACK_FORMAT} document`;
+  if (!validPackId(p.id)) return "pack id must be publisher.name";
   if (inStack.includes(p.id)) return `${p.id} is already in the stack`;
   if (!Array.isArray(p.kind) || !p.kind.length) return "pack must say what kind it is";
-  if (typeof p.version !== "string" || typeof p.kernel_range !== "string" || typeof p.licence !== "string") return "pack needs version, kernel_range and licence";
+  if (typeof p.version !== "string" || typeof p.licence !== "string") return "pack needs version and licence";
   return null;
 }

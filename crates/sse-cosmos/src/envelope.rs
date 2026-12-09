@@ -256,6 +256,8 @@ pub struct GalaxyEnvelope<'a> {
     pub address: Address,
     /// GH4: the shapes of the galaxy's remains, worked out once a time.
     pub remains: crate::remains::Cache,
+    /// The gas texture's draws, keyed once per envelope (not once per sample).
+    pub texture: std::cell::OnceCell<Draws>,
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -371,11 +373,13 @@ impl GalaxyEnvelope<'_> {
         if e.texture_sigma_dex <= 0.0 {
             return 1.0;
         }
-        let d = Draws::new(
-            self.seed,
-            self.address.clone(),
-            Stream::new("cosmos.envelope.texture.v1").expect("stream"),
-        );
+        let d = self.texture.get_or_init(|| {
+            Draws::new(
+                self.seed,
+                self.address.clone(),
+                Stream::new("cosmos.envelope.texture.v1").expect("stream"),
+            )
+        });
         let pc = p.r_kpc * 1000.0;
         let (x, y, z) = (
             pc * m::cos(p.phi) / e.texture_cell_pc,
@@ -595,6 +599,7 @@ impl GalaxyEnvelope<'_> {
             seed: self.seed,
             address: self.address.clone(),
             remains: Default::default(),
+            texture: Default::default(),
         };
         let outer = self.disc.rings.last().map_or(0.0, |r| r.outer_kpc);
         let mut best: Option<(f64, f64)> = None;

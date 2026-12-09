@@ -1,7 +1,7 @@
 [
   {
     "break_myr": null,
-    "digest": "636624f1f594567bb572f8449cc395358003795ad2d25a24b31edcaa44424d64",
+    "digest": "9ea0ce67f195f18e8e85c9a11261c7c1b16c9405d455bffda5fb6b6d747e0fa1",
     "events": 1,
     "rogues": [],
     "system": 0,
@@ -87,7 +87,7 @@
   },
   {
     "break_myr": null,
-    "digest": "39821ff3e10dd2412051c14d5cffc013b5a9a39ad8af620505cfb455032e5e0f",
+    "digest": "757a32457277d001050e514bfb41f6c0333d0756fae1292c364fcfc22b95f396",
     "events": 1,
     "rogues": [],
     "system": 1,
@@ -194,7 +194,7 @@
   },
   {
     "break_myr": 8.815257802977413,
-    "digest": "2f22f2ef9cf5585ffb3cb2f65b97fa67fba5143c5821c18a9bdaf9633da10020",
+    "digest": "835515cec03632a0a06a3907440e401c990f85877e0d57bd06cc7a7fb8278097",
     "events": 57,
     "rogues": [
       "u:f0/sys:2/rogue:0",
@@ -229,7 +229,7 @@
   },
   {
     "break_myr": null,
-    "digest": "e548a827bf582856f051882f2407b26928159a7b5e469ce7cde2b6b97a6b1d8c",
+    "digest": "1535f2c8f357bf958d4999ffcf1d1b04f72d30057008536bde9d0aa0c2ea9f00",
     "events": 1,
     "rogues": [],
     "system": 3,
@@ -308,8 +308,8 @@
   },
   {
     "break_myr": 44.80552223484306,
-    "digest": "fc4908317f94f797aefb7c1f749a58f93f19f83a179abe33b6c58ce05bf8818b",
-    "events": 3,
+    "digest": "5a95032464b667bc3fbc00553d156a980c19ab8706fd1f01aa2c224c36a2dc26",
+    "events": 4,
     "rogues": [],
     "system": 4,
     "worlds": [
@@ -363,25 +363,18 @@
         "mass_earth": 0.3099864497126446
       },
       {
-        "a_au": 3.816379433361308,
-        "e": 0.16488887280562295,
+        "a_au": 3.8686061936122007,
+        "e": 0.14671909858245288,
         "id": "embryo-09",
-        "impacts": 0,
-        "mass_earth": 3.412632045431365
-      },
-      {
-        "a_au": 5.678681628627799,
-        "e": 0.007289480283312834,
-        "id": "embryo-10",
-        "impacts": 0,
-        "mass_earth": 0.14651491944473716
+        "impacts": 1,
+        "mass_earth": 3.551583428814723
       }
     ]
   },
   {
     "break_myr": 8.303181219181672,
-    "digest": "a1dbc734c47a74cd1fb1398c44020f319d8d3124a148b79570cb0e38cf4b1914",
-    "events": 60,
+    "digest": "658587757d44437cc864febb36a4f3b8fd6738f8ae08252b085cf7c4e8a8aff6",
+    "events": 63,
     "rogues": [
       "u:f0/sys:5/rogue:0",
       "u:f0/sys:5/rogue:1"
@@ -403,42 +396,28 @@
         "mass_earth": 0.0037240018860994623
       },
       {
-        "a_au": 0.2142126007463379,
-        "e": 0.009791563681645177,
-        "id": "embryo-02",
-        "impacts": 0,
-        "mass_earth": 0.004682886591684304
-      },
-      {
-        "a_au": 0.2656033658855364,
-        "e": 0.02847761929383482,
+        "a_au": 0.2583514179704104,
+        "e": 0.02943296980437357,
         "id": "embryo-03",
-        "impacts": 0,
-        "mass_earth": 0.0288347951136025
+        "impacts": 1,
+        "mass_earth": 0.033517681705286795
       },
       {
-        "a_au": 0.34261032056417406,
+        "a_au": 0.34223908300483374,
         "e": 0.05586934913168373,
         "id": "embryo-04",
         "impacts": 0,
         "mass_earth": 0.21026710157691764
       },
       {
-        "a_au": 0.4532767457239705,
-        "e": 0.0672263134386948,
+        "a_au": 0.49086430911045853,
+        "e": 0.0,
         "id": "embryo-05",
-        "impacts": 0,
-        "mass_earth": 0.2289174091005428
+        "impacts": 3,
+        "mass_earth": 0.3377987674197015
       },
       {
-        "a_au": 0.5945700991308058,
-        "e": 0.058413452212638384,
-        "id": "embryo-06",
-        "impacts": 0,
-        "mass_earth": 0.11901257453660358
-      },
-      {
-        "a_au": 3.0651645401748517,
+        "a_au": 3.0652571979535392,
         "e": 0.29454049454174996,
         "id": "embryo-08+embryo-14+embryo-09+embryo-13+embryo-10",
         "impacts": 0,

@@ -7,28 +7,20 @@
 // shipped; Open campaign… with the downloaded file brings it back. A file
 // that is not a save is refused and changes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const port = server.port;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
@@ -36,12 +28,12 @@ try {
     const errors = [];
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     const gm = await context.newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     const ready = async () => gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const kept = () => gm.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null"));
     const keptWith = (h) => gm.waitForFunction((x) => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.state_hash === x, h, { timeout: 15000 });
-    await gm.goto(base + "#chart");
+    await startAt(gm, base);
     await ready();
     const h0 = await hash();
     await keptWith(h0);
@@ -77,7 +69,7 @@ try {
     (await popup)?.close();
     const link = await gm.getAttribute("[data-players-link]", "data-players-link");
     const p = await context.newPage();
-    p.on("pageerror", (e) => errors.push(`player: ${e.message}`));
+    collectErrors(p, errors, "player");
     await p.goto(link);
     await p.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     assert.equal(await p.getAttribute("footer[data-state-hash]", "data-state-hash"), await hash(), "the player agrees by state hash");
@@ -97,14 +89,32 @@ try {
     assert.deepEqual([saved[0], saved[1]], [0x1f, 0x8b], "the campaign file is gzipped");
     assert.equal(JSON.parse(gunzipSync(saved).toString("utf8")).state_hash, h1);
 
-    // Start fresh: Kestrel Reach as shipped.
-    await cd.getByRole("button", { name: "Start fresh…" }).click();
+    // A first visit's campaign is the sample, in its own named universe (launch review 3.2).
+    assert.match(await cd.locator("[data-universe]").innerText(), /u:kestrel, the sample, made from the seed “kestrel reach campaign”/);
+    // New campaign: the sample, Kestrel, as shipped.
+    await cd.getByRole("button", { name: "New campaign…" }).click();
     await shot(gm, "u10-campaign-dialog");
-    await Promise.all([gm.waitForEvent("load"), cd.getByRole("button", { name: "Forget it and start fresh" }).click()]);
+    await Promise.all([gm.waitForEvent("load"), cd.getByRole("button", { name: "Kestrel as shipped" }).click()]);
     await ready();
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") === h, h0, { timeout: 20000 });
     assert.equal(await gm.locator("[aria-label='System on the chart']").count(), 0, "no grown system after starting fresh");
     assert.equal(await gm.locator("[data-kept-note]").count(), 0);
+
+    // New campaign, a universe of its own (launch review 3.2): from a typed seed, with an id made from it; the sample's
+    // home system opens under that id, so the state is not the sample's.
+    await more(gm, "Campaign…");
+    const nd = gm.getByRole("dialog", { name: "Campaign" });
+    await nd.getByRole("button", { name: "New campaign…" }).click();
+    await nd.locator("[data-new-seed]").fill("tarn test");
+    await Promise.all([gm.waitForEvent("load"), nd.locator("[data-new-universe]").click()]);
+    await ready();
+    await gm.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
+    assert.notEqual(await gm.locator("[data-state-hash]").getAttribute("data-state-hash"), h0, "its own universe, not the sample's");
+    await more(gm, "Campaign…");
+    const own = await gm.getByRole("dialog", { name: "Campaign" }).locator("[data-universe]").innerText();
+    assert.match(own, /universe is u:c[a-z2-7]{10}, made from the seed “tarn test”/);
+    assert.doesNotMatch(own, /the sample/);
+    await gm.keyboard.press("Escape");
 
     // The one Open door (V3 gap 28) names any file by what is inside it.
     await more(gm, "Campaign…");
@@ -113,11 +123,16 @@ try {
     await give("hello.json", JSON.stringify({ hello: "world" }));
     await od.locator("[data-opened='unknown']").getByText(/not one SSE4 recognises/).waitFor();
     const other = JSON.parse(gunzipSync(readFileSync(path)).toString("utf8"));
+    // A campaign from another universe opens too (every campaign its own universe): it is offered, not refused.
     await give("from-elsewhere.json", JSON.stringify({ ...other, root: "u:elsewhere", export: { ...other.export, root: "u:elsewhere" } }));
-    assert.match(await od.locator("[data-offered-problem]").innerText(), /cannot be opened here: it belongs to u:elsewhere/);
+    await od.locator("[data-offered]").waitFor();
+    assert.equal(await od.locator("[data-offered-problem]").count(), 0);
+    // One whose chronicle and label disagree is still refused.
+    await give("mixed.json", JSON.stringify({ ...other, root: "u:elsewhere" }));
+    assert.match(await od.locator("[data-offered-problem]").innerText(), /its chronicle belongs to another universe than it says/);
     await give("world.ubox", "PK");
     await od.locator("[data-opened='other-app']").getByRole("link", { name: "Open the converter" }).waitFor();
-    await give("p.json", JSON.stringify({ format: "sse.pack/1", id: "base-physics", version: "9.9.9" }));
+    await give("p.json", JSON.stringify({ format: "sse.pack/2", id: "base-physics", version: "9.9.9" }));
     await od.locator("[data-opened='pack'] [data-pack-problem]").waitFor();
     // A paper's pack (ND6) says what it cites, what it fudges and whether it reproduces the paper, before it is added.
     await give("paper.json", readFileSync("packages/ui-contract/test/fixtures/paper.pack.json"));

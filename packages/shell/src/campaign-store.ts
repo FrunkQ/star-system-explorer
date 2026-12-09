@@ -3,11 +3,48 @@
 // same save as a file the GM downloads or opens. Storage can be absent or
 // full (private windows, quotas): every call says what happened instead of
 // throwing, and the campaign always opens, fresh if it has to.
+import { SAMPLE_UNIVERSE, checkUniverse, universeOfSave, type UniverseIdentity } from "../../ui-contract/src/index.ts";
 import { assetsSection, checkCampaignSave, fetchExplorers, fromBase64, gzipText, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
 
 export const CAMPAIGN_KEY = "sse4.campaign";
 /** A save that could not be reopened is set aside here, never thrown away. */
 export const SET_ASIDE_KEY = "sse4.campaign.set-aside";
+/** The universe the next fresh campaign opens in (New campaign), read once on the next page load. */
+export const NEXT_UNIVERSE_KEY = "sse4.campaign.next-universe";
+
+/**
+ * The universe this page's campaign lives in (launch review 3.2): the kept campaign's own, else the one New campaign
+ * chose for the next fresh start (read once, then forgotten), else the sample (Kestrel). Read before the kernel opens,
+ * because every address the page makes starts with its id.
+ */
+export function campaignUniverse(): UniverseIdentity {
+  try {
+    const raw = localStorage.getItem(CAMPAIGN_KEY);
+    if (raw) {
+      const u = universeOfSave(JSON.parse(raw));
+      if (u) return u;
+    }
+    const next = localStorage.getItem(NEXT_UNIVERSE_KEY);
+    if (next) {
+      localStorage.removeItem(NEXT_UNIVERSE_KEY);
+      const u = JSON.parse(next) as UniverseIdentity;
+      if (!checkUniverse(u).length) return { id: u.id, seed: u.seed };
+    }
+  } catch {
+    // Storage absent or unreadable: the sample opens.
+  }
+  return SAMPLE_UNIVERSE;
+}
+
+/** Choose the universe the next fresh campaign opens in; null when kept, else why not. */
+export function chooseNextUniverse(u: UniverseIdentity): string | null {
+  try {
+    localStorage.setItem(NEXT_UNIVERSE_KEY, JSON.stringify(u));
+    return null;
+  } catch {
+    return "this browser does not allow storage here";
+  }
+}
 
 export function readStored(root: string): { save: CampaignSave | null; problem: string | null } {
   let raw: string | null = null;
@@ -65,10 +102,14 @@ export function clearStored(): void {
 
 /**
  * Offer a save as a file download: gzipped (save size, 6 Dec 2026), with its free packs whole and its pictures inline
- * (`fileSave`), so it opens on any device. The Open door unzips it (zip.ts fileText).
+ * (`fileSave`), so it opens on any device. The Open door unzips it (zip.ts fileText). The file always holds the GM's
+ * notes (it is their copy); `notes` marks it `record_public` so Explorers keeps them when it is published.
  */
-export async function download(save: CampaignSave, name: string): Promise<void> {
-  offerBytes(await gzipText(JSON.stringify(await fileSave(save))), name);
+export async function download(save: CampaignSave, name: string, notes = false): Promise<void> {
+  const file: CampaignSave = { ...(await fileSave(save)) };
+  delete file.record_public;
+  if (notes) file.record_public = true;
+  offerBytes(await gzipText(JSON.stringify(file)), name);
 }
 
 function offerBytes(bytes: Uint8Array, name: string): void {

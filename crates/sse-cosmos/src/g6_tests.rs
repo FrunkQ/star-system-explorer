@@ -58,6 +58,7 @@ fn env<'a>(s: &Setup, g: &'a Galaxy, d: &'a Disc) -> GalaxyEnvelope<'a> {
         seed: Seed::from_text("g6"),
         address: s.halo.address.parse().unwrap(),
         remains: Default::default(),
+        texture: Default::default(),
     }
 }
 

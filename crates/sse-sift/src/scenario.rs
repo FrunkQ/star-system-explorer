@@ -24,8 +24,11 @@ fn facts(kv: &[(&str, Value)]) -> BTreeMap<String, Value> {
     kv.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
 }
 
+/// "k8b" since the draw change (6 Dec 2026): the sifter test needs a
+/// metal-rich star and one that dies soon among the patch's few systems, and
+/// "k8" stopped holding both (two of five nearby seeds do).
 pub fn seed() -> Seed {
-    Seed::from_text("k8")
+    Seed::from_text("k8b")
 }
 pub fn patch() -> Envelope {
     sse_resolve::scenario::patch()

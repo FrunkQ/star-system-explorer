@@ -4,62 +4,32 @@
       [
         "The barren age",
         0.0,
-        1165.0,
+        330.0,
         false
       ],
       [
         "The age of rock-eaters",
-        1165.0,
-        1260.0,
+        330.0,
+        365.0,
         true
       ],
       [
         "The age of purple mats",
-        1260.0,
-        1265.0,
+        365.0,
+        370.0,
         false
       ],
       [
         "The age of rock-eaters",
-        1265.0,
-        1780.0,
+        370.0,
+        4190.0,
         true
       ],
       [
         "The age of green mats",
-        1780.0,
-        4310.0,
-        true
-      ],
-      [
-        "The age of complex cells",
-        4310.0,
-        4380.0,
-        false
-      ],
-      [
-        "The age of soft bodies",
-        4380.0,
-        4390.0,
-        false
-      ],
-      [
-        "The age of the land",
-        4390.0,
-        4530.0,
-        false
-      ],
-      [
-        "The age of large animals",
-        4530.0,
-        4540.0,
-        false
-      ],
-      [
-        "The age of shells and bones",
-        4540.0,
+        4190.0,
         4570.0,
-        false
+        true
       ]
     ],
     "facts": {
@@ -70,8 +40,7 @@
       "life.past.traces": [
         "isotopes (rare)",
         "stromatolites (rare)",
-        "banded_iron (scattered)",
-        "fossils (abundant)"
+        "banded_iron (abundant)"
       ],
       "life.signature.candidate": false,
       "life.signature.ch4_ppm": 0.01,
@@ -83,7 +52,7 @@
       "life.survey.biomass_gc": 0.0,
       "life.survey.guilds": []
     },
-    "hash": "53ed98b46717b5aa55a6e2a79b5344268ba22dcf855995b61e6303867fe8f229",
+    "hash": "5ce1b0e5c77f91f9bd9044893f39ef404be2e68e73c4ada6ac1325d2f39682b4",
     "hooks": [
       "dead_world_record"
     ]
@@ -93,75 +62,44 @@
       [
         "The barren age",
         0.0,
-        1165.0,
+        330.0,
         false
       ],
       [
         "The age of rock-eaters",
-        1165.0,
-        1260.0,
+        330.0,
+        365.0,
         true
       ],
       [
         "The age of purple mats",
-        1260.0,
-        1265.0,
+        365.0,
+        370.0,
         false
       ],
       [
         "The age of rock-eaters",
-        1265.0,
-        1780.0,
+        370.0,
+        4190.0,
         true
       ],
       [
         "The age of green mats",
-        1780.0,
-        4310.0,
-        true
-      ],
-      [
-        "The age of complex cells",
-        4310.0,
-        4380.0,
-        false
-      ],
-      [
-        "The age of soft bodies",
-        4380.0,
-        4390.0,
-        false
-      ],
-      [
-        "The age of the land",
-        4390.0,
-        4530.0,
-        false
-      ],
-      [
-        "The age of large animals",
-        4530.0,
-        4540.0,
-        false
-      ],
-      [
-        "The age of shells and bones",
-        4540.0,
+        4190.0,
         4570.0,
-        false
+        true
       ]
     ],
     "facts": {
       "gm.life.alive": true,
       "gm.life.ever_alive": true,
       "life.evidence": "plausible reconstruction",
-      "life.obvious.colour": "green",
+      "life.obvious.colour": "red-brown",
       "life.obvious.seasonal": true,
       "life.past.traces": [
         "isotopes (rare)",
         "stromatolites (rare)",
-        "banded_iron (scattered)",
-        "fossils (abundant)"
+        "banded_iron (abundant)"
       ],
       "life.signature.candidate": true,
       "life.signature.ch4_ppm": 1.8062372762683465,
@@ -184,7 +122,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "teeming biosphere, 14 guilds, about 911 lineages"
     },
-    "hash": "11dd8ae378eda1759683792d21578cb342d02db4cac2f6cb19d0d7674d5dd195",
+    "hash": "77f4c9b660d904c6a1a27a5b665618ae2b169ad9917e52f69ee6afa8ae9cb251",
     "hooks": []
   },
   "earth-archean": {
@@ -214,7 +152,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "modest biosphere, 9 guilds, about 5 lineages"
     },
-    "hash": "62b0da0071c10a8443522b0f3188c83022219aba44b9b6cccb2700dd80545fde",
+    "hash": "610a056b706526814afc6e95d336082647bcd397584f8bb1072a26c53da86ba5",
     "hooks": []
   },
   "europa": {

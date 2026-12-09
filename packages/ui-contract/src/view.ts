@@ -169,7 +169,7 @@ export interface Workspace {
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
   table?: import("./board.ts").TablePort;
   /** A site a link asked to land at (`~surface?site=lat,lon`): the Land screen takes it once its world is read, then clears it. */
-  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string } | null;
+  landing_site?: { body: string; lat_deg: number; lon_deg: number; time?: "dawn" | "midday" | "dusk" | "night"; lander?: string; arrive?: import("./place.ts").Arrive } | null;
   /** Values applied by intents in this session, keyed "address#field", shown until scenes come from the kernel. */
   applied: Record<string, { value: Json; display: string; event_id: string }>;
   /** Bumped whenever an intent is applied, so views can refresh history. */
@@ -180,9 +180,11 @@ export interface Workspace {
   /** The screen document in front of the GM ("system", "physics", ...). */
   screen: string;
   /** The flow on the bench in the flow editor, with the values it was opened for. */
-  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string } | null;
+  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; block?: string } | null;
   /** Physics change requests: drafts, adopted, declined. */
   requests: ChangeRequest[];
+  /** The campaign's physics changes by hand (track BE): the adopted sets, saved with the campaign, and the open draft. */
+  changes?: import("./changes.ts").PhysicsChanges;
   /**
    * The open what-if branch (U4), or null. While one is open, edits go to it
    * and the main line does not move until the GM keeps it.
@@ -210,7 +212,7 @@ export interface Workspace {
   lensScene?: PlayerScene | null;
   select(address: string | null): void;
   /** Put a flow on the bench and show the physics screen. */
-  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string }): void;
+  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string; block?: string }): void;
   /** Add a request, or replace the one with the same id. */
   fileRequest(r: ChangeRequest): void;
   /** The physics in force changed: re-derive everything. */
@@ -235,6 +237,8 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
+  goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
   showSystem?(system: string): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */
@@ -292,6 +296,8 @@ export interface PlayerContext {
 export interface ViewHandle<S = SystemScene> {
   update(scene: S): void;
   dispose(): void;
+  /** Its camera's port (view-port.ts): pose, aim, settled, still. Absent: the view has no camera. */
+  readonly port?: import("./view-port.ts").ViewPort;
 }
 
 /**

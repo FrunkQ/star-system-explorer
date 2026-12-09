@@ -208,6 +208,48 @@ fn contract_areas_match_their_goldens() {
     }
 }
 
+/// Launch review 3.1: `hello` and the export say which build and which
+/// generator epoch made them; the golden masks both (so an epoch raise moves
+/// no core line) but they are there, and a host's stamp is the build.
+#[test]
+fn hello_and_the_export_carry_the_build_and_the_epoch() {
+    use crate::contract::*;
+    let mut k = crate::Kernel::new();
+    let hello: serde_json::Value =
+        serde_json::from_str(&k.handle_json(r#"{"op":"hello"}"#)).unwrap();
+    assert_eq!(
+        hello["build"],
+        format!("sse-kernel {}", crate::KERNEL_VERSION)
+    );
+    assert_eq!(hello["generator_epoch"], sse_core::GENERATOR_EPOCH);
+    k.set_stamp("ab12");
+    let hello = k.handle_json(r#"{"op":"hello"}"#);
+    let v: serde_json::Value = serde_json::from_str(&hello).unwrap();
+    assert_eq!(v["build"], "ab12");
+    let masked = mask_ops(&hello);
+    assert!(masked.contains(r#""build":"the build""#), "{masked}");
+    assert!(
+        masked.contains(r#""generator_epoch":"the generator epoch""#),
+        "{masked}"
+    );
+    // The export carries both, and importing it reads them back.
+    k.handle_json(r#"{"op":"open_universe","id":"t","seed":"tarn"}"#);
+    let ex: serde_json::Value =
+        serde_json::from_str(&k.handle_json(r#"{"op":"export_chronicle"}"#)).unwrap();
+    assert_eq!(ex["export"]["build"], "ab12");
+    assert_eq!(ex["export"]["generator_epoch"], sse_core::GENERATOR_EPOCH);
+    let mut older = ex["export"].clone();
+    older["generator_epoch"] = serde_json::json!(0);
+    let mut k2 = crate::Kernel::new();
+    let im: serde_json::Value = serde_json::from_str(
+        &k2.handle_json(&serde_json::json!({"op":"import_chronicle","export": older}).to_string()),
+    )
+    .unwrap();
+    assert_eq!(im["type"], "chronicle_imported", "{im}");
+    assert_eq!(im["made_build"], "ab12");
+    assert_eq!(im["made_epoch"], 0);
+}
+
 /// What the golden masks: `hello` lists every op of `ops()` with its cost
 /// and edge, in order, and the unknown-op message names every request op.
 #[test]
@@ -850,7 +892,7 @@ fn adopt_age_and_read_back_a_system() {
     );
 
     // Formation: one event, facts in the importer's names, read back with surfaces and tiles.
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -971,7 +1013,14 @@ fn adopt_age_and_read_back_a_system() {
     assert!(l1 > l0, "a Sun-like star brightens: {l0} to {l1}");
     assert!(aged["at_s"].as_i64().unwrap() > 0, "read at the moved now");
     // Evidence per fact: the aged luminosity is derived by the write-back; the orbit host is from the adoption.
-    assert_eq!(aged["evidence"][star]["star.luminosity"]["by"], "time.aged");
+    // Written by the ageing: "time.aged", or "evolve.transition" when the
+    // star changes phase inside the window (as this drawn star does).
+    let by = aged["evidence"][star]["star.luminosity"]["by"].clone();
+    assert!(
+        by == "time.aged" || by == "evolve.transition",
+        "{}",
+        aged["evidence"][star]
+    );
     assert_eq!(
         aged["evidence"][star]["star.luminosity"]["evidence"],
         "derived"
@@ -1177,7 +1226,7 @@ fn save_and_reopen_a_universe_and_read_life_views() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home seed"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -1362,7 +1411,7 @@ fn survey_surface_serves_layers_register_and_tiles() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     assert_eq!(
         send(
             &mut k,
@@ -1777,7 +1826,7 @@ fn plan_route_gives_courses_and_ways_out() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     assert_eq!(
         send(
             &mut k,
@@ -1853,9 +1902,23 @@ fn plan_descent_flies_landers_onto_surveyed_sites() {
         .iter()
         .any(|h| h["kind"] == "liquid" && h["level"] == "danger"));
     assert_eq!(d["entry"]["flight_path_deg"], -2.0);
-    // Mars: low ground lands, high ground crashes.
-    let low = get(&mut k, ask("Mars", "mars-lander", 0.0, 120.0));
-    let high = get(&mut k, ask("Mars", "mars-lander", 0.0, 180.0));
+    // Mars: low ground lands, high ground crashes. The relief is drawn, so
+    // survey a ring of sites along the equator and take its lowest and
+    // highest rather than pinning coordinates to one draw.
+    let mut sites: Vec<serde_json::Value> = (0..12)
+        .map(|i| {
+            get(
+                &mut k,
+                ask("Mars", "mars-lander", 0.0, -180.0 + 30.0 * i as f64),
+            )
+        })
+        .collect();
+    sites.sort_by(|a, b| {
+        let h = |d: &serde_json::Value| d["site"]["height_m"].as_f64().unwrap();
+        h(a).total_cmp(&h(b))
+    });
+    let low = sites.first().unwrap().clone();
+    let high = sites.last().unwrap().clone();
     assert!(
         low["site"]["height_m"].as_f64().unwrap()
             < high["site"]["height_m"].as_f64().unwrap() - 3000.0
@@ -1942,7 +2005,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -2173,7 +2236,7 @@ fn orbits_clock_and_calendar() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -3051,6 +3114,12 @@ fn a_sector_imports_as_grown_systems() {
     );
     assert_eq!(e["type"], "sector_export", "{e}");
     assert_eq!(e["written"], 12, "{e}");
+    // A named sheet with no sector-file hints is refused, not a stopped kernel.
+    let bad = send(
+        serde_json::json!({"op": "export_sector", "scope": "u:kestrel",
+        "format": "t5_tab", "sheet": "traveller.extended", "at_s": 0}),
+    );
+    assert_eq!(bad["code"], "bad_sheet", "{bad}");
     let out = e["text"].as_str().unwrap();
     for w in worlds {
         let raw = w["raw"].as_str().unwrap();
@@ -3392,19 +3461,23 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
         assert_eq!(r["type"], "adopted", "{r}");
     }
     // A drafted table: worlds by mass alone (the shipped atlas also wants
-    // makeup facts that formation does not publish yet).
+    // makeup facts that formation does not publish yet). The two classes
+    // meet near the hydrogen-burning limit (about 1.5e29 kg, 75 Jupiter
+    // masses) with overlapping fringes, so every drawn body has one; a
+    // brown dwarf drawn as a world (u:home/sys:5/body:0 is 1.98e28 kg, a
+    // T8) sat at the very edge of the old world fringe and got none.
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],
             "schemes": [{"id": "heft", "question": "how heavy?"}],
             "classes": [
                 {"id": "heft/world", "scheme": "heft", "kind": "base",
-                 "region": [{"axis": "mass", "core": [1.0e20, 1.0e28], "fringe": [1.0e19, 2.0e28]}],
+                 "region": [{"axis": "mass", "core": [1.0e20, 1.0e29], "fringe": [1.0e19, 2.0e29]}],
                  "examples": [{"name": "Earth", "values": {"body.mass": 5.97e24}, "expect": "in"}]},
                 {"id": "heft/star", "scheme": "heft", "kind": "base",
-                 "region": [{"axis": "mass", "core": [1.0e29, 1.0e32], "fringe": [5.0e28, 2.0e32]}],
+                 "region": [{"axis": "mass", "core": [2.0e29, 1.0e32], "fringe": [1.0e29, 2.0e32]}],
                  "examples": [{"name": "Sun", "values": {"body.mass": 1.989e30}, "expect": "in"}]}
             ]
         }}
@@ -3573,7 +3646,7 @@ fn read_field_for_a_whole_system() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),

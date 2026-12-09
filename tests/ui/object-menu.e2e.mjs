@@ -7,24 +7,14 @@
 // the menu as a sheet along the bottom. The picker's rows have the same menu, and "#" in its search finds a tag.
 // Opening and closing menus writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9500 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(300);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 300 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 30000 });
 const ids = (page) => page.locator("[data-object-menu] [data-action]").evaluateAll((b) => b.map((x) => x.getAttribute("data-action")));
 
@@ -32,7 +22,7 @@ try {
   const browser = await chromium.launch();
   const errors = [];
   const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
@@ -155,7 +145,7 @@ try {
 
   // Phone: a held press opens the menu as a sheet along the bottom.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-  phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
+  collectErrors(phone, errors, "phone");
   await phone.goto(root + "#chart");
   await ready(phone);
   const pb = phone.locator(`.body[data-address="${address}"]`);

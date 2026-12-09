@@ -76,6 +76,32 @@ fn upheaval_is_deterministic_and_books_close() {
     }
 }
 
+/// F10: every unit of solid growth left anywhere (bodies, pebble rings, and
+/// the bands' own leftover planetesimals and dust) enters the violent phase.
+/// Before the fix the bands' leftovers (10 to 70 percent of a disc's solids)
+/// vanished between the stages.
+#[test]
+fn the_bands_leftover_solids_carry_into_the_violent_phase() {
+    let mut carried = 0u64;
+    for n in 0..200 {
+        let (disc, g) = one(n, 1.0, if n % 2 == 0 { 0.0 } else { 0.3 });
+        let u = upheave(&Seed::from_text("f3-population"), &system(n), &disc, &g);
+        let b = &g.budget;
+        for k in 0..6 {
+            assert_eq!(
+                u.budget.solid_start[k],
+                b.solid_in_bodies[k] + b.solid_in_rings[k] + b.solid_in_bands[k],
+                "system {n}: group {k} lost between growth and the violent phase"
+            );
+        }
+        let left: u64 = g.leftover.iter().map(|l| l.solid.iter().sum::<u64>()).sum();
+        assert_eq!(left, b.solid_in_bands.iter().sum::<u64>(), "system {n}");
+        carried += left;
+        check_books(&u, n);
+    }
+    assert!(carried > 0, "no band kept any solids");
+}
+
 #[test]
 fn rogue_planets_are_addressable() {
     let mut seen = std::collections::BTreeSet::new();

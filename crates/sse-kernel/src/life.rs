@@ -32,7 +32,7 @@ pub(crate) fn life_packs() -> [sse_pack::PackManifest; 1] {
 
 /// The surface settings in force for the same two reads.
 pub(crate) fn surface_settings() -> sse_surface::SurfaceSettings {
-    sse_surface::scenario::settings()
+    (*sse_surface::settings()).clone()
 }
 
 impl crate::Kernel {
@@ -173,6 +173,7 @@ impl crate::Kernel {
             regime: env.regime_now.clone(),
             oceans: b.oceans,
             ice_water_m: ice.filter(|i| i.ice).map(|i| i.shell_km * 1000.0),
+            core_radius_m: env.core.as_ref().map(|h| h.core_radius_km * 1000.0),
             has_water,
             birth_year,
             heat_history,

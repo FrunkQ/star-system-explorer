@@ -1813,7 +1813,7 @@
  {
   "op": "adopt",
   "formation": {
-   "seed": "kernel-form-6",
+   "seed": "kernel-form-200",
    "system": "u:kestrel/sys:40",
    "star_pins": {
     "primary_mass": 1.0
@@ -2900,7 +2900,7 @@
   "op": "classify_preview",
   "packs": [
    {
-    "format": "sse.pack/1",
+    "format": "sse.pack/2",
     "id": "campaign.tables",
     "version": "0.1.0",
     "kind": [
@@ -2978,7 +2978,7 @@
   "op": "classify_preview",
   "packs": [
    {
-    "format": "sse.pack/1",
+    "format": "sse.pack/2",
     "id": "campaign.tables",
     "version": "0.1.0",
     "kind": [

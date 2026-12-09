@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import FillScreen from "./FillScreen.svelte";
-  import { controlSetOf, kitScreen, resolveKit, screenFor, situationOf } from "../../ui-contract/src/index.ts";
+  import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
@@ -40,7 +40,7 @@
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
   import { groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
-  import { DEFAULT_JOIN, joinLine, joinWordsOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
+  import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
   // A theme names its vocabulary layer (H8.4); the screen's is the fallback.
   const VOCABS: Record<string, Vocab> = { plain: vocabDoc as unknown as Vocab, guide: guideVocabDoc as unknown as Vocab };
@@ -209,6 +209,8 @@
     if (r.ok) ask = "";
   }
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // The seat's join key from its link: without it the game master's machine joins this screen as the table.
+  const seatKey = seatKeyOf(location.hash);
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
   // GM sees on the board (`?name=`, else a short one from the id).
   const screenId = (() => {
@@ -272,7 +274,9 @@
       const replica = new PlayerReplica(
         hub,
         (m) => {
-          const seat = m.seats.find((x) => x.id === seatId) ?? (seatId === "table" ? sharedTableSeat() : null);
+          // The seat the game master's machine joined this screen as (its link's, when the link's key held).
+          const as = m.you ?? seatId;
+          const seat = m.seats.find((x) => x.id === as) ?? (as === "table" ? sharedTableSeat() : null);
           if (!seat) {
             sceneErrors = [`This link's seat (${seatId}) is not in the game master's session any more. Ask for a new link.`];
             return Promise.reject(new Error(sceneErrors[0]));
@@ -289,6 +293,8 @@
           live = seat.live;
           words = joinWordsOf(m.packs);
           seatKnown = true;
+          // The sample's recorded facts under the GM's campaign's own universe id (launch review 3.2).
+          facts = reroot(facts, SAMPLE_UNIVERSE.id, m.universe.id);
           return openBrowserSession({ base: document.baseURI, seat, universe: m.universe, packs: m.packs });
         },
         { kernel: "", app: APP_VERSION, now: () => performance.now() },
@@ -340,9 +346,9 @@
         }
         if (session && screenDoc) void refresh();
       };
-      replica.join(hello);
+      replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
-      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello) : clearInterval(ask)), 1500);
+      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
       setInterval(() => replica.tick(), 1000);
     });
   } else {

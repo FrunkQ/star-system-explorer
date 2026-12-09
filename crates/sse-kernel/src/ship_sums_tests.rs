@@ -275,3 +275,223 @@ fn a_station_heavy_enough_holds_a_walker() {
     assert_eq!(s["self_gravity"], true);
     assert_eq!(s["mass_given"], true);
 }
+
+// SD1: one ship design record, kept by the campaign, placed on a craft or not.
+
+fn campaign() -> Kernel {
+    let mut k = kernel();
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "sd", "seed": "sd1"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+    k
+}
+
+/// A hand-built ship, as an imported V3 ship arrives: a ship record's
+/// design part.
+fn far_trader() -> J {
+    json!({
+        "format": "sse.design/1", "id": "far-trader", "name": "Far trader", "class": "ship",
+        "made": {"stated": {"name": "Far trader", "accel_g": 1.0, "exhaust_km_s": 4.4, "wet_t": 400.0, "dry_t": 250.0,
+                          "fuels": ["hydrogen-oxygen"], "landing": {"legs": true, "max_touchdown_m_s": 3.0}}},
+    })
+}
+
+#[test]
+fn a_kept_design_flies_with_what_its_craft_has_aboard() {
+    let mut k = campaign();
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": far_trader(), "source": "v3:test#7", "at_s": 0}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    assert!(
+        r["address"]
+            .as_str()
+            .unwrap()
+            .ends_with("/design:far-trader"),
+        "{r}"
+    );
+
+    let full = ask(&mut k, json!({"op": "ship_sums", "design": "far-trader"}));
+    assert_eq!(full["type"], "ship_sums_are", "{full}");
+    let s = &full["sums"];
+    assert_eq!(s["design"]["name"], "Far trader");
+    assert_eq!(s["design"]["made"], "stated");
+    // Half the propellant aboard: less delta-v than full tanks, the design unchanged.
+    let half = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "far-trader", "aboard": {"crew": 5, "cargo_t": 30.0, "propellant_t": 75.0}}),
+    );
+    let rec = &half["sums"]["record"];
+    assert_eq!(rec["crew"], 5);
+    assert_eq!(rec["cargo_t"], 30.0);
+    assert_eq!(rec["propellant_t"], 75.0);
+    assert_eq!(
+        full["sums"]["record"]["propellant_t"],
+        J::Null,
+        "a design keeps nothing aboard"
+    );
+
+    let listed = ask(&mut k, json!({"op": "designs"}));
+    assert_eq!(listed["type"], "designs_listed", "{listed}");
+    assert_eq!(listed["designs"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        listed["designs"][0]["design"]["made"]["stated"]["wet_t"],
+        400.0
+    );
+    assert_eq!(listed["designs"][0]["source"], "v3:test#7");
+
+    // Withdrawn: no longer in force, still there by date.
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "id": "far-trader", "withdraw": true, "at_s": 100}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    assert_eq!(
+        ask(&mut k, json!({"op": "designs"}))["designs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    let then = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "far-trader", "at_s": 50}),
+    );
+    assert_eq!(then["type"], "ship_sums_are", "{then}");
+    let gone = ask(&mut k, json!({"op": "ship_sums", "design": "far-trader"}));
+    assert_eq!(gone["code"], "unknown_design", "{gone}");
+}
+
+#[test]
+fn a_design_from_a_build_sums_as_the_build_and_a_pack_ship_by_id() {
+    let mut k = campaign();
+    let b = example("kestrel");
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "name": "My hopper", "made": {"build": b}});
+    assert_eq!(
+        ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}))["type"],
+        "design_kept"
+    );
+    let by_design = ask(&mut k, json!({"op": "ship_sums", "design": "my-hopper"}));
+    let by_build = ask(&mut k, json!({"op": "ship_sums", "build": b}));
+    assert_eq!(by_design["sums"]["record"], by_build["sums"]["record"]);
+    assert_eq!(by_design["sums"]["totals"], by_build["sums"]["totals"]);
+
+    let of = json!({"format": "sse.design/1", "id": "tug", "made": {"of": "chemical-transfer"}});
+    assert_eq!(
+        ask(
+            &mut k,
+            json!({"op": "keep_design", "design": of, "at_s": 0})
+        )["type"],
+        "design_kept"
+    );
+    let a = ask(&mut k, json!({"op": "ship_sums", "design": "tug"}));
+    let b = ask(
+        &mut k,
+        json!({"op": "ship_sums", "ship": "chemical-transfer"}),
+    );
+    assert_eq!(a["sums"]["record"], b["sums"]["record"]);
+}
+
+/// YD0: a kept build pins the packs its parts came from and keeps its year;
+/// a stated design's marks ride with it; a pack may carry designs.
+#[test]
+fn a_kept_build_pins_its_parts_packs_and_year() {
+    let mut k = Kernel::new();
+    let text = |p: &str| -> J { serde_json::from_str(sse_builtin::text(p)).unwrap() };
+    let mut set = json!({
+        "format": "sse.pack/2", "id": "acme.tugs", "version": "1.0.0", "kind": ["universe"], "kernel_range": ">=0.1",
+        "licence": "CC-BY-4.0",
+        "provides": {"other": {"designs": [{
+            "format": "sse.design/1", "id": "acme.hopper", "name": "Hopper", "year": 2040,
+            "made": {"build": example("kestrel")}
+        }]}}
+    });
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), text("packs/base-parts/pack.json"), set.clone()]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "yd", "seed": "yd0"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+
+    // A pack's design sums with no campaign copy, at its own year.
+    let s = ask(&mut k, json!({"op": "ship_sums", "design": "acme.hopper"}));
+    assert_eq!(s["type"], "ship_sums_are", "{s}");
+    assert_eq!(s["sums"]["design"]["year"], 2040);
+
+    let d = json!({"format": "sse.design/1", "id": "my-hopper", "year": 2061, "made": {"build": example("kestrel")}});
+    let r = ask(&mut k, json!({"op": "keep_design", "design": d, "at_s": 0}));
+    assert_eq!(r["type"], "design_kept", "{r}");
+    let kept = &ask(&mut k, json!({"op": "designs"}))["designs"][0]["design"];
+    assert_eq!(kept["year"], 2061);
+    let pin = &kept["parts_from"][0];
+    assert_eq!(pin["id"], "sse.base-parts", "{kept}");
+    assert!(
+        pin["fingerprint"]
+            .as_str()
+            .unwrap()
+            .starts_with("sse.base-parts@"),
+        "{pin}"
+    );
+
+    // Stated figures say whether they were imported; a wrong mark is refused.
+    let mut v3 = far_trader();
+    v3["made"]["stated"]["marks"] = json!({"exhaust_km_s": "imported", "wet_t": "authored"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    v3["made"]["stated"]["marks"] = json!({"wet_t": "measured"});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": v3, "at_s": 0}),
+    );
+    assert_eq!(r["code"], "bad_design", "{r}");
+
+    // A pack design that does not read refuses its pack, in words.
+    set["provides"]["other"]["designs"][0]["made"] = json!({"wings": true});
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [text("packs/base-reference/pack.json"), set]}),
+    );
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    assert!(r["report"].as_str().unwrap().contains("acme.hopper"), "{r}");
+}
+
+#[test]
+fn a_design_that_does_not_sum_is_refused_when_kept() {
+    let mut k = campaign();
+    let nowhere = json!({"format": "sse.design/1", "id": "ghost", "made": {"of": "no-such-ship"}});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": nowhere, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    // Notes beside the parts are refused, not dropped quietly.
+    let mut bad = far_trader();
+    bad["fit"] = json!({"sensors": [{"name": "radar"}]});
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": bad, "at_s": 0}),
+    );
+    assert_eq!(r["code"], "bad_design", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "far-trader", "ship": "chemical-transfer"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(
+        ask(&mut k, json!({"op": "designs"}))["designs"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+}

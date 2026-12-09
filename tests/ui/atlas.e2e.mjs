@@ -5,25 +5,16 @@
 // book has no more pages than the GM's and its figures are its own. Reading the Atlas never changes the state hash.
 // On a phone the contents fold into a button and nothing runs off the side. Both chart modes.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
+const { screens, args } = cli();
 const pdfs = args.indexOf("--pdfs") >= 0 ? args.splice(args.indexOf("--pdfs"), 2)[1] : screens;
-const port = 9500 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(300);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 300 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 30000 });
 const hashOf = (page) => page.locator("[data-state-hash]").first().getAttribute("data-state-hash");
 const title = (page) => page.locator("[data-atlas-page] h1").innerText();
@@ -34,7 +25,7 @@ try {
   const gmContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1, acceptDownloads: true });
   await gmContext.grantPermissions(["clipboard-read", "clipboard-write"]);
   const gm = await gmContext.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await hashOf(gm);
@@ -287,7 +278,7 @@ try {
 
   // Phone: the contents fold into a button; the page and the step fit the width.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: screens ? 3 : 1, hasTouch: true, isMobile: true })).newPage();
-  phone.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(phone, errors);
   await phone.goto(root + "#chart");
   await ready(phone);
   await go(phone, "atlas");

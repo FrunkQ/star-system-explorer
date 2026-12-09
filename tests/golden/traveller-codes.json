@@ -91,11 +91,11 @@
   ],
   "grown": {
     "attempt": 1,
-    "belts": 0,
-    "giants": 3,
+    "belts": 1,
+    "giants": 2,
     "history": "ce8bbd7e22658a8294f1764c116c7eb473078d3daa7fbd8296b9c5ee7c276c94",
-    "main_world": "u:traveller/sys:0/body:5",
-    "worlds": 9
+    "main_world": "u:traveller/sys:0/body:4",
+    "worlds": 8
   },
-  "pack": "c242d5b42c9c01c51a32a457dd08d7e55b44c4a681ec517b84944494dbb3cb15"
+  "pack": "c9ad7d45b630d04f74b5be81bd7e30384cbbd4a1f15db2bd4a95c244077d4e79"
 }

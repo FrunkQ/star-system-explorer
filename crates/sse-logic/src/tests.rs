@@ -166,11 +166,16 @@ impl T {
 fn every_block_is_logic_and_explained() {
     let r = crate::registry();
     let ids: Vec<&str> = r.decls().map(|d| d.id.as_str()).collect();
-    assert_eq!(ids.len(), 58, "{ids:?}");
+    assert_eq!(ids.len(), 59, "{ids:?}");
     // The Look up block (MP17a) is an engine block: the Reference screen is
-    // its editor. So are the Equation and the Model number (ND3), which
-    // carry their own sources.
-    let engines = [crate::lookup::ID, crate::equation::ID, crate::model::ID];
+    // its editor. So are the Equation, the Model number (ND3) and the Table
+    // (BE1), which carry their own sources.
+    let engines = [
+        crate::lookup::ID,
+        crate::equation::ID,
+        crate::model::ID,
+        crate::table::ID,
+    ];
     for d in r.decls().filter(|d| !engines.contains(&d.id.as_str())) {
         assert_eq!(d.class, Some(sse_flow::BlockClass::Logic), "{}", d.id);
         assert!(

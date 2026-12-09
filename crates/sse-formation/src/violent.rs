@@ -22,7 +22,7 @@
 
 use crate::coorbital;
 use crate::disc::{Disc, MASS_UNIT};
-use crate::growth::{Growth, GrowthEntry, GrowthLedger, MSUN_IN_EARTH};
+use crate::growth::{BandLeftover, Growth, GrowthEntry, GrowthLedger, MSUN_IN_EARTH};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
@@ -45,6 +45,7 @@ pub const REF_IRREG: &str = "Nesvorny, D., Vokrouhlicky, D. and Morbidelli, A. 2
 pub const REF_GOMES05_LHB: &str = "Gomes et al. 2005: the Moon received about 6e18 kg from the stirred belt; Earth about 20 times more (about 1e-6 of the belt)";
 pub const REF_FR06: &str = "Ford, E. B. and Rasio, F. A. 2006, ApJ 638, L45: planets scattered onto orbits with pericentre below about 0.05 AU circularise by tides at about twice the pericentre";
 pub const REF_CHATTERJEE08: &str = "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3";
+pub const REF_KI98: &str = "Kokubo, E. and Ida, S. 1998, Icarus 131, 171; 2000, Icarus 143, 15: oligarchic protoplanets clear feeding zones and stay about 10 Hill radii apart";
 pub const REF_KG10: &str = "Kokubo, E. and Genda, H. 2010, ApJ 714, L21: after giant impacts, spins are near the critical rate and obliquities isotropic";
 pub const REF_BRYAN18: &str = "Bryan, M. L. et al. 2018, Nature Astronomy 2, 138: planetary-mass companions spin at about 0.1 to 0.3 of breakup";
 
@@ -92,11 +93,20 @@ pub const IRREGULAR_CAPTURE: f64 = 1.0e-7;
 pub const HIT_EARTH: f64 = 1.0e-6;
 /// E-folding time of a bombardment spike, Myr (calibrated).
 pub const SPIKE_EFOLD_MYR: f64 = 50.0;
+/// Half-width of a planet's feeding zone, in its Hill radii: protoplanets
+/// clear zones about 10 Hill radii wide and settle that far apart (Kokubo
+/// and Ida 1998, 2000). The solids the disc left behind there are swept up
+/// (Safronov number below 1) or scattered (above 1); for Jupiter the edge
+/// falls near 3.4 AU, where the asteroid belt ends.
+pub const FEEDING_HILL: f64 = 5.0;
 /// Pericentres below this, AU, circularise by tides (Ford and Rasio 2006).
 pub const CIRC_Q_AU: f64 = 0.05;
 /// How far ahead the cascade looks, Myr after the gas leaves (later instabilities are F7's).
 pub const HORIZON_MYR: f64 = 10_000.0;
 pub const MAX_EVENTS: u64 = 200;
+/// Mutual inclinations of compact multi-planet systems: Rayleigh with a
+/// scale of about 1.5 degrees (Fabrycky et al. 2014, ApJ 790, 146).
+pub const INCLINATION_SCALE_DEG: f64 = 1.5;
 
 pub type WaterFrom = Vec<(String, u64)>;
 
@@ -232,6 +242,10 @@ pub struct World {
     pub scattered: bool,
     pub spin_hours: f64,
     pub obliquity_deg: f64,
+    /// Longitude of pericentre, node and inclination to the system's plane,
+    /// radians (drawn when the violent phase starts; secular change reads them).
+    #[serde(default)]
+    pub angles: [f64; 3],
     #[serde(skip)]
     version: u64,
     #[serde(skip)]
@@ -259,6 +273,12 @@ impl World {
     }
     pub fn is_giant(&self) -> bool {
         self.gas_earth() > self.solid_earth() && self.mass_earth() > 30.0
+    }
+    /// Safronov number round a host of `host` solar masses: below 1 the world
+    /// sweeps up what it meets, above 1 it throws it about (Ford and Rasio 2008).
+    pub fn safronov(&self, host: f64) -> f64 {
+        (self.mass_earth() / (MSUN_IN_EARTH * host))
+            * (self.a_au / (self.radius_earth() * R_EARTH_AU))
     }
     /// Radius, Earth radii, for encounter physics: 11.2 for giants (as F6),
     /// Zeng 2016 rock with water, plus a Lopez and Fortney 2014 envelope.
@@ -301,6 +321,10 @@ pub struct Belt {
     pub solid: [u64; 6],
     pub water_from: WaterFrom,
     pub stirred: bool,
+    /// Inner and outer edge, AU, for a belt spread over a stretch of the
+    /// disc (the leftover planetesimals); `None` is a narrow belt at `a_au`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span_au: Option<(f64, f64)>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -767,7 +791,7 @@ impl Ctx<'_> {
         v_kep_1au() * m::sqrt(self.host / a)
     }
     fn theta(&self, w: &World) -> f64 {
-        (w.mass_earth() / (MSUN_IN_EARTH * self.host)) * (w.a_au / (w.radius_earth() * R_EARTH_AU))
+        w.safronov(self.host)
     }
     fn hill(&self, i: usize) -> f64 {
         let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
@@ -775,6 +799,36 @@ impl Ctx<'_> {
             * 0.5
             * (a.a_au + b.a_au);
         (b.a_au * (1.0 - b.e) - a.a_au * (1.0 + a.e)) / rh
+    }
+    /// How far secular change takes each orbit, with the time its modes need
+    /// to line up (`secular::Secular::reach`, `line_up_years`): a pair whose
+    /// orbits are apart today can be brought to cross by the rest of the
+    /// system's pull (sunlike 36's inner worlds, thread "Fix orbits pumped past
+    /// their valid range", 7 Dec 2026). Worlds in today's order.
+    fn secular_reach(&self) -> (Vec<f64>, Vec<f64>) {
+        let ps: Vec<crate::secular::Planet> = self
+            .worlds
+            .iter()
+            .map(|w| crate::secular::Planet {
+                mass: w.mass_earth() / MSUN_IN_EARTH,
+                a: w.a_au,
+                e: w.e,
+                varpi: w.angles[0],
+                node: w.angles[1],
+                i: w.angles[2],
+            })
+            .collect();
+        let s = crate::secular::Secular::new(self.host, &ps);
+        (s.reach(&ps), s.line_up_years(&ps))
+    }
+    /// The gap of pair (i, i + 1) in mutual Hill radii with each orbit at
+    /// eccentricities `e`.
+    fn hill_at(&self, i: usize, e: &[f64]) -> f64 {
+        let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
+        let rh = m::cbrt((a.mass_earth() + b.mass_earth()) / (3.0 * MSUN_IN_EARTH * self.host))
+            * 0.5
+            * (a.a_au + b.a_au);
+        (b.a_au * (1.0 - e[i + 1]) - a.a_au * (1.0 + e[i])) / rh
     }
     fn protected(&self, i: usize) -> bool {
         matches!(&self.worlds[i + 1].resonance, Some((id, _, _)) if *id == self.worlds[i].id)
@@ -839,6 +893,7 @@ impl Ctx<'_> {
             return None;
         }
         let deltas: Vec<f64> = (0..n - 1).map(|i| self.hill(i)).collect();
+        let (reach, line_up) = self.secular_reach();
         let mut best: Option<(f64, usize)> = None;
         for i in 0..n - 1 {
             if self.protected(i) {
@@ -857,14 +912,20 @@ impl Ctx<'_> {
                 &b.version.to_be_bytes(),
             ]);
             let p_yr = m::pow(a.a_au, 1.5) / m::sqrt(self.host);
+            // Apart today but brought within Gladman's limit by secular
+            // change: the pair crosses once its modes line up.
+            let mut wait_myr = 0.0;
             let log_orbits = if multi {
                 0.951 * dl.max(0.0) - 1.202 + T_SCATTER_DEX * self.d.normal(key >> 2)
             } else if dl < 2.0 * m::sqrt(3.0) {
                 1.0 + 0.5 * self.d.unit(key)
+            } else if self.hill_at(i, &reach) < 2.0 * m::sqrt(3.0) {
+                wait_myr = line_up[i].max(line_up[i + 1]) * 1e-6;
+                1.0 + 0.5 * self.d.unit(key)
             } else {
                 continue;
             };
-            let start = a.changed_myr.max(b.changed_myr);
+            let start = a.changed_myr.max(b.changed_myr) + wait_myr;
             let t = start + p_yr * m::pow(10.0, log_orbits) * 1e-6;
             if best.is_none_or(|(bt, _)| t < bt) {
                 best = Some((t, i));
@@ -913,6 +974,7 @@ impl Ctx<'_> {
             solid,
             water_from,
             stirred: false,
+            span_au: None,
         });
     }
 
@@ -1389,6 +1451,198 @@ impl Ctx<'_> {
         }
     }
 
+    /// The solids each band still held when the gas went (planetesimals and
+    /// dust no pebble stream or embryo took) stay in the system. They lie by
+    /// the disc's own profile; what falls in a world's feeding zone is swept
+    /// up by it (Safronov number below 1) or scattered by it like any stirred
+    /// belt (above 1: reservoirs, bombardment, ejection), and what lies
+    /// between feeding zones becomes a belt there. Nothing appears or vanishes.
+    fn carry_band_leftovers(&mut self, disc: &Disc, left: &[BandLeftover], lo: f64, t0: f64) {
+        if left.is_empty() {
+            return;
+        }
+        for l in left {
+            add(&mut self.budget.solid_start, &l.solid);
+        }
+        let hi = disc.params.truncation.unwrap_or(f64::MAX).max(lo);
+        let n = self.worlds.len();
+        // Feeding zones, then neighbours that overlap share the gap at its middle.
+        let mut zones: Vec<(f64, f64)> = self
+            .worlds
+            .iter()
+            .map(|w| {
+                let k = FEEDING_HILL * m::cbrt(w.mass_earth() / (3.0 * MSUN_IN_EARTH * self.host));
+                (w.a_au * (1.0 - k).max(0.0), w.a_au * (1.0 + k))
+            })
+            .collect();
+        for i in 1..n {
+            if zones[i - 1].1 > zones[i].0 {
+                let mid = m::sqrt(self.worlds[i - 1].a_au * self.worlds[i].a_au);
+                zones[i - 1].1 = mid;
+                zones[i].0 = mid;
+            }
+        }
+        // Segments from the inner edge out: gap, zone, gap, ... gap.
+        let mut segs: Vec<(f64, f64, Option<usize>)> = vec![];
+        let mut x = lo;
+        for (i, (zl, zh)) in zones.iter().enumerate() {
+            let zl = zl.clamp(x, hi);
+            let zh = zh.clamp(zl, hi);
+            if zl > x {
+                segs.push((x, zl, None));
+            }
+            segs.push((zl, zh, Some(i)));
+            x = zh;
+        }
+        segs.push((x, hi, None));
+        // The water line parts rocky planetesimals from icy ones: a gap that
+        // spans it is two belts (an asteroid belt and an outer belt).
+        let water_line = disc.line_at(135.0, 0.2);
+        if let Some(j) = segs
+            .iter()
+            .position(|(a, b, w)| w.is_none() && *a < water_line && water_line < *b)
+        {
+            let (a, b, _) = segs[j];
+            segs[j] = (a, water_line, None);
+            segs.insert(j + 1, (water_line, b, None));
+        }
+        let mut solid = vec![[0u64; 6]; segs.len()];
+        let mut water: Vec<WaterFrom> = vec![vec![]; segs.len()];
+        for l in left {
+            let (bl, bh) = (l.inner_au.max(lo), l.outer_au.min(hi));
+            let w: Vec<f64> = segs
+                .iter()
+                .map(|(a, b, _)| {
+                    let (a, b) = (a.max(bl), b.min(bh));
+                    if b > a {
+                        (disc.cum(b) - disc.cum(a)).max(0.0)
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            let total: f64 = w.iter().sum();
+            // A band wholly inside the inner edge or beyond the cut joins the nearest segment.
+            let (w, total) = if total > 0.0 {
+                (w, total)
+            } else {
+                let mut w = vec![0.0; segs.len()];
+                let j = if l.outer_au <= lo { 0 } else { segs.len() - 1 };
+                w[j] = 1.0;
+                (w, 1.0)
+            };
+            let top = (0..segs.len())
+                .max_by(|a, b| w[*a].total_cmp(&w[*b]).then(b.cmp(a)))
+                .expect("segments");
+            for (g, &units) in l.solid.iter().enumerate() {
+                let mut used = 0;
+                for j in 0..segs.len() {
+                    let x = m::floor(units as f64 * w[j] / total) as u64;
+                    solid[j][g] += x;
+                    used += x;
+                    if g == W && x > 0 {
+                        water[j].push((l.band.clone(), x));
+                    }
+                }
+                let rest = units - used.min(units);
+                solid[top][g] += rest;
+                if g == W && rest > 0 {
+                    match water[top].iter_mut().find(|x| x.0 == l.band) {
+                        Some(x) => x.1 += rest,
+                        None => water[top].push((l.band.clone(), rest)),
+                    }
+                }
+            }
+        }
+        let mut to_stir = vec![];
+        // A run of gaps joined only by worlds that sweep up rather than
+        // scatter is one planetesimal disc with those worlds inside it: one
+        // belt across the run. A world that scatters ends the run.
+        let mut run: Option<(f64, f64, [u64; 6], WaterFrom)> = None;
+        let flush = |c: &mut Self, run: &mut Option<(f64, f64, [u64; 6], WaterFrom)>| {
+            let Some((a, b, s, wf)) = run.take() else {
+                return;
+            };
+            if sum6(&s) == 0 {
+                return;
+            }
+            let (ca, cb) = (disc.cum(a), disc.cum(b));
+            // An open outer end stops where 99 percent of the disc beyond lies.
+            let b = if b >= hi && hi == f64::MAX {
+                disc.radius_at_share(ca + 0.99 * (cb - ca)).max(a * 1.2)
+            } else {
+                b
+            };
+            let a_mid = disc.radius_at_share(0.5 * (ca + cb)).clamp(a, b);
+            let id = format!("planetesimals-{}", c.belts.len());
+            c.belts.push(Belt {
+                id,
+                a_au: a_mid,
+                origin: "disc".into(),
+                solid: s,
+                water_from: wf,
+                stirred: false,
+                span_au: Some((a, b)),
+            });
+        };
+        for (j, (a, b, world)) in segs.iter().enumerate() {
+            let s = solid[j];
+            let wf = std::mem::take(&mut water[j]);
+            match world {
+                None => {
+                    if *a == water_line {
+                        flush(self, &mut run);
+                    }
+                    let r = run.get_or_insert((*a, *b, [0; 6], vec![]));
+                    r.1 = *b;
+                    add(&mut r.2, &s);
+                    for (band, x) in wf {
+                        match r.3.iter_mut().find(|y| y.0 == band) {
+                            Some(y) => y.1 += x,
+                            None => r.3.push((band, x)),
+                        }
+                    }
+                }
+                Some(wi) if self.theta(&self.worlds[*wi]) < 1.0 => {
+                    if sum6(&s) == 0 {
+                        continue;
+                    }
+                    let (e0, l0) = (self.worlds[*wi].energy(), self.worlds[*wi].angmom());
+                    let w = &mut self.worlds[*wi];
+                    add(&mut w.solid, &s);
+                    w.ledger.entries.push(WorldEntry::Delivered {
+                        t_myr: t0,
+                        belt: "planetesimals".into(),
+                        solid: s,
+                        water_from: wf,
+                    });
+                    self.dy.energy_belts += e0 - self.worlds[*wi].energy();
+                    self.dy.angmom_belts += l0 - self.worlds[*wi].angmom();
+                }
+                Some(wi) => {
+                    flush(self, &mut run);
+                    if sum6(&s) == 0 {
+                        continue;
+                    }
+                    to_stir.push((self.belts.len(), self.worlds[*wi].id.clone()));
+                    self.belts.push(Belt {
+                        id: format!("planetesimals-{}", self.belts.len()),
+                        a_au: self.worlds[*wi].a_au,
+                        origin: format!("feeding-zone:{}", self.worlds[*wi].id),
+                        solid: s,
+                        water_from: wf,
+                        stirred: false,
+                        span_au: None,
+                    });
+                }
+            }
+        }
+        flush(self, &mut run);
+        for (bi, by) in to_stir {
+            self.stir(bi, &by, t0, None);
+        }
+    }
+
     /// Belts a giant's new orbit sweeps through.
     fn sweep(&mut self, t: f64) {
         for gi in 0..self.worlds.len() {
@@ -1491,6 +1745,19 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
             scattered: false,
             spin_hours: 0.0,
             obliquity_deg: 0.0,
+            angles: {
+                // Pericentre and node uniform, inclination Rayleigh, each
+                // world's own draws by its id.
+                let u = |s: &[u8]| {
+                    d.unit(fnv(&[b"angles", b.id.as_bytes(), s]))
+                        .clamp(1e-12, 1.0 - 1e-12)
+                };
+                [
+                    2.0 * m::PI * u(b"varpi"),
+                    2.0 * m::PI * u(b"node"),
+                    INCLINATION_SCALE_DEG * m::PI / 180.0 * m::sqrt(-2.0 * m::ln(u(b"i"))),
+                ]
+            },
             version: 0,
             changed_myr: t0,
             last_event: None,
@@ -1511,6 +1778,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
                 vec![]
             },
             stirred: false,
+            span_au: None,
         })
         .collect();
     let mut budget = UpheavalBudget::default();
@@ -1543,6 +1811,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         dy,
         k: 0,
     };
+    c.carry_band_leftovers(disc, &g.leftover, g.inner_edge_au, t0);
 
     // Step 1 and 2: is it primed, and when does it break?
     let n = c.worlds.len();
@@ -1845,6 +2114,7 @@ pub fn protoplanets_of(worlds: &[World], system: &Address) -> Vec<crate::early::
                 by_group: by,
                 gas: w.gas as f64 * k,
                 giant_share: w.giant_share,
+                angles: Some(w.angles.map(|x| x * 180.0 / m::PI)),
             }
         })
         .collect()

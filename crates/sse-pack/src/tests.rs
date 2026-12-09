@@ -6,7 +6,7 @@ const KERNEL: &str = "0.1.0";
 
 fn pack(id: &str, version: &str, extra: serde_json::Value) -> PackManifest {
     let mut v = json!({
-        "format": "sse.pack/1", "id": id, "version": version, "kind": ["physics"],
+        "format": "sse.pack/2", "id": id, "version": version, "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0"
     });
     for (k, x) in extra.as_object().unwrap() {
@@ -149,8 +149,7 @@ fn fictional_label_propagates_downstream() {
 
 #[test]
 fn structural_problems_are_all_reported() {
-    let mut bad = pack("Bad Id", "one", json!({}));
-    bad.kernel_range = "^9".into();
+    let bad = pack("Bad Id", "one", json!({}));
     let mut redefine = pack(
         "acme.redefine",
         "1.0.0",
@@ -171,7 +170,6 @@ fn structural_problems_are_all_reported() {
     for want in [
         "namespaced lowercase",
         "is not semver",
-        "needs kernel ^9, this kernel is 0.1.0",
         "requires acme.missing ^1, which is not lower in the stack",
         "redefines unit au",
         "redefines quantity kind star.mass as [m]",
@@ -180,6 +178,39 @@ fn structural_problems_are_all_reported() {
     ] {
         assert!(e.contains(want), "missing {want:?} in\n{e}");
     }
+}
+
+/// The pack contract (`sse.pack/2`): one id grammar (no underscore), the
+/// format is the contract version and `kernel_range` only a label, unknown
+/// fields are refused rather than dropped unhashed, and one fingerprint.
+#[test]
+fn the_pack_contract_is_one_grammar_one_version_and_one_fingerprint() {
+    assert!(crate::valid_id("acme.ion-drives"));
+    assert!(!crate::valid_id("acme.ion_drives"), "no underscore");
+    assert!(!crate::valid_id("acme"), "two segments at least");
+    assert_eq!(crate::entry_prefix("acme.drives"), "acme.");
+    assert!(crate::is_official("sse.traveller") && !crate::is_official("acme.sse"));
+    // An old kernel_range is a label now: it never refuses a pack.
+    let old = pack("acme.old", "1.0.0", json!({"kernel_range": "^9"}));
+    assert!(resolve(&[base(), old], KERNEL).is_ok());
+    // A format other than the contract's is refused.
+    let mut v1 = pack("acme.v1", "1.0.0", json!({}));
+    v1.format = "sse.pack/1".into();
+    let e = report(&resolve(&[base(), v1], KERNEL).unwrap_err());
+    assert!(e.contains("format must be \"sse.pack/2\""), "{e}");
+    // Unknown fields, at the top and in provides, are refused.
+    let top = json!({"format": crate::PACK_FORMAT, "id": "acme.x", "version": "1.0.0",
+        "kind": ["physics"], "licence": "CC0-1.0", "notice": "hello"});
+    assert!(crate::PackManifest::from_value(&top).is_err());
+    let inner = json!({"format": crate::PACK_FORMAT, "id": "acme.x", "version": "1.0.0",
+        "kind": ["physics"], "licence": "CC0-1.0", "provides": {"rules": {}}});
+    assert!(crate::PackManifest::from_value(&inner).is_err());
+    // One fingerprint: id@version#hex of the canonical content hash.
+    let p = pack("acme.fp", "1.2.3", json!({}));
+    assert_eq!(
+        p.fingerprint(),
+        format!("acme.fp@1.2.3#{}", p.content_hash().hex())
+    );
 }
 
 #[test]
@@ -302,7 +333,7 @@ fn the_catalogued_solar_system_pack_loads() {
     assert_eq!(m.id, "sse.base-sol");
     let doc: serde_json::Value =
         serde_json::from_str(include_str!("../../../packs/base-sol/pack.json")).unwrap();
-    let sol = &doc["provides"]["other"]["sol"];
+    let sol = &doc["provides"]["other"]["systems"]["sol"];
     let srcs: Vec<&str> = sol["sources"]
         .as_array()
         .unwrap()
@@ -333,7 +364,7 @@ fn the_catalogued_starter_systems_load() {
         ("procyon", 2),
         ("61_cygni", 2),
     ] {
-        let s = &doc["provides"]["other"][key];
+        let s = &doc["provides"]["other"]["systems"][key];
         let srcs: Vec<&str> = s["sources"]
             .as_array()
             .unwrap()
