@@ -50,6 +50,7 @@ export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from 
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export * from "./push.ts";
 export * from "./push-goes.ts";
+export type { BuiltOn } from "./pack-label.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";

@@ -2427,6 +2427,8 @@
     copyLink,
     sendToPlayers,
     publish: (pick) => {
+      // One dialog at a time: the Campaign dialog's door hands over to the sheet.
+      if (campaignDialog?.open) campaignDialog.close();
       if (!publishDialog?.open) publishDialog?.showModal();
       return publishSheet.start(pick);
     },

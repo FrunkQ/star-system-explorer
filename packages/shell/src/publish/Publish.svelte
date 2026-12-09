@@ -21,7 +21,7 @@
     {#if sheet.isCampaign}
       <p>The campaign <b>{sheet.title}</b>, built from the store's list of what may leave this device.</p>
       {#each TICKS as t (t.id)}
-        <label class="row"><input type="checkbox" data-publish-tick={t.id} checked={sheet.ticks.includes(t.id)} onchange={tick(t.id)} /> {t.words}</label>
+        <p class="row"><label><input type="checkbox" data-publish-tick={t.id} checked={sheet.ticks.includes(t.id)} onchange={tick(t.id)} /> {t.words}</label></p>
       {/each}
     {:else if words}
       <ul data-publish-goes>{#each words.goes as g (g)}<li>{g}</li>{/each}</ul>
@@ -45,19 +45,19 @@
 
   <section data-publish-listing>
     <h3>The listing</h3>
-    <label class="row">Title <input type="text" value={sheet.title} onchange={set("title")} data-publish-title /></label>
-    <label class="row">Summary <input type="text" value={sheet.summary} onchange={set("summary")} /></label>
+    <p class="row"><label>Title <input type="text" value={sheet.title} onchange={set("title")} data-publish-title /></label></p>
+    <p class="row"><label>Summary <input type="text" value={sheet.summary} onchange={set("summary")} /></label></p>
     {#if !sheet.isCampaign}
-      <label class="row">Pack <input type="text" value={sheet.handle} placeholder="your handle" size="10" onchange={set("handle")} />.<input type="text" value={sheet.name} size="18" onchange={set("name")} /> version <input type="text" value={sheet.version} size="6" onchange={set("version")} /></label>
+      <p class="row"><label>Pack <input type="text" value={sheet.handle} placeholder="your handle" size="10" onchange={set("handle")} />.<input type="text" value={sheet.name} size="18" onchange={set("name")} /> version <input type="text" value={sheet.version} size="6" onchange={set("version")} /></label></p>
     {/if}
-    <label class="row">Licence
+    <p class="row"><label>Licence
       <select value={sheet.licence} onchange={set("licence")} data-publish-licence>
         {#each LICENCES as l (l.id)}<option value={l.id} disabled={!sheet.licences.allowed.some((a) => a.id === l.id)}>{l.words}: others may {l.may}</option>{/each}
       </select>
-    </label>
+    </label></p>
     {#if sheet.licences.why}<p class="hint">Only some licences: {sheet.licences.why}.</p>{/if}
-    <label class="row">Fan work for <input type="text" value={sheet.fan_setting} placeholder="leave empty if it is not fan work" onchange={set("fan_setting")} /></label>
-    <label class="row">What changed <input type="text" value={sheet.changes} placeholder="for an update" onchange={set("changes")} /></label>
+    <p class="row"><label>Fan work for <input type="text" value={sheet.fan_setting} placeholder="leave empty if it is not fan work" onchange={set("fan_setting")} /></label></p>
+    <p class="row"><label>What changed <input type="text" value={sheet.changes} placeholder="for an update" onchange={set("changes")} /></label></p>
   </section>
 
   <section data-publish-checks>
@@ -71,7 +71,7 @@
 
   <section data-publish-go>
     {#if sheet.connected}
-      <label class="row"><input type="checkbox" bind:checked={agreed} data-publish-agree /> I made this or have the right to share it, and it may be shown on Explorers under the licence above.</label>
+      <p class="row"><label><input type="checkbox" bind:checked={agreed} data-publish-agree /> I made this or have the right to share it, and it may be shown on Explorers under the licence above.</label></p>
       <p class="hint">Published versions stay available to campaigns that use them. You can take a listing off the shelf at any time.</p>
       <p class="row">
         <button type="button" data-publish-send disabled={!agreed || !sheet.files.length || !!sheet.status.busy || live} onclick={() => void drive("publish_send")}>Publish</button>

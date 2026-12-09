@@ -31,10 +31,10 @@ import {
   type PushPlace,
   type PushPlanned,
   type ViewSession,
+  type BuiltOn,
   PUBLISH_FIELDS,
   type StoreAnswer,
 } from "../../../ui-contract/src/index.ts";
-import type { BuiltOn } from "../../../ui-contract/src/pack-label.ts";
 
 export type PublishField = (typeof PUBLISH_FIELDS)[number];
 
@@ -118,7 +118,16 @@ export class PublishSheet {
 
   /** Open the sheet on a pick, filled in. */
   async start(pick: string[]): Promise<string | void> {
-    this.pick = pick.length ? pick : ["campaign"];
+    const next = pick.length ? pick : ["campaign"];
+    // A new pick starts its own listing; the same pick again keeps what was typed.
+    if (next.join(",") !== this.pick.join(",")) {
+      this.title = "";
+      this.name = "";
+      this.summary = "";
+      this.changes = "";
+      this.version = "0.1.0";
+    }
+    this.pick = next;
     this.answer = null;
     this.planned = null;
     this.files = [];
@@ -135,7 +144,7 @@ export class PublishSheet {
     if (!this.name) this.name = pushSlug(this.title);
     if (first.startsWith("pack:") && this.version === "0.1.0") this.version = "1.0.0";
     this.open = true;
-    if (!s) return "Open a campaign first";
+    if (!s) return this.#problem("The campaign is still opening: try again in a moment");
     return this.refresh();
   }
 
@@ -154,7 +163,7 @@ export class PublishSheet {
   /** Work out the plan and the files that would go, as they are now. */
   async refresh(): Promise<string | void> {
     const s = this.host.session();
-    if (!s) return "Open a campaign first";
+    if (!s) return this.#problem("The campaign is still opening: try again in a moment");
     this.status = { busy: "Working out what goes", note: null, problems: [] };
     const allowed = this.licences;
     if (allowed.refused) {
