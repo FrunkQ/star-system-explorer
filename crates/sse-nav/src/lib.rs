@@ -18,6 +18,7 @@ pub mod canfly;
 pub mod computer;
 pub mod courses;
 pub mod descent;
+pub mod design;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
@@ -27,6 +28,8 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod mix;
+pub mod part;
 pub mod places;
 pub mod power;
 pub mod refuel;
@@ -869,6 +872,8 @@ mod ftl_tests;
 mod links_tests;
 #[cfg(test)]
 mod mission_tests;
+#[cfg(test)]
+mod part_tests;
 #[cfg(test)]
 mod power_tests;
 #[cfg(test)]

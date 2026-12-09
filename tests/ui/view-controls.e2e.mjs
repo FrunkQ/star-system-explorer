@@ -7,24 +7,14 @@
 // from above with the rest disabled.
 // On a phone the controls sit over the chart with nothing off the side. Choosing writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 400 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
 
 try {
@@ -32,7 +22,7 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
@@ -102,7 +92,7 @@ try {
 
   // Kept on this device: a fresh page opens in 3D, edge-on.
   const again = await ctx.newPage();
-  again.on("pageerror", (e) => errors.push(`again: ${e.message}`));
+  collectErrors(again, errors, "again");
   await again.goto(root + "#chart");
   await ready(again);
   await again.locator(".s3d").waitFor();
@@ -137,7 +127,7 @@ try {
 
   // Phone: over the chart, one row each, nothing off the side.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-  phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
+  collectErrors(phone, errors, "phone");
   await phone.goto(root + "#chart");
   await ready(phone);
   const pvc = phone.locator(".viewbar [data-view-controls]");

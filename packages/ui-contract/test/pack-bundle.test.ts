@@ -52,7 +52,7 @@ test("Sol today bundles into one pack holding every file it names, and nothing e
 });
 
 test("a folder pack that names a missing file or a path out of its folder is not bundled", () => {
-  const pack = { format: "sse.pack/1", id: "x.y", version: "1", kind: ["universe"], kernel_range: "^0.1", licence: "CC0-1.0", provides: { other: { files: { a: "a.json", b: "../b.json", c: "logs/" } } } };
+  const pack = { format: "sse.pack/2", id: "x.y", version: "1", kind: ["universe"], kernel_range: "^0.1", licence: "CC0-1.0", provides: { other: { files: { a: "a.json", b: "../b.json", c: "logs/" } } } };
   const r = bundlePack(pack, (p) => (p === "a.json" ? { ok: true } : null), () => []);
   assert.deepEqual(r.problems, ["../b.json: a path must stay inside the pack folder", "logs/: the folder holds no files"]);
   assert.ok(!safePackPath("/etc/x") && !safePackPath("a/./b") && safePackPath("logs/departed/x.json"));

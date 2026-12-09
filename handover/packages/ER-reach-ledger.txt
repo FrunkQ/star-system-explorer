@@ -5,7 +5,9 @@
 still atmosphere_advice
 quiet branch # opens a story branch of the record
 quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
+quiet form_of_block # opens a block's formula entry as a form: the pack's text and its own numbers as written, never a number in force
 still class_sample
+quiet designs # lists the ship designs recorded
 still describe_star
 still elements_in
 still expects
@@ -13,9 +15,12 @@ still formation_record
 quiet hold # records who holds a thing
 quiet hold_flights # holds a pack's flight logs in memory beside the record; says only how many
 quiet holdings_in # lists what a holder holds
+quiet keep_design # records a ship design; its sum check answers only yes or no
 quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
+quiet lights_in # lists the lights people placed, from the record
 quiet links_in # lists the space highways recorded
+quiet plan_push # plans a push to the store: reads pack contents and recorded designs by id, never a physics number
 still mount_construct # with a system, reads its orbits to check a capture (the NAV fixture or the universe system, not the stack)
 still preview_tree
 quiet read_catalogue # reads a catalogue file as published
@@ -24,6 +29,7 @@ still reference_tiles # outside the op table until 6 Dec 2026; its tiles (asked 
 still rehost
 still release_construct # with a system, reads its orbits to seed the released log (the NAV fixture or the universe system, not the stack)
 quiet set_authored_batch # writes authored facts to the record
+quiet set_light # records a light someone placed (a deed)
 quiet set_link # records a space highway
 quiet set_tech # records a tech level
 quiet split_construct # moves parts to a new construct in the record
@@ -33,8 +39,10 @@ still step_job
 quiet tech_of # reads the tech level recorded
 quiet who_holds # reads the record
 quiet withdraw # withdraws a record entry
+quiet replay # runs one logged request as the GM's; the request itself is gated on its own
+quiet set_caller # says which seat asks; reads no physics
 untested add_actor
-untested add_note
+quiet add_note # writes a note to the record
 untested adopt_dressing
 untested atoms
 untested attach_program
@@ -139,7 +147,7 @@ untested surface_frames
 untested survey_caves
 untested survey_planets
 untested systems
-untested tech_reading
+still tech_reading # its one area case (kernel.json) asks for no figures, so nothing it answers reads a number; a case with needs would move
 untested templates
 untested transfer
 untested transfer_propellant # outside the op table until 6 Dec 2026; its area cases need the compound-budgets fixture's kept kind, which the shipped stack lacks

@@ -48,7 +48,7 @@ pub(crate) fn open_sol_with(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
     )
     .unwrap();
-    let sol = &pack["provides"]["other"]["sol"];
+    let sol = &pack["provides"]["other"]["systems"]["sol"];
     // The app's own way in (`reference::sol_batch`, as `ui-contract/src/sol.ts`
     // builds it): angles printed in degrees become radians. Writing the
     // sheet's values raw gave Earth a tilt of 23.44 radians (CS1).
@@ -604,7 +604,7 @@ fn earths_deposits_hold_its_porphyry_copper() {
 #[test]
 fn inventories_follow_the_makeup() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.resources", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.resources", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "whole"},
@@ -700,7 +700,7 @@ fn inventories_follow_the_makeup() {
 #[test]
 fn transfers_conserve_and_mining_draws_down_a_rock() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mining", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mining", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "crust"},
@@ -914,7 +914,7 @@ fn resource_labels_read_off_sol() {
 #[test]
 fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mine", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "resources": {"kinds": [
@@ -1016,7 +1016,7 @@ fn mining_out_a_rock_takes_its_label() {
 #[test]
 fn giants_are_mostly_envelope() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.gas", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.gas", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "hydrogen", "matter": "h", "reach": "envelope"},
@@ -2680,6 +2680,53 @@ fn top_layer_colours_icy_ground() {
         face("Europa", "trailing", 0) / face("Europa", "trailing", 2)
             > face("Europa", "leading", 0) / face("Europa", "leading", 2),
         "{faces}"
+    );
+}
+
+/// The catalogued Earth, read as the app reads it, grows a solid inner core
+/// from its own core history (TE1 found it liquid at every age: iron melted
+/// on face-centred iron's line carried far past its triple point, against a
+/// constant-expansion adiabat). Absolute: real Earth's is 1,221 km (PREM).
+#[test]
+fn catalogued_earth_has_a_solid_inner_core() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":"u:home/sys:sol"}),
+    );
+    let addr = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Earth")
+        .map(|(a, _)| a.clone())
+        .expect("Earth");
+    let (_, _, b, _) = k
+        .body_conditions("u:home/sys:sol", &addr, None)
+        .expect("Earth's conditions");
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &b);
+    let c = env.core.expect("an iron core");
+    let now = c
+        .steps
+        .iter()
+        .rfind(|s| s.t_gyr <= b.age_gyr)
+        .expect("today");
+    assert!(
+        (600.0..2400.0).contains(&now.inner_core_km),
+        "inner core {:.0} km today in a {:.0} km core",
+        now.inner_core_km,
+        c.core_radius_km
+    );
+    assert!(c.dynamo_now, "{}", c.why_now);
+    let born: Vec<_> = c
+        .events
+        .iter()
+        .filter(|e| e.kind == "inner-core-birth")
+        .map(|e| b.age_gyr - e.t_gyr)
+        .collect();
+    assert!(
+        born.len() == 1 && born[0] > 0.0 && born[0] < 2.0,
+        "inner core born {born:?} Gyr ago"
     );
 }
 

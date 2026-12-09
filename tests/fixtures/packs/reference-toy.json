@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "test.reference-toy",
  "version": "0.1.0",
  "kind": [
@@ -66,25 +66,6 @@
      }
     }
    ],
-   "reactions": [
-    {
-     "id": "burn-hydrogen",
-     "terms": [
-      [
-       "h2",
-       -2
-      ],
-      [
-       "o2",
-       -1
-      ],
-      [
-       "h2o",
-       2
-      ]
-     ]
-    }
-   ],
    "units": [
     {
      "id": "league",
@@ -95,6 +76,36 @@
      "factor": {
       "v": 4828.032,
       "src": "nist-sp811"
+     }
+    }
+   ],
+   "mixes": [
+    {
+     "id": "burn-hydrogen",
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 2
+      },
+      {
+       "of": "o2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "h2o",
+       "n": 2
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "ciaaw-2021",
+     "energy": {
+      "v": 10000000.0,
+      "unit": "J kg-1",
+      "src": "ciaaw-2021"
      }
     }
    ]

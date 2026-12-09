@@ -1,0 +1,1140 @@
+{
+ "about": "Factions and standing traffic for the free fan Expanse world pack, dated March 2351 (just after Eros falls into Venus; Core p.227). Colours are our own picks, not anyone's logo or branding. Tardiness is how loosely a faction's ships keep schedule (0 navy, 1 owner-operator). Unofficial fan work.",
+ "factions": [
+  {
+   "id": "andersen-security",
+   "name": "Andersen Security, Ltd.",
+   "kind": "security",
+   "colour": "#9a8f7a",
+   "tardiness": 0.25,
+   "bases": [
+    "prometheus"
+   ],
+   "fleet_notes": "Station security only.",
+   "sources": [
+    "AB p.19"
+   ],
+   "about": "Took over Prometheus's security from Protogen, plus the office chairs and none of the secrets."
+  },
+  {
+   "id": "anderson-hyosung",
+   "name": "Anderson-Hyosung Cooperative Industries Group",
+   "kind": "corporation",
+   "colour": "#8c7a5b",
+   "tardiness": 0.25,
+   "bases": [
+    "anderson"
+   ],
+   "fleet_notes": "Supply runs round the thin far side of the Belt.",
+   "sources": [
+    "Core p.147, 167, 171"
+   ],
+   "about": "Runs Anderson Station. A price rise there once started a revolt the Belt has never forgotten."
+  },
+  {
+   "id": "annansec",
+   "name": "AnnanSec",
+   "kind": "security",
+   "colour": "#6b8fb0",
+   "tardiness": 0.25,
+   "bases": [
+    "pallas"
+   ],
+   "fleet_notes": "Station security only.",
+   "sources": [
+    "research-tv-places.md (W)"
+   ],
+   "about": "Pallas's security firm, keeping order among the smelters and the people who work them."
+  },
+  {
+   "id": "belter-independent",
+   "name": "Belter independents",
+   "kind": "union",
+   "colour": "#c78a3b",
+   "tardiness": 1.0,
+   "bases": [
+    "vesta",
+    "pallas",
+    "hygiea",
+    "saturn-rings",
+    "saturn-ring-waystation",
+    "prometheus",
+    "titania",
+    "triton"
+   ],
+   "fleet_notes": "Rock-hoppers, family haulers, ice crews and food runners everywhere in the Belt and the Outers.",
+   "sources": [
+    "Core p.124, 167-168",
+    "GIJ p.3"
+   ],
+   "about": "Rock-hoppers and family haulers who own their ship on a mortgage and keep their own hours. Not an organisation, just everyone else."
+  },
+  {
+   "id": "belter-pirates",
+   "name": "Belter pirates",
+   "kind": "pirates",
+   "colour": "#8b1e3f",
+   "tardiness": 0.75,
+   "bases": [],
+   "fleet_notes": "Converted freighters with grapplers and torpedo tubes raiding Saturn's ice lanes and the Belt; piracy rising since the coalition split.",
+   "sources": [
+    "Core p.121, 212",
+    "AB pp.4, 13, 20, 92",
+    "SO pp.3-7"
+   ],
+   "about": "Freighters with a torpedo tube bolted on and a grudge bolted on beside it. The Anne Bonny and the Mary Read are named after history's pirates and try to live up to it."
+  },
+  {
+   "id": "caracara",
+   "name": "Caracara Electronics",
+   "kind": "corporation",
+   "colour": "#c96f3b",
+   "tardiness": 0.25,
+   "bases": [
+    "lovell-city"
+   ],
+   "fleet_notes": "No ships to speak of; its gear rides on everyone else's.",
+   "sources": [
+    "AB pp.25, 37-40"
+   ],
+   "about": "High-end surveillance gear for militaries and the very rich. The founder still works on site and notices everything."
+  },
+  {
+   "id": "cpm",
+   "name": "Carne Por la Machina",
+   "kind": "security",
+   "colour": "#7a4b2a",
+   "tardiness": 0.25,
+   "bases": [],
+   "fleet_notes": "None left in service to speak of.",
+   "sources": [
+    "Core p.171"
+   ],
+   "about": "Protogen's front company that took over security on Eros at the very end. Its recruits did not read the full job description."
+  },
+  {
+   "id": "free-fools",
+   "name": "Free Fools",
+   "kind": "movement",
+   "colour": "#7da35a",
+   "tardiness": 0.75,
+   "bases": [
+    "prometheus"
+   ],
+   "fleet_notes": "Rarely leave Prometheus; a handful travel to Luna in AB.",
+   "sources": [
+    "AB pp.17, 115-116, 132"
+   ],
+   "about": "A Voltaire splinter with a gardening motto and no gardens. When they turn up on Luna, every Belter in the bar starts gossiping."
+  },
+  {
+   "id": "free-navy",
+   "name": "Free Navy",
+   "kind": "navy",
+   "colour": "#b03a2e",
+   "tardiness": 0.75,
+   "bases": [
+    "ceres",
+    "pallas"
+   ],
+   "fleet_notes": "Raider fleet of Martian-built hulls, from about 2355 (Nemesis Games).",
+   "sources": [
+    "NG",
+    "BA",
+    "TV S5"
+   ],
+   "about": "Not yet a thing in 2351. In four years it will be the loudest thing in the Belt."
+  },
+  {
+   "id": "gray-savannah",
+   "name": "Gray Savannah Extractions",
+   "kind": "corporation",
+   "colour": "#8d8f6a",
+   "tardiness": 0.25,
+   "bases": [
+    "lovell-city"
+   ],
+   "fleet_notes": "Rock-hoppers and survey craft in the Belt.",
+   "sources": [
+    "AB p.25, 31-32"
+   ],
+   "about": "A Luna mining and survey outfit whose rock-hopper crews would be surprised to learn who really owns them."
+  },
+  {
+   "id": "inner-civilian",
+   "name": "Inner civilian shipping",
+   "kind": "union",
+   "colour": "#7f9bb3",
+   "tardiness": 0.6,
+   "bases": [
+    "luna-orbital-platforms",
+    "ashbury-aquaponics",
+    "delos-dome",
+    "titan-resorts",
+    "holden-farm"
+   ],
+   "fleet_notes": "Earth and Mars merchant crews, liners and private owners on the busy inner lanes and the tourist run to Titan.",
+   "sources": [
+    "Core p.124, 156"
+   ],
+   "about": "Earth and Mars merchant crews, liners and private owners: civilian, unarmed and mostly on time."
+  },
+  {
+   "id": "krystal-kleer",
+   "name": "Krystal Kleer",
+   "kind": "corporation",
+   "colour": "#a8dcef",
+   "tardiness": 0.25,
+   "bases": [
+    "saturn-rings"
+   ],
+   "fleet_notes": "Gigantic ice skimmers in Saturn's rings, delivering to processing centres and to the UNN.",
+   "sources": [
+    "AB pp.5, 9-10, 101, 109"
+   ],
+   "about": "Ring-ice haulers who sell water to the UN Navy and recruit through a social network. Their flagship hauler is about to have a very bad day."
+  },
+  {
+   "id": "laconia",
+   "name": "Laconian Empire",
+   "kind": "government",
+   "colour": "#6c3483",
+   "tardiness": 0.0,
+   "bases": [
+    "laconia"
+   ],
+   "fleet_notes": "Beyond the Ring, from the 2380s (Persepolis Rising).",
+   "sources": [
+    "PR",
+    "TW",
+    "LF"
+   ],
+   "about": "Some Martians took a wrong turn through a gate and came back with very shiny ships."
+  },
+  {
+   "id": "lds",
+   "name": "Church of Latter-Day Saints",
+   "kind": "religious",
+   "colour": "#e8dcc0",
+   "tardiness": 0.25,
+   "bases": [
+    "tycho"
+   ],
+   "fleet_notes": "Their generation ship, the Nauvoo, is now empty and heading out of the system at high g.",
+   "sources": [
+    "Core p.147, 171, 241"
+   ],
+   "about": "Spent decades and a fortune on a ship to the stars, then watched it borrowed for a ramming job it never signed up for."
+  },
+  {
+   "id": "loca-greiga",
+   "name": "Loca Greiga",
+   "kind": "pirates",
+   "colour": "#4d7a3a",
+   "tardiness": 0.75,
+   "bases": [
+    "ceres",
+    "ganymede"
+   ],
+   "fleet_notes": "Gang tugs in Ganymede orbit; muscle on every station.",
+   "sources": [
+    "Core p.170",
+    "GIJ pp.5, 11, 13",
+    "AB p.81"
+   ],
+   "about": "A crime syndicate on every station, moon and planet: drugs, rackets and laundered real estate. On Ceres, for now, they are the police."
+  },
+  {
+   "id": "mao-kwikowski",
+   "name": "Mao-Kwikowski Mercantile",
+   "kind": "corporation",
+   "colour": "#b08d57",
+   "tardiness": 0.25,
+   "bases": [
+    "mao-kwik-nyc",
+    "mao-station",
+    "io-lab"
+   ],
+   "fleet_notes": "Hundreds of freighters and transports system-wide; the yacht Guanshiyin.",
+   "sources": [
+    "Core p.147, 157",
+    "AB pp.27-43"
+   ],
+   "about": "Hundreds of ships and millions of staff, all built on the legal fees from a Venus city nobody finished. The founder's daughter went her own way, which he has never handled well."
+  },
+  {
+   "id": "masstech",
+   "name": "Masstech",
+   "kind": "corporation",
+   "colour": "#b3473f",
+   "tardiness": 0.25,
+   "bases": [
+    "dhanbad-nova"
+   ],
+   "fleet_notes": "Corporate transports round Mars.",
+   "sources": [
+    "Core p.163"
+   ],
+   "about": "Martian conglomerate with a share in the Epstein drive's early days, which it mentions at every opportunity."
+  },
+  {
+   "id": "mcr",
+   "name": "Martian Congressional Republic",
+   "kind": "government",
+   "colour": "#c4532d",
+   "tardiness": 0.1,
+   "bases": [
+    "londres-nova",
+    "olympia",
+    "mariner-valley",
+    "dhanbad-nova",
+    "syria-planum",
+    "opportunity-yards",
+    "port-hampton",
+    "titan",
+    "ganymede"
+   ],
+   "fleet_notes": "Diplomatic and government transport between Mars, Callisto, Titan and Ganymede.",
+   "sources": [
+    "Core p.159-160"
+   ],
+   "about": "A whole planet working on a terraforming job its great-great-grandchildren might enjoy, run by an independence generation still going strong past 120."
+  },
+  {
+   "id": "mcrn",
+   "name": "Martian Congressional Republic Navy",
+   "kind": "navy",
+   "colour": "#9e2f1f",
+   "tardiness": 0.0,
+   "bases": [
+    "hecate-base",
+    "hecates-tholus",
+    "asteria-naval-base",
+    "callisto-yards",
+    "phobos"
+   ],
+   "fleet_notes": "Home Fleet at Mars; Jupiter Fleet cruising between Ceres and Ganymede (AB: patrols the Jovian moons) with a battle group at Port Hampton. Ships fly alone or in pairs; big ships carry marines; standoff with the UN over Ganymede.",
+   "sources": [
+    "Core p.164",
+    "AB p.49-50",
+    "GIJ p.11"
+   ],
+   "about": "Smaller than the UN's navy, better ton for ton, and it never lets anyone forget it. Its flagship-class ships are as long as an office tower is tall, and it just lost one."
+  },
+  {
+   "id": "mercenary",
+   "name": "Mercenary crews",
+   "kind": "security",
+   "colour": "#7f8c8d",
+   "tardiness": 0.6,
+   "bases": [],
+   "fleet_notes": "Hired guns (Abzu's Bounty).",
+   "sources": [
+    "RPG AB"
+   ],
+   "about": "Loyal to whoever paid last, and ideally in advance."
+  },
+  {
+   "id": "mss-duarte",
+   "name": "Duarte's faction (rogue MSS and MCRN)",
+   "kind": "movement",
+   "colour": "#6e2a3a",
+   "tardiness": 0.1,
+   "bases": [],
+   "fleet_notes": "No fleet of its own yet; Martian ordnance and ships keep 'going missing'. Agents and ex-marine mercenaries on hired ships.",
+   "sources": [
+    "AB pp.112-113, 126, 131",
+    "SO p.8"
+   ],
+   "about": "A quiet conspiracy inside Martian intelligence and the navy, led by a commander with very long-range plans and a curious knack for mislaid warships."
+  },
+  {
+   "id": "opa",
+   "name": "Outer Planets Alliance",
+   "kind": "movement",
+   "colour": "#d9a520",
+   "tardiness": 0.6,
+   "bases": [
+    "ceres",
+    "opa-saturn-frames"
+   ],
+   "fleet_notes": "Gunships and freelancers patrolling the Belt against pirates and doing search and rescue; splinter cells sponsor privateers against inner shipping.",
+   "sources": [
+    "Core p.147-148, 168, 233-234",
+    "AB pp.78-79"
+   ],
+   "about": "Everyone who has ever painted a split circle on a bulkhead: student clubs, union stewards, bombers and, since Eros, the government of Ceres. Anyone can join; nobody agrees what it's for."
+  },
+  {
+   "id": "opa-tycho",
+   "name": "OPA (Tycho, Fred Johnson)",
+   "kind": "movement",
+   "colour": "#e0b84a",
+   "tardiness": 0.5,
+   "bases": [
+    "tycho",
+    "thoth"
+   ],
+   "fleet_notes": "Belt-built fleet under construction at Tycho; hired freelancers on Belt patrol; the Guy Molinari and friends.",
+   "sources": [
+    "Core p.137, 171, 233",
+    "GIJ pp.3-5"
+   ],
+   "about": "Fred Johnson's corner of the OPA, run from a shipyard that can fly away. It holds the last protomolecule sample, Earth's lost nukes and a reputation it is still paying off."
+  },
+  {
+   "id": "pinkwater",
+   "name": "Pinkwater Security",
+   "kind": "security",
+   "colour": "#e58fa8",
+   "tardiness": 0.25,
+   "bases": [
+    "ganymede"
+   ],
+   "fleet_notes": "Local patrol craft round Ganymede.",
+   "sources": [
+    "Core p.167",
+    "GIJ pp.6, 13"
+   ],
+   "about": "Ganymede's police contractor: well trained, lightly supervised from Mars, and refreshingly open to a fee."
+  },
+  {
+   "id": "pnn",
+   "name": "Pyramid News Network",
+   "kind": "corporation",
+   "colour": "#d4c94a",
+   "tardiness": 0.25,
+   "bases": [
+    "port-hampton",
+    "pnn-relay"
+   ],
+   "fleet_notes": "No ships; signals only.",
+   "sources": [
+    "AB pp.28-36"
+   ],
+   "about": "Sixteen people in Port Hampton broadcasting that aliens control Avasarala and the canned fruit is drugged. Now and then, alarmingly, they're half right."
+  },
+  {
+   "id": "pope",
+   "name": "Pope Enterprises",
+   "kind": "corporation",
+   "colour": "#7b5ea7",
+   "tardiness": 0.25,
+   "bases": [
+    "herculina",
+    "pope-luna-lab",
+    "himalia"
+   ],
+   "fleet_notes": "Through subsidiaries: freighters, ice haulers and the liner Prinzessin Victoria Luise.",
+   "sources": [
+    "AB pp.3, 93, 122-133"
+   ],
+   "about": "London billionaire Sebastian Pope's umbrella: shipping, security, social media and a private plan to sleep his way to another star."
+  },
+  {
+   "id": "protogen",
+   "name": "Protogen",
+   "kind": "corporation",
+   "colour": "#5d6b2e",
+   "tardiness": 0.25,
+   "bases": [
+    "io-lab"
+   ],
+   "fleet_notes": "Stealth ships, now lost or seized; remnants work through Mao-Kwikowski.",
+   "sources": [
+    "Core p.148, 162, 171, 178",
+    "AB pp.19, 24"
+   ],
+   "about": "Thought it found the dawn of a new age on Phoebe and ran the test on a city. Being broken up as we speak, with what's left hiding on Io."
+  },
+  {
+   "id": "pss",
+   "name": "Pope-Sanchez Shipping",
+   "kind": "corporation",
+   "colour": "#9c7fc9",
+   "tardiness": 0.25,
+   "bases": [
+    "pss-durham"
+   ],
+   "fleet_notes": "Scheduled freight, couriers and cheap berths system-wide; fast Mars-Ceres service; the Ebenezer Hazard on the Tycho-Vesta mail run.",
+   "sources": [
+    "Core p.240-246"
+   ],
+   "about": "Fast scheduled freight from Durham, North Carolina. The Tycho-Vesta mail run keeps excellent time, plus fourteen hours."
+  },
+  {
+   "id": "pur-n-kleen",
+   "name": "Pur'n'Kleen Water Company",
+   "kind": "corporation",
+   "colour": "#5fb3d9",
+   "tardiness": 0.25,
+   "bases": [
+    "ceres"
+   ],
+   "fleet_notes": "Patched ex-colony ice haulers on the Saturn rings to Ceres run.",
+   "sources": [
+    "Core p.151, 167"
+   ],
+   "about": "Water haulers on the Saturn-Ceres ice run, a hauler down since its XO couldn't ignore a distress call."
+  },
+  {
+   "id": "royal-charter",
+   "name": "Royal Charter Energy",
+   "kind": "corporation",
+   "colour": "#1abc9c",
+   "tardiness": 0.25,
+   "bases": [
+    "luna"
+   ],
+   "fleet_notes": "Earth corporation holding the first survey charter beyond the Ring (CB).",
+   "sources": [
+    "CB"
+   ],
+   "about": "Has the paperwork. Paperwork is famously persuasive at gunpoint."
+  },
+  {
+   "id": "star-helix",
+   "name": "Star Helix Security",
+   "kind": "security",
+   "colour": "#3d8f8f",
+   "tardiness": 0.25,
+   "bases": [
+    "lovell-city"
+   ],
+   "fleet_notes": "Patrol craft round Luna; lost the Ceres contract when the UN pulled out.",
+   "sources": [
+    "Core p.167, 171, 232",
+    "AB p.117"
+   ],
+   "about": "Policed Ceres for the UN with mostly Earther staff and hats worn at a detective's angle. Lost Ceres to the OPA; still walks Luna's beat."
+  },
+  {
+   "id": "tmec",
+   "name": "Tycho Manufacturing and Engineering Concern",
+   "kind": "corporation",
+   "colour": "#8a9aa8",
+   "tardiness": 0.25,
+   "bases": [
+    "tycho",
+    "ganymede-mirrors"
+   ],
+   "fleet_notes": "Construction tugs and heavy movers wherever a big job is.",
+   "sources": [
+    "Core p.145, 147, 171"
+   ],
+   "about": "The firm that caught a comet, spun up Ceres and Eros, built Ganymede's domes and planned a city on Venus. It bills by the planetoid."
+  },
+  {
+   "id": "transport-union",
+   "name": "Transport Union",
+   "kind": "union",
+   "colour": "#2e86c1",
+   "tardiness": 0.25,
+   "bases": [
+    "medina"
+   ],
+   "fleet_notes": "Runs traffic through the ring gates after the war (BA onward).",
+   "sources": [
+    "BA",
+    "PR"
+   ],
+   "about": "The Belt's answer to a timetable. Decades away from the start date."
+  },
+  {
+   "id": "un",
+   "name": "United Nations",
+   "kind": "government",
+   "colour": "#4a7fb5",
+   "tardiness": 0.1,
+   "bases": [
+    "earth-un-hq",
+    "the-hague",
+    "new-hague",
+    "luna",
+    "lovell-city",
+    "tsl-5",
+    "europa",
+    "io"
+   ],
+   "fleet_notes": "Government transports and VIP ships between Earth, Luna and the Jovian colonies.",
+   "sources": [
+    "Core p.149-152"
+   ],
+   "about": "Thirty billion people, a Secretary-General who smiles for the cameras, and the real decisions made by an undersecretary and his deputy with the swear-jar handbag."
+  },
+  {
+   "id": "unn",
+   "name": "United Nations Navy",
+   "kind": "navy",
+   "colour": "#2b5d8c",
+   "tardiness": 0.0,
+   "bases": [
+    "luna-base",
+    "bush-yards",
+    "callisto-un-yard"
+   ],
+   "fleet_notes": "Biggest fleet in the system, spread thin guarding Earth's interests everywhere; a battle group faces the Martians over Ganymede; pickets watch Venus; pirate patrols cut back since the coalition split.",
+   "sources": [
+    "Core p.152, 155, 157, 212, 229"
+   ],
+   "about": "The largest navy in the system and a step behind Mars on the tech. It fired every nuke it owned at Eros and is quietly wondering where they all ended up."
+  },
+  {
+   "id": "vector-security",
+   "name": "Vector Security",
+   "kind": "security",
+   "colour": "#2e2e33",
+   "tardiness": 0.25,
+   "bases": [
+    "herculina",
+    "pope-luna-lab"
+   ],
+   "fleet_notes": "Black-ops teams on hired ships; also does work for the UNN.",
+   "sources": [
+    "Core p.240, 251",
+    "AB pp.23, 33, 49, 101, 119-133"
+   ],
+   "about": "Pope's private muscle: flat-black armour, no badges and a hobby of booby-trapping old tunnels. Some of its guards are not told which moon they're on."
+  },
+  {
+   "id": "voltaire-collective",
+   "name": "Voltaire Collective",
+   "kind": "movement",
+   "colour": "#5a5a5a",
+   "tardiness": 0.75,
+   "bases": [
+    "ceres"
+   ],
+   "fleet_notes": "Smuggler ships carrying explosives between Mars and Ceres.",
+   "sources": [
+    "AB pp.82-84, 89"
+   ],
+   "about": "OPA bombers who sign their work with a knife-shaped V; their idea of negotiation is a countdown."
+  }
+ ],
+ "traffic": [
+  {
+   "id": "ice-rings-ceres",
+   "what": "Ice from Saturn's rings to Ceres",
+   "from": [
+    "saturn-rings"
+   ],
+   "to": [
+    "ceres"
+   ],
+   "who": [
+    "pur-n-kleen",
+    "belter-independent"
+   ],
+   "src": "Core p.5, 151, 167"
+  },
+  {
+   "id": "ice-rings-belt",
+   "what": "Ice from Saturn's rings to Pallas and Vesta (diverted to Ceres when it is short)",
+   "from": [
+    "saturn-rings"
+   ],
+   "to": [
+    "pallas",
+    "vesta"
+   ],
+   "who": [
+    "belter-independent",
+    "pur-n-kleen"
+   ],
+   "src": "Core p.5"
+  },
+  {
+   "id": "ice-rings-processing",
+   "what": "Ring ice to the processing centres, then on to thirsty outer settlements",
+   "from": [
+    "saturn-rings"
+   ],
+   "to": [
+    "prometheus",
+    "saturn-ring-waystation"
+   ],
+   "who": [
+    "krystal-kleer",
+    "belter-independent"
+   ],
+   "src": "AB p.5, 16-19"
+  },
+  {
+   "id": "ice-to-unn",
+   "what": "Krystal Kleer ice sold to the UN Navy",
+   "from": [
+    "saturn-rings"
+   ],
+   "to": [
+    "bush-yards"
+   ],
+   "who": [
+    "krystal-kleer"
+   ],
+   "src": "AB p.101 (destination is our pick)"
+  },
+  {
+   "id": "ice-to-luna",
+   "what": "Ice to Luna when the Belt runs short and Luna joins the bidding",
+   "from": [
+    "saturn-rings"
+   ],
+   "to": [
+    "lovell-city"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "Core p.5"
+  },
+  {
+   "id": "food-ganymede-belt",
+   "what": "Food from Ganymede and Europa to Ceres and the Belt: hundreds of transports a day",
+   "from": [
+    "ganymede",
+    "europa"
+   ],
+   "to": [
+    "ceres",
+    "vesta",
+    "pallas",
+    "tycho"
+   ],
+   "who": [
+    "belter-independent",
+    "inner-civilian"
+   ],
+   "src": "Core p.167-168, 176; TV S2 (Weeping Somnambulist)"
+  },
+  {
+   "id": "food-ganymede-inner",
+   "what": "Ganymede's best produce to Mars and Earth first",
+   "from": [
+    "ganymede"
+   ],
+   "to": [
+    "opportunity-yards",
+    "tsl-5"
+   ],
+   "who": [
+    "inner-civilian"
+   ],
+   "src": "Core p.168"
+  },
+  {
+   "id": "food-titan-rhea",
+   "what": "Titan yeast foods to Rhea",
+   "from": [
+    "titan"
+   ],
+   "to": [
+    "rhea"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "Core p.177"
+  },
+  {
+   "id": "fish-mars-belt",
+   "what": "Fish paste and nori from Londres Nova to the Belt (some crates carry explosives)",
+   "from": [
+    "ashbury-aquaponics",
+    "opportunity-yards"
+   ],
+   "to": [
+    "ceres"
+   ],
+   "who": [
+    "inner-civilian",
+    "voltaire-collective"
+   ],
+   "src": "AB pp.62-65, 71"
+  },
+  {
+   "id": "power-io",
+   "what": "Power cells from Io, a laden ship almost every hour",
+   "from": [
+    "io"
+   ],
+   "to": [
+    "ganymede",
+    "europa",
+    "port-hampton",
+    "ceres"
+   ],
+   "who": [
+    "inner-civilian",
+    "belter-independent"
+   ],
+   "src": "Core p.176 (destinations are our pick)"
+  },
+  {
+   "id": "ore-callisto-mars",
+   "what": "Callisto ore and new warships to Mars only",
+   "from": [
+    "port-hampton",
+    "callisto-yards"
+   ],
+   "to": [
+    "opportunity-yards"
+   ],
+   "who": [
+    "mcrn",
+    "mcr"
+   ],
+   "src": "Core p.174"
+  },
+  {
+   "id": "ore-belt-inner",
+   "what": "Cheap Belt ore and metal to the inner planets; consumables back",
+   "from": [
+    "pallas",
+    "ceres",
+    "anderson",
+    "vesta"
+   ],
+   "to": [
+    "tsl-5",
+    "lovell-city",
+    "opportunity-yards"
+   ],
+   "who": [
+    "belter-independent",
+    "mao-kwikowski",
+    "inner-civilian"
+   ],
+   "src": "Core p.147, 168"
+  },
+  {
+   "id": "metal-pallas",
+   "what": "Refined metal from Pallas to Belt users",
+   "from": [
+    "pallas"
+   ],
+   "to": [
+    "ceres",
+    "tycho"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "research-tv-places.md (W)"
+  },
+  {
+   "id": "water-air-anderson",
+   "what": "Water and air from Anderson Station to the thin far side of the Belt",
+   "from": [
+    "anderson"
+   ],
+   "to": [
+    "anderson"
+   ],
+   "who": [
+    "anderson-hyosung",
+    "belter-independent"
+   ],
+   "src": "research-tv-places.md (W); Core p.171"
+  },
+  {
+   "id": "he3-saturn",
+   "what": "Helium-3 from the Saturn moons' refineries",
+   "from": [
+    "rhea",
+    "iapetus"
+   ],
+   "to": [
+    "titan",
+    "titania",
+    "tycho"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "Core p.145, 176-179 (destinations are our pick)"
+  },
+  {
+   "id": "titania-railgun",
+   "what": "Fusion fuel and organics to Titania, fired by rail gun in single-use braking rockets",
+   "from": [
+    "titan"
+   ],
+   "to": [
+    "titania"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "Core p.179 (origin not stated; our pick)"
+  },
+  {
+   "id": "pss-mail-vesta",
+   "what": "Pope-Sanchez mail and delivery run Tycho to Vesta, with secret 14-hour detours",
+   "from": [
+    "tycho"
+   ],
+   "to": [
+    "vesta",
+    "herculina"
+   ],
+   "who": [
+    "pss"
+   ],
+   "src": "Core p.243-246"
+  },
+  {
+   "id": "pss-mars-ceres",
+   "what": "Pope-Sanchez fast scheduled freight Mars to Ceres",
+   "from": [
+    "opportunity-yards"
+   ],
+   "to": [
+    "ceres"
+   ],
+   "who": [
+    "pss"
+   ],
+   "src": "Core p.243"
+  },
+  {
+   "id": "smuggle-mars-ceres",
+   "what": "Guns and explosives smuggled Mars to Ceres under farmed-seafood manifests (the Atargatis)",
+   "from": [
+    "opportunity-yards"
+   ],
+   "to": [
+    "ceres"
+   ],
+   "who": [
+    "opa",
+    "voltaire-collective"
+   ],
+   "src": "AB pp.50, 62, 70-72"
+  },
+  {
+   "id": "luna-earth-shuttle",
+   "what": "Frequent Earth-Luna shuttles",
+   "from": [
+    "lovell-city",
+    "luna-orbital-platforms"
+   ],
+   "to": [
+    "tsl-5",
+    "earth-un-hq"
+   ],
+   "who": [
+    "inner-civilian",
+    "un"
+   ],
+   "src": "Core p.156"
+  },
+  {
+   "id": "luna-outers-liners",
+   "what": "Long-haul passenger service from Luna to the Outers",
+   "from": [
+    "lovell-city"
+   ],
+   "to": [
+    "ganymede",
+    "titan",
+    "tycho"
+   ],
+   "who": [
+    "inner-civilian",
+    "pope"
+   ],
+   "src": "Core p.156; AB p.126"
+  },
+  {
+   "id": "titan-tourists",
+   "what": "The rich on holiday to Titan's resort domes",
+   "from": [
+    "lovell-city",
+    "londres-nova"
+   ],
+   "to": [
+    "titan",
+    "delos-dome",
+    "titan-resorts"
+   ],
+   "who": [
+    "inner-civilian"
+   ],
+   "src": "Core p.178; AB pp.91-92"
+  },
+  {
+   "id": "belter-births",
+   "what": "Belter mothers travelling to Ganymede to give birth",
+   "from": [
+    "ceres",
+    "tycho",
+    "pallas"
+   ],
+   "to": [
+    "ganymede"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "GIJ p.2; Core p.175"
+  },
+  {
+   "id": "tycho-ganymede",
+   "what": "Tycho to Ganymede at 0.3 g, just over a week",
+   "from": [
+    "tycho"
+   ],
+   "to": [
+    "ganymede"
+   ],
+   "who": [
+    "belter-independent",
+    "opa-tycho"
+   ],
+   "src": "GIJ p.5"
+  },
+  {
+   "id": "bush-warships",
+   "what": "New UN warships out of the Bush yards",
+   "from": [
+    "bush-yards"
+   ],
+   "to": [
+    "luna-base",
+    "ganymede"
+   ],
+   "who": [
+    "unn"
+   ],
+   "src": "Core p.157"
+  },
+  {
+   "id": "mcrn-jupiter-patrol",
+   "what": "MCRN Jupiter Fleet patrol between Ceres and Ganymede (AB: round the Jovian moons)",
+   "from": [
+    "callisto-yards",
+    "port-hampton"
+   ],
+   "to": [
+    "ceres",
+    "ganymede",
+    "europa",
+    "io"
+   ],
+   "who": [
+    "mcrn"
+   ],
+   "src": "Core p.164; AB p.49-50"
+  },
+  {
+   "id": "mcrn-home-fleet",
+   "what": "MCRN Home Fleet round Mars",
+   "from": [
+    "hecate-base",
+    "phobos"
+   ],
+   "to": [
+    "opportunity-yards",
+    "deimos"
+   ],
+   "who": [
+    "mcrn"
+   ],
+   "src": "Core p.164"
+  },
+  {
+   "id": "ganymede-standoff",
+   "what": "UN and Martian battle groups facing off over Ganymede",
+   "from": [
+    "luna-base",
+    "callisto-yards"
+   ],
+   "to": [
+    "ganymede"
+   ],
+   "who": [
+    "unn",
+    "mcrn"
+   ],
+   "src": "Core p.227, 229"
+  },
+  {
+   "id": "venus-watch",
+   "what": "Earth and Mars pickets watching Venus",
+   "from": [
+    "luna-base",
+    "hecate-base"
+   ],
+   "to": [
+    "venus-eros-impact"
+   ],
+   "who": [
+    "unn",
+    "mcrn"
+   ],
+   "src": "Core p.157"
+  },
+  {
+   "id": "opa-belt-patrol",
+   "what": "OPA gunships and hired freelancers patrolling the Belt against pirates",
+   "from": [
+    "tycho",
+    "ceres"
+   ],
+   "to": [
+    "vesta",
+    "pallas",
+    "hygiea",
+    "anderson"
+   ],
+   "who": [
+    "opa",
+    "opa-tycho"
+   ],
+   "src": "Core p.233"
+  },
+  {
+   "id": "pirates-ice-lanes",
+   "what": "Pirate raids on Saturn's ice lanes",
+   "from": [
+    "opa-saturn-frames"
+   ],
+   "to": [
+    "saturn-rings"
+   ],
+   "who": [
+    "belter-pirates"
+   ],
+   "src": "AB pp.4, 11-13 (origin is our pick)"
+  },
+  {
+   "id": "gang-tugs-ganymede",
+   "what": "Gang tugs chasing ships in Ganymede orbit",
+   "from": [
+    "ganymede"
+   ],
+   "to": [
+    "ganymede"
+   ],
+   "who": [
+    "loca-greiga"
+   ],
+   "src": "GIJ p.11"
+  },
+  {
+   "id": "sundivers",
+   "what": "Sundiver rock-hoppers scraping ore near the Sun and bringing it to Luna",
+   "from": [
+    "xi-mallow-434"
+   ],
+   "to": [
+    "lovell-city"
+   ],
+   "who": [
+    "belter-independent"
+   ],
+   "src": "Core p.5-7"
+  }
+ ]
+}

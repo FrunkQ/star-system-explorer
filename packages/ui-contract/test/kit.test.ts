@@ -70,11 +70,11 @@ test("partsOf reads a view's switchable declarations; a contrast is a WCAG ratio
 });
 
 test("atlasDocsOf gathers editions, note sets and kits from provides.other.atlas; a later pack replaces by id", () => {
-  const pack = (id: string, atlas: unknown) => ({ format: "sse.pack/1", id, version: "0.1.0", kind: ["other"], kernel_range: "^0.1", licence: "CC0", provides: { other: { atlas } } });
+  const pack = (id: string, atlas: unknown) => ({ format: "sse.pack/2", id, version: "0.1.0", kind: ["other"], kernel_range: "^0.1", licence: "CC0", provides: { other: { atlas } } });
   const hauler = STARTER_KITS[0]!;
   const docs = atlasDocsOf([
     pack("a", { kits: [hauler, { ...hauler, id: "mine.kit.salvage" }] }),
-    { format: "sse.pack/1", id: "b", version: "0.1.0", kind: ["other"], kernel_range: "^0.1", licence: "CC0" },
+    { format: "sse.pack/2", id: "b", version: "0.1.0", kind: ["other"], kernel_range: "^0.1", licence: "CC0" },
     pack("campaign.atlas", { kits: [{ ...hauler, name: "Hauler (ours)" }], note_sets: "oops", charts: [] }),
   ]);
   assert.deepEqual(docs.kits.map((k) => [k.id, k.name]), [["sse.kit.hauler", "Hauler (ours)"], ["mine.kit.salvage", "Hauler"]]);

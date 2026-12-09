@@ -162,7 +162,7 @@ export function atlasPackKeep(session: ViewSession, ws: Workspace): AtlasHost["k
     const mine = st.added.find((p) => p.id === ATLAS_PACK);
     const { refused: _, ...have } = atlasDocsOf(mine ? [mine] : []);
     const next: AtlasDocs = { ...have, [kind]: [...(have[kind] as { id: string }[]).filter((x) => x.id !== doc.id), doc] } as AtlasDocs;
-    const pack = { format: "sse.pack/1", id: ATLAS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["presentation"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { atlas: next } } } as unknown as PackDoc;
+    const pack = { format: "sse.pack/2", id: ATLAS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["presentation"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { atlas: next } } } as unknown as PackDoc;
     const r = await stackPacks(session, ws, [...st.added.filter((p) => p.id !== ATLAS_PACK), pack]);
     return r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "waiting for approval";
   };
