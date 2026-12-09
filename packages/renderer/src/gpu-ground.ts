@@ -363,8 +363,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
       const p = positionWorld;
-      // GU4 materials. Where on the site: metres east and north of the site.
-      const site = vec2(p.x, p.y).add(uEyeXY);
+      // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
