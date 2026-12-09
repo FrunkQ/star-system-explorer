@@ -1724,14 +1724,17 @@ impl Kernel {
             // entry the saved pack already holds and a set also writes is
             // refused, naming both.
             let mut built = campaign.clone().unwrap_or_else(|| {
-                json!({
-                    "format": "sse.pack/1",
+                let mut p = json!({
+                    "format": "sse.pack/2",
                     "id": DRAFT_PACK,
                     "version": "0.1.0",
                     "kind": ["physics"],
-                    "kernel_range": base.kernel_range,
                     "licence": "Apache-2.0",
-                })
+                });
+                if let Some(r) = &base.kernel_range {
+                    p["kernel_range"] = json!(r);
+                }
+                p
             });
             let held = |list: &J, key: &str, id: &str| {
                 list.as_array()
@@ -1976,8 +1979,8 @@ pub struct BasePhysics {
     pub flows: BTreeMap<String, (String, String, FlowDoc)>,
     /// Box id to (pack, box).
     pub boxes: BTreeMap<String, (String, BoxDoc)>,
-    /// The kernel range of the top pack below, for the built pack.
-    pub kernel_range: String,
+    /// The kernel range of the top pack below that names one, for the built pack (an optional label).
+    pub kernel_range: Option<String>,
     /// Each pack below and its version, for a block edit's `replaces`.
     pub packs: BTreeMap<String, String>,
     /// The block library of the packs below (the library in force when the
@@ -2000,7 +2003,9 @@ impl BasePhysics {
             for x in &m.provides.boxes {
                 b.boxes.insert(x.id.clone(), (m.id.clone(), x.clone()));
             }
-            b.kernel_range = m.kernel_range.clone();
+            if m.kernel_range.is_some() {
+                b.kernel_range = m.kernel_range.clone();
+            }
             b.packs.insert(m.id.clone(), m.version.clone());
             for fam in &m.provides.formulas {
                 let Ok(fam) = serde_json::to_value(fam) else {

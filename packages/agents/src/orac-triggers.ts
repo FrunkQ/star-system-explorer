@@ -69,7 +69,7 @@ export function triggerTarget(session: ViewSession, ws: Workspace): OracTarget<{
       if (problems.length) return { problems };
       const st = session.stack();
       const mine = st.added.find((p) => p.id === TRIGGERS_PACK);
-      const pack = { format: "sse.pack/1", id: TRIGGERS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { triggers: { rules: [...(mine ? rulesOf(mine) : []), d] }, ...withTags(mine, fresh ?? []) } } } as unknown as PackDoc;
+      const pack = { format: "sse.pack/2", id: TRIGGERS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { triggers: { rules: [...(mine ? rulesOf(mine) : []), d] }, ...withTags(mine, fresh ?? []) } } } as unknown as PackDoc;
       const added = [...st.added.filter((p) => p.id !== TRIGGERS_PACK), pack];
       const t = await session.trial({ added }, async () => true);
       return t.ok ? { problems: [], value: { doc: d, added } } : { problems: t.issues.length ? t.issues : [t.report] };
@@ -150,7 +150,7 @@ export function templateTarget(session: ViewSession, ws: Workspace): OracTarget<
       if (problems.length) return { problems };
       const st = session.stack();
       const mine = st.added.find((p) => p.id === TEMPLATES_PACK);
-      const pack = { format: "sse.pack/1", id: TEMPLATES_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { templates: { templates: [...templatesOf(mine), d] }, ...withTags(mine, declare ?? []) } } } as unknown as PackDoc;
+      const pack = { format: "sse.pack/2", id: TEMPLATES_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { templates: { templates: [...templatesOf(mine), d] }, ...withTags(mine, declare ?? []) } } } as unknown as PackDoc;
       const added = [...st.added.filter((p) => p.id !== TEMPLATES_PACK), pack];
       const t = await session.trial({ added }, async () => true);
       return t.ok ? { problems: [], value: { doc: d, added } } : { problems: t.issues.length ? t.issues : [t.report] };
