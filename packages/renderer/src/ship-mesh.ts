@@ -1,7 +1,8 @@
 // V3 gap item 14, stage 3: the 3D model, built once from the same layout the side and top views draw, so the model
 // and the plans always agree. Generation is a one-off and may be heavy; the result is a handful of plain triangle
-// buffers (one per surface kind) that any device draws cheaply. Texture coordinates run in metres over the style's
-// panel size, so panels are the same real size on a 30 m courier and a 5 km torch. Pure data here; three.js only in
+// buffers (one per surface kind) that any device draws cheaply. Texture coordinates run in metres over `panel_m` (the
+// views pass 1, so they are plain metres, as the material library reads them), so panels are the same real size on a
+// 30 m courier and a 5 km torch. Pure data here; three.js only in
 // gpu-ship.ts.
 import { ringPoints, type PortMark } from "./compound-layout.ts";
 import type { Piece, ShipLayout, SystemKind } from "./ship-design.ts";
@@ -162,7 +163,7 @@ function acrossBody(b: Builder, p: Piece, segments: number, panel: number): void
 
 /** Build the model's buffers from a layout. `segments` round each body (a device tier sets it); `panel_m` is the
  * style's panel size. */
-export function shipMesh(l: ShipLayout, o: { segments: number; panel_m: number }): ShipMesh {
+export function shipMesh(l: Pick<ShipLayout, "pieces">, o: { segments: number; panel_m: number }): ShipMesh {
   const builders = new Map<Surface, Builder>();
   const big = Math.max(...l.pieces.filter((p) => p.shape === "body").map((p) => Math.max(p.r0, p.r1)));
   const lo: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -240,51 +241,23 @@ export function compoundMesh(l: ShipLayout & { ports?: readonly PortMark[] }, o:
   return { ...m, triangles: m.triangles + (b.i.length - before) / 3 };
 }
 
+/** A skin's surface: a library material (materials/library.ts) and this style's colour, roughness and metal on it. */
 export interface SurfaceLook {
+  /** The library material it starts from (base-ships `built_materials`); plain paint when left out. */
+  material?: string;
   albedo: [number, number, number];
   roughness: number;
   metalness: number;
 }
 
-/** base-ships style `skin`: per surface, a linear albedo, roughness and metalness, and the panel look. */
+/** base-ships style `skin`: per surface, a library material with a linear albedo, roughness and metalness, and the
+ * panel look every surface carries (the library's panels at `panel_m`, shaded by `patchiness`, grime by `wear`). */
 export interface SkinSpec {
   panel_m: number;
   /** How much panels differ in shade (0 to 1). */
   patchiness: number;
-  /** Fine scuffing (0 to 1). */
+  /** Grime and scuffing (0 to 1). */
   wear: number;
   /** A style may leave out `shield`: it then takes the hull's look. */
   surfaces: Record<Exclude<Surface, "shield">, SurfaceLook> & { shield?: SurfaceLook };
 }
-
-/** A tileable panel texture, `px` square, covering 4 × 4 panels: each panel its own shade, dark seams between
- * them, and fine wear. Values are a brightness factor around 1 (multiply the albedo), so one texture serves every
- * surface. The same seed always gives the same texture. */
-export function panelTexture(seed: number, px: number, skin: Pick<SkinSpec, "patchiness" | "wear">): Uint8Array {
-  const out = new Uint8Array(px * px * 4);
-  const cell = px / 4;
-  const hash = (a: number, b: number) => {
-    let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(seed, 2246822519)) >>> 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  };
-  for (let y = 0; y < px; y++)
-    for (let x = 0; x < px; x++) {
-      const cx = Math.floor(x / cell);
-      const cy = Math.floor(y / cell);
-      let v = 1 + skin.patchiness * (hash(cx, cy) - 0.5) * 0.5;
-      // Seams: a pixel at a panel's edge.
-      const ex = x % cell;
-      const ey = y % cell;
-      if (ex === 0 || ey === 0) v *= 0.55;
-      v *= 1 + skin.wear * (hash(x + 1000, y) - 0.5) * 0.3;
-      const byte = Math.max(0, Math.min(255, Math.round(v * 200)));
-      const i = 4 * (y * px + x);
-      out[i] = out[i + 1] = out[i + 2] = byte;
-      out[i + 3] = 255;
-    }
-  return out;
-}
-
-/** Brightness factor a texel byte stands for (200 is 1). */
-export const PANEL_UNIT = 200;

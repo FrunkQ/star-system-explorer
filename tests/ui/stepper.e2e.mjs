@@ -7,32 +7,25 @@
 // The phone's Run frame: the stepper as its own row, the rail folded, the clock one row, the card a sheet on a press.
 // See as on Play: Game master, the table and each role only.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk } from "./nav.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     const shot = async (n) => {
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${name}-${n}.png` }));
     };
-    await page.goto(base + "#chart");
+    await startAt(page, base);
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const nav = page.locator("nav.place");
     const scale = () => nav.getAttribute("data-scale");
@@ -107,8 +100,22 @@ try {
     await page.waitForSelector(".app[data-peek]");
     await page.waitForFunction(() => (document.querySelector("header.bar")?.getBoundingClientRect().top ?? -1) >= 0);
     await shot("5-peek");
+    // What the page saw of the pointer, for the message if the bar does not go (Firefox, once on CI, 7 Dec 2026).
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window);
+      w.__ptr = [];
+      for (const t of ["pointermove", "pointerenter", "pointerleave", "pointerover", "pointerout"])
+        window.addEventListener(t, (e) => w.__ptr.push(`${t} ${Math.round(e.clientX)},${Math.round(e.clientY)} on ${e.target instanceof Element ? e.target.tagName.toLowerCase() + (e.target.getAttribute("class") ? "." + (e.target.getAttribute("class") ?? "").split(" ")[0] : "") : "?"}`), true);
+    });
     await page.mouse.move(700, 400);
-    await page.waitForSelector(".app:not([data-peek])");
+    await page.waitForSelector(".app:not([data-peek])").catch(async (e) => {
+      const said = await page.evaluate(() => {
+        const bar = document.querySelector("header.bar")?.getBoundingClientRect();
+        const at = document.elementFromPoint(700, 400);
+        return { peek: document.querySelector(".app")?.hasAttribute("data-peek"), bar: bar && { top: bar.top, bottom: bar.bottom }, under: at ? at.tagName.toLowerCase() + "." + (at.getAttribute("class") ?? "").split(" ")[0] : null, pointer: /** @type {any} */ (window).__ptr.slice(-8) };
+      });
+      throw new Error(`${e.message}\npeek did not end: ${JSON.stringify(said)}`);
+    });
     await page.locator("body").press("Escape");
     await page.waitForSelector(".app:not([data-filled])");
     assert.ok(await page.locator("[data-campaign-clock]").isVisible(), "the clock is back");
@@ -120,11 +127,11 @@ try {
     // The phone's Run frame (TM9b, design section 8): the stepper is its own row with thumb-sized Out and In at its
     // ends; the rail folds to its one button; the clock is one row; the card is a sheet only on a press.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(phone, errors);
     const pshot = async (n) => {
       if (screens) await phone.screenshot({ path: `${screens}/${name}-phone-${n}.png` });
     };
-    await phone.goto(base + "#chart");
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.locator("nav.rail").isVisible(), "Explore keeps the row of chips");
     await desk(phone, "Play");

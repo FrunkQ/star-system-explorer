@@ -47,12 +47,17 @@ use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
 
-/// Every first-wave atom.
-/// Every atom in the library, for callers that merge it into another registry.
+/// Every atom in the library, for callers that merge it into another
+/// registry: the Rust blocks and the floor's formula blocks.
 pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
+    rust_atoms().into_iter().chain(formulas::atoms()).collect()
+}
+
+/// The blocks whose maths is Rust (`handover/packages/ND3b-rust-atoms.txt`).
+/// The formula blocks come from the stack in force (ER3a).
+pub fn rust_atoms() -> Vec<Box<dyn sse_flow::Atom>> {
     star::atoms()
         .into_iter()
-        .chain(formulas::atoms())
         .chain(orbit::atoms())
         .chain(planet::atoms())
         .chain(heat::atoms())
@@ -915,6 +920,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("range.beam_power", "power in a beam as it leaves its mirror or lens"),
     ("range.wavelength", "wavelength of a beam"),
     ("range.aperture", "width of the mirror or lens that sends a beam"),
+    // Reactant mixes (YD17a): the most a mix can give.
+    ("mix.reactant_enthalpy", "a mix's reactants' heats of formation, summed, per mole of reactions"),
+    ("mix.product_enthalpy", "a mix's products' heats of formation, summed, per mole of reactions"),
+    ("mix.reaction_energy", "energy a mix gives off per mole of reactions"),
+    ("mix.mass_lost", "mass a nuclear reaction or annihilation loses, per mole of reactions"),
+    ("mix.mass_per_reaction", "mass spent per mole of reactions, any unburned share included"),
+    ("mix.specific_energy", "most energy a kilogram of a mix can give"),
+    ("mix.ideal_exhaust_speed", "fastest exhaust a mix's energy can pay for"),
+    ("mix.efficiency", "share of a mix's ideal energy an engine puts in its jet"),
     // Ship sizing (RK3).
     ("ship.thrust", "push a drive gives"),
     ("ship.exhaust_speed", "speed of a drive's exhaust"),
@@ -955,6 +969,29 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.start_mass", "a stack's whole mass when a stage lights"),
     ("ship.burnout_mass", "a stack's whole mass when that stage's propellant is spent"),
     ("ship.delta_v", "change of speed a burn gives"),
+    // One set of ship sums (SS1).
+    ("ship.mass_ratio", "mass at lighting over mass at burnout"),
+    ("ship.burned_share", "share of the mass at lighting a burn spends"),
+    ("ship.propellant_flow", "mass a drive spends each second"),
+    ("ship.exhaust_energy_per_u", "kinetic energy of each atomic mass unit of exhaust"),
+    ("ship.exhaust_light", "wavelength of a photon carrying one exhaust particle's energy"),
+    ("ship.shield_areal_density", "radiation shield mass on each square metre"),
+    ("ship.shell_area", "outer shell a shield covers"),
+    ("ship.shield_mass", "mass of a radiation shield"),
+    ("ship.thrust_to_weight", "push in standard gravities: thrust over weight at Earth"),
+    // One set of station sums (SS2).
+    ("station.gravity", "gravity at a spun hull's rim or a world's surface"),
+    ("station.spin_rate", "turns a second of a spun hull"),
+    ("station.spin_radius", "radius from a spun hull's axis"),
+    ("station.load_share", "load a spun hull carries over its own mass"),
+    ("station.safety", "safety factor a structure is built to"),
+    ("station.strength_need", "strength over density a structure needs"),
+    ("station.height", "height of a standing structure"),
+    ("station.taper", "how much a taper eases a tower's foot"),
+    ("station.power", "electric power a station needs"),
+    ("station.panel_efficiency", "share of sunlight solar panels turn into power"),
+    ("station.sunlight", "sunlight falling on a station's panels"),
+    ("station.solar_area", "solar panel area"),
     // Flight (TV7).
     ("flight.closing_speed", "speed of a ship towards its target"),
     ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),

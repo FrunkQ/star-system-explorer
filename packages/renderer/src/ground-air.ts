@@ -19,6 +19,8 @@ import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type 
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
+import { constant } from "../../ui-contract/src/index.ts";
+import { starLuxAtTop } from "./lights.ts";
 
 type Rgb = [number, number, number];
 
@@ -147,7 +149,7 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
   const h = shape.haze;
   const phase = h?.phase ?? greyPhase(h?.g ?? HAZE_G);
   const ga: GroundAir = { key: "", shape, radius_m, luts, irradiance: new Float32Array(IRR_MU * IRR_H * 4), phase };
-  ga.key = [radius_m, ...shape.beta, shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
+  ga.key = [radius_m, ...shape.beta, ...(shape.absorb ?? []), shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
   // The sky's light on level ground: radiance over the upper hemisphere, cosine-weighted (64 directions, equal solid
   // angle), each by the march below.
   const dirs = 64;
@@ -237,6 +239,7 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
+  const absorb = (ga.shape.absorb ?? [0, 0, 0]).map((x) => x / R);
   const hz = ga.shape.haze;
   const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
   const w = hz?.albedo ?? [1, 1, 1];
@@ -263,7 +266,7 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
-      const ext = sR + eH;
+      const ext = sR + absorb[c]! * rho + eH;
       const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
       sum[c]! += tv * (T[c]! * (sR * ray + sH * ph[c]!) + (sR + sH) * M[c]!) * ds;
       tau[c]! += ext * ds;
@@ -351,6 +354,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
+  const absorb = (ga.shape.absorb ?? [0, 0, 0]).map((x) => x / R);
   const hz = ga.shape.haze;
   const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
   const w = hz?.albedo ?? [1, 1, 1];
@@ -377,7 +381,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
-      const ext = sR + eH;
+      const ext = sR + absorb[c]! * rho + eH;
       const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
       gas[c]! += tv * T[c]! * sR * ds;
       grain[c]! += tv * T[c]! * sH * ds;
@@ -503,15 +507,12 @@ export interface ViewSample {
   hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean } | null;
 }
 
-/** Sunlight's luminous efficacy, lm/W: the luminous solar constant 133.8 klx (Darula, Kittler and Gueymard 2005, Solar
- * Energy 79, 559) over the solar constant 1361 W/m². White light from any star (a stand-in, fudge register). */
-export const SUN_LM_PER_W = 133800 / 1361;
-/** The Sun's luminosity, W. */
-const L_SUN_W = 3.828e26;
-
-/** Illuminance from the star at the top of the air, lux (white light at the Sun's efficacy). */
-export function sunLux(host_lsun: number, orbit_m: number): number {
-  return orbit_m > 0 ? (SUN_LM_PER_W * host_lsun * L_SUN_W) / (4 * Math.PI * orbit_m * orbit_m) : 0;
+/**
+ * Illuminance from the star at the top of the air, lux: its flux there times the luminous efficacy of its own
+ * temperature (lights.ts `luminousEfficacy`, the one sum lamps use too; the Sun's 5772 K gives about 93 lm/W).
+ */
+export function sunLux(host_lsun: number, orbit_m: number, star_k: number): number {
+  return orbit_m > 0 ? starLuxAtTop((host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m), star_k) : 0;
 }
 
 /**

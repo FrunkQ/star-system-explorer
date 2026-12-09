@@ -6,24 +6,14 @@
 // then also times the start-up calls). × switches it off. On a phone it is a sheet along the foot, with no sideways
 // scroll; in the Night chart it draws with the night tokens. The players' page has the same switch (PF1b).
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 const card = (p) => p.locator("[data-perf]");
 
 try {
@@ -31,9 +21,8 @@ try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const context = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"] });
     const gm = await context.newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    const errors = collectErrors(gm);
+    await startAt(gm, base);
     await gm.locator("[data-engine-ready], .stage").first().waitFor();
     await gm.waitForFunction(() => !!document.querySelector(".stage[data-screen]"), null, { timeout: 30000 });
     assert.equal(await card(gm).count(), 0, "off by default");
@@ -116,8 +105,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const p = await context.newPage();
-    const errors = [];
-    p.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(p);
     await p.goto(base + "players.html");
     await p.locator("[data-view='sse.view.card'] article").waitFor({ timeout: 30000 });
     assert.equal(await card(p).count(), 0, "players: off by default");

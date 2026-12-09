@@ -16,6 +16,23 @@ use sse_surface::atlas::{direction, TileKey};
 pub const BLOCK_ID: &str = "sse.weather.rules";
 pub const BLOCK_VERSION: &str = "1";
 
+/// SD2: the weather rule block is read through the settings door, parsed
+/// once per physics from the settings in force (`weather*`, `climate`, the
+/// sheet), floored by base-weather and base-climate.
+impl sse_physics::Settings for RuleBlock {
+    const KEY: &'static str = "weather";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        RuleBlock::from_packs(stack)
+    }
+}
+
+/// The weather rule block in force (the settings door): the stack's blocks,
+/// base-weather's where it carries none; the built-in block outside a call.
+pub fn in_force() -> std::sync::Arc<RuleBlock> {
+    sse_physics::read::<RuleBlock>()
+}
+
+#[derive(Clone)]
 pub struct RuleBlock {
     pub settings: WeatherSettings,
     pub formations: FormationSettings,
@@ -96,6 +113,12 @@ pub struct Prepared {
     pub cond: Option<circulation::Condensation>,
     pub itcz_deg: f64,
     pub phase: f64,
+    /// The aerosols' and a giant's own working-out for the same world and
+    /// date, made by the first cell that needs them and read by every other
+    /// cell of the call (audit `slow-work-2026-12-06` item 1: each cell made
+    /// them again, two fifths of a ground world's field).
+    aerosols: std::cell::OnceCell<aerosols::Prepared>,
+    giant: std::cell::OnceCell<giants::GiantPrepared>,
 }
 
 impl RuleBlock {
@@ -185,8 +208,10 @@ impl RuleBlock {
         lon: f64,
     ) -> Cell {
         if Self::is_giant(p) {
-            let gp = giants::prepare(&self.giants, c, date);
-            let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
+            let gp = p
+                .giant
+                .get_or_init(|| giants::prepare(&self.giants, c, date));
+            let mut cell = giants::giant_cell(&self.giants, c, gp, lat, lon);
             giants::set_heights(&self.giants, c, &gp.layout, &mut cell);
             return cell;
         }
@@ -211,15 +236,10 @@ impl RuleBlock {
             &mut cell,
         );
         let sea = terrain.map(|t| t.ground(formations::dir(lat, lon)).1);
-        aerosols::imprint_aerosols(
-            &self.aerosols,
-            &self.settings,
-            c,
-            date,
-            &self.sources,
-            sea,
-            &mut cell,
-        );
+        let ap = p.aerosols.get_or_init(|| {
+            aerosols::prepare(&self.aerosols, &self.settings, c, date, &self.sources)
+        });
+        aerosols::imprint(ap, &self.aerosols, c, sea, &mut cell);
         cell
     }
 
@@ -446,6 +466,8 @@ impl RuleBlock {
             cond,
             itcz_deg: itcz,
             phase,
+            aerosols: Default::default(),
+            giant: Default::default(),
         }
     }
 
@@ -531,8 +553,12 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let li = pr.layer.min(LAYERS.len() - 1);
+                let (li, base) = circulation::deck_place(s, c, pr);
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
+                if let Some((b, t)) = base {
+                    layers[li].base_m = b;
+                    layers[li].top_m = t;
+                }
             }
         }
         if precip > 0.0 {
@@ -607,6 +633,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
             at_nm: 0.0,
+            absorption: 1.0,
         })
         .collect()
 }

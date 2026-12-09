@@ -5,23 +5,27 @@
   build in 3D over a blueprint room whose side, top and front drawings never turn with it; glowing connection points
   to press or drag a part onto; the selected part, the build tree and paint on the right; and the shopping list along
   the bottom, counting down to a plan or showing what the build can do as it grows. It keeps a recipe, never a
-  drawing. The sums are the parts' own figures (renderer ship-build.ts); every judgement of what the ship can do at a
+  drawing. The sums are the kernel's (`ship_sums`, SS1: the parts' own figures through the editable ship blocks); every judgement of what the ship can do at a
   world is the kernel's (`ship_at_world`). With `readonly` it is the picture alone: the build turning over its room.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
+  import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
     ctx,
     ship = null,
     saved = null,
     onkeep,
+    keepLabel = "Keep with the ship",
     readonly = false,
     catalogue = [],
     onopen,
     scene: chart = null,
+    onport,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -31,6 +35,8 @@
     /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
     onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
+    /** The Keep button's words: "Keep with the ship" on a ship's Edit desk, "Keep as a design" on the Workshop. */
+    keepLabel?: string;
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
@@ -38,12 +44,16 @@
     onopen?: (id: string) => void;
     /** The system on the chart: the ship broker's places, and the worlds its verdict is asked at. */
     scene?: SystemScene | null;
+    /** The build camera's port (step E2): handed up once the stage is made, null when it goes. */
+    onport?: (p: import("../../../ui-contract/src/index.ts").ViewPort | null) => void;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
   let pack = $state<Pack | null>(null);
   let palette = $state<PartsPalette | null>(null);
   let missing = $state<string | null>(null);
+  // The material library (YD9): the base pack's materials and textures, and the build's own on top.
+  let looks = $state<Looks | null>(null);
   // Packs served beside the page (scripts/build-shell.sh).
   const SHIPS_PACK = "packs/base-ships.json";
   const PARTS_PACK = "packs/base-parts.json";
@@ -52,6 +62,7 @@
     void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
       .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette; examples?: Example[]; sources?: Record<string, string> } } }]) => {
         pack = { rules: s.provides.other.ship_design, styles: s.provides.other.ship_styles };
+        looks = readLooks(s.provides.other as Record<string, unknown>);
         palette = withHeld(p.provides.other.palette);
         partSources = p.provides.other.sources ?? {};
         examples = p.provides.other.examples ?? [];
@@ -142,11 +153,7 @@
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
   let opened = $state<string | null>(untrack(() => (saved ? "saved" : null)));
   let notes = $state<string[]>([]);
-  let fuels = $state<Propellants>({});
   let reframe = $state(1);
-  // Tank walls from the kernel's thin-wall flow, cached by what each wall depends on (renderer ship-walls.ts), so a
-  // stretched tank asks again and an unchanged one never does.
-  let walls = $state<Record<string, TankWall>>({});
   let partSources = $state<Record<string, string>>({});
 
   // Open the ship as parts once the palette is here (convert on open); a saved build wins.
@@ -155,20 +162,16 @@
     if (!s || !pack || !palette || saved) return;
     const key = `${s.name}|${s.wet_t}|${s.dry_t}`;
     if (untrack(() => opened) === key) return;
-    const style = Object.keys(pack.styles)[0]!;
-    const old = designShip(s, untrack(() => fuels), pack.rules, style, pack.styles[style]!, 1);
-    const got = fromLayout(old, s, palette);
-    untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (selected = null), reframe++));
-  });
-  // The tanks' propellants, read from the kernel's sheet. Only the latest ask lands (an older answer arriving late must
-  // not overwrite it).
-  let fuelAsk = 0;
-  $effect(() => {
-    const f = recipe.fuels ?? [];
-    const id = ++fuelAsk;
-    void readPropellants(ctx.session, f)
-      .then((x) => id === fuelAsk && (fuels = x))
-      .catch(() => id === fuelAsk && (fuels = {}));
+    const styles = pack.styles;
+    const pal = palette;
+    // The old generator's layout needs the ship's needs, which are the kernel's (ship_sums).
+    void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => {
+      if (!r.ok || ship !== s || untrack(() => opened) === key) return;
+      const style = Object.keys(styles)[0]!;
+      const old = designShip(s, needsFrom(r.sums.needs), style, styles[style]!, 1);
+      const got = fromLayout(old, s, pal);
+      untrack(() => ((recipe = got.recipe), (notes = got.notes), (opened = key), (selected = null), reframe++));
+    });
   });
 
   // --- what is being worked on ---
@@ -196,24 +199,26 @@
   let sheet = $state<"palette" | "inspector" | null>(null);
 
   const style = $derived(pack ? (pack.styles.spine ?? Object.values(pack.styles)[0]!) : null);
-  // Trusses weigh by the strongest structural alloy flown by the "Parts from" year (renderer ship-walls.ts trussMass).
-  let alloys = $state<Record<string, SheetAlloy>>({});
+  // The build's sums: the kernel's ship_sums of the recipe in the "Parts from" year (masses from the parts' figures,
+  // the tank-wall block, the kind rows and the truss rule; propellant, thrust, exhaust and the ship record). Only the
+  // latest ask lands (an older answer arriving late must not overwrite it).
+  let sums = $state.raw<ShipSums | null>(null);
+  /** The recipe `sums` answers: its words never pair a newer edit with an older answer. */
+  let sumsFor = $state.raw<BuildRecipe | null>(null);
+  let sumsFailed = $state<string | null>(null);
+  let sumsAsk = 0;
   $effect(() => {
-    const rule = palette?.structure;
-    if (rule) void readAlloys(ctx.session, rule).then((a) => (alloys = a)).catch(() => {});
+    const build = $state.snapshot(recipe);
+    const y = year;
+    const id = ++sumsAsk;
+    void ctx.session
+      .shipSums({ build, year: y })
+      .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFor = build as BuildRecipe), (sumsFailed = null)) : (sumsFailed = r.message)))
+      .catch((e) => id === sumsAsk && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
-  const truss = $derived(palette?.structure ? trussMass(palette.structure, alloys, year) : null);
-  const layout = $derived(pack && palette ? buildLayout(recipe, palette, fuels, pack.rules, walls, truss) : null);
-  $effect(() => {
-    const placed = layout?.placed ?? [];
-    const have = untrack(() => walls);
-    if (!placed.some((q) => { const k = wallKey(q); return k !== null && !(k in have); })) return;
-    void readTankWalls(ctx.session, placed, have)
-      .then((got) => Object.keys(got).length && (walls = { ...untrack(() => walls), ...got }))
-      .catch(() => {});
-  });
-  const massOf = (key: string): string => layout?.totals.mass_from[key] ?? "";
-  const facts = $derived(layout ? driveFacts(layout.record) : null);
+  const layout = $derived(pack && palette && sums ? buildLayout(recipe, palette, sums, year, sumsFor ?? recipe) : null);
+  const massOf = (key: string): string => layout?.totals.mass_said[key] ?? "";
+  const facts = $derived(layout ? layout.needs.drive : null);
   // A part with no mass yet leaves the build's masses unknown: delta-v and push are said as needing them.
   const massKnown = $derived(!!layout && !layout.totals.unmassed.length);
   const needsMass = $derived(layout?.totals.unmassed.length ? `needs part masses (${layout.totals.unmassed.length > 2 ? `${layout.totals.unmassed.slice(0, 2).join(", ")} and more` : layout.totals.unmassed.join(", ")})` : "");
@@ -236,10 +241,12 @@
     return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
   };
   const shown = $derived.by(() => {
-    if (!pack || !palette || !layout) return null;
+    if (!pack || !palette) return null;
+    if (!layout) return buildShape(recipe, palette);
     const f = hover !== null ? free[hover] : undefined;
     if (!f || !placingPart) return layout;
-    return buildLayout({ ...recipe, parts: [...recipe.parts, ...ghostParts(f, placingPart)] }, palette, fuels, pack.rules);
+    // The ghost is drawing alone: no sums for a part not yet placed.
+    return buildShape({ ...recipe, parts: [...recipe.parts, ...ghostParts(f, placingPart)] }, palette);
   });
 
   // --- the plan and the shopping list ---
@@ -252,7 +259,14 @@
     if (id === "saved" || id === "broker") return;
     void shipRecordOf(ctx.session, id).then((r) => planId === id && (planShip = r.ok ? (r.ship as unknown as DesignShip) : null));
   });
-  const bars = $derived(planShip && layout && pack ? budgets({ ...planShip, ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) }, layout.totals, fuels, pack.rules) : []);
+  // The plan's needs are the kernel's ship_sums of the plan record, with the crew set on this build.
+  let planNeeds = $state.raw<ShipNeeds | null>(null);
+  $effect(() => {
+    const p = planShip ? { ...$state.snapshot(planShip), ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) } : null;
+    if (!p) return void (planNeeds = null);
+    void ctx.session.shipSums({ ship: p }).then((r) => planShip && (planNeeds = r.ok ? r.sums.needs : null));
+  });
+  const bars = $derived(planNeeds && layout ? budgets(needsFrom(planNeeds), layout.totals) : []);
 
   // --- fit-out (Alex 29 Nov 02:17: couches, sensors, shields and weapons are fitted on the designer) ---
   const seats = $derived(Object.values(recipe.fittings ?? {}).reduce((a, n) => a + n, 0) - (recipe.fittings?.berth ?? 0));
@@ -380,6 +394,55 @@
   }
   // Paints are the build's own data (a recipe value, like a name), not the screen's colours.
   const PAINTS = PAINT_SWATCHES;
+  // Finishes: the material library's materials (YD9), and the build's own, each shown as a small flat swatch drawn
+  // from its recipe. The builder's own surfaces (lit windows, dark openings) are not offered as paint.
+  const library = $derived(looks ? new Library(looks, recipe.looks) : null);
+  const HIDDEN = new Set<string>(Object.values(FINISH_MATERIAL).filter((id) => id !== "solar-cells"));
+  const finishes = $derived(library ? library.materials.filter((m) => !HIDDEN.has(m.id)) : []);
+  const swatchUrls = new Map<string, string>();
+  function swatchUrl(lib: Library, id: string, px = 52, metres = 2.5): string {
+    const key = `${id}|${px}|${metres}|${JSON.stringify(lib.material(id))}`;
+    let url = swatchUrls.get(key);
+    if (url) return url;
+    const c = document.createElement("canvas");
+    c.width = c.height = px;
+    const x = c.getContext("2d");
+    if (!x) return "";
+    x.putImageData(new ImageData(swatch(lib, id, px, metres), px, px), 0, 0);
+    url = c.toDataURL();
+    swatchUrls.set(key, url);
+    return url;
+  }
+  // The texturizer (design 10.4): a family and a few settings write a texture recipe; "Use on this part" keeps it with
+  // the build as a finish of its own.
+  let tz = $state<TexturizerSettings>({ ...TEXTURIZER_DEFAULTS });
+  let tzOpen = $state(false);
+  const TZ_SLIDERS: [keyof TexturizerSettings, string][] = [["regularity", "Even"], ["contrast", "Contrast"], ["relief", "Relief"], ["wear", "Wear"], ["spread", "Spread"]];
+  const tzPreview = $derived.by(() => {
+    if (!library || !tzOpen) return "";
+    const t = texturize(tz, "preview-texture");
+    const lib = new Library(looks ?? undefined, recipe.looks, { textures: [t], materials: [{ id: "preview", colour: [0.62, 0.62, 0.6], layers: texturizedLayers(tz, t.id) }] });
+    return swatchUrl(lib, "preview", 96, Math.max(0.02, tz.size_m * 3));
+  });
+  function useTexture(keys: string[]) {
+    if (!keys.length) return;
+    const own = recipe.looks ?? { materials: [], textures: [] };
+    const n = (own.materials?.length ?? 0) + 1;
+    const t = texturize(tz, `own-texture-${n}`);
+    const was = chosen?.built.paint;
+    const base = was && !was.startsWith("#") ? was : "paint-white";
+    const colour = was?.startsWith("#") ? hexColour(was) : undefined;
+    const m = { id: `own-${n}`, name: `${TEXTURE_FAMILY_WORDS[tz.family].name} finish ${n}`, base, ...(colour ? { colour } : {}), layers: texturizedLayers(tz, t.id) };
+    push();
+    recipe = { ...recipe, looks: { materials: [...(own.materials ?? []), m], textures: [...(own.textures ?? []), t] } };
+    edit(keys, (b) => ({ ...b, paint: m.id }));
+    toast(`Made ${m.name} and painted it on. It is kept with this build.`);
+  }
+  const hexColour = (h: string): [number, number, number] => {
+    const n = parseInt(h.slice(1), 16);
+    const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    return [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)];
+  };
 
   // --- toasts and popovers ---
   let toastText = $state<string | null>(null);
@@ -444,16 +507,14 @@
     try {
       fuelRecipes ??= await readFuelRecipes(ctx.session);
       const drives = brokerDrives(palette, fuelRecipes);
-      const store = await readPropellants(ctx.session, [...new Set(drives.map((d) => d.fuel))]);
-      const have: Record<string, TankWall> = { ...walls };
-      const trussNow = palette.structure ? trussMass(palette.structure, alloys, j.year) : null;
-      const totalsOf = async (r: BuildRecipe) => {
-        const { placed } = placeBuild(r, palette!);
-        Object.assign(have, await readTankWalls(ctx.session, placed, have));
-        return buildTotals(r, placed, store, have, palette!.mass_by_kind ?? [], trussNow);
+      // Every figure is the kernel's ship_sums of the drawn recipe in the job's year.
+      const sumsOf = async (r: BuildRecipe, more: Omit<import("../../../ui-contract/src/index.ts").ShipSumsAsk, "build" | "year"> = {}) => {
+        const a = await ctx.session.shipSums({ build: r, year: j.year, ...more });
+        if (!a.ok) throw new Error(a.message);
+        return a.sums;
       };
       const named = { ...j, name: herName(j) };
-      const got = await drawUp(named, palette, pack.rules, palette.broker, drives, store, {
+      const got = await drawUp(named, palette, palette.broker, drives, {
         async route(from, to, s, prefer) {
           const r = await ctx.session.planRoute({ nav, ship: s, from, to, prefer, window_days: 365 });
           if (!r.ok) return { ok: false, why: r.message };
@@ -463,15 +524,11 @@
           if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
           return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
         },
-        async ledger(r) {
-          const t = await totalsOf(r);
-          return { dry_t: t.dry_t, propellant_t: t.propellant_t, unmassed: t.unmassed };
-        },
+        sums: (r, legs, refuel, reserve, engine_n) => sumsOf(r, { legs: [...legs], refuel, reserve, engine_n }),
       });
       brokerSaid = got;
-      walls = { ...untrack(() => walls), ...have };
       if (!got.ok) return;
-      const record = buildRecord(got.recipe, await totalsOf(got.recipe));
+      const record = (await sumsOf(got.recipe)).record as unknown as DesignShip;
       push();
       notes = [];
       selected = null;
@@ -531,21 +588,62 @@
   let box = $state({ w: 800, h: 500 });
   const PRESET = { above: { yaw: -90, pitch: 89 }, tilted: { yaw: -62, pitch: 24 }, edge: { yaw: -90, pitch: 0 } } as const;
   let cam = $state({ yaw: -62, pitch: 24, zoom: 1, pan: [0, 0] as [number, number] });
+  // The 3D: a layer on the world stage (step D), clear so the blueprint room's page shows through. The stage owns the
+  // renderer, its size and the frames; the build's scene is made again only when the skin changes.
+  let world = $state.raw<Stage | null>(null);
   $effect(() => {
-    if (!canvas || !style?.skin || viewStyle === "flat") return;
-    const c = canvas;
-    const skin = style.skin;
-    let gone = false;
-    void startBuilder(c, skin, { segments: 24 }).then((m) => {
-      if (gone) return m?.dispose();
-      scene = m;
-      noGpu = !m;
+    if (!canvas || !stage || viewStyle === "flat") return;
+    const s = createStage({
+      host: stage,
+      canvas,
+      layer: SHIP_DEVICE,
+      clear: true,
+      fallback: "none",
+      onnogpu: () => (noGpu = true),
+      // The one camera controller on the canvas (drag turns and makes "Seen from" Free, Shift, two fingers or the
+      // middle button slide, the wheel zooms where it does not stretch the chosen part, a press picks or places) and
+      // the build camera's port.
+      camera: {
+        target: canvas,
+        get: camNow,
+        set: camTake,
+        limits: () => CAM_LIMITS,
+        fovY: () => scene?.framing().fovY ?? 0.6,
+        slide: "screen",
+        enabled: () => viewStyle !== "flat",
+        onturned: () => seen !== "free" && (seen = "free"),
+        onpress: pressAt,
+        toPose: (o) => {
+          const f = buildFrame();
+          return f ? poseOfModel(o, f) : null;
+        },
+        fromPose: (p) => {
+          const f = buildFrame();
+          return f ? modelOfPose(p, f, CAM_LIMITS) : "the build is not drawn yet";
+        },
+      },
+      drawLayer: (f) => {
+        if (!scene) return false;
+        scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
+        return true;
+      },
     });
+    world = s;
+    untrack(() => onport)?.(s.port);
     return () => {
-      gone = true;
-      scene?.dispose();
+      untrack(() => onport)?.(null);
+      s.dispose();
+      world = null;
       scene = null;
     };
+  });
+  $effect(() => {
+    const w = world;
+    const lk = looks;
+    if (!w || !style?.skin || !lk) return;
+    void w.setLayer(builderLayer(style.skin, { segments: 24, looks: [lk] })).then((m) => {
+      if (world === w) scene = m;
+    });
   });
   $effect(() => {
     if (!stage) return;
@@ -579,11 +677,16 @@
     const l = shown;
     if (!s || !l || !l.pieces.length) return;
     const paints: Record<string, string> = {};
-    for (const b of recipe.parts) if (b.paint?.startsWith("#")) paints[b.key] = b.paint;
+    for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
-    s.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, box.w, box.h);
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    world?.invalidate();
+  });
+  // Turning, sliding or zooming only draws again: the build's scene stays as shown.
+  $effect(() => {
+    void [cam.yaw, cam.pitch, cam.zoom, cam.pan];
+    untrack(() => world?.moved());
   });
   // "Seen from": a short turn to the preset; a drag makes it Free.
   let tween = 0;
@@ -593,7 +696,8 @@
     if (s === "free") return;
     const to = PRESET[s];
     const from = { ...cam };
-    const t0 = performance.now();
+    // On the picture time (CLK4).
+    const t0 = pictureNow();
     const id = ++tween;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const step = (t: number) => {
@@ -601,23 +705,23 @@
       const k = reduce ? 1 : Math.min(1, (t - t0) / 240);
       const e = 1 - (1 - k) ** 3;
       cam = { yaw: from.yaw + (to.yaw - from.yaw) * e, pitch: from.pitch + (to.pitch - from.pitch) * e, zoom: from.zoom + (1 - from.zoom) * e, pan: [from.pan[0] * (1 - e), from.pan[1] * (1 - e)] };
-      if (k < 1) requestAnimationFrame(step);
+      if (k < 1) pictureFrame(step);
     };
-    requestAnimationFrame(step);
+    pictureFrame(step);
   }
 
   // --- pointer: turn, slide, pick, place, stretch ---
-  let tip = $state<{ x: number; y: number; html: string } | null>(null);
-  let down: { x: number; y: number; moved: boolean; shift: boolean } | null = null;
+  let tip = $state<{ x: number; y: number; said: SaidWords } | null>(null);
   let paletteDrag: { part: Part; x: number; y: number; moved: boolean } | null = null;
   const local = (e: PointerEvent | WheelEvent) => {
     const r = stage!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
   };
   const pickAt = (x: number, y: number) => scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
-  const placeWords = (f: FreePoint) => {
+  const placeWords = (f: FreePoint): SaidWords => {
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name.toLowerCase() ?? "";
-    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : f.place === "port" ? `<b>At a side port</b> of ${on}` : f.flip ? `<b>Nose to nose</b> with ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
+    // A part's name comes from whichever pack supplied it, so it stays plain words (Words), never markup.
+    return f.place === "hull" ? [{ b: "On the hull" }, ` of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}`] : f.place === "bay" ? [{ b: "Inside" }, ` ${on}`] : f.place === "port" ? [{ b: "At a side port" }, ` of ${on}`] : f.flip ? [{ b: "Nose to nose" }, ` with ${on}`] : [{ b: f.place === "front" ? "In front" : "Behind" }, ` of ${on}`];
   };
   function hoverAt(L: { x: number; y: number; inside: boolean }) {
     if (!L.inside || viewStyle === "flat") return void (tip = null);
@@ -625,36 +729,32 @@
     if (placing) {
       if (h.marker !== hover) hover = h.marker;
       const f = h.marker !== null ? free[h.marker] : undefined;
-      tip = f ? { x: L.x, y: L.y, html: placeWords(f) } : null;
+      tip = f ? { x: L.x, y: L.y, said: placeWords(f) } : null;
     } else {
       const q = h.part ? layout?.placed.find((p) => p.key === h.part) : undefined;
-      tip = q ? { x: L.x, y: L.y, html: `${q.part.name} · <span class="mut">${q.built.on ? (q.built.place === "hull" ? "on the hull" : q.built.place === "bay" ? "inside" : q.built.place === "front" ? "in front" : "behind") : "root"}</span>` } : null;
+      tip = q ? { x: L.x, y: L.y, said: [`${q.part.name} · `, { mut: q.built.on ? (q.built.place === "hull" ? "on the hull" : q.built.place === "bay" ? "inside" : q.built.place === "front" ? "in front" : "behind") : "root" }] } : null;
     }
   }
-  function stageDown(e: PointerEvent) {
-    down = { x: e.clientX, y: e.clientY, moved: false, shift: e.shiftKey };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): turn and tilt in
+  // radians, `dist` the inverse of the zoom, the slide across the picture in framed radii. A hand on it stops a turn to
+  // a "Seen from" preset.
+  const RAD = Math.PI / 180;
+  const CAM_LIMITS = { pitch: 89 * RAD, near: 1 / 40, far: 1 / 0.3 };
+  const camNow = (): OrbitCam => ({ yaw: cam.yaw * RAD, pitch: cam.pitch * RAD, dist: 1 / cam.zoom, pan: [cam.pan[0], cam.pan[1]] });
+  function camTake(o: OrbitCam) {
+    tween++;
+    cam = { yaw: o.yaw / RAD, pitch: o.pitch / RAD, zoom: 1 / o.dist, pan: [o.pan[0], o.pan[1]] };
   }
-  function stageMove(e: PointerEvent) {
-    if (down) {
-      const dx = e.clientX - down.x;
-      const dy = e.clientY - down.y;
-      if (!down.moved && Math.hypot(dx, dy) > 5) down.moved = true;
-      if (down.moved && viewStyle !== "flat") {
-        if (down.shift || e.buttons === 4) cam = { ...cam, pan: [cam.pan[0] - (dx / box.w) * 2, cam.pan[1] + (dy / box.h) * 2] };
-        else ((cam = { ...cam, yaw: cam.yaw - dx * 0.4, pitch: Math.max(-89, Math.min(89, cam.pitch + dy * 0.4)) }), seen !== "free" && (seen = "free"));
-        down.x = e.clientX;
-        down.y = e.clientY;
-        tween++;
-      }
-      return;
-    }
+  function buildFrame() {
+    const f = scene?.framing();
+    return f && f.radius_m > 0 ? { about: `design:${recipe.name}`, ...f } : null;
+  }
+  // Hover says what is under the pointer while no button is down; a press that did not move picks or places.
+  function stageHover(e: PointerEvent) {
+    if (e.buttons) return;
     hoverAt(local(e));
   }
-  function stageUp(e: PointerEvent) {
-    const d = down;
-    down = null;
-    if (!d || d.moved) return;
+  function pressAt(e: PointerEvent) {
     const L = local(e);
     if (viewStyle === "flat") return;
     const h = pickAt(L.x, L.y);
@@ -662,15 +762,18 @@
     selected = h.part;
     if (h.part) tab = "part";
   }
+  // Over the chosen part the wheel stretches it (taken here, before the camera controller sees it); elsewhere the
+  // controller zooms.
   function stageWheel(e: WheelEvent) {
     if (viewStyle === "flat") return;
-    e.preventDefault();
     const L = local(e);
     // Over the selected part the wheel stretches it, Shift widens; elsewhere it zooms.
     if (!placing && selected && !readonly) {
       const h = pickAt(L.x, L.y);
       const grp = groupOf(selected);
       if (h.part && grp.includes(h.part) && chosen) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         const p = chosen.part;
         const k = e.deltaY < 0 ? 1.06 : 1 / 1.06;
         const base = partOf(chosen.built.part);
@@ -686,7 +789,6 @@
         return;
       }
     }
-    cam = { ...cam, zoom: Math.max(0.3, Math.min(40, cam.zoom * Math.exp(-e.deltaY * 0.0015))) };
   }
   let wheelBusy = false;
   let wheelT: ReturnType<typeof setTimeout> | undefined;
@@ -772,7 +874,7 @@
   };
   const shopping = $derived(bars.filter((b) => b.left > 0).map((b) => `${sayNumber(b.left, 0, { decimals: 0 })} ${b.unit} more ${b.label.toLowerCase()}`));
   const allNotes = $derived(layout ? [...notes, ...layout.notes] : notes);
-  const hint = $derived(placing && placingPart ? `Placing <b>${placingPart.name}</b>${sym > 1 ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop` : !recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it");
+  const hint = $derived<SaidWords>(placing && placingPart ? ["Placing ", { b: placingPart.name }, `${sym > 1 ? ` ×${sym}` : ""}: press a glowing point to clip it on · Esc to stop`] : [!recipe.parts.length ? "Press a part on the left to start the build" : "Drag to turn · Shift-drag to slide · wheel to zoom · press a part to select it"]);
 
   // The working screen fills the area it is given; Full screen gives it the whole display.
   let root = $state<HTMLElement | null>(null);
@@ -799,7 +901,7 @@
         </div>
       {/if}
     {:else}
-      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointerdown={stageDown} onpointermove={stageMove} onpointerup={stageUp} onpointercancel={() => (down = null)} onpointerleave={() => (tip = null)} onwheel={stageWheel}></canvas>
+      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
       {#if noGpu}<p class="nogpu">This device cannot draw 3D: Chart shows the build's side and top.</p>{/if}
     {/if}
     <div class="viewbar">
@@ -830,9 +932,9 @@
         <span style="color: var(--b-good)"><i></i>On the hull</span>
         <span style="color: var(--b-violet)"><i></i>Inside a bay</span>
       </div>
-      <div class="hint" data-hint>{@html hint}</div>
+      <div class="hint" data-hint><Words words={hint} /></div>
     {/if}
-    {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px">{@html tip.html}</div>{/if}
+    {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px" data-builder-tip><Words words={tip.said} /></div>{/if}
     {#if !readonly}
       <div class="phonebar"><button type="button" class="btn" onclick={() => (sheet = "palette")}>Parts</button><button type="button" class="btn" onclick={() => (sheet = "inspector")}>Selected · paint</button></div>
     {/if}
@@ -853,7 +955,7 @@
       <div class="grow"></div>
       {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
       {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -975,8 +1077,33 @@
             <div class="swatches">
               {#each PAINTS as c (c)}<button type="button" class="sw" style="background: {c}" aria-label="Paint {c}" aria-pressed={chosen?.built.paint === c} disabled={!chosen} onclick={() => chosen && paint(groupOf(chosen.key), c)} data-paint={c}></button>{/each}
             </div>
+            <span class="lbl">Finish</span>
+            <div class="swatches finishes" data-finishes>
+              {#if library}{#each finishes as m (m.id)}<button type="button" class="sw fin" style="background-image: url({swatchUrl(library, m.id)})" title={m.name ?? m.id} aria-label="Finish {m.name ?? m.id}" aria-pressed={chosen?.built.paint === m.id} disabled={!chosen} onclick={() => chosen && paint(groupOf(chosen.key), m.id)} data-finish={m.id}></button>{/each}{/if}
+            </div>
             <button type="button" class="btn small" disabled={!chosen?.built.paint} onclick={() => { const c = chosen?.built.paint; if (c) paint(recipe.parts.filter((b) => { const k = partOf(b.part)?.kind; return k !== "solar" && k !== "radiator" && k !== "engine"; }).map((b) => b.key), c); toast("Painted the hull. Solar wings, radiators and engines keep their own surfaces."); }}>Paint the whole hull</button>
-            <p class="note">Lettering and badges come later; the name is kept with the build.</p>
+            <p class="note">A colour keeps the surface's plating; a finish is a whole material. Lettering and badges come later; the name is kept with the build.</p>
+          </div>
+          <div class="sect texturizer" data-texturizer>
+            <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
+            {#if tzOpen}
+              <div class="tzgrid">
+                {#if tzPreview}<img class="tzprev" src={tzPreview} alt="The texture as it will look" data-texturizer-preview />{/if}
+                <div class="tzset">
+                  <label class="lbl" for="tz-fam">Family</label>
+                  <select id="tz-fam" class="inp" value={tz.family} onchange={(e) => (tz = { ...tz, family: e.currentTarget.value as TextureFamily })} data-texturizer-family>
+                    {#each TEXTURE_FAMILIES as f (f)}<option value={f}>{TEXTURE_FAMILY_WORDS[f].name}: {TEXTURE_FAMILY_WORDS[f].about}</option>{/each}
+                  </select>
+                  <div class="row"><label for="tz-size">Size</label><input id="tz-size" class="inp num" type="number" min="0.01" max="1000" step="any" value={tz.size_m} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) tz = { ...tz, size_m: v }; }} data-texturizer-size /><output>m</output></div>
+                  {#each TZ_SLIDERS as [k, name] (k)}
+                    <div class="row"><label for="tz-{k}">{name}</label><input id="tz-{k}" type="range" min="0" max="1" step="0.01" value={tz[k]} oninput={(e) => (tz = { ...tz, [k]: +e.currentTarget.value })} data-texturizer-setting={k} /></div>
+                  {/each}
+                  <div class="row btns"><button type="button" class="btn small" onclick={() => (tz = surprise(Math.floor(Math.random() * 1e9), tz.size_m))} data-texturizer-surprise>Surprise me</button><button type="button" class="btn small" onclick={() => (tz = { ...tz, seed: (tz.seed + 1) % 289 })}>Another scatter</button></div>
+                </div>
+              </div>
+              <button type="button" class="btn small" disabled={!chosen} onclick={() => chosen && useTexture(groupOf(chosen.key))} data-texturizer-use>{chosen ? `Use on ${chosen.part.name.toLowerCase()}` : "Select a part to use it on"}</button>
+              <p class="note">It is a recipe of a few steps, not a picture, so it costs nothing to keep and stays sharp at any size.</p>
+            {/if}
           </div>
         {/if}
       </aside>
@@ -1018,7 +1145,7 @@
       </div>
       <div class="shop">
         {#if shopping.length}<span><b>Parts you should use:</b> {shopping.join(" · ")}</span>{/if}
-        {#if layout && facts && massKnown}<span>{#if bars.length}Δv <b data-dv>{kms(facts.delta_v_m_s)}</b> · {/if}Mass about <b>{t(layout.record.wet_t)}</b> · thrust to weight at Earth <b>{sayNumber(layout.record.accel_g, 0, { decimals: 2 })}</b></span>{:else if layout && needsMass}<span data-needs-mass>Δv, mass and push: {needsMass}, until their sizing blocks read them</span>{/if}
+        {#if layout && facts && massKnown}<span>{#if bars.length}Δv <b data-dv>{kms(facts.delta_v_m_s)}</b> · {/if}Mass about <b>{t(layout.record.wet_t)}</b> · thrust to weight at Earth <b>{sayNumber(layout.record.accel_g, 0, { decimals: 2 })}</b></span>{:else if layout && needsMass}<span data-needs-mass>Δv, mass and push: {needsMass}, until their sizing blocks read them</span>{:else if sumsFailed}<span data-sums-failed>The sums could not be worked out: {sumsFailed}</span>{/if}
         <button type="button" class="btn small notesbtn" onclick={() => (pop = pop === "notes" ? null : "notes")} data-notes>{allNotes.length ? `${allNotes.length} note${allNotes.length > 1 ? "s" : ""} to look at` : "No warnings"}</button>
       </div>
     </footer>
@@ -1228,6 +1355,15 @@
   .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
   .sw { width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--b-line); padding: 0; }
   .sw[aria-pressed="true"] { border-color: var(--b-accent); }
+  .sw.fin { background-size: cover; }
+  .tzgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+  .tzprev { width: 96px; height: 96px; border-radius: 8px; border: 1px solid var(--b-line); image-rendering: auto; }
+  .tzset { display: grid; gap: 6px; min-width: 0; width: 100%; }
+  .tzset select { width: 100%; min-width: 0; }
+  .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }
+  .inp.num { width: 6em; }
   .budgets { border-top: 1px solid var(--b-line); padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: start; }
   .brief { display: grid; gap: 6px; min-width: 190px; }
   .brief select { max-width: 240px; }

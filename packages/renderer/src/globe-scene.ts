@@ -11,7 +11,7 @@
 //
 // The camera looks straight on (orthographic) from three radii out, the globe at unit size: only small numbers reach
 // the GPU (rendering rule 3). Presentation only: nothing here reaches the kernel or the state hash.
-import { cubeDirection } from "../../ui-contract/src/index.ts";
+import { cubeDirection, SURFACE_COVERS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
 import type { GpuItem, GpuRing } from "./gpu.ts";
@@ -19,11 +19,13 @@ import type { Vec3 } from "./frames.ts";
 import type { StageCamera } from "./stage/project.ts";
 import type { StageScene } from "./stage/stage.ts";
 import { equirect, type TrueTexture } from "./true-look.ts";
-import { composeFaces } from "./texture-ladder.ts";
+import { composeFaces, type Composite, type FacePicture } from "./texture-ladder.ts";
 import { airLuts, airShapeOf, type AirLuts, type AirShape } from "./air-luts.ts";
 import type { Air } from "./atmosphere.ts";
 import type { AuroraDraw } from "./aurora.ts";
 import { trueLook, type TrueBody } from "./true-body.ts";
+import { globeWire, type GlobeWire } from "./globe-wire.ts";
+import type { WireLook } from "./wire-look.ts";
 
 /** What the globe level draws this frame. */
 export interface GlobeLook {
@@ -45,6 +47,22 @@ export interface GlobeLook {
    * worn from the prepared tiles.
    */
   stored?: Omit<TrueBody, "pole"> | null;
+  /**
+   * Wireframe (WF2): the globe in the viewer's look (wire-look.ts), its coasts and height contours over it
+   * (globe-wire.ts), in the view's inks. Absent or null: the recipe's picture.
+   */
+  wire?: { look: WireLook; line: string; ground: string; coast: string; faint: string } | null;
+}
+
+/**
+ * The store's look under a surface the view wears itself (a time lapse, the weather or a face): the world's own shape,
+ * rings and air stay (a giant wearing its face keeps its rings and its flattening), but the ground and clouds are the
+ * worn picture's, never the store's under them. Dropping the whole look lost Saturn's rings (7 Dec 2026).
+ */
+export function underWorn(s: Omit<TrueBody, "pole"> | null | undefined): Omit<TrueBody, "pole"> | null {
+  if (!s) return null;
+  const { surface: _s, clouds: _c, cloudsNext: _n, cloudsAt_s: _a, flow: _f, roll: _r, ...rest } = s;
+  return rest;
 }
 
 /** The camera's distance in globe radii. */
@@ -142,24 +160,52 @@ export function chartMesh(p: Prepared, grid: number, shape: GlobeLook["shape"]):
   return mesh;
 }
 
-/** The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. */
-function picture(p: Prepared): TrueTexture {
+/**
+ * The surface as True wears it: the flat picture for the plain fallback and the face pictures the GPU bakes. Both come
+ * from the colours shown: a surface worn with a face, weather or a time lapse (`Prepared.worn`) bakes its faces from
+ * those colours, never from the tiles under them (a giant's tiles are its grey cloud; its colour is the face).
+ */
+export function picture(p: Prepared): TrueTexture {
   let t = pictures.get(p);
   if (!t) {
     const tiles = p.globe.filter((x): x is NonNullable<typeof x> => !!x);
-    pictures.set(p, (t = { ...equirect(p), ...(tiles.length ? { faces: composeFaces(tiles) } : {}) }));
+    const faces = !tiles.length ? null : p.worn ? wornFaces(p, tiles) : composeFaces(tiles);
+    pictures.set(p, (t = { ...equirect(p), ...(faces ? { faces } : {}) }));
   }
   return t;
+}
+
+/** Face pictures from a worn surface's own colours, one texel a sample; heights from the tiles only where it keeps their relief. */
+function wornFaces(p: Prepared, tiles: readonly SurfaceTile[]): Composite {
+  const relief = p.worn === "relief";
+  const faces = p.faces.map((f): FacePicture | null => {
+    if (!f) return null;
+    const n = f.s;
+    const height_m = new Float32Array(n * n);
+    const liquid = new Uint8Array(n * n);
+    if (relief)
+      for (let k = 0; k < n * n; k++) {
+        const cover = SURFACE_COVERS[f.cover[k]!] ?? "none";
+        const wet = cover !== "none" && cover !== "ice";
+        liquid[k] = wet ? 1 : 0;
+        height_m[k] = wet ? 0 : f.elev[k]!;
+      }
+    return { n, rgb: new Uint8Array(f.rgb), height_m, liquid, level: 0 };
+  });
+  const t = tiles.find((x) => x.spacing_m > 0);
+  // No tiles kept: finer ground laid over it (texture-ladder.ts `withFiner`) would hide what it wears.
+  return { faces, signature: `worn:${idOf(p)}`, radius_m: t ? (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2) : 0, tiles: [] };
 }
 
 function airOf(a: { air: Air; radius_m: number }, thickness: number): { key: string; shape: AirShape; luts: AirLuts } {
   // Drawn thicker (the recipe's choice, said in the air note): fewer scatterers per metre over a taller column.
   const k = Math.max(1, thickness);
   const rayleigh = a.air.rayleigh_m.map((b) => b / k) as [number, number, number];
-  const key = `air:${rayleigh.join(",")}|${a.air.scale_height_m * k}|${a.radius_m}`;
+  const absorb = a.air.absorb_m?.map((x) => x / k) as [number, number, number] | undefined;
+  const key = `air:${rayleigh.join(",")}|${absorb?.join(",") ?? ""}|${a.air.scale_height_m * k}|${a.radius_m}`;
   let e = airs.get(key);
   if (!e) {
-    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k }, a.radius_m);
+    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k, ...(absorb ? { absorb_m: absorb } : {}) }, a.radius_m);
     e = { shape, luts: airLuts(shape) };
     if (airs.size > 16) airs.delete(airs.keys().next().value!);
     airs.set(key, e);
@@ -186,8 +232,50 @@ function graticule(frame: [Vec3, Vec3, Vec3], spacing: number, opacity: number):
   return out;
 }
 
+// Built once a surface: its coasts and contours.
+const wires = new WeakMap<Prepared, GlobeWire>();
+
+/** Unit-globe segments (x, y, z pairs) turned to the view and set at the globe's place: one two-point line each. */
+function segmentsSeen(seg: Float32Array, frame: [Vec3, Vec3, Vec3]): Vec3[][] {
+  const out: Vec3[][] = [];
+  const at = (k: number): Vec3 => {
+    const x = seg[k]!;
+    const y = seg[k + 1]!;
+    const z = seg[k + 2]!;
+    return [frame[0][0] * x + frame[1][0] * y + frame[2][0] * z, frame[0][1] * x + frame[1][1] * y + frame[2][1] * z, frame[0][2] * x + frame[1][2] * y + frame[2][2] * z - EYE];
+  };
+  for (let k = 0; k + 5 < seg.length; k += 6) out.push([at(k), at(k + 3)]);
+  return out;
+}
+
+/**
+ * Wireframe: the globe (or the lump) as facets in the viewer's look, turned by the view, with its coasts in the
+ * accent ink and its height contours faint. Heights never raise the globe: relief shows as contours, as on a map.
+ */
+function wireScene(g: GlobeLook, w: NonNullable<GlobeLook["wire"]>): { scene: StageScene; camera: StageCamera } {
+  const frame = globeFrame(g.lon, g.lat);
+  const rel: Vec3 = [0, 0, -EYE];
+  const item: GpuItem = { id: "globe", rel, radius: 1, colour: w.line, frame };
+  if (g.shape) {
+    const m = chartMesh(g.shown, 16, g.shape);
+    item.mesh = { key: `wire:${m.key}`, positions: m.positions, normals: m.normals, index: m.index };
+  }
+  let gw = wires.get(g.shown);
+  if (!gw) wires.set(g.shown, (gw = globeWire(g.shown)));
+  // A lump's surface is not the unit globe: its coasts and contours would float off it, so it shows its facets alone.
+  const lines = g.shape
+    ? []
+    : [
+        { lines: segmentsSeen(gw.contours, frame), colour: w.faint, spots: "none" as const },
+        { lines: segmentsSeen(gw.coast, frame), colour: w.coast, spots: "none" as const },
+      ];
+  const scene: StageScene = { look: "lines", items: [item], rings: [], ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
+  return { scene, camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2.04, height: 2.04, near: 0.1, far: 10 } } };
+}
+
 /** The scene and camera for one world on its own. */
 export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCamera } {
+  if (g.wire) return wireScene(g, g.wire);
   const relief = g.plan.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
   const grat = g.plan.passes.find((x) => x.pass === "graticule")?.params;
   const atm = g.plan.passes.find((x) => x.pass === "atmosphere")?.params;

@@ -172,7 +172,7 @@ pub(crate) fn write(
                     }
                     also.push(a.clone());
                     match &here {
-                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. })) => {
+                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. } | State::Adrift { .. })) => {
                             seeds.push((a.clone(), seed(s.clone(), format!("split from {construct}"))));
                         }
                         Some(_) => notes.push(format!("{a} split from {construct} on a course or past its end: give it its own first piece")),
@@ -414,7 +414,9 @@ pub(crate) fn on_release(
                 _ => None,
             }
         }
-        (s @ (State::Landed { .. } | State::BetweenStars { .. }), _) => Some(s.clone()),
+        (s @ (State::Landed { .. } | State::BetweenStars { .. } | State::Adrift { .. }), _) => {
+            Some(s.clone())
+        }
         _ => None,
     };
     let Some(state) = state else {
@@ -687,10 +689,11 @@ pub(crate) fn on_capture(
 /// The parking orbit's size in body radii from the nav settings in force
 /// (base-nav `parking_radii`), the rule the planner prices escape and capture by.
 pub(crate) fn parking_radii() -> Option<f64> {
-    sse_physics::settings("nav")
-        .and_then(|n| serde_json::to_value(n).ok())
-        .and_then(|n| n["parking_radii"].as_f64())
-        .filter(|x| x.is_finite() && *x > 0.0)
+    // Through the one nav settings reader, which falls back to the built-in
+    // base-nav as the planner does: reading the top pack's block alone found
+    // no rule where the stack carries no base-nav (the app), so solved legs
+    // ended with no parking orbit and no capture burn (FL1).
+    Some(crate::nav::nav_settings().parking_radii).filter(|x| x.is_finite() && *x > 0.0)
 }
 
 /// Logs held beside the record for one source (a pack's recorded flights).
@@ -1125,40 +1128,44 @@ impl crate::Kernel {
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
-        match (fixture, nav, system) {
-            (Some(f), None, None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Fixture(f))?;
-                Ok((s, Some(format!("fixture:{f}"))))
+        let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
+        let (s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        let key = match &w {
+            crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
+            crate::NavAsk::Inline(_) => None,
+            // The system's facts can change with an edit, so its key carries the chronicle's head.
+            crate::NavAsk::System { system, .. } => {
+                Some(format!("system:{system}@{}", u.chronicle.events().len()))
             }
-            (None, Some(n), None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Inline(n))?;
-                Ok((s, None))
-            }
-            (None, None, Some(sys)) => {
-                let a = crate::in_universe(&u.root, sys)?;
-                if !u.runs.contains_key(sys) {
-                    if let Some(req) = crate::adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = crate::systems::form(req.into())?;
-                        u.runs.insert(sys.to_string(), run);
-                    }
-                }
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s: None,
-                    run: u.runs.get(sys),
-                    ports: &[],
-                    air: false,
-                })?;
-                // The system's facts can change with an edit, so its key carries the chronicle's head.
-                let head = u.chronicle.events().len();
-                Ok((s, Some(format!("system:{sys}@{head}"))))
-            }
-            _ => Err(crate::err(
-                "bad_request",
-                "give one of a fixture, a nav system or a universe system",
-            )),
+        };
+        Ok((s, key))
+    }
+
+    /// The system a committed flight is read against (FL1): as `flight_nav`,
+    /// and with no source at all an empty system, for a flight whose legs all
+    /// run between the stars (they keep their own numbers and need no orbits).
+    /// A planned course in such a flight cannot be solved and says so.
+    pub(crate) fn flight_nav_or_none(
+        &mut self,
+        fixture: Option<&str>,
+        nav: Option<&serde_json::Value>,
+        system: Option<&str>,
+    ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
+        if fixture.is_none() && nav.is_none() && system.is_none() {
+            return Ok((
+                sse_nav::NavSystem {
+                    name: String::new(),
+                    star_mass_msun: 0.0,
+                    star_luminosity_lsun: 0.0,
+                    star_radius_rsun: 0.0,
+                    t0_s: 0.0,
+                    bodies: vec![],
+                    belts: vec![],
+                },
+                Some("between-stars".into()),
+            ));
         }
+        self.flight_nav(fixture, nav, system)
     }
 }
 
@@ -1198,6 +1205,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
         State::Docked { .. } => "docked",
         State::Mounted { .. } => "mounted",
         State::BetweenStars { .. } => "between_stars",
+        State::Adrift { .. } => "adrift",
         State::Track { .. } => "coasting",
         State::Gone { .. } => "gone",
     }
@@ -1224,7 +1232,12 @@ pub(crate) fn now(
     let log = record_solved(u, &c, key, &eph);
     let root = u.root.clone();
     let mut at = log.at(at_s, &eph);
-    let piece = log.piece_at(at_s);
+    // A leg between the stars ends at its arrival second, where its arrive
+    // stop puts the ship (below), as the screens read it: arrived, not still
+    // between the stars (FL1).
+    let piece = log
+        .piece_at(at_s)
+        .filter(|(_, p)| p.to_s != Some(at_s) || !matches!(p.state, State::BetweenStars { .. }));
     if at.r_m.is_none() {
         // Docked or mounted: where its carrier is (CM2).
         let up = piece.and_then(|(_, p)| carrier_of(&root, &c, &p.state));
@@ -1245,6 +1258,23 @@ pub(crate) fn now(
     if matches!(stage.as_str(), "parked" | "landed" | "docked" | "mounted") {
         if let Some(w) = &at.with {
             v["at"] = w.clone().into();
+        }
+    }
+    // Past a leg that keeps no state after it (a leg between the stars): it is where its last arrival put it.
+    if piece.is_none() {
+        let arrived = log
+            .events
+            .iter()
+            .filter(|e| e.at_s <= at_s)
+            .filter_map(|e| match &e.what {
+                What::Stop(st) if st.kind == "arrive" => st.place_id.as_ref().map(|p| (e.at_s, p)),
+                _ => None,
+            })
+            .max_by_key(|(t, _)| *t);
+        let last_end = log.pieces.iter().filter_map(|p| p.to_s).max();
+        if let Some((_, place)) = arrived.filter(|(t, _)| last_end.is_none_or(|e| *t >= e)) {
+            v["stage"] = "arrived".into();
+            v["at"] = place.clone().into();
         }
     }
     let travels = |p: &Piece| {
@@ -1393,16 +1423,211 @@ pub(crate) struct Commit<'a> {
     pub construct: &'a str,
     pub legs: &'a [serde_json::Value],
     pub accel_g: Option<f64>,
+    /// The record's kept kinds: a leg's tank levels are kept values.
+    pub reg: &'a sse_record::Registry,
     pub writer: String,
     pub at_s: i64,
 }
 
-/// `commit_flight` (TV10): planned legs solved (TV1, TV2) and written to the
-/// construct's log in one go, every piece tagged with the flight's id, with
-/// a depart and an arrive stop. The plan already ahead of the ship from the
-/// first leg's start is withdrawn first: a new plan replaces the old one.
-/// Nothing is written unless every leg is a planned leg; a leg that cannot
-/// be solved is written as planned, with the reason in the notes.
+/// The tank levels a leg leaves on arrival (`tanks`: kept kind to value,
+/// such as `fuel.propellant_t`), as the planner counted them, refuels on the
+/// way included. A kind the record does not keep is refused when written.
+fn tanks_of(leg: &serde_json::Value) -> Result<BTreeMap<String, f64>, Response> {
+    let Some(t) = leg.get("tanks") else {
+        return Ok(BTreeMap::new());
+    };
+    let t = t
+        .as_object()
+        .ok_or_else(|| bad("tanks: a kept kind for each tank and what it holds on arrival"))?;
+    t.iter()
+        .map(|(k, v)| match v.as_f64() {
+            Some(x) if x.is_finite() && x >= 0.0 => Ok((k.clone(), x)),
+            _ => Err(bad(format!(
+                "tanks.{k}: what the tank holds on arrival, 0 or more"
+            ))),
+        })
+        .collect()
+}
+
+/// One committed leg as the screens draw it: the second it starts (the ship
+/// waiting for its window), leaves and arrives, read off its solved pieces.
+struct LegOut {
+    from: String,
+    to: String,
+    from_s: i64,
+    leave_s: i64,
+    to_s: i64,
+    course: String,
+    tanks: BTreeMap<String, f64>,
+    /// Left adrift (FL2): no arrive stop.
+    adrift: bool,
+}
+
+/// A leg's pieces, from, to and course: a planned course inside a system is
+/// solved (TV1, TV2); a leg between the stars keeps its own numbers.
+/// A leg solved: its pieces, the strip's marks, notes, and its from, to and course (or means).
+type LegPieces = (Vec<Piece>, Vec<serde_json::Value>, Vec<String>, [String; 3]);
+
+fn leg_pieces(
+    leg: &serde_json::Value,
+    nav: &sse_nav::NavSystem,
+    accel_g: Option<f64>,
+) -> Result<LegPieces, Response> {
+    let mut plain = leg.clone();
+    if let Some(o) = plain.as_object_mut() {
+        o.remove("tanks");
+    }
+    let raw: Piece = serde_json::from_value(plain.clone()).map_err(|e| bad(format!("leg: {e}")))?;
+    let names = |l: &serde_json::Value, kind: &str| {
+        [
+            l["from"].as_str().unwrap_or_default().to_string(),
+            l["to"].as_str().unwrap_or_default().to_string(),
+            l[kind].as_str().unwrap_or_default().to_string(),
+        ]
+    };
+    match &raw.state {
+        State::Course {
+            course: Course::Planned { course },
+        } => {
+            let ends = names(course, "course");
+            let (ps, ms, ns) = solve_one(&plain, nav, accel_g)?;
+            let ps = ps
+                .into_iter()
+                .map(|p| serde_json::from_value(p).map_err(|e| bad(format!("piece: {e}"))))
+                .collect::<Result<_, _>>()?;
+            Ok((ps, ms, ns, ends))
+        }
+        State::BetweenStars { leg: l } => {
+            if raw.to_s.is_none() {
+                return Err(bad("a leg between the stars says when it arrives (to_s)"));
+            }
+            Ok((vec![raw.clone()], vec![], vec![], names(l, "means")))
+        }
+        // Left adrift off any system (FL2): a stay, not a trip, open-ended
+        // unless it says when it stops; it reaches no place, so it has no
+        // arrive stop and leaves no tank levels.
+        State::Adrift { from, to, .. } => {
+            if leg.get("tanks").is_some() {
+                return Err(bad("a craft left adrift arrives nowhere, so its leg leaves no tank levels"));
+            }
+            let name = |o: &Option<String>| o.clone().unwrap_or_default();
+            Ok((vec![raw.clone()], vec![], vec![], [name(from), name(to), "adrift".into()]))
+        }
+        _ => Err(bad(
+            "a flight's legs are planned courses inside a system (course kind planned), legs between the stars, or left adrift",
+        )),
+    }
+}
+
+/// The kept writes a flight made on `c` because of the log entries `ids`
+/// (a leg's arrive stop causes the tank levels it leaves): each one's date
+/// and the kinds it set. Taken before anything new is written, since a new
+/// plan's own stop can be the same event as an old one.
+fn kept_caused_by(record: &Chronicle, c: &Address, ids: &[String]) -> Vec<Undo> {
+    let mut out: Vec<Undo> = record
+        .events()
+        .iter()
+        .filter(|e| {
+            e.body.kind == sse_record::kinds::SET
+                && e.body.causes.iter().any(|h| ids.contains(&h.hex()))
+        })
+        .filter_map(|e| {
+            let kinds: Vec<String> = e
+                .body
+                .payload
+                .set
+                .get(c)
+                .map(|m| m.keys().cloned().collect())
+                .unwrap_or_default();
+            (!kinds.is_empty()).then_some((e.body.occurred_at.s, kinds, e.id))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// A kept write to take back: its date, the kinds it set, its event.
+type Undo = (i64, Vec<String>, sse_core::ContentHash);
+
+/// The tank levels a withdrawn plan's arrivals would have left (cancel, a
+/// new plan, a move, put back), taken back: each kept write those entries
+/// caused is answered, at its own date, by the level
+/// the record would hold there had those writes never been made, worked
+/// through in date order. So the fuel a flight never burns is never taken,
+/// and any other write (a new plan's arrival, a GM's top-up) still counts.
+/// Written later than the arrival's own write, so it is the one the record
+/// folds to; nothing is written where the level already stands.
+fn take_back_fuel(
+    record: &mut Chronicle,
+    reg: &sse_record::Registry,
+    c: &Address,
+    undo: &[Undo],
+    writer: &str,
+    reason: &str,
+) -> Result<usize, Response> {
+    let gone: Vec<sse_core::ContentHash> = undo.iter().map(|u| u.2).collect();
+    let publisher = Publisher::new(writer, "change_flight", "1");
+    let mut n = 0;
+    for (at, kinds, _) in undo {
+        let t = UniverseTime::seconds(*at);
+        // The record as if the taken-back writes had never been made, beside what it holds now.
+        let without =
+            sse_chronicle::fold(record.events().iter().filter(|e| !gone.contains(&e.id)), t);
+        let now = record.state_at(t);
+        for k in kinds {
+            let want = without.get(c, k).cloned();
+            if now.get(c, k) == want.as_ref() {
+                continue;
+            }
+            sse_record::set_kept(
+                record,
+                reg,
+                &sse_record::KeptSet {
+                    address: c.clone(),
+                    kind: k.clone(),
+                    value: want,
+                    writer: writer.to_string(),
+                    reason: Some(format!("{reason}: not burned")),
+                    causes: vec![],
+                },
+                t,
+                &publisher,
+            )
+            .map_err(record_err)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// A flight's plan withdrawn, and the fuel its withdrawn arrivals took given back.
+#[allow(clippy::too_many_arguments)]
+fn withdraw_plan(
+    record: &mut Chronicle,
+    reg: &sse_record::Registry,
+    root: &Address,
+    c: &Address,
+    ids: &[String],
+    writer: &str,
+    reason: &str,
+    at_s: i64,
+) -> Result<usize, Response> {
+    let undo = kept_caused_by(record, c, ids);
+    withdraw_all(record, root, &c.to_string(), ids, writer, reason, at_s)?;
+    take_back_fuel(record, reg, c, &undo, writer, reason)
+}
+
+/// `commit_flight` (TV10, FL1): the one way a flight is committed. Its legs,
+/// planned courses inside a system (solved, TV1, TV2) or legs between the
+/// stars (kept as given), are written to the construct's log in one go,
+/// every piece tagged with the flight's id: a depart stop, the pieces, and
+/// an arrive stop at the end of each leg. A leg's `tanks` (what it leaves
+/// in each tank on arrival) are kept values dated at that arrival, caused by
+/// its arrive stop, so the record's fuel follows the campaign's clock with
+/// nothing to step it, and a change to the flight takes back what it
+/// withdraws. The plan already ahead of the ship from the first leg's start
+/// is withdrawn first: a new plan replaces the old one. A planned leg that
+/// cannot be solved is written as planned, with the reason in the notes.
 pub(crate) fn commit(
     u: &mut crate::Universe,
     nav: &sse_nav::NavSystem,
@@ -1410,42 +1635,47 @@ pub(crate) fn commit(
 ) -> Result<serde_json::Value, Response> {
     let c = crate::in_universe(&u.root, w.construct)?;
     if w.legs.is_empty() {
-        return Err(bad("commit_flight needs at least one planned leg"));
+        return Err(bad("commit_flight needs at least one leg"));
     }
     let mut solved: Vec<Piece> = vec![];
     let mut marks: Vec<serde_json::Value> = vec![];
     let mut notes: Vec<String> = vec![];
-    let mut ends: Vec<(i64, String, String)> = vec![];
+    let mut legs: Vec<LegOut> = vec![];
     for leg in w.legs {
-        let (ps, ms, ns) = solve_one(leg, nav, w.accel_g)?;
-        let raw: Piece = serde_json::from_value(leg.clone()).expect("checked by solve_one");
-        if let State::Course {
-            course: Course::Planned { course },
-        } = &raw.state
-        {
-            ends.push((
-                raw.from_s,
-                course["from"].as_str().unwrap_or_default().to_string(),
-                course["to"].as_str().unwrap_or_default().to_string(),
-            ));
-        }
-        for p in ps {
-            solved.push(serde_json::from_value(p).map_err(|e| bad(format!("piece: {e}")))?);
-        }
+        let tanks = tanks_of(leg)?;
+        let (ps, ms, ns, [from, to, course]) = leg_pieces(leg, nav, w.accel_g)?;
+        let travel =
+            |p: &&Piece| matches!(p.state, State::Course { .. } | State::BetweenStars { .. });
+        let first = ps.first().map_or(0, |p| p.from_s);
+        let leave_s = ps.iter().find(travel).map_or(first, |p| p.from_s);
+        let to_s = ps
+            .iter()
+            .filter(travel)
+            .filter_map(|p| p.to_s)
+            .max()
+            .unwrap_or(leave_s);
+        let adrift = ps.iter().any(|p| matches!(p.state, State::Adrift { .. }));
+        legs.push(LegOut {
+            from,
+            to,
+            from_s: first,
+            leave_s,
+            to_s,
+            course,
+            tanks,
+            adrift,
+        });
+        solved.extend(ps);
         marks.extend(ms);
         notes.extend(ns);
     }
     let start = solved.iter().map(|p| p.from_s).min().expect("a leg");
-    let arrive = solved
-        .iter()
-        .filter(|p| matches!(p.state, State::Course { .. }))
-        .filter_map(|p| p.to_s)
-        .max()
-        .unwrap_or(start);
+    let arrive = legs.iter().map(|l| l.to_s).max().unwrap_or(start);
     let id = format!("flight:{}@{start}", c.last().key());
     let root = u.root.clone();
     let cs = c.to_string();
     let old = plan_ahead(&u.record, &c, start);
+    let undo = kept_caused_by(&u.record, &c, &old);
     withdraw_all(
         &mut u.record,
         &root,
@@ -1456,11 +1686,8 @@ pub(crate) fn commit(
         w.at_s,
     )?;
     let mut entries = vec![];
-    let (from, to) = (
-        ends.first().map(|e| e.1.clone()).unwrap_or_default(),
-        ends.last().map(|e| e.2.clone()).unwrap_or_default(),
-    );
     let stop = |at: i64, kind: &str, place: &str| serde_json::json!({ "at_s": at, "kind": "stop", "type": kind, "place_id": place, "mark": "planned", "src": id });
+    let from = legs.first().map(|l| l.from.clone()).unwrap_or_default();
     entries.push(put(
         &mut u.record,
         &root,
@@ -1483,20 +1710,60 @@ pub(crate) fn commit(
             w.at_s,
         )?);
     }
-    entries.push(put(
+    let publisher = Publisher::new(&w.writer, "commit_flight", "1");
+    // A level's reason names the place as people do ("voyage to Mars"); a place the system does not hold keeps its address.
+    let names = Lenient { inner: nav };
+    let mut kept = vec![];
+    for l in legs.iter().filter(|l| !l.adrift) {
+        let e = put(
+            &mut u.record,
+            &root,
+            &cs,
+            Put::Event(stop(l.to_s, "arrive", &l.to)),
+            &w.writer,
+            None,
+            w.at_s,
+        )?;
+        let cause = sse_core::hash::ContentHash::parse(&e).expect("an event id");
+        entries.push(e);
+        for (kind, v) in &l.tanks {
+            let k = sse_record::set_kept(
+                &mut u.record,
+                w.reg,
+                &sse_record::KeptSet {
+                    address: c.clone(),
+                    kind: kind.clone(),
+                    value: Some(sse_core::cbor::Value::Float(*v)),
+                    writer: w.writer.clone(),
+                    reason: Some(format!("voyage to {}", names.name_of(&l.to))),
+                    causes: vec![cause],
+                },
+                UniverseTime::seconds(l.to_s),
+                &publisher,
+            )
+            .map_err(record_err)?;
+            kept.push(k.hex());
+        }
+    }
+    // The old plan's arrivals give back what they took, around the new plan's own levels.
+    take_back_fuel(
         &mut u.record,
-        &root,
-        &cs,
-        Put::Event(stop(arrive, "arrive", &to)),
+        w.reg,
+        &c,
+        &undo,
         &w.writer,
-        None,
-        w.at_s,
-    )?);
+        "replaced by a new plan",
+    )?;
     Ok(serde_json::json!({
         "flight_id": id,
         "entries": entries,
+        "kept": kept,
         "replaced": old.len(),
         "pieces": solved.iter().map(|p| { let mut p = p.clone(); p.src = Some(id.clone()); serde_json::to_value(p).expect("plain") }).collect::<Vec<_>>(),
+        "legs": legs.iter().map(|l| serde_json::json!({
+            "from": l.from, "to": l.to, "from_s": l.from_s, "leave_s": l.leave_s, "to_s": l.to_s,
+            "course": l.course, "tanks": l.tanks,
+        })).collect::<Vec<_>>(),
         "marks": marks,
         "depart_s": start,
         "arrive_s": arrive,
@@ -1638,6 +1905,7 @@ pub(crate) struct Change<'a> {
     pub when_s: i64,
     pub to: Option<serde_json::Value>,
     pub dry_run: bool,
+    pub reg: &'a sse_record::Registry,
     pub writer: String,
     pub at_s: i64,
 }
@@ -1675,7 +1943,7 @@ pub(crate) fn change(
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "cancel", "dry_run": true, "withdrawn": old.len(), "written": [], "does": does, "risk": risk }));
             }
-            withdraw_all(&mut u.record, &root, &cs, &old, &w.writer, "flight cancelled", w.at_s)?;
+            withdraw_plan(&mut u.record, w.reg, &root, &c, &old, &w.writer, "flight cancelled", w.at_s)?;
             let mut written = vec![];
             if let Some(p) = piece {
                 written.push(put(
@@ -1722,7 +1990,8 @@ pub(crate) fn change(
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "put_back", "dry_run": true, "flight_id": flight, "withdrawn": ids.len(), "written": [] }));
             }
-            withdraw_all(&mut u.record, &root, &cs, &ids, &w.writer, "put back by the GM", w.at_s)?;
+            // The fuel as it was before the flight began, at every arrival it would have changed.
+            withdraw_plan(&mut u.record, w.reg, &root, &c, &ids, &w.writer, "put back by the GM", w.at_s)?;
             // As if it had not left: the state it was in when the flight began, kept from then.
             let (after, _) = assemble(&u.record, &c, UniverseTime::seconds(i64::MAX));
             let mut written = vec![];
@@ -1749,7 +2018,7 @@ pub(crate) fn change(
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "move", "dry_run": true, "withdrawn": old.len(), "written": [] }));
             }
-            withdraw_all(&mut u.record, &root, &cs, &old, &w.writer, "moved by the GM", w.at_s)?;
+            withdraw_plan(&mut u.record, w.reg, &root, &c, &old, &w.writer, "moved by the GM", w.at_s)?;
             let p = Piece {
                 from_s: w.when_s,
                 to_s: None,

@@ -3,7 +3,7 @@
 // same save as a file the GM downloads or opens. Storage can be absent or
 // full (private windows, quotas): every call says what happened instead of
 // throwing, and the campaign always opens, fresh if it has to.
-import { checkCampaignSave, fetchExplorers, fromBase64, gzipText, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
+import { assetsSection, checkCampaignSave, fetchExplorers, fromBase64, gzipText, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
 
 export const CAMPAIGN_KEY = "sse4.campaign";
 /** A save that could not be reopened is set aside here, never thrown away. */
@@ -64,11 +64,18 @@ export function clearStored(): void {
 }
 
 /**
- * Offer a save as a file download: gzipped (save size, 6 Dec 2026), its packs named, never copied in (`fileSave`).
- * The Open door unzips it (zip.ts fileText).
+ * Offer a save as a file download: gzipped (save size, 6 Dec 2026), with its free packs whole and its pictures inline
+ * (`fileSave`), so it opens on any device. The Open door unzips it (zip.ts fileText). The file always holds the GM's
+ * notes (it is their copy); `notes` marks it `record_public` so Explorers keeps them when it is published.
  */
-export async function download(save: CampaignSave, name: string): Promise<void> {
-  const bytes = await gzipText(JSON.stringify(await fileSave(save)));
+export async function download(save: CampaignSave, name: string, notes = false): Promise<void> {
+  const file: CampaignSave = { ...(await fileSave(save)) };
+  delete file.record_public;
+  if (notes) file.record_public = true;
+  offerBytes(await gzipText(JSON.stringify(file)), name);
+}
+
+function offerBytes(bytes: Uint8Array, name: string): void {
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/gzip" }));
   const a = document.createElement("a");
   a.href = url;
@@ -97,6 +104,8 @@ export interface KeptPack {
   sha256: string;
   /** The Explorers link the pack came from, when it came from one: another browser fetches it from there. */
   from?: string;
+  /** Bought: a downloaded file names it and never carries it (launch review question 5). */
+  paid?: true;
 }
 
 const isKept = (x: unknown): x is KeptPack => !!x && typeof x === "object" && (x as KeptPack).format === KEPT_PACK && typeof (x as KeptPack).sha256 === "string";
@@ -137,12 +146,12 @@ async function sha256(text: string): Promise<string> {
 const stubs = new WeakMap<object, KeptPack>();
 // Where a pack came from, by "id version", until its stub is made (a stub keeps it from then on, and a reopened save
 // carries it on). By name, not by object: the stack holds its own copies of what was added.
-const origins = new Map<string, string>();
+const origins = new Map<string, { link?: string; paid?: true }>();
 const named = (doc: { id?: unknown; version?: unknown }) => `${String(doc.id ?? "")} ${String(doc.version ?? "")}`;
 
-/** Say where a pack came from (its Explorers link), so saves can name it there. */
-export function packCameFrom(doc: { id?: unknown; version?: unknown }, link: string): void {
-  origins.set(named(doc), link);
+/** Say where a pack came from (its Explorers link) and whether it is paid for, so saves can name it there. */
+export function packCameFrom(doc: { id?: unknown; version?: unknown }, link: string, paid = false): void {
+  origins.set(named(doc), { link, ...(paid ? { paid: true as const } : {}) });
 }
 
 // The universe's events kept beside the save the same way (save size, 6 Dec 2026): the save's packed events
@@ -217,8 +226,9 @@ async function stubPacks(save: CampaignSave): Promise<CampaignSave> {
       }
       const text = JSON.stringify(p);
       const doc = p as { id?: unknown; version?: unknown };
-      const from = origins.get(named(doc));
-      const s: KeptPack = { format: KEPT_PACK, id: String(doc.id ?? ""), version: String(doc.version ?? ""), sha256: await sha256(text), ...(from ? { from } : {}) };
+      const o = origins.get(named(doc));
+      const from = o?.link;
+      const s: KeptPack = { format: KEPT_PACK, id: String(doc.id ?? ""), version: String(doc.version ?? ""), sha256: await sha256(text), ...(from ? { from } : {}), ...(o?.paid ? { paid: true as const } : {}) };
       const have = await step(db, "readonly", (st) => st.count(s.sha256));
       if (!have && (await step(db, "readwrite", (st) => st.put(text, s.sha256))) === null) {
         out.push(p);
@@ -238,9 +248,66 @@ export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
   return stubPacks(await slimEvents(full));
 }
 
-/** The save as a downloaded file carries it: its packs named by stubs, its events packed in the file itself. */
+/**
+ * The save as a downloaded file carries it (launch review question 5, Alex 7 Dec 2026: yes): every free pack whole and
+ * the campaign's pictures and uploaded things inline, so the file opens on any device, offline; a paid pack is named
+ * by a stub only. Its events stay packed in the file itself.
+ */
 export async function fileSave(full: CampaignSave): Promise<CampaignSave> {
-  return stubPacks(full);
+  const added = full.stack?.added ?? [];
+  let out = full;
+  if (added.some((p) => p && typeof p === "object" && !isKept(p) && origins.get(named(p as object))?.paid)) {
+    const paid = await stubPacks({ ...full, stack: { ...full.stack!, added: added.filter((p) => p && typeof p === "object" && !isKept(p) && origins.get(named(p as object))?.paid) } });
+    const stubs = (paid.stack?.added ?? []) as unknown[];
+    const stubbed = new Map(stubs.filter((x): x is KeptPack => isKept(x)).map((s) => [`${s.id} ${s.version}`, s]));
+    out = { ...full, stack: { ...full.stack!, added: added.map((p) => (p && typeof p === "object" && !isKept(p) ? ((stubbed.get(named(p as object)) as unknown as Json | undefined) ?? p) : p)) } };
+  }
+  const assets = await assetsSection(full.campaign?.id);
+  return assets ? { ...out, assets } : out;
+}
+
+/**
+ * The set-aside campaign (one that failed to open) as a file to rescue it (launch review 3.6: the old "Download it"
+ * wrote only the browser's stubs, hashes pointing into this browser, so the file held none of the campaign). Its events,
+ * packs and pictures are put back from this browser wherever they still are; what is gone is named, never hidden.
+ */
+export async function rescueFile(raw: string): Promise<{ bytes: Uint8Array; missing: string[] } | null> {
+  let kept: CampaignSave;
+  try {
+    kept = JSON.parse(raw) as CampaignSave;
+  } catch {
+    return { bytes: await gzipText(raw), missing: ["the kept text is not readable, so it is given as it was"] };
+  }
+  if (!kept || typeof kept !== "object") return null;
+  const missing: string[] = [];
+  let save = kept;
+  const ev = await fullEvents(save);
+  if (ev.save) save = ev.save;
+  else missing.push(ev.problem ?? "its events");
+  const added = save.stack?.added ?? [];
+  if (added.some(isKept)) {
+    const out: unknown[] = [];
+    for (const p of added) {
+      if (!isKept(p)) {
+        out.push(p);
+        continue;
+      }
+      const one = await fullSave({ ...save, export: { events: [] } as unknown as Json, stack: { ...save.stack!, added: [p] as Json[] } });
+      const doc = one.save?.stack?.added[0];
+      if (doc && !isKept(doc)) out.push(doc);
+      else (out.push(p), missing.push(`the pack ${p.id} ${p.version}`));
+    }
+    save = { ...save, stack: { ...save.stack!, added: out as Json[] } };
+  }
+  return { bytes: await gzipText(JSON.stringify(await fileSave(save))), missing };
+}
+
+/** Offer the set-aside campaign as a rescue file; what could not be put back, in words. */
+export async function downloadRescue(raw: string, name: string): Promise<string[]> {
+  const r = await rescueFile(raw);
+  if (!r) return ["nothing readable is set aside"];
+  offerBytes(r.bytes, name);
+  return r.missing;
 }
 
 /**
@@ -289,7 +356,7 @@ export async function fullSave(kept: CampaignSave, get?: typeof fetch): Promise<
       return { save: null, problem: p.from ? `the pack ${p.id} ${p.version} it uses is not in this browser and could not be fetched from Explorers` : `it uses the pack ${p.id} ${p.version}, which is not in this browser: add that pack first` };
     }
     stubs.set(doc as object, p);
-    if (p.from) origins.set(named(p), p.from);
+    if (p.from) origins.set(named(p), { link: p.from, ...(p.paid ? { paid: true as const } : {}) });
     out.push(doc);
   }
   db?.close();

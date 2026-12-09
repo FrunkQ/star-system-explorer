@@ -601,7 +601,7 @@ def build():
         a["mark"] = "fictional" if "fictional" in marks.values() else ("not yet built" if "allowed" in marks.values() else "built")
         advances.append(a)
     return {
-        "format": "sse.pack/1", "id": "sse.base-tech", "version": "0.1.0", "kind": ["base-physics"],
+        "format": "sse.pack/2", "id": "sse.base-tech", "version": "0.1.0", "kind": ["base-physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"tech": {
             "about": "Future tech base pack (FT1): technology is how far each limit on building things has been pushed. An advance moves a figure; the same sizing block still runs; past a figure's ceiling is fictional by arithmetic. Built by scripts/build-base-tech.py from the master data sheet.",

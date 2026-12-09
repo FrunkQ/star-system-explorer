@@ -7,29 +7,20 @@
 // engines, one score). No sound setting changes the state hash. Players on
 // long-range sensors have no periods, so their bed is silence.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat } from "../../packages/ui-contract/src/seat.ts";
 import { deriveScene } from "../../packages/ui-contract/src/derivation.ts";
 import { orbitScene, score, scoreHash, voicesFromSystem } from "../../packages/ui-contract/src/sound.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
 const doc = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9900 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, args, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 // The score Node computes for the GM's opening scene, as the shell derives it.
 async function nodeScore(dial) {
@@ -66,8 +57,8 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await ctx.addInitScript(COUNT);
     const gm = await ctx.newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const control = gm.locator(".ruler-side .sound");
@@ -108,7 +99,7 @@ try {
 
     // Players on long-range sensors: no periods, so silence, and the caption says so.
     const pl = await ctx.newPage();
-    pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));
+    collectErrors(pl, errors, "players");
     await pl.goto(`${base}players.html`);
     const ps = pl.locator(".soundbar .sound");
     await ps.waitFor({ timeout: 20000 });

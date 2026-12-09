@@ -9,11 +9,11 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+pub(crate) fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
 }
 
-const SOL: &str = "u:home/sys:sol";
+pub(crate) const SOL: &str = "u:home/sys:sol";
 
 /// The base-sol bodies at the start sheet's addresses (Sun star:0, bodies
 /// body:N in sheet order, moons under their host), values as the pack has
@@ -23,7 +23,7 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
 }
 
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -48,7 +48,7 @@ fn open_sol_with(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
     )
     .unwrap();
-    let sol = &pack["provides"]["other"]["sol"];
+    let sol = &pack["provides"]["other"]["systems"]["sol"];
     // The app's own way in (`reference::sol_batch`, as `ui-contract/src/sol.ts`
     // builds it): angles printed in degrees become radians. Writing the
     // sheet's values raw gave Earth a tilt of 23.44 radians (CS1).
@@ -67,7 +67,7 @@ fn open_sol_with(
     k
 }
 
-fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
+pub(crate) fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
     let addr = r["facts"]
@@ -148,7 +148,8 @@ fn packed_tiles_carry_the_same_numbers() {
         {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
         {"body":of("Earth"),"face":4,"level":1,"x":0,"y":1},
         {"body":of("Mars"),"face":0,"level":0,"x":0,"y":0},
-        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0}
+        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0},
+        {"body":of("Europa"),"face":0,"level":0,"x":0,"y":0}
     ]);
     let plain = send(
         &mut k,
@@ -179,7 +180,7 @@ fn packed_tiles_carry_the_same_numbers() {
         plain["tiles"].as_array().unwrap(),
         packed["tiles"].as_array().unwrap(),
     );
-    assert_eq!(pt.len(), 4);
+    assert_eq!(pt.len(), 5);
     assert_eq!(pt.len(), kt.len());
     let mut channels = std::collections::BTreeSet::new();
     for (p, q) in pt.iter().zip(kt) {
@@ -231,6 +232,7 @@ fn packed_tiles_carry_the_same_numbers() {
         "wetness",
         "maturity",
         "flow",
+        "top_rgb",
     ] {
         assert!(channels.contains(c), "{c} never seen: {channels:?}");
     }
@@ -238,6 +240,58 @@ fn packed_tiles_carry_the_same_numbers() {
     // the work: a few strings to decode instead of a million numbers to parse).
     let (a, b) = (plain.to_string().len(), packed.to_string().len());
     assert!(b * 5 < a * 4, "packed {b} against plain {a}");
+}
+
+/// OT2: on the binary lane a packed answer is the text answer key for key,
+/// with each base64 channel replaced by a segment reference whose bytes are
+/// the same bytes; nothing else moves, and the next plain call is plain.
+#[test]
+fn the_lane_carries_the_same_bytes() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let of = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let ask = serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,"packed":true,"tiles":[
+        {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
+        {"body":of("Europa"),"face":0,"level":0,"x":0,"y":0}
+    ]})
+    .to_string();
+    let text: serde_json::Value = serde_json::from_str(&k.handle_json(&ask)).unwrap();
+    let (laned, segs) = k.handle_lane(&ask);
+    let mut laned: serde_json::Value = serde_json::from_str(&laned).unwrap();
+    let (mut seen, mut used) = (0, std::collections::BTreeSet::new());
+    for t in laned["tiles"].as_array_mut().unwrap() {
+        for (key, v) in t["packed"].as_object_mut().unwrap() {
+            let i = v["$lane"]
+                .as_u64()
+                .unwrap_or_else(|| panic!("{key} not on the lane")) as usize;
+            let (_, width, signed) = crate::adopt::PACKED_CHANNELS
+                .iter()
+                .find(|c| c.0 == key)
+                .unwrap();
+            assert_eq!(v["type"], crate::lane::dtype(*width, *signed), "{key}");
+            assert_eq!(segs[i].dtype, crate::lane::dtype(*width, *signed));
+            assert!(used.insert(i), "segment {i} named twice");
+            *v = crate::adopt::base64(&segs[i].bytes).into();
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, segs.len());
+    assert!(seen > 10, "{seen}");
+    assert_eq!(laned, text);
+    // Closed again: a plain call after a lane call is plain text.
+    let again: serde_json::Value = serde_json::from_str(&k.handle_json(&ask)).unwrap();
+    assert_eq!(again, text);
 }
 
 /// base-sol as it ships: measured air, temperature and water reach the
@@ -550,7 +604,7 @@ fn earths_deposits_hold_its_porphyry_copper() {
 #[test]
 fn inventories_follow_the_makeup() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.resources", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.resources", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "whole"},
@@ -646,7 +700,7 @@ fn inventories_follow_the_makeup() {
 #[test]
 fn transfers_conserve_and_mining_draws_down_a_rock() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mining", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mining", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "iron", "name": "Iron", "matter": "fe", "reach": "crust"},
@@ -860,7 +914,7 @@ fn resource_labels_read_off_sol() {
 #[test]
 fn mining_out_a_rock_takes_its_label() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.mine", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.mine", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "resources": {"kinds": [
@@ -962,7 +1016,7 @@ fn mining_out_a_rock_takes_its_label() {
 #[test]
 fn giants_are_mostly_envelope() {
     let pack = serde_json::json!({
-        "format": "sse.pack/1", "id": "test.gas", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.gas", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"resources": {"kinds": [
             {"id": "hydrogen", "matter": "h", "reach": "envelope"},
@@ -1361,6 +1415,11 @@ fn airless_ground_weathers_with_exposure_age() {
     let moon_tau = w["tau_myr"].as_f64().unwrap();
     assert!(mean > 200.0, "old lunar ground is mature: {mean}");
     assert!(least < 200, "young craters stay fresher: {least}");
+    // PQ9: young craters' rays lay fresh soil far past their blankets, so a
+    // real share of the Moon looks fresher than mature ground (it was 2% of
+    // these samples with blankets alone).
+    let fresh = all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64;
+    assert!(fresh > 0.06, "rays reach past the blankets: {fresh}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),
@@ -2345,8 +2404,10 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     // Measured: about a third of Mars is dark (the target in the PQ19 row).
     // PQ19b's seasons' winds and conserved dust gave 34%, W10's wind 44%,
     // PQ19c's slope winds and thermals 39%; the annual band winds alone
-    // gave 10%. Absolute floors.
-    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
+    // gave 10%. IC3's honest temperatures slowed the winds to 17%: the floor
+    // is 15% until the mantle reads low-wind sand start-up (Alex 7 Dec 2026,
+    // fudge register "ic3-dust-swept-short"). Absolute floors.
+    assert!(share > 0.15 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,
         "swept rock {ad} is not darker than dust {am}"
@@ -2541,4 +2602,100 @@ fn top_layer_colours_icy_ground() {
             > face("Europa", "leading", 0) / face("Europa", "leading", 2),
         "{faces}"
     );
+}
+
+/// The catalogued Earth, read as the app reads it, grows a solid inner core
+/// from its own core history (TE1 found it liquid at every age: iron melted
+/// on face-centred iron's line carried far past its triple point, against a
+/// constant-expansion adiabat). Absolute: real Earth's is 1,221 km (PREM).
+#[test]
+fn catalogued_earth_has_a_solid_inner_core() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":"u:home/sys:sol"}),
+    );
+    let addr = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Earth")
+        .map(|(a, _)| a.clone())
+        .expect("Earth");
+    let (_, _, b, _) = k
+        .body_conditions("u:home/sys:sol", &addr, None)
+        .expect("Earth's conditions");
+    let env = sse_surface::envelope(&sse_surface::scenario::settings(), &b);
+    let c = env.core.expect("an iron core");
+    let now = c
+        .steps
+        .iter()
+        .rfind(|s| s.t_gyr <= b.age_gyr)
+        .expect("today");
+    assert!(
+        (600.0..2400.0).contains(&now.inner_core_km),
+        "inner core {:.0} km today in a {:.0} km core",
+        now.inner_core_km,
+        c.core_radius_km
+    );
+    assert!(c.dynamo_now, "{}", c.why_now);
+    let born: Vec<_> = c
+        .events
+        .iter()
+        .filter(|e| e.kind == "inner-core-birth")
+        .map(|e| b.age_gyr - e.t_gyr)
+        .collect();
+    assert!(
+        born.len() == 1 && born[0] > 0.0 && born[0] < 2.0,
+        "inner core born {born:?} Gyr ago"
+    );
+}
+
+/// L4: Uranus is the paler of the ice giants in green and Neptune the bluer (Irwin et al. 2022, at the
+/// reflectance peaks Neptune is slightly less bright; Irwin et al. 2024 in true colour), from the deep methane the
+/// hazes' fit was made with and Uranus's thicker methane-level haze. Saturn's sunlight-made haze leaves its two
+/// poles different colours away from an equinox (here, the date the field is read at).
+#[test]
+fn ice_giants_green_order_and_saturns_seasonal_haze() {
+    let mut k = open_sol(&[]);
+    let mean = |k: &mut crate::Kernel, n: &str| -> [f64; 3] {
+        let a = world(k, n)["address"].as_str().unwrap().to_string();
+        let mut s = [0.0; 3];
+        let mut c = 0.0;
+        for f in 0..6 {
+            let w = send(
+                k,
+                serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8,"tile":[f,0,0,0]}),
+            );
+            for cell in w["data"]["cells"].as_array().unwrap() {
+                let lat = cell["lat_deg"].as_f64().unwrap();
+                let wt = if n == "Saturn" {
+                    if lat > 50.0 {
+                        1.0
+                    } else if lat < -50.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                } else {
+                    1.0
+                };
+                for i in 0..3 {
+                    s[i] += wt * cell["seen_rgb"][i].as_f64().unwrap();
+                }
+                c += wt.abs();
+            }
+        }
+        s.map(|x| x / c)
+    };
+    let u = mean(&mut k, "Uranus");
+    let n = mean(&mut k, "Neptune");
+    assert!(u[1] > n[1], "green Uranus {u:?} Neptune {n:?}");
+    assert!(
+        n[2] / n[1] > u[2] / u[1],
+        "blue/green Uranus {u:?} Neptune {n:?}"
+    );
+    // North minus south over latitudes beyond 50 degrees: not the same colour.
+    let s = mean(&mut k, "Saturn");
+    assert!(s[2].abs() > 0.02, "Saturn's poles alike in blue: {s:?}");
 }

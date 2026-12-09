@@ -18,7 +18,7 @@
 use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
-use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Event, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
@@ -605,6 +605,93 @@ pub fn year_mean_anomalies(
         .collect()
 }
 
+/// IC2: where each world's closest approach to its star falls in its
+/// seasons at `t`: the solar longitude at perihelion, degrees from its
+/// northern spring equinox, as the climate's `perihelion_lon_deg` reads it.
+///
+/// Worked out from the kernel's own placing, so the seasons agree with the
+/// drawn sky: the orbit that makes the world's year (its own round a star,
+/// or its planet's) gives the orbit's pole n and the perihelion's direction
+/// p (a measured series by the state it gives at `t`, else the orbit's
+/// elements); the world's own spin axis s is the one its axes are drawn by
+/// (a held spin model, the tides' lock, or its tilt). The northern spring
+/// equinox is the Sun's direction s x n; the answer is the Sun's direction
+/// at perihelion, -p, measured from there round n. A spin model whose
+/// prime meridian runs backwards spins about the opposite of the pole it
+/// names north (the climate's tilt over 90 degrees is that axis). None for
+/// a round orbit (no perihelion) or where nothing places the world.
+pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<Address, f64> {
+    // Nothing here reads where on its orbit a world is, so an orbit with no
+    // phase on record takes any: a fixed seed keeps it in the read.
+    let any_phase = Seed::from_text("ic2: the phase is not read");
+    let (_, orbits, host_mass, _) = read_orbits(facts, system, Some(&any_phase));
+    let star = |a: &Address| facts.get(a).and_then(crate::adopt::star_class).is_some();
+    let year_body = |a: &Address| -> Option<Address> {
+        let mut b = a.clone();
+        for _ in 0..8 {
+            let o = orbits.get(&b)?;
+            if star(&o.host) || !orbits.contains_key(&o.host) {
+                return Some(b);
+            }
+            b = o.host.clone();
+        }
+        None
+    };
+    let mu_of = |o: &Orbit| G * (host_mass.get(&o.host).copied().unwrap_or(0.0) + o.mass);
+    // The orbit's pole and perihelion direction, for the body making a year.
+    let frame = |o: &Orbit| -> Option<([f64; 3], [f64; 3])> {
+        let (rot, e) = match &o.measured {
+            Some(ms) => {
+                let jd = ms.series.clamp(crate::motion::jd(t, ms.anchor));
+                let (r, v) = ms.series.state_m(jd, 0.5);
+                let el = elements_from_state(r, v, mu_of(o))?;
+                (rotation(el[2], el[3], el[4]), el[1])
+            }
+            None => (o.rot, o.e),
+        };
+        if e.is_nan() || e <= 1e-9 {
+            return None;
+        }
+        let px = [rot[0][0], rot[1][0], rot[2][0]];
+        let py = [rot[0][1], rot[1][1], rot[2][1]];
+        Some((unit(cross(px, py))?, unit(px)?))
+    };
+    let mut out = BTreeMap::new();
+    for (a, o) in &orbits {
+        let Some((n, p)) = year_body(a).and_then(|y| frame(orbits.get(&y)?)) else {
+            continue;
+        };
+        // The spin axis: a held spin model's pole whatever holds its face
+        // (the lock turns the face, never the pole); else the axes it is
+        // drawn by. A model whose prime meridian runs backwards spins about
+        // the opposite of the pole it names north.
+        let model = o.spin.model.as_ref().and_then(|(id, anchor)| {
+            let x = crate::motion::axes(id, t, *anchor)?;
+            Some(if crate::motion::spins_backwards(id) {
+                scale(x[1], -1.0)
+            } else {
+                x[1]
+            })
+        });
+        let mm = m::sqrt(mu_of(o) / (o.a_m * o.a_m * o.a_m));
+        let Some(s) = model.or_else(|| o.axes_at(mm, t).map(|(x, _)| x[1])) else {
+            continue;
+        };
+        // The Sun crosses the equator northward along s x n; a spin axis
+        // along the orbit's pole has no equinox.
+        let Some(gamma) = unit(cross(s, n)) else {
+            continue;
+        };
+        let sun = scale(p, -1.0);
+        let mut ls = m::atan2(dot(n, cross(gamma, sun)), dot(gamma, sun)) * (180.0 / m::PI);
+        if ls < 0.0 {
+            ls += 360.0;
+        }
+        out.insert(a.clone(), ls);
+    }
+    out
+}
+
 /// Every orbiting body at or under `system` in `facts`, at each time.
 ///
 /// Barycentre always: positions come from the Jacobi hierarchy (`Tree`), so
@@ -1134,21 +1221,13 @@ pub fn campaign_now_event(ch: &Chronicle, root: &Address, at_s: i64) -> Result<E
         root.clone(),
         [(CAMPAIGN_NOW_FIELD.to_string(), Value::Int(at_s.into()))].into(),
     );
-    Event::new(EventBody {
-        kind: CAMPAIGN_NOW.into(),
-        subject: vec![root.clone()],
-        occurred_at: UniverseTime::ORIGIN,
-        activated_at: UniverseTime::ORIGIN,
-        recognised_at: ch.next_stamp(),
-        causes: vec![],
-        payload: Payload {
-            set,
-            ..Default::default()
-        },
-        evidence: Evidence::Authored,
-        publisher: Publisher::new("gm", "campaign-clock", "1"),
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    crate::author::seal(crate::author::author_event(
+        CAMPAIGN_NOW,
+        UniverseTime::ORIGIN,
+        ch.next_stamp(),
+        set,
+        Publisher::new("gm", "campaign-clock", "1"),
+    ))
 }
 
 /// The campaign's now, and the event that set it.

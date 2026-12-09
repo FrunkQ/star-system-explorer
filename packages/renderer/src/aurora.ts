@@ -342,22 +342,30 @@ export interface AuroraDraw {
  * this lift goes (docs/fudges.md, "Aurora exposure, temporary").
  *
  * The plan to draw, under one exposure. `sun` is the star's light at the top of the air in the renderer's units
- * (the atmosphere pass's `sun`), `flux_w_m2` the same light in watts; their ratio turns radiance into the
- * renderer's units, so the ground and the aurora share one exposure. Long exposure lifts faint light by one stated
- * ratio for the view, chosen so the brightest layer shows at `target` of the sunlit ground: ratios between faint
+ * (the atmosphere pass's `sun`), `lux` the same light as the eye weighs it (lights.ts `starLuxAtTop`: the star's
+ * watts times its own luminous efficacy, LT3); the aurora's lines are weighed the same way (683 lm/W times the
+ * photopic curve at each line), so the ratio turns them into the renderer's units and the ground and the aurora
+ * share one exposure. (Before LT3 the lines' eye-weighted watts were set against the star's raw watts, which drew
+ * every aurora about 7 times too faint under Eye, and the Body passed the Sun's light at Earth for every world.)
+ * Long exposure lifts faint light by one stated ratio for the view, chosen so the brightest the camera sees (the
+ * limb, where the path through the layer is longest) shows at `target` of the sunlit ground: ratios between faint
  * things stay true. Eye keeps the daylight exposure, and light below colour vision's limit goes grey.
  */
 /** A layer's radiance as the eye weighs it: watts times the photopic curve at its line (1 at 555 nm), so a near-UV line
  * with as many watts as the green one shows faint, as it does to the eye and to a colour camera. */
 const seenRadiance = (l: AuroraLayer): number => l.radiance_w_m2_sr * cieXyz(l.wavelength_m * 1e9)[1];
 
-export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExposure, sun: number, flux_w_m2: number, target = 0.6): AuroraDraw | null {
+export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExposure, sun: number, lux: number, target = 0.6): AuroraDraw | null {
   if (!plan.layers.length) return null;
-  const toUnits = sun / Math.max(flux_w_m2, 1e-30);
+  const toUnits = (KM * sun) / Math.max(lux, 1e-30);
   // The sunlit ground of albedo 0.3 seen face-on, in renderer units (the physical lighting the Body globe had before the world stage: albedo × sun / π).
   const ground = (0.3 * sun) / Math.PI;
-  // The brightest the oval gets is at midnight (1 + b of its mean).
-  const peak = Math.max(...plan.layers.map((l) => seenRadiance(l) * (1 + (l.midnight_bias ?? 0)))) * toUnits;
+  // The brightest the camera sees: the oval at midnight (1 + b of its mean), along the tangent chord at the limb, where
+  // the line of sight runs √(2r/t) times the layer's face-on column (gpu-aurora.ts draws exactly that). Long exposure
+  // puts this, not the face-on glow, at `target`, as the ground view does with its own longest paths (`auroraSky`):
+  // before LT3 the face-on glow sat at the target and the limb, up to ten times brighter, outshone the sunlit cloud.
+  const chord = (l: AuroraLayer) => Math.sqrt((2 * (1 + l.height_m / radius_m)) / Math.max(1e-5, l.thickness_m / radius_m));
+  const peak = Math.max(...plan.layers.map((l) => seenRadiance(l) * (1 + (l.midnight_bias ?? 0)) * chord(l))) * toUnits;
   const lift = mode === "long" && peak > 0 ? Math.max(1, (target * ground) / peak) : 1;
   const layers = plan.layers.map((l): AuroraDrawLayer => {
     const rgb = lineColour(l, mode, seenRadiance(l) * toUnits * lift);
@@ -415,13 +423,14 @@ export function toSite(v: readonly number[], lat_deg: number, lon_deg: number): 
 
 /**
  * The plan for the ground view at a site, under one exposure. Light is per unit of the star's light at the top of the
- * air (the Land screen's units: its sky is drawn that way), so `flux_w_m2` is the star's light at this world.
+ * air (the Land screen's units: its sky is drawn that way), so `lux` is the star's light at this world as the eye
+ * weighs it (lights.ts `starLuxAtTop`), the lines weighed alike (683 lm/W times the photopic curve).
  * Long exposure lifts all lines by one ratio so the brightest part of the sky from here shows at `target` after the
  * view's own `exposure`; Eye keeps it as it is (TEMPORARY until VP1's finish, as for the globe).
  */
-export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: number; lon_deg: number }, mode: AuroraExposure, flux_w_m2: number, exposure: number, target = 0.35): AuroraSky | null {
+export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: number; lon_deg: number }, mode: AuroraExposure, lux: number, exposure: number, target = 0.35): AuroraSky | null {
   if (!plan.layers.length) return null;
-  const per = 1 / Math.max(flux_w_m2, 1e-30);
+  const per = KM / Math.max(lux, 1e-30);
   const axis = toSite(plan.axis, site.lat_deg, site.lon_deg);
   const shells = plan.layers.map((l): AuroraDrawLayer => ({ colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-6, l.thickness_m / radius_m), rgb: [1, 1, 1] }));
   // The brightest the sky gets from here, where it is above the horizon: each line's face-on light times its path at
@@ -487,19 +496,46 @@ export interface AuroraSession {
  * name inside the campaign's Solar System), any other adopted system world by world from its facts, with its MF3
  * `field.tilt`. Null when the kernel has no read for it. Shared by the Body globe and the Land screen.
  */
-export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg">): Promise<{ plan: AuroraPlan; radius_m: number } | null> {
+/**
+ * The star's light at a world, from the resolved facts: up the chain of hosts (a moon's planet, then its star) to the
+ * first body with a temperature, its luminosity (else Stefan and Boltzmann's from its radius) over the sphere of the
+ * orbit of the body that goes round it. Null where the facts don't reach a star.
+ */
+export function starFluxAt(facts: Record<string, Record<string, unknown>>, address: string): { flux_w_m2: number; t_k: number } | null {
+  const hostOf = (x: Record<string, unknown>) => (x["parent"] ?? x["orbit.host"]) as string | undefined;
+  const f = facts[address] ?? {};
+  let host = hostOf(f);
+  let dist = Number(f["orbit.semi_major_axis"] ?? 0);
+  for (let i = 0; host && i < 6; i++) {
+    const h = facts[host] ?? {};
+    if (typeof h["star.effective_temperature"] === "number") {
+      const t_k = h["star.effective_temperature"] as number;
+      const r = Number(h["body.radius"] ?? 0);
+      const l = typeof h["star.luminosity"] === "number" ? (h["star.luminosity"] as number) : 4 * Math.PI * r * r * constant("sigma_SB") * t_k ** 4;
+      return l > 0 && dist > 0 ? { flux_w_m2: l / (4 * Math.PI * dist * dist), t_k } : null;
+    }
+    dist = Number(h["orbit.semi_major_axis"] ?? dist);
+    host = hostOf(h);
+  }
+  return null;
+}
+
+export async function loadAurora(session: AuroraSession, system: string, body: { address: string; label: string }, world: Omit<AuroraWorld, "tilt_deg">): Promise<{ plan: AuroraPlan; radius_m: number; star?: { flux_w_m2: number; t_k: number } } | null> {
   const sol = /\/sys:sol$/.test(system);
   const r = await session.readField(sol ? { fixture: "solar-system" } : { system });
   const bodies = r.ok ? (r.bodies as (FieldReadJson & { aurora?: AuroraJson | null })[]) : [];
   const read = sol ? bodies.find((b) => b.name === body.label) : bodies.find((b) => b.address === body.address);
   if (!read) return null;
   let tilt: number | undefined;
+  const rs = await session.resolvedSystem(system);
+  const facts = rs.ok ? (rs as { result: { facts: Record<string, Record<string, unknown>> } }).result.facts : {};
   if (!sol) {
-    const rs = await session.resolvedSystem(system);
-    const t = rs.ok ? (rs as { result: { facts: Record<string, Record<string, unknown>> } }).result.facts[body.address]?.["field.tilt"] : undefined;
+    const t = facts[body.address]?.["field.tilt"];
     if (typeof t === "number") tilt = t;
   }
+  // The star's own light here (LT3): the aurora is exposed against it, never against the Sun's at Earth.
+  const star = starFluxAt(facts, body.address);
   const radius = world.radius_m > 0 ? world.radius_m : (read.field?.reference_radius_m ?? 0);
   if (!(radius > 0)) return null;
-  return { plan: planAurora(read, { ...world, radius_m: radius, ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), radius_m: radius };
+  return { plan: planAurora(read, { ...world, radius_m: radius, ...(tilt !== undefined ? { tilt_deg: tilt } : {}) }), radius_m: radius, ...(star ? { star } : {}) };
 }

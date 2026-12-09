@@ -1,0 +1,301 @@
+//! The ground and the air over it: weather, surface tiles, surveys, caves, descent and life.
+
+use crate::protocol::args;
+use crate::*;
+
+/// The world a ground op reads: a named fixture, or a body of a system in
+/// the open universe (checked, with its formation run made sure of). Every
+/// ground op takes the same `fixture` or `system` + `body` + `at_s` subject.
+pub(crate) enum WorldAsk {
+    Fixture(String),
+    System {
+        system: String,
+        a: Address,
+        body: String,
+        at_s: Option<i64>,
+    },
+}
+
+impl Kernel {
+    /// Resolve a ground op's subject once (the one copy of the fixture /
+    /// system-and-body rule and of the universe check).
+    pub(crate) fn world_ask(
+        &mut self,
+        fixture: Option<String>,
+        system: Option<String>,
+        body: Option<String>,
+        at_s: Option<i64>,
+    ) -> Result<WorldAsk, Response> {
+        match (fixture, system, body) {
+            (Some(f), None, None) => Ok(WorldAsk::Fixture(f)),
+            (None, Some(system), Some(body)) => {
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &system)?;
+                u.ensure_run(&system, &a)?;
+                Ok(WorldAsk::System {
+                    system,
+                    a,
+                    body,
+                    at_s,
+                })
+            }
+            _ => Err(err(
+                "bad_request",
+                "give a fixture, or a system and one of its bodies",
+            )),
+        }
+    }
+
+    /// The survey subject for a resolved world. A system world needs the
+    /// open universe `world_ask` checked.
+    pub(crate) fn world_from<'a>(&'a self, w: &'a WorldAsk) -> survey::From<'a> {
+        match w {
+            WorldAsk::Fixture(f) => survey::From::Fixture(f),
+            WorldAsk::System {
+                system,
+                a,
+                body,
+                at_s,
+            } => {
+                let u = self
+                    .universe
+                    .as_ref()
+                    .expect("world_ask checked the universe is open");
+                survey::From::System {
+                    ch: &u.chronicle,
+                    seed: &u.seed,
+                    system: a,
+                    body,
+                    at_s: *at_s,
+                    run: u.runs.get(system),
+                }
+            }
+        }
+    }
+
+    pub(crate) fn weather(
+        &mut self,
+        args::Weather {
+            want,
+            world,
+            system,
+            body,
+            at_s,
+            conditions,
+            day,
+            tile,
+            n,
+            lat,
+            lon,
+            half_km,
+            span_days,
+            pins,
+            sources,
+            block,
+            colour,
+            light_t_k,
+        }: args::Weather,
+    ) -> Result<Response, Response> {
+        let mut epoch_myr = 0.0;
+        let mut raisers = None;
+        let conditions = match (conditions, system, body) {
+            (Some(c), _, _) => Some(c),
+            (None, Some(system), Some(body)) => {
+                let (c, e, b, moons) = self.body_conditions(&system, &body, at_s)?;
+                epoch_myr = e;
+                raisers = Some((b, moons));
+                Some(c)
+            }
+            (None, Some(_), None) | (None, None, Some(_)) => {
+                return Err(err(
+                    "bad_request",
+                    "give a system and one of its bodies together",
+                ))
+            }
+            (None, None, None) => None,
+        };
+        weather::weather(weather::Ask {
+            want,
+            world,
+            conditions,
+            day: day.unwrap_or(0.0),
+            tile,
+            n,
+            lat: lat.unwrap_or(0.0),
+            lon: lon.unwrap_or(0.0),
+            half_km,
+            span_days: span_days.unwrap_or(0.0),
+            pins: pins.unwrap_or_default(),
+            sources,
+            block,
+            epoch_myr,
+            raisers,
+            sheet: self.observe.reference.clone(),
+            colour: colour.unwrap_or(false),
+            light_t_k,
+        })
+    }
+
+    pub(crate) fn survey_surface(
+        &mut self,
+        args::SurveySurface {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            tiles,
+            quick,
+            limit,
+            register,
+        }: args::SurveySurface,
+    ) -> Result<Response, Response> {
+        let tiles = tiles.unwrap_or_default();
+        let register = register.unwrap_or(true);
+        let quick = quick.unwrap_or(false);
+        let limit = limit.unwrap_or(200) as usize;
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let survey = survey::survey_surface(survey::Request {
+            from: self.world_from(&w),
+            options: options.as_ref(),
+            tiles: &tiles,
+            quick,
+            limit,
+            register,
+            reference: &self.observe.reference,
+        })?;
+        Ok(Response::SurfaceSurveyed { survey })
+    }
+
+    pub(crate) fn survey_caves(
+        &mut self,
+        args::SurveyCaves {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            lat_deg,
+            lon_deg,
+            radius_km,
+        }: args::SurveyCaves,
+    ) -> Result<Response, Response> {
+        let quick = quick.unwrap_or(false);
+        let ask = |from| caves::Ask {
+            from,
+            options: options.as_ref(),
+            quick,
+            lat_deg,
+            lon_deg,
+            radius_km,
+        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let caves = caves::survey_caves(ask(self.world_from(&w)))?;
+        Ok(Response::CavesSurveyed { caves })
+    }
+
+    pub(crate) fn read_ground_character(
+        &mut self,
+        args::ReadGroundCharacter {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            tiles,
+            packed,
+            points,
+            site,
+        }: args::ReadGroundCharacter,
+    ) -> Result<Response, Response> {
+        let tiles = tiles.unwrap_or_default();
+        let points = points.unwrap_or_default();
+        let ask = |from| ground::Ask {
+            from,
+            options: options.as_ref(),
+            quick: quick.unwrap_or(false),
+            tiles: &tiles,
+            packed: packed.unwrap_or(true),
+            points: &points,
+            site: site.as_ref(),
+        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let ground = ground::read(ask(self.world_from(&w)))?;
+        Ok(Response::GroundRead { ground })
+    }
+
+    pub(crate) fn surface_frames(
+        &mut self,
+        args::SurfaceFrames {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            detail,
+            frames_max,
+        }: args::SurfaceFrames,
+    ) -> Result<Response, Response> {
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let made = frames::surface_frames(
+            self.world_from(&w),
+            options.as_ref(),
+            detail.as_deref(),
+            frames_max,
+        )?;
+        Ok(Response::FramesMade { frames: made })
+    }
+
+    pub(crate) fn plan_descent(
+        &mut self,
+        args::PlanDescent {
+            system,
+            body,
+            fixture,
+            at_s,
+            options,
+            quick,
+            lander,
+            lat_deg,
+            lon_deg,
+            entry,
+        }: args::PlanDescent,
+    ) -> Result<Response, Response> {
+        let quick = quick.unwrap_or(false);
+        let ask = |from| descent::Ask {
+            from,
+            options: options.as_ref(),
+            quick,
+            lander: &lander,
+            lat_deg,
+            lon_deg,
+            entry: entry.as_ref(),
+        };
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let descent = descent::plan_descent(ask(self.world_from(&w)))?;
+        Ok(Response::DescentPlanned { descent })
+    }
+
+    pub(crate) fn life_view(
+        &mut self,
+        args::LifeView { body, fixture }: args::LifeView,
+    ) -> Result<Response, Response> {
+        Ok(match (body, fixture) {
+            (Some(b), None) => {
+                let (source, view, held) = self.body_life(&b)?;
+                Response::LifeViewed { source, view, held }
+            }
+            (None, Some(f)) => {
+                let (source, view) = adopt::life_view(&f)?;
+                Response::LifeViewed {
+                    source,
+                    view,
+                    held: vec![],
+                }
+            }
+            _ => return Err(err("bad_request", "give a fixture or a body")),
+        })
+    }
+}

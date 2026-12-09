@@ -6,9 +6,17 @@
 // rest through the shared finish, projecting points for labels, picking what a press lands on, and stills.
 //
 // It draws through the world layer (gpu.ts), the one world renderer, so a look added there shows in every view.
-// three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches the kernel.
-import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
+// Scenes with a three.js graph of their own (a ship, a station, the builder, the ground at eye height, the light path
+// round a black hole) are layer stages (step D): the stage makes the canvas's renderer (stage/device.ts) and hands it
+// to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
+// picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
+// the kernel.
+import { clockAt, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
+import type { Pose } from "../../../ui-contract/src/index.ts";
+import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
+import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
 import type { Gpu, GpuDraw } from "../gpu.ts";
+import type { Device, DeviceAsk } from "./device.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
@@ -23,15 +31,25 @@ export type { StageCamera } from "./project.ts";
  * What a level hands the stage each frame: the world layer's scene (gpu.ts `GpuDraw` without camera, size and
  * jitter) and its look. True draws through the finish; "shaded" is the chart's 3D style and "lines" Wireframe.
  */
-export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter"> & {
+export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter" | "centre"> & {
   look: "true" | "shaded" | "lines";
 };
 
 export type StageBackend = "webgpu" | "webgl2" | "canvas2d";
 
+/** A frame sharpening at rest: its index in the running mean and its sub-pixel shift (still.ts `restJitter`). */
+export interface RestStep {
+  k: number;
+  jitter: [number, number];
+}
+
+/** What a layer stage hands its scene: the canvas's renderer, sized by the stage before each `drawLayer`. */
+export type StageDevice = Device;
+
 /** What the level's `frame` is told. */
 export interface StageFrame {
-  /** performance.now() at this frame. */
+  /** The picture time at this frame (ui-contract picture-time.ts, CLK4): the page's time while running, the stepped
+   * time while held. Anything that moves reads this, never the page's clock. */
   now: number;
   /** The picture clock's seconds since the campaign's epoch (CLK1), null with no clock. */
   clock_s: number | null;
@@ -46,6 +64,17 @@ export interface StageFrame {
   quality: TrueSettings | null;
   /** True for a frame drawn to sharpen the picture at rest (the controller's still passes). */
   atRest: boolean;
+  /** How far in from each side something lies over the picture (the side card), CSS pixels: the view's camera puts
+   * the line of sight through the middle of the rest (project.ts `clearCentre`) and frames for its shape. */
+  covered: Insets;
+}
+
+/** Distances in from a picture's sides, CSS pixels. */
+export interface Insets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface StageStatus {
@@ -60,6 +89,24 @@ export interface StageStatus {
   quality: TrueStatus | null;
 }
 
+/**
+ * A view's camera on the stage (step E, one view port): the one controller on the host (drag, wheel, keys, look
+ * around, fly) and the port every caller drives it through. The view keeps the camera where it likes (its own state);
+ * the stage reads and writes it here, redraws on each change and says so to the port's listeners.
+ */
+export interface StageCameraSpec extends Omit<CamInput, "height"> {
+  /** The camera as a pose (ui-contract pose.ts), in metres about what it is about; null where it has none to report. */
+  toPose(c: OrbitCam): Pose | null;
+  /** The camera for a pose, or why it cannot be (words a script can show). */
+  fromPose(p: Pose, now: OrbitCam): OrbitCam | string;
+  /** Bring `p.about` into the picture first (a world centred): resolves null when `fromPose` can answer, else why. */
+  place?(p: Pose): Promise<string | null>;
+  /** False: the stage attaches no controller (the view drives the camera only through the port). */
+  controls?: boolean;
+  /** The element the controller listens on (the view's focusable box, for the keys); absent, the host. */
+  target?: HTMLElement;
+}
+
 export interface StageOptions {
   /** The element the stage lives in: its size is the picture's unless `size` says otherwise. */
   host: HTMLElement;
@@ -67,8 +114,19 @@ export interface StageOptions {
   canvas?: HTMLCanvasElement;
   /** The level's own 2D canvas for the no-GPU picture; absent, the stage makes one beside the GPU canvas. */
   canvas2d?: HTMLCanvasElement;
-  /** The scene and camera for this frame; null draws nothing (the level has nothing to show yet). */
-  frame(f: StageFrame): { scene: StageScene; camera: StageCamera } | null;
+  /** The scene and camera for this frame; null draws nothing (the level has nothing to show yet). Absent: a layer stage. */
+  frame?(f: StageFrame): { scene: StageScene; camera: StageCamera } | null;
+  /**
+   * A layer stage (step D): what its renderer must be made with (stage/device.ts; `clear` gives it alpha). The scene
+   * arrives through `setLayer`, and `drawLayer` draws each frame on the renderer the stage has sized.
+   */
+  layer?: Omit<DeviceAsk, "alpha" | "timing">;
+  /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing drawn. */
+  drawLayer?(f: StageFrame, rest: RestStep | null): boolean;
+  /** A layer stage with no GPU: the plain picture (the ground's lines). Absent, `fallback` "paint" draws nothing. */
+  paintPlain?(g: CanvasRenderingContext2D, f: StageFrame): void;
+  /** A layer stage: this picture sharpens at rest through its own finish (`drawLayer` gets each rest step). */
+  sharpens?(): boolean;
   /** The picture's size in CSS pixels; absent, the host's, followed as it resizes. */
   size?: () => { width: number; height: number };
   /** Drawing pixels per CSS pixel; absent, the device's ratio up to 2 (and within the GPU's largest picture). */
@@ -95,11 +153,18 @@ export interface StageOptions {
   restLayer?: boolean;
   /** The canvas can be clear where nothing is drawn, for scenes that ask (`clear`): a globe over its card. */
   clear?: boolean;
+  /** What lies over the picture, as insets from its sides (the screen's side card): handed to each frame as `covered`.
+   * A property of the screen, not of the shot (a pose's `keep` is fitted inside what is left). Absent: nothing. */
+  covered?: () => Insets | null | undefined;
   /** Ask the GPU for frame timing (the governor's signal, where the device has timestamp queries). */
   timing?: boolean;
   onstatus?(s: StageStatus): void;
   /** Each frame drawn, after it is on the canvas (a level that reads its own picture back, or times itself). */
   ondrawn?(f: StageFrame, ms: number): void;
+  /** The view's camera (step E): the controller and the port. Absent: the port reports no camera and refuses aims. */
+  camera?: StageCameraSpec;
+  /** True while the view still waits on reads it asked for to draw its proper picture (port `settled("proper")`). */
+  busy?(): boolean;
 }
 
 export interface Stage {
@@ -118,21 +183,56 @@ export interface Stage {
   setQuality(q: StageOptions["quality"] | null): void;
   /** Hold drawing (a still being drawn has the device to itself); released, it draws again. */
   hold(on: boolean): void;
+  /**
+   * A layer stage's scene: made on the stage's renderer once the GPU is known (null where there is none), replacing
+   * and disposing the one before; null clears it. The stage disposes the last one with itself.
+   */
+  setLayer<L extends { dispose(): void }>(make: ((d: StageDevice) => L | null | Promise<L | null>) | null): Promise<L | null>;
+  /** The view's port (ui-contract view-port.ts): pose, set, aim, settled, drawn, still. */
+  readonly port: ViewPort;
+  /** The camera controller on the host (the view's stick and window keys reach it here); null with no camera. */
+  readonly control: CamControl | null;
+  /** The camera changed outside the controller and the port (a framing step, a press that frames): redraw and tell. */
+  moved(): void;
   dispose(): void;
 }
+
+/** A travel's easing: slow out, slow in. */
+const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+/** While anyone waits for the view to settle, how often the stage looks again without a frame, ms. */
+const SETTLE_POLL_MS = 200;
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The largest side of a drawing canvas, px: past it some GPUs draw nothing. */
 const MOST_PX = 8192;
 
 /** Start a stage. It draws its first frame as soon as its backend is ready and its level has a scene. */
+/** The live camera without the screen's offset centre: what a still of the shot is drawn with. */
+function shotCamera(c: StageCamera): StageCamera {
+  if (!c.centre) return c;
+  const { centre: _centre, ...rest } = c;
+  return rest;
+}
+
 export function createStage(o: StageOptions): Stage {
   let disposed = false;
   let held = false;
   let gpu: Gpu | null = null;
+  // A layer stage's renderer and its scene (step D).
+  const layered = !o.frame;
+  let device: Device | null = null;
+  let scene: { dispose(): void } | null = null;
+  let sceneGen = 0;
+  let drawnW = 0;
+  let drawnH = 0;
+  let deviceReady: (d: Device | null) => void = () => undefined;
+  const deviceKnown = new Promise<Device | null>((res) => (deviceReady = res));
   let backend: StageStatus["backend"] = "starting";
   let reason = "";
-  let raf = 0;
+  // The next frame asked of the picture time (CLK4): a cancel, or null when none is asked.
+  let raf: (() => void) | null = null;
+  // The picture time of the last frame drawn: rest frames sharpen that same moment.
+  let lastNow: number | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
   let frames = 0;
   let workMs = 0;
@@ -143,6 +243,37 @@ export function createStage(o: StageOptions): Stage {
   let layer: RestLayer | null = null;
   const rest = () => (run && !layerMode() ? run.rest : ownRest);
   const doc = o.host.ownerDocument;
+
+  // The camera (step E): the view's, driven by the one controller and the port.
+  const cam = o.camera ?? null;
+  type Travel = { from: OrbitCam; to: OrbitCam; t0: number | null; over_ms: number; done: (r: AimResult) => void };
+  let travel: Travel | null = null;
+  let poseDirty = false;
+  const poseListeners = new Set<(p: Pose | null) => void>();
+  let drawnWaiters: (() => void)[] = [];
+  let settleWaiters: { level: SettleLevel; res: () => void }[] = [];
+  let settlePoll: ReturnType<typeof setTimeout> | null = null;
+  const stopTravel = (why: string) => {
+    const t = travel;
+    travel = null;
+    t?.done(refused(why));
+  };
+  const camMoved = () => {
+    poseDirty = true;
+    invalidate();
+  };
+  const control: CamControl | null =
+    cam && cam.controls !== false
+      ? bindCam(cam.target ?? o.host, {
+          ...cam,
+          set: (c) => {
+            stopTravel("the hand moved the camera");
+            cam.set(c);
+            camMoved();
+          },
+          height: () => cssSize().height,
+        })
+      : null;
 
   // Canvases: the level's, or the stage's own.
   let canvas = o.canvas ?? null;
@@ -196,8 +327,55 @@ export function createStage(o: StageOptions): Stage {
 
   const running = () => {
     const c = o.clock?.();
-    return (!!c && c.rate > 0 && !reducedMotion()) || !!o.animate?.();
+    return (!!c && c.rate > 0 && !reducedMotion()) || !!o.animate?.() || !!travel;
   };
+
+  /** A travel's step for this frame (its time from the frames, so a stepped clock steps it). */
+  function travelStep(now: number) {
+    const t = travel;
+    if (!t || !cam) return;
+    t.t0 ??= now;
+    const u = t.over_ms > 0 ? (now - t.t0) / t.over_ms : 1;
+    cam.set(betweenCams(t.from, t.to, ease(u)));
+    poseDirty = true;
+    if (u >= 1) {
+      travel = null;
+      t.done(AIMED);
+    }
+  }
+
+  /** After a frame is on the canvas: the port's waiters and listeners. */
+  function afterDraw() {
+    const w = drawnWaiters;
+    drawnWaiters = [];
+    for (const res of w) res();
+    if (poseDirty && cam) {
+      poseDirty = false;
+      const p = cam.toPose(cam.get());
+      for (const cb of poseListeners) cb(p);
+    }
+    checkSettled();
+  }
+
+  const isSettled = (level: SettleLevel): boolean => {
+    if (disposed) return true;
+    if (frames === 0) return false;
+    if (level === "rough") return true;
+    if (o.busy?.()) return false;
+    if (level === "proper") return true;
+    if (travel || running()) return false;
+    // At rest: sharpened where the picture sharpens, else drawn and still.
+    const sharpens = scene_has_finish() || layerMode();
+    return !sharpens || restFramesWanted() <= 0 || rest().state === "sharp";
+  };
+  function checkSettled() {
+    if (!settleWaiters.length) return;
+    const left: typeof settleWaiters = [];
+    for (const w of settleWaiters) (isSettled(w.level) ? w.res() : left.push(w));
+    settleWaiters = left;
+    if (settlePoll) (clearTimeout(settlePoll), (settlePoll = null));
+    if (left.length && !disposed) settlePoll = setTimeout(checkSettled, SETTLE_POLL_MS);
+  }
 
   function frameInfo(now: number, atRest: boolean): StageFrame | null {
     const { width: css_w, height: css_h } = cssSize();
@@ -215,18 +393,24 @@ export function createStage(o: StageOptions): Stage {
       backend: backend === "webgpu" || backend === "webgl2" ? backend : "canvas2d",
       quality: run ? run.settings(atRest) : null,
       atRest,
+      covered: o.covered?.() ?? { left: 0, top: 0, right: 0, bottom: 0 },
     };
   }
 
-  /** Draw one frame. `k` is the rest frame's index (its jitter and the finish's running mean), or null while moving. */
-  function drawOne(now: number, k: number | null, jitter?: [number, number], big2d?: HTMLCanvasElement): boolean {
+  /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
+  function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
+    if (step === null) travelStep(now);
+    lastNow = now;
+    const k = step?.k ?? null;
+    const jitter = step?.jitter;
     const f0 = frameInfo(now, k !== null && k > 0);
     if (!f0) return false;
     // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
     const f = big2d ? { ...f0, width: f0.width * 2, height: f0.height * 2, dpr: f0.dpr * 2 } : f0;
     // The controller places by the view's pixels: a resize places it again.
     if (run && f.width * f.height !== runPixels) run.update({ pixels: (runPixels = f.width * f.height) });
-    const got = o.frame(f);
+    if (layered) return drawLayer(f, step);
+    const got = o.frame!(f);
     if (!got) return false;
     const { scene, camera } = got;
     lastFrame = { scene, camera, css_w: f.css_w, css_h: f.css_h };
@@ -234,7 +418,7 @@ export function createStage(o: StageOptions): Stage {
     if (gpu && canvas) {
       if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
       if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
-      const finish = scene.finish ? { ...scene.finish, ...(k !== null && !layerMode() ? { accumulate: k } : {}) } : undefined;
+      const finish = scene.finish ? { ...scene.finish, ...(!layerMode() ? { accumulate: k ?? 0 } : {}) } : undefined;
       gpu.draw({
         ...scene,
         forward: camera.forward,
@@ -245,6 +429,7 @@ export function createStage(o: StageOptions): Stage {
         ...(camera.ortho ? { ortho: camera.ortho } : {}),
         ...(camera.near !== undefined ? { near: camera.near } : {}),
         ...(camera.far !== undefined ? { far: camera.far } : {}),
+        ...(camera.centre ? { centre: camera.centre } : {}),
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       });
@@ -264,30 +449,95 @@ export function createStage(o: StageOptions): Stage {
     workMs = performance.now() - t0;
     frames++;
     o.ondrawn?.(f, workMs);
+    afterDraw();
     return true;
   }
 
+  /** A layer stage's frame: the renderer sized (only when it changes) and the canvas laid out, then the scene's own draw. */
+  function drawLayer(f: StageFrame, step: RestStep | null): boolean {
+    const t0 = performance.now();
+    if (device && canvas) {
+      if (f.width !== drawnW || f.height !== drawnH) {
+        device.renderer.setPixelRatio(1);
+        device.renderer.setSize((drawnW = f.width), (drawnH = f.height), false);
+      }
+      if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
+      if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
+      if (!scene || !o.drawLayer?.(f, step)) return false;
+    } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
+      if (canvas2d.width !== f.width) canvas2d.width = f.width;
+      if (canvas2d.height !== f.height) canvas2d.height = f.height;
+      canvas2d.style.width = `${f.css_w}px`;
+      canvas2d.style.height = `${f.css_h}px`;
+      const g = canvas2d.getContext("2d");
+      if (!g) return false;
+      o.paintPlain(g, f);
+    } else return false;
+    workMs = performance.now() - t0;
+    frames++;
+    o.ondrawn?.(f, workMs);
+    afterDraw();
+    return true;
+  }
+
+  // The last frame drawn while moving that asked for the next one straight away: the time to the next is the frame's
+  // whole period as the person sees it, GPU included.
+  let runningSince: number | null = null;
+  // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
+  let rested = 0;
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
+  /** One frame at the picture time's `now` (CLK4): the screen's frame while running, the step's while held. The
+   * frame's period, the governor and the rest clock are timed on the page's own clock (`wall`). */
   function tick(now: number) {
-    raf = 0;
+    raf = null;
     if (disposed || held) return;
     const moving = running();
-    const drew = drawOne(now, 0);
+    // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
+    const afterRest = rested > 0;
+    const wall = performance.now();
+    // Held, frames come at the pace of the steps (a film being captured), which says nothing of the frame itself.
+    const period = runningSince === null || afterRest || pictureTime.held() ? 0 : wall - runningSince;
+    runningSince = null;
+    rested = 0;
+    const drew = drawOne(now, null);
     if (drew) {
-      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
-      if (run) run.frame(gpu?.gpuMs ?? workMs, now);
-      ownRest.moved(now);
+      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
+      // GPU's where the device can say (timestamp queries), else the work handed to it; but where frames come far
+      // slower than the budget allows (twice over it), the period is what the person sees and is what the governor
+      // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
+      // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
+      // e2e: 14 s to open the Show chip, 7 Dec 2026).
+      if (run && afterRest) run.rest.moved(wall);
+      else if (run) {
+        const took = gpu?.gpuMs ?? workMs;
+        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, wall);
+      }
+      ownRest.moved(wall);
       stopRest();
       layer?.hide();
       markRest();
       if (!moving) scheduleRest();
     }
     tell();
-    if (moving) kick();
+    if (moving) {
+      if (drew) runningSince = wall;
+      // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
+      // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
+      // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
+      // an idle wait of two of their periods.
+      // Never while held: a stepped picture draws on each step, and a wait would miss one.
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow && !pictureTime.held() ? Math.min(1500, 2 * period) : 0;
+      if (wait > 0) {
+        rested = wait;
+        if (slowTimer) clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => ((slowTimer = null), kick()), wait);
+      } else kick();
+    }
   }
 
-  const scene_has_finish = () => !!lastFrame?.scene.finish;
+  const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
   /** This picture sharpens on the rest layer (no finish on it, or the 2D picture), not in the finish's mean. */
-  const layerMode = () => !!o.restLayer && (backend === "canvas2d" || !scene_has_finish());
+  const layerMode = () => !layered && !!o.restLayer && (backend === "canvas2d" || !scene_has_finish());
   const restFramesWanted = () =>
     backend === "canvas2d" ? (o.restLayer ? (o.rest ?? REST_FRAMES.canvas) : 0) : (o.rest ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]);
   /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
@@ -325,6 +575,7 @@ export function createStage(o: StageOptions): Stage {
       if (r.state === "sharp" && layerMode()) layer?.show("sharp");
       markRest();
       tell(true);
+      checkSettled();
       return;
     }
     const t0 = performance.now();
@@ -333,7 +584,7 @@ export function createStage(o: StageOptions): Stage {
       const live = backend === "canvas2d" ? canvas2d : canvas;
       if (!live) return;
       const big = backend === "canvas2d" ? doc.createElement("canvas") : undefined;
-      if (!drawOne(now, step.k, backend === "canvas2d" ? undefined : step.jitter, big)) return;
+      if (!drawOne(lastNow ?? pictureNow(), backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
       const host = live.parentElement ?? o.host;
       if (!layer) {
         if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -341,17 +592,17 @@ export function createStage(o: StageOptions): Stage {
       }
       layer.cover(live);
       layer.add(big ?? live, step.k, live.width, live.height);
-    } else if (!drawOne(now, step.k, step.jitter)) return;
+    } else if (!drawOne(lastNow ?? pictureNow(), step)) return;
     r.done(performance.now(), performance.now() - t0);
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
     tell();
     if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
-    else tell(true);
+    else (tell(true), checkSettled());
   }
 
   function kick() {
-    if (!raf && !disposed && !held && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(tick);
+    if (!raf && !disposed && !held) raf = pictureFrame(tick);
   }
 
   function invalidate() {
@@ -367,7 +618,7 @@ export function createStage(o: StageOptions): Stage {
     const gen = ++qualityGen;
     run?.dispose();
     run = null;
-    const g = gpu;
+    const g = gpu ?? device;
     if (!quality || !g) return;
     const q = quality;
     if (disposed || gen !== qualityGen) return;
@@ -385,11 +636,13 @@ export function createStage(o: StageOptions): Stage {
       backend = "none";
       reason = why;
       tell(true);
+      deviceReady(null);
       o.onnogpu?.();
       return;
     }
     backend = "canvas2d";
     reason = why;
+    deviceReady(null);
     canvas2d ??= makeCanvas("2d");
     canvas2d.style.display = "";
     if (canvas) canvas.style.display = "none";
@@ -397,7 +650,26 @@ export function createStage(o: StageOptions): Stage {
     invalidate();
   };
   if (o.backend === "canvas2d") useCanvas("canvas tier chosen", true);
-  else {
+  else if (layered) {
+    canvas ??= makeCanvas("gpu");
+    if (canvas2d) canvas2d.style.display = "none";
+    const c = canvas;
+    void import("./device.ts")
+      .then(({ openDevice }) => openDevice(c, { ...o.layer, alpha: !!o.clear, timing: !!o.timing }))
+      .then(async (d) => {
+        if (disposed) return void d?.renderer.dispose();
+        if (!d) return useCanvas("no GPU path on this device");
+        device = d;
+        backend = d.backend;
+        reason = d.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
+        deviceReady(d);
+        await startQuality();
+        if (disposed) return;
+        tell(true);
+        invalidate();
+      })
+      .catch(() => useCanvas("no GPU path on this device"));
+  } else {
     canvas ??= makeCanvas("gpu");
     if (canvas2d) canvas2d.style.display = "none";
     const c = canvas;
@@ -417,10 +689,71 @@ export function createStage(o: StageOptions): Stage {
       .catch(() => useCanvas("no GPU path on this device"));
   }
 
+  const port: ViewPort = {
+    pose: () => (cam ? cam.toPose(cam.get()) : null),
+    set(p) {
+      if (!cam) return refused("this view has no camera");
+      const c = cam.fromPose(p, cam.get());
+      if (typeof c === "string") return refused(c);
+      stopTravel("a new camera was set");
+      cam.set(c);
+      camMoved();
+      return AIMED;
+    },
+    async aim(p, over_s = 0) {
+      if (!cam) return refused("this view has no camera");
+      if (cam.place) {
+        const why = await cam.place(p);
+        if (why) return refused(why);
+      }
+      if (disposed) return refused("the view has closed");
+      const c = cam.fromPose(p, cam.get());
+      if (typeof c === "string") return refused(c);
+      stopTravel("a new camera was aimed");
+      if (!(over_s > 0) || reducedMotion() || typeof requestAnimationFrame !== "function") {
+        cam.set(c);
+        camMoved();
+        return AIMED;
+      }
+      return new Promise<AimResult>((done) => {
+        travel = { from: cam.get(), to: c, t0: null, over_ms: over_s * 1000, done };
+        camMoved();
+      });
+    },
+    settled(level) {
+      if (isSettled(level)) return Promise.resolve();
+      return new Promise<void>((res) => {
+        settleWaiters.push({ level, res });
+        checkSettled();
+      });
+    },
+    drawn() {
+      return new Promise<void>((res) => {
+        drawnWaiters.push(res);
+        invalidate();
+      });
+    },
+    async still(s) {
+      const scene = lastFrame?.scene;
+      const camera = lastFrame?.camera;
+      if (!scene || !camera) return null;
+      // A still is the shot, not the screen: the side card is not over it, so it is drawn centred (no `centre`).
+      const got = await drawStill(scene, shotCamera(camera), { width: s.width, height: s.height });
+      return got ? { canvas: got.canvas, backend: got.backend } : null;
+    },
+    onpose(cb) {
+      poseListeners.add(cb);
+      return () => poseListeners.delete(cb);
+    },
+  };
+
   return {
     get backend() {
       return backend;
     },
+    port,
+    control,
+    moved: camMoved,
     invalidate,
     project(rel) {
       return lastFrame ? projectPoint(lastFrame.camera, lastFrame.css_w, lastFrame.css_h, rel) : null;
@@ -431,7 +764,7 @@ export function createStage(o: StageOptions): Stage {
     last: () => lastFrame,
     still(s) {
       const scene = s.scene ?? lastFrame?.scene;
-      const camera = s.camera ?? lastFrame?.camera;
+      const camera = s.camera ?? (lastFrame ? shotCamera(lastFrame.camera) : undefined);
       if (!scene || !camera) return Promise.resolve(null);
       return drawStill(scene, camera, s);
     },
@@ -446,13 +779,43 @@ export function createStage(o: StageOptions): Stage {
       if (on) return void stopRest();
       invalidate();
     },
+    async setLayer(make) {
+      const gen = ++sceneGen;
+      scene?.dispose();
+      scene = null;
+      if (!layered || !make) return null;
+      const d = await deviceKnown;
+      if (!d || disposed || gen !== sceneGen) return null;
+      const made = await make(d);
+      if (disposed || gen !== sceneGen) {
+        made?.dispose();
+        return null;
+      }
+      scene = made;
+      invalidate();
+      return made;
+    },
     dispose() {
       disposed = true;
-      if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      control?.detach();
+      stopTravel("the view has closed");
+      poseListeners.clear();
+      for (const res of drawnWaiters) res();
+      drawnWaiters = [];
+      for (const w of settleWaiters) w.res();
+      settleWaiters = [];
+      if (settlePoll) clearTimeout(settlePoll);
+      raf?.();
+      raf = null;
+      if (slowTimer) clearTimeout(slowTimer);
       stopRest();
       ro?.disconnect();
       run?.dispose();
       gpu?.dispose();
+      sceneGen++;
+      scene?.dispose();
+      scene = null;
+      device?.renderer.dispose();
       layer?.dispose();
       for (const c of made) c.remove();
     },

@@ -5,28 +5,21 @@
 // The ruler opens on each desk's own span (top-level 12.1) and keeps the span chosen on that desk.
 // The start sheet lands a new visitor on Explore, Carry on keeps the desk, and a verb lands where what it opens is.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, depth } from "./nav.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     const shot = async (n) => {
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${name}-${n}.png` }));
     };
@@ -35,7 +28,7 @@ try {
     const styleNow = () => vc.getAttribute("data-style");
     const depthNow = () => page.locator(".app").getAttribute("data-depth");
     const pick = (group, label) => vc.getByRole("group", { name: group }).getByRole("button", { name: label, exact: true }).click();
-    await page.goto(base + "#chart");
+    await startAt(page, base);
     await ready();
 
     // Explore: 3D seen tilted, at Science.
@@ -100,7 +93,7 @@ try {
       if (kept) await ctx.addInitScript((d) => localStorage.setItem("sse4.desk", d), kept);
       if (walked) await ctx.addInitScript((w) => localStorage.setItem("sse4.guide.walked", w), walked);
       const p = await ctx.newPage();
-      p.on("pageerror", (e) => errors.push(e.message));
+      collectErrors(p, errors);
       await p.goto(base);
       await p.waitForSelector('[data-start] [data-door="grow"]:not([disabled])', { timeout: 20000 });
       return p;

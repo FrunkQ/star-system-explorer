@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import type { ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import { BLACK_HOLE_CONTROLS } from "./controls.ts";
 import BlackHole from "./BlackHole.svelte";
 
@@ -18,13 +18,17 @@ export const blackHole: ViewModule = {
   params: [],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene });
+    // The camera's port (step E2): there from mount, joined to the picture's stage when it is made.
+    const ph = portHost();
+    const props = $state({ ctx, scene, onport: ph.attach });
     const c = mount(BlackHole, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },
       dispose() {
+        ph.attach(null);
         void unmount(c);
       },
     };

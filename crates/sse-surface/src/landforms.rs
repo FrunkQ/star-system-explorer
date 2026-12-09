@@ -336,14 +336,26 @@ impl LandformTable {
     }
 }
 
-/// The landform table in force: the stack's `landforms` settings block where
-/// a pack provides one (parsed and checked as the shipped file is), else the
-/// shipped table.
+/// SD3: the landform table through the settings door (key `landforms`,
+/// floor the built-in file `base-surface/landforms.json`).
+impl sse_physics::Settings for LandformTable {
+    const KEY: &'static str = "landforms";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let v = stack
+            .iter()
+            .rev()
+            .find_map(|p| p.provides.other.get("landforms"))
+            .ok_or("no pack provides a landform table")?;
+        let text = serde_json::to_string(v).map_err(|e| format!("landform table: {e}"))?;
+        LandformTable::from_json(&text)
+    }
+}
+
+/// The landform table in force (the settings door): the stack's `landforms`
+/// block where a pack provides one, else the built-in table. Parsed once per
+/// physics.
 pub fn table() -> std::sync::Arc<LandformTable> {
-    sse_physics::settings("landforms")
-        .and_then(|v| LandformTable::from_json(&serde_json::to_string(&v).ok()?).ok())
-        .map(std::sync::Arc::new)
-        .unwrap_or_else(crate::scenario::landform_table)
+    sse_physics::read::<LandformTable>()
 }
 
 /// A profile's height fraction at `x` half-sizes along the facing and `y`
@@ -519,7 +531,22 @@ impl<'w, 'a> Reader<'w, 'a> {
         let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
         let key = TileKey::new(f, level, x, y)?;
         if !self.tiles.contains_key(&key) {
-            let tile = atlas.tile(key, crate::SurveyState::Surveyed).ok()?;
+            // From the store when the atlas is kept (stage `surface.tile`),
+            // so the floor tiles of the landform read are the same ones the
+            // tiles and the ground character read.
+            let tile = match self.world.from {
+                Some(from) => crate::kept::tile(&crate::kept::TileAsk::cut(
+                    from,
+                    atlas,
+                    key,
+                    crate::SurveyState::Surveyed,
+                    None,
+                ))
+                .as_ref()
+                .clone()
+                .ok()?,
+                None => atlas.tile(key, crate::SurveyState::Surveyed).ok()?,
+            };
             let (lat, _) = crate::ground::tile_centre(&tile);
             let band = self.world.band(lat);
             self.tiles.insert(key, Kept { tile, band });
@@ -637,6 +664,69 @@ fn top_size(r: &Row, w: &GroundWorld) -> f64 {
 fn size_in(b: f64, lo: f64, hi: f64, u: f64) -> f64 {
     let r = m::pow(hi / lo, -b);
     lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
+}
+
+/// Can row `ri` be kept in a cell of sizes `[lo, hi)` at all on this world
+/// (its size law reaches into the class)? A row never kept in a class makes
+/// no stamp there, so switches on nothing round it.
+pub(crate) fn row_reaches(
+    world: &GroundWorld,
+    t: &LandformTable,
+    ri: usize,
+    lo: f64,
+    hi: f64,
+) -> bool {
+    let r = &t.rows[ri];
+    class_share(r, top_size(r, world), lo, hi) > 0.0
+}
+
+/// The most each row can expect in one cell of `[lo, hi)` and `area_km2`,
+/// before the boosts round it, whatever the land there: [`decide`]'s
+/// `rate × share × area` with every scaling field at its largest (a row's
+/// own range bounds a field it names; `field_most` bounds the rest, `None`
+/// where nothing does). Infinite where a field has no bound. A cell whose
+/// keyed unit is at or above the sum (times the boosts) can keep nothing,
+/// so the land need not be read to know it (audit `slow-work-2026-12-06`
+/// item 11).
+pub(crate) fn most_expected(
+    world: &GroundWorld,
+    t: &LandformTable,
+    [lo, hi]: [f64; 2],
+    area_km2: f64,
+    field_most: impl Fn(&str) -> Option<f64>,
+) -> Vec<f64> {
+    t.rows
+        .iter()
+        .map(|r| {
+            if r.per_km2 <= 0.0 {
+                return 0.0;
+            }
+            let mut rate = r.per_km2;
+            for sc in &r.scale {
+                if sc.reference.is_nan() || sc.reference <= 0.0 {
+                    return f64::INFINITY;
+                }
+                let range = r.where_.ranges.get(&sc.field);
+                let floor = sc.reference * 1e-3;
+                let v = if sc.power >= 0.0 {
+                    match range.map(|x| x[1]).or_else(|| field_most(&sc.field)) {
+                        Some(v) if v.is_finite() => v.max(floor),
+                        _ => return f64::INFINITY,
+                    }
+                } else {
+                    range.map(|x| x[0]).unwrap_or(f64::NEG_INFINITY).max(floor)
+                };
+                rate *= m::pow(v / sc.reference, sc.power);
+            }
+            let share = class_share(r, top_size(r, world), lo, hi);
+            let e = rate * share * area_km2;
+            if e.is_nan() {
+                f64::INFINITY
+            } else {
+                e.max(0.0)
+            }
+        })
+        .collect()
 }
 
 /// What a cell's one candidate became.

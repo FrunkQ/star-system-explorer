@@ -3,6 +3,7 @@
 // ("Save page"). Pure: the words and figures are the blocks' own, so a copy says exactly what the page says.
 import type { AtlasPage, Block } from "./page.ts";
 import type { SourceNote } from "./sources.ts";
+import { escapeHtml } from "../safe-text.ts";
 
 /** After a line in pencil on the GM's copy (AT10): the table has not been told it. */
 export const PENCIL_TEXT = " (pencil)";
@@ -80,7 +81,7 @@ export function pageText(page: AtlasPage, opts: TextOptions = {}): string {
   return lines.join("\n") + "\n";
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: string | number) => escapeHtml(String(s));
 
 function blockHtml(b: Block): string {
   switch (b.type) {
@@ -90,7 +91,7 @@ function blockHtml(b: Block): string {
       return `<p class="prose">${esc(b.text)}</p>`;
     case "facts":
       return `<section><h2>${esc(b.title)}</h2><dl>${b.rows
-        .map((r) => `<div><dt>${esc(r.label)}</dt><dd${r.state === "gap" ? ' class="gap"' : r.pencil ? ' class="pencil"' : ""}>${r.state === "gap" && r.bar ? '<span class="bar"></span>' : esc(r.text)}${r.mark ? `<sup class="mark">${r.mark}</sup>` : ""}</dd></div>`)
+        .map((r) => `<div><dt>${esc(r.label)}</dt><dd${r.state === "gap" ? ' class="gap"' : r.pencil ? ' class="pencil"' : ""}>${r.state === "gap" && r.bar ? '<span class="bar"></span>' : esc(r.text)}${r.mark ? `<sup class="mark">${esc(r.mark)}</sup>` : ""}</dd></div>`)
         .join("")}</dl>${b.source ? `<p class="source">${esc(b.source)}</p>` : ""}</section>`;
     case "table":
       return `<section><h2>${esc(b.title)}</h2><table><thead><tr>${b.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${b.rows
@@ -108,7 +109,7 @@ function blockHtml(b: Block): string {
       return `<section class="gmnotes"><h2>${esc(b.title)}</h2>${b.lines.map((l) => `<p>${esc(l)}</p>`).join("")}</section>`;
     case "sources":
       return `<section class="sources"><h2>${esc(b.title)}</h2><ol>${b.notes
-        .map((n) => `<li value="${n.mark}"><b>${esc(n.label)}.</b> ${esc(n.source)}.${n.reason ? ` ${esc(n.reason)}` : ""}${n.cite ? ` <cite>${esc(n.cite)}</cite>` : ""}</li>`)
+        .map((n) => `<li value="${esc(n.mark)}"><b>${esc(n.label)}.</b> ${esc(n.source)}.${n.reason ? ` ${esc(n.reason)}` : ""}${n.cite ? ` <cite>${esc(n.cite)}</cite>` : ""}</li>`)
         .join("")}</ol></section>`;
     case "margin":
       return `<aside class="margin">${b.notes.map((n) => `<p><span class="sig">${esc(b.signature)}</span> ${esc(n.text)}</p>`).join("")}</aside>`;

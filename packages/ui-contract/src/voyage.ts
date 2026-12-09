@@ -6,6 +6,7 @@
 
 import { constant } from "./sheet.ts";
 import { sayNumber } from "./figures.ts";
+import { daySpanWords } from "./span.ts";
 
 /** Stock ships that can cross between stars (base-nav pack), by template id. */
 export const VOYAGE_SHIPS: readonly { id: string; name: string; drive: string }[] = [
@@ -139,16 +140,6 @@ export function systemShort(address: string): string {
   return m ? `k${m[4]} in ${m[1]}.${m[2]}.${m[3]}` : address;
 }
 
-/** Days as words for a voyage: hours, days, years, and thousands of years grouped. */
-export function voyageSpan(d: number): string {
-  if (!Number.isFinite(d)) return "never";
-  const y = d / 365.25;
-  if (y >= 100) return `${sayNumber(y, 0, { decimals: 0 })} years`;
-  if (y >= 2) return `${sayNumber(y, 0, { decimals: 1 })} years`;
-  if (d >= 2) return `${Math.round(d)} days`;
-  return `${Math.round(d * 24)} hours`;
-}
-
 /** Peak speed in words: a share of light, or km/s when slow. */
 export function speedWords(beta: number): string {
   return beta >= 0.01 ? `${sayNumber(beta * 100, 0, { decimals: 1 })}% of light` : `${sayNumber((beta * constant("c")) / 1e3, 0, { decimals: 0 })} km/s`;
@@ -158,7 +149,7 @@ export function speedWords(beta: number): string {
 export function agesWords(v: Voyage): string | null {
   const gap = v.home_days - v.ship_days;
   if (gap < 1) return null;
-  return `The crew ages ${voyageSpan(v.ship_days)}; ${voyageSpan(gap)} less than the people they left behind.`;
+  return `The crew ages ${daySpanWords(v.ship_days)}; ${daySpanWords(gap)} less than the people they left behind.`;
 }
 
 export interface MapFrame {

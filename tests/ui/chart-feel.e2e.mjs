@@ -4,20 +4,14 @@
 // overlap; no name, world or scale figure sits under the view controls, tools, card, key or zoom; resting on a world
 // lifts its orbit and its mark. The same on a phone, where the system is drawn above the key and the zoom.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 const boxes = (page, sel) => page.locator(sel).evaluateAll((es) => es.map((e) => { const b = e.getBoundingClientRect(); return { t: e.textContent?.trim() ?? "", x: b.left, y: b.top, w: b.width, h: b.height }; }).filter((b) => b.w > 0 && b.h > 0));
 const hit = (a, b, m = 0) => a.x + m < b.x + b.w && b.x + m < a.x + a.w && a.y + m < b.y + b.h && b.y + m < a.y + a.h;
@@ -27,7 +21,7 @@ try {
   const errors = [];
   for (const [vp, size] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: screens ? 2 : 1, ...(vp === "phone" ? { isMobile: true, hasTouch: true } : {}) });
-    page.on("pageerror", (e) => errors.push(`${vp}: ${e.message}`));
+    collectErrors(page, errors, vp);
     await page.goto(base);
     await page.locator('[data-door="sol"]').click();
     await page.locator('.area-chart .body[aria-label^="Neptune"]').first().waitFor({ timeout: 30000 });
@@ -74,8 +68,19 @@ try {
     if (vp === "desktop") {
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/sol-desktop.png` }));
       // Resting on Saturn lifts its orbit into ink and grows its mark.
+      const saturnAt = () => page.locator('.area-chart .body[aria-label^="Saturn"] .hit').evaluate((e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2].map(Math.round); });
+      const atHover = await saturnAt();
       await page.locator('.area-chart .body[aria-label^="Saturn"] .hit').hover();
-      await page.waitForFunction(() => document.querySelectorAll(".area-chart circle.ink.t-ink").length >= 1, null, { timeout: 3000 });
+      // Red on CI on 5 and 6 Dec 2026 (twice, never locally in 30 tries): when the ink never comes, say what the page
+      // shows, so the next red names its cause (whether Saturn moved from under the pointer, or something covered it).
+      await page.waitForFunction(() => document.querySelectorAll(".area-chart circle.ink.t-ink").length >= 1, null, { timeout: 3000 }).catch(async (e) => {
+        const now = await saturnAt();
+        const seen = await page.evaluate(([x, y]) => {
+          const at = document.elementFromPoint(x, y);
+          return { under: at ? `${at.tagName}.${at.getAttribute("class") ?? ""} in ${at.closest("[aria-label]")?.getAttribute("aria-label") ?? "nothing labelled"}` : "nothing", pressed: document.querySelector(".area-chart .body[aria-pressed='true']")?.getAttribute("aria-label") ?? "none", tones: [...document.querySelectorAll(".area-chart circle.ink")].map((c) => c.getAttribute("class")).join("; "), peek: document.querySelector(".area-chart [data-peek]")?.getAttribute("data-peek") ?? "none" };
+        }, atHover);
+        throw new Error(`no ink under the pointer: Saturn was at ${atHover}, is at ${now}; ${JSON.stringify(seen)}`, { cause: e });
+      });
       await page.waitForTimeout(300);
       const t = await page.locator('.area-chart .body[aria-label^="Saturn"] .lift').evaluate((e) => getComputedStyle(e).transform);
       assert.notEqual(t, "none", "the mark lifts under the pointer");

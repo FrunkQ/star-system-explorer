@@ -5,7 +5,8 @@
 // where the page has one. Each finished still is kept in memory only (never in a file, Alex 27 Nov), by world, date
 // and size, the oldest let go past a few dozen.
 
-import { WebGPURenderer } from "three/webgpu";
+import type { WebGPURenderer } from "three/webgpu";
+import { openWorkDevice } from "./stage/device.ts";
 import type { TrueTexture } from "./true-look.ts";
 import type { CarryTable } from "./stirred-carry.ts";
 import { carryOnGpu } from "./stirred-gpu.ts";
@@ -24,38 +25,10 @@ const kept = new Map<string, TrueTexture>();
 let gpu: Promise<WebGPURenderer | null> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Whether the renderer's device is drawn in software. */
-function softwareDevice(r: WebGPURenderer): boolean {
-  const b = r.backend as { gl?: WebGL2RenderingContext; device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } } | null };
-  let name = "";
-  if (b.gl) {
-    const ext = b.gl.getExtension("WEBGL_debug_renderer_info");
-    name = String(b.gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : b.gl.RENDERER) ?? "");
-  } else if (b.device?.adapterInfo) {
-    const i = b.device.adapterInfo;
-    name = `${i.vendor ?? ""} ${i.architecture ?? ""} ${i.description ?? ""}`;
-  }
-  return /swiftshader|llvmpipe|software/i.test(name);
-}
-
 function renderer(): Promise<WebGPURenderer | null> {
-  gpu ??= (async () => {
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 1;
-      const r = new WebGPURenderer({ canvas, antialias: false });
-      await r.init();
-      // A software device (SwiftShader, llvmpipe: no graphics card, as in CI) takes minutes over a still and holds
-      // the page's own drawing up meanwhile; it keeps the unstirred face (the processor's still is WS5b).
-      if (softwareDevice(r)) {
-        r.dispose();
-        return null;
-      }
-      return r;
-    } catch {
-      return null;
-    }
-  })();
+  // A software device (SwiftShader, llvmpipe: no graphics card, as in CI) keeps the unstirred face (the processor's
+  // still is WS5b).
+  gpu ??= openWorkDevice({ hardware: true }).then((d) => d?.renderer ?? null, () => null);
   return gpu;
 }
 
@@ -86,7 +59,8 @@ async function work(q: StirWork, move: Transferable[] = []): Promise<StirAnswer>
   const w = theWorker();
   if (!w) {
     if (q.op === "pack") return { id: 0, packed: packCarry(q.table) };
-    return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
+    if (q.op === "compose") return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
+    return { id: 0, error: "folds are composed by stirred-folds-runner.ts" };
   }
   const id = ++asked;
   return new Promise((done) => {

@@ -83,6 +83,11 @@ function hash3<S>(o: Ops<S>, i: S, j: S, k: S): S {
   return permute(o, o.add(permute(o, o.add(permute(o, mod289(o, k)), mod289(o, j))), mod289(o, i)));
 }
 
+/** A 2D lattice point's hash with a seed, 0 to just under 1 (the material library's textures, materials/texture-recipe.ts). */
+export function hash2<S>(o: Ops<S>, i: S, j: S, seed: number): S {
+  return o.mul(hash3(o, i, j, o.k(((seed % PERIOD) + PERIOD) % PERIOD)), o.k(1 / PERIOD));
+}
+
 /**
  * The gradient at a lattice point of hash h, turned by `alpha`: a point of a Fibonacci spiral on the unit sphere
  * (an even spread of directions) swung by alpha towards the spiral's eastward tangent. Unit length.

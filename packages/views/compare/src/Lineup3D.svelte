@@ -1,7 +1,7 @@
 <!--
   The size comparison stood up as globes (Alex, 24 Nov): the same lineup, the same places and sizes, each body a globe
   turning on its own axis, leaning by its own tilt, its own way round. 3D: shaded in its chart colour with a graticule
-  to read the turn by. Wireframe: the graticule alone. True: lit from the side against black space, with the world's
+  to read the turn by. Wireframe: each globe or lump through the shared Wireframe looks (wire-look.ts, WF1). True: lit from the side against black space, with the world's
   own surface where the kernel can read it (GM seat, this system's worlds) and its rings. Drawn straight on, so sizes
   are the lineup's whatever the distance. The labels, the limb and the picking stay with the lineup's own drawing.
 -->
@@ -15,7 +15,7 @@
   import { untrack } from "svelte";
   import { readTrueWorld, trueAirs, trueSurfaces } from "../../body/src/true-store.ts";
   import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, ringEdge, spinAt, createStage, trueLook, flowAtWidth, type AirFlow, type GpuItem, type GpuRing, type LineupView, type Stage, type StageCamera, type StageScene, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
-  import { canvasScale, cycleAt, reachKm, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { canvasScale, cycleAt, reachKm, type WireLook, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -25,6 +25,7 @@
     height,
     base,
     look,
+    wire = "lines",
     view,
     pace,
     colour,
@@ -43,6 +44,8 @@
     /** The baseline's height from the top, px: each globe sits on it. */
     base: number;
     look: "3d" | "true" | "wireframe";
+    /** Wireframe's look (WF1, wire-look.ts): each globe through the shared looks. */
+    wire?: WireLook;
     view: LineupView;
     /** "same": each globe one turn in SECONDS_PER_TURN of watching (a labelled aid for comparing). "clock": each turns at
      * its own real spin on the picture's clock (CLK1), so a stopped clock stands them still. */
@@ -202,7 +205,7 @@
 
   // Anything the globes are built from changed: the stage draws again.
   $effect(() => {
-    void [stage, placed, look, view, pace, width, height, base, surfaces, stars, lumps, clock, colour, held];
+    void [stage, placed, look, wire, view, pace, width, height, base, surfaces, stars, lumps, clock, colour, held];
     untrack(() => stage?.invalidate());
   });
 
@@ -232,7 +235,12 @@
       deepest = Math.max(deepest, reach + 10);
       const c: Vec3 = [p.x - width / 2, height / 2 - (p.cy ?? base - p.r), 0];
       const f = globeFrame(i.tilt_rad, view, turnAngle(i.day_h));
-      if (look !== "wireframe") {
+      if (look === "wireframe") {
+        // Wireframe (WF1): the globe or lump itself through the shared looks, turned by its own frame, in the view's ink
+        // (the lineup's pale fills vanish on the chart's ground).
+        const lump = lumps.get(i.key);
+        items.push({ id: i.key, rel: c, radius: p.r, frame: f, colour: rgb(ink), ...(lump ? { mesh: smallBodyMesh(lump, i.key) } : {}) });
+      } else {
         // True: the body's face from the one door every True view uses (true-body.ts), so each new look shows here too.
         // A world not read is the plain grey of the system's True; 3D keeps the chart's colour.
         // A live star's face on the picture's clock (CLK1): its age at the campaign's epoch plus the clock's seconds,
@@ -247,13 +255,12 @@
         const lump = lumps.get(i.key);
         items.push({ id: i.key, rel: c, radius: p.r, frame: f, ...face, ...(lump ? { mesh: smallBodyMesh(lump, i.key) } : {}) });
       }
-      // Wireframe: every line, see-through. 3D: the near side only, drawn over the shaded globe; a lump turns by its own
-      // shape, and a sphere's lines would float off it.
-      if (look !== "true" && p.r >= 6 && !(look === "3d" && lumps.has(i.key)))
+      // 3D: the graticule's near side only, drawn over the shaded globe; a lump turns by its own shape, and a sphere's
+      // lines would float off it.
+      if (look === "3d" && p.r >= 6 && !lumps.has(i.key))
         for (const g of graticule(f, c, p.r)) {
           const colour = g.kind === "line" ? ink : mark;
-          if (look === "wireframe") lines.push({ points: g.points, colour });
-          else for (const run of nearSide(g.points, c)) lines.push({ points: run, colour, over: true });
+          for (const run of nearSide(g.points, c)) lines.push({ points: run, colour, over: true });
         }
       if (look !== "true") for (const r of i.rings ?? []) for (const e of [r.inner_km, r.outer_km]) lines.push({ points: ringEdge(f, c, (e / i.radius_km) * p.r), colour: faint });
     }
@@ -267,6 +274,7 @@
         rings: lines,
         ground: token("--sse-chart-ground", "--sse-ground"),
         ...(look === "true" ? { light: { from: [-0.75, 0.45, 0.6] } } : look === "3d" ? { light: { from: [-0.6, 0.5, 0.9], ambient: 0.35, ground: true } } : {}),
+        ...(look === "wireframe" ? { wire: { look: wire, line: ink, light: [-0.6, 0.5, 0.9] as Vec3 } } : {}),
         // True through the shared finish (VP1): high range, AgX and dither as every True view; no glare straight on.
         ...(look === "true" ? { finish: { glare: false } } : {}),
       },
@@ -275,7 +283,7 @@
   }
 </script>
 
-<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
+<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-wire={look === "wireframe" ? wire : undefined} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
 
 <style>
   .globes {

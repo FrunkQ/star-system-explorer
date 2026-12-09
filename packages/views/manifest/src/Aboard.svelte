@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { FUEL_FIELDS, fuelGauges, shipRecordOf, tonnesWords, factOf, type FuelShip, type FuelTank, type NavShip, ABOARD, CARGO, PERSON, STATES, STATE_WORDS, aboard, ageNow, crewAboard, daysWords, entryFrom, entryId, lifeSupport, lifeSupportFrom, startingValues, secondsToYears, eyesShow, secrecyRelevant, tableOf, type AboardEntry, type AboardState, type IntentResult, type Json, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, fuelGauges, shipRecordOf, tonnesWords, factOf, type FuelShip, type FuelTank, type NavShip, ABOARD, CARGO, PERSON, STATES, STATE_WORDS, aboard, ageNow, crewAboard, daySpanWords, entryFrom, entryId, lifeSupport, lifeSupportFrom, startingValues, secondsToYears, eyesShow, secrecyRelevant, tableOf, type AboardEntry, type AboardState, type IntentResult, type Json, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "../../constructs/src/words.ts";
 
@@ -90,12 +90,12 @@
   const whyNot = (r: IntentResult) => (r.status === "refused" ? r.reason : r.status === "pending" ? "sent to the GM" : r.status === "error" ? r.message : "");
   const setKnownOf = (address: string) => async (c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> => {
     const r = await session.send({ kind: "set_known", address, ...c, at_yr: await knownAt() });
-    if (r.status === "applied") return (ws.revision++, { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) });
+    if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: whyNot(r) };
   };
   async function undoKnown(undo: string): Promise<string | null> {
     const r = await session.send({ kind: "undo_known", undo, at_yr: await knownAt() });
-    return r.status === "applied" ? (ws.revision++, null) : whyNot(r);
+    return r.status === "applied" ? null : whyNot(r);
   }
   let lastShown = $state<string | null>(null);
   const hidden = $derived((part === "crew" ? here.people : here.cargo).filter((e) => landmarkOf(e.address) !== "known").map((e) => e.address));
@@ -115,7 +115,6 @@
 
   async function done(msg: string | null) {
     note = msg;
-    ws.revision++;
   }
 
   let adding = $state(false);
@@ -264,7 +263,7 @@
     {:else}
       <p data-life>
         {#if support.first}
-          {support.first.store === "oxygen" ? "Oxygen" : support.first.store === "water" ? "Water" : "Food"} runs out first, in <b data-first-days>{daysWords(support.first.days)}</b>, for {support.drawing} {support.drawing === 1 ? "person" : "people"} awake.
+          {support.first.store === "oxygen" ? "Oxygen" : support.first.store === "water" ? "Water" : "Food"} runs out first, in <b data-first-days>{daySpanWords(support.first.days)}</b>, for {support.drawing} {support.drawing === 1 ? "person" : "people"} awake.
         {:else}
           No oxygen, water or food is listed aboard.
         {/if}
@@ -273,11 +272,11 @@
       <ul class="headings">
         {#each support.headings as h (h.heading)}
           <li data-heading={h.heading}>
-            <div class="heading"><b>{h.heading.charAt(0).toUpperCase() + h.heading.slice(1)}</b> <span class="mono" data-heading-days>{h.days === null ? "not used" : daysWords(h.days)}</span>{#if h.first}<span class="muted small">{h.first} runs out first</span>{/if}</div>
+            <div class="heading"><b>{h.heading.charAt(0).toUpperCase() + h.heading.slice(1)}</b> <span class="mono" data-heading-days>{h.days === null ? "not used" : daySpanWords(h.days)}</span>{#if h.first}<span class="muted small">{h.first} runs out first</span>{/if}</div>
             {#if depth !== "curious"}
               <ul class="stores">
                 {#each support.stores.filter((s) => h.stores.includes(s.store)) as s (s.store)}
-                  <li data-store={s.store}><span>{s.store}</span> <span class="mono">{valueWords(Math.round(s.kg))} kg</span> <span class="muted">{s.days === null ? "not used" : daysWords(s.days)}</span>{#if s.use_kg_day > 0}<span class="muted small"> · {Number(s.use_kg_day.toPrecision(3))} kg a day</span>{/if}</li>
+                  <li data-store={s.store}><span>{s.store}</span> <span class="mono">{valueWords(Math.round(s.kg))} kg</span> <span class="muted">{s.days === null ? "not used" : daySpanWords(s.days)}</span>{#if s.use_kg_day > 0}<span class="muted small"> · {Number(s.use_kg_day.toPrecision(3))} kg a day</span>{/if}</li>
                 {/each}
               </ul>
             {/if}

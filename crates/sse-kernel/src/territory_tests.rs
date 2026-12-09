@@ -10,7 +10,7 @@ fn ask(k: &mut Kernel, v: serde_json::Value) -> serde_json::Value {
 
 fn layer_pack(reach_pc: f64) -> serde_json::Value {
     serde_json::json!({
-        "format": "sse.pack/1", "id": "test.powers", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "test.powers", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"overlays": [
             {"id": "so.powers", "label": "Powers of the Reach", "areas": {

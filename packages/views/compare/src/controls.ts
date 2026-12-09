@@ -9,6 +9,4 @@ export const COMPARE_CONTROLS: ViewControlsSpec = {
   seen: { above: true, tilted: true, edge: true, free: true },
   scale: { readable: true, real: true },
   opens: { scale: "real" },
-  // WF1: the lineup moves onto the shared Wireframe looks with the world stage (its step A); Lines until then.
-  wireLooks: "The lineup draws Wireframe as Lines for now",
 };

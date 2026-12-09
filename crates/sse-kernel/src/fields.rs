@@ -66,7 +66,7 @@ pub(crate) fn read_system(
     run: Option<&SystemRun>,
     sheet: &sse_reference::Reference,
 ) -> Result<Response, Response> {
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
@@ -81,7 +81,12 @@ pub(crate) fn read_system(
     let sol: Vec<sse_field::SolField> = if is_sol {
         sheet
             .constant("m_p")
-            .and_then(|mp| sse_field::solar_system(&set, mp).ok())
+            .and_then(|mp| {
+                (*sse_kept::get::<sse_field::SolarSystem>(&(&set, mp)))
+                    .clone()
+                    .ok()
+                    .map(|f| f.0)
+            })
             .unwrap_or_default()
     } else {
         vec![]
@@ -171,7 +176,12 @@ pub(crate) fn read_system(
             radial_diffusion_d0_per_s: 0.0,
             polarity: 0.0,
         };
-        let mut r = sse_field::read(&body, &set).map_err(|e| err("bad_field", e))?;
+        // Kept (stage `field.read`): the dose integrals were most of the op,
+        // and the screens ask the same system again and again (audit
+        // `slow-work-2026-12-06` item 13).
+        let mut r = (*sse_kept::get::<sse_field::Read>(&(&body, &set)))
+            .clone()
+            .map_err(|e| err("bad_field", e))?;
         if field == "unresolved" {
             r.stand_ins.push("no magnetic moment fact yet (MF2 has not resolved this world), so it is read as having no field of its own".into());
         }
