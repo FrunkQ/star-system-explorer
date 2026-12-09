@@ -99,6 +99,8 @@ export interface SurfaceFrame {
    * unit directions in the site's frame, and each star's light as a share of the home star's, times its colour.
    */
   stars?: { key: string; dirs: Float32Array; light: Float32Array };
+  /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
+  starSky?: [number, number, number];
   /**
    * True look, from the view's quality controller (true-run.ts, recipe land-true): the glare ladder's rungs and size,
    * the drawing size, and at rest the running mean's frame index and the sub-pixel shift (VP4 part 2b, VP5).
@@ -196,6 +198,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Shared uniforms.
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunRgb = uniform(new Vector3(1, 1, 1));
+  // The night sky's light on level ground per unit sunlight (GpuDraw.starSky): a moonless night's light.
+  const uStarSky = uniform(new Vector3(0, 0, 0));
   // The eye's height above the site's datum, m.
   const uEyeZ = uniform(0);
   const uExp = uniform(1);
@@ -303,7 +307,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const skyLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => {
     const h = p ? max(uEyeZ.add(p.z), 0) : uEyeZ;
     const uv = vec2(clamp(uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), 0, 1).mul((IRR_MU - 1) / IRR_MU).add(0.5 / IRR_MU), clamp(h.div(uIrrTop), 0, 1).mul((IRR_H - 1) / IRR_H).add(0.5 / IRR_H));
-    return uSunRgb.mul(texture(eTex, uv).xyz).mul(n.z.mul(0.5).add(0.5));
+    return uSunRgb.mul(texture(eTex, uv).xyz).add(uStarSky).mul(n.z.mul(0.5).add(0.5));
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -737,6 +741,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         starGeom.setAttribute("light", new BufferAttribute(f.stars.light, 3));
         starGeom.computeBoundingSphere();
       }
+      const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
+      uStarSky.value.set(sg[0]!, sg[1]!, sg[2]!);
       stars.visible = isTrue && !!f.stars;
       // The aurora (VP-AU7): shells seen from inside, over the site, in the sky's units.
       if (isTrue && f.aurora && !auroraSky) {

@@ -1,0 +1,71 @@
+{
+ "format": "sse.ground/1",
+ "about": "L7 real ground: measured heights of real worlds, packed onto the surface atlas's tile grid by scripts/build-real-ground.py. Each world lists its level files coarsest first; the kernel reads them only when a request touches that world (crates/sse-builtin/on-demand.txt). Finer than the last level, generated ground fills in and says so. Names are the IAU Gazetteer of Planetary Nomenclature's adopted names (scripts/build-iau-names.py). Each world's sums are the totals of every decoded height per level, so a test proves the kernel decodes exactly what was packed.",
+ "fill": {
+  "slope_gain": 5.5,
+  "corner_m": 3000,
+  "hurst": 1.0,
+  "ridge": 1.0,
+  "why": "Fitted 6 Dec 2026 against Terrain Tiles zoom 12 (SRTM, about 30 m) at Everest, Mont Blanc, the Colorado Rockies and central Kansas: with the map at 19.5 km, what it misses grows with how much the map's local slope varies (its even tilt taken off) times the wavelength up to about 3 km and stays level above; within 0.3 to 1.2 times the real missing relief in every band from 305 m to 19.5 km at all four places. A world whose own finer data fitted a different gain carries fill_gain: Mars 0.5 against MOLA at 463 m, the Moon 0.1 against LOLA at 118 m, Mercury 0.1 (Moon-like, checked only against its 665 m map); Venus has no finer data and keeps this gain. Ridge folds steep ground into crests. Fudge row L7-fill (handover/packages/L7-real-ground.md)."
+ },
+ "kinds": {
+  "planitia": "plains",
+  "planum": "plains",
+  "vastitas": "plains",
+  "palus": "plains",
+  "mare": "plains",
+  "satellite feature": "crater",
+  "mons": "peak",
+  "tholus": "shield",
+  "patera": "shield"
+ },
+ "worlds": {
+  "earth": {
+   "source": "earth-terrain-tiles",
+   "data_spacing_m": 4900,
+   "datum": "mean sea level; the oceans' floors are measured depths",
+   "made_from": "AWS Terrain Tiles zoom 4 GeoTIFF (ETOPO1 and GMTED2010 at this zoom), mosaicked to 8192 x 4096 simple cylindrical; beyond 85.05 degrees of latitude (Web Mercator's edge) the nearest measured row",
+   "files": ["packs/base-sol/ground/earth-L0.srg", "packs/base-sol/ground/earth-L1.srg"],
+   "sums": [-979545684, -3915799756]
+  },
+  "mars": {
+   "fill_gain": 0.5,
+   "source": "mars-mola-463m",
+   "data_spacing_m": 463,
+   "datum": "the areoid (MOLA)",
+   "made_from": "USGS Astrogeology Mars_MGS_MOLA_DEM_mosaic_global_463m.tif",
+   "files": ["packs/base-sol/ground/mars-L0.srg", "packs/base-sol/ground/mars-L1.srg"],
+   "names": "packs/base-sol/ground/names-mars.json",
+   "sums": [-223982260, -894136506]
+  },
+  "mercury": {
+   "fill_gain": 0.1,
+   "source": "mercury-messenger-665m",
+   "data_spacing_m": 665,
+   "datum": "the pack's radius 2439.7 km (the map is against 2439.4 km: 300 m taken off)",
+   "made_from": "USGS Astrogeology Mercury_Messenger_USGS_DEM_Global_665m_v2.tif",
+   "files": ["packs/base-sol/ground/mercury-L0.srg", "packs/base-sol/ground/mercury-L1.srg"],
+   "names": "packs/base-sol/ground/names-mercury.json",
+   "sums": [-61657764, -251280023]
+  },
+  "moon": {
+   "fill_gain": 0.1,
+   "source": "moon-lola-118m",
+   "data_spacing_m": 118,
+   "datum": "a sphere of 1737.4 km (the pack's radius)",
+   "made_from": "USGS Astrogeology Lunar_LRO_LOLA_Global_LDEM_118m_Mar2014.tif",
+   "files": ["packs/base-sol/ground/moon-L0.srg", "packs/base-sol/ground/moon-L1.srg"],
+   "names": "packs/base-sol/ground/names-moon.json",
+   "sums": [-197312820, -795234508]
+  },
+  "venus": {
+   "source": "venus-magellan-4641m",
+   "data_spacing_m": 4641,
+   "datum": "the pack's radius 6051.8 km (the map is against 6051.0 km: 800 m taken off)",
+   "made_from": "USGS Astrogeology Venus_Magellan_Topography_Global_4641m_v02.tif",
+   "files": ["packs/base-sol/ground/venus-L0.srg", "packs/base-sol/ground/venus-L1.srg"],
+   "names": "packs/base-sol/ground/names-venus.json",
+   "sums": [23199851, 96142295]
+  }
+ }
+}

@@ -3,6 +3,8 @@
 // the sensor sees it; this file only points a camera (a gnomonic projection,
 // geometry) and puts words to the numbers. No physics here.
 import { sayNumber } from "./figures.ts";
+import { phaseAt } from "./picture-clock.ts";
+import type { SystemScene } from "./scene.ts";
 
 export interface WindowAsk {
   nav?: import("./route.ts").NavSystem;
@@ -10,6 +12,8 @@ export interface WindowAsk {
   at_s?: number;
   from?: string;
   at_au?: [number, number, number];
+  /** With `from`: stand this far (au, ecliptic) from the body's centre instead of beside it: a moon's place round its planet. */
+  offset_au?: [number, number, number];
   sensor?: string;
   /** The system's address, so the kernel can say how an inline nav's system sits in the galaxy (`frame`). */
   system?: string;
@@ -52,6 +56,39 @@ export interface WindowView {
     evidence: string;
     source?: string;
   } | null;
+}
+
+/** A place the Window looks from: a world NAV carries, or a moon of one (stood at its true place round its planet). */
+export interface WindowFrom {
+  address: string;
+  label: string;
+  /** For a moon: the planet NAV carries, which the kernel is asked to stand `offset_au` from. */
+  planet?: string;
+}
+
+/**
+ * Where the Window can look from (Alex 7 Dec 2026, "Earth from the Moon"): the worlds NAV flies between, each followed
+ * by its moons. NAV carries no moons, so a moon is asked of the kernel as its planet plus the moon's place round it
+ * (`moonOffset`); the moon itself is where the viewer stands, so it is not drawn.
+ */
+export function windowFroms(scene: SystemScene, planets: readonly { address: string; label: string }[]): WindowFrom[] {
+  const out: WindowFrom[] = [];
+  for (const p of planets) {
+    out.push({ address: p.address, label: p.label });
+    for (const m of scene.subjects) if (m.kind === "moon" && m.parent === p.address && m.orbit && m.orbit.a_au > 0) out.push({ address: m.address, label: `${m.label}, round ${p.label}`, planet: p.address });
+  }
+  return out;
+}
+
+/**
+ * A moon's place from its planet's centre at `t_s`, au in the ecliptic frame: its distance and phase in its planet's
+ * plane, turned on at the phase's own rate (the System 3D chart's rule, `phaseAt`), so the two agree on where it is.
+ */
+export function moonOffset(scene: SystemScene, address: string, t_s: number): [number, number, number] | null {
+  const o = scene.subjects.find((s) => s.address === address)?.orbit;
+  if (!o || !(o.a_au > 0)) return null;
+  const t = (phaseAt(o.phase_deg, o.at_s ?? t_s, o.period_s, t_s) * Math.PI) / 180;
+  return [o.a_au * Math.cos(t), o.a_au * Math.sin(t), 0];
 }
 
 export const SENSORS: readonly { id: string; label: string }[] = [

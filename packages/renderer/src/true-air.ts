@@ -1007,10 +1007,28 @@ export const breathe = (): Promise<void> => {
 };
 
 /**
+ * A world's quick first face from its coarse level-0 tiles (Session.coarseGround): its bare ground in its measured
+ * colour and its stains, as `readTrueFace` lays them, with no clouds or air yet. Null for a giant (its face is its
+ * cloud decks) or a world with no ground tiles. A "fast rough one" (Alex): shown at once, the full face takes its place.
+ */
+export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[], record: unknown, body: string, kind?: string): Promise<TrueTexture | null> {
+  if (kind === "cloud-deck" || !tiles.length) return null;
+  const stains = await readStains(k, record);
+  const optics = await readGroundOptics(k, groundRowsOf(record, body));
+  await breathe();
+  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+}
+
+/**
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
+ * `first`: given a giant's face as soon as its decks are coloured, before its storms and curls are read closer (about
+ * a second's work against the whole read's several, up to twenty or more on a busy laptop), so a view shows the
+ * giant in its own colours at once rather than its grey deck tiles while the rest is worked out (9 Dec 2026: the
+ * trailer's grey-banded Jupiter and grey Neptune were that wait). The same face the whole read builds on, not a
+ * second one.
  */
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; ground?: (ground: TrueTexture) => void } = {}): Promise<AirLook | string> {
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; first?: (look: AirLook) => void; ground?: (ground: TrueTexture) => void } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -1052,6 +1070,8 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   await breathe();
   const giant = trueGiant(air.tiles, colours, 128, 64, gg?.tint ?? null, gg?.deep ?? null);
   if (!giant) return groundWhy;
+  if (at_s !== undefined) giant.at_s = at_s;
+  opts.first?.(giant);
   const day = at_s !== undefined ? at_s / constant("day") : 0;
   // Its storms and poles read closer, turned by their winds, with curls at the band edges (giant-detail.ts).
   const detail = opts.detail === false ? null : await readGiantDetail(k, system, body, { ...(at_s !== undefined ? { at_s } : {}), day }, opts.detail_px);

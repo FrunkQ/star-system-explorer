@@ -691,6 +691,9 @@ impl Kernel {
                     aboard: None,
                 },
             )?;
+            // YD19: its states name real mounts and poses.
+            crate::ship_states::check(&d, &sse_physics::read::<sse_nav::build::ShipParts>())
+                .map_err(bad)?;
             // YD0: a kept build records the packs its parts came from, pinned
             // by the fingerprint the stack was loaded with.
             if d.parts_from.is_empty() {

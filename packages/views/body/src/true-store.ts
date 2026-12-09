@@ -4,7 +4,7 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { plumeFacts, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
 import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
@@ -41,6 +41,11 @@ export const truePlumes = new Watched<PlumeFacts>();
 export const trueSaid = new Watched<string[]>();
 /** Its clouds, ground under them, air and shape. */
 export const trueAirs = new Watched<TrueAir>();
+/**
+ * A world's quick first face, from its coarse level-0 ground (`readRoughWorld`): drawn while the full face is read,
+ * never in its place once it has come. Only a view's picture reads it; postcards and reference shots wait for the face.
+ */
+export const trueRough = new Watched<TrueTexture>();
 
 /** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
 export function onTrue(key: string, f: () => void): () => void {
@@ -111,6 +116,31 @@ export function onStirred(fn: (key: string, was: TrueTexture, still: TrueTexture
   return () => void stirredListeners.delete(fn);
 }
 
+const roughReading = new Map<string, Promise<void>>();
+/**
+ * A world's quick first face into `trueRough`, once, unless its face is already in the store (Alex: always a picture,
+ * a "fast crap one" first is fine). Mars's coarse ground comes in about 1.2 s natively where the full face's ground
+ * takes 2.7 s and its air more; a giant has none (its face is its cloud decks). Concurrent asks share the read.
+ */
+export async function readRoughWorld(ctx: Pick<ViewContext, "session">, system: string, address: string): Promise<void> {
+  const key = `${system}|${address}`;
+  const face = trueSurfaces.get(key);
+  if ((face && typeof face !== "string") || trueRough.has(key) || !ctx.session.coarseGround) return;
+  const on = roughReading.get(key);
+  if (on) return on;
+  const p = (async () => {
+    const r = await ctx.session.coarseGround!(system, address);
+    if (!r.ok) return;
+    const f = trueSurfaces.get(key);
+    if (f && typeof f !== "string") return;
+    const tex = await readRoughFace(ctx.session as unknown as FaceReader, r.tiles, r.record ?? null, address, r.kind);
+    const now = trueSurfaces.get(key);
+    if (tex && !(now && typeof now !== "string")) trueRough.set(key, tex);
+  })().catch(() => {}).finally(() => roughReading.delete(key));
+  roughReading.set(key, p);
+  return p;
+}
+
 /**
  * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks), plumes,
  * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
@@ -151,9 +181,16 @@ export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: s
             : (t as unknown as Record<string | symbol, unknown>)[p],
     });
     const quick = hooks.quick ?? clockRunning;
+    // A giant's coloured decks first (9 Dec 2026): shown while its storms, curls and stirring are worked out, only where
+    // nothing of this world is shown yet (an older face of an edited world stays until the new one is whole) and while
+    // this read is still the one wanted. Its finer ground is none: a giant has no ground.
+    const first = (l: { tex: TrueTexture }) => {
+      if (trueSurfaces.has(key) || wanted.get(key) !== picture) return;
+      trueSurfaces.set(key, l.tex);
+    };
     // The ground alone goes to the asker only while this is still the world's read wanted.
     const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
-    const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
+    const f = await readTrueFace(reader, system, address, { first, ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
     readGen.set(key, gen);

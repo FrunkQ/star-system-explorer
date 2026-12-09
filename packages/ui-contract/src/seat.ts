@@ -184,9 +184,13 @@ export function tableSeat(): Seat {
   return { id: "table", label: "Table", audience: "everyone", authority: "player", may_send: [], sealed: false };
 }
 
-/** The table in a shared session (V4/V5): sees "everyone", and may ask the GM to set a value (never applied without approval). */
+/**
+ * The table in a shared session (V4/V5): sees "everyone", and may ask the GM to set a value or type a name over
+ * anything, a feature found on a world included (GU3d: players rename by over-typing); never applied without
+ * approval unless the GM auto-approves it. The kernel's table seat (`sse-trigger` `Seat::table`) matches.
+ */
 export function sharedTableSeat(): Seat {
-  return { ...tableSeat(), may_send: ["set_value"] };
+  return { ...tableSeat(), may_send: ["set_value", "rename"] };
 }
 
 /** `inner` is `outer` or lies inside it (address segments, not string prefixes). */

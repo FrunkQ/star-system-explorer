@@ -147,12 +147,15 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -1538,9 +1541,17 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them. L7: a real world's land and sea are
+        // its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
         let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
-            &s, &env, &u.seed, epoch_gyr, b.oceans,
+            &s,
+            &env,
+            &u.seed,
+            epoch_gyr,
+            b.oceans,
+            measured.as_ref().map(|m| m.world.as_str()),
         )))
         .clone();
         let mut x = x;

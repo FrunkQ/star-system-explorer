@@ -51,6 +51,7 @@ impl Kernel {
             at_s,
             from,
             at_au,
+            offset_au,
             sensor,
             system,
         }: args::WindowView,
@@ -61,6 +62,7 @@ impl Kernel {
             at_s,
             from.as_deref(),
             at_au,
+            offset_au,
             sensor.as_deref(),
         )?;
         let f = match (fixture.as_deref(), system, self.universe.as_ref()) {

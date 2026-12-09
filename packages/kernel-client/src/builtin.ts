@@ -8,8 +8,21 @@ export interface BuiltinGlue {
   provide_builtin(path: string, text: string): string;
 }
 
+/** L7: the glue's on-demand pair (measured heights, fetched only when a request needs them). */
+export interface OnDemandGlue {
+  on_demand_wanted(): string;
+  provide_on_demand(path: string, bytes: Uint8Array): string;
+}
+
 interface BuiltinIndex {
-  files: Record<string, { url: string; sha256: string; bytes: number }>;
+  files: Record<string, { url: string; sha256: string; bytes: number; on_demand?: boolean }>;
+}
+
+/** The built-in files read at start, and where to find the on-demand ones. */
+export interface Builtin {
+  texts: Map<string, string>;
+  /** On-demand path to its URL. */
+  onDemand: Map<string, URL>;
 }
 
 async function readText(url: URL, fresh: boolean): Promise<string> {
@@ -27,15 +40,44 @@ async function readText(url: URL, fresh: boolean): Promise<string> {
  * Start reading every built-in file listed beside the glue at `jsUrl`. Call it as early as possible: the files
  * download while the kernel compiles.
  */
-export function readBuiltin(jsUrl: string): Promise<Map<string, string>> {
+export function readBuiltin(jsUrl: string): Promise<Builtin> {
   const indexUrl = new URL("builtin/index.json", jsUrl);
   return readText(indexUrl, true).then(async (text) => {
     const index = JSON.parse(text) as BuiltinIndex;
+    const all = Object.entries(index.files);
     const entries = await Promise.all(
-      Object.entries(index.files).map(async ([path, f]) => [path, await readText(new URL(f.url, indexUrl), false)] as const),
+      all.filter(([, f]) => !f.on_demand).map(async ([path, f]) => [path, await readText(new URL(f.url, indexUrl), false)] as const),
     );
-    return new Map(entries);
+    const onDemand = new Map(all.filter(([, f]) => f.on_demand).map(([path, f]) => [path, new URL(f.url, indexUrl)] as const));
+    return { texts: new Map(entries), onDemand };
   });
+}
+
+async function readBytes(url: URL): Promise<Uint8Array> {
+  if (url.protocol === "file:") {
+    const fs = await import("node:fs/promises");
+    return new Uint8Array(await fs.readFile(url));
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url.pathname}: ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/**
+ * L7: hand the kernel every on-demand file its last request asked for. Returns how many were handed over (0: the
+ * request needed none, so its answer stands). Throws, in words, for a file the index does not list.
+ */
+export async function provideWanted(glue: OnDemandGlue, onDemand: Map<string, URL>): Promise<number> {
+  const wanted = JSON.parse(glue.on_demand_wanted()) as string[];
+  await Promise.all(
+    wanted.map(async (path) => {
+      const url = onDemand.get(path);
+      if (!url) throw new Error(`the kernel asked for ${path}, which this build does not ship`);
+      const err = glue.provide_on_demand(path, await readBytes(url));
+      if (err) throw new Error(err);
+    }),
+  );
+  return wanted.length;
 }
 
 /** Hand the kernel every built-in file it lacks; throws, in words, if any is still missing. */
