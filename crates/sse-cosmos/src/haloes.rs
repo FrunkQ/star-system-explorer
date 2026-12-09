@@ -327,6 +327,13 @@ impl Haloes<'_> {
     /// cube's galaxies). Bins are drawn from the top down and every draw is
     /// keyed by its bin and its halo's number, so these are exactly the
     /// haloes `cell` gives above the floor.
+    /// The whole cell (every halo above the catalogue's floor) without
+    /// mergers or neighbours: for reports that only want places and masses.
+    pub fn cell_lean(&self, idx: [i64; 3]) -> Cell {
+        let bins = self.bin_table();
+        self.cell_from(idx, &bins, self.params.min_mass, false)
+    }
+
     pub fn cell_above(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
         self.cell_from(idx, bins, floor, false).haloes
     }

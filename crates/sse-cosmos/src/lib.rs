@@ -32,6 +32,7 @@ pub mod slot;
 pub mod star_tree;
 pub mod stars;
 pub mod structure;
+pub mod supply;
 pub mod web;
 pub mod web_light;
 
@@ -166,6 +167,8 @@ mod g6_tests;
 mod gh3_tests;
 #[cfg(test)]
 mod gh4_tests;
+#[cfg(test)]
+mod gw0_tests;
 #[cfg(test)]
 mod gz0_tests;
 #[cfg(test)]

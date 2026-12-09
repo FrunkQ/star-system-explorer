@@ -1,0 +1,10 @@
+# Track GW: galaxies fed by the cosmic web
+
+Owner: thread "Make rings the galaxy's only star formation" (builder). Design `handover/design/SSE4-galaxies-fed-by-the-web-design.md`, accepted by Alex 9 Dec 2026.
+
+| Package | State | Log |
+|---|---|---|
+| GW0 Measure the web's signal | done (rides in the rings PR, no golden) | `handover/packages/GW0-web-signal.md` |
+| GW1 Supply from the web | next, from main after the rings PR merges; takes the fallback of section 4.1 (GW0's decision) | |
+| GW2 One quick estimate | after GW1 | |
+| GW3 Neighbours through time | after GW2 (may share its golden move) | |
