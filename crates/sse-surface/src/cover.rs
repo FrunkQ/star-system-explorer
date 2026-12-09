@@ -1707,6 +1707,9 @@ pub(crate) struct SampleLayer {
     /// PQ19: share of bare ground under a dust mantle, 0 to 255 (255 where
     /// none is worked out, or the ground is not bare).
     pub dust: u8,
+    /// L5: share of bare ground under sand caught on a crater floor, 0 to
+    /// 255.
+    pub sand: u8,
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
@@ -2099,6 +2102,7 @@ impl Layers {
         // The ground under lying snow or frost is the same ground, so its
         // mix holds there too and the frost's edge (PQ15d) mixes from it.
         let mut dust = 1.0;
+        let mut sand_share = 0.0;
         let mut albedo = albedo;
         if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
             if let Some(d) = grid(&self.dust) {
@@ -2135,6 +2139,7 @@ impl Layers {
                         let r = rock.unwrap_or(go.basalt);
                         albedo = sand * r + (1.0 - sand) * albedo;
                         dust *= 1.0 - sand;
+                        sand_share = sand;
                     }
                 }
             }
@@ -2170,6 +2175,7 @@ impl Layers {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
             dust: m::round(dust.clamp(0.0, 1.0) * 255.0) as u8,
+            sand: m::round(sand_share.clamp(0.0, 1.0) * 255.0) as u8,
             wet: m::round(wet.clamp(0.0, 1.0) * 255.0) as u8,
             deposit,
             structure,

@@ -165,6 +165,12 @@ pub struct Tile {
     /// mantled or no mantle is worked out (no air): read as fully mantled.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// L5: share of bare ground under loose sand the wind has gathered on
+    /// crater floors (`streaks.rs`), 0 to 255, its darkness already in
+    /// `albedo`; the ground's materials draw it as rippled sand. Empty where
+    /// none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sand: Vec<u8>,
     /// PQ10a: the top layer's reflectance at 650, 550 and 450 nm, thousandths,
     /// three per sample (0, 0, 0 where the ground is not open airless ice).
     /// `albedo` is its 550 nm value. Empty where no sample has one.
@@ -2030,6 +2036,7 @@ impl Atlas {
         let mut wetness: Vec<u8> = vec![];
         let mut snow: Vec<u8> = vec![];
         let mut dust: Vec<u8> = vec![];
+        let mut sand: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -2090,6 +2097,7 @@ impl Atlas {
                     let fresh_lava =
                         MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
                     dust.push(if fresh_lava { 0 } else { sl.dust });
+                    sand.push(if fresh_lava { 0 } else { sl.sand });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -2223,6 +2231,9 @@ impl Atlas {
         if dust.iter().all(|x| *x == 255) {
             dust.clear();
         }
+        if sand.iter().all(|x| *x == 0) {
+            sand.clear();
+        }
         // The tile's hash: canonical CBOR of its channels as nested tuples,
         // written in one pass (KR5; test `tile_hashes_stream_as_tuples`).
         let hash = {
@@ -2277,6 +2288,12 @@ impl Atlas {
         } else {
             ContentHash::of(&(&hash, &top_rgb)).expect("hash").hex()
         };
+        // L5: a tile with sand on its floors hashes it with the rest.
+        let hash = if sand.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &sand)).expect("hash").hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -2316,6 +2333,7 @@ impl Atlas {
             maturity,
             snow,
             dust,
+            sand,
             top_rgb,
             hash,
         }

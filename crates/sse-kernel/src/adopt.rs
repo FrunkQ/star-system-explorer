@@ -2079,6 +2079,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("sand", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2093,7 +2094,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 15] = [
+    let chans: [(&str, Vec<u8>); 16] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2123,6 +2124,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("maturity", take(&mut t.maturity)),
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
+        ("sand", take(&mut t.sand)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
