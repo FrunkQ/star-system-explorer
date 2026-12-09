@@ -34,3 +34,13 @@ accepted by Alex 9 Dec 2026 (13B). Built on YD17a (reactant mixes, PR 1110): a b
 `ship_sums_tests::stores_keep_their_load_running_parts_last_and_missing_stores_are_named`: a 30 kg antimatter trap
 kept by 20 MW and a projector drawing 10 mg/s under FTL (34.7 days), a hydrolox engine naming its missing h2 and o2
 stores, the keeping power line, and hydrogen plus o2 tanks feeding the same engine with no line.
+
+## check_part, from the Expanse pack's first set (9 Dec)
+
+- A burner that throws only its mix now gives the balances `fuel_j_per_kg` from the sheet's ideal for that mix
+  (`sse_nav::mix::ideal_in`), so the energy books run for a mix no base-tech advance covers (methane and oxygen).
+  One that also `carries` reaction mass gets an `unchecked` line: the energy per kilogram thrown depends on a ratio it
+  does not state, so it should state `fuel_j_per_kg`.
+- A part nothing judges (no mark reads a figure, no balance runs) reads **unjudged**, not real.
+- Test `part_check_tests::the_mix_feeds_the_energy_books_and_a_part_nothing_reads_is_unjudged`, seen red with the mix's
+  energy taken out. No area golden moved.
