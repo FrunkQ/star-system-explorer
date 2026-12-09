@@ -139,6 +139,12 @@ export function starLuxAtTop(flux_w_m2: number, star_k: number): number {
   return flux_w_m2 > 0 ? flux_w_m2 * luminousEfficacy(star_k) : 0;
 }
 
+/** A star's light at a world as the eye weighs it, lux: its flux and temperature (aurora.ts `starFluxAt`), or, where
+ * they are unknown, the Sun's at Earth (callers say so in their words). */
+export function luxOfStar(star?: { flux_w_m2: number; t_k: number } | null): number {
+  return star ? starLuxAtTop(star.flux_w_m2, star.t_k) : starLuxAtTop(constant("S_sun"), constant("T_sun"));
+}
+
 /** The air at a height, per metre and per colour (red, green, blue): what it takes out and what it scatters. */
 export interface AirHere {
   ext: Rgb;
@@ -162,7 +168,7 @@ export function airHere(shape: AirShape | null | undefined, radius_m: number, z_
   const hz = shape.haze && shape.haze.tau > 0 ? shape.haze.tau / shape.scale_height : 0;
   const gas = shape.beta.map((b) => (b * rho) / radius_m) as Rgb;
   const haze = [0, 1, 2].map((c) => (hz * (shape.haze?.albedo[c] ?? 1) * rho) / radius_m) as Rgb;
-  const ext = [0, 1, 2].map((c) => gas[c]! + (hz * rho) / radius_m) as Rgb;
+  const ext = [0, 1, 2].map((c) => gas[c]! + ((shape.absorb?.[c] ?? 0) * rho) / radius_m + (hz * rho) / radius_m) as Rgb;
   return { ext, gas, haze, g: shape.haze?.g ?? 0 };
 }
 
