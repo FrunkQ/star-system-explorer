@@ -9,14 +9,14 @@
     {
       "climate": "a91af0ea746030df15c3c8825dd2bcd0cd9c5bec533c47daa6d8e791d7d7b7fc",
       "condensate": "water",
-      "field": "a65ebdc7251fdc24b82be1f3c002ba68860a01d23aba22e448a51bed81a81f69",
+      "field": "cafeb8e0f2a2d3f764286137dd6186f9379f5f37aaa421a65ce4e7d848d6824a",
       "regime": "earth-like",
       "world": "Earth"
     },
     {
       "climate": "a838ced109e035d1139186bfcc89753b8b3c3f47afcb9c79536278e976897653",
       "condensate": "water",
-      "field": "c177371ad126e69cd4621739af63bee1d0fae69fc162bfef4c41cb6f20f15ed1",
+      "field": "e0b905f6ab5a48abf4dc1289063a0e70141eff50815a7a280afadcb67e646b87",
       "regime": "thin-air",
       "world": "Mars"
     },
@@ -30,21 +30,21 @@
     {
       "climate": "a94f3db9c81de8112043cfb4faeff2ca3cc88efece00ae02ca854759245958d2",
       "condensate": "methane",
-      "field": "23f5326d13b26d72f972382514d093548c37fe108b572d3728a8847ff8b58541",
+      "field": "4064061e41e03566e812b29b10c14a3c0dcdba71fb223b5894684a87c73d27dc",
       "regime": "slow-rotator",
       "world": "Titan"
     },
     {
       "climate": "914395845a24ea1902bf3cfeac5906b6d71259a78e55a25935fe0125fb86a30d",
       "condensate": "water",
-      "field": "8cfccf1d8b244675fa581cba48ef3f1c20dd6e9d6a1b2a3fb20ffe963c5807a0",
+      "field": "ac74719b70f1cb341369b263dd81bccaebf337f0d677e74e706f3d380261c450",
       "regime": "tidally-locked",
       "world": "Locked temperate world"
     },
     {
       "climate": "b9429ca901b78d91e324fdd4fdc22d8eab073b9cfe88821dda7ab1130a83f9f8",
       "condensate": "water",
-      "field": "c13ac649aa19f6422c17a16301659db6776b29c76da0f0abbbb21963c26045dd",
+      "field": "7acaf7b637ae11d36132f421e74cae3f8774d2c5c4a6a8826d4b5296ea4d3fca",
       "regime": "fast-rotator",
       "world": "Fast-spinning Earth"
     },
@@ -58,7 +58,7 @@
     {
       "climate": "7c1d9fc0c4af1a35f25241332e66baccc520251e19ba4932c19f6de266fa824d",
       "condensate": "ammonia",
-      "field": "ccb5e522dfe5e3605394a83242fb2792ec92ed67c4c843765f234b948367a532",
+      "field": "b101d8b3fb08f986e5e21576db131bb2a21f52057e3a0ec4a11f99280605e049",
       "regime": "banded-giant",
       "world": "Jupiter"
     }

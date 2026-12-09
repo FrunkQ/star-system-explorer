@@ -777,34 +777,44 @@ fn a_driven_dwarf_never_comes_away_from_its_lobe() {
 /// pulsar. Its spin never passes the period the gas pushes it towards, nor
 /// the orbit at its own surface.
 ///
-/// System 47 since the draw change of 6 Dec 2026: most such pairs come
-/// apart at the supernova kick (6 of 160 systems stay bound and recycle,
-/// against 2 of 40 with the old draws), and system 10's no longer does.
+/// The first system that stays bound and recycles: most such pairs come
+/// apart at the supernova kick (6 of 160 stay bound), so a pinned system
+/// (10, then 47) loses its pulsar whenever the draws move.
 #[test]
 fn a_fed_neutron_star_is_recycled_to_milliseconds() {
-    let n = Node::Pair {
-        a: Box::new(Node::Star {
-            address: "u:t/sys:47/star:0".into(),
-            mass_msun: 15.0,
-        }),
-        b: Box::new(Node::Star {
-            address: "u:t/sys:47/star:1".into(),
-            mass_msun: 1.5,
-        }),
-        separation_au: 4.0,
-        eccentricity: 0.0,
+    let run = |k: u32| {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: 15.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: 1.5,
+            }),
+            separation_au: 4.0,
+            eccentricity: 0.0,
+        };
+        age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            13_700.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap()
     };
-    let l = age_node(
-        &n,
-        sse_formation::hurley::Z_SUN,
-        13_700.0,
-        &[],
-        &star_set(),
-        &BinaryRules::default(),
-        &PairSettings::default(),
-        &sse_core::draw::Seed::from_text("sse4"),
-    )
-    .unwrap();
+    let l = (0..400)
+        .map(run)
+        .find(|l| {
+            l.rows
+                .iter()
+                .any(|r| r.accretion.as_ref().is_some_and(|a| a.spin_period_s > 0.0))
+        })
+        .expect("a pair that stays bound and recycles in 400 systems");
     let fed: Vec<&Accretion> = l
         .rows
         .iter()
@@ -990,6 +1000,13 @@ fn a_companion_inside_a_star_is_engulfed() {
 /// nothing alive left is not stepped at a dead star's main-sequence pace.
 #[test]
 fn remnants_drawn_together_meet_their_end() {
+    // Two black holes drawn together by the waves until they touch (not a
+    // star swallowing its companion before either collapses).
+    let two_holes_merge = |e: &crate::epoch::TimeEvent| {
+        e.kind == "merger"
+            && e.why.contains("last chirp")
+            && e.why.matches("black hole").count() >= 3
+    };
     let pair = |k: u32, m1: f64, m2: f64, a: f64| {
         let n = Node::Pair {
             a: Box::new(Node::Star {
@@ -1017,8 +1034,28 @@ fn remnants_drawn_together_meet_their_end() {
     };
     let lines = [
         ("two white dwarfs", two(3.0, 1.5, 0.08, 0.0, 13_700.0, &[])),
-        ("a white dwarf and a neutron star", pair(32, 12.0, 1.2, 3.0)),
-        ("two black holes", pair(7, 25.0, 22.0, 3.0)),
+        // The first system whose white dwarf gives steadily to its neutron
+        // star (an ultracompact X-ray binary); most part at the kick.
+        (
+            "a white dwarf and a neutron star",
+            (0..400)
+                .map(|k| pair(k, 12.0, 1.2, 3.0))
+                .find(|l| {
+                    l.events
+                        .iter()
+                        .any(|e| e.kind == "ultracompact-x-ray-binary")
+                })
+                .expect("an ultracompact X-ray binary in 400 systems"),
+        ),
+        // The first system whose two black holes stay bound and merge (a
+        // kick or the winds can part them first).
+        (
+            "two black holes",
+            (0..400)
+                .map(|k| pair(k, 25.0, 22.0, 3.0))
+                .find(|l| l.events.iter().any(two_holes_merge))
+                .expect("two black holes that merge in 400 systems"),
+        ),
         (
             "a neutron star and a black hole flung apart",
             pair(6, 20.0, 15.0, 2.0),
@@ -1057,10 +1094,20 @@ fn remnants_drawn_together_meet_their_end() {
         "{:?}",
         kinds(1)
     );
+    // The two holes become one that carries both masses; how heavy each
+    // hole is depends on the drawn winds and kicks, so the check is against
+    // the merger's own total.
     let bh = lines[2].1.rows.last().unwrap();
+    let total = lines[2]
+        .1
+        .events
+        .iter()
+        .find(|e| two_holes_merge(e))
+        .and_then(|e| e.numbers.get("total_mass").copied())
+        .expect("the merger names its total");
     assert!(
-        bh.b.is_none() && bh.a.phase == "black hole" && bh.a.mass_msun > 14.0,
-        "{bh:?}"
+        bh.b.is_none() && bh.a.phase == "black hole" && (bh.a.mass_msun / total - 1.0).abs() < 1e-9,
+        "{bh:?} from {total} solar masses"
     );
 }
 

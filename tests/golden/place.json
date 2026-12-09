@@ -22,9 +22,9 @@
       ],
       "class": "surface/temperate-ocean",
       "fit": 0.0,
-      "hash": "31902bb75e409e9270f1a17ba0c414380aaa86aad12c4f051a78497ab3949c68",
+      "hash": "fb3994e2f1f14d1ace248922874b5aac2c322e32bc97c43bd83aed4d9fd21d1e",
       "interventions": [],
-      "label": "surface/ice-open-equator",
+      "label": null,
       "outcome": "closest_here",
       "system": "sun"
     },

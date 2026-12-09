@@ -99,13 +99,14 @@ fn impossible_requests_say_what_blocks_them() {
         "{:?}",
         r.blocking
     );
-    // The closest world it found is drawn, so its label is too (cold
-    // desert or open-equator ice, about evenly): it is a world, and not the
-    // ocean asked for.
+    // The closest world it found is drawn, so its label is too: cold
+    // desert, open-equator ice, or none (since PR 1074 open-equator ice
+    // needs 220 to 273 K, and a 33 to 50 K world has no class yet). It is
+    // never the ocean asked for.
     assert!(
         r.label
             .as_deref()
-            .is_some_and(|l| l.starts_with("surface/") && l != "surface/temperate-ocean"),
+            .is_none_or(|l| l.starts_with("surface/") && l != "surface/temperate-ocean"),
         "{:?}",
         r.label
     );

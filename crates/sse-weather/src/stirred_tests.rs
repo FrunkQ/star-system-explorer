@@ -110,7 +110,12 @@ fn carried_aspect(w: &str, day: f64, id: &str, r0: f64) -> (f64, f64, f64) {
     let k = Carrier::new(&gs, &c, &l, day - tau - 1.0, day);
     let s = giant_systems(&gs, &c, Date { day })
         .into_iter()
-        .find(|s| s.id == id)
+        // `oval:*` takes the first oval of the day: which ovals a giant has
+        // is drawn, so a named one can be gone when the draws move.
+        .find(|s| match id.strip_suffix('*') {
+            Some(prefix) => s.id.starts_with(prefix),
+            None => s.id == id,
+        })
         .expect("storm");
     let v = Vortex::of(&s);
     let rr = 0.5 * v.size_km;
@@ -140,9 +145,20 @@ fn ws4_a_storms_outline_keeps_its_shape_for_a_renewal() {
     // An outline at 0.8 of a storm's radius, carried back one renewal and read where the storm stands today, keeps
     // the kernel's aspect within 5 per cent (design section 9). Without a storm turning as one body the band's
     // shear acts twice and Jupiter's comes out at 1.73.
+    // Saturn's ovals are drawn and come and go: the first day from 1000 on
+    // (in steps of 250) that has one.
+    let saturn_day = (0..80)
+        .map(|k| 1000.0 + 250.0 * k as f64)
+        .find(|d| {
+            let gs = base_settings();
+            giant_systems(&gs, &world("Saturn"), Date { day: *d })
+                .iter()
+                .any(|s| s.id.starts_with("oval:"))
+        })
+        .expect("an oval on Saturn within 20000 days");
     for (w, day, id) in [
         ("Jupiter", 20000.0, "oval:4:0"),
-        ("Saturn", 1000.0, "oval:-6:0"),
+        ("Saturn", saturn_day, "oval:*"),
     ] {
         let (got, want, worst) = carried_aspect(w, day, id, 0.8);
         assert!(
