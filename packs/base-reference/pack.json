@@ -23013,6 +23013,40 @@
      "note": "the first reaction split by an accelerator (Cockcroft and Walton, 1932)"
     },
     {
+     "id": "proton-lithium-6",
+     "names": {
+      "physics": "proton-lithium-6 fusion",
+      "plain": "hydrogen and lithium-6",
+      "story": "p-Li6"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h1",
+       "n": 1,
+       "kept_as": "h2"
+      },
+      {
+       "of": "li6",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he3",
+       "n": 1
+      },
+      {
+       "of": "he4",
+       "n": 1
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "chung-atomic-rockets",
+     "note": "aneutronic; the helium-3 it makes can burn with deuterium. The fuel of Atomic Rockets' hydrogen-lithium-6 fusor"
+    },
+    {
      "id": "proton-proton",
      "names": {
       "physics": "proton-proton chain (four protons to helium-4)",
@@ -23906,6 +23940,12 @@
      "text": "Chevallier, M. and Polarski, D. 2001, Int. J. Mod. Phys. D 10, 213: accelerating universes with scaling dark matter (w = w0 + wa (1 - a))",
      "status": "verified",
      "doi": "10.1142/S0218271801000822"
+    },
+    {
+     "id": "chung-atomic-rockets",
+     "text": "Chung, W. Atomic Rockets, projectrho.com: the Engine List pages (chemical, electric, nuclear thermal, antimatter, fusion and pulse drives), read 9 Dec 2026. The drives the mixes are checked against, and the hydrogen-lithium-6 fusor that names the proton-lithium-6 mix",
+     "status": "verified",
+     "url": "https://www.projectrho.com/public_html/rocket/enginelist3.php"
     },
     {
      "id": "clark1972-ignition",

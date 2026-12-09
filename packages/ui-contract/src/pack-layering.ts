@@ -16,6 +16,12 @@ const rows = new Map(table.keys.map((k) => [k.key, k]));
 /** How packs layer a key (the key table, settings door SD1): whole, by_id or by_value; undefined for a key it does not know. */
 export const keyRule = (key: string): string | undefined => rows.get(key)?.rule;
 
+/** One "refers to" row of the key table (push to the store, PS2): in a thing of this key (of family `in` under it),
+ * the ids at path `at` name things of the families `to`. The walker itself is the kernel's (`plan_push`). */
+export interface RefersTo { in?: string; at: string; to: string[] }
+/** A key's "refers to" rows; undefined when it has none, so it goes to the store only as a whole pack. */
+export const refersTo = (key: string): RefersTo[] | undefined => (rows.get(key) as { refers_to?: RefersTo[] } | undefined)?.refers_to;
+
 /** Whether a clash is under a by-id key, which the kernel refuses until the higher pack names it in `replaces`. */
 export const refusedClash = (c: Clash): boolean => keyRule(c.thing.split("/")[0]!) === "by_id";
 

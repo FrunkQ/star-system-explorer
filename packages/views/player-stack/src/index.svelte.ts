@@ -11,6 +11,7 @@ import PlayerText from "./PlayerText.svelte";
 import PlayerReadout from "./PlayerReadout.svelte";
 import PlayerPicture from "./PlayerPicture.svelte";
 import PlayerLink from "./PlayerLink.svelte";
+import PlayerStill from "./PlayerStill.svelte";
 import { playerSystem3d } from "../../system-3d/src/index.svelte.ts";
 import { playerSurface } from "../../surface/src/index.svelte.ts";
 import { playerBody } from "../../body/src/index.svelte.ts";
@@ -97,4 +98,16 @@ export const playerLink: PlayerView = {
   mount: (el, ctx, scene) => mountPlayer(PlayerLink, el, ctx, scene),
 };
 
-export const PLAYER_STACK: readonly PlayerView[] = [playerChart, playerCard, playerTable, playerText, playerReadout, playerSystem3d, playerSurface, playerPicture, playerLink, playerBody, playerAtlas];
+// A photograph sent in place of a live picture (PV2): it takes the sent box; it has no controls, so it is a picture at any stop.
+export const playerStill: PlayerView = {
+  id: "sse.view.still",
+  version: "0.1.0",
+  scene: "player",
+  box: "fill",
+  tiers: ["text"],
+  inputs: [],
+  params: [],
+  mount: (el, ctx, scene) => mountPlayer(PlayerStill, el, ctx, scene),
+};
+
+export const PLAYER_STACK: readonly PlayerView[] = [playerChart, playerCard, playerTable, playerText, playerReadout, playerSystem3d, playerSurface, playerPicture, playerLink, playerBody, playerAtlas, playerStill];

@@ -20,7 +20,7 @@ export type Response = { "type": "hello", kernel_version: string, protocol: stri
  * Set when a universe is open and the stack changed: the change is
  * chronicled, so it moves the state hash and replays.
  */
-adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: Array<string>, } | { "type": "pack_fingerprints", fingerprints: Array<string>, } | { "type": "universe_opened", root: string, manifest_id: string, } | { "type": "caller_set", seat: string, audience: string, } | { "type": "authored", event_id: string, affected: Array<string>, state_hash: string, 
+adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: Array<string>, } | { "type": "pack_fingerprints", fingerprints: Array<string>, } | { "type": "push_planned", plan: unknown, pack?: unknown, fingerprint?: string, renamed?: Record<string, string>, refused?: string, } | { "type": "universe_opened", root: string, manifest_id: string, } | { "type": "caller_set", seat: string, audience: string, } | { "type": "authored", event_id: string, affected: Array<string>, state_hash: string, 
 /**
  * A freely typed tag (`tag.<name>`) the stack did not declare: it
  * joined the campaign's own tags (TG1).
