@@ -68,3 +68,40 @@ vector/wireframe will need a similar view in window. And chart - something quite
   its own ink, Vector with a beam glow; Chart ruled (every fifth square line heavier) and numbered along its top and
   left edges.
 - Checked in `tests/ui/local-galaxy.e2e.mjs`; screens in `sse4/handover-screens/LG1-screens/overlays/`.
+
+## LG2: stars in motion (Alex 6 Dec: "each star has a vector"; built from 9 Dec)
+
+On branch `claude/project-thread-c0zq2q`; no PR while the open-PR backlog is cleared (Alex 9 Dec).
+
+- **LG2a, every star's arrow.** Local galaxy map: each star and placed system draws where its present
+  velocity (`local_stars` v_kms, closed-form orbit) takes it in a chosen span: 10,000 years by default
+  (100,000 years drew arrows longer than a 10 pc map), 100,000 years, a million years, or none; measured
+  against the centre system or the local standard of rest. `motionOnMap`, `arrowHead` in
+  `ui-contract/local-map.ts`.
+- **LG2b, galaxies drift.** Galaxies nearby: each non-satellite galaxy's drift against ours
+  (`sky_from_here` drift_kms, the web's Zel'dovich velocity) as an arrow over 100 Myr, 1 Gyr (default) or
+  5 Gyr, comoving (the expansion taken out); the card says how fast it nears or leaves us. Satellites keep
+  their orbits (Play) as their motion. `driftEnd` in `galaxies-nearby.ts`.
+- **LG2c, the stream.** `local_stars` takes `until_myr` (at most 1 Myr on) and adds `stream`: every star
+  whose orbit brings it inside the reach in the window, frame by frame of the fill (pins throughout), with
+  enter, leave and closest time and distance (closest found on the straight line and refined once on both
+  orbits), the real close passes inside the galaxy's `encounter_pc` as `close-pass` flows from the
+  system's star to the passer's, and `expected_crossings` / `expected_passes` from the event layer's
+  statistical rate for the same reach and window. Level row `star-stream` (packs/base-cosmos/levels.json,
+  plug-in `cosmos.stars.stream`), held to the engine harness: closure against the statistical rate
+  (1.20 in the test, tolerance 0.5), order of looking, and two ends (the nearest pass read from both
+  stars agrees to a micro-parsec and a tenth of a year).
+- **Walk fault fixed at the cause (sse-cosmos `walk_centre`).** A frame's stars are drawn at its start
+  and then go round with the disc, but the walk read the observer's present place in the grid of the
+  frame's start, so it sat behind the observer by the disc's turn since then, about 22 pc at the Sun's
+  radius by a frame's end: a 5 pc read late in a frame found 2 of its 63 nearest stars. The walk now
+  carries the observer back to the frame's start on the local standard of rest's circle, and widens by
+  the old disc's dispersion times the time since the frame opened (`walk_drift_pc`, at most about 5 pc).
+  Now 61 of 63; the two missed are halo stars at 192 and 302 km/s (test
+  `y1_tests::a_walk_late_in_a_frame_finds_the_nearest_stars`, red before). **Core golden moves:** one
+  `sky_from_here` line of `tests/golden/contract.jsonl` (a late-frame sky read now finds stars it
+  missed) and one `local_stars` line of `tests/golden/areas/grand-zoom.jsonl`. Core lane: one at a time.
+
+Next: close passes collapsed to reality in `site_history` (a real pass inside a read window replaces the
+drawn ones for that window, no double counting, kept when found), a rare pass stripping or swapping an
+outer world, and the stream on the map in play.

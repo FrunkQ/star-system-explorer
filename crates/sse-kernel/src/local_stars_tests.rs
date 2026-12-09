@@ -120,3 +120,258 @@ fn a_system_with_no_slot_says_so_and_a_bad_reach_is_refused() {
     let bad = send(&mut k, json!({"op": "local_stars", "radius_pc": 500.0}));
     assert_eq!(bad["code"], "bad_request", "{bad}");
 }
+
+/// LG2: the stream through a reach agrees with reads at its own dates.
+#[test]
+fn the_stream_says_who_enters_leaves_and_how_close_each_comes() {
+    let mut k = adopted();
+    let a = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.0}),
+    );
+    let now = a["local"]["t_myr"].as_f64().unwrap();
+    // Inside one frame of the fill (0.1 Myr), so nobody is redrawn.
+    let t0 = (now / 0.1).floor() * 0.1 + 0.02;
+    let t1 = t0 + 0.06;
+    let r = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.0, "t_myr": t0, "until_myr": t1}),
+    );
+    assert_eq!(r["type"], "local_stars_read", "{r}");
+    let s = &r["local"]["stream"];
+    assert_eq!(s["frames"].as_array().unwrap().len(), 1, "{}", s["frames"]);
+    let passing = s["passing"].as_array().unwrap();
+    // Everyone inside at the start is in the stream, there already.
+    let at_start = r["local"]["stars"].as_array().unwrap();
+    for x in at_start.iter().filter(|x| x["centre"] != true) {
+        let p = passing
+            .iter()
+            .find(|p| p["address"] == x["address"])
+            .unwrap_or_else(|| {
+                panic!("{} inside at the start but not in the stream", x["address"])
+            });
+        assert!(p["enter_myr"].is_null(), "{p}");
+    }
+    let mut entered = 0;
+    let mut checked = 0;
+    for p in passing {
+        let tc = p["closest_myr"].as_f64().unwrap();
+        assert!((t0..=t1).contains(&tc), "{p}");
+        // A read at the closest time finds it at the closest distance.
+        if checked < 6 {
+            let then = send(
+                &mut k,
+                json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.5, "t_myr": tc}),
+            );
+            let x = then["local"]["stars"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|x| x["address"] == p["address"])
+                .unwrap_or_else(|| panic!("{} not found at its closest", p["address"]))
+                .clone();
+            let d = x["distance_pc"].as_f64().unwrap();
+            let want = p["closest_pc"].as_f64().unwrap();
+            assert!((d - want).abs() < 1.0e-3, "{d} against {want}");
+            checked += 1;
+        }
+        if let Some(te) = p["enter_myr"].as_f64() {
+            entered += 1;
+            assert!(te > t0 && te <= tc, "{p}");
+            // Just after it enters it is inside; just before, outside.
+            let d_at = |t: f64, k: &mut Kernel| {
+                let v = send(
+                    k,
+                    json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.5, "t_myr": t}),
+                );
+                v["local"]["stars"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|x| x["address"] == p["address"])
+                    .map(|x| x["distance_pc"].as_f64().unwrap())
+            };
+            if entered <= 2 {
+                assert!(d_at(te + 1e-4, &mut k).unwrap() < 4.0, "{p}");
+                assert!(d_at(te - 1e-4, &mut k).unwrap_or(9.0) > 4.0, "{p}");
+            }
+        }
+    }
+    assert!(checked > 0 && entered > 0, "{checked} {entered}");
+    assert_eq!(
+        send(
+            &mut k,
+            json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.0, "t_myr": t0, "until_myr": t1})
+        ),
+        r,
+        "the same stream twice"
+    );
+    // Too long a window is refused.
+    let bad = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 4.0, "t_myr": t0, "until_myr": t0 + 2.0}),
+    );
+    assert_eq!(bad["type"], "error", "{bad}");
+}
+
+/// LG2's closure with the event layer: stars cross a sphere as often as the
+/// statistical rate the event layer draws passes from, n pi b^2 v (so a
+/// real pass inside a read window replaces a drawn one one for one).
+#[test]
+fn stars_cross_the_reach_at_the_rate_the_statistical_passes_use() {
+    let mut k = adopted();
+    let a = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 8.0}),
+    );
+    let now = a["local"]["t_myr"].as_f64().unwrap();
+    let t0 = (now / 0.1).floor() * 0.1;
+    let reach = 3.0;
+    let r = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": reach, "t_myr": t0, "until_myr": t0 + 1.0}),
+    );
+    let s = &r["local"]["stream"];
+    assert_eq!(s["frames"].as_array().unwrap().len(), 10);
+    let entered = s["passing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["enter_myr"].is_number())
+        .count() as f64;
+    // Density and mean relative speed from the wider read.
+    let stars: Vec<&Value> = a["local"]["stars"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|x| x["centre"] != true)
+        .collect();
+    let n = stars.len() as f64 / (4.0 / 3.0 * std::f64::consts::PI * 512.0);
+    let v_mean = stars.iter().map(|x| norm(v3(&x["v_kms"]))).sum::<f64>() / stars.len() as f64;
+    let pc_myr = v_mean / 0.977_792_221_673_0;
+    let want = n * std::f64::consts::PI * reach * reach * pc_myr * 1.0;
+    assert!(
+        entered > 0.6 * want && entered < 1.6 * want,
+        "{entered} entries against {want:.1} from n pi b^2 v"
+    );
+}
+
+/// LG2: the stream as a level of the one collapse engine, held to the
+/// engine's harness: closure (crossings against the event layer's
+/// statistical rate), order of looking, and two ends to every pass (read
+/// from the passing star, the system's star passes it at the same time and
+/// distance).
+#[test]
+fn the_stream_level_passes_the_engine_harness() {
+    use sse_resolve::harness::{closure, order_free, two_ends, End};
+    use sse_resolve::Thing;
+    let row = crate::levels::levels()
+        .get(crate::levels::STAR_STREAM)
+        .expect("stream row")
+        .clone();
+    let mut k = adopted();
+    let a = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": SYS, "radius_pc": 3.0}),
+    );
+    let now = a["local"]["t_myr"].as_f64().unwrap();
+    let t0 = (now / 0.1).floor() * 0.1;
+    let ask = json!({"op": "local_stars", "centre": SYS, "radius_pc": 3.0, "t_myr": t0, "until_myr": t0 + 1.0});
+    let r = send(&mut k, ask.clone());
+    let s = &r["local"]["stream"];
+    let member = |p: &Value| {
+        let addr: sse_core::Address = p["address"].as_str().unwrap().parse().unwrap();
+        let mut t = Thing::stub(addr, &row.id, row.key.version);
+        if p["enter_myr"].is_number() {
+            t.claims.insert("crossings".into(), 1);
+        }
+        t
+    };
+    let passing = s["passing"].as_array().unwrap();
+    let children: Vec<Thing> = passing.iter().map(member).collect();
+    let expected = s["expected_crossings"].as_f64().unwrap();
+    let stock = [("crossings".to_string(), expected.round() as u64)]
+        .into_iter()
+        .collect();
+    let ratio = closure(&row, &stock, &children).unwrap_or_else(|e| panic!("{e}"));
+    eprintln!(
+        "stream closure {ratio:.2}: {} crossings, {expected:.1} expected",
+        s["crossings"]
+    );
+
+    // Order of looking: each member read back from a fresh stream read is the same.
+    let keys: Vec<sse_core::Address> = passing
+        .iter()
+        .filter(|p| p["enter_myr"].is_number())
+        .take(3)
+        .map(|p| p["address"].as_str().unwrap().parse().unwrap())
+        .collect();
+    assert!(!keys.is_empty());
+    let mut k2 = adopted();
+    order_free(&keys, |addr| {
+        let v = send(&mut k2, ask.clone());
+        v["local"]["stream"]["passing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["address"] == addr.to_string())
+            .map(member)
+            .ok_or_else(|| format!("{addr} gone"))
+    })
+    .unwrap();
+
+    // Two ends: the nearest pass in the window, read from both stars.
+    let near = passing
+        .iter()
+        .filter(|p| p["frame"].is_number())
+        .min_by(|x, y| {
+            x["closest_pc"]
+                .as_f64()
+                .unwrap()
+                .total_cmp(&y["closest_pc"].as_f64().unwrap())
+        })
+        .unwrap();
+    let centre: sse_core::Address = r["local"]["centre"]["star"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let other: sse_core::Address = near["address"].as_str().unwrap().parse().unwrap();
+    let b = near["closest_pc"].as_f64().unwrap();
+    let tc = near["closest_myr"].as_f64().unwrap();
+    let frame = near["frame"].as_i64().unwrap();
+    let (fa, fb) = (frame as f64 * 0.1, (frame + 1) as f64 * 0.1);
+    let back = send(
+        &mut k,
+        json!({"op": "local_stars", "centre": other.to_string(), "radius_pc": b + 0.5, "t_myr": fa.max(t0), "until_myr": fb.min(t0 + 1.0)}),
+    );
+    let seen = back["local"]["stream"]["passing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["address"] == centre.to_string())
+        .unwrap_or_else(|| {
+            panic!(
+                "the system's star is not in its passer's stream: {}",
+                back["local"]["stream"]
+            )
+        })
+        .clone();
+    let end = |from: &sse_core::Address, to: &sse_core::Address, b: f64, t: f64| End {
+        flow: "close-pass".into(),
+        from: from.clone(),
+        to: to.clone(),
+        // Distance to a micro-parsec and time to a tenth of a year.
+        amount: (b * 1.0e6).round() as u64 * 100_000_000 + ((t - t0) * 1.0e7).round() as u64,
+    };
+    two_ends(
+        &[end(&centre, &other, b, tc)],
+        &[end(
+            &centre,
+            &other,
+            seen["closest_pc"].as_f64().unwrap(),
+            seen["closest_myr"].as_f64().unwrap(),
+        )],
+    )
+    .unwrap();
+}

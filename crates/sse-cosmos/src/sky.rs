@@ -15,7 +15,7 @@
 //! galaxy envelope (`Local::gas_pc3`), over the gas column that gives one
 //! magnitude, scaled by the gas's metallicity (dust follows metals).
 
-use crate::stars::{StarSystem, Stars};
+use crate::stars::{StarSystem, Stars, KMS_PC_MYR};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
@@ -145,11 +145,44 @@ impl Stars<'_> {
         self.sky_walk_part(radii_pc, observer, t_myr, None)
     }
 
-    /// The walk's centre: the observer in grid coordinates (pc) in the
-    /// frame holding `t_myr`.
+    /// The walk's centre: where the stars round the observer at `t_myr`
+    /// were drawn, in grid coordinates (pc). A frame's stars are drawn at its
+    /// start, each in its cell, then go round on their own orbits, which near
+    /// the observer turn with the disc's rotation curve there, not with the
+    /// grid (`cell_rotation_kms_kpc` is a fixed convention). So the observer
+    /// is carried back to the frame's start on the local standard of rest's
+    /// circle and read in the grid then. Before LG2 the observer's own place
+    /// was read in the grid of the frame's start, which left the walk behind
+    /// it by the disc's whole turn since the frame began (about 22 pc at the
+    /// Sun's radius by a frame's end): a 5 pc read late in a frame found 2 of
+    /// its 63 nearest stars.
     pub fn walk_centre(&self, observer: [f64; 3], t_myr: f64) -> [f64; 3] {
-        let frame = self.frame_of(t_myr);
-        self.to_grid(observer, frame as f64 * self.params.frame_myr)
+        let t0 = self.frame_of(t_myr) as f64 * self.params.frame_myr;
+        let r = m::hypot(observer[0], observer[1]);
+        let back = if r > 0.0 {
+            let (v_c, _) = self.env.circular(r / 1000.0);
+            -(v_c * KMS_PC_MYR / r) * (t_myr - t0)
+        } else {
+            0.0
+        };
+        let (c, s) = (m::cos(back), m::sin(back));
+        let o = [
+            observer[0] * c - observer[1] * s,
+            observer[0] * s + observer[1] * c,
+            observer[2],
+        ];
+        self.to_grid(o, t0)
+    }
+
+    /// How far a star may have strayed from the local standard of rest since
+    /// its frame opened (pc): the old disc's dispersion (`sigma_r_10` and
+    /// `sigma_z_10` together) for the time since. A walk widens by this, so
+    /// a star drawn just outside a reach and carried into it is found; a
+    /// faster one (a halo star, a few in a hundred) can still be missed late
+    /// in a frame, a soft edge of the frame convention.
+    pub fn walk_drift_pc(&self, t_myr: f64) -> f64 {
+        let t0 = self.frame_of(t_myr) as f64 * self.params.frame_myr;
+        m::hypot(self.params.sigma_r_10, self.params.sigma_z_10) * KMS_PC_MYR * (t_myr - t0)
     }
 
     /// Which octant round a walk's centre (grid pc) a cell's centre lies in:
@@ -184,12 +217,14 @@ impl Stars<'_> {
             walks.push(crate::star_tree::TreeWalk::remains(self, frame));
         }
         let centre = self.walk_centre(observer, t_myr);
+        let drift = self.walk_drift_pc(t_myr);
         let mut out = vec![];
         let mut per = vec![];
         for (class, r) in radii_pc.iter().enumerate() {
             let before = out.len();
+            let r = if *r > 0.0 { *r + drift } else { *r };
             for w in &walks {
-                for (cell, _) in w.cells_within_part(class, centre, *r, part)? {
+                for (cell, _) in w.cells_within_part(class, centre, r, part)? {
                     for s in w.draw(cell, Some(class))? {
                         out.push(Found { system: s, class });
                     }

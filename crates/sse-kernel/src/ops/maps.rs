@@ -629,6 +629,7 @@ impl Kernel {
             t_myr,
             systems,
             limit,
+            until_myr,
         }: args::LocalStars,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -648,6 +649,7 @@ impl Kernel {
                     t_myr: t_myr.unwrap_or(now + elapsed),
                     systems: &systems,
                     limit: limit.unwrap_or(5_000) as usize,
+                    until_myr,
                 },
             )
         })?;

@@ -23,6 +23,28 @@
       "look_keeps": true,
       "facts": "star",
       "below": null
+    },
+    {
+      "id": "star-stream",
+      "about": "LG2: the stars passing through a reach round a system in a window, read from the star field (local_stars with until_myr): each member is a star of the star level at its own address, never a fresh draw, with when it enters, leaves and how close it comes. A close pass is a flow with two ends, from the system's star to the passing star's.",
+      "parent": "star",
+      "child_kind": "sys",
+      "key": { "family": "keyed64", "salt": "cosmos.stars", "version": 2 },
+      "stock": {
+        "type": "expected",
+        "ids": ["crossings"],
+        "tolerance": 0.5,
+        "why": "Crossings are counted against the event layer's statistical rate n pi b^2 v, whose speed is the envelope's dispersion, not the field's own speeds; the star field is itself an expected count until CC6."
+      },
+      "count": { "plugin": "cosmos.stars.stream" },
+      "share": null,
+      "place": { "plugin": "cosmos.stars.orbit" },
+      "life": null,
+      "flows": [{ "name": "close-pass", "to": "star" }],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": false,
+      "facts": "stream",
+      "below": null
     }
   ]
 }

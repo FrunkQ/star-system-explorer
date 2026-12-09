@@ -2738,7 +2738,7 @@ G5 through the kernel (night sky design, Y7a): one 10 pc star cell of the campai
 
 ## `local_stars`
 
-LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). Read only.
+LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default the campaign's now), where it is from the centre and its velocity against the centre (km/s), from each star's own orbit in closed form. The centre is a campaign system (at its star slot), a star's address, a galactic position, or (none) the Sun's radius. The campaign systems in `systems` are placed at their star slots. Nearest first, at most `limit` (default 5,000). With `until_myr` (at most 1 Myr on), also the stream through the reach in that window: who enters, leaves and how close each comes, and the real close passes among them. Read only.
 
 - medium, reads
 - Answers: `local_stars_read`
@@ -2752,6 +2752,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 | `t_myr` | `Option<f64>` | optional |  |
 | `systems` | `Option<Vec<String>>` | optional |  |
 | `limit` | `Option<u32>` | optional |  |
+| `until_myr` | `Option<f64>` | optional | LG2: read the stream through the reach from `t_myr` to this date (Myr). |
 
 ## `sky_from_here`
 

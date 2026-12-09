@@ -25,7 +25,14 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "cosmos.stars.life",
         "sse_cosmos::stars: a star's birth and life from its mass and metals",
     ),
+    (
+        "cosmos.stars.stream",
+        "sse_kernel::local_stars::stream: the stars whose orbits bring them through a reach in a window, frame by frame of the fill",
+    ),
 ];
+
+/// LG2: the stream level's id.
+pub const STAR_STREAM: &str = "star-stream";
 
 /// The built-in levels files, in load order.
 pub const FILES: &[&str] = &["packs/base-cosmos/levels.json"];

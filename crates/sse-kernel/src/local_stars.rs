@@ -31,6 +31,8 @@ pub(crate) struct Ask<'a> {
     pub t_myr: f64,
     pub systems: &'a [String],
     pub limit: usize,
+    /// LG2: read the stream through the reach from `t_myr` to here too.
+    pub until_myr: Option<f64>,
 }
 
 /// pc per Myr to km/s.
@@ -114,6 +116,20 @@ pub(crate) fn local_stars(
         (None, None) => {
             let p = st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], t);
             (p, lsr(st, p))
+        }
+    };
+    // LG2: the centre at another time: a star on its orbit; a place on the
+    // local standard of rest's circle through it.
+    let centre_at = |tt: f64| -> ([f64; 3], [f64; 3]) {
+        match &centre_star {
+            Some(s) => (s.orbit.xyz(tt), s.orbit.velocity(tt)),
+            None => {
+                let r = m::sqrt(obs[0] * obs[0] + obs[1] * obs[1]).max(1e-9);
+                let w = (obs[0] * obs_v[1] - obs[1] * obs_v[0]) / (r * r);
+                let (c, sn) = (m::cos(w * (tt - t)), m::sin(w * (tt - t)));
+                let p = [obs[0] * c - obs[1] * sn, obs[0] * sn + obs[1] * c, obs[2]];
+                (p, lsr(st, p))
+            }
         }
     };
     let ax = crate::sky::axes(obs);
@@ -204,6 +220,19 @@ pub(crate) fn local_stars(
     rows.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let total = rows.len();
     rows.truncate(ask.limit);
+    let stream = match ask.until_myr {
+        Some(t1) => Some(stream(
+            st,
+            pins,
+            centre_addr.as_deref(),
+            &centre_at,
+            t,
+            t1,
+            ask.radius_pc,
+            &system_of,
+        )?),
+        None => None,
+    };
     let r_kpc = m::sqrt(obs[0] * obs[0] + obs[1] * obs[1]) / 1000.0;
     Ok(serde_json::json!({
         "galaxy": st.galaxy.to_string(),
@@ -221,10 +250,226 @@ pub(crate) fn local_stars(
         "reads": reads,
         "stars": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
         "systems": placed,
+        "stream": stream,
         "axes": "x toward the galaxy's centre in its plane, z toward its north pole, y completing a right-handed set (the way the disc turns); pc from the centre at the date",
         "model": [
             "stars: the galaxy's own fill (G5, through the count tree), every class walked out to the reach, the campaign's pinned stars in their slots (fudge F35)",
             "velocity: each star's epicyclic orbit differentiated in closed form, less the centre's own; km/s in the same axes",
+        ],
+    }))
+}
+
+/// LG2: the longest window the stream reads at once (ten frames of the
+/// fill: 1 Myr at the base rate), so a read stays a few walks.
+pub(crate) const MAX_STREAM_MYR: f64 = 1.0;
+
+/// LG2: the fastest relative speed a passing star is looked for at (km/s).
+/// Disc stars pass the Sun at 20 to 60 km/s; halo stars at up to about
+/// 300, so a halo star crossing a small reach inside one frame can be
+/// missed: the walk widens by this speed over half a frame.
+const STREAM_V_CAP_KMS: f64 = 150.0;
+
+/// Where the centre is, and how it moves, at a time.
+pub(crate) type CentreAt<'a> = dyn Fn(f64) -> ([f64; 3], [f64; 3]) + 'a;
+
+/// One star's pass through a reach: enter or leave is `None` when the star
+/// is already inside when the window opens or still inside when it closes.
+struct Pass {
+    enter: Option<f64>,
+    leave: Option<f64>,
+    closest_myr: f64,
+    closest_pc: f64,
+    speed_pc_myr: f64,
+}
+
+/// One star's straight pass through the reach inside `[a, b]`, refined on
+/// both orbits. `None` when its path in `[a, b]` stays outside.
+fn pass_of(s: &StarSystem, centre_at: &CentreAt, a: f64, b: f64, reach: f64) -> Option<Pass> {
+    let rel = |t: f64| {
+        let (c, cv) = centre_at(t);
+        (sub(s.orbit.xyz(t), c), sub(s.orbit.velocity(t), cv))
+    };
+    // The closest time on a straight line from a time, kept inside [a, b].
+    let closest = |t: f64| {
+        let (p, v) = rel(t);
+        let vv = dot(v, v);
+        let tc = if vv > 0.0 { t - dot(p, v) / vv } else { t };
+        tc.clamp(a, b)
+    };
+    // Twice: the second step on both orbits as they are at the first guess,
+    // so the bend of each orbit over the frame is taken in.
+    let tc = closest(closest(0.5 * (a + b)));
+    let (p, v) = rel(tc);
+    let d = m::sqrt(dot(p, p));
+    if d > reach {
+        return None;
+    }
+    let vv = dot(v, v);
+    let speed = m::sqrt(vv);
+    // |p + v dt| = reach, about the closest point (where p . v = 0 on the line).
+    let (enter, leave) = if vv > 0.0 {
+        let half = m::sqrt((reach * reach - d * d).max(0.0) / vv);
+        (tc - half, tc + half)
+    } else {
+        (f64::NEG_INFINITY, f64::INFINITY)
+    };
+    Some(Pass {
+        enter: (enter > a).then_some(enter),
+        leave: (leave < b).then_some(leave),
+        closest_myr: tc,
+        closest_pc: d,
+        speed_pc_myr: speed,
+    })
+}
+
+/// LG2: the stream through the reach from `t0` to `t1`: every star whose
+/// path comes inside it, when it enters, when it leaves and how close it
+/// comes, frame by frame of the fill (a fill star lives one frame; the
+/// campaign's pinned stars live throughout), and the real close passes
+/// among them: those that come inside the galaxy's encounter distance,
+/// the same distance the event layer's statistical passes are drawn for.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stream(
+    st: &Stars,
+    pins: &[StarSystem],
+    centre_addr: Option<&str>,
+    centre_at: &CentreAt,
+    t0: f64,
+    t1: f64,
+    reach: f64,
+    system_of: &dyn Fn(&str) -> Option<String>,
+) -> Result<serde_json::Value, Response> {
+    if !t1.is_finite() || t1 <= t0 || t1 - t0 > MAX_STREAM_MYR {
+        return Err(err(
+            "bad_request",
+            format!("until_myr must be after t_myr and at most {MAX_STREAM_MYR} Myr after it"),
+        ));
+    }
+    let fm = st.params.frame_myr;
+    let k = kms();
+    let v_cap = STREAM_V_CAP_KMS / k;
+    let close_pc = st.env.params.encounter_pc;
+    let classes = st.params.class_edges_lsun.len() + 1;
+    let mut rows: Vec<(f64, String, serde_json::Value)> = vec![];
+    let mut frames = vec![];
+    let mut reads = 0;
+    let (mut expected, mut expected_close) = (0.0, 0.0);
+    let add = |s: &StarSystem, frame: Option<i64>, a: f64, b: f64, rows: &mut Vec<_>| {
+        let address = s.address.to_string();
+        if centre_addr == Some(address.as_str()) {
+            return;
+        }
+        let Some(Pass {
+            enter,
+            leave,
+            closest_myr: tc,
+            closest_pc: d,
+            speed_pc_myr: speed,
+        }) = pass_of(s, centre_at, a, b, reach)
+        else {
+            return;
+        };
+        // In the centre's axes at the closest time.
+        let (c, cv) = centre_at(tc);
+        let ax_c = crate::sky::axes(c);
+        let at = local(&ax_c, sub(s.orbit.xyz(tc), c));
+        let v = local(&ax_c, sub(s.orbit.velocity(tc), cv)).map(|x| x * k);
+        rows.push((
+            tc,
+            address.clone(),
+            serde_json::json!({
+                "address": address,
+                "pinned": s.pinned,
+                "system": system_of(&address),
+                "frame": frame,
+                "enter_myr": enter,
+                "leave_myr": leave,
+                "closest_myr": tc,
+                "closest_pc": d,
+                "closest_xyz_pc": at,
+                "speed_kms": speed * k,
+                "v_kms": v,
+                "mass_msun": s.mass_msun,
+                "close": d <= close_pc && tc > a && tc < b,
+            }),
+        ));
+    };
+    let mut f = st.frame_of(t0);
+    while (f as f64) * fm < t1 {
+        let a = t0.max(f as f64 * fm);
+        let b = t1.min((f + 1) as f64 * fm);
+        if b > a {
+            let tm = 0.5 * (a + b);
+            let (c, _) = centre_at(tm);
+            let walk = reach + v_cap * 0.5 * (b - a);
+            let (found, _, n) = st
+                .sky_walk_part(&vec![walk; classes], c, tm, None)
+                .map_err(|e| err("bad_request", e))?;
+            reads += n;
+            // The event layer's statistical rate here (n pi b^2 v at the
+            // encounter distance), scaled to the reach: the crossings it
+            // would draw where this read gives the real ones.
+            let place = sse_cosmos::envelope::Place {
+                r_kpc: m::sqrt(c[0] * c[0] + c[1] * c[1]) / 1000.0,
+                phi: m::atan2(c[1], c[0]),
+                z_pc: c[2],
+                t_gyr: tm / 1000.0,
+            };
+            let rate = st.env.local(place, &st.green).encounters_per_myr;
+            let scale = (reach / close_pc) * (reach / close_pc);
+            expected += rate * scale * (b - a);
+            expected_close += rate * (b - a);
+            frames.push(serde_json::json!({"frame": f, "from_myr": a, "to_myr": b}));
+            for s in found.into_iter().map(|x| x.system) {
+                if pins
+                    .iter()
+                    .any(|p| p.cell == s.cell && p.frame == s.frame && p.slot == s.slot)
+                {
+                    continue;
+                }
+                add(&s, Some(f), a, b, &mut rows);
+            }
+        }
+        f += 1;
+    }
+    for p in pins {
+        add(p, None, t0, t1, &mut rows);
+    }
+    // By closest time; ties by address, so the list is the same everywhere.
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    let passes: Vec<serde_json::Value> = rows
+        .iter()
+        .filter(|r| r.2["close"] == true)
+        .map(|r| {
+            serde_json::json!({
+                "flow": "close-pass",
+                "from": centre_addr,
+                "to": r.1,
+                "t_myr": r.2["closest_myr"],
+                "b_pc": r.2["closest_pc"],
+                "v_kms": r.2["speed_kms"],
+                "mass_msun": r.2["mass_msun"],
+            })
+        })
+        .collect();
+    Ok(serde_json::json!({
+        "level": crate::levels::STAR_STREAM,
+        "from_myr": t0,
+        "to_myr": t1,
+        "radius_pc": reach,
+        "close_pc": close_pc,
+        "frames": frames,
+        "reads": reads,
+        "crossings": rows.iter().filter(|r| r.2["enter_myr"].is_number()).count(),
+        "expected_crossings": expected,
+        "expected_passes": expected_close,
+        "passing": rows.into_iter().map(|r| r.2).collect::<Vec<_>>(),
+        "passes": passes,
+        "model": [
+            "each star on its own orbit, the centre on its own (or the local standard of rest's circle): the closest time found on the straight line between them and refined once on both orbits",
+            "a fill star is drawn for one frame of the galaxy's fill (frame_myr); one inside the reach when its frame opens or still inside when it closes has no enter or leave time: the field is redrawn there, not crossed",
+            "a close pass comes inside the galaxy's encounter distance (close_pc), the distance the event layer's statistical passes are drawn for; inside a read window it is the real one",
+            "expected_crossings and expected_passes: what the event layer's statistical rate (n pi b^2 v) gives for the same reach and window, to set against the real crossings and passes",
         ],
     }))
 }

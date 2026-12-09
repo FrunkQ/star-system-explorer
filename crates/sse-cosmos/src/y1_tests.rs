@@ -189,3 +189,79 @@ fn the_tree_is_order_independent() {
         assert_eq!(st.cell(*c, now, &[]).unwrap(), s);
     }
 }
+
+/// LG2: a walk late in a frame finds the stars round the observer then.
+/// The grid turns with the disc, so the stars near an observer at the end
+/// of a frame were drawn round its grid point at the end, not at the start
+/// (before the fix the walk sat some 20 pc behind and lost them).
+#[test]
+fn a_walk_late_in_a_frame_finds_the_nearest_stars() {
+    setup!(st, now, sun, now_myr);
+    // A star near the Sun's radius, followed on its own orbit through the frame.
+    let late = now_myr + 0.095 * st.params.frame_myr / 0.1;
+    let classes = st.params.class_edges_lsun.len() + 1;
+    let p0 = st.from_grid(sun, now_myr);
+    let (wide, _, _) = st.sky_walk(&vec![40.0; classes], p0, now_myr).unwrap();
+    let obs = wide
+        .iter()
+        .map(|f| &f.system)
+        .min_by(|a, b| {
+            let d = |s: &StarSystem| {
+                let q = s.orbit.xyz(now_myr);
+                dist(q, p0)
+            };
+            d(a).total_cmp(&d(b))
+        })
+        .unwrap()
+        .clone();
+    let o = obs.orbit.xyz(late);
+    let near = |found: &[crate::sky::Found]| -> Vec<String> {
+        let mut v: Vec<String> = found
+            .iter()
+            .filter(|f| {
+                let q = f.system.orbit.xyz(late);
+                let d = dist(q, o);
+                d <= 5.0
+            })
+            .map(|f| f.system.address.to_string())
+            .collect();
+        v.sort();
+        v.dedup();
+        v
+    };
+    let (small, _, _) = st.sky_walk(&vec![5.0; classes], o, late).unwrap();
+    let (big, _, _) = st.sky_walk(&vec![60.0; classes], o, late).unwrap();
+    let (a, b) = (near(&small), near(&big));
+    assert!(b.len() > 5, "{} stars within 5 pc", b.len());
+    // Every star the short walk misses strayed from the local standard of
+    // rest faster than the walk allows for (a halo star or the old disc's
+    // tail): the frame convention's soft edge, and never more than a few.
+    let r = sse_core::math::hypot(o[0], o[1]);
+    let (v_c, _) = st.env.circular(r / 1000.0);
+    let lsr = [-v_c * o[1] / r, v_c * o[0] / r, 0.0];
+    let allow = sse_core::math::hypot(st.params.sigma_r_10, st.params.sigma_z_10);
+    let kms = sse_core::sheet::PC / (sse_core::sheet::YR_JULIAN * 1.0e6) / 1000.0;
+    let mut missed = 0;
+    for f in big.iter().filter(|f| {
+        b.contains(&f.system.address.to_string()) && !a.contains(&f.system.address.to_string())
+    }) {
+        let v = f.system.orbit.velocity(late).map(|x| x * kms);
+        let pec = dist(v, lsr);
+        eprintln!(
+            "missed {} at {pec:.0} km/s from the local standard of rest",
+            f.system.address
+        );
+        assert!(
+            pec > allow,
+            "{} missed at only {pec:.0} km/s (allowed {allow:.0})",
+            f.system.address
+        );
+        missed += 1;
+    }
+    assert!(missed * 20 <= b.len(), "{missed} of {} missed", b.len());
+}
+
+fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    sse_core::math::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+}

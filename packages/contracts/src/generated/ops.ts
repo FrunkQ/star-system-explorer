@@ -190,7 +190,7 @@ export const OPS = {
   read_cell_events: { cost: "heavy", reads: true, gm: false, needs: "seat", answers: ["cell_events_read"], args: ["cell", "from_myr", "to_myr", "min_mass_msun", "galaxies", "limit", "kinds"] },
   matter_budget: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["matter_budgeted"], args: ["cell"] },
   star_cell: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["star_celled"], args: ["cell", "t_myr"] },
-  local_stars: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["local_stars_read"], args: ["centre", "position_pc", "radius_pc", "t_myr", "systems", "limit"] },
+  local_stars: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["local_stars_read"], args: ["centre", "position_pc", "radius_pc", "t_myr", "systems", "limit", "until_myr"] },
   sky_from_here: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["sky"], args: ["observer", "position_pc", "t_myr", "limit_mag", "band", "bands", "cone", "max_stars", "galaxies", "stars", "satellite_paths", "galaxy_light", "min_halo_msun", "galaxy_reach_mpc", "points", "nebulae", "part"] },
   sky_glow: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["sky_glowed"], args: ["position_pc", "t_myr", "limit_mag", "band", "bands", "nside"] },
   plan_voyage: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["voyage_planned"], args: ["from", "to", "home", "ship", "minimise", "visited", "known_fuel", "sensed_fuel", "surveyed", "gambles", "fixture", "nav", "system", "at_s", "ports", "depart_s", "links", "only_links", "audience"] },

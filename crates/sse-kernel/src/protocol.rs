@@ -4787,7 +4787,9 @@ pub enum Request {
     /// The centre is a campaign system (at its star slot), a star's address,
     /// a galactic position, or (none) the Sun's radius. The campaign systems
     /// in `systems` are placed at their star slots. Nearest first, at most
-    /// `limit` (default 5,000). Read only.
+    /// `limit` (default 5,000). With `until_myr` (at most 1 Myr on), also
+    /// the stream through the reach in that window: who enters, leaves and
+    /// how close each comes, and the real close passes among them. Read only.
     #[op(
         medium,
         reads,
@@ -4813,6 +4815,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+        /// LG2: read the stream through the reach from `t_myr` to this date (Myr).
+        #[serde(default)]
+        #[ts(optional)]
+        until_myr: Option<f64>,
     },
     /// Y2 (night sky design 4.3): the stars seen from a place at a time down
     /// to a limiting magnitude. The observer is a star system's address, or

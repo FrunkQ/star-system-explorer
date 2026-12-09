@@ -322,7 +322,7 @@ pub struct Stars<'a> {
     pub galaxy: Address,
 }
 
-const KMS_PC_MYR: f64 = 1e3 * 1e6 * sse_core::sheet::YR_JULIAN / sse_core::sheet::PC;
+pub(crate) const KMS_PC_MYR: f64 = 1e3 * 1e6 * sse_core::sheet::YR_JULIAN / sse_core::sheet::PC;
 const G_PC3: f64 = sse_core::sheet::GM_SUN
     * (1e6 * sse_core::sheet::YR_JULIAN)
     * (1e6 * sse_core::sheet::YR_JULIAN)
