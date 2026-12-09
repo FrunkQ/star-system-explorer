@@ -1,6 +1,6 @@
 {
  "format": "sse.landforms/1",
- "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows. Labels (`labels`): Labels for generated features (maps, discovery, naming): by kind (a row id, river, a cave kind), then by group (a row's shape), then default. pattern: {} is the generated word (a kind with no pattern is named '<word> <row name>'); notable: any condition holding marks it on a map unasked. Kinds are rows here, so a pack adds one without code.",
+ "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows. Labels (`labels`): Labels for generated features (maps, discovery, naming): by kind (a row id, river, a cave kind), then by group (a row's shape), then default. pattern: {} is the generated word (a kind with no pattern is named '<word> <row name>'); notable: any condition holding marks it on a map unasked; prominence is the feature's height over the land's own bumps at its size (the ground character's roughness grown by its Hurst exponent), so what stands out is judged against its surroundings on every world; charted_by: the field compared with a catalogued world's surface.charted_m (its pack's fact) to say the feature starts known (empty: never seen from orbit). Kinds are rows here, so a pack adds one without code.",
  "classes": {
   "cell_sizes": 4.0,
   "min_size_m": 1.0,
@@ -877,14 +877,11 @@
   "default": {
    "notable": [
     {
-     "field": "size_m",
-     "at_least": 1000.0
-    },
-    {
-     "field": "height_m",
-     "at_least": 100.0
+     "field": "prominence",
+     "at_least": 3.0
     }
-   ]
+   ],
+   "charted_by": "size_m"
   },
   "river": {
    "pattern": "{} River",
@@ -893,7 +890,8 @@
      "field": "channel_width_m",
      "at_least": 20.0
     }
-   ]
+   ],
+   "charted_by": "channel_width_m"
   },
   "lava-tube": {
    "pattern": "{} Tube",
@@ -902,7 +900,8 @@
      "field": "length_m",
      "at_least": 1000.0
     }
-   ]
+   ],
+   "charted_by": ""
   },
   "passage": {
    "pattern": "{} Caves",
@@ -911,20 +910,12 @@
      "field": "length_m",
      "at_least": 1000.0
     }
-   ]
+   ],
+   "charted_by": ""
   },
   "cinder-cone": {
    "pattern": "{} Cone",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    },
-    {
-     "field": "size_m",
-     "at_least": 500.0
-    }
-   ]
+   "notable": []
   },
   "small-shield": {
    "pattern": "{} Tholus",
@@ -932,34 +923,15 @@
   },
   "sea-stack": {
    "pattern": "{} Stack",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 20.0
-    }
-   ]
+   "notable": []
   },
   "karst-tower": {
    "pattern": "{} Tower",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    }
-   ]
+   "notable": []
   },
   "butte": {
    "pattern": "{} Butte",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    },
-    {
-     "field": "size_m",
-     "at_least": 1000.0
-    }
-   ]
+   "notable": []
   },
   "playa": {
    "pattern": "{} Playa",
@@ -967,30 +939,15 @@
   },
   "sinkhole": {
    "pattern": "{} Sink",
-   "notable": [
-    {
-     "field": "size_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
   },
   "collapse-pit": {
    "pattern": "{} Pit",
-   "notable": [
-    {
-     "field": "size_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
   },
   "pingo": {
    "pattern": "{} Pingo",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 20.0
-    }
-   ]
+   "notable": []
   },
   "alluvial-fan": {
    "pattern": "{} Fan",
@@ -1014,12 +971,7 @@
   },
   "star-dune": {
    "pattern": "{} Dune",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
   }
  },
  "references": []

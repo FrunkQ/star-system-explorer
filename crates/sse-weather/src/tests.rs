@@ -128,6 +128,7 @@ fn the_ground_and_the_sky_read_one_climate() {
             body.oceans,
             &opts.extra(Some(rot)),
             None,
+            None,
         );
         let (c, _) = crate::conditions::from_surface(&ss, &body, &sv.envelope, &x);
         assert_eq!(c, ground.climate.conditions, "{name}: one set of facts");

@@ -33,6 +33,22 @@ export interface ShipDesign {
   look?: unknown;
   /** A model asset: presentation only. */
   model?: string;
+  /** Its named states (YD19): mounts joined, released or let out, poses, spin, and the changes between them. */
+  states?: ShipState[];
+}
+
+/** One named state of a ship (YD19, Shipyard design section 21). Mirrors sse-nav `states::State`. */
+export interface ShipState {
+  id: string;
+  name?: string;
+  /** Mounts that differ from joined, by the clipped part's build key. Releasing takes what hangs off it too. */
+  mounts?: Record<string, "joined" | "released" | { let_out_m: number }>;
+  /** Poses of moving parts, by build key: a pose name on the part's `motion`. */
+  poses?: Record<string, string>;
+  /** Turns a minute about `axis`; `radius_m` where the parts do not give the decks' distance. */
+  spin?: { rpm: number; axis?: [number, number, number]; radius_m?: number };
+  /** The states it can change to, and how long each change takes (seconds). */
+  to?: { state: string; s: number }[];
 }
 
 /** What a craft has aboard now. */
@@ -66,6 +82,8 @@ export interface ShipDesignAbout {
   model: string | null;
   made: "build" | "stated" | "of";
   year: number | null;
+  /** Its state ids, when it has states. */
+  states?: string[];
   parts_from: { id: string; version: string; fingerprint?: string }[];
 }
 

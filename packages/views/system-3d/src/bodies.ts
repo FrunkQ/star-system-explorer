@@ -249,7 +249,10 @@ export function layoutReal(bodies: readonly Body3D[], centreId: string): FrameLa
   const kids = bodies.filter((b) => b.parent === centreId);
   const placed = kids.filter((b) => b.a_m !== null && b.a_m > 0).sort((a, b) => a.a_m! - b.a_m!);
   const unplaced = kids.filter((b) => !placed.includes(b));
-  const outer = placed.length ? placed[placed.length - 1]!.a_m! : 1;
+  // A world with no moons is drawn at the size Readable gives every centre (CENTRE_DRAWN): before, its scale was
+  // ten display units a metre, so the Moon alone was 17 million units across and the camera (60 units out at most)
+  // sat inside it.
+  const outer = placed.length ? placed[placed.length - 1]!.a_m! : centre.radius_m && centre.radius_m > 0 ? (10 * centre.radius_m) / CENTRE_DRAWN : 1;
   const r = (a: number) => (10 * a) / outer;
   const ring = new Map<string, number>();
   const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
@@ -260,6 +263,89 @@ export function layoutReal(bodies: readonly Body3D[], centreId: string): FrameLa
     nodes.push({ id: b.id, parent: centre.id, local: [d * Math.cos(t), d * Math.sin(t), 0] });
   }
   return { centre, placed, unplaced, nodes, ring, inner_m: placed.length ? placed[0]!.a_m! : 0, outer_m: outer, dist: r };
+}
+
+/** Readable draws every frame's centre this large (display units, its radius). */
+export const CENTRE_DRAWN = 0.55;
+
+/** A body of the rest of the system, as seen from a frame: where it is from the frame's centre and its true radius, display units. */
+export interface RestBody {
+  b: Body3D;
+  local: [number, number, number];
+  radius: number;
+}
+
+/**
+ * The rest of the system as seen from a frame (Alex, 7 Dec 2026: from the Moon in True "i cant see teh earth"; "all
+ * system can be there (low low polys in teh distance)", "just spots of the right colour"). A frame lays out only its
+ * centre and what circles it, so from the Moon there was no Earth, from Earth no Sun, and from the star no moons.
+ *
+ * Every body the frame does not lay out is placed where it truly is from the frame's centre, in the frame's display
+ * units at the scale that is true round the centre: Real's own scale, or Readable's (the centre drawn CENTRE_DRAWN
+ * across its true radius, so what lies outside the frame is seen as it would be from beside the centre world).
+ * Readable leaves out what circles a body the frame has laid out on its log scale (a moon of a planet seen from the
+ * star): its true place would sit nowhere near its planet as drawn. Real leaves nothing out.
+ *
+ * One mechanism for any world: parent, siblings, the star, other planets and their moons. Places are worked out down
+ * from the bodies' nearest shared parent, each its distance and phase in its parent's plane (the layout's own rule),
+ * never as one flattened system-wide position (rendering rule 2). A body whose place is spread for display
+ * (`phase_known` false) is left out: a made-up place would tell a lie.
+ */
+export function restOfSystem(bodies: readonly Body3D[], lay: FrameLayout, real: boolean): RestBody[] {
+  const centre = lay.centre;
+  const perUnit = real ? 1 / lay.dist(1) : centre.radius_m && centre.radius_m > 0 ? centre.radius_m / CENTRE_DRAWN : 0;
+  if (!(perUnit > 0) || !Number.isFinite(perUnit)) return [];
+  const byId = new Map(bodies.map((b) => [b.id, b]));
+  const laid = new Set(lay.nodes.map((n) => n.id));
+  // Each body's chain up to the top, itself first.
+  const chain = (b: Body3D): Body3D[] | null => {
+    const out: Body3D[] = [b];
+    for (let up = b.parent; up !== null; ) {
+      const p = byId.get(up);
+      if (!p || out.length > 32) return null;
+      out.push(p);
+      up = p.parent;
+    }
+    return out;
+  };
+  const own = (b: Body3D): [number, number, number] | null => {
+    if (b.parent === null) return [0, 0, 0];
+    if (b.a_m === null || !(b.a_m > 0) || !b.phase_known) return null;
+    const t = (b.phase_deg * Math.PI) / 180;
+    return [b.a_m * Math.cos(t), b.a_m * Math.sin(t), 0];
+  };
+  // A chain's first `stop` steps summed: where its first body is from the chain's body at `stop`.
+  const down = (c: Body3D[], stop: number): [number, number, number] | null => {
+    const p: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < stop; i++) {
+      const o = own(c[i]!);
+      if (!o) return null;
+      p[0] += o[0];
+      p[1] += o[1];
+      p[2] += o[2];
+    }
+    return p;
+  };
+  const from = chain(centre);
+  if (!from) return [];
+  const out: RestBody[] = [];
+  for (const b of bodies) {
+    if (laid.has(b.id)) continue;
+    const c = chain(b);
+    if (!c) continue;
+    // Readable: what circles a body laid out on the log scale (other than the centre) stays with that body's frame.
+    if (!real && c.some((x, i) => i > 0 && x.id !== centre.id && laid.has(x.id))) continue;
+    // Their nearest shared parent: the first of the body's chain that is also in the centre's.
+    const k = c.findIndex((x) => from.includes(x));
+    if (k < 0) continue;
+    const j = from.indexOf(c[k]!);
+    const pb = down(c, k);
+    const pc = down(from, j);
+    if (!pb || !pc) continue;
+    const local: [number, number, number] = [(pb[0] - pc[0]) / perUnit, (pb[1] - pc[1]) / perUnit, (pb[2] - pc[2]) / perUnit];
+    out.push({ b, local, radius: (b.radius_m && b.radius_m > 0 ? b.radius_m : 0) / perUnit });
+  }
+  return out;
 }
 
 export const hasChildren = (bodies: readonly Body3D[], id: string) => bodies.some((b) => b.parent === id && b.a_m !== null);
