@@ -2294,6 +2294,7 @@ fn intents_through_the_api() {
             "set_known",
             "undo_known",
             "add_note",
+            "rename",
             "set_campaign_now",
             "hail"
         ]

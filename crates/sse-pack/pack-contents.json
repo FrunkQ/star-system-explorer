@@ -688,6 +688,14 @@
       "about": "Craft studied on paper but not yet built."
     },
     {
+      "key": "real_ground",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-sol/ground/ground.json",
+      "about": "Measured ground: which real worlds have mapped heights and names, and the fill finer than the map."
+    },
+    {
       "key": "recipes",
       "rule": "by_id",
       "physics": true,

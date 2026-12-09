@@ -79,6 +79,9 @@ FIXTURE_FILES = {
     # Made by scripts/build-postcard-set.mjs. Alex yes 25 Nov 13:22.
     os.path.join("packs", "base-presentation", "postcards.json"),
 }
+# L7 measured ground: heights and IAU gazetteer rows (packs/base-sol/ground). They sit in a sheet home, so any
+# finding there was dropped anyway; reading 13,000 name rows only took the audit past ten minutes.
+MEASURED_DATA = os.path.join("packs", "base-sol", "ground")
 SHEET_HOMES = (HOME, os.path.join("packs", "base-reference"), os.path.join("packs", "base-sol"), os.path.join("crates", "sse-core", "src", "sheet.rs"))
 
 # Quantity catalogue: id, name, canonical value, unit, source, relative
@@ -254,7 +257,7 @@ def _tracked():
 def walk():
     tracked = _tracked()
     for path in _walk_all():
-        if path in FIXTURE_FILES:
+        if path in FIXTURE_FILES or path.startswith(MEASURED_DATA):
             continue
         if path in SHEET_FED:
             yield SHEET_FED[path]

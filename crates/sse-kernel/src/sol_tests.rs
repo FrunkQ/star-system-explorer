@@ -1369,7 +1369,9 @@ fn the_moons_younger_maria_keep_roofed_tubes() {
 /// Mercury, closer to the Sun, weathers faster.
 #[test]
 fn airless_ground_weathers_with_exposure_age() {
-    let mut k = open_sol(&[]);
+    // The young craters checked here are the generated ground's: the Moon's measured map (L7) is switched off.
+    // On the real map no crater carries an age yet, so Tycho and Copernicus are as mature as the maria.
+    let mut k = open_sol(&[("moon", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
@@ -2125,7 +2127,11 @@ fn giants_weather_reads_their_measured_own_heat() {
 /// out (`set_year_mean_anomaly(None)`) both go red.
 #[test]
 fn snow_and_frost_follow_the_date() {
-    let mut k = open_sol(&[]);
+    // The snow belt rule is the generated ground's: Earth's measured map (L7) is switched off here. On the real
+    // map the model freezes the North Sea and the Pacific at 52 N in winter (no ocean currents carry heat north)
+    // while Europe's land beside them stays bare, as it really does, and the polar deserts' thin snow leaves
+    // some Arctic coast bare (handover/packages/L7-real-ground.md, findings).
+    let mut k = open_sol(&[("earth", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
@@ -2173,7 +2179,10 @@ fn snow_and_frost_follow_the_date() {
                     }
                     let b = &mut bands[((la / 2.0) as usize).min(44)];
                     let cov = tile["cover"][idx].as_u64().unwrap();
-                    let sea = cov == 1 || tile["elevation_dm"][idx].as_i64().unwrap() < 0;
+                    // Below the datum is sea only on a world with one: real Mars's northern plains lie
+                    // kilometres below its datum (MOLA, L7) and are dry.
+                    let sea = cov == 1
+                        || (name == "Earth" && tile["elevation_dm"][idx].as_i64().unwrap() < 0);
                     let white = (cov == 4) as u8 as f64;
                     let part = tile["snow"][idx].as_u64().is_some_and(|v| v > 0 && v < 255);
                     if part && !sea {
@@ -2602,6 +2611,86 @@ fn top_layer_colours_icy_ground() {
             > face("Europa", "leading", 0) / face("Europa", "leading", 2),
         "{faces}"
     );
+}
+
+/// GU3d (Alex 6 Dec, "yes to both", "players and GMs can rename any feature,
+/// just over type"): the catalogued Mars says, as a pack fact, how finely it
+/// is charted, so its big features start known and small ones wait to be
+/// found; a name typed over a feature's address (`rename`, or a seat's
+/// `rename` intent) is the name every read shows, and taking it away puts the
+/// generated one back.
+#[test]
+fn catalogued_features_start_known_and_typed_names_win() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let mars = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Mars")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let read = |k: &mut crate::Kernel, min: f64, radius: f64| {
+        let r = send(
+            k,
+            serde_json::json!({"op":"read_ground_character","system":SOL,"body":mars,"quick":true,
+                "site":{"lat_deg":31.3,"lon_deg":20.6,"radius_m":radius,"min_size_m":min}}),
+        );
+        assert_eq!(r["type"], "ground_read", "{r}");
+        r["ground"].clone()
+    };
+    // Keyed small features: known exactly from the charted 15 m up.
+    let g = read(&mut k, 5.0, 2500.0);
+    let small = g["landforms"]["landforms"].as_array().unwrap();
+    assert!(!small.is_empty(), "{g}");
+    let mut seen = [false; 2];
+    for p in small {
+        let big = p["size_m"].as_f64().unwrap() >= 15.0;
+        assert_eq!(p["label"]["known"], big, "{p}");
+        seen[big as usize] = true;
+    }
+    assert_eq!(seen, [true, true], "both sides of the charted size");
+    // A region scan: every stamped feature is far above 15 m.
+    let g = read(&mut k, 400.0, 400_000.0);
+    let stamped = g["landforms"]["stamped"].as_array().unwrap();
+    assert!(!stamped.is_empty(), "{g}");
+    assert!(stamped.iter().all(|p| p["label"]["known"] == true), "{g}");
+    // Prominence decides notable: the feature's height over the land's own
+    // bumps at its size.
+    for p in stamped {
+        let prom = p["height_m"].as_f64().unwrap().abs() / p["relief_m"].as_f64().unwrap();
+        assert_eq!(p["label"]["notable"], prom >= 3.0, "{p}");
+    }
+    // Over-type one.
+    let l = stamped[0]["label"].clone();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"rename","address":l["address"],"text":"Hope Mesa","at_s":0}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    let named = |g: &serde_json::Value| {
+        g["landforms"]["stamped"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["label"]["id"] == l["id"])
+            .map(|p| p["label"]["name"].clone())
+            .unwrap()
+    };
+    assert_eq!(named(&g), "Hope Mesa");
+    // The same through a seat's intent; no text puts the generated name back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":l["address"],"at_yr":0}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    assert_eq!(named(&g), l["name"]);
 }
 
 /// The catalogued Earth, read as the app reads it, grows a solid inner core
