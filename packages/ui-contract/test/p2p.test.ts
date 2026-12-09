@@ -68,6 +68,7 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     // The GM edits: a desktop already in the room and the phone both follow.
     const desk = player("desk");
     await until(() => desk.p.status.state === "live", "desk live");
+    const phoneSystem0 = phone.p.session!.stamp("system");
     const r = await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.55, at_yr: facts.at_yr });
     assert.equal(r.status, "applied");
     const r2 = await gm.send({ kind: "scan_toggle", address: TARN, audience: "everyone", at_yr: facts.at_yr });
@@ -76,6 +77,8 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     await until(() => phone.p.status.state === "live" && (phone.p.status as { seq: number }).seq === host.state().seq && desk.p.status.state === "live" && (desk.p.status as { seq: number }).seq === host.state().seq, "both caught up");
     assert.equal(await phone.p.session!.stateHash(), want);
     assert.equal(await desk.p.session!.stateHash(), want);
+    // KR2c: a replayed change moves the player's stamps as its op says, so the player's screens redraw.
+    assert.notEqual(phone.p.session!.stamp("system"), phoneSystem0, "the phone's system stamp moved with the GM's edit");
     // The players' scene shows the scanned disclosure, computed on their own kernel.
     const gs = await gm.scene(facts.scope, { audience: "everyone" });
     const ps = await phone.p.session!.scene(facts.scope);

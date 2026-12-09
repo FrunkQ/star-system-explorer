@@ -93,8 +93,8 @@
     let live = true;
     // Asked when the box opens and after each change: a person is reading the box, so ahead of the background reads
     // (behind a sweep's reads it took over 20 s, 9 Dec 2026, editing walk).
-    const ask = () => ctx.session.expects!(system, address, ["body.radius"], at_s);
-    void (ctx.session.urgently ? ctx.session.urgently(ask) : ask()).then((r) => {
+    const ask = (s: typeof ctx.session) => s.expects!(system, address, ["body.radius"], at_s);
+    void (ctx.session.urgently ? ctx.session.urgently(ask) : ask(ctx.session)).then((r) => {
       if (!live || !r.ok) return;
       const f = r.fields[0];
       expected = f ? { set: typeof f.set === "number" ? f.set : null, expects: typeof f.expects === "number" ? f.expects : null, ...(f.why ? { why: f.why } : {}) } : null;

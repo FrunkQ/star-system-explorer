@@ -120,7 +120,7 @@ export async function reachIt(session: ViewSession, ask: ReachAsk): Promise<Reac
  */
 export async function resolveWith(session: ViewSession, ask: { system: string; at_yr: number; edits: { address: string; field: string; value: Json }[] }): Promise<{ ok: true; result: SystemResolved } | { ok: false; why: string }> {
   // A person is holding a handle still and waiting for this answer: ahead of every background read (`urgently`).
-  return session.urgently ? session.urgently(() => scratchResolve(session, ask)) : scratchResolve(session, ask);
+  return session.urgently ? session.urgently((s) => scratchResolve(s, ask)) : scratchResolve(session, ask);
 }
 
 async function scratchResolve(session: ViewSession, ask: { system: string; at_yr: number; edits: { address: string; field: string; value: Json }[] }): Promise<{ ok: true; result: SystemResolved } | { ok: false; why: string }> {

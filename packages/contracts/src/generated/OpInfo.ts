@@ -35,6 +35,10 @@ door?: string,
  */
 writes_when?: string, 
 /**
+ * For a write, the scopes of state it can change; absent for a read.
+ */
+touches?: Array<string>, 
+/**
  * Its arguments, in order.
  */
 args: Array<ArgInfo>, };

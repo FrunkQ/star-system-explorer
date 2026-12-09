@@ -1900,9 +1900,11 @@ fn orbit_ground(
 
 /// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
 /// key in the store (the record [`orbit_ground`] asks with: settings, seed,
-/// snapped date and options), its surface record `v`, and its facts and
-/// those of every body it goes round (its star's light reaches its ground).
-/// None outside a call or with keeping off.
+/// snapped date and options: every fact the ground reads, at the atlas's
+/// grain) and its surface record `v`. Not the raw facts: those age every
+/// second (a meteoroid flux moves at its last digit in a day), so hashing them
+/// would redraw every world on every clock step. None outside a call or with
+/// keeping off.
 #[allow(clippy::too_many_arguments)]
 fn picture_key(
     s: &sse_surface::SurfaceSettings,
@@ -1928,11 +1930,6 @@ fn picture_key(
     let mut h = sse_kept::Hashing::new("sse-kernel.picture");
     h.bytes(&atlas.0);
     h.value(v).expect("plain data");
-    let mut at = Some(b.address.clone());
-    while let Some(a) = at {
-        h.value(&facts.get(&a)).expect("plain data");
-        at = a.parent();
-    }
     Some(h.finish().hex())
 }
 
