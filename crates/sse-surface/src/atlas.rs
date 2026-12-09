@@ -2107,7 +2107,7 @@ impl Atlas {
                         let mut rayed = false;
                         for &r in ray_blocks.at(i + 1, j + 1) {
                             let ray = &feats.rays[r as usize];
-                            let sh = ray.share(dc, rk);
+                            let sh = ray.share(dc, rk, self.spacing_m(key.level));
                             if sh > 0.0 {
                                 rayed = true;
                                 for (x, y) in f.iter_mut().zip(ray.factors) {
