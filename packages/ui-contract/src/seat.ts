@@ -29,6 +29,11 @@ export interface ShownPlace extends ViewRecord {
   air?: Json;
   /** The party's ship circling the selected world on the "In orbit" screen (LR4c), by its name; absent: none shown. */
   ship?: string;
+  /**
+   * The system's primary star, by its address in the GM's scene (PV). A players' screen draws the system itself where
+   * the GM's draws the primary, so a camera (`pose.about`) or selection naming it stands by the system there.
+   */
+  star?: string;
   /** Words over the picture (PB6, a Read aloud with "also show on screens"): a plain card the players read. */
   say?: string;
   /** How much of the screen is the player's (PV1, freedom.ts): absent is Adjust. Watch takes no input but sound. */

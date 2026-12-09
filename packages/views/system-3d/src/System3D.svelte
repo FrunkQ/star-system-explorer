@@ -1597,7 +1597,9 @@
     return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
   }
   function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
-    const f = camFrame();
+    // A world whose size this view is not given (a players' screen under fog of war, PV): no metres to stand by, so the
+    // camera's angle, slide and field are taken and its distance is kept where it is.
+    const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
     if (!f) return "this view has no world at its centre to stand the camera by";
     const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: drawnAt });
     if (typeof c === "string") return c;
@@ -1766,6 +1768,8 @@
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
+  data-yaw={Math.round(yaw * 1000) / 1000}
+  data-pitch={Math.round(pitch * 1000) / 1000}
   data-sight={`${Math.round(cx)},${Math.round(cy)}`}
   data-flying={tweening ? "yes" : undefined}
   class:true-look={isTrue && using === "gpu"}
