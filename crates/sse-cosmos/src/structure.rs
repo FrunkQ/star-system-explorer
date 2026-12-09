@@ -132,18 +132,33 @@ pub fn concentration(
     let z = 1.0 / a - 1.0;
     let m200 = mass_at(z);
     let e2 = c.e(a) * c.e(a);
-    // The redshift at which the main progenitor held `mass`.
+    // The redshift at which the main progenitor held `mass`: the history
+    // tabulated once in ln(1+z) from z to 60 (129 points, ln M linear
+    // between them; the mass line never rises into the past), then read by
+    // bisection on the table. A table, not a fresh bisection per guess of
+    // c: the bar check asks for c every ring step (GW speed, 9 Dec).
+    const NZ: usize = 129;
+    let (l0, l1) = (m::ln(1.0 + z), m::ln(61.0));
+    let table: Vec<(f64, f64)> = (0..NZ)
+        .map(|i| {
+            let l = l0 + (l1 - l0) * i as f64 / (NZ - 1) as f64;
+            (l, m::ln(mass_at(m::exp(l) - 1.0).max(1.0e-300)))
+        })
+        .collect();
     let z_of = |mass: f64| {
-        let (mut lo, mut hi) = (z, 60.0_f64);
-        for _ in 0..60 {
-            let mid = 0.5 * (lo + hi);
-            if mass_at(mid) > mass {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
+        let lm = m::ln(mass.max(1.0e-300));
+        if table[NZ - 1].1 > lm {
+            return 60.0;
         }
-        0.5 * (lo + hi)
+        // First point whose mass is at most `mass`.
+        let k = table.partition_point(|p| p.1 > lm).max(1);
+        let (p, q) = (table[k - 1], table[k]);
+        let t = if (p.1 - q.1).abs() > 0.0 {
+            (p.1 - lm) / (p.1 - q.1)
+        } else {
+            0.0
+        };
+        m::exp(p.0 + (q.0 - p.0) * t) - 1.0
     };
     // f(c) = ⟨ρ⟩(<r₋₂)/ρ_crit(z) − C ρ_crit(z₋₂)/ρ_crit(z), rising in c.
     let f = |cc: f64| {
