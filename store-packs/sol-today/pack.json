@@ -1,5 +1,5 @@
 {
-  "format": "sse.pack/1",
+  "format": "sse.pack/2",
   "id": "sse.sol-today",
   "version": "0.3.0",
   "kind": [
@@ -19,7 +19,7 @@
         "count_from": "present",
         "about": "Every date in this pack (flight logs, crews, memorials, the calendar's start) is whole seconds from J2000.0 TT (2000 January 1, 12:00 TT), negative before it. In a universe whose home is the real Sol, the universe's present is defined as J2000.0 TT (SSE4 time design ruling 12A.1), so these are seconds from the present: SSE4 adds its present_s to read them on its one time axis, and the pack never types a universe date."
       },
-      "credit": [
+      "credits": [
         "Catalogue data from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged and filtered; values unchanged.",
         "Trajectories from JPL Horizons, NASA/JPL-Caltech, https://ssd.jpl.nasa.gov/horizons/ .",
         "Craft figures from the NASA NSSDCA Master Catalog, https://nssdc.gsfc.nasa.gov/nmc/ (US government work).",

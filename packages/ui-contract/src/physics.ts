@@ -20,7 +20,7 @@ export interface FlowDoc {
   [other: string]: unknown;
 }
 
-/** The parts of an `sse.pack/1` manifest the editor reads. */
+/** The parts of an `sse.pack/2` manifest the editor reads. */
 export interface PackDoc {
   format: string;
   id: string;
@@ -42,7 +42,7 @@ export interface ParamEdit {
   after: number;
 }
 
-export type RequestStatus = "draft" | "adopted" | "declined" | "superseded";
+export type RequestStatus = "draft" | "opened" | "adopted" | "declined" | "superseded";
 
 /**
  * A proposed physics change, shown as a diff with its effects before anyone
@@ -60,9 +60,6 @@ export interface ChangeRequest {
   /** True while the request comes from a fixture document standing in for Orac. */
   fixture?: boolean;
 }
-
-/** Where the campaign's own physics lives in the stack (always the top pack). */
-export const CAMPAIGN_PACK = "campaign.physics";
 
 /** Every parameter a flow sets, as node → name → value. */
 export function flowParams(f: FlowDoc): { node: string; param: string; value: number }[] {
@@ -107,45 +104,6 @@ export function providerOf(packs: readonly PackDoc[], flow: string): { pack: Pac
     if (doc) return { pack: packs[i]!, doc };
   }
   return undefined;
-}
-
-/**
- * The campaign pack that carries the given flows over the base stack. Each
- * flow replaces the base pack's flow of the same id, explicitly. Returns null
- * when there is nothing to carry (the base physics as shipped).
- */
-export function campaignPack(base: readonly PackDoc[], flows: readonly FlowDoc[], version = "0.1.0"): PackDoc | null {
-  if (!flows.length) return null;
-  const top = base[base.length - 1];
-  const replaces = flows.map((f) => {
-    const p = providerOf(base, f.id);
-    if (!p) throw new Error(`no base pack provides ${f.id}`);
-    return { flow: f.id, pack: p.pack.id, range: `^${p.pack.version}` };
-  });
-  return {
-    format: "sse.pack/1",
-    id: CAMPAIGN_PACK,
-    version,
-    kind: ["physics"],
-    kernel_range: top?.kernel_range ?? "*",
-    licence: "Apache-2.0",
-    replaces,
-    provides: { flows: [...flows] },
-  };
-}
-
-/**
- * The campaign pack that results from adopting `requests` (in order) over the
- * base stack: each flow edited by every adopted request that touches it.
- */
-export function packFor(base: readonly PackDoc[], requests: readonly Pick<ChangeRequest, "flow" | "edits">[]): PackDoc | null {
-  const flows = new Map<string, FlowDoc>();
-  for (const r of requests) {
-    const cur = flows.get(r.flow) ?? providerOf(base, r.flow)?.doc;
-    if (!cur) throw new Error(`no base pack provides ${r.flow}`);
-    flows.set(r.flow, editFlow(cur, r.edits));
-  }
-  return campaignPack(base, [...flows.values()]);
 }
 
 /** Why a request cannot be shown for acceptance, or null. Schema checks only; the kernel validates the rest. */

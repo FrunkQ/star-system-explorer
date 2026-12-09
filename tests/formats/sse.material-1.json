@@ -1,0 +1,39 @@
+{
+  "about": "Shared format cases for sse.material/1 (YD9, the Yard design 10.3). One file, read by the renderer's tests (packages/renderer/test/materials.test.ts) and by any later reader (a Rust check in sse-nav's part reader, the store's checker). `base` is a good material; each case applies `set` (top-level keys replaced; null removes) and expects ok, or a reason containing `error`.",
+  "base": {
+    "format": "sse.material/1",
+    "id": "acme.hull-blue",
+    "name": "Hull blue",
+    "base": "paint-white",
+    "colour": [0.05, 0.12, 0.4],
+    "metallic": 0.2,
+    "roughness": 0.4,
+    "clearcoat": 0.5,
+    "shimmer": 0.2,
+    "shimmer_nm": [300, 600],
+    "glow": 0,
+    "layers": [{"texture": "panels", "scale": 2, "strength": 0.4, "drives": ["colour", "relief"], "relief_m": 0.003}],
+    "why": "a maker's own blue"
+  },
+  "cases": [
+    {"name": "the base material reads", "set": {}, "ok": true},
+    {"name": "a bare id is enough", "set": {"name": null, "base": null, "colour": null, "metallic": null, "roughness": null, "clearcoat": null, "shimmer": null, "shimmer_nm": null, "glow": null, "layers": null, "why": null, "format": null}, "ok": true},
+    {"name": "a wrong format is refused", "set": {"format": "sse.material/2"}, "error": "format must be"},
+    {"name": "an unknown field is refused", "set": {"shader": "void main(){}"}, "error": "unknown field"},
+    {"name": "an id with capitals is refused", "set": {"id": "Acme.Blue"}, "error": "id must be"},
+    {"name": "a material cannot start from itself", "set": {"base": "acme.hull-blue"}, "error": "start from itself"},
+    {"name": "a colour above 1 is refused (linear albedo)", "set": {"colour": [0.2, 1.4, 0.2]}, "error": "colour must be"},
+    {"name": "a display colour string is refused", "set": {"colour": "#2040ff"}, "error": "colour must be"},
+    {"name": "roughness past 1 is refused", "set": {"roughness": 1.5}, "error": "roughness must be"},
+    {"name": "a film thicker first is refused", "set": {"shimmer_nm": [600, 300]}, "error": "shimmer_nm"},
+    {"name": "see-through with a tint and thickness reads", "set": {"see_through": 0.9, "tint": [0.9, 0.95, 0.92], "thickness_m": 0.02, "ior": 1.5}, "ok": true},
+    {"name": "an index of refraction under 1 is refused", "set": {"ior": 0.8}, "error": "ior must be"},
+    {"name": "a light that follows the power reads", "set": {"glow": 0.8, "glow_colour": [1, 0.85, 0.56], "glow_is": "light"}, "ok": true},
+    {"name": "an unknown kind of glow is refused", "set": {"glow_is": "sometimes"}, "error": "glow_is"},
+    {"name": "a coating row id reads", "set": {"coating": "white-paint"}, "ok": true},
+    {"name": "five layers are refused", "set": {"layers": [{"texture": "panels"}, {"texture": "grime"}, {"texture": "bands"}, {"texture": "rivets"}, {"texture": "tiles"}]}, "error": "at most 4"},
+    {"name": "a layer driving an unknown thing is refused", "set": {"layers": [{"texture": "panels", "drives": ["smell"]}]}, "error": "drives must"},
+    {"name": "a layer with an unknown field is refused", "set": {"layers": [{"texture": "panels", "url": "https://x/y.png"}]}, "error": "unknown field"},
+    {"name": "a cut-out layer reads", "set": {"layers": [{"texture": "mesh", "drives": ["cut"]}]}, "ok": true}
+  ]
+}

@@ -76,8 +76,6 @@
         "station_design",
         "station_shapes",
         "craft",
-        "structures",
-        "vessels",
         "builds",
         "nav_ships",
         "recipes",
@@ -93,8 +91,6 @@
         "engines",
         "engine_notes",
         "components",
-        "modules",
-        "drives",
         "palette",
         "tech",
         "weapons",
@@ -117,8 +113,8 @@
         "units",
         "tags",
         "tag_groups",
-        "rules",
-        "sol",
+        "tag_rules",
+        "systems",
         "crews",
         "memorials",
         "in_memory",
@@ -128,12 +124,7 @@
         "record",
         "resources",
         "files",
-        "waiting",
-        "alpha_centauri",
-        "kepler_16",
-        "sirius",
-        "procyon",
-        "61_cygni"
+        "proposed_craft"
       ]
     },
     {
@@ -169,13 +160,14 @@
         "atlas",
         "ship_styles",
         "station_skin",
+        "built_materials",
+        "built_textures",
         "holding_cards"
       ]
     }
   ],
   "neutral": [
     "about",
-    "credit",
     "credits",
     "notice",
     "sources",
@@ -219,28 +211,12 @@
   "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads.",
   "keys": [
     {
-      "key": "61_cygni",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
-    {
       "key": "about",
       "rule": "whole",
       "physics": false,
       "read_by": "both",
       "floor": null,
       "about": "What a pack is."
-    },
-    {
-      "key": "alpha_centauri",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
     },
     {
       "key": "atlas",
@@ -265,6 +241,22 @@
       "read_by": "screens",
       "floor": null,
       "about": "Built craft."
+    },
+    {
+      "key": "built_materials",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Surface materials for built things (sse.material/1, the material library). Looks only: the coating a material names is the one thing physics may read, and nothing reads it yet."
+    },
+    {
+      "key": "built_textures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Procedural textures for built things (sse.texture/1 recipes, the material library)."
     },
     {
       "key": "calendar",
@@ -313,14 +305,6 @@
       "read_by": "both",
       "floor": "base-cosmology",
       "about": "Cosmology: expansion, matter, the present age."
-    },
-    {
-      "key": "credit",
-      "rule": "whole",
-      "physics": false,
-      "read_by": "both",
-      "floor": null,
-      "about": "Credit line."
     },
     {
       "key": "credits",
@@ -449,14 +433,6 @@
       "read_by": "both",
       "floor": null,
       "about": "Intents rules may send."
-    },
-    {
-      "key": "kepler_16",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
     },
     {
       "key": "landforms",
@@ -651,20 +627,20 @@
       "about": "Slow processes and their pace, by id."
     },
     {
-      "key": "procyon",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
-    {
       "key": "programs",
       "rule": "by_id",
       "physics": true,
       "read_by": "both",
       "floor": null,
       "about": "Programs run by the record."
+    },
+    {
+      "key": "proposed_craft",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Craft studied on paper but not yet built."
     },
     {
       "key": "recipes",
@@ -705,14 +681,6 @@
       "read_by": "both",
       "floor": null,
       "about": "Game rolls."
-    },
-    {
-      "key": "rules",
-      "rule": "by_id",
-      "physics": true,
-      "read_by": "both",
-      "floor": null,
-      "about": "Story rules."
     },
     {
       "key": "schemes",
@@ -763,28 +731,12 @@
       "about": "Story finders."
     },
     {
-      "key": "sirius",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
-    {
       "key": "small_bodies",
       "rule": "whole",
       "physics": true,
       "read_by": "kernel",
       "floor": "base-small-bodies",
       "about": "Belts, rings, comets and dust."
-    },
-    {
-      "key": "sol",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "both",
-      "floor": "base-sol",
-      "about": "The catalogued Solar System."
     },
     {
       "key": "sources",
@@ -825,6 +777,22 @@
       "read_by": "kernel",
       "floor": "base-surface",
       "about": "Surface survey: ground, seas, ice, atlas."
+    },
+    {
+      "key": "systems",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-sol",
+      "about": "Catalogued systems by id: base-sol carries sol, base-starters the double stars."
+    },
+    {
+      "key": "tag_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Rules that put tags on worlds from their facts (sse-sift)."
     },
     {
       "key": "tags",
@@ -889,14 +857,6 @@
       "read_by": "screens",
       "floor": null,
       "about": "Words the screens use."
-    },
-    {
-      "key": "waiting",
-      "rule": "by_id",
-      "physics": false,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Waiting lines."
     },
     {
       "key": "water_zone",

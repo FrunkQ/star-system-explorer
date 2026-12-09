@@ -286,7 +286,7 @@ fn parts_shrink_beyond_their_home_level() {
 #[test]
 fn a_fictional_device_keeps_the_size_rule_and_says_where() {
     let mut k = Kernel::new();
-    let setting = serde_json::json!({"format": "sse.pack/1", "id": "t.torch", "version": "0.1.0",
+    let setting = serde_json::json!({"format": "sse.pack/2", "id": "t.torch", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"tech": {"advances": [{"id": "reactionless", "name": "Reactionless drive",
             "level": 7, "sets": {"exhaust_km_s": 100000.0}, "part": "drive", "mark": "fictional",

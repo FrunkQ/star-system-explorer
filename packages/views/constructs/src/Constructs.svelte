@@ -88,7 +88,6 @@
     note = `${newName.trim() || chosen.label} added ${whereWords(r.result.address)}.`;
     adding = false;
     picked = r.result.address;
-    ws.revision++;
   }
 
   // ---- The log (V3 gap 16) ----
@@ -154,7 +153,6 @@
     if (!current || !gm || ws.desk !== "build") return;
     const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: JSON.stringify(r), at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = res.status === "applied" ? null : res.status === "refused" ? res.reason : "Sent to the game master.";
-    ws.revision++;
   }
   async function setFact(field: string, raw: string, was: unknown) {
     if (!current) return;
@@ -163,7 +161,6 @@
     const r = await session.send({ kind: "set_value", address: current.address, field, value, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = r.status === "applied" ? null : r.status === "refused" ? r.reason : "Sent to the game master.";
     delete edits[field];
-    ws.revision++;
   }
   // Known to (SV2): each construct's eye in a narrow column on the left, sortable so "what the table does not know"
   // is one press; the eye shows on Edit and Play once secrecy matters here. A GM-made base is where it most often does.
@@ -193,12 +190,12 @@
   const why = (r: IntentResult) => (r.status === "refused" ? r.reason : r.status === "pending" ? "sent to the GM" : r.status === "error" ? r.message : "");
   const setKnownOf = (address: string) => async (c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> => {
     const r = await session.send({ kind: "set_known", address, ...c, ...knownAt() });
-    if (r.status === "applied") return (ws.revision++, { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) });
+    if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: why(r) };
   };
   async function undoKnown(undo: string): Promise<string | null> {
     const r = await session.send({ kind: "undo_known", undo, ...knownAt() });
-    return r.status === "applied" ? (ws.revision++, null) : why(r);
+    return r.status === "applied" ? null : why(r);
   }
 
   let retiring = $state(false);
@@ -212,7 +209,6 @@
     retiring = false;
     reason = "";
     picked = null;
-    ws.revision++;
   }
   // The party's ship (landing run-through): a ship that names a nav ship can be the one the table travels in.
   const shipRows = $derived.by(() => {

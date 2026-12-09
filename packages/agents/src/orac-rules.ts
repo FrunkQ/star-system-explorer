@@ -34,7 +34,7 @@ function packsOf(session: ViewSession): PackDoc[] {
 }
 
 export function programsPack(programs: readonly ProgramDoc[], version: string): PackDoc {
-  return { format: "sse.pack/1", id: PROGRAMS_PACK, version, kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { programs: { programs: structuredClone(programs) } } } } as unknown as PackDoc;
+  return { format: "sse.pack/2", id: PROGRAMS_PACK, version, kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { programs: { programs: structuredClone(programs) } } } } as unknown as PackDoc;
 }
 
 const bump = (v: string) => {
@@ -129,7 +129,7 @@ export function sifterTarget(session: ViewSession, ws: Workspace, scope: string)
       const st = session.stack();
       const mine = st.added.find((p) => p.id === SIFTERS_PACK);
       const list = [...((mine?.provides?.other as { sifters?: SifterDoc[] } | undefined)?.sifters ?? []), d];
-      const pack = { format: "sse.pack/1", id: SIFTERS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { sifters: structuredClone(list) } } } as unknown as PackDoc;
+      const pack = { format: "sse.pack/2", id: SIFTERS_PACK, version: bump(mine?.version ?? "0.0.0"), kind: ["game-system"], kernel_range: "^0.1", licence: "Apache-2.0", provides: { other: { sifters: structuredClone(list) } } } as unknown as PackDoc;
       const added = [...st.added.filter((p) => p.id !== SIFTERS_PACK), pack];
       const t = await session.trial({ added }, async () => true);
       if (!t.ok) return { problems: t.issues.length ? t.issues : [t.report] };

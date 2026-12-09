@@ -46,7 +46,7 @@ pub fn load(stack: &[PackManifest]) -> Result<SiftContent, Vec<String>> {
         }
     };
     for p in stack {
-        match take::<Rule>(stack, p, "rules") {
+        match take::<Rule>(stack, p, "tag_rules") {
             Ok(rs) => rs.into_iter().for_each(|r| {
                 claim("rule", &r.id, &p.id, &mut errs);
                 out.rules.rules.push(r)

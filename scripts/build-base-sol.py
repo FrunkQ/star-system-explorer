@@ -654,17 +654,18 @@ def build():
     sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
-        "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
+        "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {"sol": {
+        # Contract sse.pack/2: catalogued systems sit under one `systems` key by id.
+        "provides": {"other": {"systems": {"sol": {
             "about": "The catalogued Solar System: the Sun, the planets, the Moon and the large moons, Ceres, Pluto and Charon, and the belts and the Oort cloud, as measured. Built by scripts/build-base-sol.py; every value names its source. Body facts, not the master data sheet's reference objects.",
             "bodies": bodies, "regions": regions, "sources": sources,
-        }}},
+        }}}},
     }
 
 
 def validate(pack):
-    sol = pack["provides"]["other"]["sol"]
+    sol = pack["provides"]["other"]["systems"]["sol"]
     ids = {s["id"] for s in sol["sources"]}
     assert len(ids) == len(sol["sources"]), "duplicate source id"
     for s in sol["sources"]:
@@ -720,7 +721,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    print("wrote packs/base-sol/pack.json (%d bodies, %d regions)" % (len(pack["provides"]["other"]["sol"]["bodies"]), len(pack["provides"]["other"]["sol"]["regions"])))
+    print("wrote packs/base-sol/pack.json (%d bodies, %d regions)" % (len(pack["provides"]["other"]["systems"]["sol"]["bodies"]), len(pack["provides"]["other"]["systems"]["sol"]["regions"])))
     return 0
 
 

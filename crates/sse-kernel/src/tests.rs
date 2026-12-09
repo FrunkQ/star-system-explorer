@@ -1942,7 +1942,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -3054,6 +3054,12 @@ fn a_sector_imports_as_grown_systems() {
     );
     assert_eq!(e["type"], "sector_export", "{e}");
     assert_eq!(e["written"], 12, "{e}");
+    // A named sheet with no sector-file hints is refused, not a stopped kernel.
+    let bad = send(
+        serde_json::json!({"op": "export_sector", "scope": "u:kestrel",
+        "format": "t5_tab", "sheet": "traveller.extended", "at_s": 0}),
+    );
+    assert_eq!(bad["code"], "bad_sheet", "{bad}");
     let out = e["text"].as_str().unwrap();
     for w in worlds {
         let raw = w["raw"].as_str().unwrap();
@@ -3395,7 +3401,7 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     // A drafted table: worlds by mass alone (the shipped atlas also wants
     // makeup facts that formation does not publish yet).
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],

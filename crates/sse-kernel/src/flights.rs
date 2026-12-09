@@ -1132,40 +1132,17 @@ impl crate::Kernel {
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
-        match (fixture, nav, system) {
-            (Some(f), None, None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Fixture(f))?;
-                Ok((s, Some(format!("fixture:{f}"))))
+        let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
+        let (s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        let key = match &w {
+            crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
+            crate::NavAsk::Inline(_) => None,
+            // The system's facts can change with an edit, so its key carries the chronicle's head.
+            crate::NavAsk::System { system, .. } => {
+                Some(format!("system:{system}@{}", u.chronicle.events().len()))
             }
-            (None, Some(n), None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Inline(n))?;
-                Ok((s, None))
-            }
-            (None, None, Some(sys)) => {
-                let a = crate::in_universe(&u.root, sys)?;
-                if !u.runs.contains_key(sys) {
-                    if let Some(req) = crate::adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = crate::systems::form(req.into())?;
-                        u.runs.insert(sys.to_string(), run);
-                    }
-                }
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s: None,
-                    run: u.runs.get(sys),
-                    ports: &[],
-                    air: false,
-                })?;
-                // The system's facts can change with an edit, so its key carries the chronicle's head.
-                let head = u.chronicle.events().len();
-                Ok((s, Some(format!("system:{sys}@{head}"))))
-            }
-            _ => Err(crate::err(
-                "bad_request",
-                "give one of a fixture, a nav system or a universe system",
-            )),
-        }
+        };
+        Ok((s, key))
     }
 
     /// The system a committed flight is read against (FL1): as `flight_nav`,

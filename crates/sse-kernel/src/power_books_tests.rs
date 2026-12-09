@@ -94,7 +94,7 @@ fn a_leg_reads_sunlight_at_its_dimmer_end() {
 #[test]
 fn engines_by_id_come_from_the_stack() {
     let mut k = Kernel::new();
-    let pack = json!({"format": "sse.pack/1", "id": "t.engines", "version": "0.1.0",
+    let pack = json!({"format": "sse.pack/2", "id": "t.engines", "version": "0.1.0",
         "kind": ["universe"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {"engines": {"rl10": {"name": "RL10", "fuels": ["hydrogen-oxygen"],
             "thrust_n": 110000.0, "exhaust_km_s": 4.5, "energy_from": "fuel"}}}}});

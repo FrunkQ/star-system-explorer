@@ -25,7 +25,7 @@ fn base() -> Value {
 /// published number run through the base pack's planet flow.
 fn paper(tolerance: f64) -> Value {
     json!({
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "test.paper",
         "version": "0.1.0",
         "kind": ["physics"],

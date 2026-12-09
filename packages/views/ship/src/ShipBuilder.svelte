@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, seenFromPresent, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
@@ -52,6 +52,8 @@
   let pack = $state<Pack | null>(null);
   let palette = $state<PartsPalette | null>(null);
   let missing = $state<string | null>(null);
+  // The material library (YD9): the base pack's materials and textures, and the build's own on top.
+  let looks = $state<Looks | null>(null);
   // Packs served beside the page (scripts/build-shell.sh).
   const SHIPS_PACK = "packs/base-ships.json";
   const PARTS_PACK = "packs/base-parts.json";
@@ -60,6 +62,7 @@
     void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
       .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette; examples?: Example[]; sources?: Record<string, string> } } }]) => {
         pack = { rules: s.provides.other.ship_design, styles: s.provides.other.ship_styles };
+        looks = readLooks(s.provides.other as Record<string, unknown>);
         palette = withHeld(p.provides.other.palette);
         partSources = p.provides.other.sources ?? {};
         examples = p.provides.other.examples ?? [];
@@ -391,6 +394,55 @@
   }
   // Paints are the build's own data (a recipe value, like a name), not the screen's colours.
   const PAINTS = PAINT_SWATCHES;
+  // Finishes: the material library's materials (YD9), and the build's own, each shown as a small flat swatch drawn
+  // from its recipe. The builder's own surfaces (lit windows, dark openings) are not offered as paint.
+  const library = $derived(looks ? new Library(looks, recipe.looks) : null);
+  const HIDDEN = new Set<string>(Object.values(FINISH_MATERIAL).filter((id) => id !== "solar-cells"));
+  const finishes = $derived(library ? library.materials.filter((m) => !HIDDEN.has(m.id)) : []);
+  const swatchUrls = new Map<string, string>();
+  function swatchUrl(lib: Library, id: string, px = 52, metres = 2.5): string {
+    const key = `${id}|${px}|${metres}|${JSON.stringify(lib.material(id))}`;
+    let url = swatchUrls.get(key);
+    if (url) return url;
+    const c = document.createElement("canvas");
+    c.width = c.height = px;
+    const x = c.getContext("2d");
+    if (!x) return "";
+    x.putImageData(new ImageData(swatch(lib, id, px, metres), px, px), 0, 0);
+    url = c.toDataURL();
+    swatchUrls.set(key, url);
+    return url;
+  }
+  // The texturizer (design 10.4): a family and a few settings write a texture recipe; "Use on this part" keeps it with
+  // the build as a finish of its own.
+  let tz = $state<TexturizerSettings>({ ...TEXTURIZER_DEFAULTS });
+  let tzOpen = $state(false);
+  const TZ_SLIDERS: [keyof TexturizerSettings, string][] = [["regularity", "Even"], ["contrast", "Contrast"], ["relief", "Relief"], ["wear", "Wear"], ["spread", "Spread"]];
+  const tzPreview = $derived.by(() => {
+    if (!library || !tzOpen) return "";
+    const t = texturize(tz, "preview-texture");
+    const lib = new Library(looks ?? undefined, recipe.looks, { textures: [t], materials: [{ id: "preview", colour: [0.62, 0.62, 0.6], layers: texturizedLayers(tz, t.id) }] });
+    return swatchUrl(lib, "preview", 96, Math.max(0.02, tz.size_m * 3));
+  });
+  function useTexture(keys: string[]) {
+    if (!keys.length) return;
+    const own = recipe.looks ?? { materials: [], textures: [] };
+    const n = (own.materials?.length ?? 0) + 1;
+    const t = texturize(tz, `own-texture-${n}`);
+    const was = chosen?.built.paint;
+    const base = was && !was.startsWith("#") ? was : "paint-white";
+    const colour = was?.startsWith("#") ? hexColour(was) : undefined;
+    const m = { id: `own-${n}`, name: `${TEXTURE_FAMILY_WORDS[tz.family].name} finish ${n}`, base, ...(colour ? { colour } : {}), layers: texturizedLayers(tz, t.id) };
+    push();
+    recipe = { ...recipe, looks: { materials: [...(own.materials ?? []), m], textures: [...(own.textures ?? []), t] } };
+    edit(keys, (b) => ({ ...b, paint: m.id }));
+    toast(`Made ${m.name} and painted it on. It is kept with this build.`);
+  }
+  const hexColour = (h: string): [number, number, number] => {
+    const n = parseInt(h.slice(1), 16);
+    const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    return [lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255)];
+  };
 
   // --- toasts and popovers ---
   let toastText = $state<string | null>(null);
@@ -587,8 +639,9 @@
   });
   $effect(() => {
     const w = world;
-    if (!w || !style?.skin) return;
-    void w.setLayer(builderLayer(style.skin, { segments: 24 })).then((m) => {
+    const lk = looks;
+    if (!w || !style?.skin || !lk) return;
+    void w.setLayer(builderLayer(style.skin, { segments: 24, looks: [lk] })).then((m) => {
       if (world === w) scene = m;
     });
   });
@@ -624,10 +677,10 @@
     const l = shown;
     if (!s || !l || !l.pieces.length) return;
     const paints: Record<string, string> = {};
-    for (const b of recipe.parts) if (b.paint?.startsWith("#")) paints[b.key] = b.paint;
+    for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
     world?.invalidate();
   });
   // Turning, sliding or zooming only draws again: the build's scene stays as shown.
@@ -1024,8 +1077,33 @@
             <div class="swatches">
               {#each PAINTS as c (c)}<button type="button" class="sw" style="background: {c}" aria-label="Paint {c}" aria-pressed={chosen?.built.paint === c} disabled={!chosen} onclick={() => chosen && paint(groupOf(chosen.key), c)} data-paint={c}></button>{/each}
             </div>
+            <span class="lbl">Finish</span>
+            <div class="swatches finishes" data-finishes>
+              {#if library}{#each finishes as m (m.id)}<button type="button" class="sw fin" style="background-image: url({swatchUrl(library, m.id)})" title={m.name ?? m.id} aria-label="Finish {m.name ?? m.id}" aria-pressed={chosen?.built.paint === m.id} disabled={!chosen} onclick={() => chosen && paint(groupOf(chosen.key), m.id)} data-finish={m.id}></button>{/each}{/if}
+            </div>
             <button type="button" class="btn small" disabled={!chosen?.built.paint} onclick={() => { const c = chosen?.built.paint; if (c) paint(recipe.parts.filter((b) => { const k = partOf(b.part)?.kind; return k !== "solar" && k !== "radiator" && k !== "engine"; }).map((b) => b.key), c); toast("Painted the hull. Solar wings, radiators and engines keep their own surfaces."); }}>Paint the whole hull</button>
-            <p class="note">Lettering and badges come later; the name is kept with the build.</p>
+            <p class="note">A colour keeps the surface's plating; a finish is a whole material. Lettering and badges come later; the name is kept with the build.</p>
+          </div>
+          <div class="sect texturizer" data-texturizer>
+            <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
+            {#if tzOpen}
+              <div class="tzgrid">
+                {#if tzPreview}<img class="tzprev" src={tzPreview} alt="The texture as it will look" data-texturizer-preview />{/if}
+                <div class="tzset">
+                  <label class="lbl" for="tz-fam">Family</label>
+                  <select id="tz-fam" class="inp" value={tz.family} onchange={(e) => (tz = { ...tz, family: e.currentTarget.value as TextureFamily })} data-texturizer-family>
+                    {#each TEXTURE_FAMILIES as f (f)}<option value={f}>{TEXTURE_FAMILY_WORDS[f].name}: {TEXTURE_FAMILY_WORDS[f].about}</option>{/each}
+                  </select>
+                  <div class="row"><label for="tz-size">Size</label><input id="tz-size" class="inp num" type="number" min="0.01" max="1000" step="any" value={tz.size_m} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) tz = { ...tz, size_m: v }; }} data-texturizer-size /><output>m</output></div>
+                  {#each TZ_SLIDERS as [k, name] (k)}
+                    <div class="row"><label for="tz-{k}">{name}</label><input id="tz-{k}" type="range" min="0" max="1" step="0.01" value={tz[k]} oninput={(e) => (tz = { ...tz, [k]: +e.currentTarget.value })} data-texturizer-setting={k} /></div>
+                  {/each}
+                  <div class="row btns"><button type="button" class="btn small" onclick={() => (tz = surprise(Math.floor(Math.random() * 1e9), tz.size_m))} data-texturizer-surprise>Surprise me</button><button type="button" class="btn small" onclick={() => (tz = { ...tz, seed: (tz.seed + 1) % 289 })}>Another scatter</button></div>
+                </div>
+              </div>
+              <button type="button" class="btn small" disabled={!chosen} onclick={() => chosen && useTexture(groupOf(chosen.key))} data-texturizer-use>{chosen ? `Use on ${chosen.part.name.toLowerCase()}` : "Select a part to use it on"}</button>
+              <p class="note">It is a recipe of a few steps, not a picture, so it costs nothing to keep and stays sharp at any size.</p>
+            {/if}
           </div>
         {/if}
       </aside>
@@ -1277,6 +1355,15 @@
   .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
   .sw { width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--b-line); padding: 0; }
   .sw[aria-pressed="true"] { border-color: var(--b-accent); }
+  .sw.fin { background-size: cover; }
+  .tzgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+  .tzprev { width: 96px; height: 96px; border-radius: 8px; border: 1px solid var(--b-line); image-rendering: auto; }
+  .tzset { display: grid; gap: 6px; min-width: 0; width: 100%; }
+  .tzset select { width: 100%; min-width: 0; }
+  .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }
+  .inp.num { width: 6em; }
   .budgets { border-top: 1px solid var(--b-line); padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: start; }
   .brief { display: grid; gap: 6px; min-width: 190px; }
   .brief select { max-width: 240px; }

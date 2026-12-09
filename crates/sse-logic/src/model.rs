@@ -52,10 +52,15 @@ impl ModelCfg {
         if !GRADES.contains(&c.grade.as_str()) {
             return Err(format!("{me}: grade is one of {}", GRADES.join(", ")));
         }
-        if c.source.doi.as_deref().is_none_or(str::is_empty)
-            && c.source.url.as_deref().is_none_or(str::is_empty)
-        {
-            return Err(format!("{me}: its source needs a DOI or an address"));
+        // A source is optional for a number a person assumes in their own
+        // campaign (Alex, 8 Dec 2026, block editing question 5: listed as
+        // "assumed, no source"); a measured, fitted or derived one needs it.
+        let cited = !(c.source.doi.as_deref().is_none_or(str::is_empty)
+            && c.source.url.as_deref().is_none_or(str::is_empty));
+        if !cited && c.grade != "assumed" {
+            return Err(format!(
+                "{me}: its source needs a DOI or an address; with no source, its grade is assumed"
+            ));
         }
         if !c.value.is_finite() {
             return Err(format!("{me}: the value is a finite number"));
