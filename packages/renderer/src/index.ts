@@ -246,3 +246,4 @@ export function builderLayer(...a: Parameters<typeof import("./builder-scene.ts"
 export { LOOP_MAX_S, loopLength, rowLat, windAt, windTable, type WindTable } from "./wind-table.ts";
 export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, rowMeans, sampleAt } from "./settle-kit-cpu.ts";
 export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
+export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
