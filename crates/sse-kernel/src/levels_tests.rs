@@ -183,7 +183,7 @@ fn a_gm_place_is_made_once_as_one_authored_record() {
     assert_eq!(r["type"], "universe_opened", "{r}");
     let at = "u:g3/sys:@kestrel/body:@kestrel-b/feature:@port-ashby";
     let make = serde_json::json!({"op":"make_thing","address":at,"level":"place",
-        "facts":{"feature.kind":"city","place.lat":12.5,"place.lon":-40.0,"place.name":"Port Ashby"}});
+        "facts":{"feature.kind":"city","place.lat":12.5,"place.lon":-40.0}});
     let r = ask(&mut k, make.clone());
     assert_eq!(r["type"], "thing_kept", "{r}");
     assert_eq!(r["how"], "authored");
@@ -194,7 +194,7 @@ fn a_gm_place_is_made_once_as_one_authored_record() {
         (t.level.as_str(), t.how),
         ("place", sse_resolve::How::Authored)
     );
-    assert_eq!(t.facts.len(), 4, "{:?}", t.facts);
+    assert_eq!(t.facts.len(), 3, "{:?}", t.facts);
     assert_eq!(sse_resolve::kept_of(&state(&mut k), "place").len(), 1);
     // Made once: a second make is refused and writes nothing.
     let before = state(&mut k).hash();
