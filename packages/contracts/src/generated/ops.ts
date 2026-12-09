@@ -153,7 +153,7 @@ export const OPS = {
   calendar: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["calendar_is"], args: [] },
   intents: { cost: "light", reads: true, gm: true, needs: "gm", answers: ["intents_listed"], args: [] },
   set_seats: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["seats_set"], args: ["seats", "at_s"] },
-  send_intent: { cost: "light", reads: false, gm: false, needs: "seat", door: "shared", answers: ["intent_sent"], args: ["seat", "intent", "at_s", "check_only", "for_seat"] },
+  send_intent: { cost: "light", reads: false, gm: false, needs: "seat", door: "local", answers: ["intent_sent"], args: ["seat", "intent", "at_s", "check_only", "for_seat"] },
   templates: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["templates_listed"], args: [] },
   create: { cost: "light", reads: false, gm: true, needs: "gm", door: "shared", answers: ["created"], args: ["template", "under", "key", "name", "at_s"] },
   retire: { cost: "trivial", reads: false, gm: true, needs: "gm", door: "shared", answers: ["retired"], args: ["address", "reason", "at_s"] },
