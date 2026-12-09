@@ -28,7 +28,10 @@ pub const PLUGINS: &[(&str, &str)] = &[
 ];
 
 /// The built-in levels files, in load order.
-pub const FILES: &[&str] = &["packs/base-cosmos/levels.json"];
+pub const FILES: &[&str] = &[
+    "packs/base-cosmos/levels.json",
+    "packs/base-surface/levels.json",
+];
 
 /// Every level row the built-in packs declare. A bad row is a build fault,
 /// caught by `levels_tests`.
@@ -89,4 +92,31 @@ pub fn reason(name: &str) -> Result<Keep, String> {
             Keep::ALL.iter().map(|k| k.name()).collect::<Vec<_>>()
         )
     })
+}
+
+/// The longest authored key, after its `@` (the address grammar, RA).
+pub const AUTHORED_KEY_MAX: usize = 48;
+
+/// Check an authored key: `@` then lower-case letters, digits and `-`, at
+/// most `AUTHORED_KEY_MAX` long, not starting or ending with `-`.
+pub fn authored_key(key: &str) -> Result<&str, String> {
+    let slug = key
+        .strip_prefix('@')
+        .ok_or_else(|| format!("{key:?} is not an authored key (it starts with @)"))?;
+    if slug.is_empty() || slug.len() > AUTHORED_KEY_MAX {
+        return Err(format!(
+            "an authored key is 1 to {AUTHORED_KEY_MAX} characters after @"
+        ));
+    }
+    if !slug
+        .bytes()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        || slug.starts_with('-')
+        || slug.ends_with('-')
+    {
+        return Err(format!(
+            "{key:?}: an authored key is lower-case letters, digits and inner dashes"
+        ));
+    }
+    Ok(slug)
 }

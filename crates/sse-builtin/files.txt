@@ -28,6 +28,7 @@ packs/base-sol/motion/vsop87a.ven.json
 packs/base-sol/pack.json
 packs/base-surface/ground.json
 packs/base-surface/landforms.json
+packs/base-surface/levels.json
 packs/base-surface/pack.json
 packs/base-tech/pack.json
 packs/base-time/pack.json

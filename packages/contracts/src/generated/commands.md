@@ -2853,6 +2853,20 @@ Keep a stub through the one collapse engine (R0): it is written to the record on
 | `address` | `String` | required |  |
 | `reason` | `String` | required |  |
 
+## `make_thing`
+
+Make a thing by hand on an authored level (R0b): one engine record, how `authored`, kept by the edit that makes it. `address` ends in an authored key (`<body>/feature:@<slug>`: lower-case letters, digits and `-`, at most 48 characters); `level` names an authored level row (`place`); `facts` maps each fact under the row's prefixes to its value. A thing already there is refused: change it with `set_values`.
+
+- light, writes (shared); touches system, record, GM only
+- Answers: `thing_kept`
+- Edge: GM machine only; writes one engine record; nothing is drawn
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | `String` | required |  |
+| `level` | `String` | required |  |
+| `facts` | `serde_json::Value` | required |  |
+
 ## `campaign_tags`
 
 The campaign's own tag declarations (TG1), in the shape of a pack's `provides.other.tags`: tags the GM typed freely join it on first use.

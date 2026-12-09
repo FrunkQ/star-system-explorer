@@ -197,3 +197,58 @@ fn every_flow_has_two_ends() {
     assert!(two_ends(&[], &[e(5)]).is_err(), "never left");
     assert!(two_ends(&[e(5)], &[e(4)]).is_err(), "amounts differ");
 }
+
+fn authored_row(body: &str) -> String {
+    format!(
+        r#"{{"format":"sse.levels/1","levels":[{{"id":"place","parent":"body","child_kind":"feature",
+        "key":{{"family":"authored","version":1}},
+        "stock":{{"type":"none","why":"made by hand"}},
+        "keep_on":["edit"],"facts":"place","also_facts":["feature"]{body}}}]}}"#
+    )
+}
+
+#[test]
+fn an_authored_level_draws_nothing_and_is_kept_by_its_edit() {
+    let none = |_: &str| false;
+    let l = Levels::load(&[&authored_row("")], &none).unwrap();
+    let place = l.get("place").unwrap();
+    assert!(place.keeps(Keep::Edit) && !place.keeps(Keep::Look));
+    assert!(place.owns_fact("place.lat") && place.owns_fact("feature.kind"));
+    assert!(
+        !place.owns_fact("place") && !place.owns_fact("star.mass") && !place.owns_fact("placex.a")
+    );
+    // Each fault on its own is refused.
+    let any = |_: &str| true;
+    for (bad, why) in [
+        (authored_row(r#","count":{"plugin":"x"}"#), "count"),
+        (authored_row(r#","life":{"plugin":"x"}"#), "life"),
+        (authored_row(r#","look_keeps":true"#), "look"),
+        (
+            authored_row("").replace(r#""keep_on":["edit"]"#, r#""keep_on":["name"]"#),
+            "edit",
+        ),
+        (
+            authored_row("").replace(
+                r#"{"type":"none","why":"made by hand"}"#,
+                r#"{"type":"budgets","ids":["mass"]}"#,
+            ),
+            "stock",
+        ),
+        (
+            authored_row("").replace(r#""version":1"#, r#""salt":"x","version":1"#),
+            "salt",
+        ),
+        (
+            authored_row("").replace(r#"["feature"]"#, r#"["place"]"#),
+            "also",
+        ),
+    ] {
+        assert!(Levels::load(&[&bad], &any).is_err(), "{why}");
+    }
+    // A drawn level still needs its count.
+    assert!(Levels::load(
+        &[&row("").replace(r#""count":{"plugin":"ground.rocks"},"#, "")],
+        &any
+    )
+    .is_err());
+}
