@@ -165,6 +165,9 @@ export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
+// One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
+export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
+export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";
 
 /** What the ground's stage asks of its renderer: a pebble at 5 cm and the far ring 300 km off need a logarithmic depth buffer. */
 export const SURFACE_DEVICE = { logDepth: true } as const;

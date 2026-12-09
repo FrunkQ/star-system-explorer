@@ -116,6 +116,8 @@ export const OPS = {
   links_in: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["links_listed"] },
   keep_design: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["design_kept"] },
   designs: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["designs_listed"] },
+  set_light: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["light_set"] },
+  lights_in: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["lights_listed"] },
   set_tech: { cost: "trivial", reads: false, gm: true, needs: "gm", answers: ["tech_set"] },
   tech_of: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["tech_read"] },
   tech_reading: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["tech_availability"] },

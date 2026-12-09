@@ -301,6 +301,8 @@
        "holdings_in",
        "set_link",
        "links_in",
+       "set_light",
+       "lights_in",
        "keep_design",
        "designs",
        "ship_sums",

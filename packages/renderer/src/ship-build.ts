@@ -143,6 +143,7 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   legs: "legs",
   wing: "wings",
   weapon: "sensors",
+  light: "sensors",
 };
 
 const FLAT: readonly string[] = ["panel", "dish"];

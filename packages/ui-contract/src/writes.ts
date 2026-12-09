@@ -33,6 +33,8 @@ export const SHARED_WRITE_OPS = [
   "set_campaign_now",
   // A link between two places (a route on the Local galaxy map).
   "set_link",
+  // A light someone placed, switched or took away (track LT, a deed in the record).
+  "set_light",
   // The campaign's ship designs (SD1), placed on a craft or not.
   "keep_design",
   // The universe's home galaxy, a system's place in it, a field star catalogued.

@@ -13,7 +13,8 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Arrive, Landmark, PartsPalette, ShipNeeds, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
+  import type { Arrive, Landmark, Part, PartsPalette, PlacedLight, ShipNeeds, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
+  import { nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -26,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, type OrbitCam, type StageCameraSpec } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -729,6 +730,95 @@
   let bakingNow = false;
   /** The quality controller's tier last frame: the baked ground's size follows it. */
   let tierNow: ClipmapTier | null = null;
+  // One light system (track LT, renderer lights.ts): the walker's own lamp (base-parts `hand-lamp`), the lander's
+  // floodlights (base-parts `floodlight` and `beacon`) and the lights the GM has set down here (the record's
+  // `lights_in`), drawn by one path on the ground, the hull and in the air.
+  let carry = $state(false);
+  let lightParts = $state.raw<Record<string, LightNumbers>>({});
+  let placed = $state.raw<PlacedLight[]>([]);
+  /** How many lamps the last frame drew (for the page's marks and the tests). */
+  let lampsDrawn = $state(0);
+  $effect(() => {
+    void fetch(new URL(PARTS_PACK, document.baseURI))
+      .then((r) => r.json())
+      .then((q: { provides: { other: { palette: PartsPalette } } }) => {
+        const out: Record<string, LightNumbers> = {};
+        for (const p of q.provides.other.palette.parts as Part[]) if (p.kind === "light" && p.light) out[p.id] = { flux_lm: p.light.flux_lm, beam_deg: p.light.beam_deg, ...(p.light.colour_k !== undefined ? { colour_k: p.light.colour_k } : {}) };
+        lightParts = out;
+      })
+      .catch(() => undefined);
+  });
+  /** Read the lights placed on this world again (after one is set down or switched). */
+  function readPlaced() {
+    const b = subject?.address;
+    const s = reads as unknown as { lightsIn?: (a: { bounds: string }) => Promise<{ ok: true; lights: PlacedLight[] } | { ok: false }> };
+    if (!b || !s.lightsIn) return void (placed = []);
+    void s.lightsIn({ bounds: b }).then((r) => (placed = r.ok ? r.lights : []));
+  }
+  $effect(() => {
+    void [subject?.address];
+    untrack(readPlaced);
+  });
+  /** A placed light on the ground in the site's frame, metres; null off the walk's patch (beyond 25 km). */
+  function placedLamp(l: PlacedLight): LampLight | null {
+    if (!onGround(l) || !site || !world) return null;
+    const la = (l.at.lat_deg * Math.PI) / 180;
+    const lo = (l.at.lon_deg * Math.PI) / 180;
+    const d: [number, number, number] = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+    const f = siteFrame(site.lat, site.lon);
+    if (d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2] < Math.cos(25e3 / world.radius_m)) return null;
+    const [x, y] = siteLocal(d);
+    return lampOf(l.light, l, [x, y, groundAt(x, y).z + (l.at.up_m ?? 0)], aimOf(l.aim, l.beam_deg), l.on, l.spread_m);
+  }
+  /** Set a lamp down where the walker stands (a deed in the record): the hand lamp's light, shining all round. */
+  async function setLampDown() {
+    const s = ctx?.session;
+    const n = lightParts["hand-lamp"];
+    if (!s?.setLight || !n || !site || !world || !subject) return;
+    const f = siteFrame(site.lat, site.lon);
+    const d = localToDir(f, walk.x, walk.y, world.radius_m);
+    const lat = (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI;
+    const lon = (Math.atan2(d[1], d[0]) * 180) / Math.PI;
+    const r = await s.setLight({ parent: subject.address, id: nextLightId(placed, subject.address), kind: "lamp", name: "lamp set down", flux_lm: n.flux_lm, beam_deg: 180, at: { lat_deg: lat, lon_deg: lon, up_m: 0.5 }, audience: "everyone", at_s: ctx?.workspace.clock ? Math.round(clockAt(ctx.workspace.clock, performance.now())) : 0 });
+    if (r.ok) readPlaced();
+  }
+  /**
+   * The star's lux at the top of the air over the drawing's unit there (the drawn star colour's luminance), so a lamp's
+   * lumens come out as bright against this sky as they really are; 0 for an unknown star or orbit (no lamp drawn).
+   */
+  function luxPerUnit(): number {
+    if (!world?.host_lsun || !world.orbit_m) return 0;
+    // The starlight at the top of the air through the renderer's one copy of the light door's sum (hot-glow.ts).
+    const flux = daylightFlux({ t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
+    const c = linear(thermalColour(world.star_k));
+    return starLuxAtTop(flux, world.star_k) / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1);
+  }
+  /** The scene's lamps this frame, in the site's frame. */
+  function lampsNow(eye: [number, number, number], fwd: [number, number, number], landerLit: boolean): LampLight[] {
+    const out: LampLight[] = [];
+    const hand = lightParts["hand-lamp"];
+    if (carry && hand && !drone) out.push(carriedLamp(hand, eye, fwd, true));
+    const flood = lightParts["floodlight"];
+    const beacon = lightParts["beacon"];
+    if (landerLit && gpu && flood) {
+      // Side lamps look out from the lander's axis and down; a lamp on the axis (the bow or the cabin top) is its beacon.
+      for (const [i, p] of gpu.landerLamps().entries()) {
+        const h = Math.hypot(p[0], p[1]);
+        if (h < 0.05 * Math.max(1, landerH)) {
+          if (beacon) out.push(lampOf(`lander/beacon-${i}`, beacon, p));
+          continue;
+        }
+        const down = Math.sin((40 * Math.PI) / 180);
+        const across = Math.cos((40 * Math.PI) / 180);
+        out.push(lampOf(`lander/flood-${i}`, flood, p, [(p[0] / h) * across, (p[1] / h) * across, -down]));
+      }
+    }
+    for (const l of placed) {
+      const lamp = placedLamp(l);
+      if (lamp) out.push(lamp);
+    }
+    return out;
+  }
   $effect(() => {
     if (!canvas || !line || !groundEl) return;
     const s = createStage({
@@ -1093,7 +1183,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h];
+    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts];
     untrack(() => groundStage)?.invalidate();
   });
   /** The eye and the way it looks at this moment: along the descent, or where the walk (or the GM's) stands. */
@@ -1185,13 +1275,26 @@
       landerSet = lk;
       // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
-      const lamp = lights ? lampRadiance(lampH, world.host_lsun ?? 0, world.orbit_m ?? 0) : 0;
+      // The lamp's face glows at its own lumens over its disc (L = Φ / (π² r²), lux per steradian), in the drawing's
+      // units; before the parts pack arrives, the lander's stock lamp (landing.ts lampRadiance).
+      const fl = lightParts["floodlight"];
+      const unit = luxPerUnit();
+      const lr = LAMP_DISC * lampH;
+      const lamp = !lights ? 0 : fl && unit > 0 ? fl.flux_lm / (Math.PI * Math.PI * lr * lr) / unit : lampRadiance(lampH, world.host_lsun ?? 0, world.orbit_m ?? 0);
       const c = linear(thermalColour(LAMP_K));
       gpu.setLander(lk ? { at_m: [0, 0], ground_m: groundAt(0, 0).z, heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: lamp > 0, lamp: [c[0] * lamp, c[1] * lamp, c[2] * lamp] } : null);
       landerShown = lk ? (lamp > 0 ? "lit" : "dark") : "";
       // A lit hull is the brightest large thing in view: the eye adapts to it (and the stars fade, as they do).
       hullLight = lamp > 0 ? (LANDER_HULL_ALBEDO * lamp * LAMP_SPILL * Math.min(1, (lampH / landerH) ** 2)) / Math.PI : 0;
     }
+    // The lamps (one light system): the star's lux at the top of the air over the drawing's unit there (the drawn
+    // star colour's luminance), so a lamp's lumens come out as bright against this sky as they really are.
+    const luxUnit = luxPerUnit();
+    const lampList = look === "true" ? lampsToDraw(lampsNow(eye, fwd, lights), eye) : [];
+    const airEye = airNow ? airHere(airNow.shape, airNow.radius_m, eye[2]) : undefined;
+    // The eye settles on the lamp-lit ground when it outshines the sky: what the lamp lights shows its own colours.
+    const lampSeen = lampList.length ? lampSceneLight(lampList, eye, groundAt(eye[0], eye[1]).z, luxUnit, airEye) : 0;
+    if (lampList.length !== lampsDrawn) lampsDrawn = lampList.length;
     // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
     // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
     // day (the drawing counts in 32-bit floats, which would lose the fraction of a second after a few months of
@@ -1223,7 +1326,8 @@
       sun_radius: world.sun_radius,
       // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
       // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
-      exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
+      exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity, lampSeen > 0 ? 0.18 / lampSeen : Infinity) : 6),
+      ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
       ...(look === "true" && siteStars ? { stars: siteStars } : {}),
       ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
       ground: tok("--sse-ground"),
@@ -1306,6 +1410,10 @@
   function focusGround(e: PointerEvent) {
     if (!(e.target as HTMLElement).closest(GROUND_IGNORE)) (e.currentTarget as HTMLElement).focus();
   }
+  /** L: the walker's own lamp on or off (the camera controller keeps the walk keys). */
+  function lampKey(e: KeyboardEvent) {
+    if (!watching && (e.key === "l" || e.key === "L")) carry = !carry;
+  }
   const press = (k: string, on: boolean) => groundStage?.control?.press(k, on);
 
   const events = $derived(plan ? plan.descent.events.filter((e) => phase !== "flying" || e.t_s <= flyT) : []);
@@ -1366,7 +1474,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1435,7 +1543,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={focusGround} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={focusGround} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}
@@ -1471,6 +1579,8 @@
           <button onpointerdown={() => press("ArrowRight", true)} onpointerup={() => press("ArrowRight", false)} onpointerleave={() => press("ArrowRight", false)} aria-label="Turn right">▶</button>
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
           <label title="The lander's floodlamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
+          <label title="Your own hand lamp, white light that shows the ground's own colours (L)"><input type="checkbox" bind:checked={carry} data-carry-lamp /> My lamp</label>
+          {#if ctx?.session.setLight && lightParts["hand-lamp"]}<button onclick={setLampDown} title="Leave a lamp here, shining all round; it stays in the campaign's record" data-set-lamp>Set a lamp down</button>{/if}
           {@render hourControls()}
           <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
           <button onclick={takeOff} data-take-off>Take off</button>
