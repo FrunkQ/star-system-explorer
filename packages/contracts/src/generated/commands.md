@@ -1668,7 +1668,7 @@ Space highways: the links in force at `at_s` (absent: latest) that `audience` kn
 
 ## `keep_design`
 
-SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it is made from: a build recipe, a ship record or a pack ship id), one dated universe event (a public fact about ships: it travels with a published campaign, unlike the GM's record) at `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw` (with `id`) ends it. Refused unless the design sums. A craft points at it by `construct.design` `{design: <id>}`.
+SD1: keep a ship design in the campaign (`sse.design/1`: what it is made from: a build recipe, a ship record or a pack ship id), one dated universe event (a public fact about ships: it travels with a published campaign, unlike the GM's record) at `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw` (with `id`) ends it. Refused unless the design sums. A craft points at it by `construct.design` `{design: <id>}`.
 
 - trivial, writes (shared); touches system, record, GM only
 - Answers: `design_kept`
@@ -1784,6 +1784,31 @@ FT2: the availability reading of a design through a civilisation: `parts` are `{
 | `holder` | `String` | required |  |
 | `parts` | `Vec<serde_json::Value>` | required |  |
 | `at_s` | `Option<i64>` | optional |  |
+
+## `check_part`
+
+YD1: judge one part (`sse.part/1`) against the setting's technology: every figure's source (geometry, worked out, stated), each stated figure against its cited marks (Real, Plausible, Fictional), the balance checks on its own quantities, its year against the eras and its volume and area against its shape. Nothing is refused.
+
+- light, reads
+- Answers: `part_checked`
+- Edge: one part: its figures against their marks and a handful of balance blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `part` | `serde_json::Value` | required |  |
+| `year` | `Option<i64>` | optional | The year to read it at (else the part's own). |
+
+## `check_set`
+
+YD1: judge a whole set (a pack's parts and designs): every part as `check_part`, each design summed with the set's parts on the stack in force, verdict counts, the Fictional physics badge, and format problems (names outside the maker's segment, caps).
+
+- medium, reads
+- Answers: `set_checked`
+- Edge: linear in the set's parts and designs (at most 5,000 and 500)
+
+| argument | type | | what |
+|---|---|---|---|
+| `pack` | `serde_json::Value` | required |  |
 
 ## `disclosures`
 

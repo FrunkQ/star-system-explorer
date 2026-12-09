@@ -184,6 +184,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/world-pictures.md` | "Draw each world once and reuse it" (Fable, design only, 1 Dec 2026) | WP: one shared store of world pictures in memory for every screen, rough first then sharper by size on screen, a byte budget, one relief rule. ACCEPTED by Alex 1 Dec 2026. Design `design/SSE4-world-pictures-design.md` |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
 | `status/settings-door.md` | "Build one settings door for packs" (Opus, 6 Dec 2026) | SD1 to SD6: one key table, three layering rules, the built-in packs as a declared floor, typed settings reads (`sse_physics::read`), so a loaded pack reaches every answer; ER6 given an owner |
+| `status/parts-yard.md` | "Build the Yard's part and design formats" (Opus, 8 Dec 2026) | YD: the Yard, the ship builder in a maker mode for parts, sets and ships for the store; YD0 `sse.part/1` and `sse.design/1`, YD1 `check_part` and `check_set` (Real, Plausible, Fictional) |
 | `status/wireframe.md` | "Build Wireframe looks for every level" (Opus, 6 Dec 2026) | WF1, WF2 (photoreal ladder V1, V2): one Wireframe module with four looks (Lines, Vector, Flat, Flat lit) cycled by pressing Wireframe, on every level |
 | `status/names-and-life.md` | Build names gallery and life board | rest of NM6 (Classes, names gallery), U7 Life board |
 | `status/naming.md` | no live owner (NM design done) | NM |

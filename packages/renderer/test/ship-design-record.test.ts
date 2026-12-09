@@ -10,7 +10,7 @@ const trader: ShipDesign = {
   id: "far-trader",
   name: "Far trader",
   class: "ship",
-  made: { ship: { name: "Far trader", accel_g: 1, exhaust_km_s: 4.4, wet_t: 400, dry_t: 250, fuels: ["hydrogen-oxygen"] } },
+  made: { stated: { name: "Far trader", accel_g: 1, exhaust_km_s: 4.4, wet_t: 400, dry_t: 250, fuels: ["hydrogen-oxygen"] } },
 };
 
 test("a kept design is listed, flies with its craft's crew and propellant, and is withdrawn", async () => {
