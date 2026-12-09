@@ -91,7 +91,7 @@ export const SHOTS = [
     id: "11-everest",
     words: "Load packs: real NASA heights for our own Solar System",
     secs: 4,
-    hash: (c) => worldLink(c, "body:2", "surface", "site=27.85,86.925&time=morning"),
+    hash: (c) => worldLink(c, "body:2", "surface", "site=27.85,86.925&time=dawn"),
     prepare: (page) => onTheGround(page),
     settleMs: 10000,
     move: { drag: [-160, 0] },
