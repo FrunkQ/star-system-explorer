@@ -12,7 +12,7 @@
   import { readShape, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { facesEquirect, LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
-  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { yearOf } from "./ground-season.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
@@ -163,9 +163,7 @@
     const a = address;
     decks = null;
     if (!s || !isDecks(s)) return;
-    const kept = decksKept(sys, a);
-    if (kept !== undefined) return void (decks = kept);
-    void loadDecks(untrack(() => ctx), sys, a).then((v) => {
+    return followDecks(untrack(() => ctx), sys, a, untrack(() => label), (v) => {
       if (shownFor === `${sys}|${a}`) decks = v;
     });
   });
