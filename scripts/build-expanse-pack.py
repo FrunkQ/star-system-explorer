@@ -78,6 +78,12 @@ def mount(size, place="hull", lines=("power",)):
     return [{"id": "mount", "place": place, "size_m": size, "lines": list(lines), "at": [0, 0, 0], "facing": [0, 0, -1]}]
 
 
+# Masses of the Expanse parts (ours; the sources give none), used by the parts and the hull plans below.
+DRIVE_T = 100.0
+PDC_T = 3.0
+RAIL_T = 30.0
+TUBE_T = 4.0
+
 FIXED = {"law": "fixed", "stretch": False, "widen": False, "src": "pack choice"}
 
 # The Expanse-only parts (plan 5.4). The realistic parts (spine, decks, tanks, reactor, radiators) wait for the
@@ -94,6 +100,8 @@ PARTS = [
             "fuel_j_per_kg": fig(1.32e13, "J kg-1", "deuterium and water as thrown: 15 per cent deuterium by mass at "
                                  "about 8.8e13 J/kg from deuterium fusion (3.65 MeV per two deuterons); the water share "
                                  "is our pick, just enough to pay for the exhaust (needs 1.25e13 J/kg at 5,000 km/s)"),
+            "mass_t": fig(DRIVE_T, "t", "about 100 t for a frigate's drive: the size its jet power asks at the "
+                          "plant figure above; scales with the drive's volume"),
             "exhaust_km_s": fig(EXHAUST_KM_S, "km s-1", "no source gives one; picked so a tankful flies one hard 1 g "
                                  "crossing between neighbouring worlds, as the stories do"),
         },
@@ -101,7 +109,7 @@ PARTS = [
                     "at": [8.0, 0, 0], "facing": [1, 0, 0]}],
         "shape": {"hint": "lathe", "length_m": 8.0, "radius_m": 3.0, "profile": [[0, 1], [0.6, 0.55], [1, 0.45]],
                   "shape_src": "pack choice: a frigate's drive cone"},
-        "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": ["thrust_n"],
+        "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": ["thrust_n", "mass_t"],
                   "src": "a bigger drive pushes in proportion to its size (pack choice)"},
         "mix": "deuterium", "carries": ["water"], "energy_from": "fuel",
         "year": 2200, "year_src": "Solomon Epstein's first flight, generations before Leviathan Wakes (Drive, novella)",
@@ -119,7 +127,8 @@ PARTS = [
     },
     {
         "id": f"{NS}.pdc", "name": "point defence cannon (PDC)", "kind": "weapon",
-        "figures": {"mass_kg": fig(0.05, "kg", "one round; the sources give none"),
+        "figures": {"slug_kg": fig(0.05, "kg", "one round; the sources give none"),
+                    "mass_t": fig(PDC_T, "t", "turret, its blister and a magazine of rounds; the sources give none"),
                     "muzzle_m_s": fig(1500.0, "m s-1", "a fast cannon round; the sources give none")},
         "weapon": {"kind": "projectile", "mass_kg": 0.05, "muzzle_m_s": 1500.0, "face_m2": 0.0005},
         "points": mount(1.0), "shape": {"hint": "lathe", "length_m": 2.0, "radius_m": 0.4, "look": "port",
@@ -130,7 +139,9 @@ PARTS = [
     },
     {
         "id": f"{NS}.railgun", "name": "keel rail gun", "kind": "weapon",
-        "figures": {"mass_kg": fig(1.0, "kg", "a 1 kg tungsten slug with a depleted-uranium core", "Core p.121",
+        "figures": {"mass_t": fig(RAIL_T, "t", "rails, capacitors and a magazine along the spine; the sources "
+                                  "give none"),
+                    "slug_kg": fig(1.0, "kg", "a 1 kg tungsten slug with a depleted-uranium core", "Core p.121",
                                    "cited"),
                     "muzzle_m_s": fig(40000.0, "m s-1", "the sources give none; fast enough to cross medium range "
                                       "(5 to 100 km, Core p.121) in seconds")},
@@ -144,7 +155,8 @@ PARTS = [
     {
         "id": f"{NS}.torpedo-tube", "name": "torpedo tube", "kind": "weapon",
         "figures": {"yield_j": fig(4.184e12, "J", "a one kiloton warhead; the RPG gives none (books: nuclear "
-                                   "torpedoes, LW)")},
+                                   "torpedoes, LW)"),
+                    "mass_t": fig(TUBE_T, "t", "the tube and a rack of four torpedoes; the sources give none")},
         "weapon": {"kind": "burst", "yield_j": 4.184e12, "xray_share": 0.75},
         "points": mount(1.5, "hull", ("power",)),
         "shape": {"hint": "lathe", "length_m": 6.0, "radius_m": 0.6, "look": "port", "shape_src": "pack choice"},
@@ -179,6 +191,101 @@ def ship_record(s):
     return rec
 
 
+# Hull plans (EX3b): the warships and ice haulers are built from parts, so they look like Expanse ships in the
+# builder and their masses come from the kernel's sums, not from the length rule. A plan picks the shapes; the
+# drive is sized for the ship's push and the tank for its reaction mass, solved here from an estimate of the sums
+# (habitat by volume at the base palette's density, tank walls, the parts' own masses, the crew decks' shield).
+# A warship carries its own dry mass in water (MASS_RATIO); an ice hauler is mostly a tank of ice, both cargo and
+# reaction mass, and its drive is sized for its push with the tank full. The gate checks the kernel agrees.
+WARSHIP = ("frigate", "destroyer", "cruiser", "battleship")
+HAB_T_M3 = 0.1175903  # base-parts palette mass_by_kind habitat (the ISS Destiny laboratory)
+TANK_WALL_T_M3 = 0.005  # about what the kernel's tank wall block gives these water tanks
+TRUSS_T_M3 = 0.021  # base-parts palette truss fill
+# Armour and radiation shield over the crew decks, in g/cm2 (ours): about 6 cm of steel on a warship's crew
+# decks ("armoured", Core p.121); a hauler's crew sit behind 10 g/cm2 against the radiation.
+SHIELD_G_CM2 = {"warship": 50.0, "hauler": 10.0}
+DRIVE_LONG_M = 8.0
+DRIVE_RADIUS_M = 3.0
+G0 = 9.80665
+PI = 3.141592653589793
+
+
+def plan_of(s):
+    if s["rpg_class"] in WARSHIP:
+        return "warship"
+    if s["role"] == "ice-hauler":
+        return "hauler"
+    return None
+
+
+def hull(s, g):
+    """A build recipe (sse.build/1) for a warship or ice hauler, or None for a ship still stated."""
+    plan = plan_of(s)
+    if plan is None:
+        return None
+    L = float(s["length_m"])
+    w = s.get("weapons") or {}
+    pdc = int(w.get("pdc_guns") or w.get("pdc") or 0)
+    tubes = int(w.get("torpedo_tubes") or 0)
+    rail = str(w.get("railgun") or "none")
+    rails = 0 if rail == "none" else 2 if rail.startswith("2") else 1
+    if plan == "warship":
+        r, hab_l, tank_r, spine_l = L / 13.0, 0.45 * L, L / 13.0, 0.0
+    else:
+        r, hab_l, tank_r, spine_l = L / 40.0, 0.06 * L, L / 12.0, 0.25 * L
+    hab_m3 = PI * r * r * hab_l
+    crew_m2 = 2.0 * PI * r * hab_l + 2.0 * PI * r * r
+    fixed_t = (hab_m3 * HAB_T_M3 + 0.36 + PI * (r * 0.5) ** 2 * spine_l * TRUSS_T_M3
+               + SHIELD_G_CM2[plan] * 10.0 * crew_m2 / 1000.0
+               + pdc * PDC_T + tubes * TUBE_T + rails * RAIL_T)
+    # Solve dry mass, reaction mass and drive size together (a few dozen rounds settle it).
+    k, dry = 1.0, fixed_t
+    for _ in range(60):
+        prop_m3 = dry * (MASS_RATIO - 1.0) if plan == "warship" else PI * tank_r * tank_r * 0.55 * L
+        dry = fixed_t + prop_m3 * TANK_WALL_T_M3 + DRIVE_T * k**3
+        wet = dry + prop_m3  # water, 1 t per cubic metre
+        k = (g * G0 * wet * 1000.0 / 1.2e8) ** (1.0 / 3.0)
+    tank_l = prop_m3 / (PI * tank_r * tank_r)
+    parts = [
+        {"key": "hab", "part": "habitat-10m", "length_m": round(hab_l, 2), "radius_m": round(r, 2)},
+        {"key": "port", "part": "docking-port", "on": "hab", "place": "front"},
+    ]
+    behind = "hab"
+    if spine_l:
+        parts.append({"key": "spine", "part": "truss", "on": "hab", "place": "behind",
+                      "length_m": round(spine_l, 2), "radius_m": round(r * 0.5, 2)})
+        behind = "spine"
+    parts += [
+        {"key": "tank", "part": "tank-10m", "on": behind, "place": "behind",
+         "length_m": round(tank_l, 2), "radius_m": round(tank_r, 2)},
+        {"key": "drive", "part": f"{NS}.epstein-drive", "on": "tank", "place": "behind",
+         "length_m": round(DRIVE_LONG_M * k, 2), "radius_m": round(DRIVE_RADIUS_M * k, 2)},
+    ]
+    for i in range(pdc):
+        parts.append({"key": f"pdc{i + 1}", "part": f"{NS}.pdc", "on": "hab", "place": "hull",
+                      "clock_deg": round(360.0 * i / pdc, 1), "along": 0.2 + 0.6 * (i % 2), "sym": "pdc-g"})
+    for i in range(tubes):
+        parts.append({"key": f"tube{i + 1}", "part": f"{NS}.torpedo-tube", "on": "hab", "place": "hull",
+                      "clock_deg": round(45.0 + 360.0 * i / tubes, 1), "along": 0.85, "sym": "tube-g"})
+    for i in range(rails):
+        parts.append({"key": f"rail{i + 1}", "part": f"{NS}.railgun", "on": "hab", "place": "hull",
+                      "clock_deg": 180.0 if rails == 1 else 90.0 + 180.0 * i, "along": 0.5})
+    return {
+        "format": "sse.build/1", "name": (s["prefix"] + " " + s["name"]).strip(), "fuels": ["water"],
+        "crew": int(s["crew"]), "shield_g_cm2": SHIELD_G_CM2[plan], "parts": parts,
+        "estimate": {"dry_t": round(dry, 1), "wet_t": round(wet, 1), "accel_g": g},
+    }
+
+
+def made_of(s):
+    rec = ship_record(s)
+    b = hull(s, rec["accel_g"])
+    if b is None:
+        return {"stated": rec}
+    b.pop("estimate")
+    return {"build": b}
+
+
 def design(s, factions):
     fac = FACTION_ALIAS.get(s["faction"], s["faction"])
     if fac not in factions:
@@ -192,7 +299,7 @@ def design(s, factions):
         "name": (s["prefix"] + " " + s["name"]).strip(),
         "class": "ship",
         "about": about,
-        "made": {"stated": ship_record(s)},
+        "made": made_of(s),
         "year": 2351,
         "fit_out": {"crew": int(s["crew"])},
     }

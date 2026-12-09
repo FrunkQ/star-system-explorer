@@ -31,6 +31,7 @@ fn stacked() -> Kernel {
         json!({"op": "load_stack", "packs": [
             read("packs/base-reference/pack.json"),
             read("packs/base-tech/pack.json"),
+            read("packs/base-parts/pack.json"),
             pack()
         ]}),
     );
@@ -58,9 +59,11 @@ fn every_design_is_summed() {
     }
 }
 
-/// The Rocinante: a 45 m frigate (Core p.126) at the pack's Epstein figures
-/// carries its own dry mass in reaction mass, so its delta-v is the
-/// exhaust speed times ln 2: about 3,466 km/s (absolute, from the record).
+/// The Rocinante (EX3b) is built from parts: crew decks, a water tank and
+/// the pack's Epstein drive. The kernel's sums of those parts land near the
+/// RPG's 500 t frigate (Core p.115, p.126) flying at 12 g, carrying its own
+/// dry mass in water, so its delta-v is the exhaust speed times ln 2: about
+/// 3,466 km/s (absolute bounds, from the parts).
 #[test]
 fn the_rocinante_flies_on_the_packs_figures() {
     let mut k = stacked();
@@ -71,11 +74,57 @@ fn the_rocinante_flies_on_the_packs_figures() {
     assert_eq!(r["type"], "ship_sums_are", "{r}");
     let s = &r["sums"];
     let rec = &s["record"];
-    assert_eq!(rec["dry_t"], 500.0, "{rec}");
-    assert_eq!(rec["wet_t"], 1000.0, "{rec}");
-    assert_eq!(rec["accel_g"], 12.0, "{rec}");
+    let dry = rec["dry_t"].as_f64().unwrap();
+    let wet = rec["wet_t"].as_f64().unwrap();
+    let g = rec["accel_g"].as_f64().unwrap();
+    assert!((450.0..550.0).contains(&dry), "{rec}");
+    assert!((1.95..2.05).contains(&(wet / dry)), "{rec}");
+    assert!((11.5..12.5).contains(&g), "{rec}");
     let dv = s["needs"]["drive"]["delta_v_m_s"].as_f64().unwrap();
     assert!((3.40e6..3.47e6).contains(&dv), "{dv}");
+}
+
+/// Every warship and ice hauler is a build of parts, and the kernel flies it
+/// at its class's push (Core p.125-129 classes, pack table) with nothing
+/// unmassed and no part off the palette; the rest stay stated.
+#[test]
+fn the_warships_and_haulers_are_built_from_parts() {
+    let mut k = stacked();
+    let p = pack();
+    let ships = read("store-packs/expanse-sol/ships.json");
+    let mut built = 0;
+    for d in p["provides"]["other"]["designs"].as_array().unwrap() {
+        let id = d["id"].as_str().unwrap();
+        let row = ships["ships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["design"] == id)
+            .unwrap();
+        let push = match (
+            row["rpg_class"].as_str().unwrap(),
+            row["role"].as_str().unwrap(),
+        ) {
+            ("frigate", _) => 12.0,
+            ("destroyer", _) => 10.0,
+            ("cruiser", _) => 8.0,
+            ("battleship", _) => 7.0,
+            (_, "ice-hauler") => 0.5,
+            _ => {
+                assert!(d["made"].get("stated").is_some(), "{id}");
+                continue;
+            }
+        };
+        assert!(d["made"].get("build").is_some(), "{id}");
+        built += 1;
+        let r = ask(&mut k, json!({"op": "ship_sums", "design": id}));
+        assert_eq!(r["type"], "ship_sums_are", "{id}: {r}");
+        let t = &r["sums"]["totals"];
+        assert_eq!(t["gaps"], json!([]), "{id}: {t}");
+        let g = r["sums"]["record"]["accel_g"].as_f64().unwrap();
+        assert!((g / push - 1.0).abs() < 0.02, "{id}: {g} g");
+    }
+    assert_eq!(built, 62);
 }
 
 /// The tables agree: one roster row per design, every faction and home
