@@ -12,5 +12,8 @@ in `handover/packages/`.
 | DR3a the screen's command table and door | built: `ui-contract/src/screen-commands.ts` (73 commands, keys, why-nots, `run` on `ScreenSeat`); `drive` in App.svelte; every key, More entry, object menu item, start sheet line, place line and rail press, tool, bookmark, walk place and wall event runs through it; no behaviour change | packages/DR3a-screen-command-door.md |
 | DR3b one view record and `go` | built: `ViewRecord` and `sse.bookmark/2` (system by full address, instrument by screen document id, region, landing site); one `go` (place links, bookmarks, postcards, walks); refusals in words; "." is the menu's Frame; the construct tool round the selected world; `sse.drive` in the page, every command unsettled; three tests start through the door | packages/DR3b-one-view-record.md |
 
+The door's check (8 Dec): `tests/ui/door-triggers.test.ts` lists every App.svelte handler that does not call `drive(`; a
+new one fails until it is a table row or is added to the list on purpose. The rule is in START-HERE's standing rulings.
+
 Left for later packages (not this thread's yet): `where()` and `settled()` (DR3c, after PR 1059 and KR2c), the clock
 commands and a chainable open (DR3d, after PR 1027), the caller check (after PR 1052), scripts on screen (DR6).

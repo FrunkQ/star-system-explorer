@@ -13,14 +13,14 @@ export { isGzip, gzip, gunzip, gzipText, gunzipText, fileText } from "./zip.ts";
 export { PACKED_EVENTS, KEPT_EVENTS, packExport, unpackExport, packEvents, unpackEvents, exportEvents, isPacked, isKeptEvents, toBase64, fromBase64, type PackedEvents, type KeptEvents } from "./chronicle-pack.ts";
 export { audienceOf, decide, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits } from "./seat.ts";
 export type { Seat, AutoApprove, Decision, HeldGround } from "./seat.ts";
-export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, outputLink, sealedLink, fogViews } from "./seats.ts";
+export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, seatKeyOf, withEmbed, outputLink, sealedLink, fogViews } from "./seats.ts";
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
-export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
-export { CAMPAIGN_PACK, flowParams, editFlow, diffFlow, providerOf, campaignPack, packFor, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
-export { draftId, adopted, draftParam, candidateFor, previewRequest, adoptRequest, withdrawRequest, declineRequest, benchRef } from "./physics-edit.ts";
-export type { Preview } from "./physics-edit.ts";
+export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
+export { declineRequest, benchRef, readable } from "./physics-edit.ts";
+export * from "./changes.ts";
 export type { FlowDoc, PackDoc, ParamEdit, ChangeRequest, RequestStatus } from "./physics.ts";
 export { deriveScene, applyEdits, sig } from "./derivation.ts";
 export type { DerivationDoc, DerivationRule, InputBinding, OutputBinding } from "./derivation.ts";
@@ -48,6 +48,9 @@ export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.t
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
 export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
+export * from "./push.ts";
+export * from "./push-goes.ts";
+export type { BuiltOn } from "./pack-label.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";
@@ -82,6 +85,7 @@ export * from "./your-systems.ts";
 export * from "./local-map.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
+export * from "./placed-lights.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
 export * from "./points-of-interest.ts";
@@ -235,7 +239,7 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
-export { SCREEN_COMMANDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
+export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
 export { say, sayText, readFigure, readingsFor, nextReading, waitingUnits, choiceKey, chosenReading, withChoice, significantFigures, factAbout, factUnit, sayFact, readFact, figureTable, sayNumber, roundTo, drawn, FIGURE_KINDS, SCALE_CLASSES, UNIT_FAMILIES } from "./figures.ts";
@@ -243,7 +247,7 @@ export type { About, HostView, Through, FigureKind, FigureRead, Reading, Rung, R
 // The Flow view (RK13): any ledger's rows laid out in columns; the Power card is its first user.
 export { layoutFlow, flowRowColumns, HAIRLINE_SHARE } from "./flow.ts";
 export type { FlowRow, FlowNode, FlowBand, FlowLayout, FlowOptions } from "./flow.ts";
-export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
+export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, EXHAUST, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
 export type { RadiatorRule, PowerReading, PowerRadiator } from "./power.ts";
 // Range rings (RK12): effect at range as rings round the one who holds the weapon, a HUD overlay.
 export { RANGE_RING_LAYER, rangeRings, rangeText, ringPoints } from "./range-rings.ts";
@@ -294,7 +298,7 @@ export type { AuthoredZone, ProfileSpan, RingMark, RingStructure, RingZone, Scul
 export { GRAMMAR_PARTS, partOfScale } from "./grammar.ts";
 export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
-export { clips, eraOf, flownBy, PART_USES, paletteByEra, paletteByUse, partWarnings, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
+export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, stackPalette, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";

@@ -1,5 +1,5 @@
 {
-  "format": "sse.pack/1",
+  "format": "sse.pack/2",
   "id": "sse.base-physics",
   "kernel_range": "^0.1",
   "kind": [
@@ -44185,6 +44185,408 @@
         ],
         "family": "sse.station",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Reactant mixes (YD17a, parts yard design section 19): the most energy a kilogram of any mix on the master data sheet can give, worked out from heats of formation (chemistry) or from the mass that goes missing (fusion, decay, annihilation), the fastest exhaust that energy could pay for, and how much of it an engine's stated exhaust carries. The mixes are base-reference rows; sse-nav mix.rs gathers their sums.",
+        "atoms": [
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "reactant_enthalpy",
+                "says": "reactants' heats of formation must be a number, got {}"
+              },
+              {
+                "finite": true,
+                "port": "product_enthalpy",
+                "says": "products' heats of formation must be a number, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 0.0,
+                  "b": -483652.0,
+                  "q": 483652.0,
+                  "tolerance": 1e-12
+                },
+                {
+                  "a": -48280.0,
+                  "b": -1363540.0,
+                  "q": 1315260.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Every substance holds a known amount of chemical energy compared with the elements it is made of. Burning swaps rich substances for poor ones, and the difference comes out as heat.",
+                "science": "Hess's law: the reaction enthalpy is the sum over products of n times the enthalpy of formation less the same over reactants; the energy given off is its negative. Products as gases give the lower heating value, as a jet leaves."
+              },
+              "formula": "q = a - b",
+              "inputs": {
+                "a": {
+                  "kind": "mix.reactant_enthalpy",
+                  "name": "reactants' heats of formation, summed",
+                  "unit": "J mol-1"
+                },
+                "b": {
+                  "kind": "mix.product_enthalpy",
+                  "name": "products' heats of formation, summed",
+                  "unit": "J mol-1"
+                }
+              },
+              "name": "Energy a reaction gives off, from the heats of formation",
+              "outputs": {
+                "q": {
+                  "kind": "mix.reaction_energy",
+                  "name": "energy one reaction gives off",
+                  "unit": "J mol-1"
+                }
+              },
+              "source": {
+                "text": "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, topic 2C (Hess's law: a reaction's enthalpy is the products' enthalpies of formation less the reactants')",
+                "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+                "where": "topic 2C"
+              }
+            },
+            "id": "sse.mix.reaction_heat",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "reactant_enthalpy"
+              },
+              {
+                "letter": "b",
+                "port": "product_enthalpy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "reaction_energy"
+              }
+            ],
+            "references": [
+              "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, topic 2C (standard reaction enthalpy from enthalpies of formation, Hess's law). https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403"
+            ],
+            "shown": "q = Σ nΔH_f(reactants) − Σ nΔH_f(products)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_lost",
+                "says": "mass lost must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "m": 0.0000188748,
+                  "q": 1696382424762.1687,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Fusing light nuclei, splitting heavy ones or meeting antimatter: the products weigh a little less than what went in, and the missing mass is the energy.",
+                "science": "E = Δm c² with the sheet's atomic masses (electrons balance in every mix listed, so atomic masses serve); for annihilation every kilogram of both goes."
+              },
+              "formula": "q = m * c * c",
+              "inputs": {
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "m": {
+                  "kind": "mix.mass_lost",
+                  "name": "mass that goes missing, per mole of reactions",
+                  "unit": "kg mol-1"
+                }
+              },
+              "name": "Energy a nuclear reaction or annihilation gives off, from the mass it loses",
+              "outputs": {
+                "q": {
+                  "kind": "mix.reaction_energy",
+                  "name": "energy one reaction gives off",
+                  "unit": "J mol-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/andp.19053231314",
+                "text": "Einstein 1905, Annalen der Physik 18, 639",
+                "where": "p. 641, closing argument (L/V^2)"
+              }
+            },
+            "id": "sse.mix.mass_energy",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "mass_lost"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "reaction_energy"
+              }
+            ],
+            "references": [
+              "Einstein, A. 1905, Ist die Traegheit eines Koerpers von seinem Energieinhalt abhaengig?, Annalen der Physik 18, 639 (a body that gives off energy E loses mass E / c^2). doi:10.1002/andp.19053231314"
+            ],
+            "shown": "q = Δm c²",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_per_reaction",
+                "says": "mass per reaction must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "port": "reaction_energy",
+                "says": "reaction energy must be a number, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "e": 13423591.451568138,
+                  "m": 0.03603,
+                  "q": 483652.0,
+                  "tolerance": 1e-12
+                }
+              ],
+              "explain": {
+                "curious": "Divide the energy one reaction gives by what it weighs, and you have the best a kilogram can ever do. Engines get some share of this; the rest is lost as heat.",
+                "science": "Per kilogram of everything spent: at the mix's usual ratio the excess reactant is weighed but not burned."
+              },
+              "formula": "e = if m <= 0 then 0 else q / m",
+              "inputs": {
+                "m": {
+                  "kind": "mix.mass_per_reaction",
+                  "name": "mass spent per mole of reactions, any unburned share included",
+                  "unit": "kg mol-1"
+                },
+                "q": {
+                  "kind": "mix.reaction_energy",
+                  "name": "energy one reaction gives off",
+                  "unit": "J mol-1"
+                }
+              },
+              "name": "Most energy a kilogram of the mix can give",
+              "outputs": {
+                "e": {
+                  "kind": "mix.specific_energy",
+                  "name": "most energy per kilogram spent",
+                  "unit": "J kg-1"
+                }
+              },
+              "source": {
+                "text": "Atkins and de Paula 2014: energy per mole of reaction over mass per mole is energy per kilogram",
+                "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+                "where": "topic 2C"
+              }
+            },
+            "id": "sse.mix.specific_energy",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "reaction_energy"
+              },
+              {
+                "letter": "m",
+                "port": "mass_per_reaction"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "e",
+                "port": "specific_energy"
+              }
+            ],
+            "references": [
+              "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, topic 2C (standard reaction enthalpy from enthalpies of formation, Hess's law). https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403"
+            ],
+            "shown": "e = q / m",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "specific_energy",
+                "says": "energy per kilogram must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "e": 13400000.0,
+                  "tolerance": 1e-12,
+                  "v": 5176.871642024953
+                },
+                {
+                  "e": 4.5e+16,
+                  "tolerance": 1e-12,
+                  "v": 259747639.76774502
+                }
+              ],
+              "explain": {
+                "curious": "If every joule of the fuel went into throwing its own mass backwards, this is how fast it would leave. No engine reaches it.",
+                "science": "The energy released, e per kilogram spent, is mass that goes missing: x = e/c^2 of each kilogram becomes energy and 1 - x is left as exhaust. Energy kept: gamma (1 - x) c^2 = c^2, so gamma = 1/(1 - x) and v = c sqrt(1 - (1 - x)^2), written as c sqrt(x(2 - x)) so small energies lose no digits; for e much less than c^2, v = sqrt(2e). When all the mass goes (annihilation, x = 1) the products leave at the speed of light."
+              },
+              "formula": "x = min(max(e, 0) / (c * c), 1)\nv = c * sqrt(x * (2 - x))",
+              "inputs": {
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "e": {
+                  "kind": "mix.specific_energy",
+                  "name": "most energy per kilogram spent",
+                  "unit": "J kg-1"
+                }
+              },
+              "name": "Fastest exhaust a mix's energy can pay for",
+              "outputs": {
+                "v": {
+                  "kind": "mix.ideal_exhaust_speed",
+                  "name": "fastest exhaust the energy can pay for",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/andp.19053221004",
+                "text": "Einstein 1905, kinetic energy",
+                "where": "section 10"
+              }
+            },
+            "id": "sse.mix.ideal_exhaust",
+            "inputs": [
+              {
+                "letter": "e",
+                "port": "specific_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "ideal_exhaust_speed"
+              }
+            ],
+            "references": [
+              "Einstein, A. 1905, Zur Elektrodynamik bewegter Koerper, Annalen der Physik 17, 891, section 10 (kinetic energy (gamma - 1) m c^2; below a few per cent of c it is half m v^2). doi:10.1002/andp.19053221004"
+            ],
+            "shown": "v = c√(1 − (1 − e/c²)²)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "exhaust_speed",
+                "says": "exhaust speed must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "specific_energy",
+                "says": "energy per kilogram must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "e": 12950000.0,
+                  "n": 0.7602859556138394,
+                  "tolerance": 1e-12,
+                  "v": 4437.5
+                }
+              ],
+              "explain": {
+                "curious": "An engine's exhaust carries some of the energy its fuel could give; the rest leaves as heat in the exhaust or the engine. More than all of it is fiction.",
+                "science": "Kinetic energy of the exhaust left from a kilogram spent, (gamma - 1)(1 - x) c^2 with x = e/c^2 and gamma - 1 = b^2/(s(1 + s)), s = sqrt(1 - b^2), over the energy e: (gamma - 1)(c^2/e - 1). For v much less than c it is v^2 / 2e. Above 1 the stated exhaust is faster than its fuel can make it. When all the mass goes (x = 1, annihilation) no exhaust mass is left to carry kinetic energy, and the share is the exhaust's momentum over the most its energy could carry, b (thrust times c over power, Frisbee 2003)."
+              },
+              "formula": "b = v / c\ns = sqrt(max(1 - b * b, 0))\nx = e / (c * c)\nn = if e <= 0 then 0 else if x >= 1 then b else b * b / (s * (1 + s)) * (c * c / e - 1)",
+              "inputs": {
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "e": {
+                  "kind": "mix.specific_energy",
+                  "name": "most energy per kilogram spent",
+                  "unit": "J kg-1"
+                },
+                "v": {
+                  "kind": "ship.exhaust_speed",
+                  "name": "exhaust speed",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much of a mix's energy an engine puts in its jet",
+              "outputs": {
+                "n": {
+                  "kind": "mix.efficiency",
+                  "name": "share of the mix's ideal energy that reaches the jet",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1002/andp.19053221004",
+                "text": "Einstein 1905, kinetic energy",
+                "where": "section 10"
+              }
+            },
+            "id": "sse.mix.efficiency",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "e",
+                "port": "specific_energy"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "n",
+                "port": "efficiency"
+              }
+            ],
+            "references": [
+              "Einstein, A. 1905, Zur Elektrodynamik bewegter Koerper, Annalen der Physik 17, 891, section 10 (kinetic energy (gamma - 1) m c^2; below a few per cent of c it is half m v^2). doi:10.1002/andp.19053221004"
+            ],
+            "shown": "η = (γ − 1)(c²/e − 1)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.mix",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -50727,6 +51129,118 @@
           0
         ],
         "id": "melt.zone_volume",
+        "range": null
+      },
+      {
+        "description": "share of a mix's ideal energy an engine puts in its jet",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "mix.efficiency",
+        "range": null
+      },
+      {
+        "description": "fastest exhaust a mix's energy can pay for",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "mix.ideal_exhaust_speed",
+        "range": null
+      },
+      {
+        "description": "mass a nuclear reaction or annihilation loses, per mole of reactions",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "mix.mass_lost",
+        "range": null
+      },
+      {
+        "description": "mass spent per mole of reactions, any unburned share included",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "mix.mass_per_reaction",
+        "range": null
+      },
+      {
+        "description": "a mix's products' heats of formation, summed, per mole of reactions",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "mix.product_enthalpy",
+        "range": null
+      },
+      {
+        "description": "a mix's reactants' heats of formation, summed, per mole of reactions",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "mix.reactant_enthalpy",
+        "range": null
+      },
+      {
+        "description": "energy a mix gives off per mole of reactions",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "mix.reaction_energy",
+        "range": null
+      },
+      {
+        "description": "most energy a kilogram of a mix can give",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "mix.specific_energy",
         "range": null
       },
       {

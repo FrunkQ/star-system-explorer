@@ -32,7 +32,7 @@ fn every_pack() -> Vec<(String, serde_json::Value)> {
         if f.extension().is_some_and(|x| x == "json") {
             let j: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
-            if j.get("format").and_then(|v| v.as_str()) == Some("sse.pack/1") {
+            if j.get("format").and_then(|v| v.as_str()) == Some("sse.pack/2") {
                 out.push((f.display().to_string(), j));
             }
         }
@@ -144,7 +144,7 @@ fn the_label_lists_agree_with_the_key_table() {
 
 fn manifest(id: &str, other: serde_json::Value, replaces: serde_json::Value) -> PackManifest {
     PackManifest::from_value(&serde_json::json!({
-        "format": "sse.pack/1", "id": id, "version": "0.1.0", "kind": ["universe"],
+        "format": "sse.pack/2", "id": id, "version": "0.1.0", "kind": ["universe"],
         "kernel_range": ">=0.0.0", "licence": "CC0-1.0", "replaces": replaces,
         "provides": { "other": other }
     }))

@@ -18,67 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// A figure on a part, with where it comes from.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Figure {
-    pub v: f64,
-    #[serde(default)]
-    pub unit: String,
-    #[serde(default)]
-    pub src: String,
-    #[serde(default)]
-    pub mark: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub check: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub why: Option<String>,
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Shape {
-    pub hint: String,
-    pub length_m: f64,
-    pub radius_m: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub profile: Option<Vec<[f64; 2]>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub span_m: Option<f64>,
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Scale {
-    pub law: String,
-    #[serde(default)]
-    pub stretch: bool,
-    #[serde(default)]
-    pub widen: bool,
-    #[serde(default)]
-    pub with_volume: Vec<String>,
-    #[serde(default)]
-    pub with_area: Vec<String>,
-    #[serde(default)]
-    pub src: String,
-}
-
-/// One part of the palette, as much of it as the sums read.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Part {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    #[serde(default)]
-    pub figures: BTreeMap<String, Figure>,
-    pub shape: Shape,
-    pub scale: Scale,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub advance: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wall_material: Option<String>,
-    /// SN1: a sensor part names the sensor kind it carries (the stacked
-    /// packs' `sensors.kinds`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sensor: Option<String>,
-}
+// The part record itself is `sse.part/1` (crate::part, YD0); the sums
+// read it as it stands.
+pub use crate::part::{Figure, Part, Scale, Shape};
 
 /// What a part of a kind weighs per unit of one of its own figures.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -121,6 +63,30 @@ pub struct Palette {
     pub parts: BTreeMap<String, Part>,
     pub mass_by_kind: Vec<KindMass>,
     pub structure: Option<StructureRule>,
+    /// The eras (years and the tech level each reaches), for a part's year.
+    pub eras: Vec<Era>,
+}
+
+/// An era of building: its years and the ladder level it reaches.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Era {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub from: Option<i64>,
+    #[serde(default)]
+    pub to: Option<i64>,
+    pub level: i64,
+}
+
+impl Palette {
+    /// The era a year falls in.
+    pub fn era_of(&self, year: i64) -> Option<&Era> {
+        self.eras
+            .iter()
+            .find(|e| e.from.is_none_or(|f| year >= f) && e.to.is_none_or(|t| year <= t))
+    }
 }
 
 /// The parts and ship rules in a stack: the built-in base-parts and
@@ -141,6 +107,12 @@ pub struct ShipParts {
     /// kind replacing an earlier one of the same id. JSON in sse-sense's
     /// shape: `{id, label, instrument | instruments, range_band?, range_m?}`.
     pub sensor_kinds: BTreeMap<String, Value>,
+    /// YD0: the pack each part in force comes from (part id to pack id), so
+    /// a kept build can pin its parts packs.
+    pub from_pack: BTreeMap<String, String>,
+    /// YD0: the designs packs carry (`designs`, `sse.design/1`), by id, a
+    /// later pack's design of the same id winning.
+    pub designs: BTreeMap<String, crate::design::Design>,
 }
 
 impl ShipParts {
@@ -159,6 +131,9 @@ impl ShipParts {
                 }
                 if let Ok(s) = serde_json::from_value::<StructureRule>(p["structure"].clone()) {
                     out.palette.structure = Some(s);
+                }
+                if let Ok(e) = serde_json::from_value::<Vec<Era>>(p["eras"].clone()) {
+                    out.palette.eras = e;
                 }
             }
             // Parts a pack holds as files (`builds.parts`, Sol today's).
@@ -186,6 +161,16 @@ impl ShipParts {
                     if let Some(id) = x["id"].as_str() {
                         out.sensor_kinds.insert(id.to_string(), x.clone());
                     }
+                }
+            }
+            for d in other
+                .get("designs")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let Ok(d) = crate::design::Design::read(d) {
+                    out.designs.insert(d.id.clone(), d);
                 }
             }
             if let Some(r) = other.get("ship_design") {
@@ -220,7 +205,13 @@ impl sse_physics::Settings for ShipParts {
         for (m, l) in stack.iter().zip(&layers) {
             check(l).map_err(|e| format!("{}: {e}", m.id))?;
         }
-        Ok(ShipParts::from_stack(layers.iter()))
+        let mut out = ShipParts::from_stack(layers.iter());
+        for (m, l) in stack.iter().zip(&layers) {
+            for id in part_ids(l) {
+                out.from_pack.insert(id, m.id.clone());
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -237,6 +228,7 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
         "station_design",
         "tech",
         "sensors",
+        "designs",
     ] {
         if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
             out.insert(k.to_string(), v);
@@ -257,6 +249,45 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
     out
 }
 
+/// Caps on what one pack carries (Yard design section 9.1; Sol today holds
+/// about 1,230 parts, so the parts cap sits above the design's 500).
+pub const MAX_PARTS: usize = 5000;
+pub const MAX_DESIGNS: usize = 500;
+
+/// The ids of the parts one pack's layer holds, in its palette and its held files.
+fn part_ids(other: &BTreeMap<String, Value>) -> Vec<String> {
+    let mut lists: Vec<&Value> = vec![];
+    if let Some(p) = other.get("palette") {
+        lists.push(&p["parts"]);
+    }
+    for f in held_files(other) {
+        if let Some(h) = other.get("contents").and_then(|c| c.get(&f)) {
+            lists.push(&h["parts"]);
+        }
+    }
+    lists
+        .into_iter()
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter_map(|x| x["id"].as_str().map(String::from))
+        .collect()
+}
+
+impl ShipParts {
+    /// The packs a build's parts come from, bottom of the stack first.
+    pub fn packs_of(&self, r: &Recipe) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for b in &r.parts {
+            if let Some(p) = self.from_pack.get(&b.part) {
+                if !out.contains(p) {
+                    out.push(p.clone());
+                }
+            }
+        }
+        out
+    }
+}
+
 fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
     match other.get("builds").map(|b| &b["parts"]) {
         Some(Value::String(s)) => vec![s.clone()],
@@ -271,14 +302,10 @@ fn held_files(other: &BTreeMap<String, Value>) -> Vec<String> {
 /// Every part, held part file, ship and station rule block in one pack's
 /// layer reads.
 fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
-    let part = |x: &Value, at: &str| {
-        serde_json::from_value::<Part>(x.clone())
-            .map(|_| ())
-            .map_err(|e| {
-                let id = x["id"].as_str().unwrap_or("a part");
-                format!("{at} {id}: {e}")
-            })
-    };
+    let part = |x: &Value, at: &str| Part::read(x).map(|_| ()).map_err(|e| format!("{at}: {e}"));
+    if part_ids(other).len() > MAX_PARTS {
+        return Err(format!("a pack holds at most {MAX_PARTS} parts"));
+    }
     if let Some(p) = other.get("palette") {
         for x in p["parts"].as_array().into_iter().flatten() {
             part(x, "palette part")?;
@@ -294,6 +321,16 @@ fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
             .flatten()
         {
             part(x, &format!("{f} part"))?;
+        }
+    }
+    if let Some(d) = other.get("designs") {
+        let list = d.as_array().ok_or("designs must be a list")?;
+        if list.len() > MAX_DESIGNS {
+            return Err(format!("a pack carries at most {MAX_DESIGNS} designs"));
+        }
+        for x in list {
+            crate::design::Design::read(x)
+                .map_err(|e| format!("design {}: {e}", x["id"].as_str().unwrap_or("?")))?;
         }
     }
     if let Some(r) = other.get("station_design") {
@@ -523,6 +560,33 @@ pub enum Gap {
     NoMass { parts: Vec<String> },
     /// Tech drives whose figures are the setting's advance.
     Advances { advances: Vec<String> },
+    /// A part needs a store of `needs` (a reactant line of its mix, or what
+    /// it runs on) and no store in the build holds it (YD18, design 18.4
+    /// fixes 3 and 4).
+    NoStore { part: String, needs: String },
+    /// Stores need power all the time to keep their load, more than the
+    /// build makes.
+    KeepPower { need_w: f64, made_w: f64 },
+}
+
+/// A part that draws on a store as it runs, and how long what is held lasts
+/// at full (YD18, design 18.4 fix 2).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Running {
+    pub key: String,
+    pub part: String,
+    pub mix: String,
+    pub kg_s: f64,
+    pub when: String,
+    /// Kilograms the build's stores hold of it.
+    pub held_kg: f64,
+    /// Held over the rate, seconds; none with no rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endurance_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heat_w: Option<f64>,
 }
 
 /// A build's sums.
@@ -550,6 +614,19 @@ pub struct Totals {
     /// SN1: the sensors its sensor parts carry, by kind.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sensors: Vec<crate::SensorMount>,
+    /// What the stores hold, kilograms by sheet row or mix id (YD18).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub held_kg: BTreeMap<String, f64>,
+    /// Power the stores need all the time to keep their load, W.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub keep_w: f64,
+    /// Parts that draw on a store as they run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub running: Vec<Running>,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn own_kg(p: &Part) -> Option<(f64, Figure)> {
@@ -628,6 +705,9 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         gaps: vec![],
         truss_kg_m3: None,
         sensors: vec![],
+        held_kg: BTreeMap::new(),
+        keep_w: 0.0,
+        running: vec![],
     };
     let fuel0 = r
         .fuels
@@ -659,7 +739,7 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 continue;
             }
         }
-        if let Some(k) = &p.sensor {
+        if let Some(k) = p.does.as_ref().and_then(|d| d.sense.as_ref()) {
             crate::SensorMount::add(&mut t.sensors, k);
         }
         placed.push((b, as_built(p, b)));
@@ -740,15 +820,29 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         }
         let vol = f.get("volume_m3").map(|x| x.v).unwrap_or(0.0);
         match p.kind.as_str() {
-            "tank" => {
-                let fuel = b.fuel.clone().unwrap_or_else(|| fuel0.clone());
+            "tank" | "store" => {
+                let holds = p.holds.as_ref();
+                let fuel = b
+                    .fuel
+                    .clone()
+                    .or_else(|| holds.map(|h| h.of.clone()))
+                    .unwrap_or_else(|| fuel0.clone());
                 *t.tank_m3.entry(fuel.clone()).or_insert(0.0) += vol;
-                match fuel_density(sheet.stores, &fuel) {
-                    Some(rho) => t.propellant_t += sums::load_mass(rho, vol) / 1000.0,
+                let kg = holds.and_then(|h| h.kg).or_else(|| {
+                    fuel_density(sheet.stores, &fuel).map(|rho| sums::load_mass(rho, vol))
+                });
+                match kg {
+                    Some(kg) => {
+                        t.propellant_t += kg / 1000.0;
+                        *t.held_kg.entry(fuel).or_insert(0.0) += kg;
+                    }
                     None => t.gaps.push(Gap::UnsizedFuel {
                         part: p.name.clone(),
                         fuel,
                     }),
+                }
+                if let Some(k) = holds.and_then(|h| h.keep.as_ref()) {
+                    t.keep_w += k.power_w;
                 }
             }
             "habitat" => {
@@ -782,6 +876,80 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 });
             }
         }
+    }
+    // What each part needs from a store (design 18.4 fixes 2 to 4): an
+    // engine's mix and what it carries, line by line, and what any part
+    // runs on. A store reaches a need when it holds the line's row or the
+    // whole mix (a premixed tank). Routing along the mounts' named lines
+    // comes with the pick and place (YD12); here a store in the build
+    // reaches every part.
+    let reference = crate::mix::sheet();
+    // What the stores hold, with a one-line mix's own row (a tank of the
+    // mix `hydrogen` holds the row h2). A mix stored apart in one store (a
+    // trap of `antimatter`) holds that mix, not each of its reactants.
+    let mut held: Vec<String> = vec![];
+    for id in t.held_kg.keys().chain(t.tank_m3.keys()) {
+        let own = crate::mix::lines(&reference, id, &[]);
+        let own = if own.len() == 1 { own } else { vec![] };
+        for n in std::iter::once(id.clone()).chain(own) {
+            if !held.contains(&n) {
+                held.push(n);
+            }
+        }
+    }
+    let holds_any = |ids: &[&str]| ids.iter().any(|i| held.iter().any(|h| h == i));
+    let mut needs: Vec<(String, String)> = vec![];
+    for (b, p) in &placed {
+        if p.kind == "engine" && b.drive.is_none() {
+            if let Some(m) = &p.mix {
+                for line in crate::mix::lines(&reference, m, &p.carries) {
+                    if !holds_any(&[&line, m]) {
+                        needs.push((p.name.clone(), line));
+                    }
+                }
+            }
+        }
+        for r in &p.runs_on {
+            let lines = crate::mix::lines(&reference, &r.mix, &[]);
+            let held: f64 = std::iter::once(r.mix.as_str())
+                .chain(lines.iter().map(String::as_str))
+                .filter_map(|i| t.held_kg.get(i))
+                .sum();
+            let endurance_s = (r.kg_s > 0.0 && held > 0.0).then(|| held / r.kg_s);
+            t.running.push(Running {
+                key: b.key.clone(),
+                part: p.name.clone(),
+                mix: r.mix.clone(),
+                kg_s: r.kg_s,
+                when: r.when.clone(),
+                held_kg: held,
+                endurance_s,
+                draw_w: r.draw_w,
+                heat_w: r.heat_w,
+            });
+            let lines = if lines.is_empty() {
+                vec![r.mix.clone()]
+            } else {
+                lines
+            };
+            for line in lines {
+                if !holds_any(&[&line, &r.mix]) {
+                    needs.push((p.name.clone(), line));
+                }
+            }
+        }
+    }
+    for (part, need) in needs {
+        let g = Gap::NoStore { part, needs: need };
+        if !t.gaps.contains(&g) {
+            t.gaps.push(g);
+        }
+    }
+    if t.keep_w > t.electric_w {
+        t.gaps.push(Gap::KeepPower {
+            need_w: t.keep_w,
+            made_w: t.electric_w,
+        });
     }
     let (thrust, ve) = sums::blend(engines);
     t.thrust_n = thrust;

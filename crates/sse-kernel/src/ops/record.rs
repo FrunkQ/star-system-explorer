@@ -226,12 +226,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
+        u.ensure_run(&system, &a)?;
         inventory::read(
             &u.chronicle,
             &a,
@@ -669,7 +664,7 @@ impl Kernel {
             (id, String::new(), String::new())
         } else {
             let v = design.ok_or_else(|| bad("give the design".into()))?;
-            let d = sse_nav::design::Design::read(&v).map_err(bad)?;
+            let mut d = sse_nav::design::Design::read(&v).map_err(bad)?;
             if id.as_ref().is_some_and(|i| *i != d.id) {
                 return Err(bad(format!(
                     "id {:?} is not the design's own {:?}",
@@ -679,18 +674,14 @@ impl Kernel {
             }
             // Refused unless it sums: a pack ship that is not there, or a
             // build or record that does not read, is said now, not in flight.
-            let (ship, build) = match &d.made {
-                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
-                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
-                sse_nav::design::Made::Of(i) => (Some(serde_json::Value::String(i.clone())), None),
-            };
+            let (ship, build) = d.ship_or_build();
             crate::ship_sums::answer(
                 &sse_physics::read::<sse_nav::build::ShipParts>(),
                 &self.observe.reference,
                 crate::ship_sums::Ask {
                     ship: ship.as_ref(),
                     build: build.as_ref(),
-                    year: None,
+                    year: d.year.map(|y| y as f64),
                     shell_m2: None,
                     waste_per_jet: None,
                     legs: None,
@@ -700,6 +691,30 @@ impl Kernel {
                     aboard: None,
                 },
             )?;
+            // YD0: a kept build records the packs its parts came from, pinned
+            // by the fingerprint the stack was loaded with.
+            if d.parts_from.is_empty() {
+                if let Some(r) = build
+                    .as_ref()
+                    .and_then(|b| serde_json::from_value::<sse_nav::build::Recipe>(b.clone()).ok())
+                {
+                    let ids = sse_physics::read::<sse_nav::build::ShipParts>().packs_of(&r);
+                    let loaded = self
+                        .stack
+                        .as_ref()
+                        .map(|(st, _)| st.packs.clone())
+                        .unwrap_or_default();
+                    d.parts_from = ids
+                        .iter()
+                        .filter_map(|id| loaded.iter().find(|(i, _, _)| i == id))
+                        .map(|(id, version, hash)| sse_nav::design::PackPin {
+                            id: id.clone(),
+                            version: version.clone(),
+                            fingerprint: format!("{id}@{version}#{}", hash.hex()),
+                        })
+                        .collect();
+                }
+            }
             let text = serde_json::to_string(&d).expect("plain");
             (d.id, d.name, text)
         };
@@ -749,6 +764,119 @@ impl Kernel {
                         serde_json::from_str(&r.design).unwrap_or(serde_json::Value::Null);
                     v
                 })
+                .collect(),
+        })
+    }
+
+    pub(crate) fn set_light(
+        &mut self,
+        args::SetLight {
+            parent,
+            id,
+            kind,
+            name,
+            flux_lm,
+            beam_deg,
+            colour_k,
+            spread_m,
+            at,
+            aim,
+            on,
+            audience,
+            writer,
+            reason,
+            source,
+            withdraw,
+            at_s,
+        }: args::SetLight,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let parent = in_universe(&u.root, &parent)?;
+        let bad = |m: String| err("bad_light", m);
+        let at: sse_record::lights::LightAt = serde_json::from_value(at).map_err(|e| {
+                bad(format!(
+                    "at: {{lat_deg, lon_deg, up_m}} on the ground or {{x_m, y_m, z_m}} in the parent's frame ({e})"
+                ))
+            })?;
+        let aim: Option<sse_record::lights::LightAim> = match aim {
+            None => None,
+            Some(v) => Some(
+                serde_json::from_value(v)
+                    .map_err(|e| bad(format!("aim: {{az_deg, el_deg}} ({e})")))?,
+            ),
+        };
+        let audience: sse_record::Audience = match audience {
+            None => sse_record::Audience::gm(),
+            Some(v) => serde_json::from_value(v)
+                .map_err(|e| bad(format!("audience: \"everyone\", \"gm\" or a list ({e})")))?,
+        };
+        let writer = writer.unwrap_or_else(|| "gm".into());
+        let d = sse_record::lights::LightDraft {
+            parent,
+            id,
+            kind: kind.unwrap_or_default(),
+            name: name.unwrap_or_default(),
+            flux_lm,
+            beam_deg: beam_deg.unwrap_or(180.0),
+            colour_k,
+            spread_m: spread_m.unwrap_or(0.0),
+            at,
+            aim,
+            on: on.unwrap_or(true),
+            audience,
+            writer: writer.clone(),
+            reason,
+            source,
+            withdraw: withdraw.unwrap_or(false),
+        };
+        let (light, ev) = sse_record::lights::set_light(
+            &mut u.record,
+            &d,
+            UniverseTime::seconds(at_s),
+            &Publisher::new(&writer, "set_light", "1"),
+        )
+        .map_err(record_err)?;
+        let rec = sse_record::lights::history(u.record.events(), UniverseTime::seconds(i64::MAX))
+            .into_iter()
+            .find(|l| l.event == ev.hex());
+        Ok(Response::LightSet {
+            light: light.to_string(),
+            event_id: ev.hex(),
+            record: rec
+                .and_then(|r| serde_json::to_value(r).ok())
+                .unwrap_or(serde_json::Value::Null),
+            record_hash: record_hash(u),
+        })
+    }
+
+    pub(crate) fn lights_in(
+        &mut self,
+        args::LightsIn {
+            bounds,
+            at_s,
+            audience,
+            history,
+        }: args::LightsIn,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let bounds = match bounds {
+            Some(b) => in_universe(&u.root, &b)?,
+            None => u.root.clone(),
+        };
+        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let audience = audience.unwrap_or_else(|| "gm".into());
+        let all: Vec<_> = if history.unwrap_or(false) {
+            sse_record::lights::history(u.record.events(), at)
+                .into_iter()
+                .filter(|l| bounds.contains(&l.parent) && l.visible_to(&audience))
+                .collect()
+        } else {
+            sse_record::lights::lights_at(u.record.events(), at, &bounds, &audience)
+        };
+        Ok(Response::LightsListed {
+            lights: all
+                .iter()
+                .filter_map(|l| serde_json::to_value(l).ok())
                 .collect(),
         })
     }

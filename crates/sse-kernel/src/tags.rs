@@ -32,7 +32,7 @@ pub const CAMPAIGN_KIND: &str = "tag.declared";
 
 /// Content blocks that may name tags, and what a reference there is called.
 const READERS: [(&str, &str); 11] = [
-    ("rules", "rule"),
+    ("tag_rules", "rule"),
     ("dressing", "dressing rule"),
     ("sifters", "sifter"),
     ("templates", "template"),

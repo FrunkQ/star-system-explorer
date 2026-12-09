@@ -273,13 +273,28 @@ export function discoverIntent(a: Audience, address: string, known: boolean, fal
 /**
  * The join link for a seat ("table" is the plain room link) and, optionally, one of its screens. `key` is the seat's
  * join key (GmHost `seatKey`): the GM's machine joins a screen as its link's seat only with it, else as the table.
+ * The key rides in the fragment (`#key=`), which browsers never send to a server and keep out of referrers, so it
+ * stays out of server logs (security review 7 Dec 2026, 3.9). Add to a join link through URL, never by appending text.
  */
 export function joinLink(base: string, room: string, seat = "table", screen?: string, key?: string): string {
   const q = new URLSearchParams({ join: room });
   if (seat !== "table") q.set("seat", seat);
-  if (seat !== "table" && key) q.set("key", key);
   if (screen) q.set("screen", screen);
-  return new URL(`players.html?${q}`, base).href;
+  const u = new URL(`players.html?${q}`, base);
+  if (seat !== "table" && key) u.hash = new URLSearchParams({ key }).toString();
+  return u.href;
+}
+
+/** A join link marked for a virtual tabletop (`?embed=1`, embed.ts), its key kept in the fragment. */
+export function withEmbed(link: string): string {
+  const u = new URL(link);
+  u.searchParams.set("embed", "1");
+  return u.href;
+}
+
+/** A join link's seat key, from its fragment (`#key=`), or undefined. */
+export function seatKeyOf(hash: string): string | undefined {
+  return new URLSearchParams(hash.replace(/^#/, "")).get("key") ?? undefined;
 }
 
 /**

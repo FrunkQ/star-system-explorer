@@ -847,6 +847,7 @@ dependencies = [
  "sse-light-door",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
 ]
 
 [[package]]

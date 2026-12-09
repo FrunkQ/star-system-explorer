@@ -448,7 +448,7 @@ fn hidden_tags_give_one_marker_and_a_gm_only_tag_reaches_no_player() {
             "tags": {"mode": "all"}, "unknown_style": "placeholder"})
     };
     let observe = serde_json::json!({
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "test.tg5-observe",
         "version": "0.1.0",
         "kind": ["game-system"],

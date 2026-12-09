@@ -17,12 +17,16 @@ use std::fmt;
 pub mod keys;
 pub mod label;
 pub mod layering;
+pub mod push;
 pub mod trust;
 
 pub use label::{about_of, label_of, About, PackLabel};
 pub use layering::{layering, Layering};
 
-pub const PACK_FORMAT: &str = "sse.pack/1";
+/// The pack contract version (handover/design/SSE4-pack-contract.md). It
+/// moves only when what a pack may say changes; `/2` is the launch freeze
+/// (one id grammar, unknown fields refused, the renamed settings keys).
+pub const PACK_FORMAT: &str = "sse.pack/2";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -102,6 +106,7 @@ pub struct BlockReplaces {
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct Provides {
     #[serde(default)]
     pub quantity_kinds: Vec<QuantityKind>,
@@ -136,6 +141,7 @@ pub struct Provides {
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackManifest {
     pub format: String,
     /// Namespaced: `publisher.name`.
@@ -158,7 +164,10 @@ pub struct PackManifest {
         skip_serializing_if = "Option::is_none"
     )]
     pub about: Option<About>,
-    pub kernel_range: String,
+    /// A label only since `sse.pack/2`: the contract is `format`. Kept so a
+    /// pack may say which kernel it was written against; never checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kernel_range: Option<String>,
     /// Invented physics: everything downstream is labelled fictional.
     #[serde(default)]
     pub fictional: bool,
@@ -205,6 +214,13 @@ impl PackManifest {
     }
     pub fn content_hash(&self) -> ContentHash {
         ContentHash::of(self).expect("pack holds no NaN")
+    }
+    /// The one pack fingerprint (contract `sse.pack/2`): `id@version#hex`,
+    /// the hex being the canonical-CBOR content hash of the whole manifest
+    /// (unknown fields are refused, so nothing escapes it). Saves, pins, the
+    /// chronicle and the store all name a pack this way.
+    pub fn fingerprint(&self) -> String {
+        format!("{}@{}#{}", self.id, self.version, self.content_hash().hex())
     }
 }
 
@@ -272,14 +288,35 @@ impl ResolvedStack {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+/// The one pack id grammar (contract `sse.pack/2`): lowercase segments of
+/// `a-z`, `0-9` and `-`, joined by dots, at least two (`maker.name`). The
+/// app's editors and the store use the same rule.
+pub fn valid_id(id: &str) -> bool {
     let parts: Vec<&str> = id.split('.').collect();
     parts.len() >= 2
         && parts.iter().all(|p| {
             !p.is_empty()
                 && p.bytes()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'_')
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         })
+}
+
+/// Pack id prefixes with a fixed meaning: `sse.` official packs (published
+/// by staff only), `campaign.` the app's own packs (made by its editors and
+/// agents inside a campaign), `local.` a pack a person made and has not yet
+/// published (renamed to `<handle>.<name>` on publish). The store refuses
+/// `campaign.` and `local.` from everyone, `sse.` from all but staff.
+pub const RESERVED_PREFIXES: [&str; 3] = ["sse.", "campaign.", "local."];
+
+/// Whether `id` belongs to an official pack, which may name its entries bare.
+pub fn is_official(id: &str) -> bool {
+    id.starts_with("sse.")
+}
+
+/// The prefix a non-official pack names its own new entries under: its
+/// maker segment and a dot (`acme.` for `acme.drives`).
+pub fn entry_prefix(id: &str) -> String {
+    format!("{}.", id.split('.').next().unwrap_or(id))
 }
 
 /// Resolve a stack (bottom first). Collects every problem before failing.
@@ -294,7 +331,7 @@ pub fn resolve(
             message: m,
         })
     };
-    let kernel = Version::parse(kernel_version).expect("kernel version is semver");
+    let _ = kernel_version;
     let mut seen: BTreeMap<String, Version> = BTreeMap::new();
     let mut kinds: BTreeMap<String, (QuantityKind, String)> = BTreeMap::new();
     let mut units = sse_core::Units::standard();
@@ -322,14 +359,6 @@ pub fn resolve(
                 continue;
             }
         };
-        match VersionReq::parse(&p.kernel_range) {
-            Ok(r) if r.matches(&kernel) => {}
-            Ok(_) => issue(
-                pid,
-                format!("needs kernel {}, this kernel is {kernel}", p.kernel_range),
-            ),
-            Err(e) => issue(pid, format!("kernel_range {:?}: {e}", p.kernel_range)),
-        }
         for r in &p.requires {
             match (VersionReq::parse(&r.range), seen.get(&r.id)) {
                 (Err(e), _) => issue(pid, format!("requires {} {:?}: {e}", r.id, r.range)),
@@ -650,3 +679,6 @@ pub fn json_numbers(v: &mut serde_json::Value) {
 
 #[cfg(test)]
 mod keys_tests;
+
+#[cfg(test)]
+mod push_tests;

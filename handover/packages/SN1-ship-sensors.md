@@ -44,7 +44,7 @@ row, floor base-parts); the key table's "nothing reads" examples use `weapons` i
 
 ## New fields on widely built structs
 
-`sse_nav::Ship.sensors` (serde default empty), `sse_nav::build::Part.sensor`, `Totals.sensors`,
+`sse_nav::Ship.sensors` (serde default empty), `Totals.sensors` (a sensor part names its kind in the Yard's `does.sense`, `sse.part/1`),
 `ShipParts.sensor_kinds`.
 
 ## Not done

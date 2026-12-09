@@ -68,7 +68,7 @@ test("today's ISS has the shape of the real one: the truss about 100 m across, t
 });
 
 test("a pack in the stack hands its parts and assemblies to the builder", () => {
-  const pack = { format: "sse.pack/1", provides: { other: { files: { builds: "builds/" }, builds: { parts: "builds/parts.json", assemblies: ["builds/iss.json"] } } } };
+  const pack = { format: "sse.pack/2", provides: { other: { files: { builds: "builds/" }, builds: { parts: "builds/parts.json", assemblies: ["builds/iss.json"] } } } };
   const files: Record<string, unknown> = { "builds/parts.json": { parts: HIST }, "builds/iss.json": ISS };
   const bundled = bundlePack(pack, (p: string) => (files[p] ?? null) as never, () => Object.keys(files));
   assert.deepEqual(bundled.problems, []);

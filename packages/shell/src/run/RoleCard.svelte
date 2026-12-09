@@ -6,7 +6,7 @@
   redirect. Look and sensors come with looks (PB10) and bands on players' screens; the card says so.
 -->
 <script lang="ts">
-  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
 
   let { table, seats, role, onclose }: { table: TablePort; seats: SeatPort; role: string | null; onclose: (made?: string) => void } = $props();
   // The interface a role wears (AT14): a kit, and one of its palettes as swatches; the first is the kit's default.
@@ -196,7 +196,7 @@
           <span class="k">Links</span>
           {#each table.links(seat.id) as l (l.href)}
             <a href={l.href} target="_blank" rel="noopener" data-seat-link={seat.id}>join link</a>
-            {#if seat.embed_origins?.length}<a href={`${l.href}&embed=1`} target="_blank" rel="noopener" data-seat-embed={seat.id} title="Paste this into the tabletop's web or iframe tool">tabletop link</a>{/if}
+            {#if seat.embed_origins?.length}<a href={withEmbed(l.href)} target="_blank" rel="noopener" data-seat-embed={seat.id} title="Paste this into the tabletop's web or iframe tool">tabletop link</a>{/if}
           {/each}
         </p>
       {/if}

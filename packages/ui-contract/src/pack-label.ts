@@ -17,7 +17,14 @@ export interface PackAbout {
   fan_setting?: string;
   downloaded_data: string[];
   changes?: string;
+  /** What this was copied from, written by the app on every copy and never typed (push to the store, design 6.2). */
+  built_on?: BuiltOn[];
+  /** Headline figures as published, by thing (`designs/<id>`), for the store's contents index; physics never reads them. */
+  figures?: Record<string, Record<string, number>>;
 }
+
+/** One entry of a `built_on` list (`sse_pack::label::BuiltOn`). */
+export interface BuiltOn { pack: string; version: string; maker?: string; licence?: string; built_on?: BuiltOn[] }
 
 export interface PackLabel {
   /** Every kind it is: written and worked out, physics first. */
@@ -52,6 +59,20 @@ function notice(v: unknown): PackAbout["notice"] {
   return text(v.source) ? { text: text(v.text)!, source: text(v.source)! } : { text: text(v.text)! };
 }
 
+/** A `built_on` list as written, entries without a pack and version left out. */
+export function builtOnList(v: unknown): BuiltOn[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((e): BuiltOn[] => {
+    if (!isObj(e) || !text(e.pack) || !text(e.version)) return [];
+    const b: BuiltOn = { pack: text(e.pack)!, version: text(e.version)! };
+    if (text(e.maker)) b.maker = text(e.maker);
+    if (text(e.licence)) b.licence = text(e.licence);
+    const inner = builtOnList(e.built_on);
+    if (inner.length) b.built_on = inner;
+    return [b];
+  });
+}
+
 /** A pack's `about`, from the top-level block and every older spelling; the top-level block wins field by field. */
 export function aboutOf(p: PackDoc): PackAbout {
   const top = isObj(p.about) ? p.about : {};
@@ -63,7 +84,7 @@ export function aboutOf(p: PackDoc): PackAbout {
     typeof m === "string" && text(m) ? { name: text(m)! } : isObj(m) && text(m.name) ? (text(m.handle) ? { name: text(m.name)!, handle: text(m.handle)! } : { name: text(m.name)! }) : undefined;
   const list = (v: unknown) => (Array.isArray(v) ? v.map(text).filter((x): x is string => !!x) : []);
   const a: PackAbout = {
-    credits: credits(top.credits).length ? credits(top.credits) : [...credits(old.credits), ...credits(other.credits), ...credits(other.credit)],
+    credits: credits(top.credits).length ? credits(top.credits) : [...credits(old.credits), ...credits(other.credits)],
     downloaded_data: list(top.downloaded_data).length ? list(top.downloaded_data) : list(old.downloaded_data),
   };
   const title = text(top.title) ?? text(old.title) ?? text(old.label);
@@ -74,6 +95,17 @@ export function aboutOf(p: PackDoc): PackAbout {
   if (summary) a.summary = summary;
   if (maker) a.maker = maker;
   if (n) a.notice = n;
+  const builtOn = builtOnList(top.built_on);
+  if (builtOn.length) a.built_on = builtOn;
+  if (isObj(top.figures)) {
+    const f: Record<string, Record<string, number>> = {};
+    for (const [thing, m] of Object.entries(top.figures)) {
+      if (!isObj(m)) continue;
+      const nums = Object.entries(m).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1]));
+      if (nums.length) f[thing] = Object.fromEntries(nums);
+    }
+    if (Object.keys(f).length) a.figures = f;
+  }
   for (const k of ["shelf", "fan_setting", "changes"] as const) {
     const v = pick(k);
     if (v) a[k] = v;

@@ -41,7 +41,7 @@ pub(super) fn sol_with(packs: Vec<serde_json::Value>) -> (crate::Kernel, String)
         serde_json::json!({"op": "open_universe", "id": "sol", "seed": "sol"}),
     );
     let sys = "u:sol/sys:0".to_string();
-    let sheet = pack("packs/base-sol/pack.json")["provides"]["other"]["sol"].clone();
+    let sheet = pack("packs/base-sol/pack.json")["provides"]["other"]["systems"]["sol"].clone();
     let mut at: std::collections::BTreeMap<String, String> = Default::default();
     let mut n: std::collections::BTreeMap<String, u32> = Default::default();
     for b in sheet["bodies"].as_array().unwrap() {

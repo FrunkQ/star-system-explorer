@@ -82,3 +82,37 @@ test("asks keep their order with no urgent run, and pictures still go last", asy
     await k.close();
   }
 });
+
+test("another caller's ask made during an urgent run keeps its own place", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const sent: number[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string; at_s?: number };
+      if (q.op === "resolved_system" && q.at_s) {
+        sent.push(q.at_s);
+        if (q.at_s === 1e6 && holding) ((holding = false), await held);
+      }
+      return raw(req);
+    };
+    const background = [s.resolvedSystem(sys, 1e6), s.resolvedSystem(sys, 2e6)];
+    await new Promise((r) => setTimeout(r, 30));
+    // The urgent run's own read goes first; a read another caller makes while the run is open waits its turn.
+    const urgent = s.urgently((v) => v.resolvedSystem(sys, 5e6));
+    const stranger = s.resolvedSystem(sys, 3e6);
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    await Promise.all([urgent, stranger, ...background]);
+    assert.deepEqual(sent, [1e6, 5e6, 2e6, 3e6]);
+  } finally {
+    await k.close();
+  }
+});

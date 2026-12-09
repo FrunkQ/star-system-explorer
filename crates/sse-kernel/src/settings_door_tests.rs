@@ -26,7 +26,7 @@ fn block(pack: &str, key: &str) -> serde_json::Value {
 
 /// A campaign pack carrying one whole block.
 fn pack(id: &str, key: &str, value: serde_json::Value) -> serde_json::Value {
-    serde_json::json!({"format": "sse.pack/1", "id": id, "version": "0.1.0", "kind": ["physics"],
+    serde_json::json!({"format": "sse.pack/2", "id": id, "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0", "provides": {"other": {key: value}}})
 }
 
@@ -39,7 +39,7 @@ fn changed(pack_dir: &str, key: &str, pointer: &str, to: f64) -> serde_json::Val
     assert!(at.is_number(), "{key}{pointer} is a number");
     assert_ne!(at.as_f64(), Some(to), "{key}{pointer} really changes");
     *at = serde_json::json!(to);
-    pack(&format!("test.door-{key}"), key, b)
+    pack(&format!("test.door-{}", key.replace('_', "-")), key, b)
 }
 
 fn address_of(k: &mut crate::Kernel, name: &str) -> String {
@@ -164,7 +164,7 @@ fn a_thing_redefined_by_id_is_refused_unless_the_pack_says_it_replaces_it() {
         pack(
             id,
             "engines",
-            serde_json::json!({"t.rl10": {"name": "RL10", "fuels": ["hydrogen-oxygen"],
+            serde_json::json!({"t.rl10": {"name": "RL10", "mix": "hydrogen-oxygen",
             "thrust_n": 110000.0, "exhaust_km_s": exhaust, "energy_from": "fuel"}}),
         )
     };
@@ -204,8 +204,9 @@ fn every_typed_read_names_keys_the_table_knows() {
                 .unwrap_or_else(|| panic!("{k} has no row in pack-contents.json keys"));
             assert!(
                 // time is read only when a pack carries it; builds only adds
-                // held parts to a palette the floor already gives.
-                row.floor.is_some() || *k == "time" || *k == "builds",
+                // held parts to a palette the floor already gives; designs
+                // are read only from a pack that carries them (YD0).
+                row.floor.is_some() || *k == "time" || *k == "builds" || *k == "designs",
                 "{k}: a typed read with no floor fails on a stack without it"
             );
         }
@@ -267,4 +268,31 @@ fn a_pack_s_ship_rules_reach_the_ship_sums_and_a_bad_part_is_refused() {
         why.contains("palette settings do not read") && why.contains("test.lump"),
         "{why}"
     );
+}
+
+/// The pack contract's one fingerprint (section 5): the kernel gives the same
+/// `id@version#hex` for a pack it is handed and for that pack once loaded,
+/// and it is the manifest's own `fingerprint()`.
+#[test]
+fn a_pack_s_fingerprint_is_one_string_given_or_loaded() {
+    let sheet: serde_json::Value =
+        serde_json::from_str(sse_builtin::text("packs/base-reference/pack.json")).unwrap();
+    let mut k = crate::Kernel::new();
+    let given = send(
+        &mut k,
+        serde_json::json!({"op": "pack_fingerprint", "packs": [sheet.clone()]}),
+    );
+    assert_eq!(given["type"], "pack_fingerprints", "{given}");
+    let want = sse_pack::PackManifest::from_value(&sheet)
+        .unwrap()
+        .fingerprint();
+    assert_eq!(given["fingerprints"][0], want);
+    assert!(want.starts_with("sse.base-reference@") && want.contains('#'));
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [sheet]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let loaded = send(&mut k, serde_json::json!({"op": "pack_fingerprint"}));
+    assert_eq!(loaded["fingerprints"], serde_json::json!([want]));
 }

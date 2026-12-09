@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-names",
  "version": "0.1.0",
  "kind": [
@@ -14923,11 +14923,21 @@
    }
   }
  },
- "about": "SSE4's built-in name schemes (naming design 4.8): Catalogue designations in two forms, English-sounding, Many nations (ten real languages, mixed by system, in three presets), the invented languages Vesh and Oluen, and the avoid list that generated names are checked against (best effort: no list catches every word in every language or every trade mark, so every name can be renamed by hand). Built by scripts/build-base-names.py.",
- "notice": [
-  "Descriptor terms and naming rules: Gazetteer of Planetary Nomenclature, USGS Astrogeology and the IAU Working Group for Planetary System Nomenclature (a U.S. Government work).",
-  "Designation conventions: International Astronomical Union (CC BY 4.0); Washington Double Star Catalog, U.S. Naval Observatory.",
-  "Many nations words (sources/many-nations.tsv): NorthEuraLex 0.9, Dellert et al. 2020 (CC BY 4.0), and the World Loanword Database, Haspelmath and Tadmor (eds.) 2009 (CC BY 4.0). Rows were chosen, some were left out on review, and the romanisation of Mandarin, Hindi, Arabic and Russian is ours.",
-  "English-sounding element meanings: our own glosses, citing Blackie 1887 (public domain)."
- ]
+ "about": {
+  "summary": "SSE4's built-in name schemes (naming design 4.8): Catalogue designations in two forms, English-sounding, Many nations (ten real languages, mixed by system, in three presets), the invented languages Vesh and Oluen, and the avoid list that generated names are checked against (best effort: no list catches every word in every language or every trade mark, so every name can be renamed by hand). Built by scripts/build-base-names.py.",
+  "credits": [
+   {
+    "text": "Descriptor terms and naming rules: Gazetteer of Planetary Nomenclature, USGS Astrogeology and the IAU Working Group for Planetary System Nomenclature (a U.S. Government work)."
+   },
+   {
+    "text": "Designation conventions: International Astronomical Union (CC BY 4.0); Washington Double Star Catalog, U.S. Naval Observatory."
+   },
+   {
+    "text": "Many nations words (sources/many-nations.tsv): NorthEuraLex 0.9, Dellert et al. 2020 (CC BY 4.0), and the World Loanword Database, Haspelmath and Tadmor (eds.) 2009 (CC BY 4.0). Rows were chosen, some were left out on review, and the romanisation of Mandarin, Hindi, Arabic and Russian is ours."
+   },
+   {
+    "text": "English-sounding element meanings: our own glosses, citing Blackie 1887 (public domain)."
+   }
+  ]
+ }
 }
