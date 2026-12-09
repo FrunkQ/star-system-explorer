@@ -177,6 +177,7 @@ jobs:
       - run: node tests/ui/system3d.e2e.mjs chromium firefox --screens ui-screens
       # FC2 and FC3: the free camera's Zoom, Hold its size, Look around, a slid camera kept, the Sky switch.
       - run: node tests/ui/free-camera.e2e.mjs --screens ui-screens
+      - run: node tests/ui/publish.e2e.mjs --screens ui-screens
       - run: node tests/ui/ships.e2e.mjs --screens ui-screens
       - run: node tests/ui/flight.e2e.mjs --screens ui-screens
       - run: node tests/ui/computer.e2e.mjs --screens ui-screens

@@ -100,6 +100,9 @@ mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
 pub mod lane;
+mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -2197,14 +2200,14 @@ impl Kernel {
                     old,
                     slot::unpin_facts(),
                     Evidence::Authored,
-                    cosmos::STAR_PIN_KIND,
+                    sse_resolve::thing::KEEP_KIND,
                 )?;
             }
             put(
                 &p.laid.address,
                 slot::pin_facts(&p.laid, &p.drawn, &p.system, &p.over),
                 Evidence::Authored,
-                cosmos::STAR_PIN_KIND,
+                sse_resolve::thing::KEEP_KIND,
             )?;
             let mut f = BTreeMap::new();
             f.insert(
@@ -2656,13 +2659,39 @@ impl Kernel {
         })
     }
 
-    /// `promote_star` (Y7a): draw a fill star once and store it whole.
+    /// `promote_star` (Y7a): draw a fill star once and store it whole. A
+    /// look at a star keeps it (the star level's row says `look_keeps`: an
+    /// unkept star is redrawn every frame and would vanish); a star already
+    /// held whole, pinned or kept, writes nothing.
     fn promote(&mut self, address: &str) -> Result<Response, Response> {
+        let (address, already, event_id, description, state_hash) =
+            self.keep_star(address, sse_resolve::Keep::Look, true)?;
+        Ok(Response::StarPromoted {
+            address,
+            already,
+            event_id,
+            description,
+            state_hash,
+        })
+    }
+
+    /// Keep a star for `why` through the one engine. The first keep draws
+    /// it and stores its whole description; a later keep for a new reason
+    /// adds the reason only. With `look_is_enough`, a star already held
+    /// whole for any reason writes nothing (the old `promote_star` answer).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn keep_star(
+        &mut self,
+        address: &str,
+        why: sse_resolve::Keep,
+        look_is_enough: bool,
+    ) -> Result<(String, bool, Option<String>, serde_json::Value, String), Response> {
         let lib = self.observe.names.clone();
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let hash = |c: &Chronicle| c.state_at(UniverseTime::seconds(i64::MAX)).hash().hex();
+        let publisher = || Publisher::new("sse.base-cosmology", "stars", "1");
         if let Some(Value::Text(t)) = state
             .facts
             .get(&a)
@@ -2670,13 +2699,39 @@ impl Kernel {
         {
             let description: serde_json::Value =
                 serde_json::from_str(t).map_err(|e| err("bad_record", format!("{e}")))?;
-            return Ok(Response::StarPromoted {
-                address: a.to_string(),
-                already: true,
-                event_id: None,
+            let mut id = None;
+            if !look_is_enough {
+                let thing = sse_resolve::kept(&state, &a).unwrap_or_else(|| {
+                    levels::star_thing(&a, sse_resolve::How::Drawn, BTreeMap::new())
+                });
+                if let Some(e) =
+                    sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+                        .map_err(|e| err("bad_event", format!("{e}")))?
+                {
+                    id = Some(
+                        u.chronicle
+                            .append(e)
+                            .map_err(|e| err("chronicle", format!("{e}")))?
+                            .hex(),
+                    );
+                }
+            }
+            return Ok((
+                a.to_string(),
+                id.is_none(),
+                id,
                 description,
-                state_hash: hash(&u.chronicle),
-            });
+                hash(&u.chronicle),
+            ));
+        }
+        if !levels::levels()
+            .get(levels::STAR)
+            .is_some_and(|row| row.keeps(why))
+        {
+            return Err(err(
+                "bad_request",
+                format!("the star level does not keep on {}", why.name()),
+            ));
         }
         let drawn = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
             let s = st
@@ -2685,44 +2740,28 @@ impl Kernel {
                 .ok_or_else(|| err("not_found", format!("no star system drawn at {a}")))?;
             Ok(st.promote(&s))
         })?;
-        let text = serde_json::to_string(&drawn).expect("plain data");
-        let mut f = BTreeMap::new();
-        f.insert(cosmos::STAR_DESCRIPTION.to_string(), Value::Text(text));
-        // Searchable copies; the description is what is read back.
-        f.insert("star.mass_msun".to_string(), Value::Float(drawn.mass_msun));
-        f.insert("star.birth_gyr".to_string(), Value::Float(drawn.birth_gyr));
-        f.insert("star.feh".to_string(), Value::Float(drawn.feh));
-        f.insert(
-            "star.companions".to_string(),
-            Value::Int(drawn.companions.len() as i128),
-        );
+        let mut f = levels::star_facts(&drawn);
         // NM2: looking promotes, and a promoted star's names are fixed with it.
         let mut after = state.clone();
         after.facts.insert(a.clone(), f.clone());
         if let Some(fixed) = names::fixes(&after, &lib, &u.seed, &u.root, &a).remove(&a) {
             f.extend(fixed);
         }
-        let e = clock::timeless_set(
-            &u.chronicle,
-            &a,
-            f,
-            Evidence::Resolved,
-            vec![],
-            cosmos::STAR_PIN_KIND,
-            Publisher::new("sse.base-cosmology", "stars", "1"),
-        )
-        .map_err(|e| err("bad_event", e))?;
+        let thing = levels::star_thing(&a, sse_resolve::How::Drawn, f);
+        let e = sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+            .map_err(|e| err("bad_event", format!("{e}")))?
+            .expect("an unkept star always keeps");
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        Ok(Response::StarPromoted {
-            address: a.to_string(),
-            already: false,
-            event_id: Some(id.hex()),
-            description: serde_json::to_value(&drawn).expect("plain data"),
-            state_hash: hash(&u.chronicle),
-        })
+        Ok((
+            a.to_string(),
+            false,
+            Some(id.hex()),
+            serde_json::to_value(&drawn).expect("plain data"),
+            hash(&u.chronicle),
+        ))
     }
 
     fn universe(&mut self) -> Result<&mut Universe, Response> {

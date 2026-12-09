@@ -40,6 +40,20 @@ The one pack fingerprint (pack contract `sse.pack/2` section 5, `id@version#hex`
 |---|---|---|---|
 | `packs` | `Vec<serde_json::Value>` | optional |  |
 
+## `plan_push`
+
+Plan a push to the store (push to the store PS2, design section 4): from what was picked, follow every id the key table's `refers_to` rows name, and place each thing by its pack: in a pack that ships with the app it is used and never copied (`standard`); in a pack on Explorers it is named as a need at the version in use (`needs`); yours and unpublished, it comes along (`comes`); someone else's from a file, or nowhere, it stays, with why (`stays`). A picked key with no row goes only as a whole pack (`whole_only`). Looks in the stack's built-in packs, the packs given, and the campaign's own designs. With `make`, also makes the one `sse.pack/2` pack that would go, its fingerprint, and the old-to-new ids of a first push. Sends nothing.
+
+- light, reads
+- Answers: `push_planned`
+- Edge: reads the stack's built-in packs that carry a key it follows
+
+| argument | type | | what |
+|---|---|---|---|
+| `pick` | `Vec<String>` | required | What was picked: things as `family/id` (`designs/alex.wayfarer`, `palette/parts/alex.ring`) or a whole pack as `pack:<id>`. |
+| `packs` | `Vec<serde_json::Value>` | optional | Packs to look in besides the built-in ones, bottom first: each `{pack, place?}`, `pack` an `sse.pack/2` document and `place` one of `app`, `store`, `mine`, `file` (left out: read from its id: `sse.` app, `local.` and `campaign.` mine, else file). |
+| `make` | `Option<serde_json::Value>` | optional | Make the pack too: `{id, version, title?, summary?, licence?, maker?, fan_setting?, changes?, built_on?, figures?}`. |
+
 ## `open_universe`
 
 Open a new, empty universe named `id` (its root address) from `seed` (any text), on the stack in force. Everything later in it is drawn from the seed and the authored chronicle, so the same seed and the same edits give the same universe on every device.
@@ -2825,6 +2839,19 @@ Make a fill star permanent: its whole drawn description (address, cell, frame an
 | argument | type | | what |
 |---|---|---|---|
 | `address` | `String` | required |  |
+
+## `keep_thing`
+
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing. Stars only so far.
+
+- medium, writes (shared); touches sky, system, record, GM only
+- Answers: `thing_kept`
+- Edge: GM machine only; draws the stub once and stores it as one engine record; again for a held reason writes nothing
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | `String` | required |  |
+| `reason` | `String` | required |  |
 
 ## `campaign_tags`
 

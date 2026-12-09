@@ -1317,9 +1317,9 @@ pub(crate) fn reconstruct_origin(
     Ok(sse_cosmos::origin::reconstruct(&env, &cp.origin, &ask))
 }
 
-/// Event kind and fact of a promoted star (night sky design, Y7a): the
-/// whole drawn description is stored, so later fill rules never move it.
-pub const STAR_PIN_KIND: &str = "star.pin";
+/// The fact of a kept star (night sky design, Y7a): the whole drawn
+/// description is stored, so later fill rules never move it. Kept through
+/// the one engine (`levels.rs`), event kind `thing.keep`.
 pub const STAR_DESCRIPTION: &str = "star.description";
 
 /// Every promoted star in a chronicle state: the stored descriptions, read

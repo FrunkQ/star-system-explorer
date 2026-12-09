@@ -32,7 +32,7 @@ generator_epoch: number, protocol: string, harness_version: string, draw_algorit
  * Set when a universe is open and the stack changed: the change is
  * chronicled, so it moves the state hash and replays.
  */
-adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: Array<string>, } | { "type": "pack_fingerprints", fingerprints: Array<string>, } | { "type": "universe_opened", root: string, manifest_id: string, } | { "type": "caller_set", seat: string, audience: string, } | { "type": "authored", event_id: string, affected: Array<string>, state_hash: string, 
+adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: Array<string>, } | { "type": "pack_fingerprints", fingerprints: Array<string>, } | { "type": "push_planned", plan: unknown, pack?: unknown, fingerprint?: string, renamed?: Record<string, string>, refused?: string, } | { "type": "universe_opened", root: string, manifest_id: string, } | { "type": "caller_set", seat: string, audience: string, } | { "type": "authored", event_id: string, affected: Array<string>, state_hash: string, 
 /**
  * A freely typed tag (`tag.<name>`) the stack did not declare: it
  * joined the campaign's own tags (TG1).
@@ -188,4 +188,4 @@ problems: Array<Problem>, sets: Array<SetReport>,
  * `campaign.physics` as the sets that apply build it; absent when
  * none changes anything.
  */
-pack?: unknown, values: Array<FlowValues>, } | { "type": "names", value: unknown, } | { "type": "reach", constant: string, real: number, in_force: number, proposed?: number, follows: unknown[], estimated: unknown[], cannot_follow: unknown[], } | { "type": "dressing_held", candidate: string, held: boolean, event_id: string, } | { "type": "star_promoted", address: string, already: boolean, event_id?: string, description: unknown, state_hash: string, } | { "type": "atmosphere_advised", advice: unknown, } | { "type": "catalogue_read", preview: unknown, } | { "type": "pace_ladder", ladder: unknown, };
+pack?: unknown, values: Array<FlowValues>, } | { "type": "names", value: unknown, } | { "type": "reach", constant: string, real: number, in_force: number, proposed?: number, follows: unknown[], estimated: unknown[], cannot_follow: unknown[], } | { "type": "dressing_held", candidate: string, held: boolean, event_id: string, } | { "type": "star_promoted", address: string, already: boolean, event_id?: string, description: unknown, state_hash: string, } | { "type": "thing_kept", address: string, level: string, how: string, kept_by: Array<string>, new: boolean, event_id?: string, state_hash: string, } | { "type": "atmosphere_advised", advice: unknown, } | { "type": "catalogue_read", preview: unknown, } | { "type": "pace_ladder", ladder: unknown, };

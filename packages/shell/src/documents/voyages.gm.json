@@ -7,6 +7,7 @@
   "vocab": "physics",
   "id": "sse.workspace.gm.voyages",
   "label": "Voyages",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.voyage",

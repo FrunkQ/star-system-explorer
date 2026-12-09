@@ -7,6 +7,7 @@
   "vocab": "physics",
   "id": "sse.workspace.gm.window",
   "label": "Sky from here",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.window",

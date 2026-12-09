@@ -547,6 +547,33 @@ pub enum Gap {
     NoMass { parts: Vec<String> },
     /// Tech drives whose figures are the setting's advance.
     Advances { advances: Vec<String> },
+    /// A part needs a store of `needs` (a reactant line of its mix, or what
+    /// it runs on) and no store in the build holds it (YD18, design 18.4
+    /// fixes 3 and 4).
+    NoStore { part: String, needs: String },
+    /// Stores need power all the time to keep their load, more than the
+    /// build makes.
+    KeepPower { need_w: f64, made_w: f64 },
+}
+
+/// A part that draws on a store as it runs, and how long what is held lasts
+/// at full (YD18, design 18.4 fix 2).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Running {
+    pub key: String,
+    pub part: String,
+    pub mix: String,
+    pub kg_s: f64,
+    pub when: String,
+    /// Kilograms the build's stores hold of it.
+    pub held_kg: f64,
+    /// Held over the rate, seconds; none with no rate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endurance_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heat_w: Option<f64>,
 }
 
 /// A build's sums.
@@ -571,6 +598,19 @@ pub struct Totals {
     /// has the alloys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truss_kg_m3: Option<f64>,
+    /// What the stores hold, kilograms by sheet row or mix id (YD18).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub held_kg: BTreeMap<String, f64>,
+    /// Power the stores need all the time to keep their load, W.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub keep_w: f64,
+    /// Parts that draw on a store as they run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub running: Vec<Running>,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn own_kg(p: &Part) -> Option<(f64, Figure)> {
@@ -648,6 +688,9 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         mass_from: BTreeMap::new(),
         gaps: vec![],
         truss_kg_m3: None,
+        held_kg: BTreeMap::new(),
+        keep_w: 0.0,
+        running: vec![],
     };
     let fuel0 = r
         .fuels
@@ -757,15 +800,29 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         }
         let vol = f.get("volume_m3").map(|x| x.v).unwrap_or(0.0);
         match p.kind.as_str() {
-            "tank" => {
-                let fuel = b.fuel.clone().unwrap_or_else(|| fuel0.clone());
+            "tank" | "store" => {
+                let holds = p.holds.as_ref();
+                let fuel = b
+                    .fuel
+                    .clone()
+                    .or_else(|| holds.map(|h| h.of.clone()))
+                    .unwrap_or_else(|| fuel0.clone());
                 *t.tank_m3.entry(fuel.clone()).or_insert(0.0) += vol;
-                match fuel_density(sheet.stores, &fuel) {
-                    Some(rho) => t.propellant_t += sums::load_mass(rho, vol) / 1000.0,
+                let kg = holds.and_then(|h| h.kg).or_else(|| {
+                    fuel_density(sheet.stores, &fuel).map(|rho| sums::load_mass(rho, vol))
+                });
+                match kg {
+                    Some(kg) => {
+                        t.propellant_t += kg / 1000.0;
+                        *t.held_kg.entry(fuel).or_insert(0.0) += kg;
+                    }
                     None => t.gaps.push(Gap::UnsizedFuel {
                         part: p.name.clone(),
                         fuel,
                     }),
+                }
+                if let Some(k) = holds.and_then(|h| h.keep.as_ref()) {
+                    t.keep_w += k.power_w;
                 }
             }
             "habitat" => {
@@ -799,6 +856,80 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 });
             }
         }
+    }
+    // What each part needs from a store (design 18.4 fixes 2 to 4): an
+    // engine's mix and what it carries, line by line, and what any part
+    // runs on. A store reaches a need when it holds the line's row or the
+    // whole mix (a premixed tank). Routing along the mounts' named lines
+    // comes with the pick and place (YD12); here a store in the build
+    // reaches every part.
+    let reference = crate::mix::sheet();
+    // What the stores hold, with a one-line mix's own row (a tank of the
+    // mix `hydrogen` holds the row h2). A mix stored apart in one store (a
+    // trap of `antimatter`) holds that mix, not each of its reactants.
+    let mut held: Vec<String> = vec![];
+    for id in t.held_kg.keys().chain(t.tank_m3.keys()) {
+        let own = crate::mix::lines(&reference, id, &[]);
+        let own = if own.len() == 1 { own } else { vec![] };
+        for n in std::iter::once(id.clone()).chain(own) {
+            if !held.contains(&n) {
+                held.push(n);
+            }
+        }
+    }
+    let holds_any = |ids: &[&str]| ids.iter().any(|i| held.iter().any(|h| h == i));
+    let mut needs: Vec<(String, String)> = vec![];
+    for (b, p) in &placed {
+        if p.kind == "engine" && b.drive.is_none() {
+            if let Some(m) = &p.mix {
+                for line in crate::mix::lines(&reference, m, &p.carries) {
+                    if !holds_any(&[&line, m]) {
+                        needs.push((p.name.clone(), line));
+                    }
+                }
+            }
+        }
+        for r in &p.runs_on {
+            let lines = crate::mix::lines(&reference, &r.mix, &[]);
+            let held: f64 = std::iter::once(r.mix.as_str())
+                .chain(lines.iter().map(String::as_str))
+                .filter_map(|i| t.held_kg.get(i))
+                .sum();
+            let endurance_s = (r.kg_s > 0.0 && held > 0.0).then(|| held / r.kg_s);
+            t.running.push(Running {
+                key: b.key.clone(),
+                part: p.name.clone(),
+                mix: r.mix.clone(),
+                kg_s: r.kg_s,
+                when: r.when.clone(),
+                held_kg: held,
+                endurance_s,
+                draw_w: r.draw_w,
+                heat_w: r.heat_w,
+            });
+            let lines = if lines.is_empty() {
+                vec![r.mix.clone()]
+            } else {
+                lines
+            };
+            for line in lines {
+                if !holds_any(&[&line, &r.mix]) {
+                    needs.push((p.name.clone(), line));
+                }
+            }
+        }
+    }
+    for (part, need) in needs {
+        let g = Gap::NoStore { part, needs: need };
+        if !t.gaps.contains(&g) {
+            t.gaps.push(g);
+        }
+    }
+    if t.keep_w > t.electric_w {
+        t.gaps.push(Gap::KeepPower {
+            need_w: t.keep_w,
+            made_w: t.electric_w,
+        });
     }
     let (thrust, ve) = sums::blend(engines);
     t.thrust_n = thrust;

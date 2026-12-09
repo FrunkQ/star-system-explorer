@@ -384,6 +384,43 @@ pub enum Request {
         #[ts(type = "unknown[]", optional)]
         packs: Vec<serde_json::Value>,
     },
+    /// Plan a push to the store (push to the store PS2, design section 4):
+    /// from what was picked, follow every id the key table's `refers_to`
+    /// rows name, and place each thing by its pack: in a pack that ships
+    /// with the app it is used and never copied (`standard`); in a pack on
+    /// Explorers it is named as a need at the version in use (`needs`);
+    /// yours and unpublished, it comes along (`comes`); someone else's from
+    /// a file, or nowhere, it stays, with why (`stays`). A picked key with
+    /// no row goes only as a whole pack (`whole_only`). Looks in the stack's
+    /// built-in packs, the packs given, and the campaign's own designs.
+    /// With `make`, also makes the one `sse.pack/2` pack that would go, its
+    /// fingerprint, and the old-to-new ids of a first push. Sends nothing.
+    #[op(
+        light,
+        reads,
+        answers = "push_planned",
+        edge = "reads the stack's built-in packs that carry a key it follows"
+    )]
+    PlanPush {
+        /// What was picked: things as `family/id` (`designs/alex.wayfarer`,
+        /// `palette/parts/alex.ring`) or a whole pack as `pack:<id>`.
+        pick: Vec<String>,
+        /// Packs to look in besides the built-in ones, bottom first: each
+        /// `{pack, place?}`, `pack` an `sse.pack/2` document and `place` one
+        /// of `app`, `store`, `mine`, `file` (left out: read from its id:
+        /// `sse.` app, `local.` and `campaign.` mine, else file).
+        #[serde(default)]
+        #[ts(
+            type = "{ pack: unknown, place?: \"app\" | \"store\" | \"mine\" | \"file\" }[]",
+            optional
+        )]
+        packs: Vec<serde_json::Value>,
+        /// Make the pack too: `{id, version, title?, summary?, licence?,
+        /// maker?, fan_setting?, changes?, built_on?, figures?}`.
+        #[serde(default)]
+        #[ts(type = "unknown", optional)]
+        make: Option<serde_json::Value>,
+    },
     /// Open a new, empty universe named `id` (its root address) from `seed`
     /// (any text), on the stack in force. Everything later in it is drawn from
     /// the seed and the authored chronicle, so the same seed and the same
@@ -5013,6 +5050,21 @@ pub enum Request {
         edge = "draws the star once and stores its whole description in the record"
     )]
     PromoteStar { address: String },
+    /// Keep a stub through the one collapse engine (R0): it is written to the
+    /// record once, as one record shape at every level, and read back from
+    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
+    /// again for a reason already held writes nothing. Stars only so far.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        touches = "sky system record",
+        gm,
+        answers = "thing_kept",
+        edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
+    )]
+    KeepThing { address: String, reason: String },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(
@@ -5633,6 +5685,26 @@ pub enum Response {
     },
     PackFingerprints {
         fingerprints: Vec<String>,
+    },
+    /// `plan_push`: the plan (`goes`, `comes`, `needs`, `standard`,
+    /// `stays`, `whole_only`, `whole`), and with `make` the pack, its
+    /// fingerprint and the ids it renamed (old to new), or why it could not
+    /// be made.
+    PushPlanned {
+        #[ts(type = "unknown")]
+        plan: serde_json::Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown", optional)]
+        pack: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        fingerprint: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "Record<string, string>", optional)]
+        renamed: Option<BTreeMap<String, String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        refused: Option<String>,
     },
     UniverseOpened {
         root: String,
@@ -7224,6 +7296,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_thing`: the kept record's level, how it came to be and every reason
+    /// it is kept; `new` is false when nothing was written.
+    ThingKept {
+        address: String,
+        level: String,
+        how: String,
+        kept_by: Vec<String>,
+        new: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `atmosphere_advice`: `{body, says, redox_iw, redox_from (formation,

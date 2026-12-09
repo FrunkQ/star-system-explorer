@@ -112,7 +112,7 @@ export async function download(save: CampaignSave, name: string, notes = false):
   offerBytes(await gzipText(JSON.stringify(file)), name);
 }
 
-function offerBytes(bytes: Uint8Array, name: string): void {
+export function offerBytes(bytes: Uint8Array, name: string): void {
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/gzip" }));
   const a = document.createElement("a");
   a.href = url;
@@ -185,6 +185,11 @@ const stubs = new WeakMap<object, KeptPack>();
 // carries it on). By name, not by object: the stack holds its own copies of what was added.
 const origins = new Map<string, { link?: string; paid?: true }>();
 const named = (doc: { id?: unknown; version?: unknown }) => `${String(doc.id ?? "")} ${String(doc.version ?? "")}`;
+
+/** Whether a pack came from Explorers in this session (its link is known): the push names it as a need, never copies it. */
+export function cameFromExplorers(doc: { id?: unknown; version?: unknown }): boolean {
+  return !!origins.get(named(doc))?.link;
+}
 
 /** Say where a pack came from (its Explorers link) and whether it is paid for, so saves can name it there. */
 export function packCameFrom(doc: { id?: unknown; version?: unknown }, link: string, paid = false): void {

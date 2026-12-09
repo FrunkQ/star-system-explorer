@@ -431,6 +431,8 @@ export interface ViewSession {
   keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }>;
+  /** Plan a push to the store (kernel `plan_push`); with `make`, the pack that would go. A read: sends nothing. */
+  planPush(ask: import("./push.ts").PushAsk): Promise<{ ok: true; planned: import("./push.ts").PushPlanned } | { ok: false; code: string; message: string }>;
   /** A ship's power books (RK9 kernel `ship_power`), for the Power card (RK13). */
   shipPower(ask: { ship: string | Json; flux_w_m2?: number; at_s?: bigint; radiator?: import("./power.ts").RadiatorRule }): Promise<{ ok: true; power: import("./power.ts").PowerBooks } | { ok: false; code: string; message: string }>;
   planVoyage(ask: import("./voyage.ts").VoyageAsk): Promise<{ ok: true; plan: import("./voyage.ts").VoyagePlan | import("./voyage.ts").SystemVoyagePlan } | { ok: false; code: string; message: string }>;
@@ -1896,6 +1898,15 @@ export class Session implements ViewSession {
   async designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "designs" });
     return r.type === "designs_listed" ? { ok: true, designs: (r as unknown as { designs: import("./ship-design.ts").KeptDesign[] }).designs } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /**
+   * Plan a push to the store (kernel `plan_push`, PS2): from a pick, what goes, comes along, is named as a need, is
+   * used from the app, or stays, and with `make` the one pack that would go. Sends nothing anywhere; a read.
+   */
+  async planPush(ask: import("./push.ts").PushAsk): Promise<{ ok: true; planned: import("./push.ts").PushPlanned } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "plan_push", ...ask } as unknown as Json);
+    return r.type === "push_planned" ? { ok: true, planned: r as unknown as import("./push.ts").PushPlanned } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /** A ship's power books (RK9 kernel `ship_power`): what it makes, what takes it, where it ends up. A ship is an id or a record; `flux_w_m2` is the starlight where it is. */

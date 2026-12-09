@@ -319,10 +319,9 @@ fn an_edit_moves_only_the_edited_worlds_picture_key() {
     // the screen's to add until the grain rows). The first step only sets
     // where the campaign starts; a second really ages the system a day, and
     // aged facts move at their last digit, so the key no longer hashes them
-    // (the time pipeline thread, 8 Dec 2026). The second step joins this
-    // test once GA3's atlas date (PR 1099) keeps the atlas's own perihelion
-    // still across a day.
-    for _ in 0..1 {
+    // (the time pipeline thread, 8 Dec 2026), and the atlas's perihelion is
+    // read at its own grain (GA3's atlas date).
+    for _ in 0..2 {
         let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
         let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
         let r = send(

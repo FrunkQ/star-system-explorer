@@ -20,6 +20,7 @@ quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
 quiet lights_in # lists the lights people placed, from the record
 quiet links_in # lists the space highways recorded
+quiet plan_push # plans a push to the store: reads pack contents and recorded designs by id, never a physics number
 still mount_construct # with a system, reads its orbits to check a capture (the NAV fixture or the universe system, not the stack)
 still preview_tree
 quiet read_catalogue # reads a catalogue file as published
@@ -98,7 +99,6 @@ untested plan_descent
 untested plan_voyage
 untested programs
 untested programs_step
-untested promote_star
 untested read_air_optics
 untested read_bows
 untested read_composition
