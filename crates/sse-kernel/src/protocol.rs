@@ -93,6 +93,10 @@ pub struct OpDef {
     /// For a write that writes, door = "shared" only when asked: the field that makes it one
     /// (true or given); without it the op only previews and is a read.
     pub writes_when: Option<&'static str>,
+    /// For a write, the scopes of state it can change (`#[op(touches = ...)]`,
+    /// KR2c): `system`, `clock`, `sky`, `flights`, `stack`, `record`, `known`,
+    /// `branches`, `jobs`, `session`. Empty for a read.
+    pub touches: &'static [&'static str],
     /// What the op does, for the GM and for callers: its variant's `///`
     /// comment.
     pub doc: &'static str,
@@ -201,6 +205,10 @@ pub struct OpInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub writes_when: Option<String>,
+    /// For a write, the scopes of state it can change; absent for a read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub touches: Option<Vec<String>>,
     /// Its arguments, in order.
     pub args: Vec<ArgInfo>,
 }
@@ -231,6 +239,8 @@ impl From<&OpDef> for OpInfo {
             doc: d.doc.into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
+            touches: (!d.touches.is_empty())
+                .then(|| d.touches.iter().map(|t| (*t).into()).collect()),
             args: d
                 .args
                 .iter()
@@ -357,6 +367,7 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "opening",
+        touches = "stack system sky flights known record clock",
         answers("stack_loaded", "stack_rejected")
     )]
     LoadStack {
@@ -382,6 +393,7 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "opening",
+        touches = "stack system sky flights known record clock branches jobs session",
         answers = "universe_opened"
     )]
     OpenUniverse { id: String, seed: String },
@@ -394,6 +406,7 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "local",
+        touches = "session system sky flights stack record known branches jobs clock",
         answers = "caller_set"
     )]
     SetCaller {
@@ -412,6 +425,7 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "local",
+        touches = "system clock sky flights stack record known branches jobs session",
         answers = "authored",
         edge = "the request's own cost"
     )]
@@ -426,6 +440,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "players send intents"
@@ -443,6 +458,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "one event for the whole batch"
@@ -468,6 +484,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "one authored event, nothing deleted"
@@ -491,6 +508,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "one authored event"
@@ -565,12 +583,20 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "local",
+        touches = "branches",
         answers = "branch_opened"
     )]
     Branch { label: String },
     /// Set one authored fact on the what-if branch `branch` (as `set_authored`
     /// on the main universe).
-    #[op(trivial, writes, needs = "seat", door = "local", answers = "authored")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        touches = "branches",
+        answers = "authored"
+    )]
     BranchSet { branch: String, edit: AuthoredEdit },
     /// The hash of the what-if branch `branch`'s state at `at_s` (as
     /// `state_hash`).
@@ -578,10 +604,24 @@ pub enum Request {
     BranchStateHash { branch: String, at_s: i64 },
     /// Keep the what-if branch `branch`: its edits join the universe's
     /// chronicle as of `at_s`, and the branch closes.
-    #[op(trivial, writes, door = "shared", gm, answers = "committed")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system record branches",
+        gm,
+        answers = "committed"
+    )]
     Commit { branch: String, at_s: i64 },
     /// Throw away the what-if branch `branch` and everything on it.
-    #[op(trivial, writes, needs = "seat", door = "local", answers = "discarded")]
+    #[op(
+        trivial,
+        writes,
+        needs = "seat",
+        door = "local",
+        touches = "branches",
+        answers = "discarded"
+    )]
     Discard { branch: String },
     /// Start a long job (`job`: a benchmark or a sweep), to run in budgeted
     /// steps with `step_job`. Gives the job's id and its total work units.
@@ -590,6 +630,7 @@ pub enum Request {
         writes,
         door = "local",
         needs = "seat",
+        touches = "jobs",
         answers = "job_started",
         edge = "the job itself has a cost class by size"
     )]
@@ -600,6 +641,7 @@ pub enum Request {
         writes,
         door = "local",
         needs = "seat",
+        touches = "jobs",
         answers("job_done", "job_progress"),
         edge = "budget bounds the work per call, so a step never blocks for long"
     )]
@@ -610,6 +652,7 @@ pub enum Request {
         writes,
         needs = "seat",
         door = "local",
+        touches = "jobs",
         answers = "job_cancelled"
     )]
     CancelJob { job: u32 },
@@ -652,7 +695,14 @@ pub enum Request {
     },
     /// The Scanned button: flip `address` between the campaign's before and
     /// after views for `audience`. Chronicled; pressing again undoes. GM only.
-    #[op(trivial, writes, door = "shared", gm, answers = "scan_toggled")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "known record",
+        gm,
+        answers = "scan_toggled"
+    )]
     ScanToggle {
         address: String,
         audience: String,
@@ -662,7 +712,14 @@ pub enum Request {
     /// it, or with no `view` take the grant back. With `default`, `address` is
     /// the universe root and the view is the audience's starting view. One
     /// `observe.grant` event. GM only.
-    #[op(trivial, writes, door = "shared", gm, answers = "granted")]
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "known record",
+        gm,
+        answers = "granted"
+    )]
     Grant {
         address: String,
         audience: String,
@@ -706,6 +763,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "known record",
         gm,
         answers = "known_set",
         edge = "one grant event over the scope's addresses"
@@ -732,6 +790,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "known record",
         gm,
         answers = "known_set",
         edge = "one grant event"
@@ -765,6 +824,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "branches",
         answers = "looked_ahead",
         edge = "GM edit: a Solar System run to a cold white dwarf is about 0.2 M work units; weak devices ask the GM machine"
     )]
@@ -791,6 +851,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "system_age_set",
         edge = "the campaign's galaxy grown once (about a second native) and a few hundred ring reads"
@@ -820,6 +881,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record branches",
         gm,
         answers = "committed",
         edge = "with accept system_age, the look-ahead again plus set_system_age"
@@ -874,6 +936,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "system sky record",
         writes_when = "from_star",
         needs = "seat",
         answers = "formation_ran",
@@ -1867,6 +1930,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "system sky record",
         gm,
         answers = "adopted",
         edge = "an import or one formation run, then one event per evidence class"
@@ -2072,6 +2136,7 @@ pub enum Request {
         light,
         writes,
         door = "local",
+        touches = "branches",
         gm,
         answers = "class_sampled",
         edge = "one atlas load, then per class a few dozen branch edits and one system resolve (a handful of classes: well under a second)"
@@ -2638,6 +2703,7 @@ pub enum Request {
         writes,
         door = "opening",
         needs = "seat",
+        touches = "stack system sky flights known record clock branches jobs session",
         answers = "chronicle_imported",
         edge = "linear in the events; replaces the open universe"
     )]
@@ -2655,6 +2721,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "record",
         answers = "note_added",
         edge = "one event"
     )]
@@ -2698,6 +2765,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         answers = "kept_set",
         edge = "one fold and one event"
     )]
@@ -2723,6 +2791,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         answers = "transferred",
         edge = "two reads of the natural amount at Survey, two kept changes"
     )]
@@ -2746,6 +2815,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         answers = "transferred",
         edge = "one fact, then a transfer"
     )]
@@ -2765,6 +2835,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         answers = "actor_added",
         edge = "one fold and one event"
     )]
@@ -2803,6 +2874,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "held",
         edge = "one record event"
@@ -2904,6 +2976,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "link_set",
         edge = "one record event"
@@ -2979,6 +3052,7 @@ pub enum Request {
         writes,
         gm,
         door = "shared",
+        touches = "system record",
         answers = "design_kept",
         edge = "one record event and one ship sum"
     )]
@@ -3036,6 +3110,7 @@ pub enum Request {
         writes,
         gm,
         door = "shared",
+        touches = "system record",
         answers = "light_set",
         edge = "one record event"
     )]
@@ -3117,6 +3192,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "tech_set",
         edge = "one record event"
@@ -3229,6 +3305,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights known record session",
         gm,
         answers = "rules_stepped",
         edge = "one fold per pass, conditions linear in watched subjects (pairs: subjects x observers)"
@@ -3243,6 +3320,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights known record session",
         gm,
         answers = "rules_decided",
         edge = "one fold and the proposal's effects"
@@ -3260,6 +3338,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "record session",
         gm,
         answers = "rules_policy_set",
         edge = "one record event"
@@ -3436,6 +3515,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "flights record",
         answers = "flight_logged",
         edge = "one record event, and one for each construct a split or join touches"
     )]
@@ -3668,6 +3748,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "flights system record",
         answers = "flight_committed",
         edge = "one solve per leg, then one record event per piece"
     )]
@@ -3704,6 +3785,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "flights system record",
         answers = "flight_changed",
         edge = "the log solved once, then a few record events"
     )]
@@ -3834,6 +3916,7 @@ pub enum Request {
         writes,
         door = "local",
         needs = "seat",
+        touches = "flights",
         answers = "flights_held",
         edge = "parses the logs; solved on the first read in each system"
     )]
@@ -3879,6 +3962,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "clock record",
         answers = "campaign_now_is",
         edge = "one universe event"
     )]
@@ -3912,6 +3996,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "session record",
         gm,
         answers = "seats_set",
         edge = "one record event"
@@ -3930,6 +4015,7 @@ pub enum Request {
         writes,
         door = "shared",
         needs = "seat",
+        touches = "session record",
         gm,
         answers = "intent_sent",
         edge = "one fold for a validity condition, then the intent's own request"
@@ -3954,6 +4040,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "created",
         edge = "one universe event and one record event per kept value"
@@ -3974,6 +4061,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "retired",
         edge = "one universe event"
@@ -3994,6 +4082,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "authored",
         edge = "the system's orbits at one time, one universe event"
@@ -4031,6 +4120,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "construct_split",
         edge = "one universe event"
@@ -4058,6 +4148,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "constructs_joined",
         edge = "one universe event"
@@ -4081,6 +4172,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "construct_mounted",
         edge = "one universe event"
@@ -4143,6 +4235,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "construct_released",
         edge = "one universe event"
@@ -4179,6 +4272,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system flights record",
         gm,
         answers = "propellant_transferred",
         edge = "one record event"
@@ -4232,6 +4326,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights known record session",
         gm,
         answers = "intent_decided",
         edge = "the intent's own request"
@@ -4262,6 +4357,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "program_attached",
         edge = "one record event"
@@ -4277,6 +4373,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "program_detached",
         edge = "one record event"
@@ -4289,6 +4386,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system flights known record session",
         gm,
         answers = "programs_stepped",
         edge = "per running program (at most the campaign's limit) one scene, a few conditions and one intent, then a rules step"
@@ -4324,6 +4422,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "sky system record",
         writes_when = "apply",
         gm,
         answers = "sector_import",
@@ -4373,6 +4472,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         writes_when = "apply",
         gm,
         answers = "profile_rolled",
@@ -4443,6 +4543,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "sky system record",
         gm,
         answers = "home_set",
         edge = "reads the chosen halo's cell to check it, then one record event"
@@ -4471,6 +4572,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "sky system record",
         gm,
         answers = "star_slot_set",
         edge = "draws the chosen star (or searches up to 343 cells of 10 pc round the Sun's place), then two to three record events"
@@ -4905,6 +5007,7 @@ pub enum Request {
         medium,
         writes,
         door = "shared",
+        touches = "sky system record",
         gm,
         answers = "star_promoted",
         edge = "draws the star once and stores its whole description in the record"
@@ -4995,6 +5098,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "created",
         edge = "one template creation"
@@ -5012,6 +5116,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "dressing_held",
         edge = "one record fact"
@@ -5088,6 +5193,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "one authored event"
@@ -5114,6 +5220,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "one authored event"
@@ -5136,6 +5243,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
+        touches = "system record",
         gm,
         answers = "authored",
         edge = "draws the names under one address, one event"

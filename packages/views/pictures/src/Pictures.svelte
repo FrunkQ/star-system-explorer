@@ -44,7 +44,6 @@
   async function keep(field: string, value: Json): Promise<boolean> {
     const r = await session.send({ kind: "set_value", address: subject.address, field, value, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     if (r.status !== "applied") return (note = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "Sent to the game master."), false;
-    ws.revision++;
     return true;
   }
 

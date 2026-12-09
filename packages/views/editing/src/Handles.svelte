@@ -52,8 +52,8 @@
   function readSystem(sys: string, rev: number, b: string | undefined) {
     const key = `${sys} ${rev} ${b ?? ""} ${b ? (ws.branch?.edits.length ?? 0) : 0}`;
     if (lastRead?.key === key) return lastRead.p;
-    const read = () => ctx.session.resolvedSystem(sys, undefined, b);
-    const p = ctx.session.urgently ? ctx.session.urgently(read) : read();
+    const read = (s: ViewContext["session"]) => s.resolvedSystem(sys, undefined, b);
+    const p = ctx.session.urgently ? ctx.session.urgently(read) : read(ctx.session);
     lastRead = { key, p };
     return p;
   }
