@@ -72,9 +72,19 @@ narrowed; each red below stays red in its test until the owner closes it.
   all). Infall's gas stripping, not touched here.
 - **Gaia-Sausage-like meal**: the host's gas metals drop to 0.83 of their value at the meal (test wants below 0.8);
   the host's gas at 3.8 Gyr is about 1.9e10.
+- **After merging the field draw branch** (new draws, so new single realisations): the test galaxy's core-collapse
+  rate is 4.77 per century (band to 4.5; it forms stars about twice as fast as the Milky Way, which sits below the
+  main sequence), and the share of stars born elsewhere is 7.8%, 7.5%, 38% at 1e11, 1e12, 1e13 (Rodriguez-Gomez et
+  al. 2016: a few per cent, 10 to 20%, about half). Both are single galaxies standing in for the Milky Way and for
+  a population; GW2's Milky Way-like home (stars 5 to 7e10, quiet since 8 Gyr) and GW1's tree-fed arrivals are the
+  owners.
 - Kernel test `our_galaxy_s_satellites_are_its_surviving_subhaloes`: the 1.5 r200 bound is the splashback radius
   in R_200m units applied to r_200c. The published bound is about 2.5 r_200c (Gill et al. 2005); a limit change is
   Alex's call.
+
+Speed: the bar check's concentration bisected the halo's history 3,600 times every ring step (95% of a galaxy's
+time); it now reads one 129-point table per ask. A fed galaxy takes about 0.5 s instead of 5 s natively, and gh3's
+leading-arm population test (300 fed galaxies) about 2 minutes instead of 23.
 
 Closed in the time box: C/O (0.35 to 0.44) with a prompt carbon channel from massive stars (Boyea, Johnson and
 Weinberg 2025 best fit; see rings.rs yield_cn_cc).
