@@ -69,7 +69,7 @@
 </script>
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
-  <div class="top">
+  {#if note || (ctx.publish && (design || mine.length > 1))}<div class="top">
     {#if note}<p class="note">{note}</p>{/if}
     {#if ctx.publish && design}
       <button type="button" class="link" data-builder-publish={design.id} onclick={() => ctx.publish?.([`designs/${design!.id}`])}>Publish {design.name} to Explorers…</button>
@@ -77,7 +77,7 @@
     {#if ctx.publish && mine.length > 1}
       <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
     {/if}
-  </div>
+  </div>{/if}
   {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" />{/key}
 </section>
 
