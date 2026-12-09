@@ -33,7 +33,7 @@
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
   import BodyRing from "./BodyRing.svelte";
-  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
   import { fromSystemScene } from "../../system-3d/src/bodies.ts";
@@ -523,9 +523,7 @@
     const s = got;
     decks = null;
     if (!sub || !s || !isDecks(s)) return;
-    const kept = decksKept(sys, sub.address);
-    if (kept !== undefined) return void (decks = kept);
-    void loadDecks(ctx, sys, sub.address).then((v) => {
+    return followDecks(untrack(() => ctx), sys, sub.address, untrack(() => sub.label ?? sub.address), (v) => {
       if (subject?.address === sub.address && scene.system === sys) decks = v;
     });
   });
@@ -606,7 +604,11 @@
     });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
-    if (decks) r.setFace(faceOf(decks));
+    // Read untracked: a giant's better face (its coloured decks first, then its storms and stirring) goes to this
+    // runtime by the decks effect above; read here tracked, each one tore the globe down and built it again, a blank
+    // frame each time (9 Dec 2026).
+    const d0 = untrack(() => decks);
+    if (d0) r.setFace(faceOf(d0));
     return () => {
       r.dispose();
       run = null;

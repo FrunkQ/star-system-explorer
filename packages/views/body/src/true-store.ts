@@ -151,9 +151,16 @@ export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: s
             : (t as unknown as Record<string | symbol, unknown>)[p],
     });
     const quick = hooks.quick ?? clockRunning;
+    // A giant's coloured decks first (9 Dec 2026): shown while its storms, curls and stirring are worked out, only where
+    // nothing of this world is shown yet (an older face of an edited world stays until the new one is whole) and while
+    // this read is still the one wanted. Its finer ground is none: a giant has no ground.
+    const first = (l: { tex: TrueTexture }) => {
+      if (trueSurfaces.has(key) || wanted.get(key) !== picture) return;
+      trueSurfaces.set(key, l.tex);
+    };
     // The ground alone goes to the asker only while this is still the world's read wanted.
     const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
-    const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
+    const f = await readTrueFace(reader, system, address, { first, ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
     readGen.set(key, gen);
