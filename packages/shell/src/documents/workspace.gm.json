@@ -35,6 +35,13 @@
       "label": "Chart",
       "order": 1,
       "hint": "The system drawn to scale: orbits, worlds and their facts"
+    },
+    {
+      "scale": "world",
+      "group": "look",
+      "label": "In space",
+      "order": 5,
+      "hint": "This world in 3D where it truly is, its neighbours and the stars behind; press one to look at it from here"
     }
   ]
 }

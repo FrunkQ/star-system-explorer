@@ -1270,7 +1270,7 @@ The story finder (U8) and the agents' sift: run sifters over every address at or
 
 ## `window_view`
 
-The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) picks up at `at_s` from beside body `from`, or from the point `at_au` around the star, in a NAV `fixture` or inline `nav` system: each object's sky position, size, brightness, phase, whether it is seen and whether its disc shows. Read only.
+The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) picks up at `at_s` from beside body `from`, or from the point `at_au` around the star, or `offset_au` from body `from` (a moon's place), in a NAV `fixture` or inline `nav` system: each object's sky position, size, brightness, phase, whether it is seen and whether its disc shows. Read only.
 
 - light, reads
 - Answers: `window_viewed`
@@ -1283,6 +1283,7 @@ The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) 
 | `at_s` | `Option<f64>` | optional |  |
 | `from` | `Option<String>` | optional |  |
 | `at_au` | `Option<[f64;3]>` | optional |  |
+| `offset_au` | `Option<[f64;3]>` | optional | With `from`: stand this far from the body's centre (au, the ecliptic frame) instead of just beside it, so the body is seen: a moon's place round its planet (NAV carries no moons). |
 | `sensor` | `Option<String>` | optional |  |
 | `system` | `Option<String>` | optional | The system an inline `nav` is, so the view's `frame` can be keyed (needs an open universe); the Sol fixture's is measured. |
 

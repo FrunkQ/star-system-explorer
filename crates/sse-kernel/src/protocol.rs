@@ -2334,7 +2334,8 @@ pub enum Request {
     },
     /// The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in
     /// base-nav) picks up at `at_s` from beside body `from`, or from the point
-    /// `at_au` around the star, in a NAV `fixture` or inline `nav` system:
+    /// `at_au` around the star, or `offset_au` from body `from` (a moon's
+    /// place), in a NAV `fixture` or inline `nav` system:
     /// each object's sky position, size, brightness, phase, whether it is
     /// seen and whether its disc shows. Read only.
     #[op(
@@ -2359,6 +2360,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_au: Option<[f64; 3]>,
+        /// With `from`: stand this far from the body's centre (au, the
+        /// ecliptic frame) instead of just beside it, so the body is seen:
+        /// a moon's place round its planet (NAV carries no moons).
+        #[serde(default)]
+        #[ts(optional)]
+        offset_au: Option<[f64; 3]>,
         #[serde(default)]
         #[ts(optional)]
         sensor: Option<String>,

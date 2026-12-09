@@ -39,3 +39,31 @@ beside the Moon's limb against the stars; the Sun eclipsed behind the Moon. Scre
   would not be at a true phase. Stars behind it are SpaceBehind's.
 - Composing a low Earthrise needs the camera near the ground looking at Earth; the close-up's grazing view always
   tips toward the frame's north, so "Look at" is the way today. Aiming tools are the free camera design's.
+
+## ERISE3: standing at a moon from its world, and Sky from here at a moon (9 Dec 2026)
+The trailer thread could not make "Earth from the Moon" on the live site: the Moon's world view is its Globe alone (no
+3D chart, no Earth, no Look at), and Sky from here opened beside Mercury and said moons are not offered. Causes: no
+world instrument drew the world where it is; the Window started from the first temperate world whatever was selected,
+and it flies NAV's system, which carries planets only.
+
+- World rail: **In space** (`workspace.gm.json`, a world line of the system chart): the system's 3D view framed on the
+  selected world, turned to True if it was the flat chart (App `inSpace`). The rest of the system (above) puts the
+  planet, the Sun and the stars round it, so Earth can be pressed and looked at from the Moon. Its place link is
+  `#chart/world/<system>/<world>~system`; a link or a record without a camera frames the world. "Down a step" from the
+  system's chart still opens the Globe. The object menu's camera moves stay on it at the world's scale (they used to
+  jump the rail to the system). Look at selects what it looks at (FC4), so the place line then names that body.
+- Kernel `window_view` `offset_au` (with `from`): stand that far from the body's centre, so the body is seen
+  (`sse_nav::sky::Viewpoint::Near`). The Window offers each planet's moons under it ("Moon, round Earth"), asks the
+  planet plus the moon's place (`ui-contract/window.ts` `moonOffset`: its distance and phase in its planet's plane,
+  turned by `phaseAt`, the 3D chart's rule) and looks first at the planet. It starts from the selected world when it is
+  one it offers. NAV's own model line still says moons are not drawn (true: other moons are not in the window), kept so
+  the core golden does not move.
+- The screen command door: `world` to the moon, `screen system` (In space), `camera <planet> look-at`; or `go` with
+  `{scale: "world", world, instrument: "sse.workspace.gm"}`.
+
+Checks: `sse-nav` `from_the_moon_earth_is_a_disc_two_degrees_across` (1.9° and resolved to the eye; no such body is
+refused); `ui-contract/test/window-from-moon.test.ts`; new `tests/ui/in-space.e2e.mjs` (Kestrel: Tarn's moon In space
+in True, Tarn drawn as a disc, Look at keeps the frame and the scale, Sky from here from the moon looks at Tarn);
+`window.e2e` gained a from-a-moon step. place, bookmarks, system3d, walk and walks e2e pass; ui:test 1774 pass.
+Headless Sol: the Moon In space draws Earth 28 px and the Sun; Look at Earth by the door turns to it; the link
+reopens it. The Earthrise picture itself still wants the PC (faces read slowly in the cloud browser).

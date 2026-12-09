@@ -175,8 +175,8 @@ export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, MORPHOLOGY_WORDS, GROU
 export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy } from "./galaxy.ts";
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
-export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera } from "./window.ts";
-export type { WindowAsk, WindowView, Seen, Camera } from "./window.ts";
+export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
+export type { WindowAsk, WindowView, Seen, Camera, WindowFrom } from "./window.ts";
 export { SIGNIFICANCE_PARTS, valueWords, fieldWords, storyBrief } from "./story.ts";
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
