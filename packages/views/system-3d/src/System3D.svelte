@@ -73,6 +73,7 @@
     epoch_s = undefined,
     ships = null,
     tracks = true,
+    course = null,
     onship,
     pressFrames = true,
     frameAsk = null,
@@ -165,6 +166,9 @@
     ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
     /** Whether ships' tracks are drawn with the HUD (the HUD's Tracks tick, TV6). */
     tracks?: boolean;
+    /** A course being planned (Voyages' place picker): the kernel's track in the star's frame, metres; drawn in the
+     * accent whatever the HUD shows, since choosing where to go is the point of the picture. */
+    course?: readonly (readonly [number, number, number])[] | null;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
     /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
@@ -998,6 +1002,7 @@
     const marks = ships.now.ships.map((x) => ({ id: x.construct, name: x.name || x.construct, words: x.words, local: shipToLocal(x.r_m), strong: own.has(x.construct) || x.construct === selection }));
     return { lines, marks };
   });
+  const courseLocal = $derived(lay && course && course.length > 1 && centreId === root ? course.map(shipToLocal) : null);
   const rel = (p: [number, number, number]): Vec3 => [Math.fround(p[0] - cam.eye[0]), Math.fround(p[1] - cam.eye[1]), Math.fround(p[2] - cam.eye[2])];
   const pins = $derived(shown.map((b) => ({ b, p: project(t, cam, b.id) })));
   const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
@@ -1416,7 +1421,7 @@
         scene: {
           look: "true",
           items,
-          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
@@ -1438,7 +1443,7 @@
         look: wire ? "lines" : "shaded",
           // Wireframe turns each globe to its own pole, so its grid shows the world's tilt.
           items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection, ...(wire ? { pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad) } : {}) })),
-          rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
+          rings: [...magRings(fieldOut, fieldIn, faint), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...(!hud ? [] : [
             ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
             ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
@@ -1526,6 +1531,20 @@
       }
       g.strokeStyle = l.strong ? accent : faint;
       g.lineWidth = 1;
+      g.stroke();
+    }
+    // The course being planned, whatever the HUD shows.
+    for (const pts of courseLocal ? [courseLocal] : []) {
+      g.beginPath();
+      let started = false;
+      for (const q of pts) {
+        const p = project(t, cam, lay.centre.id, q);
+        if (!p) continue;
+        if (started) g.lineTo(p.x, p.y);
+        else (g.moveTo(p.x, p.y), (started = true));
+      }
+      g.strokeStyle = accent;
+      g.lineWidth = 1.5;
       g.stroke();
     }
     // Range rings (RK12) with the HUD, as projected loops.
@@ -1757,6 +1776,7 @@
   onkeydown={key}
   data-tier={using}
   data-frame={centreId}
+  data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-wire={wire ?? undefined}
