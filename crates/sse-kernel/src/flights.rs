@@ -1785,12 +1785,19 @@ pub(crate) fn cancel_outcome(
     t_s: i64,
     eph: &dyn Ephemeris,
 ) -> (Option<Piece>, String, &'static str) {
-    let Some((_, p)) = log.piece_at(t_s) else {
+    let Some((i, p)) = log.piece_at(t_s) else {
         return (
             None,
             "nothing to cancel: its log does not cover this time".into(),
             "safe",
         );
+    };
+    // At the second a piece begins nothing of it has been flown: a cancel
+    // then is a cancel of the piece before it (the screens' "now" can sit on
+    // a departure second exactly, as when the GM flies at the campaign's now).
+    let p = match i.checked_sub(1).map(|j| &log.pieces[j]) {
+        Some(prev) if p.from_s == t_s => prev,
+        _ => p,
     };
     let keep = |why: &str| Piece {
         from_s: t_s,
