@@ -21,8 +21,17 @@ Everything pushed is a pack or a campaign file. One sheet, Publish to Explorers,
 | PS7 the door on each kind | part: Campaign dialog; Shipyard ("Publish <design> to Explorers", "Publish all your designs"; replaces YD8); Packs screen ("Publish to Explorers" on each pack that is not the app's own). Views reach it through `ViewContext.publish(pick)`, which runs the `publish` command. Block edits, roles, walks, postcards, looks next | `packages/views/ship-builder/src/BuilderScreen.svelte`, `packages/views/pack-stack/src/PackStack.svelte` |
 | Listing pictures (Alex 9 Dec 13:15, 16:00 to 16:04) | built: one picture system. Real and Vector = postcards the maker frames and takes (sent with `look`); Diagram = Explorers' pixel card drawn by the store from `holds` and a campaign `sketch`; screens night, amber, mono, green applied by the store (`screen` per picture, `listing.screen` for the card). Maker adds pictures (kept as campaign art), picks which go and the cover, or the store card. Limits WebP or JPEG, 512 KB, 1200 by 1600, 13. Changing pictures after release is PS5. Holds persist once Alex runs Explorers migration 0050 | `packages/ui-contract/src/push-pictures.ts`, `packages/shell/src/publish/pictures.ts`, commands `publish_postcard`, `publish_add_pictures`, `publish_set` fields picture, unpicture, cover, screen |
 
-## Known gaps
+## Paused (9 Dec 2026, token trim; resumes in a fresh thread when Alex or the coordinator restarts it)
 
+Left to do, in order:
+1. PS5 updates: difference against the served version, proposed next version, listing edit, picture changes after release (`POST /api/v4/listing/<slug>/pictures`), withdraw.
+2. PS6: write `built_on` on paste and on V3 import.
+3. A homed thing that only comes along should be named as a need, not copied.
+4. Picture `for` from a Shipyard postcard's `design:<id>` pose (Yard PR 1133 makes them).
+5. Staged test push to live Explorers: script on Alex's PC (`%TEMP%\sse-push-check\push-check.mjs`, copy in project files `sse4/push/push-check.mjs`, pack id pushcheck.round-trip, staged only). Waits on Alex typing his go-ahead in the thread; never release, never from a cloud session.
+6. Alex to run Explorers migration 0050 (holds and screens persist only after it).
+
+## Known gaps
 
 - Keys without `refers_to` rows (postcard_sets, tours, programs, lenses, views, places...) go only as a whole pack until someone verifies their id fields and adds a row.
 - A campaign push sends the campaign file only; a user's own unpublished pack inside it is not yet sent beside it as a second file (Expanse plan option b).
