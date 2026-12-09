@@ -2439,6 +2439,31 @@ impl Kernel {
             // What each pass strips: the orbit beyond which it unbinds the
             // system's bodies, and whether the passer could keep one.
             let host = pin.mass_msun + pin.companions.iter().map(|c| c.mass_msun).sum::<f64>();
+            // The system's worlds that go round a star directly, with their
+            // orbits in au (a moon goes with its world).
+            let is_star = |a: &sse_core::Address| {
+                state.facts.get(a).is_some_and(|r| {
+                    matches!(r.get("body.kind"), Some(sse_core::cbor::Value::Text(t)) if t == "star")
+                        || r.contains_key("star.effective_temperature")
+                })
+            };
+            let worlds: Vec<(String, f64)> = state
+                .facts
+                .iter()
+                .filter(|(a, _)| sys.contains(a) && !is_star(a))
+                .filter_map(|(a, r)| {
+                    let au = match r.get("orbit.semi_major_axis")? {
+                        sse_core::cbor::Value::Float(x) => *x / sse_core::sheet::AU,
+                        sse_core::cbor::Value::Int(x) => *x as f64 / sse_core::sheet::AU,
+                        _ => return None,
+                    };
+                    let host: Option<sse_core::Address> = match r.get("orbit.host") {
+                        Some(sse_core::cbor::Value::Text(t)) => t.parse().ok(),
+                        _ => a.parent(),
+                    };
+                    (au > 0.0 && host.as_ref().is_some_and(is_star)).then(|| (a.to_string(), au))
+                })
+                .collect();
             let passes: Vec<serde_json::Value> = x
                 .hits
                 .iter()
@@ -2450,6 +2475,11 @@ impl Kernel {
                         "real": h.id.contains("/pass/"),
                         "strips_beyond_au": local_stars::strip_au(host, mass, b, v),
                         "capture_possible": local_stars::capture_possible(host, mass, b, v),
+                        "worlds_beyond": worlds
+                            .iter()
+                            .filter(|w| w.1 > local_stars::strip_au(host, mass, b, v))
+                            .map(|w| w.0.clone())
+                            .collect::<Vec<_>>(),
                     }))
                 })
                 .collect();
@@ -2469,10 +2499,11 @@ impl Kernel {
                 "hits": x.hits,
                 "real_passes": {"from_myr": ra, "to_myr": rb.max(ra), "found": real},
                 "passes": passes,
+                "worlds_checked": worlds.len(),
                 "model": [
                     "G6's event layer on the slot star's own orbit: supernovae, kilonovae and gamma-ray bursts from every cell the path comes within reach of, per time bin, from the galaxy's rates there; nucleus episodes, mergers and starbursts of the galaxy; close passes and spiral-arm crossings (sse-cosmos events.rs)",
                     "LG2: over the campaign's lived time (real_passes, anchored at its start, at most 10 Myr) the close passes are the galaxy's own stars passing on their orbits; the drawn ones there are dropped, so none is counted twice. Outside it they are drawn from the same rate",
-                    "passes: the orbit beyond which each pass unbinds the system's bodies (impulse approximation; never more than the pass distance), and whether the passer is slow enough to keep one",
+                    "passes: the orbit beyond which each pass unbinds the system's bodies (impulse approximation; never more than the pass distance), the system's own worlds out there (worlds_beyond: on its record they stay until a GM or the history writes them gone), and whether the passer is slow enough to keep one",
                 ],
             }))
         })

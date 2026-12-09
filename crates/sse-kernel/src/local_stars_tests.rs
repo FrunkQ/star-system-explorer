@@ -449,5 +449,9 @@ fn a_systems_history_has_real_passes_over_the_campaign_and_drawn_ones_elsewhere(
     );
     for p in passes {
         assert!(p["strips_beyond_au"].as_f64().unwrap() > 0.0, "{p}");
+        // A pass at field speeds, thousands of au out, takes none of the worlds.
+        if p["strips_beyond_au"].as_f64().unwrap() > 200.0 {
+            assert_eq!(p["worlds_beyond"], json!([]), "{p}");
+        }
     }
 }
