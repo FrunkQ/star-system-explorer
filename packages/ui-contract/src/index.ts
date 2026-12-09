@@ -244,7 +244,7 @@ export type { About, HostView, Through, FigureKind, FigureRead, Reading, Rung, R
 // The Flow view (RK13): any ledger's rows laid out in columns; the Power card is its first user.
 export { layoutFlow, flowRowColumns, HAIRLINE_SHARE } from "./flow.ts";
 export type { FlowRow, FlowNode, FlowBand, FlowLayout, FlowOptions } from "./flow.ts";
-export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
+export { POWER_COLUMNS, NOWHERE, JET, FUEL_NODE, EXHAUST, RADIATORS, heatTemperatures, radiatorNode, powerFlowRows, powerColumn, powerRank, powerReadings, newtonsText, areaText, VISIBLE_AT_M } from "./power.ts";
 export type { RadiatorRule, PowerReading, PowerRadiator } from "./power.ts";
 // Range rings (RK12): effect at range as rings round the one who holds the weapon, a HUD overlay.
 export { RANGE_RING_LAYER, rangeRings, rangeText, ringPoints } from "./range-rings.ts";
@@ -295,7 +295,7 @@ export type { AuthoredZone, ProfileSpan, RingMark, RingStructure, RingZone, Scul
 export { GRAMMAR_PARTS, partOfScale } from "./grammar.ts";
 export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
-export { clips, eraOf, flownBy, PART_USES, paletteByEra, paletteByUse, partWarnings, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
+export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";

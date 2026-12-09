@@ -313,7 +313,7 @@
 {"type":"dressed","scope":"u:aging","candidates":[],"orphans":[]}
 {"type":"error","code":"no_candidate","message":"u:aging/sys:0/body:1#giant-depot.v1#0 is not a candidate at that time (its rule does not hold, or it was held off or adopted)"}
 {"type":"error","code":"bad_candidate","message":"\"not a candidate\" is not a candidate id"}
-{"type":"matter","value":{"bands":[],"constants":[],"elements":[],"groups":{},"isotopes":[],"mixtures":[],"origin_legend":{},"reactions":[],"sources":[],"substances":[],"units":[]}}
+{"type":"matter","value":{"bands":[],"constants":[],"elements":[],"groups":{},"isotopes":[],"mixes":[],"mixtures":[],"origin_legend":{},"sources":[],"substances":[],"units":[]}}
 {"type":"error","code":"no_row","message":"no row unobtainium in the master data sheet's substances table"}
 {"type":"reach","constant":"G","real":6.6743e-11,"in_force":6.6743e-11,"proposed":1.33486e-10,"lists":"one line per block in tests/golden/contract-reach.txt"}
 {"type":"error","code":"no_phase","message":"no substance h2o"}

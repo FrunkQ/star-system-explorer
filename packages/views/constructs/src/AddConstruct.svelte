@@ -64,7 +64,6 @@
     busy = false;
     const words = `${name.trim() || chosen.label} ${placeWords(place, chosen.kind, star, au)}`;
     if (!logged.ok) return void (problem = `${words} is made, but not placed on the chart: ${logged.message}. Ships and stations lists it.`);
-    workspace.revision++;
     onadded(made.result.address, words);
   }
 </script>

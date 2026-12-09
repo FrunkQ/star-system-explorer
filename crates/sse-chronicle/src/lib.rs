@@ -255,11 +255,26 @@ impl Chronicle {
 
     // ---- branches (H6.3) ----
 
-    /// Open a branch at the current head.
+    /// Open a branch at the current head. Its id is named from the head and the label; a second branch opened with
+    /// the same label on the same head while the first is still open gets an id of its own (the hash again with a
+    /// count), so it never takes the first one's place. Before, it replaced the open branch: its edits were wiped, and
+    /// whichever was discarded first left the other unknown (9 Dec 2026, two held-value answers in flight at once).
+    /// The first branch of a label keeps the id it always had.
     pub fn branch(&mut self, label: &str) -> ContentHash {
-        let mut h = Hasher::new("sse.chronicle.v1/branch");
-        h.update(&self.head().0).update(label.as_bytes());
-        let id = h.finish();
+        let name = |n: u64| {
+            let mut h = Hasher::new("sse.chronicle.v1/branch");
+            h.update(&self.head().0).update(label.as_bytes());
+            if n > 0 {
+                h.update(&n.to_le_bytes());
+            }
+            h.finish()
+        };
+        let mut n = 0;
+        let mut id = name(n);
+        while self.branches.contains_key(&id) {
+            n += 1;
+            id = name(n);
+        }
         self.branches.insert(
             id,
             Branch {

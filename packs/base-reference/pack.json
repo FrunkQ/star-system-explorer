@@ -8870,6 +8870,11 @@
        "check": "unverified",
        "note": "worked out: the total less the neutrinos"
       }
+     },
+     "mass": {
+      "v": 235.0439301,
+      "unit": "u",
+      "src": "ame2020"
      }
     },
     {
@@ -9043,6 +9048,11 @@
       "src": "lodders2021",
       "check": "unverified",
       "note": "7.589 atom % (Table 4)"
+     },
+     "mass": {
+      "v": 6.0151228874,
+      "unit": "u",
+      "src": "ame2020"
      }
     },
     {
@@ -9056,6 +9066,11 @@
       "src": "lodders2021",
       "check": "unverified",
       "note": "92.411 atom % (Table 4)"
+     },
+     "mass": {
+      "v": 7.016003434,
+      "unit": "u",
+      "src": "ame2020"
      }
     },
     {
@@ -9416,7 +9431,12 @@
       "check": "unverified",
       "note": "year taken as the Julian year"
      },
-     "daughter": "th230"
+     "daughter": "th230",
+     "mass": {
+      "v": 234.0409521,
+      "unit": "u",
+      "src": "ame2020"
+     }
     },
     {
      "id": "th230",
@@ -9461,7 +9481,12 @@
      "id": "pb206",
      "element": "pb",
      "a": 206,
-     "stable": true
+     "stable": true,
+     "mass": {
+      "v": 205.9744653,
+      "unit": "u",
+      "src": "ame2020"
+     }
     },
     {
      "id": "pb207",
@@ -9474,6 +9499,111 @@
      "element": "pb",
      "a": 208,
      "stable": true
+    },
+    {
+     "id": "pu238",
+     "element": "pu",
+     "a": 238,
+     "half_life_s": {
+      "v": 2767601520.0,
+      "unit": "s",
+      "src": "nubase2020",
+      "check": "unverified",
+      "note": "year taken as the Julian year"
+     },
+     "daughter": "u234",
+     "mass": {
+      "v": 238.0495601,
+      "unit": "u",
+      "src": "ame2020"
+     }
+    },
+    {
+     "id": "pu239",
+     "element": "pu",
+     "a": 239,
+     "half_life_s": {
+      "v": 760853736000.0,
+      "unit": "s",
+      "src": "nubase2020",
+      "check": "unverified",
+      "note": "year taken as the Julian year"
+     },
+     "daughter": "u235",
+     "mass": {
+      "v": 239.0521634,
+      "unit": "u",
+      "src": "ame2020"
+     },
+     "fission_thermal": {
+      "total": {
+       "v": 207.06,
+       "unit": "MeV",
+       "src": "sher-beck1981-pu239",
+       "note": "all of it, neutrinos included"
+      },
+      "split": {
+       "neutrinos": {
+        "v": 7.14,
+        "unit": "MeV",
+        "src": "sher-beck1981-pu239",
+        "note": "leave the reactor unseen"
+       }
+      }
+     }
+    },
+    {
+     "id": "po210",
+     "element": "po",
+     "a": 210,
+     "half_life_s": {
+      "v": 11955686.4,
+      "unit": "s",
+      "src": "nubase2020",
+      "check": "unverified",
+      "note": "year taken as the Julian year"
+     },
+     "daughter": "pb206",
+     "mass": {
+      "v": 209.9828737,
+      "unit": "u",
+      "src": "ame2020"
+     }
+    },
+    {
+     "id": "am241",
+     "element": "am",
+     "a": 241,
+     "half_life_s": {
+      "v": 13651817760.0,
+      "unit": "s",
+      "src": "nubase2020",
+      "check": "unverified",
+      "note": "year taken as the Julian year"
+     },
+     "daughter": "np237",
+     "mass": {
+      "v": 241.0568293,
+      "unit": "u",
+      "src": "ame2020"
+     }
+    },
+    {
+     "id": "np237",
+     "element": "np",
+     "a": 237,
+     "half_life_s": {
+      "v": 67659494400000.0,
+      "unit": "s",
+      "src": "nubase2020",
+      "check": "unverified",
+      "note": "year taken as the Julian year"
+     },
+     "mass": {
+      "v": 237.0481736,
+      "unit": "u",
+      "src": "ame2020"
+     }
     }
    ],
    "substances": [
@@ -12629,6 +12759,15 @@
          "src": "thauer1977",
          "at_k": 298.15
         }
+       },
+       "gas": {
+        "dhf": {
+         "v": -241826.0,
+         "unit": "J mol-1",
+         "src": "nist-janaf-mix",
+         "check": "unverified",
+         "at_k": 298.15
+        }
        }
       }
      },
@@ -13680,6 +13819,19 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored"
+      }
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": -45898.0,
+         "unit": "J mol-1",
+         "src": "nist-janaf-mix",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
       }
      },
      "thermal": {
@@ -15736,6 +15888,15 @@
          "src": "thauer1977",
          "at_k": 298.15
         }
+       },
+       "liquid": {
+        "dhf": {
+         "v": -277000.0,
+         "unit": "J mol-1",
+         "src": "nist-webbook-ethanol-dhf",
+         "check": "unverified",
+         "at_k": 298.15
+        }
        }
       }
      }
@@ -15774,6 +15935,19 @@
       "physics": "aluminium oxide",
       "plain": "alumina",
       "story": "alumina"
+     },
+     "chemical": {
+      "states": {
+       "solid": {
+        "dhf": {
+         "v": -1675700.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
      }
     },
     {
@@ -16152,6 +16326,368 @@
        "at_k": 293.15,
        "note": "pure (100%)"
       }
+     },
+     "chemical": {
+      "states": {
+       "liquid": {
+        "dhf": {
+         "v": -187780.0,
+         "unit": "J mol-1",
+         "src": "nist-webbook-h2o2-dhf",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "f2",
+     "formula": {
+      "f": 2
+     },
+     "names": {
+      "physics": "fluorine",
+      "plain": "fluorine",
+      "story": "fluorine"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 1505.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 85.0,
+       "note": "about 1.5 g/cm3 at its 85 K boiling point; from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": 0.0,
+         "unit": "J mol-1",
+         "src": "nist-janaf-mix",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "hf",
+     "formula": {
+      "h": 1,
+      "f": 1
+     },
+     "names": {
+      "physics": "hydrogen fluoride",
+      "plain": "hydrogen fluoride",
+      "story": "hydrogen fluoride"
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": -273300.0,
+         "unit": "J mol-1",
+         "src": "nist-janaf-mix",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "i2",
+     "formula": {
+      "i": 2
+     },
+     "names": {
+      "physics": "iodine",
+      "plain": "iodine",
+      "story": "iodine"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 4933.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 293.0,
+       "note": "about 4.93 g/cm3; from memory, not read"
+      }
+     }
+    },
+    {
+     "id": "hno3",
+     "formula": {
+      "h": 1,
+      "n": 1,
+      "o": 3
+     },
+     "names": {
+      "physics": "nitric acid",
+      "plain": "nitric acid",
+      "story": "nitric acid"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 1513.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 293.0,
+       "note": "about 1.51 g/cm3 for the pure acid; from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "liquid": {
+        "dhf": {
+         "v": -174100.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "b5h9",
+     "formula": {
+      "b": 5,
+      "h": 9
+     },
+     "names": {
+      "physics": "pentaborane",
+      "plain": "pentaborane",
+      "story": "pentaborane"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 618.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 293.0,
+       "note": "about 0.62 g/cm3; from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "liquid": {
+        "dhf": {
+         "v": 42700.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "b2o3",
+     "formula": {
+      "b": 2,
+      "o": 3
+     },
+     "names": {
+      "physics": "boron oxide",
+      "plain": "boron oxide",
+      "story": "boron oxide"
+     },
+     "chemical": {
+      "states": {
+       "solid": {
+        "dhf": {
+         "v": -1272770.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "clf3",
+     "formula": {
+      "cl": 1,
+      "f": 3
+     },
+     "names": {
+      "physics": "chlorine trifluoride",
+      "plain": "chlorine trifluoride",
+      "story": "chlorine trifluoride"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 1770.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 293.0,
+       "note": "about 1.77 g/cm3; from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": -163200.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "cl2",
+     "formula": {
+      "cl": 2
+     },
+     "names": {
+      "physics": "chlorine",
+      "plain": "chlorine",
+      "story": "chlorine"
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": 0.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "n2o",
+     "formula": {
+      "n": 2,
+      "o": 1
+     },
+     "names": {
+      "physics": "nitrous oxide",
+      "plain": "nitrous oxide",
+      "story": "nitrous oxide"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 1220.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 184.7,
+       "note": "about 1.22 g/cm3 at its boiling point; flown self-pressurised near 0.75 g/cm3 at room temperature; from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": 82050.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "al",
+     "formula": {
+      "al": 1
+     },
+     "names": {
+      "physics": "aluminium",
+      "plain": "aluminium",
+      "story": "aluminium"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 2700.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 293.0,
+       "note": "from memory, not read"
+      }
+     },
+     "chemical": {
+      "states": {
+       "solid": {
+        "dhf": {
+         "v": 0.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "h",
+     "formula": {
+      "h": 1
+     },
+     "names": {
+      "physics": "atomic hydrogen",
+      "plain": "atomic hydrogen",
+      "story": "atomic hydrogen"
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": 217965.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
+      }
+     }
+    },
+    {
+     "id": "li",
+     "formula": {
+      "li": 1
+     },
+     "names": {
+      "physics": "lithium",
+      "plain": "lithium",
+      "story": "lithium"
+     },
+     "phases": {
+      "density_liquid": {
+       "v": 512.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "at_k": 454.0,
+       "note": "about 0.51 g/cm3 just above melting; from memory, not read"
+      }
      }
     },
     {
@@ -16411,6 +16947,19 @@
        "check": "unverified",
        "at_k": 85.53,
        "note": "saturated liquid just above the triple point"
+      }
+     },
+     "chemical": {
+      "states": {
+       "gas": {
+        "dhf": {
+         "v": -103850.0,
+         "unit": "J mol-1",
+         "src": "wagman1982-nbs",
+         "check": "unverified",
+         "at_k": 298.15
+        }
+       }
       }
      }
     },
@@ -17125,64 +17674,6 @@
        "note": "Braude et al. 2020 table 4, their chosen universal solution: cloud real index 1.42 (ammonia ice; 1.6 and above fit poorly, section 4.2) and effective radius 1 um, gamma size spread of variance 0.05; the imaginary index stays at their 1e-9 prior, a conservative cloud. n held flat across the visible"
       }
      }
-    },
-    {
-     "id": "fuel-hydrogen",
-     "names": {
-      "physics": "liquid hydrogen",
-      "plain": "hydrogen fuel",
-      "story": "hydrogen"
-     },
-     "recipe": {
-      "h2": 1.0
-     },
-     "by": "mass",
-     "src": "fudge-register",
-     "check": "authored"
-    },
-    {
-     "id": "fuel-hydrogen-oxygen",
-     "names": {
-      "physics": "liquid hydrogen and liquid oxygen",
-      "plain": "hydrogen and oxygen",
-      "story": "hydrolox"
-     },
-     "recipe": {
-      "h2": 0.14285714285714285,
-      "o2": 0.8571428571428571
-     },
-     "by": "mass",
-     "src": "fudge-register",
-     "check": "authored",
-     "note": "oxidiser to fuel 6:1 by mass, near what hydrogen-oxygen engines burn (the stoichiometric ratio is about 7.9)"
-    },
-    {
-     "id": "fuel-deuterium",
-     "names": {
-      "physics": "liquid deuterium",
-      "plain": "deuterium fuel",
-      "story": "deuterium"
-     },
-     "recipe": {
-      "d2": 1.0
-     },
-     "by": "mass",
-     "src": "fudge-register",
-     "check": "authored"
-    },
-    {
-     "id": "fuel-helium-3",
-     "names": {
-      "physics": "liquid helium-3",
-      "plain": "helium-3 fuel",
-      "story": "helium-3"
-     },
-     "recipe": {
-      "he3": 1.0
-     },
-     "by": "mass",
-     "src": "fudge-register",
-     "check": "authored"
     },
     {
      "id": "surface-rock",
@@ -18025,6 +18516,10 @@
       "src": "nbs-tn937",
       "check": "unverified",
       "note": "the kerosine mean of NBS TN 937 (43.3020 MJ/kg net), not a measurement of RP-1 itself"
+     },
+     "formula": {
+      "c": 11.8,
+      "h": 23.0
      }
     },
     {
@@ -21201,213 +21696,1765 @@
      }
     }
    ],
-   "reactions": [
+   "mixes": [
     {
-     "id": "d-t",
-     "kind": "nuclear",
-     "name": "deuterium-tritium fusion",
-     "terms": [
-      [
-       "h2",
-       -1
-      ],
-      [
-       "h3",
-       -1
-      ],
-      [
-       "he4",
-       1
-      ],
-      [
-       "neutron",
-       1
-      ]
-     ],
-     "q": {
-      "v": 17.5893,
-      "unit": "MeV",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "worked out from the AME2020 atomic masses on this sheet",
-      "also": [
-       "fitzpatrick-fusion"
-      ]
+     "id": "hydrogen-oxygen",
+     "names": {
+      "physics": "liquid hydrogen with liquid oxygen",
+      "plain": "hydrogen and oxygen",
+      "story": "hydrolox"
      },
-     "product_energy": {
-      "he4": {
-       "v": 3.5404,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 2
       },
-      "neutron": {
-       "v": 14.0489,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+      {
+       "of": "o2",
+       "n": 1
       }
+     ],
+     "products": [
+      {
+       "of": "h2o",
+       "n": 2,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "usual": {
+      "by_mass": {
+       "h2": 1.0,
+       "o2": 6.0
+      },
+      "src": "fudge-register",
+      "note": "oxidiser to fuel 6:1 by mass, near what hydrogen-oxygen engines burn (the stoichiometric ratio is about 7.9); the hydrogen past the ideal is thrown, not burned"
      },
-     "neutron_share": {
-      "v": 0.7987,
-      "unit": "1",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "the neutron's share of Q; it carries this energy out of a magnetic bottle and into the shield"
-     }
+     "note": "the old fuel-hydrogen-oxygen row: tanks still sized at 6 to 1"
     },
     {
-     "id": "d-d-n",
-     "kind": "nuclear",
-     "name": "deuterium-deuterium fusion, helium-3 branch",
-     "terms": [
-      [
-       "h2",
-       -2
-      ],
-      [
-       "he3",
-       1
-      ],
-      [
-       "neutron",
-       1
-      ]
-     ],
-     "q": {
-      "v": 3.2689,
-      "unit": "MeV",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "worked out from the AME2020 atomic masses on this sheet"
+     "id": "methane-oxygen",
+     "names": {
+      "physics": "liquid methane with liquid oxygen",
+      "plain": "methane and oxygen",
+      "story": "methalox"
      },
-     "product_energy": {
-      "he3": {
-       "v": 0.8193,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "ch4",
+       "n": 1
       },
-      "neutron": {
-       "v": 2.4497,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+      {
+       "of": "o2",
+       "n": 2
       }
-     },
-     "neutron_share": {
-      "v": 0.7494,
-      "unit": "1",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "the neutron's share of Q; it carries this energy out of a magnetic bottle and into the shield"
-     }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 1,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 2,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register"
     },
     {
-     "id": "d-d-p",
-     "kind": "nuclear",
-     "name": "deuterium-deuterium fusion, tritium branch",
-     "terms": [
-      [
-       "h2",
-       -2
-      ],
-      [
-       "h3",
-       1
-      ],
-      [
-       "h1",
-       1
-      ]
-     ],
-     "q": {
-      "v": 4.0327,
-      "unit": "MeV",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "worked out from the AME2020 atomic masses on this sheet"
+     "id": "kerosene-oxygen",
+     "names": {
+      "physics": "RP-1 kerosene with liquid oxygen",
+      "plain": "kerosene and oxygen",
+      "story": "kerolox"
      },
-     "product_energy": {
-      "h3": {
-       "v": 1.01,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "rp-1",
+       "n": 1
       },
-      "h1": {
-       "v": 3.0226,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
+      {
+       "of": "o2",
+       "n": 17.55
       }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 11.8,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 11.5,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "one unit of the RP-1 surrogate C11.8H23.0; kerosene's heat of formation is worked from its net heating value"
+    },
+    {
+     "id": "ethanol-oxygen",
+     "names": {
+      "physics": "ethanol with liquid oxygen",
+      "plain": "alcohol and oxygen",
+      "story": "alcohol"
      },
-     "neutron_share": {
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "ethanol",
+       "n": 1
+      },
+      {
+       "of": "o2",
+       "n": 3
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 3,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "the V-2's propellant; it ran the alcohol watered to 75%, which an engine carries as water"
+    },
+    {
+     "id": "hydrogen-fluorine",
+     "names": {
+      "physics": "liquid hydrogen with liquid fluorine",
+      "plain": "hydrogen and fluorine",
+      "story": "fluorine"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1
+      },
+      {
+       "of": "f2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "hf",
+       "n": 2,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "tested, never flown: the exhaust is hydrogen fluoride"
+    },
+    {
+     "id": "hydrazine-nto",
+     "names": {
+      "physics": "hydrazine with nitrogen tetroxide",
+      "plain": "hydrazine and tetroxide",
+      "story": "hypergolic"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2h4",
+       "n": 2
+      },
+      {
+       "of": "n2o4",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "n2",
+       "n": 3,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 4,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "ignites on contact"
+    },
+    {
+     "id": "mmh-nto",
+     "names": {
+      "physics": "monomethylhydrazine with nitrogen tetroxide",
+      "plain": "MMH and tetroxide",
+      "story": "hypergolic"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "mmh",
+       "n": 4
+      },
+      {
+       "of": "n2o4",
+       "n": 5
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 4,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 12,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 9,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "ignites on contact; the usual thruster and service-engine pair"
+    },
+    {
+     "id": "udmh-nto",
+     "names": {
+      "physics": "UDMH with nitrogen tetroxide",
+      "plain": "UDMH and tetroxide",
+      "story": "hypergolic"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "udmh",
+       "n": 1
+      },
+      {
+       "of": "n2o4",
+       "n": 2
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 4,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 3,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "ignites on contact"
+    },
+    {
+     "id": "hydrazine",
+     "names": {
+      "physics": "hydrazine decomposed over a catalyst",
+      "plain": "hydrazine",
+      "story": "monopropellant"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2h4",
+       "n": 3
+      }
+     ],
+     "products": [
+      {
+       "of": "nh3",
+       "n": 4,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "the most energy hydrazine gives alone, all to ammonia; thrusters let some ammonia split, trading heat for lighter exhaust"
+    },
+    {
+     "id": "peroxide",
+     "names": {
+      "physics": "hydrogen peroxide decomposed over a catalyst",
+      "plain": "peroxide",
+      "story": "peroxide"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h2o2",
+       "n": 2
+      }
+     ],
+     "products": [
+      {
+       "of": "h2o",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "o2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "as if pure; flown as high-test peroxide of 85 to 98%"
+    },
+    {
+     "id": "aerozine-nto",
+     "names": {
+      "physics": "Aerozine 50 (hydrazine and UDMH) with nitrogen tetroxide",
+      "plain": "Aerozine and tetroxide",
+      "story": "hypergolic"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2h4",
+       "n": 2
+      },
+      {
+       "of": "udmh",
+       "n": 1
+      },
+      {
+       "of": "n2o4",
+       "n": 3
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 8,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 6,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "clark1972-ignition",
+     "note": "Titan and Apollo's service engine: hydrazine and UDMH about half and half by mass, in one tank"
+    },
+    {
+     "id": "nitric-udmh",
+     "names": {
+      "physics": "nitric acid with UDMH",
+      "plain": "nitric acid and UDMH",
+      "story": "hypergolic"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "udmh",
+       "n": 5
+      },
+      {
+       "of": "hno3",
+       "n": 16
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 10,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 28,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 13,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "clark1972-ignition",
+     "note": "IRFNA, WFNA, RFNA and AK-27 are nitric acid with some tetroxide, taken here as the pure acid"
+    },
+    {
+     "id": "nitric-kerosene",
+     "names": {
+      "physics": "nitric acid with kerosene",
+      "plain": "nitric acid and kerosene",
+      "story": "acid and kerosene"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "rp-1",
+       "n": 1
+      },
+      {
+       "of": "hno3",
+       "n": 14.04
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 11.8,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 18.52,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 7.02,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "clark1972-ignition",
+     "note": "early missiles' storable pair (turpentine was burned the same way)"
+    },
+    {
+     "id": "peroxide-kerosene",
+     "names": {
+      "physics": "high-test peroxide with kerosene",
+      "plain": "peroxide and kerosene",
+      "story": "peroxide and kerosene"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "rp-1",
+       "n": 1
+      },
+      {
+       "of": "h2o2",
+       "n": 35.1
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 11.8,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 46.6,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "clark1972-ignition",
+     "note": "Black Arrow's Gamma engines and today's green launchers"
+    },
+    {
+     "id": "udmh-oxygen",
+     "names": {
+      "physics": "UDMH with liquid oxygen",
+      "plain": "UDMH and oxygen",
+      "story": "UDMH"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "udmh",
+       "n": 1
+      },
+      {
+       "of": "o2",
+       "n": 4
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 4,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "clark1972-ignition",
+     "note": "also stands for Hydyne, UDMH with diethylenetriamine"
+    },
+    {
+     "id": "propane-oxygen",
+     "names": {
+      "physics": "liquid propane with liquid oxygen",
+      "plain": "propane and oxygen",
+      "story": "propane"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "c3h8",
+       "n": 1
+      },
+      {
+       "of": "o2",
+       "n": 5
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 3,
+       "state": "gas"
+      },
+      {
+       "of": "h2o",
+       "n": 4,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register"
+    },
+    {
+     "id": "hydrazine-fluorine",
+     "names": {
+      "physics": "hydrazine with liquid fluorine",
+      "plain": "hydrazine and fluorine",
+      "story": "fluorine"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2h4",
+       "n": 1
+      },
+      {
+       "of": "f2",
+       "n": 2
+      }
+     ],
+     "products": [
+      {
+       "of": "hf",
+       "n": 4,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "clark1972-ignition",
+     "note": "tested in the 1960s, never flown"
+    },
+    {
+     "id": "hydrazine-clf3",
+     "names": {
+      "physics": "hydrazine with chlorine trifluoride",
+      "plain": "hydrazine and chlorine trifluoride",
+      "story": "CTF"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2h4",
+       "n": 3
+      },
+      {
+       "of": "clf3",
+       "n": 4
+      }
+     ],
+     "products": [
+      {
+       "of": "hf",
+       "n": 12,
+       "state": "gas"
+      },
+      {
+       "of": "cl2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "n2",
+       "n": 3,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "clark1972-ignition",
+     "note": "sets fire to sand, asbestos and test engineers"
+    },
+    {
+     "id": "pentaborane-oxygen",
+     "names": {
+      "physics": "pentaborane with liquid oxygen",
+      "plain": "pentaborane and oxygen",
+      "story": "zip fuel"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "b5h9",
+       "n": 2
+      },
+      {
+       "of": "o2",
+       "n": 12
+      }
+     ],
+     "products": [
+      {
+       "of": "b2o3",
+       "n": 5,
+       "state": "solid"
+      },
+      {
+       "of": "h2o",
+       "n": 9,
+       "state": "gas"
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "clark1972-ignition",
+     "note": "the boranes of the 1950s: high energy, a solid glassy exhaust that fouls the nozzle; boron oxide taken as solid"
+    },
+    {
+     "id": "aluminium-oxygen",
+     "names": {
+      "physics": "powdered aluminium with liquid oxygen",
+      "plain": "aluminium and oxygen",
+      "story": "lunar propellant"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "al",
+       "n": 4
+      },
+      {
+       "of": "o2",
+       "n": 3
+      }
+     ],
+     "products": [
+      {
+       "of": "al2o3",
+       "n": 2,
+       "state": "solid"
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "both can be made from Moon rock; the exhaust is alumina, taken as solid"
+    },
+    {
+     "id": "nitrous-oxide",
+     "names": {
+      "physics": "nitrous oxide decomposed",
+      "plain": "nitrous oxide",
+      "story": "nitrous"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "n2o",
+       "n": 2
+      }
+     ],
+     "products": [
+      {
+       "of": "n2",
+       "n": 2,
+       "state": "gas"
+      },
+      {
+       "of": "o2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "a monopropellant and a hybrid motor's oxidiser"
+    },
+    {
+     "id": "atomic-hydrogen",
+     "names": {
+      "physics": "atomic hydrogen recombining",
+      "plain": "atomic hydrogen",
+      "story": "free radical"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h",
+       "n": 2
+      }
+     ],
+     "products": [
+      {
+       "of": "h2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "together",
+     "available": "exotic",
+     "src": "fudge-register",
+     "note": "free radicals: two hydrogen atoms meeting give back the bond energy; no way is known to store them"
+    },
+    {
+     "id": "metastable-helium",
+     "names": {
+      "physics": "metastable triplet helium",
+      "plain": "metastable helium",
+      "story": "metastable helium"
+     },
+     "kind": "metastable",
+     "reactants": [
+      {
+       "of": "he",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "exotic",
+     "src": "nist-asd-he-metastable",
+     "energy": {
+      "v": 477800000.0,
+      "unit": "J kg-1",
+      "src": "nist-asd-he-metastable",
+      "note": "19.8196 eV per atom, the 2 3S1 level, over helium's atomic mass"
+     },
+     "note": "each atom held in an excited state that cannot fall back by itself; never stored in bulk"
+    },
+    {
+     "id": "solid-pban",
+     "names": {
+      "physics": "PBAN composite solid propellant",
+      "plain": "booster solid",
+      "story": "solid"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "pban-ap-al",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "aluminium oxide, hydrogen chloride, water, carbon oxides, nitrogen"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "energy": {
+      "v": 3682000.0,
+      "unit": "J kg-1",
+      "src": "fudge-register",
+      "check": "authored",
+      "note": "half the square of the grain's theoretical exhaust speed (276.7 s on the sheet times standard gravity): a floor on its chemical energy, until its ingredients are sheet substances"
+     },
+     "note": "a cast grain: fuel and oxidiser mixed, so one store and no lines"
+    },
+    {
+     "id": "solid-htpb",
+     "names": {
+      "physics": "HTPB composite solid propellant",
+      "plain": "solid propellant",
+      "story": "solid"
+     },
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "htpb-ap-al",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "aluminium oxide, hydrogen chloride, water, carbon oxides, nitrogen"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "energy": {
+      "v": 4162000.0,
+      "unit": "J kg-1",
+      "src": "fudge-register",
+      "check": "authored",
+      "note": "half the square of the grain's theoretical exhaust speed (294.2 s on the sheet times standard gravity): a floor on its chemical energy, until its ingredients are sheet substances"
+     },
+     "note": "a cast grain: fuel and oxidiser mixed, so one store and no lines"
+    },
+    {
+     "id": "uranium-235",
+     "names": {
+      "physics": "uranium-235 fission",
+      "plain": "uranium fission",
+      "story": "fission"
+     },
+     "kind": "fission",
+     "reactants": [
+      {
+       "of": "u235",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "two fission fragments, two or three neutrons, gamma rays, neutrinos"
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "what a reactor core or a fission rocket's core burns"
+    },
+    {
+     "id": "plutonium-239",
+     "names": {
+      "physics": "plutonium-239 fission",
+      "plain": "plutonium fission",
+      "story": "fission"
+     },
+     "kind": "fission",
+     "reactants": [
+      {
+       "of": "pu239",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "two fission fragments, two or three neutrons, gamma rays, neutrinos"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register"
+    },
+    {
+     "id": "pulse-units",
+     "names": {
+      "physics": "nuclear pulse units (plutonium-239 charges)",
+      "plain": "pulse units",
+      "story": "pulse units"
+     },
+     "kind": "fission",
+     "reactants": [
+      {
+       "of": "pu239",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "two fission fragments, two or three neutrons, gamma rays, neutrinos"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "shaped charges thrown out and fired behind a pusher plate; the propellant mass each charge throws is the engine's to carry"
+    },
+    {
+     "id": "nuclear-salt-water",
+     "names": {
+      "physics": "uranium-235 salt dissolved in water",
+      "plain": "nuclear salt water",
+      "story": "salt water"
+     },
+     "kind": "fission",
+     "reactants": [
+      {
+       "of": "u235",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "two fission fragments, two or three neutrons, gamma rays, neutrinos"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "zubrin1991-nsw",
+     "note": "a continuous detonation: the engine carries the water as its reaction mass"
+    },
+    {
+     "id": "plutonium-238",
+     "names": {
+      "physics": "plutonium-238 alpha decay",
+      "plain": "plutonium-238 decay",
+      "story": "radioisotope"
+     },
+     "kind": "decay",
+     "reactants": [
+      {
+       "of": "pu238",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "u234",
+       "n": 1
+      },
+      {
+       "of": "he4",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "a radioisotope generator's heat: released over its 87.7-year half-life, not on demand"
+    },
+    {
+     "id": "polonium-210",
+     "names": {
+      "physics": "polonium-210 alpha decay",
+      "plain": "polonium decay",
+      "story": "radioisotope"
+     },
+     "kind": "decay",
+     "reactants": [
+      {
+       "of": "po210",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "pb206",
+       "n": 1
+      },
+      {
+       "of": "he4",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "hot and short-lived (138 days): early radioisotope heaters and Lunokhod's"
+    },
+    {
+     "id": "americium-241",
+     "names": {
+      "physics": "americium-241 alpha decay",
+      "plain": "americium decay",
+      "story": "radioisotope"
+     },
+     "kind": "decay",
+     "reactants": [
+      {
+       "of": "am241",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "np237",
+       "n": 1
+      },
+      {
+       "of": "he4",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "Europe's radioisotope generators: cooler than plutonium-238, lasting centuries"
+    },
+    {
+     "id": "deuterium-tritium",
+     "names": {
+      "physics": "deuterium-tritium fusion",
+      "plain": "deuterium and tritium",
+      "story": "D-T"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1,
+       "kept_as": "d2"
+      },
+      {
+       "of": "h3",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 1
+      },
+      {
+       "of": "neutron",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "the easiest to light; four fifths of its energy leaves as fast neutrons"
+    },
+    {
+     "id": "deuterium",
+     "names": {
+      "physics": "deuterium-deuterium fusion (both branches)",
+      "plain": "deuterium",
+      "story": "deuterium"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 4,
+       "kept_as": "d2"
+      }
+     ],
+     "products": [
+      {
+       "of": "he3",
+       "n": 1
+      },
+      {
+       "of": "neutron",
+       "n": 1
+      },
+      {
+       "of": "h3",
+       "n": 1
+      },
+      {
+       "of": "h1",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "the helium-3 and tritium branches, about equally likely, taken together"
+    },
+    {
+     "id": "deuterium-helium-3",
+     "names": {
+      "physics": "deuterium-helium-3 fusion",
+      "plain": "deuterium and helium-3",
+      "story": "D-He3"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1,
+       "kept_as": "d2"
+      },
+      {
+       "of": "he3",
+       "n": 1,
+       "kept_as": "he3"
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 1
+      },
+      {
+       "of": "h1",
+       "n": 1
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "nearly aneutronic: side reactions of D with D give some neutrons"
+    },
+    {
+     "id": "helium-3",
+     "names": {
+      "physics": "helium-3-helium-3 fusion",
+      "plain": "helium-3",
+      "story": "helium-3"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "he3",
+       "n": 2,
+       "kept_as": "he3"
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 1
+      },
+      {
+       "of": "h1",
+       "n": 2
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "aneutronic but hard to light"
+    },
+    {
+     "id": "proton-boron",
+     "names": {
+      "physics": "proton-boron-11 fusion",
+      "plain": "hydrogen and boron",
+      "story": "p-B11"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h1",
+       "n": 1,
+       "kept_as": "h2"
+      },
+      {
+       "of": "b11",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 3
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "aneutronic, the hardest of these to light"
+    },
+    {
+     "id": "deuterium-catalysed",
+     "names": {
+      "physics": "catalysed deuterium fusion (the tritium and helium-3 burned too)",
+      "plain": "catalysed deuterium",
+      "story": "Cat-DD"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 6,
+       "kept_as": "d2"
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 2
+      },
+      {
+       "of": "h1",
+       "n": 2
+      },
+      {
+       "of": "neutron",
+       "n": 2
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "deuterium alone, with the tritium and helium-3 it makes burned in place"
+    },
+    {
+     "id": "deuterium-lithium-6",
+     "names": {
+      "physics": "deuterium-lithium-6 fusion",
+      "plain": "deuterium and lithium",
+      "story": "D-Li6"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1,
+       "kept_as": "d2"
+      },
+      {
+       "of": "li6",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 2
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "aneutronic in its main branch"
+    },
+    {
+     "id": "proton-lithium-7",
+     "names": {
+      "physics": "proton-lithium-7 fusion",
+      "plain": "hydrogen and lithium",
+      "story": "p-Li7"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h1",
+       "n": 1,
+       "kept_as": "h2"
+      },
+      {
+       "of": "li7",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he4",
+       "n": 2
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "the first reaction split by an accelerator (Cockcroft and Walton, 1932)"
+    },
+    {
+     "id": "proton-proton",
+     "names": {
+      "physics": "proton-proton chain (four protons to helium-4)",
+      "plain": "hydrogen fusion",
+      "story": "starfire"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h1",
+       "n": 4,
+       "kept_as": "h2"
+      }
+     ],
+     "products": [
+      {
+       "words": "helium-4, two positrons that meet two electrons, two neutrinos"
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "adelberger2011",
+     "energy": {
+      "v": 639780000000000.0,
+      "unit": "J kg-1",
+      "src": "adelberger2011",
+      "note": "26.73 MeV per four hydrogen atoms (the sheet's atomic masses; the leptons are not sheet rows, so it is stated)"
+     },
+     "note": "what stars burn and a Bussard ramjet would: so slow that only a star's core can use it"
+    },
+    {
+     "id": "black-hole",
+     "names": {
+      "physics": "matter fed to a small black hole",
+      "plain": "black hole",
+      "story": "black hole"
+     },
+     "kind": "annihilation",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "Hawking radiation: gamma rays, then every particle the hole is hot enough to make"
+      }
+     ],
+     "stored": "together",
+     "available": "exotic",
+     "src": "crane-westmoreland2009",
+     "note": "the hole is the engine, a part; the mix is the matter fed to it, all of whose mass leaves as radiation"
+    },
+    {
+     "id": "antimatter",
+     "names": {
+      "physics": "hydrogen with antihydrogen",
+      "plain": "antimatter",
+      "story": "antimatter"
+     },
+     "kind": "annihilation",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1,
+       "kept_as": "h2"
+      },
+      {
+       "of": "anti:h2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "words": "gamma rays and pions, then muons, electrons and neutrinos"
+      }
+     ],
+     "stored": "apart",
+     "available": "exotic",
+     "src": "fudge-register",
+     "note": "every kilogram of both becomes energy; about a third leaves as neutrinos. Antihydrogen is held in magnetic traps, so no tank density is known"
+    },
+    {
+     "id": "hydrogen",
+     "names": {
+      "physics": "liquid hydrogen",
+      "plain": "hydrogen",
+      "story": "hydrogen"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "h2",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "water",
+     "names": {
+      "physics": "water",
+      "plain": "water",
+      "story": "water"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "h2o",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "h2o",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "xenon",
+     "names": {
+      "physics": "xenon",
+      "plain": "xenon",
+      "story": "xenon"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "xe",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "xe",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "argon",
+     "names": {
+      "physics": "argon",
+      "plain": "argon",
+      "story": "argon"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "ar",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "ar",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "krypton",
+     "names": {
+      "physics": "krypton",
+      "plain": "krypton",
+      "story": "krypton"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "kr",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "kr",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "iodine",
+     "names": {
+      "physics": "iodine",
+      "plain": "iodine",
+      "story": "iodine"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "i2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "i2",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "methane",
+     "names": {
+      "physics": "methane",
+      "plain": "methane",
+      "story": "methane"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "ch4",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "ch4",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "ammonia",
+     "names": {
+      "physics": "ammonia",
+      "plain": "ammonia",
+      "story": "ammonia"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "nh3",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "nh3",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "carbon-dioxide",
+     "names": {
+      "physics": "carbon dioxide",
+      "plain": "carbon dioxide",
+      "story": "carbon dioxide"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "co2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "carbon-monoxide",
+     "names": {
+      "physics": "carbon monoxide",
+      "plain": "carbon monoxide",
+      "story": "carbon monoxide"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "co",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "co",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "nitrogen",
+     "names": {
+      "physics": "nitrogen",
+      "plain": "nitrogen",
+      "story": "nitrogen"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "n2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "n2",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "common",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "lithium",
+     "names": {
+      "physics": "lithium",
+      "plain": "lithium",
+      "story": "lithium"
+     },
+     "kind": "reaction-mass",
+     "reactants": [
+      {
+       "of": "li",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "li",
+       "n": 1
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "note": "thrown, not burned: heated by a reactor, a beam or electricity"
+    },
+    {
+     "id": "metallic-hydrogen",
+     "names": {
+      "physics": "metastable metallic hydrogen",
+      "plain": "metallic hydrogen",
+      "story": "metallic hydrogen"
+     },
+     "kind": "metastable",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "h2",
+       "n": 1,
+       "state": "gas"
+      }
+     ],
+     "stored": "together",
+     "available": "manufactured",
+     "src": "fudge-register",
+     "energy": {
+      "v": 216000000.0,
+      "unit": "J kg-1",
+      "src": "silvera-cole2010",
+      "note": "the energy of recombination to molecular hydrogen"
+     },
+     "note": "never yet held at ordinary pressure; if it stays metallic when let down, it releases its recombination energy"
+    },
+    {
+     "id": "exotic-matter",
+     "names": {
+      "physics": "exotic matter (negative energy density)",
+      "plain": "exotic matter",
+      "story": "exotic matter"
+     },
+     "kind": "fictional",
+     "reactants": [
+      {
+       "of": "exotic matter",
+       "n": 1,
+       "fictional": true
+      }
+     ],
+     "products": [],
+     "stored": "together",
+     "available": "exotic",
+     "src": "fudge-register",
+     "energy": {
       "v": 0.0,
-      "unit": "1",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "no neutron in the main branch; side reactions add some"
-     }
-    },
-    {
-     "id": "d-he3",
-     "kind": "nuclear",
-     "name": "deuterium-helium-3 fusion",
-     "terms": [
-      [
-       "h2",
-       -1
-      ],
-      [
-       "he3",
-       -1
-      ],
-      [
-       "he4",
-       1
-      ],
-      [
-       "h1",
-       1
-      ]
-     ],
-     "q": {
-      "v": 18.3531,
-      "unit": "MeV",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "worked out from the AME2020 atomic masses on this sheet"
+      "unit": "J kg-1",
+      "src": "fudge-register",
+      "check": "authored",
+      "note": "not spent for energy: held to shape a warp bubble"
      },
-     "product_energy": {
-      "he4": {
-       "v": 3.6916,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
-      },
-      "h1": {
-       "v": 14.6614,
-       "unit": "MeV",
-       "src": "ame2020",
-       "check": "unverified",
-       "note": "share by momentum, reactants at rest"
-      }
-     },
-     "neutron_share": {
-      "v": 0.0,
-      "unit": "1",
-      "src": "ame2020",
-      "check": "unverified",
-      "note": "no neutron in the main branch; side reactions add some"
-     }
+     "note": "fictional: no known matter has negative energy density in bulk"
     }
    ],
    "bands": [
@@ -21694,6 +23741,12 @@
      "doi": "10.1103/PhysRevLett.119.161101"
     },
     {
+     "id": "adelberger2011",
+     "text": "Adelberger, E. G. et al. 2011, Solar fusion cross sections II: the pp chain and CNO cycles, Reviews of Modern Physics 83, 195: four protons to helium-4 releases 26.73 MeV, of which the neutrinos carry about 0.6 MeV in the pp-I chain",
+     "status": "unverified",
+     "doi": "10.1103/RevModPhys.83.195"
+    },
+    {
      "id": "aerospacemetals-2219",
      "text": "Aerospace Metals, Aluminum 2219-T87 data sheet (Aluminum Association typical values, 'not for design'): density 2.84 g/cc; ultimate tensile strength 476 MPa (69000 psi); tensile yield strength 393 MPa (57000 psi)",
      "status": "unverified",
@@ -21855,6 +23908,12 @@
      "doi": "10.1142/S0218271801000822"
     },
     {
+     "id": "clark1972-ignition",
+     "text": "Clark, J. D. 1972, Ignition! An informal history of liquid rocket propellants, Rutgers University Press: the nitric acids (WFNA, RFNA, IRFNA, AK-27), peroxide, the boranes, chlorine trifluoride and fluorine, and what each was burned with",
+     "status": "unverified",
+     "url": "https://archive.org/details/ignitioninformal0000clar"
+    },
+    {
      "id": "clowe2006",
      "text": "Clowe, D. et al. 2006, ApJ 648, L109: a direct empirical proof of the existence of dark matter (the Bullet Cluster)",
      "status": "verified",
@@ -21897,6 +23956,12 @@
      "text": "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle, super-Earths need not be waterworlds (regassing by hydrated oceanic crust at spreading ridges)",
      "status": "unverified",
      "doi": "10.1088/0004-637X/781/1/27"
+    },
+    {
+     "id": "crane-westmoreland2009",
+     "text": "Crane, L. and Westmoreland, S. 2009, Are black hole starships possible?, arXiv:0908.1803: a small black hole made by focused gamma rays radiates the mass fed to it as Hawking radiation, the only way known to turn ordinary matter wholly to energy",
+     "status": "unverified",
+     "url": "https://arxiv.org/abs/0908.1803"
     },
     {
      "id": "crc-h2so4",
@@ -22518,6 +24583,12 @@
      "doi": "10.1038/nature04122"
     },
     {
+     "id": "nist-asd-he-metastable",
+     "text": "Kramida, A., Ralchenko, Yu., Reader, J. and NIST ASD Team, NIST Atomic Spectra Database: He I 1s2s 3S1, the metastable triplet level, 19.8196 eV above the ground state",
+     "status": "unverified",
+     "url": "https://physics.nist.gov/PhysRefData/ASD/levels_form.html"
+    },
+    {
      "id": "nist-asd-ion",
      "text": "NIST Atomic Spectra Database ionisation energies (Kramida, A., Ralchenko, Yu., Reader, J. and NIST ASD Team)",
      "status": "unverified",
@@ -22562,6 +24633,12 @@
      "url": "https://janaf.nist.gov/"
     },
     {
+     "id": "nist-janaf-mix",
+     "text": "Chase, M. W. 1998, NIST-JANAF Thermochemical Tables, 4th edition, J. Phys. Chem. Ref. Data Monograph 9: standard enthalpies of formation at 298.15 K of the ideal gases H2O (-241.826 kJ/mol), NH3 (-45.898 kJ/mol) and HF (-273.30 kJ/mol), and of F2 gas (0, the reference state)",
+     "status": "unverified",
+     "url": "https://janaf.nist.gov/"
+    },
+    {
      "id": "nist-sp811",
      "text": "Thompson, A. and Taylor, B. N. 2008, Guide for the Use of the International System of Units (SI), NIST Special Publication 811, 2008 edition, Appendix B.8 and B.9: foot 0.3048 m, inch 0.0254 m, mile 1609.344 m, mile per hour 0.44704 m/s, minute 60 s, litre 1e-3 m3, tonne 1e3 kg, ton of TNT 4.184e9 J and the thermochemical calorie 4.184 J (all exact); t/degC = (t/degF - 32)/1.8; the pound, 0.45359237 kg exactly by the 1959 international yard and pound agreement, is printed to 7 digits there, and the US gallon is 231 cubic inches",
      "status": "verified",
@@ -22593,10 +24670,22 @@
      "url": "https://webbook.nist.gov/chemistry/"
     },
     {
+     "id": "nist-webbook-ethanol-dhf",
+     "text": "NIST Chemistry WebBook, SRD 69: ethanol, liquid enthalpy of formation about -277.0 kJ/mol (the WebBook lists several determinations between -276 and -278)",
+     "status": "unverified",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C64175&Units=SI&Mask=2"
+    },
+    {
      "id": "nist-webbook-h2o2",
      "text": "NIST Chemistry WebBook, SRD 69: hydrogen peroxide (Tfus 272.26 K, Cuthbertson, Matheson and Maass 1928)",
      "status": "unverified",
      "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7722841&Units=SI&Mask=7"
+    },
+    {
+     "id": "nist-webbook-h2o2-dhf",
+     "text": "NIST Chemistry WebBook, SRD 69: hydrogen peroxide, liquid enthalpy of formation -187.78 kJ/mol (Chase 1998)",
+     "status": "unverified",
+     "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7722841&Units=SI&Mask=2"
     },
     {
      "id": "nist-webbook-hydrazine",
@@ -22891,6 +24980,12 @@
      "url": "https://www.osti.gov/servlets/purl/6614291"
     },
     {
+     "id": "sher-beck1981-pu239",
+     "text": "Sher, R. and Beck, C. 1981, Fission energy release for 16 fissioning nuclides, EPRI NP-1771, Stanford University, Table VI (Pu-239, thermal, least squares): 207.06 +- 0.33 MeV in all per fission, neutrinos 7.14 +- 0.09 MeV",
+     "status": "verified",
+     "url": "https://www.osti.gov/servlets/purl/6614291"
+    },
+    {
      "id": "si2019",
      "text": "The International System of Units (SI), 9th edition 2019, BIPM: the seven defining constants are exact (CODATA 2018 Table I)",
      "status": "verified",
@@ -22907,6 +25002,12 @@
      "text": "Astronomy and Astrophysics 694, A133 (2025), table B.5: [S II] effective collision strengths at 10,000 K and Einstein A, a fit to Tayal, S. S. and Zatsarinny, O. 2010, ApJS 188, 32 (doi:10.1088/0067-0049/188/1/32)",
      "status": "unverified",
      "doi": "10.1051/0004-6361/202451865"
+    },
+    {
+     "id": "silvera-cole2010",
+     "text": "Silvera, I. F. and Cole, J. W. 2010, Metallic hydrogen: the most powerful rocket fuel yet to exist, Journal of Physics Conference Series 215, 012194: metastable metallic hydrogen would release the energy of recombination, 216 MJ/kg, a theoretical specific impulse of 1700 s",
+     "status": "verified",
+     "doi": "10.1088/1742-6596/215/1/012194"
     },
     {
      "id": "slyuta1997",
@@ -23091,6 +25192,12 @@
      "doi": "10.1063/1.556025"
     },
     {
+     "id": "wagman1982-nbs",
+     "text": "Wagman, D. D. et al. 1982, The NBS tables of chemical thermodynamic properties, J. Phys. Chem. Ref. Data 11, Supplement 2: standard enthalpies of formation at 298.15 K, HNO3 liquid -174.10 kJ/mol, C3H8 gas -103.85, B5H9 liquid +42.7, B2O3 crystal -1272.77, ClF3 gas -163.2, Al2O3 corundum -1675.7, N2O gas +82.05, H atom gas +217.965; elements in their reference states 0",
+     "status": "unverified",
+     "url": "https://srd.nist.gov/JPCRD/jpcrdS2Vol11.pdf"
+    },
+    {
      "id": "wagner-pruss2002",
      "text": "Wagner, W. and Pruss, A. 2002, J. Phys. Chem. Ref. Data 31, 387: the IAPWS Formulation 1995 for the thermodynamic properties of ordinary water substance; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
@@ -23155,6 +25262,11 @@
      "text": "Yu, M.-F., Lourie, O., Dyer, M. J., Moloni, K., Kelly, T. F. and Ruoff, R. S. 2000, Science 287, 637: strength and breaking mechanism of multiwalled carbon nanotubes under tensile load (outer shells broke at 11 to 63 GPa)",
      "status": "unverified",
      "doi": "10.1126/science.287.5453.637"
+    },
+    {
+     "id": "zubrin1991-nsw",
+     "text": "Zubrin, R. 1991, Nuclear salt water rockets: high thrust at 10,000 sec Isp, Journal of the British Interplanetary Society 44, 371: a uranium-235 salt in water, the water both moderator and reaction mass",
+     "status": "unverified"
     }
    ]
   }
