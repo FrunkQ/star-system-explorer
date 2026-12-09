@@ -39,9 +39,52 @@ export async function play(page) {
 }
 
 export const SHOTS = [
-  { id: "01-web", words: "From the galactic web", secs: 5, hash: () => "#chart/web", move: { drag: [160, 0] } },
-  { id: "02-galaxies", words: "to our galaxy's neighbours", secs: 4, hash: () => "#chart/cluster", settleMs: 20000, move: { wheel: -240 } },
-  { id: "03-galaxy", words: "to the whole galaxy", secs: 5, hash: () => "#chart/galaxy", move: { drag: [220, 40], wheel: 240 } },
+  {
+    id: "00-grand-zoom",
+    words: "From the galactic web",
+    // The Grand Zoom (More > Grand Zoom on the Solar System, GZ8/GZ13): one zoom from the web, through the galaxies
+    // nearby and our galaxy, closing in on the Sun's star cell and handing over to the system. It stops at each level
+    // until "Go on" (Alex, 9 Dec: "a zoom between each level - and pause like now"); each stop gets its words.
+    // Only the player's pictures show, on black; its own buttons, place line and words are hidden (ours replace them).
+    css: `html,body{background:#000 !important} body *{visibility:hidden !important} [data-journey-player],[data-journey-player] *{visibility:visible !important}
+      [data-journey-go],[data-journey-back],[data-journey-wait],[data-journey-caption],[data-journey-width],[data-journey-step],:has(> [data-journey-step]),[data-journey-player] button{visibility:hidden !important}`,
+    async prepare(page, ctx) {
+      // The Sun's place in our galaxy, so the zoom closes in on it rather than stopping at the whole galaxy.
+      await ctx.ask({ op: "set_star_slot", system: ctx.sys }).catch(() => null);
+      await ctx.nav.more(page, "Grand Zoom");
+      await page.locator("[data-journey-player]").waitFor({ timeout: 60000 });
+      await page.waitForFunction(() => {
+        const l = [...document.querySelectorAll("[data-journey-layer]")];
+        return l.length > 0 && l.every((x) => x.hasAttribute("data-ready")) && /Zoom in/.test(document.querySelector("[data-journey-go]")?.textContent ?? "");
+      }, null, { timeout: 300000 });
+    },
+    async film(f) {
+      const WORDS = { web: "From the galactic web", cluster: "to our galaxy's neighbours", galaxy: "to our galaxy", system: "to one star among billions" };
+      const go = () => f.page.locator("[data-journey-go]").first();
+      const rung = () => f.page.locator("[data-journey-player]").getAttribute("data-journey-rung", { timeout: 1000 }).catch(() => null);
+      f.beat(WORDS.web);
+      await f.hold(3);
+      for (let stop = 0; stop < 6; stop++) {
+        await f.page.keyboard.press("Space");
+        // Travel until it rests at the next stop ("Go on"), ends ("Again"), or hands over to the system (the player goes).
+        await f.hold(0.5);
+        await f.until(async () => !(await f.page.locator("[data-journey-player]").count()) || /Go on|Again/.test((await go().textContent({ timeout: 500 })) ?? ""), 60);
+        if (!(await f.page.locator("[data-journey-player]").count())) {
+          await f.alone();
+          f.beat("to the Solar System");
+          await f.hold(3.5);
+          return;
+        }
+        const r = await rung();
+        f.beat(WORDS[r] ?? "closer");
+        await f.hold(3);
+        if (/Again/.test((await go().textContent({ timeout: 500 }).catch(() => "")) ?? "")) return;
+      }
+    },
+  },
+  { id: "01-web", spare: true, words: "From the galactic web", secs: 5, hash: () => "#chart/web", move: { drag: [160, 0] } },
+  { id: "02-galaxies", spare: true, words: "to our galaxy's neighbours", secs: 4, hash: () => "#chart/cluster", settleMs: 20000, move: { wheel: -240 } },
+  { id: "03-galaxy", spare: true, words: "to the whole galaxy", secs: 5, hash: () => "#chart/galaxy", move: { drag: [220, 40], wheel: 240 } },
   {
     id: "04-system",
     words: "The Solar System, as measured, moving in real time",

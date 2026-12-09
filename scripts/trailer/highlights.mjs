@@ -28,7 +28,7 @@
 // sheet.png (a frame of every shot). Needs ffmpeg on PATH. Films go to project files
 // sse4/handover-screens/TRAILER-screens/, never the repo.
 import { spawn, execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { GPU_ARGS, clockScript, at, openSol } from "./match-frame.mjs";
@@ -66,7 +66,8 @@ if (!base) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
-const shots = SHOTS.filter((s) => (!only.length || only.includes(s.id)) && !(flag("--no-optional") && s.optional));
+// A spare shot (the separate web, galaxies and galaxy, kept for when the Grand Zoom cannot run) films only when named.
+const shots = SHOTS.filter((s) => (only.length ? only.includes(s.id) : !s.spare) && !(flag("--no-optional") && s.optional));
 mkdirSync(join(out, "clips"), { recursive: true });
 mkdirSync(join(out, "cards"), { recursive: true });
 
@@ -157,6 +158,7 @@ async function openShot(page, s, ctx, rec) {
 
 /** A picture shot: held picture time, one move, one step and one screenshot per frame. */
 async function filmPicture(page, s, dir) {
+  if (s.film) return filmScripted(page, s, dir);
   const box = await markPicture(page);
   if (!box) throw new Error("no picture on screen");
   if (s.play) await play(page);
@@ -180,6 +182,50 @@ async function filmPicture(page, s, dir) {
   await page.evaluate(() => globalThis.ssePictureTime?.release());
   ff(["-framerate", String(fps), "-i", join(dir, "f%06d.jpg"), ...encode(), join(out, "clips", `${s.id}.mp4`)]);
   return n;
+}
+
+/** A scripted picture shot (the Grand Zoom): held picture time like any picture shot, but the shot's own film()
+ * decides when to press and how long to rest, through `f.hold(secs)`, `f.until(test, maxSecs)` (frames until the test
+ * passes), `f.beat(words)` (new words on screen from this frame) and `f.alone()` (from here, the view's picture only).
+ * Its length is however long it filmed; its words and their times go in clips/<id>.json for the cut. */
+async function filmScripted(page, s, dir) {
+  const box = { x: 0, y: 0, width: VIEW.width, height: VIEW.height };
+  if (s.css) await page.addStyleTag({ content: s.css });
+  await page.mouse.move(VIEW.width - 2, VIEW.height - 2);
+  await page.evaluate(() => globalThis.ssePictureTime?.hold());
+  let i = 0;
+  const beats = [];
+  const shoot = async () => {
+    await page.evaluate((ms) => globalThis.ssePictureTime?.step(ms), 1000 / fps);
+    await page.screenshot({ path: join(dir, `f${String(i).padStart(6, "0")}.jpg`), clip: box, type: "jpeg", quality: 94, animations: "allow", caret: "hide" });
+    i++;
+  };
+  const f = {
+    page,
+    hold: async (secs) => {
+      for (let k = 0; k < Math.round(secs * fps); k++) await shoot();
+    },
+    until: async (test, maxSecs = 60) => {
+      for (let k = 0; k < maxSecs * fps; k++) {
+        if (await test().catch(() => false)) return true;
+        await shoot();
+      }
+      return false;
+    },
+    beat: (words) => beats.push({ words, at: i / fps }),
+    alone: async () => {
+      if (await markPicture(page)) await page.addStyleTag({ content: ALONE });
+    },
+  };
+  try {
+    await s.film(f);
+  } finally {
+    await page.evaluate(() => globalThis.ssePictureTime?.release());
+  }
+  if (!i) throw new Error("no frames");
+  ff(["-framerate", String(fps), "-i", join(dir, "f%06d.jpg"), ...encode(), join(out, "clips", `${s.id}.mp4`)]);
+  s.beats = beats;
+  return { frames: i, beats };
 }
 
 /** A window or live shot: Chromium's screencast in real time while the shot's own run() works the camera. In "live"
@@ -303,7 +349,30 @@ function cut(list) {
     const s = list[i];
     const clip = join(out, "clips", `${s.id}.mp4`);
     if (!existsSync(clip)) continue;
-    const len = s.secs + 2 * FADE;
+    const probe = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", clip]).toString());
+    const len = s.film && probe ? probe : s.secs + 2 * FADE;
+    if (s.beats?.length) {
+      // Each beat's words fade in a moment after it starts and out just before the next.
+      const inputs = s.beats.flatMap((b) => ["-loop", "1", "-t", String(len), "-i", b.card]);
+      let chain = "";
+      let last = "[0:v]";
+      s.beats.forEach((b, k) => {
+        const a = Math.min(len - 1, b.at + 0.4);
+        const z = Math.max(a + 0.5, (s.beats[k + 1]?.at ?? len) - 0.35) - 0.4;
+        chain += `[${k + 1}:v]format=rgba,fade=t=in:st=${a.toFixed(2)}:d=0.4:alpha=1,fade=t=out:st=${z.toFixed(2)}:d=0.4:alpha=1[c${k}];${last}[c${k}]overlay=0:0:shortest=1[v${k}];`;
+        last = `[v${k}]`;
+        srt.push({ start: t + a, end: t + z + 0.4, words: b.words });
+      });
+      if (flag("--no-captions")) {
+        chain = "[0:v]null[vN];";
+        last = "[vN]";
+      }
+      const part = join(out, "clips", `${s.id}.cut.mp4`);
+      ff(["-i", clip, ...inputs, "-filter_complex", `${chain}${last}fade=t=in:st=0:d=${FADE},fade=t=out:st=${(len - FADE).toFixed(2)}:d=${FADE}[o]`, "-map", "[o]", "-t", String(len), "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-r", String(fps), part]);
+      parts.push(part);
+      t += len;
+      continue;
+    }
     const sameBefore = list[i - 1]?.words === s.words;
     const sameAfter = list[i + 1]?.words === s.words;
     const part = join(out, "clips", `${s.id}.cut.mp4`);
@@ -342,7 +411,9 @@ try {
       try {
         fresh = await freshPage(s);
         await openShot(fresh.page, s, fresh.ctx, rec);
-        rec.frames = s.frame === "window" || s.frame === "live" ? await filmLive(fresh.page, s, fresh.ctx, dir) : await filmPicture(fresh.page, s, dir);
+        const got = s.frame === "window" || s.frame === "live" ? await filmLive(fresh.page, s, fresh.ctx, dir) : await filmPicture(fresh.page, s, dir);
+        if (typeof got === "object") Object.assign(rec, got);
+        else rec.frames = got;
         rec.ok = true;
       } catch (e) {
         rec.ok = false;
@@ -358,8 +429,18 @@ try {
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  const cards = shots.map((s) => ({ title: s.words, line: "", file: join(out, "cards", `${s.id}.png`) }));
-  for (const [i, s] of shots.entries()) s.card = cards[i].file;
+  // A scripted shot's words come in beats, read back from its clip record (so --cut-only cuts them too).
+  for (const s of shots) {
+    const j = join(out, "clips", `${s.id}.json`);
+    if (s.film && existsSync(j)) s.beats = JSON.parse(readFileSync(j, "utf8")).beats ?? [];
+  }
+  const cards = shots.flatMap((s) =>
+    s.beats?.length ? s.beats.map((b, k) => ({ title: b.words, line: "", file: join(out, "cards", `${s.id}-${k}.png`) })) : [{ title: s.words, line: "", file: join(out, "cards", `${s.id}.png`) }],
+  );
+  for (const s of shots) {
+    s.card = join(out, "cards", `${s.id}.png`);
+    if (s.beats?.length) s.beats.forEach((b, k) => (b.card = join(out, "cards", `${s.id}-${k}.png`)));
+  }
   await drawCards([...cards, { title: END_CARD.title, line: END_CARD.line, end: true, file: join(out, "cards", "99-end.png") }]);
   cut(shots);
   // A frame from the middle of every clip, on one sheet.
