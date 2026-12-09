@@ -402,7 +402,7 @@ fn a_kept_build_pins_its_parts_packs_and_year() {
     let mut k = Kernel::new();
     let text = |p: &str| -> J { serde_json::from_str(sse_builtin::text(p)).unwrap() };
     let mut set = json!({
-        "format": "sse.pack/1", "id": "acme.tugs", "version": "1.0.0", "kind": ["universe"], "kernel_range": ">=0.1",
+        "format": "sse.pack/2", "id": "acme.tugs", "version": "1.0.0", "kind": ["universe"], "kernel_range": ">=0.1",
         "licence": "CC-BY-4.0",
         "provides": {"other": {"designs": [{
             "format": "sse.design/1", "id": "acme.hopper", "name": "Hopper", "year": 2040,

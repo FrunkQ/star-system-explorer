@@ -170,7 +170,7 @@ fn a_set_is_counted_its_designs_summed_and_its_names_checked() {
     let mut stray = part("tank-2m");
     stray["id"] = json!("tank-big");
     let set = json!({
-        "format": "sse.pack/1", "id": "acme.fusion", "version": "1.0.0",
+        "format": "sse.pack/2", "id": "acme.fusion", "version": "1.0.0",
         "provides": {"other": {
             "palette": {"parts": [torch, engine(50.0), stray]},
             "designs": [
