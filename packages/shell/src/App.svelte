@@ -521,6 +521,9 @@
       const listed = await s.listSystems();
       if (listed.ok) adoptedSystems = listed.systems.filter((x) => x.system !== base.system && (x.source !== "facts" || x.system === `u:${base.universe.id}/sys:sol`)).map((x) => ({ system: x.system, title: listedTitle(x) }));
       session = s;
+      // Each change's own state hash, the moment it lands. Asked for afresh, it waited its turn behind queued reads, and an
+      // Undo back to an earlier state (the same hash as before the change) looked like no change until the ask came back.
+      s.watchHash?.((hash) => (status = { ...status, hash }));
       status = { kernel: await s.kernelVersion(), tier: s.device()?.tier ?? "unmeasured", hash: await s.stateHash(), stack: s.stack().hash, campaign: false };
       perf.stamp("startup.first_chart", performance.now());
       // Opened from an Explorers item page: the link is read once, then leaves the address bar.
@@ -1342,8 +1345,11 @@
   // Scenes come from the kernel's derivations over the authored values; any
   // edit or a move of the ruler re-derives (K9 moves this into the kernel).
   let generation = 0;
+  // The change the chart has caught up with (`data-scene-revision` against `data-revision`): set when a derivation's
+  // scene lands, so a script, a test or a later screen can wait for the chart to show the latest change rather than guess.
+  let sceneRevision = $state(-1);
   $effect(() => {
-    void ws.revision;
+    const rev = ws.revision;
     const now = deriveNow;
     const applied = { ...ws.applied };
     const s = session;
@@ -1375,6 +1381,7 @@
         if (v.fresh) ((v.fresh = false), shiftCampaign(present));
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
+        sceneRevision = rev;
       });
       return;
     }
@@ -1389,6 +1396,7 @@
       if (g !== generation) return;
       mainScene = m;
       scene = w;
+      sceneRevision = rev;
     });
   });
   async function pastedSubjects(s: ViewSession, at: SystemScene): Promise<SystemScene> {
@@ -2476,7 +2484,7 @@
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>

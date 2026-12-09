@@ -200,6 +200,13 @@ export interface ViewSession {
   readonly asking?: number;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
   watchAsking?(listener: (asking: number) => void): () => void;
+  /**
+   * Called with the universe's state hash as the kernel returned it with each change applied through this session, the
+   * moment the change lands. A screen that shows the state hash takes it from here rather than asking again: a fresh ask
+   * waits its turn behind queued reads, and an Undo that puts back an earlier state shows that state's hash at once.
+   * Returns a function that stops watching.
+   */
+  watchHash?(listener: (stateHash: string) => void): () => void;
   send(intent: Intent): Promise<IntentResult>;
   /** The events at an address, oldest first; with `changes`, each event's fact changes at exactly that address. */
   history(address: string, opts?: { changes?: boolean }): Promise<HistoryEvent[]>;
@@ -833,6 +840,10 @@ export class Session implements ViewSession {
     return this.#asking;
   }
 
+  watchHash(listener: (stateHash: string) => void): () => void {
+    return this[APPLIED]((_, r) => listener(r.state_hash));
+  }
+
   watchAsking(listener: (asking: number) => void): () => void {
     this.#askWatchers.push(listener);
     return () => void this.#askWatchers.splice(this.#askWatchers.indexOf(listener) >>> 0, 1);
@@ -1122,7 +1133,10 @@ export class Session implements ViewSession {
   #applying: Promise<unknown> = Promise.resolve();
   #apply(intent: Intent, replay = false): Promise<IntentResult> {
     const run = this.#applying.then(async () => {
-      const r = await this.#applyRaw(intent, replay);
+      // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
+      // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the
+      // old world meanwhile.
+      const r = await this.urgently(() => this.#applyRaw(intent, replay));
       this.#moved();
       if (r.status === "applied") for (const l of [...this.#listeners]) l(intent, r);
       return r;
