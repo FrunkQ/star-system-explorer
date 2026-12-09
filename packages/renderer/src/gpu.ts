@@ -364,7 +364,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
       e = { m: makeDeckMaterial(d), n: d.layers.length };
-      shadeOf(id).wear(e.m.material);
+      // Render-mining item 1: the tops' own light (relief, lit past the ground's terminator, thin cloud's forward glow).
+      shadeOf(id).wear(e.m.material, undefined, e.m.cloud);
       deckMats.set(key, e);
     }
     // Uploads only a picture that changed (the material keeps which it holds).
