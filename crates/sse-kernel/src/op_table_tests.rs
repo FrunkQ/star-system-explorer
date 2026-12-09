@@ -272,6 +272,67 @@ fn the_typescript_op_table_is_written() {
     let text = typescript_table();
     std::fs::write(&path, &text).unwrap();
     assert!(text.contains("  survey_surface: { cost: \"heavy\", reads: true"));
+    assert!(text.contains(
+        "  set_home: { cost: \"medium\", reads: false, gm: true, needs: \"gm\", door: \"shared\""
+    ));
+    let path = root().join("packages/contracts/src/generated/commands.md");
+    let text = commands_reference();
+    std::fs::write(&path, &text).unwrap();
+    assert!(text.contains("\n## `local_stars`\n"));
+}
+
+/// The reference for every kernel command, written beside the TypeScript
+/// table from the same rows: what each does, what it costs, how a write
+/// travels, and its arguments.
+fn commands_reference() -> String {
+    let mut out = String::from(
+        "<!-- This file was generated from the kernel's op table (Request::TABLE, crates/sse-kernel). Do not edit it. -->\n\n\
+         # Kernel commands\n\n\
+         Every command the kernel answers, in declaration order, from its one declaration on its `Request` variant \
+         (`handover/how-to-add-an-op.md`). Send one as JSON with its name in `op`, for example \
+         `{\"op\": \"hello\"}`; the answer's `type` is one of those listed, or `error`.\n\n\
+         - **Cost**: trivial, light, medium or heavy; a device below the class gets the edge note instead.\n\
+         - **Reads** changes nothing a later call can see. A **write** names its door: `shared` changes the universe \
+         everyone shares and travels only as a logged write intent; `local` changes this machine's working state only; \
+         `opening` starts a universe.\n\
+         - **GM**: only the game master's machine sends it.\n",
+    );
+    for d in Request::TABLE {
+        let cost = serde_json::to_value(d.cost).unwrap();
+        let access = match (d.door, d.writes_when) {
+            (None, _) => "reads".to_string(),
+            (Some(door), None) => format!("writes ({door})"),
+            (Some(door), Some(w)) => {
+                format!("writes ({door}) when `{w}` is given; otherwise reads")
+            }
+        };
+        out.push_str(&format!("\n## `{}`\n\n{}\n\n", d.op, d.doc));
+        out.push_str(&format!(
+            "- {}, {}{}\n- Answers: {}\n- Edge: {}\n",
+            cost.as_str().unwrap(),
+            access,
+            if d.gm { ", GM only" } else { "" },
+            d.answers
+                .iter()
+                .map(|a| format!("`{a}`"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            d.edge
+        ));
+        if !d.args.is_empty() {
+            out.push_str("\n| argument | type | | what |\n|---|---|---|---|\n");
+            for a in d.args {
+                out.push_str(&format!(
+                    "| `{}` | `{}` | {} | {} |\n",
+                    a.name,
+                    a.ty,
+                    if a.optional { "optional" } else { "required" },
+                    a.doc.replace('|', "\\|").replace("\n\n", " ")
+                ));
+            }
+        }
+    }
+    out
 }
 
 fn typescript_table() -> String {
@@ -281,20 +342,37 @@ fn typescript_table() -> String {
          // Each op is declared once, on its Request variant: handover/how-to-add-an-op.md.\n\
          import type { Request } from \"./Request\";\n\
          import type { Response } from \"./Response\";\n\n\
-         /** Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, who may ask it (`needs`: \"gm\", \"seat\" or a role; ui-contract access.ts), and the response types it gives besides `error`. */\n\
+         /**\n\
+         \x20* Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, who may ask it (`needs`:\n\
+         \x20* \"gm\", \"seat\" or a role; ui-contract access.ts), how a write travels (`door`; `writesWhen` names the field that\n\
+         \x20* makes a preview a write), the response types it gives besides `error`, and its argument names. Descriptions and\n\
+         \x20* argument types: `commands.md` beside this file, and `hello`.\n\
+         \x20*/\n\
          export const OPS = {\n",
     );
     for d in Request::TABLE {
         let answers: Vec<String> = d.answers.iter().map(|a| q(a)).collect();
         let cost = serde_json::to_value(d.cost).unwrap();
+        let door = d
+            .door
+            .map(|x| format!(", door: {}", q(x)))
+            .unwrap_or_default();
+        let when = d
+            .writes_when
+            .map(|x| format!(", writesWhen: {}", q(x)))
+            .unwrap_or_default();
+        let args: Vec<String> = d.fields().map(q).collect();
         out.push_str(&format!(
-            "  {}: {{ cost: {}, reads: {}, gm: {}, needs: {}, answers: [{}] }},\n",
+            "  {}: {{ cost: {}, reads: {}, gm: {}, needs: {}{}{}, answers: [{}], args: [{}] }},\n",
             d.op,
             cost,
             d.reads,
             d.gm,
             q(d.needs),
-            answers.join(", ")
+            door,
+            when,
+            answers.join(", "),
+            args.join(", ")
         ));
     }
     out.push_str(
@@ -305,6 +383,8 @@ fn typescript_table() -> String {
          export type Ask<O extends Op> = Extract<Request, { op: O }>;\n\
          /** What one op may answer: its declared response types, or an error. */\n\
          export type Answer<O extends Op> = Extract<Response, { type: (typeof OPS)[O][\"answers\"][number] | \"error\" }>;\n\
+         /** How a write travels: the shared universe (a logged write intent), this machine only, or opening a universe. */\n\
+         export type Door = \"shared\" | \"local\" | \"opening\";\n\
          /** Who may ask an op (the one permission check): \"gm\", \"seat\" or a role; an op not in the table needs the GM. */\n\
          export function needsOf(op: string): string {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op as Op].needs : \"gm\";\n\

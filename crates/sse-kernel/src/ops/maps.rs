@@ -111,20 +111,7 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self.codes.sheets.first().ok_or_else(|| {
-                err(
-                    "no_code_sheets",
-                    "the pack stack defines no code sheets (provides.other.code_sheets)",
-                )
-            })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), None)?;
         let u = self
             .universe
             .as_ref()
@@ -179,25 +166,7 @@ impl Kernel {
             Some(m) => file.with_metadata(sse_sector_io::parse_sector_xml(m)),
             None => file,
         };
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self
-                .codes
-                .sheets
-                .iter()
-                .find(|s| s.import.is_some())
-                .ok_or_else(|| {
-                    err(
-                        "no_code_sheets",
-                        "no code sheet in the stack reads sector files",
-                    )
-                })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), Some("reads"))?;
         let codes = &self.codes;
         let u = self
             .universe
@@ -250,25 +219,16 @@ impl Kernel {
                     if set.is_empty() {
                         continue;
                     }
-                    let e = Event::new(EventBody {
-                        kind: kinds::AUTHORED_SET.into(),
-                        subject: set.keys().cloned().collect(),
-                        occurred_at: t,
-                        activated_at: t,
-                        recognised_at: u.chronicle.next_stamp(),
-                        causes: vec![],
-                        payload: Payload {
+                    let e = author::seal(EventBody {
+                        evidence: author::evidence(impossible),
+                        ..author_event(
+                            kinds::AUTHORED_SET,
+                            t,
+                            u.chronicle.next_stamp(),
                             set,
-                            ..Default::default()
-                        },
-                        evidence: if impossible {
-                            Evidence::AuthoredImpossible
-                        } else {
-                            Evidence::Authored
-                        },
-                        publisher: Publisher::new("gm", "import", "1"),
-                    })
-                    .map_err(|e| err("bad_event", format!("{e}")))?;
+                            Publisher::new("gm", "import", "1"),
+                        )
+                    })?;
                     let id = u
                         .chronicle
                         .append(e)
@@ -391,21 +351,13 @@ impl Kernel {
             }
             if !set.is_empty() {
                 let t = UniverseTime::seconds(at_s);
-                let e = Event::new(EventBody {
-                    kind: kinds::AUTHORED_SET.into(),
-                    subject: vec![body.clone()],
-                    occurred_at: t,
-                    activated_at: t,
-                    recognised_at: u.chronicle.next_stamp(),
-                    causes: vec![],
-                    payload: Payload {
-                        set: BTreeMap::from([(body.clone(), set)]),
-                        ..Default::default()
-                    },
-                    evidence: Evidence::Authored,
-                    publisher: Publisher::new("gm", "roll_profile", "1"),
-                })
-                .map_err(|e| err("bad_event", format!("{e}")))?;
+                let e = author::seal(author_event(
+                    kinds::AUTHORED_SET,
+                    t,
+                    u.chronicle.next_stamp(),
+                    BTreeMap::from([(body.clone(), set)]),
+                    Publisher::new("gm", "roll_profile", "1"),
+                ))?;
                 let id = u
                     .chronicle
                     .append(e)
@@ -455,26 +407,11 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self
-                .codes
-                .sheets
-                .iter()
-                .find(|s| s.import.is_some())
-                .ok_or_else(|| {
-                    err(
-                        "no_code_sheets",
-                        "no code sheet in the stack writes sector files",
-                    )
-                })?,
-        };
-        let hints = sheet.import.clone().expect("chosen for its import hints");
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), Some("writes"))?;
+        let hints = sheet
+            .import
+            .clone()
+            .expect("pick_sheet chose it for its hints");
         let u = self
             .universe
             .as_ref()
@@ -494,20 +431,7 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
-        let sheet = match &sheet {
-            Some(id) => self.codes.sheet(id).ok_or_else(|| {
-                err(
-                    "unknown_sheet",
-                    format!("no code sheet {id:?} in the stack"),
-                )
-            })?,
-            None => self.codes.sheets.first().ok_or_else(|| {
-                err(
-                    "no_code_sheets",
-                    "the pack stack defines no code sheets (provides.other.code_sheets)",
-                )
-            })?,
-        };
+        let sheet = pick_sheet(&self.codes, sheet.as_deref(), None)?;
         let u = self
             .universe
             .as_ref()
@@ -868,5 +792,49 @@ impl Kernel {
                 .hash()
                 .hex(),
         })
+    }
+}
+
+/// The code sheet a codes op reads with: the named one, else the stack's
+/// first. A sector-file op (`sector` names its verb, "reads" or "writes")
+/// needs a sheet with sector-file hints: unnamed, the first that has them;
+/// named, one without them is refused (it used to stop the kernel on export).
+fn pick_sheet<'c>(
+    codes: &'c sse_codes::Codes,
+    id: Option<&str>,
+    sector: Option<&str>,
+) -> Result<&'c sse_codes::CodeSheet, Response> {
+    match (id, sector) {
+        (Some(id), _) => {
+            let sheet = codes.sheet(id).ok_or_else(|| {
+                err(
+                    "unknown_sheet",
+                    format!("no code sheet {id:?} in the stack"),
+                )
+            })?;
+            if sector.is_some() && sheet.import.is_none() {
+                return Err(err(
+                    "bad_sheet",
+                    format!("code sheet {id} says nothing about sector files"),
+                ));
+            }
+            Ok(sheet)
+        }
+        (None, None) => codes.sheets.first().ok_or_else(|| {
+            err(
+                "no_code_sheets",
+                "the pack stack defines no code sheets (provides.other.code_sheets)",
+            )
+        }),
+        (None, Some(verb)) => codes
+            .sheets
+            .iter()
+            .find(|s| s.import.is_some())
+            .ok_or_else(|| {
+                err(
+                    "no_code_sheets",
+                    format!("no code sheet in the stack {verb} sector files"),
+                )
+            }),
     }
 }
