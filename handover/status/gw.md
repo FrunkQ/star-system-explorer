@@ -5,6 +5,6 @@ Owner: thread "Make rings the galaxy's only star formation" (builder). Design `h
 | Package | State | Log |
 |---|---|---|
 | GW0 Measure the web's signal | done (rides in the rings PR, no golden) | `handover/packages/GW0-web-signal.md` |
-| GW1 Supply from the web | next, from main after the rings PR merges; takes the fallback of section 4.1 (GW0's decision) | |
+| GW1 Supply from the web | in progress on the rings branch (Alex 9 Dec: hold PRs while the backlog clears); step 1 formation from the tide done | `handover/packages/GW0-web-signal.md` |
 | GW2 One quick estimate | after GW1 | |
 | GW3 Neighbours through time | after GW2 (may share its golden move) | |

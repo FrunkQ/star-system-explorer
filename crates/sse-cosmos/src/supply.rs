@@ -191,3 +191,36 @@ pub fn web_numbers(hs: &Haloes, cache: &mut Cache, h: &Halo) -> WebNumbers {
         drift_kms,
     }
 }
+
+/// GW1, the fallback of design section 4.1 (GW0's decision): the web's
+/// shear on the next shell out (twice today's mass), lambda1 - lambda3, in
+/// units of the field's spread there. Strong shear holds the next matter
+/// off (Borzyszkowski et al. 2017: stalled haloes come from strongly
+/// aspherical patches); weak shear, in knots and in voids alike, lets the
+/// halo keep growing. Two tidal reads.
+pub fn shear(hs: &Haloes, cache: &mut Cache, h: &Halo) -> f64 {
+    let mass = 2.0 * h.mass;
+    let r = hs.cosmo.radius_of_mass(mass);
+    let (l, _) = field_at(hs.web, cache, h.position, r);
+    (l[0] - l[2]) / hs.cosmo.sigma_m(mass).max(1.0e-9)
+}
+
+/// The shear as a standard normal deviate, sign turned so that weak shear
+/// (still growing, forms late) is positive: its rank among a Gaussian
+/// field's shears (Doroshkevich's tensor statistics, 20,000 fixed draws,
+/// the same table on every device), through the normal quantile. A rank at
+/// a point of the field, so the same in any order and with no neighbour
+/// cells read.
+pub fn growth_deviate(shear: f64) -> f64 {
+    static TABLE: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
+    let t = TABLE.get_or_init(|| {
+        let u = sse_core::Address::universe("gw1-shear").expect("valid");
+        let d = crate::web::tweb_draws(&sse_core::Seed::from_text("gw1-shear"), &u).expect("draws");
+        let mut v: Vec<f64> = d.iter().map(|l| l[0] - l[2]).collect();
+        v.sort_by(f64::total_cmp);
+        v
+    });
+    let below = t.partition_point(|x| *x < shear) as f64;
+    let p = (below + 0.5) / (t.len() as f64 + 1.0);
+    -sse_resolve::dist::std_normal_quantile(p)
+}

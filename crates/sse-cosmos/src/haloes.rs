@@ -42,8 +42,13 @@ pub struct HaloParams {
     pub position_candidates: u32,
     /// Formation-time scatter (sigma of ln of Correa's f(M0)).
     pub formation_scatter: f64,
-    /// Shift of ln f(M0) per unit of the cell's linear overdensity, subtracted (denser forms earlier).
-    pub formation_environment: f64,
+    /// GW1 (design section 4.1, GW0's fallback): the share of that scatter's
+    /// deviate set by the web's tide (the shear on the next shell out, as a
+    /// normal deviate, `supply::growth_deviate`); the rest is a keyed draw
+    /// for the lumps finer than the web's finest octave. Strongly sheared
+    /// places (thick filaments, sheets) form early and stall; knots and
+    /// voids keep growing.
+    pub formation_tide_share: f64,
     pub spin_median: f64,
     pub spin_sigma_ln: f64,
     /// Smallest ratio counted as a major merger.
@@ -66,7 +71,7 @@ impl Default for HaloParams {
             bins_per_dex: 4,
             position_candidates: 6,
             formation_scatter: 0.3,
-            formation_environment: 0.3,
+            formation_tide_share: 0.3,
             spin_median: 0.035,
             spin_sigma_ln: 0.5,
             major_ratio: 0.25,
@@ -419,8 +424,23 @@ impl Haloes<'_> {
                         best = (x, v);
                     }
                 }
-                let shift =
-                    p.formation_scatter * grow.normal(4 * k) - p.formation_environment * delta_l;
+                let tide = {
+                    let probe = Halo {
+                        address: String::new(),
+                        mass: mh,
+                        position: best.0,
+                        alpha: 0.0,
+                        beta: 0.0,
+                        z_half: 0.0,
+                        spin: 0.0,
+                        mergers: vec![],
+                        neighbour: None,
+                    };
+                    crate::supply::growth_deviate(crate::supply::shear(self, &mut cache, &probe))
+                };
+                let rho = p.formation_tide_share.clamp(0.0, 1.0);
+                let shift = p.formation_scatter
+                    * (rho * tide + m::sqrt(1.0 - rho * rho) * grow.normal(4 * k));
                 let (alpha, beta) = correa(c, mh, shift);
                 let spin = p.spin_median * m::exp(p.spin_sigma_ln * grow.normal(4 * k + 1));
                 let mut h = Halo {

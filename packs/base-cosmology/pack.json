@@ -38,7 +38,7 @@
      "bins_per_dex": 4,
      "position_candidates": 6,
      "formation_scatter": 0.3,
-     "formation_environment": 0.3,
+     "formation_tide_share": 0.3,
      "spin_median": 0.035,
      "spin_sigma_ln": 0.5,
      "major_ratio": 0.25,

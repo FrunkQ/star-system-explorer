@@ -64,3 +64,13 @@ matter out, knots let it in. So GW1 takes the fallback:
 
 Open for GW1: the catalogue's places (a halo on its walk's peak would make the stall clock usable; design question
 3, "rebuild the catalogue from the web's peaks", was deferred by Alex); satellites as pins; the budget cap.
+
+## GW1 step 1 (built 9 Dec, on the rings branch)
+
+`formation_environment` (tuned 0.3 per unit overdensity) is gone. `formation_tide_share` (0.3, fudge row
+`halo-formation-tide-share`, an estimate) sets the share of each halo's formation deviate that comes from the web:
+the shear on the next shell out, lambda1 - lambda3 over sigma(2 M), ranked against a Gaussian field's shears (20,000
+fixed Doroshkevich draws) and turned into a normal deviate (`supply::shear`, `supply::growth_deviate`). The growth
+margin was tried first and dropped: it is negative wherever the field is underdense, so it made void haloes old,
+against the published picture (and the web-light check that void galaxies are younger went red). Shear alone puts
+knots and voids on the growing side and thick filaments and sheets on the stalled side, as the design says.
