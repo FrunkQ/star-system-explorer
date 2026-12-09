@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration" | "drive" | "store";
 
 /** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
  * tests/formats/sse.part-1.json. Unknown fields are refused. */
@@ -31,7 +31,36 @@ export interface PartFigure {
 }
 
 /** What may pass across a joint (the mount's `lines`, CM1). */
-export type Line = "propellant" | "power" | "air" | "people";
+export type Line = "propellant" | "power" | "air" | "people" | `propellant:${string}`;
+
+/** A line's kind and what flows in it (YD18): `propellant:hydrogen` is a propellant line carrying hydrogen; a bare
+ * `propellant` carries whatever its store holds. Mirrors sse-nav `line_parts`. */
+export function lineParts(l: Line): { kind: string; flows?: string } {
+  const i = l.indexOf(":");
+  return i < 0 ? { kind: l } : { kind: l.slice(0, i), flows: l.slice(i + 1) };
+}
+
+/** When a running part draws on its mix (YD18). */
+export type RunsWhen = "always" | "ftl" | "on_call" | "thrust";
+
+/** What a store holds (YD18, design 18.4 fix 1): a sheet row or mix id, by mass where the part fixes it, and how it is
+ * kept. Boil-off and an antimatter trap are the same record with different numbers. */
+export interface PartHolds {
+  of: string;
+  kg?: number;
+  keep?: { power_w?: number; loss_per_day?: number; unpowered_loss_per_day?: number; all_at_once?: boolean; why?: string };
+}
+
+/** One thing a part runs on (YD18, design 18.4 fix 2): a mix at a rate at full, its electric draw, heat left over, and
+ * when it runs. */
+export interface PartRunsOn {
+  mix: string;
+  kg_s: number;
+  draw_w?: number;
+  heat_w?: number;
+  when: RunsWhen;
+  why?: string;
+}
 
 /** Which kind of joint a connection point makes (the mount's places, design 4.2). `bay` is a bay's mouth. */
 export type PointPlace = "front" | "behind" | "hull" | "bay" | "port";
@@ -111,6 +140,10 @@ export interface Part {
   mix?: string;
   /** Reaction mass it carries besides its mix (a nuclear rocket's hydrogen, the A-4's water), as mix ids. */
   carries?: string[];
+  /** A store's load and how it is kept (YD18). */
+  holds?: PartHolds;
+  /** What it draws as it runs (YD18). */
+  runs_on?: PartRunsOn[];
   rules?: ShapeRule[];
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */
@@ -267,7 +300,19 @@ const PAIRS: Record<PointPlace, PointPlace[]> = {
 export function clips(a: ConnectionPoint, b: ConnectionPoint, tol = 1e-6): { ok: boolean; lines: Line[]; why?: string } {
   if (!PAIRS[a.place].includes(b.place)) return { ok: false, lines: [], why: `a ${a.place} point does not meet a ${b.place} point` };
   if (Math.abs(a.size_m - b.size_m) > tol * Math.max(a.size_m, b.size_m, 1)) return { ok: false, lines: [], why: `sizes differ (${a.size_m} m and ${b.size_m} m): an adapter joins them` };
-  return { ok: true, lines: a.lines.filter((l) => b.lines.includes(l)) };
+  // Lines pass where both carry the kind; a named propellant line meets a bare one (it carries whatever flows) or
+  // one naming the same thing, and the joint carries the named one.
+  const lines: Line[] = [];
+  for (const la of a.lines) {
+    const pa = lineParts(la);
+    for (const lb of b.lines) {
+      const pb = lineParts(lb);
+      if (pa.kind !== pb.kind || (pa.flows && pb.flows && pa.flows !== pb.flows)) continue;
+      const l = pa.flows ? la : lb;
+      if (!lines.includes(l)) lines.push(l);
+    }
+  }
+  return { ok: true, lines };
 }
 
 /** The shape's volume: a lathe from its profile (frustum by frustum), a box or panel as length times span times its

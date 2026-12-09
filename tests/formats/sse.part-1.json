@@ -45,6 +45,15 @@
     {"name": "a rule with an extra key is refused", "set": {"rules": [{"kind": "couches_past_g", "v": 3, "g": 3}]}, "error": "unknown field"},
     {"name": "the reserved look fields are read as opaque objects", "set": {"form": {"format": "sse.form/1", "body": "hull"}, "materials": [{"format": "sse.material/1", "id": "brushed-steel"}], "looks": {"worn": {"form": {}, "materials": []}}}, "ok": true},
     {"name": "a form that is not an object is refused", "set": {"form": "hull"}, "error": "form must be an object"},
-    {"name": "a look with a bad name is refused", "set": {"looks": {"Worn Out": {}}}, "error": "look name"}
+    {"name": "a look with a bad name is refused", "set": {"looks": {"Worn Out": {}}}, "error": "look name"},
+    {"name": "a magnetic trap holds antimatter by mass and needs power to keep it", "set": {"kind": "store", "holds": {"of": "antimatter", "kg": 30, "keep": {"power_w": 2e7, "loss_per_day": 0, "all_at_once": true, "why": "a stand-in for a trap's coils"}}}, "ok": true},
+    {"name": "a cold tank boils off when kept and faster without power", "set": {"kind": "tank", "holds": {"of": "hydrogen", "keep": {"power_w": 500, "loss_per_day": 0.001, "unpowered_loss_per_day": 0.02}}}, "ok": true},
+    {"name": "a share lost per day above 1 is refused", "set": {"holds": {"of": "hydrogen", "keep": {"loss_per_day": 2}}}, "error": "loss_per_day must be from 0 to 1"},
+    {"name": "a store's held thing must be an id", "set": {"holds": {"of": "Liquid Hydrogen"}}, "error": "holds"},
+    {"name": "a projector runs on antimatter under FTL, with heat to shed", "set": {"kind": "drive", "runs_on": [{"mix": "antimatter", "kg_s": 1.1e-5, "draw_w": 1e6, "heat_w": 1e10, "when": "ftl"}]}, "ok": true},
+    {"name": "a running part says when it runs", "set": {"runs_on": [{"mix": "oxygen", "kg_s": 1e-5, "when": "sometimes"}]}, "error": "runs_on when"},
+    {"name": "a negative rate is refused", "set": {"runs_on": [{"mix": "oxygen", "kg_s": -1, "when": "always"}]}, "error": "runs_on kg_s"},
+    {"name": "a propellant line names what flows in it", "set": {"points": [{"id": "in", "place": "behind", "size_m": 1, "lines": ["propellant:hydrogen", "power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "ok": true},
+    {"name": "only a propellant line names what flows", "set": {"points": [{"id": "in", "place": "behind", "size_m": 1, "lines": ["power:hydrogen"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "error": "only a propellant line"}
   ]
 }
