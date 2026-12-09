@@ -114,6 +114,14 @@ pub fn mix(feh: f64, alpha_fe: f64, c_o: f64) -> [f64; 6] {
     ]
 }
 
+pub const REF_ROSOTTI23: &str = "Rosotti, G. P. 2023, New Astron. Rev. 96, 101674: dust settling, line widths and ring widths put midplane turbulence near alpha 1e-4 to 1e-3, discs far less turbulent than the transport alpha 1e-2 once assumed";
+/// Midplane turbulence, chosen inside Rosotti 2023's measured range (docs/fudges.md).
+pub const ALPHA_TURB: f64 = 3.0e-4;
+
+fn default_alpha_turb() -> f64 {
+    ALPHA_TURB
+}
+
 /// Disc parameters drawn or fixed at birth.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct DiscParams {
@@ -121,8 +129,13 @@ pub struct DiscParams {
     pub mass0: f64,
     /// Characteristic radius at t = 0, AU.
     pub rc0: f64,
-    /// Shakura-Sunyaev viscosity.
+    /// Shakura-Sunyaev viscosity that carries the disc's mass inward.
     pub alpha: f64,
+    /// Midplane turbulence: sets pebble isolation, gap depth and the
+    /// saturation of the corotation torque (Rosotti 2023: measured 1e-4 to
+    /// 1e-3, far below the transport value).
+    #[serde(default = "default_alpha_turb")]
+    pub alpha_turb: f64,
     /// Mass of the star(s) it orbits, and their luminosity (solar units).
     pub host_mass: f64,
     pub host_luminosity: f64,
@@ -459,6 +472,7 @@ pub fn params_for(
         mass0: shape.mass0,
         rc0: shape.rc0,
         alpha: 0.01,
+        alpha_turb: ALPHA_TURB,
         host_mass,
         host_luminosity,
         kappa: 3.0,

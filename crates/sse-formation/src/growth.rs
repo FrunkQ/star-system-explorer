@@ -16,15 +16,14 @@ use sse_core::{Address, Draws, Seed, Stream};
 pub const REF_LJ14: &str = "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p";
 pub const REF_BITSCH18: &str = "Bitsch, B. et al. 2018, A&A 612, A30: pebble isolation mass 25 Earth masses (h/0.05)^3 (0.34 (log 0.001 / log alpha)^4 + 0.66) (eqs. 10-11) plus the diffusion term alpha/(2 St)/lambda (eq. 26); the (M/M_sun) scaling is an extrapolation. arXiv:1801.02341";
 pub const REF_DA17: &str = "Drazkowska, J. and Alibert, Y. 2017, A&A 608, A92: planetesimals form first at the water ice line";
-pub const REF_LC15: &str = "Lee, E. J. and Chiang, E. 2015, ApJ 811, 41: gas captured by cores in the disc, GCR rising as t^0.4 M^1.7";
-pub const REF_IKOMA00: &str = "Ikoma, M., Nakazawa, K. and Emori, H. 2000, ApJ 537, 1013; Ida, S. and Lin, D. N. C. 2004, ApJ 604, 388: Kelvin-Helmholtz runaway, tau = 10^k1 yr (M/M_earth)^-3 with k1 8 to 10; SSE4 uses 1e11 (KH_COEFF_YR, tuned, outside the published range)";
+pub const REF_LC15: &str = "Lee, E. J. and Chiang, E. 2015, ApJ 811, 41: dusty envelopes in a gas-rich disc, GCR = 0.16 (f/3) (t/1 Myr)^0.4 (0.02/Z)^0.4 (M_core/5 M_earth)^1.7 (eq. 20; f = 3, 2, 1.8 at 0.1, 1, 5 AU); runaway once GCR reaches about 0.5, where the envelope's own gravity matters";
 pub const REF_TT16: &str = "Tanigawa, T. and Tanaka, H. 2016, ApJ 823, 48: gas accretion through a gap, 0.29 h^-2 q^(4/3) Sigma_gap r^2 Omega";
 pub const REF_LD06: &str = "Lubow, S. H. and D'Angelo, G. 2006, ApJ 641, 526: a gap-opening giant takes up to about 80 percent of the disc's accretion flow";
-pub const REF_TANAKA02: &str = "Tanaka, H., Takeuchi, T. and Ward, W. R. 2002, ApJ 565, 1257: type I migration rate (2.7 + 1.1 beta) q (Sigma r^2 / M) h^-2 Omega, reduced by C_I = 0.5 (TYPE_I_REDUCTION; Ida and Lin 2008, ApJ 673, 487, explore a range of C_I)";
-pub const REF_KANAGAWA18: &str = "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha";
+pub const REF_PBK11: &str = "Paardekooper, S.-J., Baruteau, C. and Kley, W. 2011, MNRAS 410, 293: the type I torque with Lindblad, barotropic and entropy-related corotation parts and their saturation by viscosity and thermal diffusion (eqs. 3-7, 23-31; as summarised by Coleman, G. A. L. and Nelson, R. P. 2014, MNRAS 445, 479)";
+pub const REF_HERBST02: &str = "Herbst, W. et al. 2002, A&A 396, 513: Orion Nebula Cluster rotation periods are bimodal (about 2 and 8 days, two thirds in the slow peak) for stars of 0.25 solar masses and up, and unimodal and fast below";
+pub const REF_KANAGAWA18: &str = "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha (alpha the midplane turbulence, DiscParams.alpha_turb)";
 pub const REF_IZIDORO17: &str = "Izidoro, A. et al. 2017, MNRAS 470, 1750; Izidoro et al. 2021, A&A 650, A152: migration piles super-Earths into resonant chains at the disc's inner edge";
-pub const REF_HP11: &str = "Hasegawa, Y. and Pudritz, R. E. 2011, MNRAS 417, 1236: planet traps at the ice line, heat transition and dead-zone edge";
-pub const REF_LC17: &str = "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: magnetospheric truncation of the disc explains the fall-off of Kepler planets inside about 10-day orbits";
+pub const REF_LC17: &str = "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: discs truncated at their young star's corotation radius, periods drawn from measured T Tauri rotation (about 0.2 to 20 days), explain the fall-off of Kepler planets inside about 10-day orbits";
 pub const REF_GLADMAN93: &str = "Gladman, B. 1993, Icarus 106, 247: two orbits closer than 2 sqrt(3) mutual Hill radii cannot stay apart";
 
 const G: f64 = sse_core::sheet::G;
@@ -42,13 +41,16 @@ pub const MSUN_IN_EARTH: f64 = sse_core::sheet::GM_SUN / sse_core::sheet::GM_EAR
 pub const PEBBLE_FLUX_PER_Z: f64 = 1.0;
 /// Stokes number of drifting pebbles.
 pub const STOKES: f64 = 0.1;
-/// Type I reduction (Ida and Lin 2008's C_I).
-pub const TYPE_I_REDUCTION: f64 = 0.5;
-/// Extra slowing of gap-opening giants, calibrated on the observed piling of
-/// giants beyond 1 AU and the rarity of hot Jupiters (about 1 percent, Wright et al. 2012).
-pub const TYPE_II_REDUCTION: f64 = 0.02;
-/// Masses held by the water-line trap, Earth masses (from a few Earth masses until the core opens a gap).
-pub const TRAP_MASS: (f64, f64) = (3.0, 15.0);
+/// Adiabatic index of the disc gas for the torque.
+pub const GAMMA_GAS: f64 = 1.4;
+/// The young star's rotation (Herbst et al. 2002): the slow and fast peaks,
+/// days, the share in the slow peak, and the mass below which only the fast
+/// peak is seen. The peaks' width, 0.15 dex, is read off their figure 3, not
+/// quoted (docs/fudges.md).
+pub const SPIN_PEAKS_DAYS: (f64, f64) = (8.0, 2.0);
+pub const SPIN_SLOW_SHARE: f64 = 2.0 / 3.0;
+pub const SPIN_BIMODAL_MSUN: f64 = 0.25;
+pub const SPIN_PEAK_DEX: f64 = 0.15;
 /// Share of the disc flow a gap-opening giant can take.
 pub const GIANT_FLOW_SHARE: f64 = 0.8;
 /// Steps in log time from the first planetesimals to the disc's end.
@@ -306,6 +308,100 @@ struct Embryo {
     ratio: (u32, u32),
     gap_mass_checked: bool,
     parked: bool,
+    /// Myr the envelope has cooled for (Lee and Chiang 2015's t).
+    env_clock: f64,
+    /// Past GCR 0.5: gas now comes as fast as the disc can supply it.
+    ran_away: bool,
+}
+
+/// Paardekooper et al. 2011's saturation function F (eq. 23).
+fn sat_f(p: f64) -> f64 {
+    1.0 / (1.0 + (p / 1.3) * (p / 1.3))
+}
+
+/// Their G (c = 8, eq. 30) and K (c = 28, eq. 31): (16/25)(45 pi / c)^(3/4)
+/// p^(3/2) below sqrt(c / 45 pi), 1 - (9/25)(c / 45 pi)^(4/3) p^(-8/3) above.
+fn sat_gk(p: f64, c: f64) -> f64 {
+    let x = c / (45.0 * m::PI);
+    if p < m::sqrt(x) {
+        16.0 / 25.0 * m::pow(1.0 / x, 0.75) * m::pow(p, 1.5)
+    } else {
+        1.0 - 9.0 / 25.0 * m::pow(x, 4.0 / 3.0) * m::pow(p, -8.0 / 3.0)
+    }
+}
+
+/// The type I torque on a planet of mass ratio `q` at `r` AU, in units of
+/// Gamma_0 = (q/h)^2 Sigma r^4 Omega^2 (Paardekooper et al. 2011): Lindblad
+/// plus the barotropic and entropy-related corotation torques, each part
+/// saturating as turbulence and radiative diffusion fail to refresh the
+/// horseshoe region. Positive is outward. Slopes are read off the disc, so a
+/// trap is wherever the sum changes sign, never a named place.
+pub fn type_i_torque(disc: &Disc, r: f64, t: f64, q: f64) -> f64 {
+    let g = GAMMA_GAS;
+    let (r1, r2) = (r * 0.98, r * 1.02);
+    let dl = m::ln(r2 / r1);
+    let s1 = disc.sigma_at(r1, t).max(1e-300);
+    let s2 = disc.sigma_at(r2, t).max(1e-300);
+    let alpha_s = -m::ln(s2 / s1) / dl;
+    let beta_t = -m::ln(disc.temperature_at(r2, t) / disc.temperature_at(r1, t)) / dl;
+    let xi = beta_t - (g - 1.0) * alpha_s;
+    let gl = (-2.5 - 1.7 * beta_t + 0.1 * alpha_s) / g;
+    let hs_baro = 1.1 * (1.5 - alpha_s) / g;
+    let hs_ent = 7.9 * xi / g / g;
+    let lin_baro = 0.7 * (1.5 - alpha_s) / g;
+    let lin_ent = (2.2 - 1.4 / g) * xi / g;
+    // Saturation: horseshoe half-width against turbulent viscosity and
+    // thermal diffusivity.
+    let h = scale_height(disc, r, t);
+    let xs = 1.1 / m::sqrt(m::sqrt(g)) * m::sqrt(q / h);
+    let rm = r * AU_M;
+    let om = omega(disc, r);
+    let hm = h * rm;
+    let nu = disc.params.alpha_turb * h * h * rm * rm * om;
+    let sigma = disc.sigma_at(r, t) * 10.0; // kg/m^2
+    let rho = sigma / (m::sqrt(2.0 * m::PI) * hm);
+    let temp = disc.temperature_at(r, t);
+    // Rosseland opacity as the disc's own accretion heating uses, m^2/kg.
+    let dust = disc.params.mix[0] + disc.params.mix[1];
+    let kappa =
+        disc.params.kappa * dust / (crate::disc::SOLAR_MIX[0] + crate::disc::SOLAR_MIX[1]) * 0.1;
+    let sb = sse_core::sheet::SIGMA_SB;
+    let chi = 16.0 * g * (g - 1.0) * sb * temp * temp * temp * temp
+        / (3.0 * kappa * rho * rho * hm * hm * om * om);
+    let base = rm * rm * om * xs * xs * xs / (2.0 * m::PI);
+    let p_nu = 2.0 / 3.0 * m::sqrt(base / nu);
+    let p_chi = m::sqrt(base / chi.max(1e-30));
+    let (f_nu, f_chi) = (sat_f(p_nu), sat_f(p_chi));
+    let (g_nu, g_chi) = (sat_gk(p_nu, 8.0), sat_gk(p_chi, 8.0));
+    let (k_nu, k_chi) = (sat_gk(p_nu, 28.0), sat_gk(p_chi, 28.0));
+    gl + hs_baro * f_nu * g_nu
+        + (1.0 - k_nu) * lin_baro
+        + hs_ent * f_nu * f_chi * m::sqrt(g_nu * g_chi)
+        + m::sqrt((1.0 - k_nu) * (1.0 - k_chi)) * lin_ent
+}
+
+/// The young star's rotation period, days: a keyed draw from Herbst et
+/// al. 2002's peaks (log-normal about each).
+pub fn young_spin_days(seed: &Seed, system: &Address, host: f64) -> f64 {
+    let d = Draws::new(
+        *seed,
+        system.clone(),
+        Stream::new("formation.young_spin.v1").expect("valid"),
+    );
+    let slow = host >= SPIN_BIMODAL_MSUN && d.unit(0) < SPIN_SLOW_SHARE;
+    let peak = if slow {
+        SPIN_PEAKS_DAYS.0
+    } else {
+        SPIN_PEAKS_DAYS.1
+    };
+    let z = sse_resolve::dist::std_normal_quantile(d.unit(1).clamp(1e-12, 1.0 - 1e-12));
+    peak * m::pow(10.0, SPIN_PEAK_DEX * z.clamp(-3.0, 3.0))
+}
+
+/// Corotation radius, AU, of a star of `host` solar masses spinning in `days`.
+pub fn corotation_au(host: f64, days: f64) -> f64 {
+    let yr = days / 365.25;
+    m::cbrt(host * yr * yr)
 }
 
 fn scale_height(disc: &Disc, r: f64, t: f64) -> f64 {
@@ -342,18 +438,65 @@ pub fn pebble_efficiency(mass_earth: f64, host_mass: f64, h: f64) -> f64 {
         .min(1.0)
 }
 
-/// Lee and Chiang 2015's dusty-envelope gas-to-core ratio for a 5 Earth-mass core after 1 Myr.
-pub const LC_COEFF: f64 = 0.02;
-/// Gas captured by a core still in the pebble flow, as a fraction of its mass (Lee and Chiang 2015, scaled).
-pub fn core_gas_fraction(core_earth: f64, age_myr: f64) -> f64 {
-    LC_COEFF * m::pow(age_myr.max(0.0), 0.4) * m::pow(core_earth / 5.0, 1.7)
+/// Lee and Chiang 2015's fitted f by distance (eq. 20): 3 at 0.1 AU, 2 at
+/// 1 AU, 1.8 at 5 AU; read flat outside, straight in log distance between.
+pub const LC15_F: [(f64, f64); 3] = [(0.1, 3.0), (1.0, 2.0), (5.0, 1.8)];
+pub const REF_IL04: &str = "Ida, S. and Lin, D. N. C. 2004, ApJ 604, 388: past runaway the envelope contracts on tau_KH = 10^b (M/M_earth)^-c yr (eq. 29, after Ikoma et al. 2000, ApJ 537, 1013: b 8 to 10, c 2.5 to 3.5 by opacity); they adopt b = 9, c = 3 (eq. 34)";
+/// Kelvin-Helmholtz time of a planet past runaway, years: Ida and Lin
+/// 2004's adopted 1e9 (M/M_earth)^-3 (eq. 34).
+pub fn kh_time(mass_earth: f64) -> f64 {
+    1.0e9 * m::pow(mass_earth.max(1e-3), -3.0)
 }
 
-/// Kelvin-Helmholtz coefficient, years (Ida and Lin 2004's 10^k1 with k1 between 8 and 10; dusty envelopes sit high).
-pub const KH_COEFF_YR: f64 = 1.0e11;
-/// Kelvin-Helmholtz contraction time, years.
-pub fn kh_time(mass_earth: f64) -> f64 {
-    KH_COEFF_YR * m::pow(mass_earth.max(1e-3), -3.0)
+pub const REF_LC16: &str = "Lee, E. J. and Chiang, E. 2016, ApJ 817, 90: the final GCR changes by only about a factor of 2 as the nebula is depleted 1e2 to 1e7 times below the MMEN, Sigma_MMEN = 4e5 (a/0.1 AU)^-1.6 g/cm^2; their fig. 4 fits GCR proportional to (Sigma/Sigma_MMEN)^0.12";
+/// Lee and Chiang 2016's fitted dependence of GCR on the gas left (fig. 4).
+pub const LC16_DEPLETION_EXP: f64 = 0.12;
+/// Their minimum-mass extrasolar nebula at 0.1 AU, g/cm^2, and its slope.
+pub const SIGMA_MMEN_01AU: f64 = 4.0e5;
+pub const MMEN_SLOPE: f64 = -1.6;
+
+/// Their runaway point: envelope self-gravity matters past GCR about 0.5.
+pub const LC15_RUNAWAY_GCR: f64 = 0.5;
+
+fn lc15_f(a_au: f64) -> f64 {
+    let (lo, hi) = (LC15_F[0], LC15_F[2]);
+    if a_au <= lo.0 {
+        return lo.1;
+    }
+    if a_au >= hi.0 {
+        return hi.1;
+    }
+    let (p, q) = if a_au < LC15_F[1].0 {
+        (LC15_F[0], LC15_F[1])
+    } else {
+        (LC15_F[1], LC15_F[2])
+    };
+    let x = m::ln(a_au / p.0) / m::ln(q.0 / p.0);
+    p.1 + (q.1 - p.1) * x
+}
+
+/// Gas-to-core ratio of a dusty envelope that has cooled for `clock_myr`
+/// (Lee and Chiang 2015, eq. 20), envelope metallicity `z`, in gas `sigma`
+/// g/cm^2 (Lee and Chiang 2016: a thinner nebula leaves a little less).
+pub fn core_gas_fraction(core_earth: f64, clock_myr: f64, a_au: f64, z: f64, sigma: f64) -> f64 {
+    let mmen = SIGMA_MMEN_01AU * m::pow(a_au / 0.1, MMEN_SLOPE);
+    let depleted = m::pow((sigma / mmen).clamp(1e-7, 1.0), LC16_DEPLETION_EXP);
+    0.16 * (lc15_f(a_au) / 3.0)
+        * depleted
+        * m::pow(clock_myr.max(0.0), 0.4)
+        * m::pow(0.02 / z.max(1e-6), 0.4)
+        * m::pow(core_earth / 5.0, 1.7)
+}
+
+/// The cooling time an envelope of `gcr` round `core_earth` has had: the
+/// inverse of `core_gas_fraction`. Used to carry the envelope as a state when
+/// the core grows: the envelope mass stays, its clock is rewound.
+pub fn envelope_clock(core_earth: f64, gcr: f64, a_au: f64, z: f64, sigma: f64) -> f64 {
+    let at_one = core_gas_fraction(core_earth, 1.0, a_au, z, sigma);
+    if at_one <= 0.0 || gcr <= 0.0 {
+        return 0.0;
+    }
+    m::pow(gcr / at_one, 2.5)
 }
 
 fn band_index(disc: &Disc, r: f64) -> usize {
@@ -421,10 +564,11 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
     };
     let mut events = vec![];
     let mut rings: Vec<Ring> = vec![];
-    // Inner edge: the magnetospheric cavity at the young star's corotation radius
-    // (about 8-day orbits, Lee and Chiang 2017's explanation of Kepler's 10-day
-    // break), or a circumbinary cavity.
-    let inner_edge = (0.08 * m::pow(host, 1.0 / 3.0)).max(disc.params.inner_edge * 1.05);
+    // Inner edge: the magnetospheric cavity at the young star's corotation
+    // radius, its spin drawn from measured T Tauri rotation (Lee and Chiang
+    // 2017; Herbst et al. 2002), or a circumbinary cavity.
+    let spin_days = young_spin_days(seed, system, host);
+    let inner_edge = corotation_au(host, spin_days).max(disc.params.inner_edge * 1.05);
     let outer = disc
         .params
         .truncation
@@ -481,6 +625,8 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             ratio,
             gap_mass_checked: false,
             parked: false,
+            env_clock: 0.0,
+            ran_away: false,
         });
         r = rr * (1.35 + 0.35 * d.unit(10 * k + 3));
         k += 1;
@@ -516,7 +662,9 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             let want = m::round(m0 / MSUN_IN_EARTH / MASS_UNIT) as u64;
             let got = take_fraction(&mut bands[bi].solid, want, &allowed);
             if got.iter().sum::<u64>() < want / 2 {
-                continue; // too hot or too poor here yet
+                // Too hot or too poor here yet: what it gathered stays in the band.
+                add(&mut bands[bi].solid, &got);
+                continue;
             }
             e.formed = true;
             e.body.born_band = bands[bi].key.clone();
@@ -603,7 +751,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     gas: 0,
                 }));
             }
-            if e.body.mass_earth() >= isolation_mass(h, host, disc.params.alpha) {
+            if e.body.mass_earth() >= isolation_mass(h, host, disc.params.alpha_turb) {
                 e.body.isolated = true;
                 events.push(GrowthEvent::PebbleIsolation {
                     t_myr: t,
@@ -615,20 +763,34 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         for (_, c) in stream {
             add(&mut budget.solid_to_star, &c);
         }
-        // 3. Gas: cores in the flow hold a thin envelope; isolated cores contract and may run away.
+        // 3. Gas: one envelope, kept as a state from first gas to runaway. It
+        // cools and grows by Lee and Chiang 2015's law for its present core;
+        // when the core grows the envelope's mass is kept and its clock
+        // rewound to match. Past GCR 0.5 it runs away, limited by what the
+        // disc can bring through the planet's gap (Tanigawa and Tanaka 2016)
+        // and by how fast the envelope contracts (Ida and Lin 2004).
+        let z_env =
+            0.02 * disc.params.mix.iter().sum::<f64>() / crate::disc::SOLAR_MIX.iter().sum::<f64>();
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let core = e.body.solid_earth();
             let env = e.body.gas_earth();
-            let crossed = core_gas_fraction(core, t - e.t_form) >= 1.0;
-            let target = if e.body.isolated || crossed {
+            let rr = e.body.a_au;
+            let sigma_here = disc.sigma_at(rr, tm);
+            if !e.ran_away {
+                e.env_clock = envelope_clock(core, env / core.max(1e-12), rr, z_env, sigma_here)
+                    + dt_yr / 1.0e6;
+            }
+            let gcr = core_gas_fraction(core, e.env_clock, rr, z_env, sigma_here);
+            if gcr >= LC15_RUNAWAY_GCR || env >= LC15_RUNAWAY_GCR * core {
+                e.ran_away = true;
+            }
+            let target = if e.ran_away {
                 let total = core + env;
-                let dm = total / kh_time(total) * dt_yr;
                 // Supply: a share of the disc's flow, and what reaches the planet
                 // through its gap (Tanigawa and Tanaka 2016).
-                let rr = e.body.a_au;
                 let h = scale_height(disc, rr, tm);
                 let q = total / MSUN_IN_EARTH / host;
-                let kk = q * q / (h * h * h * h * h) / disc.params.alpha;
+                let kk = q * q / (h * h * h * h * h) / disc.params.alpha_turb;
                 let sigma_gap = disc.sigma_at(rr, tm) * 10.0 / (1.0 + 0.04 * kk);
                 let gap_rate = 0.29 / (h * h)
                     * m::pow(q, 4.0 / 3.0)
@@ -639,9 +801,9 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 let cap = (GIANT_FLOW_SHARE * disc.mdot_at(tm) * MSUN_IN_EARTH)
                     .min(gap_rate * YR_S / (MSUN_KG / MSUN_IN_EARTH))
                     * dt_yr;
-                env + dm.min(cap)
+                env + (total / kh_time(total) * dt_yr).min(cap)
             } else {
-                (core_gas_fraction(core, t - e.t_form) * core).min(core)
+                gcr * core
             };
             if target > env {
                 let bi = band_index(disc, e.body.a_au);
@@ -667,20 +829,15 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 }
             }
         }
-        // 4. Migration (type I, or type II once a gap opens), then resonances and merges.
-        let water_now = disc.line_at(135.0, tm);
+        // 4. Migration: one torque (Paardekooper et al. 2011) divided by the
+        // gap depth (Kanagawa et al. 2018), then resonances and merges.
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let rr = e.body.a_au;
             let h = scale_height(disc, rr, tm);
             let q = e.body.mass_earth() / MSUN_IN_EARTH / host;
-            let om = omega(disc, rr);
-            let sigma = disc.sigma_at(rr, tm) * 10.0; // kg/m^2
-            let disc_local = sigma * (rr * AU_M) * (rr * AU_M) / (host * MSUN_KG);
-            // Kanagawa et al. 2018: one torque for both regimes, type I divided by
-            // the gap depth 1 + 0.04 K, K = q^2 h^-5 / alpha; a gap is open past K = 25.
-            let kk = q * q / (h * h * h * h * h) / disc.params.alpha;
-            let gap = kk > 25.0;
-            if gap && !e.gap_mass_checked {
+            // A gap is open past K = q^2 h^-5 / alpha = 25.
+            let kk = q * q / (h * h * h * h * h) / disc.params.alpha_turb;
+            if kk > 25.0 && !e.gap_mass_checked {
                 e.gap_mass_checked = true;
                 e.body.opened_gap = true;
                 events.push(GrowthEvent::GapOpens {
@@ -688,15 +845,28 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     id: e.body.id.clone(),
                 });
             }
-            let rate = TYPE_I_REDUCTION * 3.8 * q * disc_local / (h * h) * om / (1.0 + 0.04 * kk)
-                * if gap { TYPE_II_REDUCTION } else { 1.0 };
-            let mut na = rr * m::exp(-rate * dt_yr * YR_S);
-            // Planet trap at the water line (Hasegawa and Pudritz 2011): the
-            // opacity jump turns the corotation torque outward for cores from a
-            // few Earth masses until they open a gap, which then ride the line inward.
-            let mt = e.body.mass_earth();
-            if !gap && (TRAP_MASS.0..=TRAP_MASS.1).contains(&mt) && rr >= water_now {
-                na = na.max(water_now);
+            // da/dt = 2 a Gamma / L; substeps of at most 5 percent in a keep
+            // a planet from leaping a place where the torque changes sign.
+            let mut na = rr;
+            let mut left = dt_yr * YR_S;
+            for _ in 0..64 {
+                if left <= 0.0 || na <= inner_edge {
+                    break;
+                }
+                let hh = scale_height(disc, na, tm);
+                let kq = q * q / (hh * hh * hh * hh * hh) / disc.params.alpha_turb;
+                let local =
+                    disc.sigma_at(na, tm) * 10.0 * (na * AU_M) * (na * AU_M) / (host * MSUN_KG);
+                let rate = 2.0 * type_i_torque(disc, na, tm, q) * q * local / (hh * hh)
+                    * omega(disc, na)
+                    / (1.0 + 0.04 * kq);
+                let step = if rate.abs() * left > 0.05 {
+                    0.05 / rate.abs()
+                } else {
+                    left
+                };
+                na *= m::exp(rate * step);
+                left -= step;
             }
             e.body.a_au = na.max(inner_edge);
             if na < inner_edge && rr > inner_edge && !e.parked {

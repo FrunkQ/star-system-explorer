@@ -1,0 +1,79 @@
+# CF0 to CF7: close-in formation judged on the whole population
+
+Thread "Build formation that matches real planets", branch `claude/project-thread-g27c5t` (on top of
+the field draw branch `claude/project-thread-r0zb8v`). Design: `handover/design/SSE4-close-in-formation-design.md`
+(accepted by Alex 9 Dec 2026: one scoreboard with logged-short rows, one PR and one universe change,
+a water-rich hump accepted if the physics gives it, a host share under 25% logged rather than tuned).
+
+The board is `crates/sse-formation/src/scoreboard.rs` (`formation_scoreboard`): 2,000 Sun-like systems
+through growth, the violent phase and early life, and 2,000 more per comparison population through
+growth. `SB_N` sets the count.
+
+## CF0: the board
+
+- 22 rows, each with its observed range and source; three must hold (books close, no world inside its
+  star, at most 10% of systems without small bodies). Each must-hold row was seen red with its cause
+  present: books_close caught a real leak (below), no_world_inside_its_star went to 31 with the star's
+  radius scaled 20 times, systems_without_small_bodies was seen red in RR2 (F10).
+- Found and fixed: an embryo that could not gather half its seed mass dropped what it had gathered
+  instead of leaving it in the band (`grow`, step 1). One Sun-like system in 2,000 lost solids.
+- The sub-Neptune hump check in `growth_tests::population_of_10000_systems` is now the board's
+  `radius_gap_hump` row, logged (Alex 9 Dec). Nothing else was loosened.
+- Sources checked against the papers for this package: Zhu et al. 2018 (30 +- 3%, 3.0 +- 0.3 planets
+  inside 400 days over 1 Earth radius), Weiss et al. 2018 (about 20 mutual Hill radii most common),
+  Dai et al. 2024 (15 +- 2% of mature pairs near first-order resonance), Wright et al. 2012
+  (1.2 +- 0.38% hot Jupiters, P under 10 days), Mazeh et al. 2016 (Neptune desert). Fabrycky et al.
+  2014 and Steffen and Hwang 2015 quote no median period ratio: the 1.9 to 2.2 range is a reading of
+  their histograms and the row says so (`violent_tests` cites a median from them that they do not give).
+
+## CF1: two viscosities, one torque, the inner edge from the star's spin
+
+- `DiscParams.alpha_turb` (3e-4, inside Rosotti 2023's 1e-4 to 1e-3) sets pebble isolation, gap depth
+  and corotation saturation; `alpha` (0.01) still carries the disc's mass.
+- Migration is Paardekooper, Baruteau and Kley 2011's torque (Lindblad plus both corotation parts with
+  their saturation), divided by Kanagawa et al. 2018's gap depth, in substeps of at most 5 percent of
+  the orbit. Removed: `TYPE_I_REDUCTION`, `TYPE_II_REDUCTION` (the 50-fold giant brake) and
+  `TRAP_MASS` with the water-line special case.
+- The inner edge is the corotation radius of the young star's spin, keyed: Herbst et al. 2002's Orion
+  peaks at about 8 and 2 days (two thirds slow at 0.25 solar masses and up; fast only below), 0.15 dex
+  wide (read off their figure, register row). Lee and Chiang 2017 for the truncation.
+
+## CF2: one envelope kept as a state
+
+- Lee and Chiang 2015 eq. 20 (dusty, gas-rich): GCR = 0.16 (f/3) (t/1 Myr)^0.4 (0.02/Z)^0.4 (M/5)^1.7,
+  f 3, 2, 1.8 at 0.1, 1, 5 AU. The code's old 0.02 was a third of their gas-poor value and an eighth
+  of the gas-rich one. Lee and Chiang 2016's fitted (Sigma/Sigma_MMEN)^0.12 for the thinning disc.
+- The envelope's mass is the state: each step its clock is worked back from the present envelope,
+  core and gas, so a growing core keeps its envelope and starts cooling it again. Runaway at GCR 0.5
+  (their criterion), then as fast as the envelope contracts (Ida and Lin 2004's adopted
+  1e9 (M/M_earth)^-3 yr, eq. 34) and the disc supplies through the gap. Removed: `LC_COEFF`, the
+  tuned `KH_COEFF_YR` 1e11 and the second law after isolation.
+- Not built: the pebble-heating pause. The rewound clock already holds back a core that is still growing.
+
+## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
+
+| Row | Range | Before | CF1 | CF1+CF2 |
+|---|---|---|---|---|
+| kepler_like_hosts | 0.24-0.36 | 0.440 | 0.386 | 0.405 |
+| planets_per_kepler_host | 2.4-3.6 | 1.53 | 1.76 | 1.56 |
+| close_in_core_median (Me) | 2-8 | 15.0 | 7.5 | 6.6 |
+| close_in_gas_share_4_to_8 | 0.005-0.04 | 0.005 | 0.000 | 0.000 |
+| close_in_over_4_radii | 0-0.10 | 0.55 | 0.14 | 0.21 |
+| radius_gap_hump | 1.5+ | 1.80 | 0.47 | 0.07 |
+| radius_gap_peak | 1.5+ | 4.0 | 1.26 | 1.18 |
+| hot_neptunes_per_star | 0-0.01 | 0.001 | 0.033 | 0.025 |
+| hot_jupiters | 0.004-0.016 | 0.065 | 0.0045 | 0.032 |
+| giants_inside_10_au | 0.10-0.20 | 0.220 | 0.056 | 0.118 |
+| giant_core_median (Me) | 8-25 | 32.7 | 22.3 | 19.2 |
+| giants_metal_rich | 1.5-3.5 | 1.78 | 2.53 | 1.84 |
+| giants_metal_poor | 1.5-3.5 | 2.78 | 8.43 | 2.59 |
+| giants_f_a_stars | 1.4-1.8 | 1.24 | 2.83 | 2.31 |
+| giants_m_dwarfs | 0.25-0.6 | 0.11 | 0.00 | 0.07 |
+| period_ratio_median | 1.9-2.2 | 6.27 | 2.44 | 3.04 |
+| hill_spacing_median | 15-25 | 27.2 | 23.8 | 25.0 |
+| pairs_near_resonance | 0.11-0.19 | 0.047 | 0.128 | 0.135 |
+
+CF1 alone dropped giants (the tuned cooling time was still in), as the design expected; with CF2 the
+giant rows, core masses and spacing are near or in range. Worse: the radius rows (the valley fills
+with bare 4 to 8 Earth-mass water-rich cores: CF3's envelope loss and CF6's radius door own that),
+hot Neptunes, and F/A stars now overshoot (CF7's isolation-mass scaling with star mass).

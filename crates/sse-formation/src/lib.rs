@@ -49,6 +49,8 @@ mod pins_tests;
 #[cfg(test)]
 mod pipeline_tests;
 #[cfg(test)]
+mod scoreboard;
+#[cfg(test)]
 mod spectral_tests;
 #[cfg(test)]
 mod tests;

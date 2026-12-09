@@ -475,6 +475,7 @@ fn sun_disc() -> crate::disc::Disc {
         mass0: 0.03,
         rc0: 30.0,
         alpha: 0.01,
+        alpha_turb: ALPHA_TURB,
         host_mass: 1.0,
         host_luminosity: 0.7,
         kappa: 3.0,
