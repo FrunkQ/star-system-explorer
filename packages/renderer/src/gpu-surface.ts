@@ -177,8 +177,8 @@ export interface SurfaceGpu {
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
   setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
-  /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked (for the HUD and measuring). */
-  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number } | null;
+  /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes and whether rocks are still being placed (for the HUD and measuring). */
+  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number; busy: boolean } | null;
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   draw(f: SurfaceFrame): void;
   dispose(): void;
@@ -634,7 +634,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     groundStats() {
       if (!groundMap || !groundLast || groundLast.finest < 0) return null;
-      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked };
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, busy: groundLast.busy };
     },
     draw(f) {
       camera.aspect = f.width / Math.max(1, f.height);
