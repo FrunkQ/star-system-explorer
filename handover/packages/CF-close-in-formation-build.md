@@ -91,11 +91,16 @@ growth. `SB_N` sets the count.
   (M_star/M_sun)^4/3 T_K (eq. 6, C from Table 2 by resonance and mass ratio; the switch is sharp at low
   eccentricity, so no draw). Otherwise it goes on to the next, or meets the Gladman merge. The 25/50/25
   draw of 2:1, 3:2, 4:3 per embryo is gone.
-- Chain breaking by stability is not built yet. Matsumoto, Nagasawa and Ida 2012 (Table 1) find chains
-  stable for 1e8 orbits up to a critical number of planets that grows with spacing and mass (3 at 8:7, 8
-  at 6:5 for 1e-5 solar masses; more than 8 at 2:1 and 3:2), which on its own would keep nearly all of
-  the model's 2:1 and 3:2 chains, against Dai et al. 2024's fall from 70% to 15% of pairs near
-  resonance. `CHAIN_BREAK_FRACTION` stays until the rule is settled with the design thread.
+- Chains break by stability (rule agreed with the design thread 9 Dec): (a) more planets than Matsumoto
+  and Ogihara 2020's critical number for the chain's tightest resonance (9 at 2:1, 7 at 3:2, 13 at 4:3,
+  6 at 5:4, 7 at 6:5) breaks when the gas goes; (b) otherwise it breaks when a member has lost a tenth
+  of its mass (their abstract: "a change of about 10% in planetary mass") to boil-off and starlight,
+  dated by the same stepped sums as early life (`early::mass_loss_date`). Impacts from outside already
+  unhook the member they hit. `CHAIN_BREAK_FRACTION` (a 90% coin) and its 1 to 100 Myr date draw are gone.
+  (c), a hazard fitted to Dai et al. 2024, is not switched on.
+- Result over 2,000 Sun-like systems: 1,692 have a chain; 150 break as the gas goes, 33 within 100 Myr,
+  38 at 0.1 to 1 Gyr, 4 later, 1,467 never. So (a) and (b) break 13% of chains, where Dai et al. 2024's
+  fall from 70% to 15% of pairs near resonance needs most to break. Reported to the design thread.
 
 ## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
 

@@ -354,6 +354,32 @@ fn xuv_loss(
     fenv0: f64,
     flux: f64,
 ) -> f64 {
+    xuv_steps(
+        host_mass,
+        a_au,
+        t0_myr,
+        solids,
+        solid_radius,
+        fenv0,
+        flux,
+        |_, _| false,
+    )
+    .0
+}
+
+/// Step the high-energy loss; `stop(t_myr, env_kg)` ends it early. Returns
+/// the envelope share left and the time it stopped (None if it ran to 5 Gyr).
+#[allow(clippy::too_many_arguments)]
+fn xuv_steps(
+    host_mass: f64,
+    a_au: f64,
+    t0_myr: f64,
+    solids: f64,
+    solid_radius: f64,
+    fenv0: f64,
+    flux: f64,
+    stop: impl Fn(f64, f64) -> bool,
+) -> (f64, Option<f64>) {
     let a = a_au * AU_M;
     let core_kg = solids * M_EARTH_KG;
     let mut env = core_kg * fenv0 / (1.0 - fenv0);
@@ -378,11 +404,60 @@ fn xuv_loss(
         let eta = XUV_EFFICIENCY * m::pow(vesc_kms / XUV_EFFICIENCY_VESC_KMS, -2.0);
         let loss = eta * m::PI * r * r * r * l_he / (4.0 * m::PI * a * a * G * mp) * dt;
         if loss >= env {
-            return 0.0;
+            return (
+                0.0,
+                if stop(m::exp(x1), 0.0) {
+                    Some(m::exp(x1))
+                } else {
+                    None
+                },
+            );
         }
         env -= loss;
+        if stop(m::exp(x1), env) {
+            return (env / (core_kg + env), Some(m::exp(x1)));
+        }
     }
-    env / (core_kg + env)
+    (env / (core_kg + env), None)
+}
+
+/// When a world that left the disc at `t0_myr` with envelope share `fenv0`
+/// has lost `share` of its whole mass to boil-off and high-energy light
+/// (the same sums `early_life` uses), Myr; None if it never does by 5 Gyr.
+/// Matsumoto and Ogihara 2020: about a tenth breaks a resonant chain.
+#[allow(clippy::too_many_arguments)]
+pub fn mass_loss_date(
+    solids: f64,
+    solid_radius: f64,
+    fenv0: f64,
+    a_au: f64,
+    host_mass: f64,
+    flux: f64,
+    t0_myr: f64,
+    share: f64,
+) -> Option<f64> {
+    if fenv0 <= 0.0 {
+        return None;
+    }
+    let m0 = solids / (1.0 - fenv0);
+    let lost_enough = |fenv: f64| m0 - solids / (1.0 - fenv) >= share * m0;
+    let t_eq = 278.6 * m::sqrt(m::sqrt(flux));
+    let boiled = boil_off(solids, solid_radius, fenv0, flux, t_eq);
+    if lost_enough(boiled) {
+        return Some(t0_myr);
+    }
+    let core_kg = solids * M_EARTH_KG;
+    xuv_steps(
+        host_mass,
+        a_au,
+        t0_myr,
+        solids,
+        solid_radius,
+        boiled,
+        flux,
+        |_, env| lost_enough(env / (core_kg + env)),
+    )
+    .1
 }
 
 /// Gas above this fraction of the total makes a giant (the envelope is the planet).

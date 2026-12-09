@@ -65,8 +65,18 @@ const W: usize = 3;
 /// Loss order for erosive impacts, outermost first (Co, Co2, water, carbon, rock, metal).
 const LAYERS: [usize; 6] = [5, 4, 3, 2, 1, 0];
 
-/// Fraction of resonant chains that break after the gas leaves (Izidoro et al.).
-pub const CHAIN_BREAK_FRACTION: f64 = 0.9;
+pub const REF_MO20: &str = "Matsumoto, Y. and Ogihara, M. 2020, ApJ 893, 43: resonant chains are stable below a critical number of planets (9 at 2:1, 7 at 3:2, 6 at 5:4, 7 at 6:5, 13 at 4:3 for 1e-5 solar masses; their table) but a change of about 10% in planetary mass, as by photoevaporation, breaks them";
+/// Matsumoto and Ogihara 2020's critical number of planets in a chain, by
+/// its tightest resonance (their table; 4:3 at the lower of its two masses).
+pub const CHAIN_N_CRIT: [((u32, u32), usize); 5] = [
+    ((2, 1), 9),
+    ((3, 2), 7),
+    ((4, 3), 13),
+    ((5, 4), 6),
+    ((6, 5), 7),
+];
+/// Their share of a planet's mass whose loss breaks a chain.
+pub const CHAIN_MASS_CHANGE: f64 = 0.1;
 /// Outer-belt mass, Earth masses, at which the Nice trigger is likely (1 - 1/e).
 pub const NICE_BELT_EARTH: f64 = 10.0;
 /// Outward migration of the outer giant: angular momentum gained per unit belt mass
@@ -1712,6 +1722,57 @@ impl Ctx<'_> {
 }
 
 /// Run the violent phase on what F3 grew.
+/// When the system's resonant chains break (Matsumoto and Ogihara 2020), Myr.
+fn chain_break_date(worlds: &[World], disc: &Disc, host: f64, t0: f64) -> Option<f64> {
+    let mut runs: Vec<Vec<usize>> = vec![];
+    for (i, w) in worlds.iter().enumerate().skip(1) {
+        if w.resonance.is_some() {
+            match runs.last_mut() {
+                Some(r) if *r.last().expect("run") == i - 1 => r.push(i),
+                _ => runs.push(vec![i - 1, i]),
+            }
+        }
+    }
+    let mut date: Option<f64> = None;
+    let mut sooner = |t: f64| date = Some(date.map_or(t, |d: f64| d.min(t)));
+    for run in &runs {
+        let tightest = run[1..]
+            .iter()
+            .filter_map(|&i| worlds[i].resonance.as_ref().map(|r| (r.1, r.2)))
+            .min_by(|a, b| (a.0 as f64 / a.1 as f64).total_cmp(&(b.0 as f64 / b.1 as f64)));
+        let n_crit = tightest
+            .and_then(|pq| CHAIN_N_CRIT.iter().find(|(r, _)| *r == pq).map(|(_, n)| *n))
+            .unwrap_or(usize::MAX);
+        if run.len() > n_crit {
+            sooner(t0);
+            continue;
+        }
+        for &i in run {
+            let w = &worlds[i];
+            let s = w.solid_earth();
+            let rm = (w.solid[0] + w.solid[1]).max(1) as f64;
+            let cmf = w.solid[0] as f64 / rm;
+            let wf = w.solid[W] as f64 / w.solid.iter().sum::<u64>().max(1) as f64;
+            let fenv = w.gas_earth() / w.mass_earth().max(1e-12);
+            let flux = disc.params.host_luminosity / (w.a_au * w.a_au);
+            let core_r = crate::early::world_radius(s, cmf, wf, 0.0, flux, 5.0, false);
+            if let Some(t) = crate::early::mass_loss_date(
+                s,
+                core_r,
+                fenv,
+                w.a_au,
+                host,
+                flux,
+                t0,
+                CHAIN_MASS_CHANGE,
+            ) {
+                sooner(t);
+            }
+        }
+    }
+    date
+}
+
 pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheaval {
     let d = Draws::new(
         *seed,
@@ -1816,11 +1877,12 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         .map(|i| c.hill(i))
         .fold(f64::INFINITY, f64::min);
     let chained = c.worlds.iter().any(|w| w.resonance.is_some());
-    let chain_break = if chained && c.d.unit(fnv(&[b"chain"])) < CHAIN_BREAK_FRACTION {
-        Some(t0 + m::pow(10.0, 2.0 * c.d.unit(fnv(&[b"chain-t"]))))
-    } else {
-        None
-    };
+    // A chain breaks when it is too long for its tightest resonance, or
+    // when a member has lost a tenth of its mass to boil-off and starlight
+    // since the gas went (Matsumoto and Ogihara 2020). Otherwise it holds.
+    let chain_break = chained
+        .then(|| chain_break_date(&c.worlds, disc, host, t0))
+        .flatten();
     let giants: Vec<usize> = (0..n).filter(|i| c.worlds[*i].is_giant()).collect();
     let outer_belt = giants.last().map_or(0.0, |&gi| {
         let a = c.worlds[gi].a_au;
