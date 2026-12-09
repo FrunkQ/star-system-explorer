@@ -117,7 +117,7 @@
   $effect(() => {
     if (!got || (show !== "globe" && show !== "map") || untrack(() => kind === "star")) return;
     const sys = untrack(() => scene.system);
-    void readTrueWorld(untrack(() => ctx), sys, address, untrack(() => label));
+    void readTrueWorld(untrack(() => ctx), sys, address, untrack(() => label), { year_s: untrack(() => yearOf(scene.subjects, address)) });
   });
   const trueGlobe = $derived(show === "globe" && kind !== "star" && (trueReady || (roughReady && !got)) && !noGpu);
   const trueMap = $derived(show === "map" && kind !== "star" && trueReady);

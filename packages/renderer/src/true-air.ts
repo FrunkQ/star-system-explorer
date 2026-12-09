@@ -1007,10 +1007,6 @@ export const breathe = (): Promise<void> => {
 };
 
 /**
- * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
- * again in a moment).
- */
-/**
  * A world's quick first face from its coarse level-0 tiles (Session.coarseGround): its bare ground in its measured
  * colour and its stains, as `readTrueFace` lays them, with no clouds or air yet. Null for a giant (its face is its
  * cloud decks) or a world with no ground tiles. A "fast rough one" (Alex): shown at once, the full face takes its place.
@@ -1023,7 +1019,11 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
   return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
 }
 
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number } = {}): Promise<AirLook | string> {
+/**
+ * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
+ * again in a moment).
+ */
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; ground?: (ground: TrueTexture) => void } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -1034,6 +1034,9 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   await breathe();
   const ground =
     optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+  // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
+  // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
+  if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();

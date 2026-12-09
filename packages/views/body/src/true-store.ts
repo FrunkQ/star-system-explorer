@@ -7,6 +7,7 @@
 import { plumeFacts, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
 import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
+import { campaignAt, seasonKey } from "./ground-season.ts";
 
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
 export type TrueAir = {
@@ -85,6 +86,14 @@ export interface TrueReadHooks {
   quick?: boolean;
   /** The kernel's date to read the face for, seconds (JB7: the picture clock's); absent, the campaign's now. */
   at_s?: number;
+  /**
+   * The world's year, s (`yearOf`): its ground is asked under the same season as the body card's (surface.ts
+   * `loadGround`), so the session hands both the one read. Without it the two asked under different keys and the
+   * world's ground crossed from the kernel twice, the second behind the background reads (Alex, 9 Dec).
+   */
+  year_s?: number;
+  /** The world's ground alone, as soon as it is laid, before its clouds and air: a view may show it meanwhile. */
+  ground?: (ground: TrueTexture) => void;
 }
 
 /**
@@ -156,12 +165,13 @@ export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: s
     // read on the way carries the world's plume facts (renderer plumes.ts).
     let record: unknown = null;
     const k = ctx.session as unknown as FaceReader;
+    const season = seasonKey(await campaignAt(ctx.session), hooks.year_s);
     // The session's own methods, bound to it (they use its private state), with its tile read noting the record.
     const reader = new Proxy(k, {
       get: (t, p) =>
         p === "surfaceTiles"
           ? async (a: string, b: string) => {
-              const r = await ctx.session.surfaceTiles(a, b);
+              const r = await ctx.session.surfaceTiles(a, b, undefined, season);
               if (r.ok) record = r.record ?? null;
               if (r.ok) hooks.tiles?.(r);
               return r;
@@ -171,7 +181,9 @@ export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: s
             : (t as unknown as Record<string | symbol, unknown>)[p],
     });
     const quick = hooks.quick ?? clockRunning;
-    const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}) });
+    // The ground alone goes to the asker only while this is still the world's read wanted.
+    const ground = hooks.ground ? (g: TrueTexture) => void (wanted.get(key) === picture && hooks.ground!(withFiner(g, finerTiles(key)))) : undefined;
+    const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}), ...(ground ? { ground } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     const gen = (readGen.get(key) ?? 0) + 1;
     readGen.set(key, gen);
