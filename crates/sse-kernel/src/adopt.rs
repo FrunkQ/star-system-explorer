@@ -1673,7 +1673,8 @@ pub(crate) fn atlas_date(
             // The system's present in whole seconds, moved by the span to the
             // snapped age (a difference, so the double holds only that).
             let snapped = sse_surface::detail::orbit_epoch_gyr((age_gyr + shift_gyr).max(0.0));
-            present_of(sp).saturating_add(m::round((snapped - age_gyr - fixed_gyr) * 1.0e9 * yr) as i64)
+            present_of(sp)
+                .saturating_add(m::round((snapped - age_gyr - fixed_gyr) * 1.0e9 * yr) as i64)
         }
         None => {
             // In whole seconds: a date is never held as a double (TP1).
