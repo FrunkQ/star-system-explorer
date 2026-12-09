@@ -13,7 +13,7 @@
 //! **One `about` block.** Title, maker, credits and notice were written
 //! three ways (finding F3). [`about_of`] reads the new top-level block and
 //! every older spelling (`provides.other.about` with `label` and `text`, a
-//! plain-string `about`, `other.credit`, `other.credits`, `other.notice`),
+//! plain-string `about`, `other.credits`, `other.notice`),
 //! so old packs keep their hashes and still read right.
 use crate::{PackKind, PackManifest};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -183,7 +183,7 @@ pub fn about_of(p: &PackManifest) -> About {
         }
     }
     if a.credits.is_empty() {
-        a.credits = [o("credits").cloned(), other("credits"), other("credit")]
+        a.credits = [o("credits").cloned(), other("credits")]
             .iter()
             .flat_map(|v| credits(v.as_ref()))
             .collect();

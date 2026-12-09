@@ -6,6 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cieXyz, exposeAurora, kiloRayleighRadiance, lineRgb, planAurora, type AuroraJson, type AuroraWorld } from "../src/aurora.ts";
 import type { FieldReadJson } from "../src/field.ts";
+import { luminousEfficacy, starLuxAtTop } from "../src/lights.ts";
+
+// The Sun's light at Earth as the eye weighs it (LT3: the aurora's lines and the star are weighed alike).
+const SUN_LUX = starLuxAtTop(1361, 5772);
 
 type Read = FieldReadJson & { aurora?: AuroraJson | null };
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/aurora/proving-worlds.json", import.meta.url), "utf8")) as { worlds: Record<string, { read: Read; world: AuroraWorld }> };
@@ -36,8 +40,8 @@ test("a world outside the Solar System: taller curtains from a taller air, ovals
   assert.ok(Math.abs(t.layers[1]!.thickness_m / e.layers[1]!.thickness_m - k) < 1e-9, "and so does the thickness");
   assert.ok(Math.abs(Math.acos(t.axis[2]) * (180 / Math.PI) - 40) < 1e-9, "tilted 40°");
   // In globe radii the small world's aurora stands far higher: 250 km × 2.5 over 3,600 km against 250 km over 6,371 km.
-  const de = exposeAurora(e, W("earth-handed").world.radius_m, "long", 6, 1361)!;
-  const dt = exposeAurora(t, W("tall-tilted").world.radius_m, "long", 6, 1361)!;
+  const de = exposeAurora(e, W("earth-handed").world.radius_m, "long", 6, SUN_LUX)!;
+  const dt = exposeAurora(t, W("tall-tilted").world.radius_m, "long", 6, SUN_LUX)!;
   assert.ok(dt.top - 1 > 3 * (de.top - 1), `top ${dt.top} against ${de.top}`);
 });
 
@@ -45,7 +49,7 @@ test("where it must stay off: an airless world has no aurora and says why", () =
   const p = plan("airless-lava");
   assert.equal(p.layers.length, 0);
   assert.match(p.note, /no air to glow/);
-  assert.equal(exposeAurora(p, 5.2e6, "long", 6, 1361), null);
+  assert.equal(exposeAurora(p, 5.2e6, "long", 6, SUN_LUX), null);
 });
 
 test("no oxygen, no green: a hydrogen giant's ovals are placed but wait on the air's own lines", () => {
@@ -78,27 +82,60 @@ test("the kernel's own lines win over the stand-in the moment they arrive (MF9 p
 
 test("long exposure lifts all faint light by one ratio, so ratios between lines stay true", () => {
   const p = plan("earth-handed");
-  const d = exposeAurora(p, 6.371e6, "long", 6, 1361)!;
+  const d = exposeAurora(p, 6.371e6, "long", 6, SUN_LUX)!;
   const lum = (x: [number, number, number]) => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2];
   const ratio = lum(d.layers[1]!.rgb) / lum(d.layers[0]!.rgb);
   // Ratios as the eye weighs them: watts times the photopic curve at each line.
   const seen = (i: number) => p.layers[i]!.radiance_w_m2_sr * cieXyz(p.layers[i]!.wavelength_m * 1e9)[1];
   assert.ok(Math.abs(ratio - seen(1) / seen(0)) < 1e-9);
-  assert.ok(d.lift > 1e6, `lift ${d.lift}`);
+  // Earth's aurora beside daylight: about 10⁵ times too faint for one exposure (LT3: lines and sun weighed alike, and
+  // the lift set by the limb, where the path is √(2r/t), about 23, times the face-on column).
+  assert.ok(d.lift > 1e5, `lift ${d.lift}`);
+  // The brightest the camera sees, the limb at midnight, sits at the target (0.6) of the sunlit ground (0.3 × sun / π).
+  const seenAt = Math.max(...d.layers.map((l) => lum(l.rgb) * (1 + (l.midnight_bias ?? 0)) * Math.sqrt((2 * l.radius) / l.thickness)));
+  assert.ok(Math.abs(seenAt / ((0.6 * 0.3 * 6) / Math.PI) - 1) < 1e-9, `limb at ${seenAt}`);
   assert.match(d.says, /Long exposure: faint light is lifted/);
 });
 
 test("eye: true brightness beside the sunlit world, and a faint aurora goes grey", () => {
   const p = plan("earth-handed");
-  const d = exposeAurora(p, 6.371e6, "eye", 6, 1361)!;
+  const d = exposeAurora(p, 6.371e6, "eye", 6, SUN_LUX)!;
   assert.equal(d.lift, 1);
   const g = d.layers[0]!.rgb;
   assert.ok(g[1] < 1e-6, "far too faint to see beside daylight");
   // 10 kR of green is about 0.002 cd/m²: inside the mesopic range, so partly grey.
   const s = (x: [number, number, number]) => (Math.max(...x) - Math.min(...x)) / Math.max(...x);
-  const full = exposeAurora(p, 6.371e6, "long", 6, 1361)!.layers[0]!.rgb;
+  const full = exposeAurora(p, 6.371e6, "long", 6, SUN_LUX)!.layers[0]!.rgb;
   assert.ok(s(g) < s(full), "less colour to the eye");
   assert.match(d.says, /grey where it is too faint/);
+});
+
+test("LT3: Eye sets the lines against the star as the eye weighs both (683 lm/W against the star's own efficacy)", () => {
+  const p = plan("earth-handed");
+  const d = exposeAurora(p, 6.371e6, "eye", 6, SUN_LUX)!;
+  const l = p.layers[0]!;
+  // The green line's luminance in cd/m² over the Sun's lux at the top of the air, times the renderer's sun (6).
+  const nits = 683 * cieXyz(l.wavelength_m * 1e9)[1] * l.radiance_w_m2_sr;
+  const lumOf = (x: [number, number, number]) => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2];
+  assert.ok(Math.abs(lumOf(d.layers[0]!.rgb) / ((nits * 6) / SUN_LUX) - 1) < 1e-9);
+  // A redder star of the same watts gives fewer lux, so the same aurora stands brighter beside its daylight.
+  const red = exposeAurora(p, 6.371e6, "eye", 6, starLuxAtTop(1361, 3000))!;
+  assert.ok(lumOf(red.layers[0]!.rgb) / lumOf(d.layers[0]!.rgb) > 1.5, "M-dwarf daylight is dimmer to the eye");
+  assert.ok(luminousEfficacy(5772) > 80 && luminousEfficacy(5772) < 100, `the Sun's efficacy ${luminousEfficacy(5772)}`);
+});
+
+test("LT3: the star's light at a world, up the chain of hosts (a moon takes its planet's orbit)", async () => {
+  const { starFluxAt } = await import("../src/aurora.ts");
+  const AU = 1.495978707e11;
+  const facts = {
+    sun: { "star.effective_temperature": 5772, "star.luminosity": 3.828e26 },
+    planet: { "orbit.host": "sun", "orbit.semi_major_axis": 19.2 * AU },
+    moon: { parent: "planet", "orbit.semi_major_axis": 4e8 },
+  };
+  const s = starFluxAt(facts, "moon")!;
+  assert.ok(Math.abs(s.flux_w_m2 - 3.828e26 / (4 * Math.PI * (19.2 * AU) ** 2)) < 1e-9, `flux ${s.flux_w_m2}`);
+  assert.equal(s.t_k, 5772);
+  assert.equal(starFluxAt(facts, "sun"), null, "the star itself has no star above it");
 });
 
 test("units: a kilorayleigh of oxygen green", () => {
@@ -123,7 +160,7 @@ test("from the ground: overhead under the oval, low over the poleward horizon fr
   const p = planAurora(W("earth-handed").read, w);
   const R = w.radius_m;
   const ovalLat = 90 - (p.layers[0]!.colatitude_rad * 180) / Math.PI;
-  const at = (lat: number) => auroraSky(p, R, { lat_deg: lat, lon_deg: 0 }, "long", 1361, 1)!;
+  const at = (lat: number) => auroraSky(p, R, { lat_deg: lat, lon_deg: 0 }, "long", SUN_LUX, 1)!;
   const green = (lat: number, az: number, el: number) => {
     const a = at(lat);
     return skyGlowAlong(a.layers[0]!, a.axis, dirAt(az, el), 2, R);
@@ -146,7 +183,7 @@ test("from the ground: red stands higher in the sky than green over the same ova
   const p = planAurora(W("earth-handed").read, w);
   const R = w.radius_m;
   const lat = 90 - (p.layers[0]!.colatitude_rad * 180) / Math.PI - 6;
-  const a = auroraSky(p, R, { lat_deg: lat, lon_deg: 0 }, "long", 1361, 1)!;
+  const a = auroraSky(p, R, { lat_deg: lat, lon_deg: 0 }, "long", SUN_LUX, 1)!;
   const peakEl = (k: number) => {
     let bestEl = 0;
     let best = -1;
@@ -196,7 +233,7 @@ test("a near-UV line shows faint beside the green one with the same watts (eye-w
     { line: "oi-5577", matter: "o", wavelength_m: 557.7e-9, power_w: 1e10, peak_height_m: 110e3, thickness_m: 25e3, colour: { linear_srgb: [0.23, 1, 0] } },
     { line: "n2p", matter: "n2", wavelength_m: 391.4e-9, power_w: 1e10, peak_height_m: 110e3, thickness_m: 25e3, colour: { linear_srgb: [0.3, 0, 1] } },
   ];
-  const d = exposeAurora(planAurora(r, W("earth-handed").world), 6.371e6, "long", 6, 1361)!;
+  const d = exposeAurora(planAurora(r, W("earth-handed").world), 6.371e6, "long", 6, SUN_LUX)!;
   const lum = (x: [number, number, number]) => 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2];
   assert.ok(lum(d.layers[1]!.rgb) < 0.01 * lum(d.layers[0]!.rgb), "391.4 nm is near the edge of sight");
 });

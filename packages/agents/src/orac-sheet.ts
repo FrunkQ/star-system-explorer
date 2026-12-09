@@ -65,7 +65,7 @@ export function substanceTarget(session: ViewSession, ws: Workspace): OracTarget
       const sheet = JSON.parse(JSON.stringify(mine ? sheetOf(mine) : {})) as Record<string, unknown>;
       sheet.substances = [...listOf<Row>(sheet.substances), ...d.substances];
       if (d.sources?.length) sheet.sources = [...listOf<Row>(sheet.sources), ...d.sources];
-      const pack = { format: "sse.pack/1", id, version: bump(mine?.version ?? "0.0.0"), kind: ["physics"], kernel_range: "^0.1", licence: "Apache-2.0", ...(d.fictional ? { fictional: true } : {}), provides: { ...(mine?.provides ?? {}), reference: sheet } } as unknown as PackDoc;
+      const pack = { format: "sse.pack/2", id, version: bump(mine?.version ?? "0.0.0"), kind: ["physics"], kernel_range: "^0.1", licence: "Apache-2.0", ...(d.fictional ? { fictional: true } : {}), provides: { ...(mine?.provides ?? {}), reference: sheet } } as unknown as PackDoc;
       const added = [...st.added.filter((p) => p.id !== id), pack];
       const t = await session.trial({ added }, async () => true);
       return t.ok ? { problems: [], value: { doc: d, added } } : { problems: t.issues.length ? t.issues : [t.report] };

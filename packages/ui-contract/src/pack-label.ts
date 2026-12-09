@@ -63,7 +63,7 @@ export function aboutOf(p: PackDoc): PackAbout {
     typeof m === "string" && text(m) ? { name: text(m)! } : isObj(m) && text(m.name) ? (text(m.handle) ? { name: text(m.name)!, handle: text(m.handle)! } : { name: text(m.name)! }) : undefined;
   const list = (v: unknown) => (Array.isArray(v) ? v.map(text).filter((x): x is string => !!x) : []);
   const a: PackAbout = {
-    credits: credits(top.credits).length ? credits(top.credits) : [...credits(old.credits), ...credits(other.credits), ...credits(other.credit)],
+    credits: credits(top.credits).length ? credits(top.credits) : [...credits(old.credits), ...credits(other.credits)],
     downloaded_data: list(top.downloaded_data).length ? list(top.downloaded_data) : list(old.downloaded_data),
   };
   const title = text(top.title) ?? text(old.title) ?? text(old.label);

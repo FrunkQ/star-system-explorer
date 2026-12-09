@@ -127,7 +127,7 @@ try {
   const file = JSON.parse(gunzipSync(bytes).toString("utf8"));
   assert.equal(file.schema, "sse.campaign-save/2");
   assert.equal(file.campaign.id, id);
-  assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "a free pack is carried whole");
+  assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "a free pack is carried whole");
   assert.ok(file.seats.seats.some((s) => s.id === seatId), "the role is in the file");
   assert.ok(file.seats.seats.every((s) => !("live" in s) && !("shown" in s)), "never the live switches or sends");
   const photo = file.assets?.items?.find((a) => a.kind === "photo");
@@ -177,7 +177,7 @@ try {
   await rescue.saveAs(rpath);
   const r = JSON.parse(gunzipSync(readFileSync(rpath)).toString("utf8"));
   assert.equal(r.export.events.format, "sse.events.packed/1", "the rescue file holds the events themselves");
-  assert.equal(r.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "and its packs whole");
+  assert.equal(r.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "and its packs whole");
   assert.ok(r.assets?.items?.some((a) => a.kind === "photo"), "and its photograph");
   await cd.locator("[data-rescued]").getByText("with everything it holds").waitFor();
   assert.deepEqual((await kept(gm))?.workspace?.made?.lenses ?? [], [], "the fresh campaign has none of the other's lenses");

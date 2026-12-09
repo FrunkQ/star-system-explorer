@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "kestrel.player-data",
  "version": "0.1.0",
  "kind": [
@@ -7,7 +7,7 @@
  ],
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
- "description": "What players can learn about the Kestrel Reach worlds, and when: the disclosure map and the campaign's data views.",
+ "about": { "summary": "What players can learn about the Kestrel Reach worlds, and when: the disclosure map and the campaign's data views." },
  "provides": {
   "other": {
    "tags": {

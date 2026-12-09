@@ -360,7 +360,7 @@ pub enum Request {
     #[op(trivial, reads, answers = "hello")]
     Hello,
     /// Load the pack stack every later call runs on: `packs` bottom to top,
-    /// as `sse.pack/1` documents. Gives the stack's id and physics hash, or
+    /// as `sse.pack/2` documents. Gives the stack's id and physics hash, or
     /// why it was refused.
     #[op(
         light,
@@ -372,6 +372,16 @@ pub enum Request {
     )]
     LoadStack {
         #[ts(type = "unknown[]")]
+        packs: Vec<serde_json::Value>,
+    },
+    /// The one pack fingerprint (pack contract `sse.pack/2` section 5,
+    /// `id@version#hex` of the canonical content hash) of each pack given,
+    /// or of the loaded stack's packs, bottom first, when none are given.
+    /// Saves key pack stubs on it; the store records it on publish.
+    #[op(trivial, reads, answers = "pack_fingerprints")]
+    PackFingerprint {
+        #[serde(default)]
+        #[ts(type = "unknown[]", optional)]
         packs: Vec<serde_json::Value>,
     },
     /// Open a new, empty universe named `id` (its root address) from `seed`
@@ -5579,6 +5589,9 @@ pub enum Response {
     StackRejected {
         report: String,
         issues: Vec<String>,
+    },
+    PackFingerprints {
+        fingerprints: Vec<String>,
     },
     UniverseOpened {
         root: String,

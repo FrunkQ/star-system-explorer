@@ -18,7 +18,7 @@ The kernel's facts: its version, protocol, harness and draw algorithm, every op 
 
 ## `load_stack`
 
-Load the pack stack every later call runs on: `packs` bottom to top, as `sse.pack/1` documents. Gives the stack's id and physics hash, or why it was refused.
+Load the pack stack every later call runs on: `packs` bottom to top, as `sse.pack/2` documents. Gives the stack's id and physics hash, or why it was refused.
 
 - light, writes (opening); touches stack, system, sky, flights, known, record, clock
 - Answers: `stack_loaded`, `stack_rejected`
@@ -27,6 +27,18 @@ Load the pack stack every later call runs on: `packs` bottom to top, as `sse.pac
 | argument | type | | what |
 |---|---|---|---|
 | `packs` | `Vec<serde_json::Value>` | required |  |
+
+## `pack_fingerprint`
+
+The one pack fingerprint (pack contract `sse.pack/2` section 5, `id@version#hex` of the canonical content hash) of each pack given, or of the loaded stack's packs, bottom first, when none are given. Saves key pack stubs on it; the store records it on publish.
+
+- trivial, reads
+- Answers: `pack_fingerprints`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `packs` | `Vec<serde_json::Value>` | optional |  |
 
 ## `open_universe`
 
