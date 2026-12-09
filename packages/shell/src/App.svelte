@@ -404,7 +404,7 @@
       if (!scale || scale === "workshop" || !on.length || on.includes(scale)) ws.screen = key;
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ws.landing_site = { body: world, ...to.site };
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
     if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
@@ -1554,7 +1554,15 @@
     return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.selected === orbitWorld.address);
   });
   const landSite = $derived.by(() => {
-    if (railScale !== "world" || ws.screen !== "surface" || !lastLanding) return "";
+    if (railScale !== "world" || ws.screen !== "surface") return "";
+    // A site a link asked for and Land has not taken yet wins over the last landing: setting the hash fires popstate
+    // then hashchange, and the address bar written between them from the last landing sent Land back to it.
+    const asked = ws.landing_site;
+    if (asked && asked.body === ws.selection) {
+      const { body: _b, arrive: _a, ...site } = asked;
+      return JSON.stringify(site);
+    }
+    if (!lastLanding) return "";
     const l = lastLanding as { body?: string };
     const site = l.body === ws.selection ? landingLinkSite(lastLanding) : null;
     return site ? JSON.stringify(site) : "";
