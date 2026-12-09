@@ -1396,7 +1396,6 @@
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
   // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
   const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
-  const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
   let viewingSpec = $state<SystemSpec | null>(null);
