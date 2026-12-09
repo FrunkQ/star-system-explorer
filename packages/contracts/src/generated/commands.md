@@ -2231,7 +2231,7 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
-- light, writes (shared); touches clock, record, flights, system
+- light, writes (shared); touches clock, record, flights
 - Answers: `campaign_now_is`
 - Edge: one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget
 

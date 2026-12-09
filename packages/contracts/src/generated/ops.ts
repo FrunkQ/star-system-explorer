@@ -153,7 +153,7 @@ export const OPS = {
   ships_at: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["ships_are"], args: ["at_s", "audience", "fixture", "nav", "system"] },
   hold_flights: { cost: "light", reads: false, gm: false, needs: "seat", door: "local", touches: ["flights"], answers: ["flights_held"], args: ["source", "system", "logs", "public"] },
   orbit_stability: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["orbit_stability_is"], args: ["system", "bodies", "add", "at_s"] },
-  set_campaign_now: { cost: "light", reads: false, gm: false, needs: "gm", door: "shared", touches: ["clock", "record", "flights", "system"], answers: ["campaign_now_is"], args: ["at_s"] },
+  set_campaign_now: { cost: "light", reads: false, gm: false, needs: "gm", door: "shared", touches: ["clock", "record", "flights"], answers: ["campaign_now_is"], args: ["at_s"] },
   campaign_now: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["campaign_now_is"], args: [] },
   calendar: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["calendar_is"], args: [] },
   intents: { cost: "light", reads: true, gm: true, needs: "gm", answers: ["intents_listed"], args: [] },

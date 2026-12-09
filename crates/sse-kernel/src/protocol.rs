@@ -4077,7 +4077,7 @@ pub enum Request {
         light,
         writes,
         door = "shared",
-        touches = "clock record flights system",
+        touches = "clock record flights",
         answers = "campaign_now_is",
         edge = "one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget"
     )]
