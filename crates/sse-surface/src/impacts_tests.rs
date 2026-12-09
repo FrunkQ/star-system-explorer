@@ -607,3 +607,41 @@ fn lava_plains_follow_the_ground() {
         );
     }
 }
+
+/// A crater's ejecta ends at its reach without a step: a 100 km crater with a
+/// 2.6 km rim on Mars left a 35 m cliff in an arc 110 km from its centre
+/// (the creased "folded slab" ground, 9 Dec). Absolute: within a metre of
+/// nothing just inside the reach, and the height falls smoothly to it.
+#[test]
+fn ejecta_ends_at_the_reach_without_a_step() {
+    let rk = 3389.5;
+    let c = Crater {
+        id: "test".into(),
+        dir: [1.0, 0.0, 0.0],
+        lat_deg: 0.0,
+        lon_deg: 0.0,
+        d_km: 100.0,
+        shape: "peak-ring".into(),
+        depth_m: 3000.0,
+        rim_m: 2600.0,
+        peak_m: 1200.0,
+        formed_myr: 1000.0,
+        fresh: 1.0,
+        ghost: false,
+        flooded: false,
+        cause: "test".into(),
+    };
+    let at = |r: f64| {
+        let ang = r * 0.5 * c.d_km / rk;
+        crater_height(&c, [sse_core::math::cos(ang), sse_core::math::sin(ang), 0.0], rk)
+    };
+    assert!(at(2.2 - 1e-6).abs() < 1.0, "{} m just inside the reach", at(2.2 - 1e-6));
+    // No step anywhere out there: neighbouring samples 10 m apart differ by
+    // little, as on a slope.
+    let dr = 0.01 / (0.5 * c.d_km);
+    let mut r = 1.2;
+    while r < 2.3 {
+        assert!((at(r + dr) - at(r)).abs() < 2.0, "a step at {r} radii");
+        r += dr;
+    }
+}

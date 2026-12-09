@@ -68,3 +68,14 @@ of the height function, beside craters". Follows GU3 (`packages/GU3-ground-chara
 ## Fudge rows
 `GU3b-broad-land` (rows read the broad land: no keyed small craters, no season), `GU3b-tolerance` (a bound from
 the steepest and sharpest profiles), and `GU3-landform-rows` (sizes above the floor, new rows).
+
+## Crater ejecta ends without a step (9 Dec)
+- The "folded slab" creases on Mars (found by "Build ground materials and rocks" in the trailer's dusk pan at
+  -5.4, 137.8) were not stamps: nothing is stamped within 4 km there. The floor heights carried thin arcs: every
+  crater's ejecta (`rim exp(-3 (r-1)^2)`) was cut off at its reach, 2.2 radii, where it still stood at 1.3% of the
+  rim. Round a 100 km Mars crater (rim about 2.6 km) that is a 35 m step in an arc 110 km from its centre, and on a
+  cratered world the arcs cross everywhere. The ejecta now fades to nothing from 1.7 radii with a smoothstep, so the
+  height is C1 at the reach. Test `ejecta_ends_at_the_reach_without_a_step` (absolute: under a metre just inside the
+  reach, no 10 m sample pair differs by 2 m); red before the fix.
+- Goldens moved on purpose: `surface-impacts.json`, `surface-cover.json`, areas `ground` and `landforms`, and six
+  core lines in `contract.jsonl` (every crater's outer ejecta changed).

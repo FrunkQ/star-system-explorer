@@ -647,6 +647,9 @@ pub fn crater_reach_cos_exact(c: &Crater, radius_km: f64) -> f64 {
     m::cos((ang * (1.0 + 1e-9) + 1e-12).min(m::PI))
 }
 
+/// Crater radii from which the ejecta fades smoothly to nothing at the reach.
+const EJECTA_TAPER_FROM: f64 = 1.7;
+
 /// As [`crater_height`], skipping the work outside `reach_cos`.
 pub fn crater_height_within(c: &Crater, v: [f64; 3], radius_km: f64, reach_cos: f64) -> f64 {
     let cd = dot(c.dir, v);
@@ -662,7 +665,13 @@ pub fn crater_height_within(c: &Crater, v: [f64; 3], radius_km: f64, reach_cos: 
         let q = 1.0 - r * r;
         c.rim_m - (c.depth_m + c.rim_m) * q * q
     } else {
-        c.rim_m * m::exp(-3.0 * (r - 1.0) * (r - 1.0))
+        // The ejecta, tapered to nothing by the reach (2.2 radii): cut off
+        // there it left a step of 1.3% of the rim, tens of metres round a
+        // large crater, drawn as a sharp arc across the land (found on Mars
+        // by "Build ground materials and rocks", 9 Dec). The taper keeps the
+        // height C1 at the reach.
+        let t = ((r - EJECTA_TAPER_FROM) / (2.2 - EJECTA_TAPER_FROM)).clamp(0.0, 1.0);
+        c.rim_m * m::exp(-3.0 * (r - 1.0) * (r - 1.0)) * (1.0 - t * t * (3.0 - 2.0 * t))
     };
     match c.shape.as_str() {
         "central-peak" => h += c.peak_m * m::exp(-(r / 0.2) * (r / 0.2)),
