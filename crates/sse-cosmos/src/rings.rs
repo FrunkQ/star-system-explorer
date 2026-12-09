@@ -109,10 +109,19 @@ pub struct RingParams {
     /// and core-collapse iron are Weinberg, Andrews and Freudenburg 2017's
     /// IMF-averaged yields (Kroupa IMF, 0.1 to 100 suns): 0.015 and 0.0012
     /// over the Sun's mass shares 0.00573 and 0.00129 (Asplund et al. 2009).
-    /// Carbon and nitrogen and the s-process keep their old ratio to oxygen
-    /// (fudge register: no published set read for them yet).
+    /// Carbon (the CN channel; carbon is about four fifths of it in the Sun)
+    /// is Boyea, Johnson and Weinberg 2025's (arXiv:2511.20752) best fit with
+    /// FRUITY AGB yields: massive stars 22.3e-4 and AGB stars 4.8e-4 (FRUITY
+    /// 3.11e-4 times 1.55) per sun formed, against their oxygen 71.3e-4, so
+    /// 0.31 and 0.067 of the oxygen yield by mass; in solar units (their
+    /// Magg 2022 Sun, C 33.9e-4, O 73.3e-4) prompt carbon is 0.68 and AGB
+    /// carbon 0.146 of the oxygen yield, times our 2.62. The s-process keeps
+    /// its old ratio to oxygen (fudge register: no published set read yet).
     pub yield_alpha: f64,
     pub yield_fe_cc: f64,
+    /// Carbon from massive stars, prompt (solar units per sun formed).
+    pub yield_cn_cc: f64,
+    /// Carbon from AGB stars, delayed (solar units per sun formed).
     pub yield_cn: f64,
     pub yield_s: f64,
     pub yield_k40: f64,
@@ -153,7 +162,8 @@ impl Default for RingParams {
             drift_kms: 1.0,
             yield_alpha: 2.62,
             yield_fe_cc: 0.93,
-            yield_cn: 1.97,
+            yield_cn_cc: 1.77,
+            yield_cn: 0.38,
             yield_s: 1.97,
             yield_k40: 1.5,
             ia_per_mass: 2.2e-3,
@@ -683,6 +693,7 @@ pub fn evolve(gal: &Galaxy, gp: &GalaxyParams, seed: Seed, address: &Address) ->
             // Prompt enrichment from this step's massive stars.
             units[i][ALPHA] += p.yield_alpha * sf;
             units[i][FE] += p.yield_fe_cc * sf;
+            units[i][CN] += p.yield_cn_cc * sf;
             units[i][K40] += p.yield_k40 * sf;
             deaths[i].core_collapse += p.cc_per_mass * sf;
             // Delayed channels: every earlier step's stars, through the delay-time weights.

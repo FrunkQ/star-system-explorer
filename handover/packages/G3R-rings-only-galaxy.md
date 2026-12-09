@@ -52,10 +52,29 @@ about 0.3 dex above the median. Milky Way-mass star formation today is 2.4 to 4.
 
 ## Open gaps (not hidden)
 
-- Disc metals about 0.25 dex low near the Sun and the radial gradient too flat (-0.02 against -0.06 dex/kpc).
-- C/O low (carbon yields keep their old ratio to oxygen; fudge register).
-- A single quiet history at 1e12.5 to 1e13.5 can stay star-forming: its black hole never grows enough.
-- Satellites: under 80% of small survivors have stopped forming stars.
+Alex's yes of 9 Dec (time box: one more day, then land with gaps logged) covers landing these. No test was
+narrowed; each red below stays red in its test until the owner closes it.
+
+- **Disc metals about 0.25 dex low near the Sun, radial gradient too flat** (-0.02 against -0.06 dex/kpc), and
+  what follows from it: the Sun's age-mates at -0.28 (Wielen 1996 -0.17), solar gas 4.57 Gyr ago only near the
+  centre, no green band 5 Gyr ago, the patch clock's fit (tau at its 100 Gyr cap). Measured cause: the gas the hot
+  halo drops back is the disc's own wind gas (Henriques loading about 7 at this mass, back within 0.3 Gyr), so it
+  lands at 0.7 solar over an exponential of the halo's landing scale (5.2 kpc today against a measured stellar disc
+  of 2.2 kpc); the outer disc sits on that floor (-0.22) and the local enrichment on top is small. Tried and
+  reverted: a radial gas inflow growing with radius (Yates et al. 2021, 0.6 km/s per kpc: gradient -0.020 to
+  -0.022), and Henriques 2015's full reheat-to-hot-halo plus energy-driven ejection (S20, S21: dwarfs starve,
+  M*/Mh at 1e10.5 falls to 3e-4). Owner: GW1 (supply from the web): fresh gas arriving cold along filaments lands
+  pristine and outside in, which is the missing low-metal floor; re-measure after it.
+- **Big quiet haloes stay star-forming** (the biggest web galaxy, 5e13, SFR 20; a single 1e12.5 history flickers):
+  black holes reach 0.1 to 0.2% of their bulges (Kormendy and Ho 2013: about 0.5%) because the median smooth
+  histories carry no major mergers to feed them. Owner: GW1 (one merger tree with dated mergers).
+- **Satellites**: 69 of 123 small survivors have stopped forming stars (Wetzel, Tollerud and Weisz 2015: nearly
+  all). Infall's gas stripping, not touched here.
+- **Gaia-Sausage-like meal**: the host's gas metals drop to 0.83 of their value at the meal (test wants below 0.8);
+  the host's gas at 3.8 Gyr is about 1.9e10.
 - Kernel test `our_galaxy_s_satellites_are_its_surviving_subhaloes`: the 1.5 r200 bound is the splashback radius
   in R_200m units applied to r_200c. The published bound is about 2.5 r_200c (Gill et al. 2005); a limit change is
   Alex's call.
+
+Closed in the time box: C/O (0.35 to 0.44) with a prompt carbon channel from massive stars (Boyea, Johnson and
+Weinberg 2025 best fit; see rings.rs yield_cn_cc).
