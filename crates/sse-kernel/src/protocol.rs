@@ -5682,6 +5682,12 @@ pub enum Response {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         refused: Option<String>,
+        /// The standard parts (shipped with the app) the made pack's designs
+        /// are built from, so the app can draw them on the listing's cover.
+        /// Presentation only: never part of what is sent.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown[]", optional)]
+        drawn: Option<Vec<serde_json::Value>>,
     },
     UniverseOpened {
         root: String,

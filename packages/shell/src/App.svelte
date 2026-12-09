@@ -18,7 +18,7 @@
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -620,6 +620,7 @@
       ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
     };
     ws.credits = creditsFrom(save.workspace.credits).credits;
+    ws.homes = Array.isArray(save.workspace.homes) ? save.workspace.homes.filter((h) => !!h && typeof h.thing === "string" && typeof h.pack === "string") : [];
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
     takeMade(save.workspace.made);
     // The seat plan goes back to the table once the share is made (it is made after the reopen).
@@ -647,7 +648,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -717,7 +718,25 @@
   let campaignDialog: HTMLDialogElement | undefined = $state();
   // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
   let publishDialog: HTMLDialogElement | undefined = $state();
-  const publishSheet = new PublishSheet({ session: () => session, save: () => currentSave(), fileSave, fromStore: cameFromExplorers, offer: offerBytes, appVersion: APP_VERSION });
+  const publishSheet = new PublishSheet({
+    session: () => session,
+    save: () => currentSave(),
+    fileSave,
+    fromStore: cameFromExplorers,
+    offer: offerBytes,
+    appVersion: APP_VERSION,
+    // The listing's pictures: the view as the GM sees it (a campaign's drawn cover), the campaign's own photos and art,
+    // and the maker's added pictures kept as the campaign's art.
+    view: async (width, height) => (await handles.find((h) => h.port)?.port?.still({ width, height }))?.canvas ?? null,
+    pictures: async () => (await listAssets()).filter((a) => a.kind === "photo" || a.kind === "art"),
+    homes: () => ws.homes ?? [],
+    keepHomes: (h) => ((ws.homes = h), ws.revision++),
+    keepPicture: async (blob, name) => {
+      const a: Asset = { id: assetId("art"), kind: "art", mime: blob.type, sha256: "", bytes: blob.size, created: new Date().toISOString(), title: name, name, blob };
+      await keepAsset(a);
+      return a;
+    },
+  });
   // Each opening reads Your data afresh (a save may have been set aside since the page loaded).
   let campaignOpens = $state(0);
   function openCampaign(pick = false) {
@@ -2435,6 +2454,16 @@
     publishSet: (field, value) => publishSheet.set(field, value),
     publishConnect: () => publishSheet.connect(),
     publishSaveFile: () => publishSheet.saveFile(),
+    publishAddPictures: () =>
+      new Promise((done) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/webp,image/jpeg,image/png";
+        input.multiple = true;
+        input.onchange = () => void publishSheet.addPictures([...(input.files ?? [])]).then(done);
+        input.oncancel = () => done(undefined);
+        input.click();
+      }),
     publishSend: (release) => publishSheet.send(release),
     publishRelease: () => publishSheet.release(),
     publishClose: () => {
@@ -2456,7 +2485,7 @@
   });
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {

@@ -6,10 +6,12 @@
 // (or the same press when nothing is wrong). Shapes agreed with the Explorers builder in project file
 // sse4/push/store-push-api.md. Nothing here publishes on its own: every step is a screen command a person runs.
 import { EXPLORERS_ORIGIN } from "./pack-needs.ts";
+import type { PushPicture } from "./push-pictures.ts";
 import { builtOnList, type BuiltOn } from "./pack-label.ts";
-import { campaignForPush, packForPush, type Left } from "./push-goes.ts";
+import { builtOnFor, campaignForPush, packForPush, type Left } from "./push-goes.ts";
 import { gzipText } from "./zip.ts";
 import { toBase64 } from "./chronicle-pack.ts";
+import type { PackDoc } from "./physics.ts";
 
 export type PushPlace = "app" | "store" | "mine" | "file";
 
@@ -47,7 +49,15 @@ export interface PushPlan {
   whole_only: string[];
   whole: string[];
 }
-export interface PushPlanned { plan: PushPlan; pack?: Record<string, unknown>; fingerprint?: string; renamed?: Record<string, string>; refused?: string }
+export interface PushPlanned {
+  plan: PushPlan;
+  pack?: Record<string, unknown>;
+  fingerprint?: string;
+  renamed?: Record<string, string>;
+  refused?: string;
+  /** The standard parts the made pack's designs use, to draw them on the cover (never sent). */
+  drawn?: unknown[];
+}
 
 /** The campaign's own designs, as the kernel names their pseudo-pack. */
 export const CAMPAIGN_DESIGNS = "campaign.designs";
@@ -152,10 +162,10 @@ async function storeCall(path: string, token: string, body: unknown, get: Fetch,
 }
 
 /** Send files to the store, staged privately; with `release`, released in the same call when the store finds nothing wrong. */
-export function sendPush(token: string, files: PushFile[], listing: PushListing, o: { release?: boolean; get?: Fetch } = {}): Promise<StoreAnswer> {
+export function sendPush(token: string, files: PushFile[], listing: PushListing, o: { release?: boolean; get?: Fetch; pictures?: PushPicture[] } = {}): Promise<StoreAnswer> {
   // `attest`: the sheet's rights statement, ticked by the person (the store refuses a push without it). The first file
-  // is the pick: the listing's fields go to it.
-  return storeCall("/api/v4/push", token, { files, listing, attest: true, ...(o.release ? { release: true } : {}) }, o.get ?? fetch);
+  // is the pick: the listing's fields go to it. Pictures (push-pictures.ts) ride beside the files, the cover marked.
+  return storeCall("/api/v4/push", token, { files, listing, attest: true, ...(o.pictures?.length ? { pictures: o.pictures } : {}), ...(o.release ? { release: true } : {}) }, o.get ?? fetch);
 }
 
 /** Release a staged push: every file public in one act, or none. */
@@ -235,4 +245,87 @@ export function statedFigures(pack: unknown): Record<string, Record<string, numb
     if (Object.keys(f).length) out[`designs/${d.id}`] = f;
   }
   return out;
+}
+
+// One home (PS3, design section 5): once a thing is published it stays in the pack it first went out in. The campaign
+// keeps, for each of its things that went out, the pack and version it went out in and the id it went out as, so the
+// next push of that thing grows the same pack by a version, never a second pack under another name.
+export interface PushHome {
+  /** The thing as the campaign knows it (`designs/wayfarer`). */
+  thing: string;
+  /** The pack it went out in, and that pack's version then. */
+  pack: string;
+  version: string;
+  /** The id it went out as (`alex.wayfarer`). */
+  as: string;
+  /** When it was released (ISO). */
+  at: string;
+}
+
+/** The next version for a pack that grows: a minor step (things were added or changed; never a major by default). */
+export function nextVersion(v: string): string {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+  return m ? `${m[1]}.${Number(m[2]) + 1}.0` : "0.1.0";
+}
+
+/** The home the picked things share, if they have one: every picked thing that has a home names the same pack. */
+export function homeOfPick(homes: readonly PushHome[], pick: readonly string[]): { pack: string; version: string } | null {
+  const found = pick.map((t) => homes.filter((h) => h.thing === t).sort((a, b) => (a.at < b.at ? 1 : -1))[0]).filter((h): h is PushHome => !!h);
+  if (!found.length) return null;
+  const packs = new Set(found.map((h) => h.pack));
+  if (packs.size !== 1) return null;
+  const newest = found.sort((a, b) => (a.version < b.version ? 1 : -1))[0]!;
+  return { pack: newest.pack, version: newest.version };
+}
+
+/** The homes after a release: each of the campaign's own things that went (picked or came along) now lives in that pack. */
+export function homesAfter(homes: readonly PushHome[], plan: PushPlan, renamed: Readonly<Record<string, string>>, pack: string, version: string, at: string): PushHome[] {
+  const out = [...homes];
+  const own = [...plan.goes, ...plan.comes].filter((g) => g.pack === CAMPAIGN_DESIGNS || g.pack.startsWith("local.") || g.pack.startsWith("campaign."));
+  for (const g of own) {
+    const slash = g.thing.lastIndexOf("/");
+    const id = g.thing.slice(slash + 1);
+    const as = renamed[id] ?? id;
+    const i = out.findIndex((h) => h.thing === g.thing);
+    const h = { thing: g.thing, pack, version, as, at };
+    if (i >= 0) out[i] = h;
+    else out.push(h);
+  }
+  return out;
+}
+
+// Credit on copies (PS6, design section 6): a thing copied from someone else's work carries that work in `built_on`.
+// A design opened from a pack's ship and kept says so in `made.build.from` (the catalogue ship it was opened from) or
+// `made.of`; when that ship lives in a pack that is not the app's own and not the maker's, the pack is credited.
+/** The packs a made pack's designs were copied from, as built-on entries, given the open packs and their places. */
+export function copiedFrom(made: unknown, packs: readonly { pack: PackDoc; place: PushPlace }[]): BuiltOn[] {
+  const designs = isObj(made) && isObj(made.provides) && isObj(made.provides.other) && Array.isArray(made.provides.other.designs) ? made.provides.other.designs : [];
+  const from = new Set<string>();
+  for (const d of designs) {
+    if (!isObj(d) || !isObj(d.made)) continue;
+    if (typeof d.made.of === "string") from.add(d.made.of);
+    if (isObj(d.made.build) && typeof d.made.build.from === "string") from.add(d.made.build.from);
+  }
+  let out: BuiltOn[] = [];
+  for (const id of from) {
+    const holder = packs.find((p) => p.place !== "app" && p.place !== "mine" && holds(p.pack, id));
+    if (!holder) continue;
+    const doc = holder.pack as unknown as Record<string, unknown>;
+    const about = isObj(doc.about) ? doc.about : {};
+    const maker = isObj(about.maker) && typeof about.maker.name === "string" ? about.maker.name : typeof about.maker === "string" ? about.maker : undefined;
+    out = builtOnFor({ pack: holder.pack.id, version: String(doc.version ?? "0.0.0"), ...(maker ? { maker } : {}), ...(typeof doc.licence === "string" ? { licence: doc.licence } : {}), built_on: builtOnOf(doc) }, out);
+  }
+  return out;
+}
+
+/** Whether a pack holds a thing of this id in any family (ships, designs, examples, parts...). */
+function holds(pack: unknown, id: string): boolean {
+  const other = isObj(pack) && isObj(pack.provides) && isObj(pack.provides.other) ? pack.provides.other : {};
+  const seen = (v: unknown, depth: number): boolean => {
+    if (depth > 3) return false;
+    if (Array.isArray(v)) return v.some((x) => (isObj(x) && x.id === id) || seen(x, depth + 1));
+    if (isObj(v)) return Object.entries(v).some(([k, x]) => k === id || seen(x, depth + 1));
+    return false;
+  };
+  return seen(other, 0);
 }
