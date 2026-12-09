@@ -538,6 +538,12 @@ impl crate::Kernel {
                     aboard: None,
                 },
             );
+            // YD19: its states must name the build's own mounts and poses.
+            let sums = sums.and_then(|s| {
+                crate::ship_states::check(&d, &with_set)
+                    .map(|_| s)
+                    .map_err(|m| crate::err("bad_design", m))
+            });
             designs.push(match sums {
                 Ok(s) => json!({"design": d.id, "name": d.name, "sums": true, "fictional": fictional, "record": s["record"]}),
                 Err(e) => json!({"design": d.id, "name": d.name, "sums": false, "fictional": fictional, "error": message_of(&e)}),
