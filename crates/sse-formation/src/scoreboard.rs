@@ -76,6 +76,13 @@ struct Sample {
     books: bool,
     inside_star: usize,
     hot_neptunes: usize,
+    /// Two or more Kepler-like planets in the end.
+    multi: bool,
+    /// A Kepler-like neighbour pair within 3% wide of a first- or second-order resonance in the end.
+    near_sys: bool,
+    /// Held a resonant chain when the gas went, and when (after the gas) it broke.
+    chained: bool,
+    broke_after: Option<f64>,
 }
 
 fn period_days(a_au: f64, host: f64) -> f64 {
@@ -84,6 +91,7 @@ fn period_days(a_au: f64, host: f64) -> f64 {
 
 const SUN_RADIUS_AU: f64 = 0.004_650_47;
 const FIRST_ORDER: [f64; 4] = [2.0, 1.5, 4.0 / 3.0, 5.0 / 4.0];
+const SECOND_ORDER: [f64; 3] = [3.0, 5.0 / 3.0, 7.0 / 5.0];
 
 fn sun_like(n: u64) -> Sample {
     let fits = crate::hurley::Fits::new(crate::hurley::Z_SUN);
@@ -96,6 +104,8 @@ fn sun_like(n: u64) -> Sample {
     let sys = system(n);
     let u = upheave(&Seed::from_text("f3-population"), &sys, &disc, &g);
     s.books = g.budget_closes() && u.budget.closes();
+    s.chained = u.priming.chained;
+    s.broke_after = u.priming.chain_break_myr.map(|t| t - g.end_myr);
     s.giant = u.worlds.iter().any(|w| w.is_giant() && w.a_au < 10.0);
     s.hot = u.worlds.iter().any(|w| w.is_giant() && w.a_au < 0.1);
     let r_star = fits.r_zams(1.0) * SUN_RADIUS_AU;
@@ -153,7 +163,15 @@ fn sun_like(n: u64) -> Sample {
         if FIRST_ORDER.iter().any(|q| r / q >= 1.0 && r / q < 1.03) {
             s.near += 1;
         }
+        if FIRST_ORDER
+            .iter()
+            .chain(SECOND_ORDER.iter())
+            .any(|q| r / q >= 1.0 && r / q < 1.03)
+        {
+            s.near_sys = true;
+        }
     }
+    s.multi = seen.len() >= 2;
     s
 }
 
@@ -435,6 +453,42 @@ pub fn board(n: u64) -> Vec<Row> {
         0.19,
         "share of neighbouring pairs within 3% wide of a first-order resonance",
         "15 +- 2% of mature pairs (Dai et al. 2024, AJ 168, 239); two standard errors",
+    );
+    // Systems with a near-commensurable pair, by age (Dai et al. 2024). A
+    // system whose chain still holds at that age counts; otherwise its
+    // end state decides. Ages: 50 Myr, 300 Myr, and the end.
+    let multis: Vec<&Sample> = samples.iter().filter(|s| s.multi).collect();
+    let nm = multis.len().max(1) as f64;
+    let at = |age: f64| {
+        multis
+            .iter()
+            .filter(|s| (s.chained && s.broke_after.is_none_or(|t| t > age)) || s.near_sys)
+            .count() as f64
+            / nm
+    };
+    row(
+        "resonant_systems_young",
+        at(50.0),
+        0.60,
+        1.0,
+        "share of multi-planet systems with a pair near a first- or second-order resonance at 50 Myr",
+        "86 +- 13% under 100 Myr (Dai et al. 2024, AJ 168, 239); two standard errors",
+    );
+    row(
+        "resonant_systems_adolescent",
+        at(300.0),
+        0.14,
+        0.62,
+        "the same at 300 Myr",
+        "38 +- 12% at 0.1 to 1 Gyr (Dai et al. 2024, AJ 168, 239); two standard errors",
+    );
+    row(
+        "resonant_systems_mature",
+        at(f64::INFINITY),
+        0.17,
+        0.29,
+        "the same at the end",
+        "23 +- 3% over 1 Gyr (Dai et al. 2024, AJ 168, 239); two standard errors",
     );
     rows
 }

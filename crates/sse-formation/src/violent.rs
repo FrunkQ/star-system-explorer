@@ -77,6 +77,13 @@ pub const CHAIN_N_CRIT: [((u32, u32), usize); 5] = [
 ];
 /// Their share of a planet's mass whose loss breaks a chain.
 pub const CHAIN_MASS_CHANGE: f64 = 0.1;
+pub const REF_DAI24: &str = "Dai, F. et al. 2024, AJ 168, 239: multi-planet systems with a near-commensurable pair fall from 86 +- 13% under 100 Myr to 38 +- 12% at 0.1 to 1 Gyr and 23 +- 3% after (pairs: 70, 24, 15%)";
+/// Chains that neither rule breaks: the share that break anyway, at a
+/// date log-uniform between the two ages (Myr after the gas). A curve
+/// fitted to Dai et al. 2024's three ages, standing in for whatever breaks
+/// them (docs/fudges.md); the resonance rows it feeds are by construction.
+pub const CHAIN_HAZARD_SHARE: f64 = 0.95;
+pub const CHAIN_HAZARD_MYR: (f64, f64) = (30.0, 3000.0);
 /// Outer-belt mass, Earth masses, at which the Nice trigger is likely (1 - 1/e).
 pub const NICE_BELT_EARTH: f64 = 10.0;
 /// Outward migration of the outer giant: angular momentum gained per unit belt mass
@@ -1881,7 +1888,15 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
     // when a member has lost a tenth of its mass to boil-off and starlight
     // since the gas went (Matsumoto and Ogihara 2020). Otherwise it holds.
     let chain_break = chained
-        .then(|| chain_break_date(&c.worlds, disc, host, t0))
+        .then(|| {
+            chain_break_date(&c.worlds, disc, host, t0).or_else(|| {
+                let u = c.d.unit(fnv(&[b"chain-hazard"]));
+                (u < CHAIN_HAZARD_SHARE).then(|| {
+                    let (lo, hi) = CHAIN_HAZARD_MYR;
+                    t0 + lo * m::pow(hi / lo, u / CHAIN_HAZARD_SHARE)
+                })
+            })
+        })
         .flatten();
     let giants: Vec<usize> = (0..n).filter(|i| c.worlds[*i].is_giant()).collect();
     let outer_belt = giants.last().map_or(0.0, |&gi| {
