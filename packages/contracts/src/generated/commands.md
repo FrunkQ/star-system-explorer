@@ -2039,6 +2039,8 @@ TV14: can this ship fly this itinerary? The same planner the flight computer fli
 | `stops` | `Vec<sse_nav::canfly::Stop>` | required |  |
 | `cargo_t` | `Option<f64>` | optional |  |
 | `depart_s` | `Option<f64>` | optional |  |
+| `window_days` | `Option<f64>` | optional | The longest each stop may wait for its window, days (default: the pack's in-system window). A shorter wait is a narrower, quicker search. |
+| `direct` | `Option<bool>` | optional | Judge each stop as one leg straight there, with no refuelling stops between (as `fly` commits them); a much smaller search. |
 | `fixture` | `Option<String>` | optional |  |
 | `nav` | `Option<serde_json::Value>` | optional |  |
 | `system` | `Option<String>` | optional |  |
@@ -2097,12 +2099,12 @@ RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each l
 | argument | type | | what |
 |---|---|---|---|
 | `construct` | `String` | required |  |
-| `ship` | `serde_json::Value` | required | A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers; a program's ship is worked out from its construct in RO2). |
+| `ship` | `Option<serde_json::Value>` | optional | A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers). Absent: the construct's own ship, from its `construct.design` (summed as `ship_sums` sums it) or its `construct.nav_ship` template. |
 | `from` | `String` | required | Where it starts (a body address or name). |
 | `stops` | `Vec<serde_json::Value>` | required | The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds). |
 | `drive` | `Option<String>` | optional | `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg. |
 | `max_leg_days` | `Option<f64>` | optional | The longest leg it takes, waiting included, days. |
-| `depart_s` | `f64` | required | When it is free to leave the first place (universe seconds). |
+| `depart_s` | `i64` | required | When it is free to leave the first place (universe seconds). |
 | `accel_g` | `Option<f64>` | optional | The thrust for torch legs, g (as `commit_flight`). |
 | `writer` | `Option<String>` | optional |  |
 | `at_s` | `i64` | required |  |
@@ -2213,11 +2215,11 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 ## `set_campaign_now`
 
-Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back.
+Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
-- trivial, writes (shared); touches clock, record
+- light, writes (shared); touches clock, record, flights, system
 - Answers: `campaign_now_is`
-- Edge: one universe event
+- Edge: one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget
 
 | argument | type | | what |
 |---|---|---|---|

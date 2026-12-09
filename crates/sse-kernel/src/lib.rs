@@ -206,6 +206,8 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]

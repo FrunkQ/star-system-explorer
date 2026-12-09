@@ -10,11 +10,11 @@ use crate::protocol::args;
 use crate::*;
 
 /// Seconds in a day (the planner's own day).
-const DAY_S: f64 = 86_400.0;
+const DAY_S: f64 = sse_core::sheet::DAY;
 
 /// The most a stop's hold stretches at full slack and the highest draw:
 /// 1 doubles it (ship roles design 4.3, "Bob at worst doubles his stay").
-/// A pack number when base-ship-roles lands (RO2); until then this default.
+/// A default for now; a pack number when a pack needs another.
 pub(crate) const MAX_SLACK: f64 = 1.0;
 
 /// Discipline when neither the ship nor its owner has one (design 4.3).
@@ -122,6 +122,12 @@ pub(crate) fn lateness(seed: &Seed, c: &Address, slack: f64, stop_count: u64) ->
     slack * d.unit(stop_count) * MAX_SLACK
 }
 
+/// A whole-second date as the planner's double (`plan_route` and `can_fly`
+/// take seconds as JSON numbers), exact through `Instant::since`.
+fn api_seconds(t: i64) -> f64 {
+    sse_core::time::Instant::seconds(t).since(sse_core::time::Instant::ORIGIN)
+}
+
 impl Kernel {
     pub(crate) fn fly(
         &mut self,
@@ -155,15 +161,16 @@ impl Kernel {
         if stops.is_empty() {
             return Err(err("bad_request", "fly needs at least one stop"));
         }
-        if !depart_s.is_finite() {
-            return Err(err("bad_request", "depart_s is a universe second"));
-        }
         let stops = stops
             .iter()
             .enumerate()
             .map(|(i, s)| stop_of(i, s))
             .collect::<Result<Vec<_>, _>>()?;
         let c = in_universe(&self.universe()?.root, &construct)?;
+        let ship = match ship {
+            Some(s) => s,
+            None => self.ship_of_construct(&c, at_s)?,
+        };
 
         // Judged first, the whole itinerary with the tanks carried on: a no flies nothing.
         let judged = self.can_fly(args::CanFly {
@@ -177,7 +184,10 @@ impl Kernel {
                 })
                 .collect(),
             cargo_t: None,
-            depart_s: Some(depart_s),
+            depart_s: Some(api_seconds(depart_s)),
+            window_days: max_leg_days,
+            // The legs fly commits go straight to each stop: judge those.
+            direct: Some(true),
             fixture: fixture.clone(),
             nav: nav.clone(),
             system: system.clone(),
@@ -220,10 +230,7 @@ impl Kernel {
         // Each leg planned from where the last one left it, back to back.
         let mut legs = vec![];
         let mut holds = vec![];
-        // Whole seconds from here on; the API's double is only rebuilt as
-        // the request's own date plus a span.
-        let t0 = depart_s.round() as i64;
-        let mut t = t0;
+        let mut t = depart_s;
         let mut here = from.clone();
         for (i, s) in stops.iter().enumerate() {
             let planned = self.plan_route(args::PlanRoute {
@@ -235,8 +242,10 @@ impl Kernel {
                 ship: ship.clone(),
                 from: serde_json::Value::String(here.clone()),
                 to: Some(serde_json::Value::String(s.to.clone())),
-                depart_s: Some(depart_s + (t - t0) as f64),
-                window_days: None,
+                depart_s: Some(api_seconds(t)),
+                // A leg can take no longer than its limit, waiting included,
+                // so no window past it is worth searching.
+                window_days: max_leg_days,
                 prefer: Some(prefer.into()),
                 rescue: None,
                 aim: None,
@@ -346,6 +355,213 @@ impl Kernel {
             slack,
             slack_from,
             record_hash,
+        })
+    }
+}
+
+/// What a tick of the orders did: the report line and the next wake.
+pub(crate) struct OrdersFlown {
+    pub line: serde_json::Value,
+    pub wake_s: Option<i64>,
+}
+
+/// A kept value at `a` as of `at_s` as JSON, when one was set.
+fn kept_json(
+    u: &Universe,
+    reg: &sse_record::Registry,
+    a: &Address,
+    kind: &str,
+    at_s: i64,
+) -> Option<serde_json::Value> {
+    sse_record::kept_at(&u.record, reg, a, UniverseTime::seconds(at_s))
+        .into_iter()
+        .find(|k| k.kind == kind)
+        .and_then(|k| serde_json::to_value(&k.value).ok())
+}
+
+/// A standing stop as `fly` takes it: a bare place name or `{to, aim?, hold_days?}`.
+fn order_stop(v: &serde_json::Value) -> serde_json::Value {
+    match v {
+        serde_json::Value::String(to) => serde_json::json!({ "to": to }),
+        other => other.clone(),
+    }
+}
+
+/// The system a construct is in: the nearest `sys:` above it.
+fn system_of(c: &Address) -> Option<String> {
+    let text = c.to_string();
+    let i = text.find("/sys:")?;
+    let rest = &text[i + 1..];
+    let end = rest.find('/').map_or(text.len(), |j| i + 1 + j);
+    Some(text[..end].to_string())
+}
+
+impl Kernel {
+    /// The construct's own ship (RO2): its kept design summed as
+    /// `ship_sums` sums it (`construct.design` `{design}`), else the nav
+    /// ship template it names (`construct.nav_ship`).
+    pub(crate) fn ship_of_construct(
+        &mut self,
+        c: &Address,
+        at_s: i64,
+    ) -> Result<serde_json::Value, Response> {
+        let (design, nav_ship) = {
+            let u = self.universe()?;
+            let st = u.chronicle.state_at(UniverseTime::seconds(at_s));
+            let design = match st.get(c, "construct.design") {
+                Some(sse_core::cbor::Value::Map(m)) => match m.get("design") {
+                    Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let nav_ship = match st.get(c, "construct.nav_ship") {
+                Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
+                _ => None,
+            };
+            (design, nav_ship)
+        };
+        if let Some(id) = design {
+            let ask: Request = serde_json::from_value(
+                serde_json::json!({"op": "ship_sums", "design": id, "at_s": at_s}),
+            )
+            .expect("a design and a date are a whole ship_sums ask");
+            let sums = self.dispatch(ask)?;
+            let Response::ShipSumsAre { sums } = sums else {
+                return Err(err("internal", "ship_sums gave no sums"));
+            };
+            return Ok(sums["record"].clone());
+        }
+        nav_ship.map(serde_json::Value::String).ok_or_else(|| {
+            err(
+                "no_ship",
+                format!("{c} has no ship: give it a design (construct.design) or a nav ship (construct.nav_ship)"),
+            )
+        })
+    }
+
+    /// One tick of a ship's standing orders (RO2, design 4.4 and 4.5): fly
+    /// the next `orders.horizon` of its `orders.stops` from where the last
+    /// one left it, leaving now, count them in `orders.stops_made`, and wake
+    /// when the last of them has been held. Orders done (`once`, all made)
+    /// fly nothing and sleep.
+    pub(crate) fn fly_orders(
+        &mut self,
+        c: &Address,
+        at_s: i64,
+        program: &str,
+        fixture: Option<String>,
+    ) -> Result<OrdersFlown, Response> {
+        let reg = self.observe.record.clone();
+        let (stops, made, looped, horizon, drive, max_leg_days, home) = {
+            let u = self.universe()?;
+            let stops: Vec<serde_json::Value> = kept_json(u, &reg, c, "orders.stops", at_s)
+                .and_then(|v| v.as_array().cloned())
+                .unwrap_or_default();
+            let made = kept_number(u, &reg, c, "orders.stops_made", at_s)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map_or(0usize, |n| n as usize);
+            let looped = kept_json(u, &reg, c, "orders.repeat", at_s).is_some_and(|v| v == "loop");
+            let horizon = kept_number(u, &reg, c, "orders.horizon", at_s)
+                .map_or(2, |h| h.clamp(1.0, 8.0) as usize);
+            let drive = kept_json(u, &reg, c, "orders.drive", at_s)
+                .and_then(|v| v.as_str().map(str::to_string));
+            let max_leg_days = kept_number(u, &reg, c, "orders.max_leg_days", at_s);
+            let home = kept_json(u, &reg, c, "orders.home", at_s)
+                .and_then(|v| v.as_str().map(str::to_string));
+            (stops, made, looped, horizon, drive, max_leg_days, home)
+        };
+        if stops.is_empty() {
+            return Err(err("no_orders", format!("{c} has no orders.stops to fly")));
+        }
+        let n = stops.len();
+        let next: Vec<serde_json::Value> = (made..made + horizon)
+            .filter_map(|i| {
+                if looped {
+                    Some(order_stop(&stops[i % n]))
+                } else {
+                    stops.get(i).map(order_stop)
+                }
+            })
+            .collect();
+        if next.is_empty() {
+            return Ok(OrdersFlown {
+                line: serde_json::json!({"orders": "done", "stops_made": made}),
+                wake_s: None,
+            });
+        }
+        let place = |v: &serde_json::Value| v["to"].as_str().map(str::to_string);
+        let from = if made > 0 {
+            place(&order_stop(&stops[(made - 1) % n]))
+        } else if looped {
+            place(&order_stop(&stops[n - 1]))
+        } else {
+            home
+        }
+        .ok_or_else(|| {
+            err(
+                "no_orders",
+                format!("{c} has no place to start from: set orders.home"),
+            )
+        })?;
+        let system = if fixture.is_some() {
+            None
+        } else {
+            Some(
+                system_of(c)
+                    .ok_or_else(|| err("no_orders", format!("{c} is in no system to fly in")))?,
+            )
+        };
+        let flown = self.fly(args::Fly {
+            construct: c.to_string(),
+            ship: None,
+            from: from.clone(),
+            stops: next.clone(),
+            drive,
+            max_leg_days,
+            depart_s: at_s,
+            accel_g: None,
+            writer: Some(format!("program.{program}")),
+            at_s,
+            fixture,
+            nav: None,
+            system,
+        })?;
+        let Response::Flown { flight, holds, .. } = flown else {
+            return Err(err("internal", "fly gave no flight"));
+        };
+        let wake_s = holds
+            .as_array()
+            .and_then(|h| h.last())
+            .and_then(|h| h["leave_s"].as_i64());
+        let now_made = made + next.len();
+        {
+            let u = self.universe()?;
+            sse_record::set_kept(
+                &mut u.record,
+                &reg,
+                &sse_record::KeptSet {
+                    address: c.clone(),
+                    kind: "orders.stops_made".into(),
+                    value: Some(sse_core::cbor::Value::Int(now_made as i128)),
+                    writer: format!("program.{program}"),
+                    reason: Some(format!("flew {} stop(s) from {from}", next.len())),
+                    causes: vec![],
+                },
+                UniverseTime::seconds(at_s),
+                &sse_chronicle::Publisher::new("program", program, "1"),
+            )
+            .map_err(|e| err("record", e.to_string()))?;
+        }
+        Ok(OrdersFlown {
+            line: serde_json::json!({
+                "flight": flight,
+                "from": from,
+                "stops": next.iter().filter_map(place).collect::<Vec<_>>(),
+                "stops_made": now_made,
+                "holds": holds,
+            }),
+            wake_s,
         })
     }
 }

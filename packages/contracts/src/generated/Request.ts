@@ -267,16 +267,29 @@ aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?:
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
+/**
+ * The longest each stop may wait for its window, days (default: the
+ * pack's in-system window). A shorter wait is a narrower, quicker search.
+ */
+window_days?: number, 
+/**
+ * Judge each stop as one leg straight there, with no refuelling
+ * stops between (as `fly` commits them); a much smaller search.
+ */
+direct?: boolean, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
 /**
  * The course list's dials and window (as `plan_route`), so each
  * place is worded from the course the list recommends.
  */
 dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, window_days?: number, } | { "op": "commit_flight", construct: string, legs: unknown[], accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "fly", construct: string, 
 /**
- * A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers; a program's ship is worked out from its construct in RO2).
+ * A ship template id or a ship record, as `can_fly` takes it (the
+ * GM's own numbers). Absent: the construct's own ship, from its
+ * `construct.design` (summed as `ship_sums` sums it) or its
+ * `construct.nav_ship` template.
  */
-ship: unknown, 
+ship?: unknown, 
 /**
  * Where it starts (a body address or name).
  */
@@ -296,7 +309,7 @@ max_leg_days?: number,
 /**
  * When it is free to leave the first place (universe seconds).
  */
-depart_s: number, 
+depart_s: bigint, 
 /**
  * The thrust for torch legs, g (as `commit_flight`).
  */

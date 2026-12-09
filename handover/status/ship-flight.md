@@ -30,7 +30,8 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV20 the place picker: one shared component (Alex, question 24) for the destination, itinerary stops and the GM's Move of any construct; the system chart in pick mode and the places list with verdicts | done 1 Dec, `packages/TV15-TV20.md` (PR pending kernel PR 893); the globe close-in for any ground point, chosen orbits and the dive's depth picker left | "Build the flight computer screens" |
 | TV21 another star as a destination | proposed 1 Dec (section 8D) | travel with the shell |
 | RO1 standing orders as kept values, op `fly` (can_fly + plan_route + commit_flight in one step), tardiness from discipline (ship, owner, 0.5) | done 9 Dec, `packages/RO1-fly.md`; design `design/SSE4-ships-by-role-design.md` | "Build an Expanse fan pack" |
-| RO2 wakes on the campaign clock, the route program (base-ship-roles), construct-to-ship resolver; RO3 to RO5 per the design | RO2 next; RO3 to RO5 proposed | "Build an Expanse fan pack" (RO2) |
+| RO2 wakes on the campaign clock, the route program (base-ship-roles), construct-to-ship resolver | done 9 Dec, `packages/RO2-wakes.md` | "Build an Expanse fan pack" |
+| RO3 to RO6 per the design (orders on the ship card, ship roles on blocks, what a ship knows, ship functions, reactive roles, long jumps) | proposed | per the design |
 | RS3b the Sol today pack's 79 placeholder stretches given elements or drawn as a stated join (note section 10B) | proposed | spaceflight pack thread |
 
 1 Dec 2026: Alex on the flight film and HUD mock-up, 19:17: "Looks good... It's coming together", and 19:19: "Push to be created. Once done", read by the coordinator as build once the end-to-end design (section 8D) is on main, which it is (PR 887). Build order for one flight end to end: TV2, TV10; TV14; TV15 (then TV19, TV16); TV20; TV7 then TV6; TV11 or TV12, then TV13. Builder threads are named by the coordinator.

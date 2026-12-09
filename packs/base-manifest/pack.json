@@ -88,7 +88,7 @@
             "range": [0.0, 1e15],
             "unit": "t",
             "tier": "scanned",
-            "writers": ["gm"],
+            "writers": ["gm", "program.*"],
             "describes": "reaction mass in this ship's tanks now, tonnes; full (its own wet less dry mass) when never set"
           },
           {
@@ -185,7 +185,7 @@
             "range": [0.0, 1e15],
             "default": 0,
             "tier": "surveyed",
-            "writers": ["gm"],
+            "writers": ["gm", "program.*"],
             "describes": "how many of its stops it has made: where it is in its orders, and the count its lateness is drawn on"
           }
         ]

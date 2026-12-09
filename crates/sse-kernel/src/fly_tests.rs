@@ -38,8 +38,9 @@ fn open() -> Kernel {
     k
 }
 
+/// The record's head (no read op answers it, so straight from the universe).
 fn record_hash(k: &mut Kernel) -> J {
-    ask(k, json!({"op": "state_hash"}))
+    J::String(k.universe.as_ref().expect("a universe").record.head().hex())
 }
 
 fn set_kept(k: &mut Kernel, a: &str, kind: &str, value: J) {
@@ -180,7 +181,7 @@ fn a_no_flies_nothing_and_says_why() {
     let r = ask(
         &mut k,
         json!({"op": "fly", "construct": SHIP, "ship": "fusion-torch", "from": "Earth",
-            "stops": [{"to": "Neptune"}], "max_leg_days": 1.0, "depart_s": T0 as f64, "at_s": 0, "fixture": "sol"}),
+            "stops": [{"to": "Neptune"}], "max_leg_days": 1.0, "depart_s": T0, "at_s": 0, "fixture": "sol"}),
     );
     assert_eq!(r["code"], "cannot_fly", "{r}");
     assert!(r["message"].as_str().unwrap().contains("day limit"), "{r}");
@@ -193,7 +194,7 @@ fn a_no_flies_nothing_and_says_why() {
     let r = ask(
         &mut k,
         json!({"op": "fly", "construct": SHIP, "ship": "fusion-torch", "from": "Earth",
-            "stops": [{"to": "Mars"}], "drive": "warp", "depart_s": T0 as f64, "at_s": 0, "fixture": "sol"}),
+            "stops": [{"to": "Mars"}], "drive": "warp", "depart_s": T0, "at_s": 0, "fixture": "sol"}),
     );
     assert_eq!(r["code"], "bad_request", "{r}");
     assert_eq!(record_hash(&mut k), before);
