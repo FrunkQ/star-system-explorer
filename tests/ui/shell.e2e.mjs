@@ -116,7 +116,7 @@ try {
     await page.mouse.down();
     for (let k = 1; k <= 10; k++) await page.mouse.move(tx + ((tx - sx) * 0.35 * k) / 10, ty + ((ty - sy) * 0.35 * k) / 10);
     await page.mouse.up();
-    await page.waitForFunction(() => (n) => document.querySelectorAll("[data-event-id]").length >= n + 2, opening, { timeout: 5000 });
+    await page.waitForFunction((n) => document.querySelectorAll("[data-event-id]").length >= n + 2, opening, { timeout: 5000 });
     await page.waitForFunction((s0) => {
       const f = [...document.querySelectorAll("section[aria-label='Tarn'] .field")].find((x) => /^surface/i.test(x.textContent.trim()));
       const t = (f?.querySelector("input, output")?.value ?? f?.querySelector("output")?.textContent ?? "").replace(/−/g, "-").replace(/,/g, "");
@@ -130,6 +130,9 @@ try {
     await orbitIs("0.52 AU");
     await page.keyboard.press("Control+Shift+z");
     await orbitIs(`${orbitDragged} AU`);
+    // The card shows the redone value at once; the ruler inks it when its history read lands, after the screens'
+    // revision moves (at most a quarter second after a write since KR2c), so wait for the ink rather than count at once.
+    await page.waitForFunction((n) => document.querySelectorAll("[data-event-id]").length >= n + 4, opening, { timeout: 5000 }).catch(() => {});
     const events = await page.locator("[data-event-id]").count();
     assert.equal(events - opening, 4, "mass edit, drag, undo and redo are four inked events");
     await card.locator(".field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i }).click();
