@@ -49,6 +49,14 @@ export interface SurfaceMesh {
   flow?: Float32Array;
   /** A river's froth share per vertex (by its Froude number). Absent: none beyond the sea's own. */
   froth?: Float32Array;
+  /**
+   * Rock in true 3D at the ground (ground-solids.ts), 4 per vertex: across offset from the middle of its piece (m), the
+   * piece's half-width (m), depth below the rim (m), and the share of daylight that reaches it scattered (0..1).
+   * Absent: open ground, lit as usual.
+   */
+  cave?: Float32Array;
+  /** With `cave`, 3 per vertex: the piece's side unit vector x, y, and 1 where open to the sky, 2 where roofed. */
+  caveSide?: Float32Array;
   indices: Uint32Array;
   /** Drawn over lower layers where they overlap (a finer ring inside a coarser one). */
   layer: number;
@@ -381,7 +389,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const sunLight = sunLightOn(n, positionWorld);
     const skyLight = skyLightOn(n, positionWorld);
     const lampLight = lamps.lightOn(n, positionWorld);
-    const land = alb.mul(sunLight.add(skyLight).add(lampLight)).div(Math.PI);
+    // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
+    // leaves through the opening (the cut's cross-section, its rim at the depth given); the rest is light scattered in
+    // off the sunlit ground outside, at the vertex's share of daylight (fudge register, GU10-cave-daylight).
+    const cave = attribute("cave", "vec4");
+    const caveSide = attribute("caveSide", "vec3");
+    const isCave = caveSide.z.greaterThan(0.5);
+    const reach = cave.x.add(cave.z.mul(dot(vec2(uSun.x, uSun.y), vec2(caveSide.x, caveSide.y))).div(max(uSun.z, float(0.001))));
+    const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
+    const sunShare = select(isCave, select(caveSide.z.greaterThan(1.5), float(0), outOfCut), float(1));
+    const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
+    const land = alb.mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI);
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
     const wet = attribute("wet", "float");
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
@@ -598,6 +616,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         g.setAttribute("floor", new BufferAttribute(s.floor ?? Float32Array.from({ length: s.kernel_z.length }, (_, i) => s.albedo[i * 3 + 1]!), 1));
         g.setAttribute("flow", new BufferAttribute(s.flow ?? new Float32Array(s.kernel_z.length * 3), 3));
         g.setAttribute("froth", new BufferAttribute(s.froth ?? new Float32Array(s.kernel_z.length), 1));
+        g.setAttribute("cave", new BufferAttribute(s.cave ?? new Float32Array(s.kernel_z.length * 4), 4));
+        g.setAttribute("caveSide", new BufferAttribute(s.caveSide ?? new Float32Array(s.kernel_z.length * 3), 3));
         g.setIndex(new BufferAttribute(s.indices, 1));
         g.computeVertexNormals();
         g.computeBoundingSphere();

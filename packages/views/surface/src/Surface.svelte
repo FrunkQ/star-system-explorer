@@ -631,7 +631,10 @@
     g.kernel_z = g.z;
     if (g.cover !== 0) return g;
     const baked = clip ? clip.heightAt(x, y) : Number.NaN;
-    g.z = Number.isFinite(baked) ? baked : g.z - caveCut(openings, x, y);
+    // Where caves are true 3D pieces the ground stays whole under the walk (their openings are holes it can fall
+    // through, found by standAt); the old cut into the height stands only where they are not drawn. A level not yet
+    // baked round a fast eye reads the kernel's ground, never the cave floor.
+    g.z = Number.isFinite(baked) ? baked : solids.length ? g.z : g.z - caveCut(openings, x, y);
     // On a river's water (or its ice) the walk stands on the surface, not the carved bed.
     const rv = clip?.s.rivers;
     if (rv?.length) {

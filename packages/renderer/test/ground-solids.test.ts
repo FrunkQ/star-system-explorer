@@ -67,16 +67,32 @@ test("the surfaces face inward and are lit by the openings", () => {
     floors++;
   }
   assert.ok(floors > 10);
-  // Deep inside, far from any opening, the rock is drawn darker than at an opening.
-  const alb = cave.mesh.albedo;
+  // Deep inside, far from any opening, less daylight is scattered in than at an opening; no roofed rock sees the sun,
+  // and the open cut's rock is marked open to it.
+  const cv = cave.mesh.cave;
+  const sd = cave.mesh.caveSide;
   let dark = 1;
   let lit = 0;
+  let roofed = 0;
+  let open = 0;
   for (let k = 0; k < p.length / 3; k++) {
     const x = p[k * 3]!;
-    if (Math.abs(x - 450) < 15) dark = Math.min(dark, alb[k * 3]!);
-    if (Math.abs(x - 250) < 11) lit = Math.max(lit, alb[k * 3]!);
+    if (Math.abs(x - 450) < 15) dark = Math.min(dark, cv[k * 4 + 3]!);
+    if (Math.abs(x - 250) < 11) lit = Math.max(lit, cv[k * 4 + 3]!);
+    if (x > 400 && x < 500) roofed += sd[k * 3 + 2] === 2 ? 1 : 0;
+    if (x > 205 && x < 295) open += sd[k * 3 + 2] === 1 ? 1 : 0;
   }
   assert.ok(lit > 4 * dark, `${lit} ${dark}`);
+  assert.ok(roofed > 0 && open > 0, `roofed ${roofed} open ${open}`);
+  // The open cut's floor knows its place in the cross-section: 10 m either side of the middle, 30 m below the rim.
+  let floorSeen = 0;
+  for (let k = 0; k < p.length / 3; k++) {
+    if (!(p[k * 3]! > 205 && p[k * 3]! < 295 && Math.abs(p[k * 3 + 2]! - 70) < 0.5)) continue;
+    assert.ok(Math.abs(Math.abs(cv[k * 4]!) - 10) < 1e-6 && cv[k * 4 + 1] === 10, `across ${cv[k * 4]} half ${cv[k * 4 + 1]}`);
+    assert.ok(Math.abs(cv[k * 4 + 2]! - 30) < 0.5, `depth ${cv[k * 4 + 2]}`);
+    floorSeen++;
+  }
+  assert.ok(floorSeen > 0);
 });
 
 test("a passage rising to the ground opens there (a mouth), with no hole where rock is thick", () => {
@@ -129,4 +145,42 @@ test("the ground's hole mask marks every texel a hole reaches, and little else",
   for (let k = 0; k < out.length; k += 4) set += out[k]! > 0 ? 1 : 0;
   assert.ok(set < 0.05 * 512 * 512, `a small share of the mask is set (${set})`);
   assert.deepEqual(holeMaskOf([], out), [0, 0, -1, -1]);
+});
+
+test("where an open cut widens, rock closes the step between its walls (no slit to the ground beyond)", () => {
+  const [w] = caveSolids(
+    {
+      passages: [
+        {
+          id: "lava-tube@0.1.2.2",
+          kind: "lava-tube",
+          nodes: [
+            { x_m: 0, y_m: 0, ground_m: 100, floor_m: 70 },
+            { x_m: 100, y_m: 0, ground_m: 100, floor_m: 70 },
+            { x_m: 200, y_m: 0, ground_m: 100, floor_m: 70 },
+          ],
+          segments: [
+            { from: 0, to: 1, width_m: 20, height_m: 12, roofed: false },
+            { from: 1, to: 2, width_m: 30, height_m: 12, roofed: false },
+          ],
+        },
+      ],
+    },
+    ground,
+    () => [0.2, 0.2, 0.2],
+    1.7e6,
+  );
+  assert.ok(w);
+  const p = w.mesh.positions;
+  // Triangles in the joint's plane spanning the step on each side (from 10 to 15 m out).
+  const ix = w.mesh.indices;
+  for (const side of [-1, 1]) {
+    let faces = 0;
+    for (let t = 0; t < ix.length; t += 3) {
+      const v = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
+      if (!v.every((k) => Math.abs(p[k * 3]! - 100) < 1e-6 && side * p[k * 3 + 1]! > 9.99)) continue;
+      if (v.some((k) => Math.abs(side * p[k * 3 + 1]! - 15) < 1e-6)) faces++;
+    }
+    assert.ok(faces >= 2, `the step on side ${side} is closed (${faces} triangles)`);
+  }
 });

@@ -10,9 +10,11 @@
 // needs real 3D at the ground (an arch, a sea stack's undercut, ground inside a megastructure) is another producer
 // of the same record, not a new path through the ground or the renderer.
 //
-// Interiors are plain on purpose (Alex, 6 Dec: "topology NOW features Later"): rock coloured as the ground over it,
-// lit by a share of daylight that falls off with distance from the nearest opening (fudge register,
-// "ground-solids.ts daylight share"). Formations, wet rock, lamps and things to find come later.
+// Interiors are plain on purpose (Alex, 6 Dec: "topology NOW features Later"): rock coloured as the ground over it.
+// The sun reaches no roofed rock; in an open cut it reaches what its ray can see through the opening (the shader
+// works that out from each vertex's place in the cut's cross-section); the rest is light scattered in, at a share of
+// daylight that falls off with distance from the nearest opening (fudge register, GU10-cave-daylight). So a mouth
+// reads dark against the sunlit ground. Formations, wet rock, lamps and things to find come later.
 
 import { curveDrop } from "./surface-patch.ts";
 
@@ -44,7 +46,8 @@ export interface GroundSolid {
   kind: string;
   holes: Hole[];
   pieces: Piece[];
-  mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; indices: Uint32Array; layer: number };
+  /** `cave` and `caveSide` as gpu-surface.ts reads them: where the sun reaches inside, and the scattered share. */
+  mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; cave: Float32Array; caveSide: Float32Array; indices: Uint32Array; layer: number };
 }
 
 type Node = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
@@ -213,11 +216,17 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   };
   const pos: number[] = [];
   const alb: number[] = [];
+  const cav: number[] = [];
+  const cside: number[] = [];
   const idx: number[] = [];
   const rock = rockAt(nx(0), ny(0));
-  const vert = (x: number, y: number, z: number, share: number) => {
+  /** A vertex `off` metres across a piece of half-width `half` and side `sd`, `depth` below the rim; open or roofed. */
+  const vert = (x: number, y: number, z: number, share: number, off: number, half: number, depth: number, sd: readonly [number, number], open: boolean) => {
     pos.push(x, y, z - curveDrop(Math.hypot(x, y), radius_m));
-    alb.push(rock[0] * share, rock[1] * share, rock[2] * share);
+    alb.push(rock[0], rock[1], rock[2]);
+    cav.push(off, half, depth, share);
+    const l = Math.hypot(sd[0], sd[1]) || 1;
+    cside.push(sd[0] / l, sd[1] / l, open ? 1 : 2);
     return pos.length / 3 - 1;
   };
   /** A quad a, b, c, d (in order round it), wound so its face points along `want`. */
@@ -234,7 +243,9 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   const at = (q: P, end: 0 | 1, c: number, z: number, share: number) => {
     const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
     const sd = end ? q.sb : q.sa;
-    return vert(x + sd[0] * q.half * c, y + sd[1] * q.half * c, z, share);
+    const px = x + sd[0] * q.half * c;
+    const py = y + sd[1] * q.half * c;
+    return vert(px, py, z, share, q.half * c, q.half, q.open ? groundZ(px, py) - z : 0, sd, q.open);
   };
   const top = (q: P, end: 0 | 1, c: number) => {
     const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
@@ -314,15 +325,29 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           if (tb > z0 + 0.05 || ta > z0 + 0.05) quad(a, b, at(q, end, 1, Math.max(z0, tb), 1), at(q, end, -1, Math.max(z0, ta), 1), face);
         }
       } else if (q.open && !nb.open) {
-        // The lintel over the roofed neighbour's mouth, seen from this open piece.
+        // The lintel over the roofed neighbour's mouth, seen from this open piece, cut to the neighbour's own arch.
+        const r = nb.half / q.half;
         for (let e = 2; e < ARCH.length; e++) {
           const [c0, u0] = ARCH[e]!;
           const [c1, u1] = ARCH[(e + 1) % ARCH.length]!;
-          const a = at(q, end, c0, z0 + u0 * q.h, sh);
-          const b = at(q, end, c1, z0 + u1 * q.h, sh);
-          const tb = at(q, end, c1, Math.max(z0 + u1 * q.h, top(q, end, c1)), 1);
-          const ta = at(q, end, c0, Math.max(z0 + u0 * q.h, top(q, end, c0)), 1);
+          const a = at(q, end, c0 * r, z0 + u0 * nb.h, sh);
+          const b = at(q, end, c1 * r, z0 + u1 * nb.h, sh);
+          const tb = at(q, end, c1 * r, Math.max(z0 + u1 * nb.h, top(q, end, c1 * r)), 1);
+          const ta = at(q, end, c0 * r, Math.max(z0 + u0 * nb.h, top(q, end, c0 * r)), 1);
           quad(a, b, tb, ta, face);
+        }
+      }
+      // Where the passage changes width at a joint, the rock between the two cross-sections, seen from the wider
+      // piece (else a slit in the walls that shows the ground beyond). Up to the ground beside an open piece, up the
+      // arch's upright sides beside a roofed one.
+      if (end === 1 && nb && Math.abs(nb.half - q.half) > 0.01 * q.half && Math.hypot(nb.ax - q.bx, nb.ay - q.by) < 0.5) {
+        const W = nb.half > q.half ? nb : q;
+        const we = W === nb ? 0 : 1;
+        const lo = Math.min(nb.half, q.half) / W.half;
+        const wf: [number, number, number] = W === nb ? [t[0], t[1], 0] : [-t[0], -t[1], 0];
+        for (const c of [-1, 1]) {
+          const zt = (cc: number) => (W.open ? Math.max(z0, top(W, we, cc)) : z0 + ARCH[2]![1] * W.h);
+          quad(at(W, we, c * lo, z0, sh), at(W, we, c, z0, sh), at(W, we, c, zt(c), W.open ? 1 : sh), at(W, we, c * lo, zt(c * lo), W.open ? 1 : sh), wf);
         }
       }
     }
@@ -337,7 +362,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     kind: String(p.kind ?? "cave"),
     holes,
     pieces: pieces.map(({ ax, ay, bx, by, half, fa, fb, h, open }) => ({ ax, ay, bx, by, half, fa, fb, h, open })),
-    mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, indices: new Uint32Array(idx), layer: 0 },
+    mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0 },
   };
 }
 let out_key = 0;
