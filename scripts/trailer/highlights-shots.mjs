@@ -175,13 +175,17 @@ export const SHOTS = [
   {
     id: "16-physics-chain",
     words: "The whole chain of physics, block by block",
-    secs: 5,
+    secs: 7,
     frame: "window",
     start: true,
     async run(page, d, ctx) {
       await ctx.nav.go(page, "physics");
-      await d.hold(1500);
-      await d.wheel(600, 10, 2500);
+      await d.hold(1200);
+      // Walk along the chain: each block pressed in turn shows its formula and why below.
+      for (const name of ["insolation", "equilibrium temperature", "grey surface temperature"]) {
+        const b = page.getByText(name, { exact: true }).first();
+        if (await b.count().catch(() => 0)) await d.click(b, { settle: 900 }).catch(() => {});
+      }
       await d.hold(800);
     },
   },

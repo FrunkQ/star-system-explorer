@@ -220,7 +220,13 @@ async function filmLive(page, s, ctx, dir) {
   await cdp.send("Page.stopScreencast").catch(() => {});
   if (!frames.length) throw new Error(failure ?? "no frames");
   // Each kept frame lasts until the next kept one, capped so a cut-out wait leaves no frozen frame.
-  const list = frames.map((f, i) => `file '${f.file.replace(/\\/g, "/")}'\nduration ${Math.min(0.1, Math.max(0.001, (frames[i + 1]?.t ?? f.t + 1 / fps) - f.t)).toFixed(4)}`);
+  // A window shot's screencast sends a frame only when something changes, so a frame lasts until the next (to the end of
+  // filming for the last); in a live shot the cap cuts out the waits.
+  const tEnd = Date.now() / 1000;
+  const list = frames.map((f, i) => {
+    const next = frames[i + 1]?.t ?? (live ? f.t + 1 / fps : Math.max(tEnd, f.t + 1 / fps));
+    return `file '${f.file.replace(/\\/g, "/")}'\nduration ${(live ? Math.min(0.1, Math.max(0.001, next - f.t)) : Math.max(0.001, next - f.t)).toFixed(4)}`;
+  });
   list.push(`file '${frames.at(-1).file.replace(/\\/g, "/")}'`);
   writeFileSync(join(dir, "list.txt"), list.join("\n"));
   // A live shot keeps only the picture: crop the screencast to the view's box (screencast pixels are window pixels times its scale).
@@ -236,14 +242,15 @@ async function filmLive(page, s, ctx, dir) {
   // Fit the real-time take to the shot's screen time (a long descent plays faster, never slower than real time).
   const took = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw]).toString()) || want;
   const speed = Math.max(1, took / want);
-  ff(["-i", raw, "-vf", `setpts=PTS/${speed.toFixed(4)}`, "-t", String(want), ...encode(), join(out, "clips", `${s.id}.mp4`)]);
+  // A take shorter than the screen time holds its last frame.
+  ff(["-i", raw, "-t", String(want), ...encode(`setpts=PTS/${speed.toFixed(4)},tpad=stop_mode=clone:stop_duration=${want},`), join(out, "clips", `${s.id}.mp4`)]);
   if (failure) throw new Error(failure);
   return frames.length;
 }
 
 /** H.264 at the film's frame, the picture fitted inside it on black. */
-function encode() {
-  return ["-vf", `scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,fps=${fps},format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-r", String(fps)];
+function encode(pre = "") {
+  return ["-vf", `${pre}scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,fps=${fps},format=yuv420p`, "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-r", String(fps)];
 }
 
 /** The words of every shot as transparent cards, drawn by the page in the app's own type (its fonts already loaded). */
