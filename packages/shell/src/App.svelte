@@ -12,7 +12,10 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { APP_VERSION } from "./share.svelte.ts";
+  import Publish from "./publish/Publish.svelte";
+  import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
@@ -58,7 +61,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { MOTION_STEP_S, anchorOf, axesFrom, drawnSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, screenYears, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -75,6 +78,7 @@
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
   import Stage from "./chart/Stage.svelte";
+  import { develop, expose, photograph } from "./run/photograph.ts";
   import workspaceDoc from "./documents/workspace.gm.json";
   import physicsDoc from "./documents/physics.gm.json";
   import packsDoc from "./documents/packs.gm.json";
@@ -196,19 +200,82 @@
   let landingAwaited = false;
   const here = (): Shown => {
     landingAwaited = ws.screen === "surface" && !lastLanding;
-    const focus = ws.selection ? { focus: ws.selection } : {};
-    if (ws.screen === "surface" && lastLanding) return { scope: scene.system, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding, ...focus };
+    return hereNow();
+  };
+  /** Where the GM is, as a send would carry it, with nothing set aside: what the bar and the Switchboard compare and say. */
+  const hereNow = (): Shown => {
+    // A send is the postcard (PV1): where the GM is and how they are looking, whole; the live date follows the campaign's now.
+    const rec = sendOf(whereabouts());
+    if (ws.screen === "surface" && lastLanding) return { ...rec, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding };
     // A world's own screen (not Land): the table is shown it in orbit, turning below (LR4).
     const world = orbitWorld;
     const air = world && orbitAir?.key === `${scene.system}|${world.address}` && orbitAir.air ? { air: orbitAir.air } : {};
     const ship = world && ws.party && ws.party.at === world.address ? { ship: ws.party.name } : {};
-    if (world) return { scope: scene.system, title: orbitTitle(world.label, ws.party, world.address), screen: ORBIT_SCREEN, focus: world.address, ...air, ...ship };
-    return { scope: scene.system, title: scene.title, ...focus };
+    if (world) return { ...rec, title: orbitTitle(world.label, ws.party, world.address), screen: ORBIT_SCREEN, selected: world.address, ...air, ...ship };
+    // An instrument players cannot draw yet goes with the photograph taken of it, if it is of this very view (PV2).
+    const photo = photoKept && photoKept.key === photoKey(rec) ? { photo: photoKept.photo } : {};
+    return { ...rec, title: scene.title, ...photo };
   };
-  // Driving a read-only screen (PB3b): as the GM moves, the screen follows. Never while on the Switchboard itself.
+  // Photographs (PV2, what players see design 4.3): an instrument whose document says "still" is photographed on this
+  // machine as drawn, through the GM's See as, when a send is made from it and when the GM leaves it while on air. The
+  // photograph is kept for that view only (its place, instrument, style and selection), so a send of anything else
+  // never carries it.
+  let photoKept = $state.raw<{ key: string; photo: SentPhoto } | null>(null);
+  const photoKey = (r: ViewRecord) => JSON.stringify([r.scope, r.instrument, r.scale, r.above ?? "", r.selected ?? "", r.view?.style ?? ""]);
+  const stillHere = (key: string) => SCREENS[key]?.players?.seat === "still";
+  const stageEl = () => document.querySelector<HTMLElement>("main.stage .area-chart");
+  function keepPhoto(picture: string | null, key: string, rec: ViewRecord) {
+    if (!picture || picture.length > PHOTO_MOST_CHARS) return;
+    const doc = SCREENS[key];
+    const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? doc?.label ?? "view";
+    const t = new Date();
+    // Seen as a role only where the instrument draws through See as; otherwise it is the GM's own view whatever the lens says.
+    const audience = doc?.players?.seat === "still" && doc.players.sees_as ? (lens.view_as ?? access.GM) : access.GM;
+    photoKept = { key: photoKey(rec), photo: { picture, audience, taken: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, what } };
+  }
+  const recNow = (): ViewRecord => sendOf(whereabouts());
+  /**
+   * The GM's own view as a photograph (no player gets it) for the view in Live: "held" until the GM lets it go, warned on
+   * the Switchboard, then "shown"; "none" when Live carries no such photograph.
+   */
+  function ownView(): "none" | "held" | "shown" {
+    const p = photoKept;
+    if (!p || p.key !== photoKey(recNow()) || (p.photo.audience !== access.GM && !p.photo.gm_view)) return "none";
+    return p.photo.gm_view ? "shown" : "held";
+  }
+  function showOwnView(on: boolean) {
+    if (ownView() === "none" || !photoKept) return;
+    const { gm_view: _was, ...photo } = photoKept.photo;
+    photoKept = { key: photoKept.key, photo: on ? { ...photo, gm_view: true } : photo };
+  }
+  /** Photograph the instrument in front for a send, when it is one players cannot draw (Send this view waits for it). */
+  async function photographForSend() {
+    const key = ws.screen;
+    const el = stageEl();
+    if (!share?.state.link || !stillHere(key) || !el) return;
+    const rec = recNow();
+    keepPhoto(await photograph(el), key, rec);
+  }
+  // Leaving a still instrument while on air keeps its photograph, so the Switchboard's Send can take it along.
+  let leaving = "";
+  $effect.pre(() => {
+    const key = ws.screen;
+    const was = leaving;
+    leaving = key;
+    untrack(() => {
+      if (!was || was === key || !share?.state.link || !stillHere(was)) return;
+      const el = stageEl();
+      if (!el) return;
+      const rec = { ...recNow(), instrument: instrumentOf(was) };
+      const shot = expose(el);
+      void develop(shot).then((pic) => keepPhoto(pic, was, rec));
+    });
+  });
+  // Driving a screen (PB3b, at Watch since PV1): as the GM moves, the screen follows. Never while on the Switchboard itself.
   $effect(() => {
     if (!share?.state.board.driving || ws.screen === "switchboard") return;
-    const live = here();
+    // The camera is left behind while driving: every turn of it would be a message to every screen.
+    const { pose: _pose, ...live } = here() as Extract<Shown, { scope: string }>;
     untrack(() => share?.follow(live));
   });
   // The kicker gives way whole when the bar is too full to say anything with it ("IN…" helped nobody).
@@ -496,9 +563,16 @@
           scope: () => (factsDoc as unknown as AuthoredFacts).scope,
           at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
-        })
+        }, goesWords, { state: ownView, set: showOwnView })
       : undefined;
   });
+  /** How the live view goes to players (PV2): live, as a photograph, or not sent; said on the Switchboard's Live card. */
+  function goesWords(): string {
+    const key = instrumentNow();
+    const live = hereNow();
+    const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? SCREENS[key]?.label ?? "This view";
+    return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
+  }
   let opened: unknown[] = [];
   loadPacks()
     .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs })))
@@ -510,6 +584,8 @@
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
+      // How each instrument reaches players (PV1, PV2): its screen document says.
+      share.setReach((instrument) => Object.values(SCREENS).find((d) => d.id === instrument)?.players);
       if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
@@ -712,6 +788,9 @@
     };
   }
   let campaignDialog: HTMLDialogElement | undefined = $state();
+  // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
+  let publishDialog: HTMLDialogElement | undefined = $state();
+  const publishSheet = new PublishSheet({ session: () => session, save: () => currentSave(), fileSave, fromStore: cameFromExplorers, offer: offerBytes, appVersion: APP_VERSION });
   // Each opening reads Your data afresh (a save may have been set aside since the page loaded).
   let campaignOpens = $state(0);
   function openCampaign(pick = false) {
@@ -1466,13 +1545,13 @@
       }
       orbitAir = { key, air: facts ? (JSON.parse(JSON.stringify(facts)) as Json) : null };
       const sh = share?.state.shown;
-      if (facts && share && sh && "scope" in sh && sh.screen === ORBIT_SCREEN && sh.focus === w.address && !sh.air && orbitWorld?.address === w.address) share.show(here());
+      if (facts && share && sh && "scope" in sh && sh.screen === ORBIT_SCREEN && sh.selected === w.address && !sh.air && orbitWorld?.address === w.address) share.show(here());
     })();
   });
   const orbitWorld = $derived(railScale === "world" && ws.screen !== "surface" ? scene.subjects.find((x) => x.address === ws.selection && (x.kind === "planet" || x.kind === "moon")) : undefined);
   const orbitUnsent = $derived.by(() => {
     const sh = share?.state.shown;
-    return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.focus === orbitWorld.address);
+    return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.selected === orbitWorld.address);
   });
   const landSite = $derived.by(() => {
     if (railScale !== "world" || ws.screen !== "surface" || !lastLanding) return "";
@@ -2330,6 +2409,7 @@
       filled,
       canFill,
       clipArmed,
+      publishing: publishSheet.open,
       action: (address) => ({ desk, sharing: !!share?.state.link, canDescribe: !!minervaHost, canCut: !viewing && !baseAddrs.has(address), branch: !!ws.branch }),
       target: (address) => {
         const sub = scene.subjects.find((x) => x.address === address);
@@ -2419,6 +2499,21 @@
     },
     copyLink,
     sendToPlayers,
+    publish: (pick) => {
+      // One dialog at a time: the Campaign dialog's door hands over to the sheet.
+      if (campaignDialog?.open) campaignDialog.close();
+      if (!publishDialog?.open) publishDialog?.showModal();
+      return publishSheet.start(pick);
+    },
+    publishSet: (field, value) => publishSheet.set(field, value),
+    publishConnect: () => publishSheet.connect(),
+    publishSaveFile: () => publishSheet.saveFile(),
+    publishSend: (release) => publishSheet.send(release),
+    publishRelease: () => publishSheet.release(),
+    publishClose: () => {
+      publishSheet.close();
+      if (publishDialog?.open) publishDialog.close();
+    },
   };
   /** The one door: run a command of the screen's table as the GM's own seat. */
   const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
@@ -2694,6 +2789,8 @@
           {orbitUnsent}
           focus={ws.selection ?? undefined}
           {here}
+          peek={hereNow}
+          prepare={photographForSend}
           onswitchboard={() => void drive("screen", { screen: "switchboard" })}
           chip={desk !== "run"}
           party={ws.party ?? null}
@@ -2774,10 +2871,14 @@
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
+<dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
+  {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
   <p class="row"><button type="button" onclick={() => saveFile(notesTravel)}>Save campaign</button> <label><input type="checkbox" data-notes-travel bind:checked={notesTravel} /> Include GM notes <small>if this file is published, other GMs who open it see your notes; players never do</small></label></p>
+  <p class="row"><button type="button" data-publish-campaign onclick={() => void drive("publish", { pick: "campaign" })}>Publish to Explorers…</button> <small>share it on Explorers for other GMs; you choose what goes</small></p>
   <h3>Open a file</h3>
   <p class="hint">Any file: a saved campaign, a clip, a pack, a Star System Explorer 3 save, or a Universe Sandbox or SpaceEngine file. SSE4 looks inside and says what it is. You can also drop a file anywhere on the chart room.</p>
   <label class="row">File <input type="file" data-open-file onchange={pickFile} /></label>

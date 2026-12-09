@@ -325,11 +325,11 @@ export function orbitTitle(world: string, party?: { name: string; at: string } |
  * The world a seat may read the map of for what it is shown (LR4): a landing's world, or the world an "In orbit"
  * send names, when that world is one the table already knows (in the seat's scene). Null: none.
  */
-export function groundGrant(shown: { scope: string; screen?: string; focus?: string; landing?: unknown } | null | undefined, known: (address: string) => boolean): { system: string; body: string } | null {
+export function groundGrant(shown: { scope: string; screen?: string; selected?: string | null; landing?: unknown } | null | undefined, known: (address: string) => boolean): { system: string; body: string } | null {
   if (!shown) return null;
   const l = landingShowOf(shown.landing);
   if (l) return { system: l.system, body: l.body };
-  if (shown.screen === ORBIT_SCREEN && shown.focus && known(shown.focus)) return { system: shown.scope, body: shown.focus };
+  if (shown.screen === ORBIT_SCREEN && shown.selected && known(shown.selected)) return { system: shown.scope, body: shown.selected };
   return null;
 }
 

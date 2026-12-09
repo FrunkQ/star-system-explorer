@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.explore",
