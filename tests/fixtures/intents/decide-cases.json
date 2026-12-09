@@ -46,7 +46,7 @@
     "kind": "stack_packs",
     "packs": [
      {
-      "format": "sse.pack/1",
+      "format": "sse.pack/2",
       "id": "p"
      }
     ]
@@ -468,7 +468,7 @@
     "kind": "stack_packs",
     "packs": [
      {
-      "format": "sse.pack/1",
+      "format": "sse.pack/2",
       "id": "p"
      }
     ]

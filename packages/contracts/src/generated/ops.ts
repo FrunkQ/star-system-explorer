@@ -12,6 +12,7 @@ import type { Response } from "./Response";
 export const OPS = {
   hello: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["hello"], args: [] },
   load_stack: { cost: "light", reads: false, gm: false, needs: "seat", door: "opening", answers: ["stack_loaded", "stack_rejected"], args: ["packs"] },
+  pack_fingerprint: { cost: "trivial", reads: true, gm: false, needs: "seat", answers: ["pack_fingerprints"], args: ["packs"] },
   open_universe: { cost: "trivial", reads: false, gm: false, needs: "seat", door: "opening", answers: ["universe_opened"], args: ["id", "seed"] },
   set_caller: { cost: "trivial", reads: false, gm: false, needs: "seat", door: "local", answers: ["caller_set"], args: ["caller"] },
   replay: { cost: "trivial", reads: false, gm: false, needs: "seat", door: "local", answers: ["authored"], args: ["request"] },

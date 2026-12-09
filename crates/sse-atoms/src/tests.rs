@@ -652,7 +652,7 @@ fn build_pack() -> serde_json::Value {
         })
         .collect();
     serde_json::json!({
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": "sse.base-physics",
         "version": "0.1.0",
         "kind": ["base-physics"],

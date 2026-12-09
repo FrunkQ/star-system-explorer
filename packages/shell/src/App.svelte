@@ -1730,7 +1730,7 @@
       entering = true;
       try {
         const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        const sheet = readSol(doc, id);
         if (!sheet) throw new Error(`the ${title} sheet could not be read`);
         for (const b of solBatches(sheet, address, title).batches) {
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });

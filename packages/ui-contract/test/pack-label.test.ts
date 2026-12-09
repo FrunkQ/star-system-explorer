@@ -53,7 +53,7 @@ test("the Traveller pack is also physics, Sol today is not, and the card says so
 
 test("a new top-level about block wins over the old spelling, field by field", () => {
   const p = {
-    format: "sse.pack/1", id: "acme.yards", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", licence: "CC-BY-4.0",
+    format: "sse.pack/2", id: "acme.yards", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", licence: "CC-BY-4.0",
     about: { title: "Acme yards", maker: { name: "Acme", handle: "acme" }, changes: "1.0.0: first" },
     provides: { other: { about: { label: "Old name", text: "Ships." }, ships: [] } },
   };
