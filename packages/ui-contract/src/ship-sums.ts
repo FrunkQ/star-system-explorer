@@ -149,6 +149,35 @@ export interface ShipSums {
   legs?: ShipLegs;
   /** Asked by `design`: the design it was made from. */
   design?: import("./ship-design.ts").ShipDesignAbout;
+  /** Each of the design's states, summed as it stands (YD19). */
+  states?: ShipStateSums[];
+}
+
+/** One state of a design, summed (YD19): the build as it stands, its push, and for a spin the felt gravity at each
+ * crew room (blocks sse.ship.spin_gravity and sse.ship.spin_lever). */
+export interface ShipStateSums {
+  id: string;
+  name: string;
+  parts: number | null;
+  released: string[];
+  let_out: { mount: string; m: number }[];
+  poses: Record<string, string>;
+  wet_t: number;
+  dry_t: number;
+  accel_g: number;
+  exhaust_km_s: number;
+  thrust_n?: number;
+  spin?: {
+    rpm: number;
+    axis?: [number, number, number] | null;
+    decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
+    why: string;
+    comfort_rpm: number | null;
+    comfortable: boolean | null;
+    blocks: string[];
+  };
+  /** Changes out of it; a one-way change releases a mount for good. */
+  to: { state: string; s: number; one_way: boolean }[];
 }
 
 export interface ShipSumsAsk {

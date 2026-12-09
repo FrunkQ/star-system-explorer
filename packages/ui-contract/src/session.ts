@@ -420,6 +420,11 @@ export interface ViewSession {
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** YD1: judge one part (`sse.part/1`) against the setting's technology: Real, Plausible, Fictional or Unjudged, with
+   * what judged each figure. Read-only; nothing is refused for its physics. */
+  checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
+  /** YD1: judge a whole set (a pack's parts and designs) and sum each design with the set's parts. */
+  checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
   designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }>;
   /** A ship's power books (RK9 kernel `ship_power`), for the Power card (RK13). */
   shipPower(ask: { ship: string | Json; flux_w_m2?: number; at_s?: bigint; radiator?: import("./power.ts").RadiatorRule }): Promise<{ ok: true; power: import("./power.ts").PowerBooks } | { ok: false; code: string; message: string }>;
@@ -1862,6 +1867,16 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
     const w = await this.#write("keep_design", { design: JSON.parse(JSON.stringify(design)) as Json, ...opts, at_s: 0 });
     return w.ok ? { ok: true } : w;
+  }
+
+  async checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_part", part, ...(year === undefined ? {} : { year }) } as unknown as Json);
+    return r.type === "part_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_set", pack } as unknown as Json);
+    return r.type === "set_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

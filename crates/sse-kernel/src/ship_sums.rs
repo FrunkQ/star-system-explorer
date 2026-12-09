@@ -233,6 +233,17 @@ impl crate::Kernel {
         )?;
         if let Some(d) = &kept {
             sums["design"] = d.about();
+            // YD19: each of its states, summed as it stands.
+            if !d.states.is_empty() {
+                let year = year.or(d.year.map(|y| y as f64));
+                sums["states"] = crate::ship_states::sums(
+                    d,
+                    &sse_physics::read::<ShipParts>(),
+                    &self.observe.reference,
+                    year,
+                    &sums,
+                )?;
+            }
         }
         Ok(Response::ShipSumsAre { sums })
     }
