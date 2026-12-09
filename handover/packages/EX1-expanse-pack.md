@@ -13,6 +13,8 @@ Thread "Build an Expanse fan pack" (8 Dec 2026). Plan `handover/design/SSE4-expa
 - Epstein exhaust 5,000 km/s and a mass ratio of 2 are ours (no source gives either). Marked authored.
 - Seven ship names from a fan list of TV ships with no other source were left out.
 
+- `crates/sse-pack/pack-contents.json`: `designs` joins the "constructs" row of the pack-kind table (PR 1097 added the key but no label row), so a pack carrying designs is labelled Constructs and parts. Found by `packages/ui-contract/test/pack-label.test.ts` (red on this pack, green with the row).
+
 ## Not yet
 - Placing places and ships in a universe (plan 6A: a campaign file published with the pack, question 6 to Alex).
 - Flying: standing orders and role programs (design "Ships that fly by role", RO1 and RO2, awaiting Alex).
