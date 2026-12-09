@@ -351,3 +351,11 @@ export const LOCAL_REACHES_PC = [5, 10, 15, 25] as const;
 export function mapDistance(a: MapPoint, b: MapPoint, flat = false): number {
   return Math.hypot(a.x - b.x, a.y - b.y, flat ? 0 : a.z - b.z);
 }
+
+/** LG2: an arrow's head as an SVG path, two strokes `size` long, 30 degrees back from the tip `q` of a line from `p`. */
+export function arrowHead(p: { x: number; y: number }, q: { x: number; y: number }, size: number): string {
+  const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+  const ux = (q.x - p.x) / len;
+  const uy = (q.y - p.y) / len;
+  return `M${q.x - size * (ux * 0.87 - uy * 0.5)} ${q.y - size * (uy * 0.87 + ux * 0.5)} L${q.x} ${q.y} L${q.x - size * (ux * 0.87 + uy * 0.5)} ${q.y - size * (uy * 0.87 - ux * 0.5)}`;
+}

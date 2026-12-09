@@ -4,6 +4,7 @@
 // view and the night sky agree. Nothing is invented: a galaxy has the type, size, tilt and colour the kernel gave it.
 import { starColour, tempFromBV } from "./compare.ts";
 import type { Json } from "./json.ts";
+import { KMS_IN_PC_PER_MYR } from "./local-map.ts";
 
 /** One galaxy as the kernel's sky gives it, cut to what this view draws and says. */
 export interface NearGalaxy {
@@ -27,6 +28,9 @@ export interface NearGalaxy {
   /** One of home's own satellites (from its assembly tree), with what its orbit has done to it. */
   satellite: boolean;
   orbit_words: string[];
+  /** GZ15: its drift against ours (peculiar velocity, km/s) in the same frame as `dir`; none for satellites, whose
+   * paths are their motion. */
+  drift_kms?: [number, number, number] | null;
 }
 
 export interface NearbyRead {
@@ -127,6 +131,7 @@ export function readNearby(sky: Json): NearbyRead | null {
       abs_v: num(absV?.m_vega) ?? null,
       satellite: g.satellite === true,
       orbit_words: Array.isArray(orbit?.labels) ? (orbit!.labels as unknown[]).filter((x): x is string => typeof x === "string") : [],
+      drift_kms: vec(g.drift_kms),
     });
   }
   const r200 = num(sats.r200_kpc);
@@ -221,6 +226,23 @@ function readEdge(v: unknown): GroupEdge | null {
 }
 
 /** A galaxy's place relative to home, Mpc, in the galactic frame (x to our centre, z out of our disc). */
+/** LG2: how far ahead a galaxy's drift arrow reaches, in Gyr (0: no arrows). */
+export const DRIFT_SPANS_GYR = [0, 0.1, 1, 5] as const;
+export const DRIFT_SPAN_WORDS: Readonly<Record<number, string>> = { 0: "no arrows", 0.1: "100 million years", 1: "a billion years", 5: "five billion years" };
+/** 1 km/s held for 1 Gyr, in Mpc. */
+export const KMS_IN_MPC_PER_GYR = KMS_IN_PC_PER_MYR / 1000;
+/**
+ * LG2: where a galaxy's drift carries it in `span_gyr`, in the map's comoving Mpc (the expansion is taken out, as the
+ * map's positions are). A straight line from its drift today: a picture of where it is heading, not its orbit. Null
+ * when it has no drift (a satellite) or the span is 0.
+ */
+export function driftEnd(g: Pick<NearGalaxy, "dir" | "distance_mpc" | "drift_kms">, span_gyr: number): [number, number, number] | null {
+  if (!g.drift_kms || !(span_gyr > 0)) return null;
+  const at = nearbyAt(g);
+  const k = KMS_IN_MPC_PER_GYR * span_gyr;
+  return [at[0] + g.drift_kms[0] * k, at[1] + g.drift_kms[1] * k, at[2] + g.drift_kms[2] * k];
+}
+
 export const nearbyAt = (g: Pick<NearGalaxy, "dir" | "distance_mpc">): [number, number, number] => [g.dir[0] * g.distance_mpc, g.dir[1] * g.distance_mpc, g.dir[2] * g.distance_mpc];
 
 /** The galaxies inside a reach, biggest in stars first. */

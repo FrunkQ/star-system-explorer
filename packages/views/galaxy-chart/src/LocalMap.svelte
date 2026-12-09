@@ -32,7 +32,7 @@
 
 <script lang="ts">
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
-  import { compassGrid, dragTurn, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
+  import { arrowHead, compassGrid, dragTurn, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
   let {
@@ -231,11 +231,7 @@
       const q = at({ x: from.x + d.x, y: from.y + d.y, z: from.z + d.z });
       const len = Math.hypot(q.x - p.x, q.y - p.y);
       if (len < 2) return;
-      const hl = Math.min(7, len * 0.35) * k;
-      const ux = (q.x - p.x) / len;
-      const uy = (q.y - p.y) / len;
-      const h1 = `M${q.x - hl * (ux * 0.87 - uy * 0.5)} ${q.y - hl * (uy * 0.87 + ux * 0.5)} L${q.x} ${q.y} L${q.x - hl * (ux * 0.87 + uy * 0.5)} ${q.y - hl * (uy * 0.87 - ux * 0.5)}`;
-      out.push({ id, p, q, head: h1, ours });
+      out.push({ id, p, q, head: arrowHead(p, q, Math.min(7, len * 0.35) * k), ours });
     };
     for (const m of stars) add(m.star.address, m.at, m.motion, false);
     for (const s of systems) add(s.system, s.position, s.motion, true);

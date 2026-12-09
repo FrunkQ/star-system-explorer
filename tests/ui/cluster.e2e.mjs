@@ -119,6 +119,12 @@ try {
     const inGroup = Number(await clu.locator("[data-nearby]").getAttribute("data-nearby"));
     assert.equal(await clu.locator("[data-home-galaxy]").count(), 1, "our galaxy is at the middle");
     await shot(gm, "gz5-nearby-group");
+    // LG2: each non-satellite galaxy carries its drift against ours as an arrow; none when the arrows are off.
+    const drifting = Number((await clu.locator("[data-drift-arrows]").getAttribute("data-drift-arrows")) ?? 0);
+    assert.ok(drifting > 0, "galaxies in the group carry drift arrows");
+    await clu.locator("[data-drift-span]").selectOption("0");
+    assert.equal(await clu.locator("[data-drift-arrows]").count(), 0, "arrows off");
+    await clu.locator("[data-drift-span]").selectOption("1");
     // GZ6: the group's edge under HUD (the zero-velocity sphere), then our own satellites on their orbits with Play.
     const edgeMpc = Number(await clu.locator("[data-group-edge]").getAttribute("data-group-edge"));
     assert.ok(edgeMpc > 0.5 && edgeMpc < 3, `the group's edge is about a megaparsec out (${edgeMpc} Mpc)`);

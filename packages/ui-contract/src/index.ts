@@ -279,7 +279,7 @@ export { readSheet, readTable, sheetRows, spreadPaste } from "./sheet-entry.ts";
 export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts";
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
 export type { CouldBe, RecipeStep } from "./could-be.ts";
-export { FREE_START, NEARBY_REACHES, REAL_FACES, STREAM_ARC_GYR, biggestNeighbours, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
+export { FREE_START, NEARBY_REACHES, REAL_FACES, STREAM_ARC_GYR, biggestNeighbours, turnOf, boundPairs, firstInfall, meetWords, pathAt, satelliteStateWords, streamArc, galaxyColour, galaxyDistanceWords, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, driftEnd, DRIFT_SPANS_GYR, DRIFT_SPAN_WORDS, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, withinReach, type GroupEdge } from "./galaxies-nearby.ts";
 export type { BoundPair, NearGalaxy, NearbyRead, NearbyReach, NearbySeen, NearbyTurn, SatellitePath } from "./galaxies-nearby.ts";
 export { atlasPacks, classNamesIn, sweepAsk, sweepMarks } from "./sweep.ts";
 export { MAKEUP_FIELD, MAKEUP_PARTS, makeupEdits, makeupKinds, makeupOf, PART_WORDS, retradeMakeup } from "./makeup.ts";
