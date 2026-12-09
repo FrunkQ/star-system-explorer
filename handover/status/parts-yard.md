@@ -8,11 +8,13 @@ Design questions: thread "Design a ship parts creator site".
 |---|---|---|
 | YD0 | `sse.part/1` strict, shared cases; `sse.design/1` one record (stated form, year, pinned parts packs); pack key `designs` | merged PR 1097 (`packages/YD0-YD1-part-and-design-formats.md`) |
 | YD1 | `check_part`, `check_set`: Real, Plausible, Fictional from base-tech's marks and balances | merged with YD0 |
-| YD18 | Stores (`holds` + keeping rule), `runs_on` for any part, `propellant:<id>` lines, kinds `drive` and `store`; sums: held, keeping power, endurance, checklist lines (design 18.4 fixes 1 to 4) | built on YD17a (`packages/YD18-stores-and-running-parts.md`) |
+| YD18 | Stores (`holds` + keeping rule), `runs_on` for any part, `propellant:<id>` lines, kinds `drive` and `store`; sums: held, keeping power, endurance, checklist lines (design 18.4 fixes 1 to 4) | merged PR 1114 (`packages/YD18-stores-and-running-parts.md`) |
+| YD19 | Ship states: parts that move (`motion`: hinge, slide, reel with named poses), `states` on `sse.design/1` (mounts joined, released or let out; poses; spin; timed changes), sums for each state in `ship_sums`, spin gravity and let-out radius blocks; Session `checkPart`, `checkSet` | kernel PR in the core golden lane after PR 1105 (`packages/YD19-ship-states.md`); states strip and the animated change follow in the renderer |
+| (fix) | The builder reads its palette from the loaded packs (a set's or fan pack's parts show) | PR 1117 |
 | YD2 | The bench in the Shipyard, beside the ship builder in SSE4's Workshop (ruling 8 Dec, design 7.0; no separate shell) | next |
 | YD3 | Sets: pack sheet, builder on a draft set's palette, Keep in this set, Save the file | after YD2 |
 | YD4 | Proving flights; Try it in SSE4 | after YD3 |
 | YD5 | Inner system set, built in the Yard | after YD4 |
 | YD6 | Fusion, Interstellar, Past the limits sets | after YD5 |
 | YD7 | Explorers: checker reads parts and designs, covers, set page | any time after YD0 |
-| YD8 | Connect and Publish from the Yard | with SP8 |
+| YD8 | Connect and Publish from the Yard | closed 9 Dec: replaced by the push-to-store design (PS1 to PS7, its own thread) |

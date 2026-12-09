@@ -29,8 +29,8 @@ pub const SPIN_LEVER: &str = "sse.ship.spin_lever";
 pub const MAX_STATES: usize = 16;
 /// At most this many changes out of one state.
 pub const MAX_CHANGES: usize = 16;
-/// Longest change, seconds (a year).
-pub const MAX_CHANGE_S: f64 = 3.156e7;
+/// Longest change, seconds (about eleven and a half days: unfolding, reeling out, spinning up).
+pub const MAX_CHANGE_S: f64 = 1.0e6;
 /// Longest cable or boom let out, metres.
 pub const MAX_LET_OUT_M: f64 = 1.0e7;
 

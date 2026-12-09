@@ -70,7 +70,7 @@ pub(crate) fn sums(
         ),
         _ => None,
     };
-    let g0 = sse_physics::constant_or_base("g0").unwrap_or(9.80665);
+    let g0 = sse_physics::constant_or_base("g0").unwrap_or(f64::NAN);
     let comfort_rpm = parts.limits.as_ref().map(|l| l.spin_rpm);
     let mut out = vec![];
     for s in &d.states {
