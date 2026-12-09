@@ -22,6 +22,16 @@ pub const REF_LD06: &str = "Lubow, S. H. and D'Angelo, G. 2006, ApJ 641, 526: a 
 pub const REF_PBK11: &str = "Paardekooper, S.-J., Baruteau, C. and Kley, W. 2011, MNRAS 410, 293: the type I torque with Lindblad, barotropic and entropy-related corotation parts and their saturation by viscosity and thermal diffusion (eqs. 3-7, 23-31; as summarised by Coleman, G. A. L. and Nelson, R. P. 2014, MNRAS 445, 479)";
 pub const REF_HERBST02: &str = "Herbst, W. et al. 2002, A&A 396, 513: Orion Nebula Cluster rotation periods are bimodal (about 2 and 8 days, two thirds in the slow peak) for stars of 0.25 solar masses and up, and unimodal and fast below";
 pub const REF_KANAGAWA18: &str = "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha (alpha the midplane turbulence, DiscParams.alpha_turb)";
+pub const REF_OK13: &str = "Ogihara, M. and Kobayashi, H. 2013, ApJ 775, 34: a converging pair is captured in a first-order resonance only if their relative migration is slower than t_crit = C (M1/M_earth)^-4/3 (M_star/M_sun)^4/3 T_K (eq. 6), C by resonance and mass ratio (Table 2); the switch is sharp at low eccentricity";
+/// Ogihara and Kobayashi 2013's Table 2: resonance (p, q) and C for
+/// comparable masses (M2/M1 about 1) and for a light partner (under 0.1).
+pub const OK13_C: [((u32, u32), f64, f64); 5] = [
+    ((2, 1), 1.0e6, 1.0e7),
+    ((3, 2), 2.0e5, 5.0e5),
+    ((4, 3), 1.0e5, 2.0e5),
+    ((5, 4), 5.0e4, 1.0e5),
+    ((6, 5), 5.0e4, 1.0e5),
+];
 pub const REF_IZIDORO17: &str = "Izidoro, A. et al. 2017, MNRAS 470, 1750; Izidoro et al. 2021, A&A 650, A152: migration piles super-Earths into resonant chains at the disc's inner edge";
 pub const REF_LC17: &str = "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: discs truncated at their young star's corotation radius, periods drawn from measured T Tauri rotation (about 0.2 to 20 days), explain the fall-off of Kepler planets inside about 10-day orbits";
 pub const REF_GLADMAN93: &str = "Gladman, B. 1993, Icarus 106, 247: two orbits closer than 2 sqrt(3) mutual Hill radii cannot stay apart";
@@ -305,7 +315,8 @@ struct Embryo {
     body: GrownBody,
     t_form: f64,
     formed: bool,
-    ratio: (u32, u32),
+    /// Where it was when this step's migration began, AU.
+    prev_a: f64,
     gap_mass_checked: bool,
     parked: bool,
     /// Myr the envelope has cooled for (Lee and Chiang 2015's t).
@@ -592,16 +603,6 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             0.2 + 1.0 * u
         };
         let id = format!("embryo-{k:02}");
-        let ratio = {
-            let x = d.unit(10 * k + 1);
-            if x < 0.25 {
-                (2, 1)
-            } else if x < 0.75 {
-                (3, 2)
-            } else {
-                (4, 3)
-            }
-        };
         embryos.push(Embryo {
             body: GrownBody {
                 id: id.clone(),
@@ -622,7 +623,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             },
             t_form,
             formed: false,
-            ratio,
+            prev_a: rr,
             gap_mass_checked: false,
             parked: false,
             env_clock: 0.0,
@@ -833,6 +834,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         // gap depth (Kanagawa et al. 2018), then resonances and merges.
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let rr = e.body.a_au;
+            e.prev_a = rr;
             let h = scale_height(disc, rr, tm);
             let q = e.body.mass_earth() / MSUN_IN_EARTH / host;
             // A gap is open past K = q^2 h^-5 / alpha = 25.
@@ -889,9 +891,39 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             let mi = embryos[i - 1].body.mass_earth() / MSUN_IN_EARTH / host;
             let mo = embryos[i].body.mass_earth() / MSUN_IN_EARTH / host;
             let rh = 0.5 * (ai + ao) * m::pow((mi + mo) / 3.0, 1.0 / 3.0);
-            let (p, qq) = embryos[i].ratio;
+            // Which resonance holds the pair: the one already holding it, or
+            // the first one crossed this step that their relative migration
+            // is slow enough to be caught in (Ogihara and Kobayashi 2013).
+            let held = embryos[i].body.resonance.map(|(_, p, q)| (p, q));
+            let caught = held.or_else(|| {
+                let (pi, po) = (embryos[i - 1].prev_a, embryos[i].prev_a);
+                let before = m::pow(po / pi, 1.5);
+                let now = m::pow(ao / ai, 1.5);
+                if now >= before {
+                    return None;
+                }
+                let t_a_yr = dt_yr / m::ln(before / now) / 1.5;
+                let t_k_yr = m::pow(ai, 1.5) / m::sqrt(host);
+                let (big, small) = (mi.max(mo), mi.min(mo));
+                OK13_C
+                    .iter()
+                    .find(|((p, q), c_eq, c_light)| {
+                        let res = *p as f64 / *q as f64;
+                        if !(before >= res && now < res) {
+                            return false;
+                        }
+                        let c = if small / big > 0.1 { *c_eq } else { *c_light };
+                        let crit = c
+                            * m::pow(big * MSUN_IN_EARTH * host, -4.0 / 3.0)
+                            * m::pow(host, 4.0 / 3.0)
+                            * t_k_yr;
+                        t_a_yr >= crit
+                    })
+                    .map(|(pq, _, _)| *pq)
+            });
+            let (p, qq) = caught.unwrap_or((1, 1));
             let res_a = ai * m::pow(p as f64 / qq as f64, 2.0 / 3.0);
-            if ao < res_a && res_a - ai >= 2.0 * m::sqrt(3.0) * rh {
+            if caught.is_some() && ao < res_a && res_a - ai >= 2.0 * m::sqrt(3.0) * rh {
                 // Convergent migration captures the outer body in resonance.
                 if embryos[i].body.resonance.is_none() {
                     events.push(GrowthEvent::CapturedInResonance {

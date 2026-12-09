@@ -84,6 +84,19 @@ growth. `SB_N` sets the count.
   cores that sit at 10 to 15 days for millions of years: CF4 (when inner cores form) and CF5 (chains
   breaking into impacts after the gas) are the remaining levers.
 
+## CF5 (first half): capture by rate
+
+- A converging pair is caught in the first first-order resonance it crosses (2:1 to 6:5) only if their
+  relative migration time is at least Ogihara and Kobayashi 2013's t_crit = C (M1/M_earth)^-4/3
+  (M_star/M_sun)^4/3 T_K (eq. 6, C from Table 2 by resonance and mass ratio; the switch is sharp at low
+  eccentricity, so no draw). Otherwise it goes on to the next, or meets the Gladman merge. The 25/50/25
+  draw of 2:1, 3:2, 4:3 per embryo is gone.
+- Chain breaking by stability is not built yet. Matsumoto, Nagasawa and Ida 2012 (Table 1) find chains
+  stable for 1e8 orbits up to a critical number of planets that grows with spacing and mass (3 at 8:7, 8
+  at 6:5 for 1e-5 solar masses; more than 8 at 2:1 and 3:2), which on its own would keep nearly all of
+  the model's 2:1 and 3:2 chains, against Dai et al. 2024's fall from 70% to 15% of pairs near
+  resonance. `CHAIN_BREAK_FRACTION` stays until the rule is settled with the design thread.
+
 ## The board after each package (2,000 Sun-like systems; growth stage for the ratio rows)
 
 | Row | Range | Before | CF1 | +CF2 | +CF3 |
