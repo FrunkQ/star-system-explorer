@@ -91,7 +91,9 @@ export const SHOTS = [
     id: "11-everest",
     words: "Load packs: real NASA heights for our own Solar System",
     secs: 4,
-    hash: (c) => worldLink(c, "body:2", "surface", "site=27.85,86.925&time=dawn"),
+    // Kala Patthar, a flat-ish spot looking up at Everest to the south-east (the real ground thread's advice; the peak
+    // itself is a 53° slope). Land faces north on arrival, so the move turns the eye round towards the peak.
+    hash: (c) => worldLink(c, "body:2", "surface", "site=27.996,86.828&time=dawn"),
     prepare: (page) => onTheGround(page),
     settleMs: 10000,
     move: { drag: [-160, 0] },
