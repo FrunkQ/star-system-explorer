@@ -68,9 +68,20 @@ Every `Response::Error` gains three fields:
 Codes stay as they were, so screens that branch on a code (MakeSystem's `already_adopted`) still
 work. They should branch on `kind` from now on.
 
-**Golden change, on purpose (core lane):** 165 error lines gain `kind` and `op` (and `arg` where
-known): 116 in `tests/golden/contract.jsonl` and 49 in area files. No message changed wording. This
-was checked line by line with the three fields removed.
+**Golden change, on purpose (core lane):** 175 error lines gain `kind` and `op` (and `arg` where
+known): 116 in `tests/golden/contract.jsonl`, the rest in area files (after merging main on 9 Dec, with the
+permission check's `not_permitted` lines, kind `refused`). No message changed wording, and nothing else
+moved. This was checked line by line by a script that compares each line with the three fields removed.
+
+## `gm` gives way to `needs` (agreed with "Build one permission check")
+
+PR 1052 added `needs` (who may ask an op), and both were kept until whichever merged second dropped
+`gm`. That is this PR. The `#[op]` key `gm` is now a compile error that points to `needs = "gm"`.
+`needs` defaults to `gm` for a write and `seat` for a read, so a reading op that only the GM may ask
+says `needs = "gm"`. Every op's `needs` is the same as before. The `gm` field is gone from `OpDef`, from
+`ops.ts` rows, and from `hello`'s `OpInfo`, which now carries `needs` instead. Edges no longer start
+"GM machine only", because commands.md shows `needs` on each command. send_intent's door and its own
+`gm` belong to PR 1105 (the one intent system).
 
 ## Checks
 

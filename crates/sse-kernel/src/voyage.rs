@@ -149,7 +149,7 @@ pub(crate) fn plan_voyage(
     pins: &[sse_cosmos::stars::StarSystem],
     a: Ask,
 ) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = sse_nav::settings();
     let ship = crate::nav::ship(&s, a.ship)?;
     // RK9: fitted engines set the drive. Between the stars no world's
     // starlight is read, so sunlight power counts as none (cautious).

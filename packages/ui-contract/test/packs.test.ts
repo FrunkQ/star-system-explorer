@@ -7,7 +7,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
 import { checkPackDoc, packSummary, percentWords, previewStack, reportWords, sourceLink, stackPacks, unitWords } from "../src/packs-edit.ts";
-import { adoptRequest, draftParam } from "../src/physics-edit.ts";
+import { adoptDraft, confirmDeparture, draftParam, tryDraft } from "../src/changes.ts";
 import type { PackDoc } from "../src/physics.ts";
 import type { SystemScene } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -31,7 +31,7 @@ test("pack summaries and schema checks", () => {
   assert.deepEqual(packSummary(warm).replaces, ["sse.base.planet-climate from sse.base-physics ^0.1.0"]);
   assert.equal(checkPackDoc(warm, ["sse.base-physics"]), null);
   assert.match(checkPackDoc(base, ["sse.base-physics"])!, /already/);
-  assert.match(checkPackDoc({ format: "x" }, [])!, /sse.pack\/1/);
+  assert.match(checkPackDoc({ format: "x" }, [])!, /sse.pack\/2/);
 });
 
 test("add a fictional pack: preview, stack, labels, remove", async () => {
@@ -61,7 +61,9 @@ test("add a fictional pack: preview, stack, labels, remove", async () => {
 
     // A campaign physics change written against the base flow now conflicts: the kernel says so.
     draftParam(s, ws, "sse.base.planet-climate", "teq", "redistribution", 0.5);
-    const r = await adoptRequest(s, ws, "gm-draft.sse.base.planet-climate");
+    const tried = await tryDraft(s, ws);
+    if (tried.ok) for (const c of tried.result.sets.at(-1)!.checks) confirmDeparture(ws, c);
+    const r = await adoptDraft(s, ws);
     assert.equal(r.status, "applied", "drafts are written against the flow in force, so they adopt over the added pack");
 
     // Removing the added pack would leave the campaign pack replacing a flow from the wrong pack: refused, nothing changes.

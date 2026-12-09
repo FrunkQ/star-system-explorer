@@ -1,10 +1,12 @@
-// Draw a station in 3D (WebGPU, else WebGL2): the buffers from station-mesh.ts in materials from the base-ships
-// `station_skin`, lit by one star, the camera turned about the station. Built once; later draws only move the camera.
+// Draw a station in 3D (WebGPU, else WebGL2): the buffers from station-mesh.ts in the material library's materials
+// (materials/, YD9) for the base-ships `station_skin`, lit by one star, the camera turned about the station. Built once; later draws only move the camera.
 // A layer of the world stage (step D): the stage makes the canvas's renderer, sizes it and runs the frames.
-import { AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, Vector3 } from "three";
+import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, Mesh, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { StageDevice } from "./stage/stage.ts";
 import { wireGround, wireTwin, type WireLook } from "./wire-look.ts";
-import { panelTexture, type SurfaceLook } from "./ship-mesh.ts";
+import type { SurfaceLook } from "./ship-mesh.ts";
+import { Library, skinMaterial, type Looks } from "./materials/library.ts";
+import { materialMaker } from "./materials/gpu-material.ts";
 import { stationMesh, type StationMesh } from "./station-mesh.ts";
 import type { StationLayout, StationSurface } from "./station-design.ts";
 
@@ -26,23 +28,15 @@ export interface StationView3D {
 }
 
 /** The station's scene for a layer stage (`stage.setLayer(stationLayer(...))`), built once on the stage's renderer. */
-export function stationLayer(l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): (d: StageDevice) => StationView3D {
+export function stationLayer(l: StationLayout, skin: StationSkin, o: { segments: number; seed: number; /** The material library's pack data (library.ts readLooks). */ looks?: readonly Looks[] }): (d: StageDevice) => StationView3D {
   return (d) => buildStation(d, l, skin, o);
 }
 
-function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): StationView3D {
-  const mesh = stationMesh(l, { segments: o.segments, panel_m: skin.panel_m });
+function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin: StationSkin, o: Parameters<typeof stationLayer>[2]): StationView3D {
+  // Texture coordinates in plain metres, as the library's textures are sized.
+  const mesh = stationMesh(l, { segments: o.segments, panel_m: 1 });
   const scene = new Scene();
-  const px = 128;
-  const tex = new DataTexture(panelTexture(o.seed, px, skin), px, px, RGBAFormat);
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.repeat.set(0.25, 0.25);
-  tex.colorSpace = SRGBColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  const materials: MeshStandardMaterial[] = [];
+  const maker = materialMaker(new Library(...(o.looks ?? [])), { backend, white: 3 / Math.PI });
   const solids: Mesh[] = [];
   const geometries: BufferGeometry[] = [];
   for (const [name, b] of Object.entries(mesh.surfaces) as [StationSurface, NonNullable<StationMesh["surfaces"][StationSurface]>][]) {
@@ -53,10 +47,9 @@ function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin
     g.setIndex(new BufferAttribute(b.indices, 1));
     const s = skin.surfaces[name] ?? skin.surfaces.hull;
     // Arrays are thin sheets seen from both sides.
-    const m = new MeshStandardMaterial({ color: new Color(...s.albedo), roughness: s.roughness, metalness: s.metalness, map: tex, ...(name === "solar" || name === "radiators" ? { side: DoubleSide } : {}) });
-    materials.push(m);
+    const lm = maker.make(skinMaterial(maker.library, `station.${name}`, s, skin), { side: name === "solar" || name === "radiators" ? "double" : "front" });
     geometries.push(g);
-    const solid = new Mesh(g, m);
+    const solid = new Mesh(g, lm.material);
     solids.push(solid);
     scene.add(solid);
   }
@@ -96,8 +89,7 @@ function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin
     dispose() {
       twin.dispose();
       for (const g of geometries) g.dispose();
-      for (const m of materials) m.dispose();
-      tex.dispose();
+      maker.dispose();
     },
   };
 }

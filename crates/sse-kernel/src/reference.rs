@@ -19,7 +19,7 @@ const SYSTEM: &str = "u:reference/sys:sol";
 fn sol_sheet() -> serde_json::Value {
     let p: serde_json::Value =
         serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json")).expect("base-sol pack");
-    p["provides"]["other"]["sol"].clone()
+    p["provides"]["other"]["systems"]["sol"].clone()
 }
 
 /// The sheet's bodies at their addresses (Sun star:0, bodies body:N in
@@ -182,6 +182,7 @@ impl Kernel {
             tiles_only: None,
             packed: None,
             core_steps: None,
+            picture_keys: None,
             tiles: Some(
                 tiles
                     .iter()

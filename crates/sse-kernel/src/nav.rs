@@ -75,6 +75,21 @@ pub(crate) fn ship_value(s: &NavSettings, v: &serde_json::Value) -> Result<Ship,
     ship(s, &a)
 }
 
+/// A kept design's ship or build, as a request would give them: a pack ship by
+/// id, a ship record, or a build recipe.
+pub(crate) fn made(
+    m: &sse_nav::design::Made,
+) -> Result<(Option<ShipArg>, Option<serde_json::Value>), Response> {
+    Ok(match m {
+        sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
+        sse_nav::design::Made::Ship(s) => (
+            Some(serde_json::from_value(s.clone()).map_err(|e| bad(format!("ship: {e}")))?),
+            None,
+        ),
+        sse_nav::design::Made::Of(id) => (Some(ShipArg::Template(id.clone())), None),
+    })
+}
+
 fn num(v: Option<&Value>) -> Option<f64> {
     match v? {
         Value::Float(x) => Some(*x),
@@ -92,7 +107,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
@@ -756,15 +771,9 @@ pub(crate) fn places_for(
     Ok(out)
 }
 
-/// The nav settings in force (the stack's `nav`, base-nav at the bottom),
-/// or the shipped ones where no stack is in force or it gives none: the one
-/// place this file reads them, so an edit to the stack reaches every NAV op.
+/// The nav settings in force (the settings door: the stack's `nav`,
+/// base-nav as the floor): the one place this file reads them, so an edit to
+/// the stack reaches every NAV op.
 pub(crate) fn nav_settings() -> sse_nav::NavSettings {
-    let in_force = sse_physics::settings("nav")
-        .and_then(|v| serde_json::to_value(v).ok())
-        .and_then(|v| serde_json::from_value(v).ok());
-    match in_force {
-        Some(s) => s,
-        None => sse_nav::scenario::settings(),
-    }
+    (*sse_nav::settings()).clone()
 }

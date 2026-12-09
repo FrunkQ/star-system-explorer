@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { designShip, fitAbilities, needsFrom, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type ShipStyle } from "../../../renderer/src/index.ts";
+  import { designShip, readLooks, type Looks, fitAbilities, needsFrom, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type ShipStyle } from "../../../renderer/src/index.ts";
   import type { ShipAtWorld, ShipAtWorldAsk, ShipNeeds, ViewContext } from "../../../ui-contract/src/index.ts";
   import ShipPlans from "./ShipPlans.svelte";
   import ShipBuilder from "./ShipBuilder.svelte";
@@ -19,7 +19,7 @@
     void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => ship === s && (needs = r.ok ? r.sums.needs : null));
   });
 
-  type Pack = { rules: DesignRules & { abilities: AbilityRules }; styles: Record<string, ShipStyle> };
+  type Pack = { rules: DesignRules & { abilities: AbilityRules }; styles: Record<string, ShipStyle>; looks: Looks };
   let pack = $state<Pack | null>(null);
   let missing = $state(false);
   // The shell serves the pack beside the page (scripts/build-shell.sh).
@@ -27,7 +27,7 @@
   $effect(() => {
     void fetch(new URL(SHIPS_PACK, document.baseURI))
       .then((r) => r.json())
-      .then((p: { provides: { other: { ship_design: Pack["rules"]; ship_styles: Pack["styles"] } } }) => (pack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles }))
+      .then((p: { provides: { other: { ship_design: Pack["rules"]; ship_styles: Pack["styles"]; built_materials?: unknown; built_textures?: unknown } } }) => (pack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, looks: readLooks(p.provides.other) }))
       .catch(() => (missing = true));
   });
 
@@ -73,7 +73,7 @@
     <!-- The ship as it is, from its parts (the ship builder's picture). Fitted for a world, it is drawn by the fitting
          rules until shields, lift and legs are parts a build carries (noted in CM14b). -->
     {#if fitted}
-      {#key fitted}<ShipPlans {ship} needs={needs!} styles={pack.styles} segments={24} abilities={fitted} locked />{/key}
+      {#key fitted}<ShipPlans {ship} needs={needs!} styles={pack.styles} looks={pack.looks} segments={24} abilities={fitted} locked />{/key}
     {:else}
       <ShipBuilder {ctx} {ship} readonly />
     {/if}
@@ -89,7 +89,7 @@
     </div>
     {#if watching && pass && fitted}
       <figure data-pass-view>
-        <ShipPlans {ship} needs={needs!} styles={pack.styles} segments={32} abilities={fitted} {pass} locked />
+        <ShipPlans {ship} needs={needs!} styles={pack.styles} looks={pack.looks} segments={32} abilities={fitted} {pass} locked />
         <figcaption class="muted">
           The aerobraking pass at its hottest: the shield's face at about {Math.round(pass.shield_k).toLocaleString("en-GB")} K (radiative balance with the kernel's peak heating), the bow shock standing off its nose, radiators folded behind it. The shock layer's glow is drawn for the eye.
         </figcaption>

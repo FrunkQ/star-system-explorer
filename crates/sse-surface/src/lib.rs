@@ -33,6 +33,7 @@ pub mod named;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
+pub mod rays;
 pub mod regimes;
 pub mod scenario;
 pub mod site;
@@ -221,6 +222,23 @@ impl SurfaceSettings {
         }
         Ok(s)
     }
+}
+
+/// SD3: surface settings through the settings door (key `surface`, floor
+/// base-surface; the climate inside from `climate`, floor base-climate).
+impl sse_physics::Settings for SurfaceSettings {
+    const KEY: &'static str = "surface";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        SurfaceSettings::from_packs(stack)
+    }
+}
+
+/// The surface settings in force (the settings door): the stack's
+/// `surface` block, base-surface's where it carries none; the built-in
+/// settings outside a call. Parsed once per physics. Compiled code reads
+/// these; `scenario::settings()` is the built-in pack's, for tests and goldens.
+pub fn settings() -> std::sync::Arc<SurfaceSettings> {
+    sse_physics::read::<SurfaceSettings>()
 }
 
 /// The quantities a rule may test, all evaluated at one date.
@@ -1075,13 +1093,17 @@ fn classify(
     (timeline, events, s.rules[cur].regime.clone())
 }
 
-pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
-    let mut cx = ctx_of(s, b);
+/// A world's envelope before its heat history is worked out: what
+/// [`envelope_fresh`] builds first and then refines with the history. Its
+/// [`BEFORE_HISTORY`] fields are final here (the history never changes
+/// them); the rest are the first pass's.
+fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope, Ctx<'a>) {
+    let cx = ctx_of(s, b);
     let age = b.age_gyr.max(0.0);
     let (timeline, events, regime) = classify(s, b, &cx);
     let def = &s.regimes[&regime];
     let r = b.radius_earth * R_EARTH_M;
-    let mut env = SurfaceEnvelope {
+    let env = SurfaceEnvelope {
         address: b.address.clone(),
         label: b.label.clone(),
         kind: def.kind.clone(),
@@ -1104,6 +1126,54 @@ pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
         core: None,
         tide_orbit: b.tide_orbit.clone(),
     };
+    (env, cx)
+}
+
+/// The envelope fields its heat history never changes: [`envelope_before`]
+/// gives them exactly as [`envelope`] does, without the history (the costly
+/// part of a world's envelope).
+pub const BEFORE_HISTORY: [&str; 6] = [
+    "address",
+    "label",
+    "reference_radius_m",
+    "gravity_m_s2",
+    "locked",
+    "t_surface_now_k",
+];
+
+/// Every field of a world's envelope as it is written out (`core` and
+/// `tide_orbit` only where it has them): a key under one of these is the
+/// envelope's; any other key of a surface record is added beside it.
+pub const ENVELOPE_FIELDS: [&str; 17] = [
+    "address",
+    "label",
+    "kind",
+    "reference_radius_m",
+    "gravity_m_s2",
+    "regime_now",
+    "regime_label",
+    "dial",
+    "speculative",
+    "source",
+    "locked",
+    "tidal_w_m2",
+    "t_surface_now_k",
+    "timeline",
+    "events",
+    "core",
+    "tide_orbit",
+];
+
+/// A world's envelope with no heat history worked out: only its
+/// [`BEFORE_HISTORY`] fields are the envelope's own (a narrow read such as
+/// Reach it's "locked" test needs no more).
+pub fn envelope_before(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    before_history(s.envelope_settings(), b).0
+}
+
+pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
+    let (mut env, mut cx) = before_history(s, b);
+    let r = env.reference_radius_m;
     // HF4c.1: the history heats the world by its own tidal response at each
     // step's state; a measured heat, where given, heats it instead, and past
     // spans add to either.

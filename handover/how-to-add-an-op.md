@@ -35,10 +35,12 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
      branches, jobs, held drawings) or `door = "opening"` (starts a universe: a stack, an
      open, an import). The UI's write lists (`packages/ui-contract/src/writes.ts`) are made
      from this; a read must not have one;
-   - `gm` if only the GM's machine may send it (players send intents);
+   - `needs = "gm" | "seat" | "<role>"`: who may ask it (the one permission check, `sse_core::access`
+     and ui-contract `access.ts`). Left out: `gm` for a write, `seat` for a read. (The old `gm`
+     flag is gone: a reading op only the GM may ask says `needs = "gm"`);
    - `answers = "type"` or `answers("a", "b")`: the response `type`s it gives besides `error`;
    - `edge = "..."`: what a device below the cost class gets, or a note on the cost. Left out:
-     "runs on every device". With `gm` the text reads "GM machine only; <edge>".
+     "runs on every device".
 
    - `stability = "settled" | "settling" | "internal"` (left out: settling): whether outside
      callers may rely on it. An op with a `serde_json::Value` argument cannot be settled;

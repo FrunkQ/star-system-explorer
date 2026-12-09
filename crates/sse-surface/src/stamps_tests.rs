@@ -135,10 +135,13 @@ fn a_stamp_is_one_world_from_any_tile_and_any_cache() {
     let built = a.build(k);
     let mut cold = a.clone();
     cold.stamp_cache = Default::default();
+    cold.ground_cache = Default::default();
     assert_eq!(cold.build(k).hash, built.hash);
     // And the stamp moved the ground.
     let mut bare = a.clone();
     bare.stamp_kit = None;
+    // A field set by hand, not through a setter: the kept grounds go too.
+    bare.ground_cache = Default::default();
     assert_ne!(bare.build(k).hash, built.hash);
 }
 
@@ -155,6 +158,7 @@ fn testing_the_draw_first_keeps_the_same_stamps() {
         let scan = |early: bool| {
             let mut a = sv.atlas.clone();
             a.stamp_cache = Default::default();
+            a.ground_cache = Default::default();
             EARLY.with(|e| e.set(early));
             let (st, _, _) = a.stamps_in(d, 60_000.0, 30.0);
             let k = key_at(&a, 31.0, 20.0, Run::new(&a).unwrap().floor);

@@ -22,7 +22,7 @@
     const r = await session.flightNow!({ construct: p.ship, at_s: Math.round(now) });
     if (g !== gen || !r.ok) return;
     const k = r.now as { stage?: string; at?: string | null };
-    const travelling = k.stage === "coasting" || k.stage === "burning" || k.stage === "before_capture" || k.stage === "between_stars";
+    const travelling = k.stage === "coasting" || k.stage === "burning" || k.stage === "before_capture" || k.stage === "between_stars" || k.stage === "adrift";
     const at = travelling ? "" : (k.at ?? p.at);
     const cur = ws.party;
     if (!cur || cur.ship !== p.ship || cur.at === at) return;

@@ -15,9 +15,9 @@ edge: string,
  */
 reads: boolean, 
 /**
- * Only the GM's machine sends it.
+ * Who may ask it (the one permission check): `gm`, `seat` or a role.
  */
-gm: boolean, 
+needs: string, 
 /**
  * The response types it gives besides `error`.
  */

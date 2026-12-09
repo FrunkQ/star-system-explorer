@@ -706,7 +706,7 @@ mod optics_tests {
 
     #[test]
     fn a_water_sea_is_blue_from_its_own_absorption() {
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         let o = optics(&with_scattering(), cs, "water");
         let rgb: Vec<f64> = o["deep_rgb"]
             .as_array()
@@ -724,7 +724,7 @@ mod optics_tests {
 
     #[test]
     fn a_liquid_the_sheet_cannot_colour_says_so() {
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         let o = optics(&with_scattering(), cs, "methane");
         assert!(o.get("deep_rgb").is_none());
         assert!(o["note"].as_str().unwrap().contains("absorption"));
@@ -738,7 +738,7 @@ mod liquid_tests {
     #[test]
     fn liquids_carry_their_own_properties_and_ripples() {
         let sheet = sse_reference::Reference::base();
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         let w = liquid(&sheet, cs, "water", 288.0).expect("water");
         let ch4 = liquid(&sheet, cs, "methane", 92.0).expect("methane");
         // Water near 1000 kg/m³ and 0.073 N/m; methane near 450 and 0.017.
@@ -774,7 +774,7 @@ mod liquid_tests {
 
     #[test]
     fn whitecaps_start_above_their_onset() {
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         assert_eq!(whitecap(cs, 4.0), 0.0);
         // 10 m/s: 5e-5 × 5.53³ ≈ 0.85 %.
         let w = whitecap(cs, 10.0);
@@ -792,7 +792,7 @@ mod helium_tests {
     #[test]
     fn a_rogue_planet_holds_a_superfluid_helium_sea() {
         let sheet = sse_reference::Reference::base();
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let cs = &s.climate;
         let mut b = sse_surface::scenario::fixtures()
             .into_iter()

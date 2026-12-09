@@ -117,6 +117,50 @@ fn response_types() -> BTreeSet<String> {
         .collect()
 }
 
+/// Who may ask each op (the one permission check, `sse_core::access`): a
+/// player's machine may change only its own working state (the opening, its
+/// what-if branches, jobs, held flights) and send intents; every other write,
+/// and the GM's truth (`record`, `export_chronicle`), needs the GM. A new
+/// write that a player may send is a decision, made here, never a default.
+#[test]
+fn every_op_says_who_may_ask_it() {
+    const PLAYER_WRITES: [&str; 14] = [
+        "set_caller",
+        "load_stack",
+        "open_universe",
+        "import_chronicle",
+        "branch",
+        "branch_set",
+        "discard",
+        "start_job",
+        "step_job",
+        "cancel_job",
+        "hold_flights",
+        "run_formation",
+        "send_intent",
+        "replay",
+    ];
+    for d in Request::TABLE {
+        assert!(
+            ["gm", "seat"].contains(&d.needs) || !d.needs.is_empty(),
+            "{}",
+            d.op
+        );
+        if !d.reads {
+            let want = if PLAYER_WRITES.contains(&d.op) {
+                "seat"
+            } else {
+                "gm"
+            };
+            assert_eq!(d.needs, want, "{} writes: who may ask it", d.op);
+        }
+    }
+    for op in ["record", "export_chronicle"] {
+        let d = Request::TABLE.iter().find(|d| d.op == op).unwrap();
+        assert_eq!(d.needs, "gm", "{op} is the GM's truth");
+    }
+}
+
 #[test]
 fn the_table_is_well_formed() {
     let mut names = BTreeSet::new();
@@ -321,9 +365,8 @@ fn the_typescript_op_table_is_written() {
     let text = typescript_table();
     std::fs::write(&path, &text).unwrap();
     assert!(text.contains("  survey_surface: { cost: \"heavy\", reads: true"));
-    assert!(
-        text.contains("  set_home: { cost: \"medium\", reads: false, gm: true, door: \"shared\"")
-    );
+    assert!(text
+        .contains("  set_home: { cost: \"medium\", reads: false, needs: \"gm\", door: \"shared\""));
     let path = root().join("packages/contracts/src/generated/commands.md");
     let text = commands_reference();
     std::fs::write(&path, &text).unwrap();
@@ -361,10 +404,10 @@ fn commands_reference() -> String {
         };
         out.push_str(&format!("\n## `{}`\n\n{}\n\n", d.op, d.doc));
         out.push_str(&format!(
-            "- {}, {}{}; {}\n- Answers: {}\n- Edge: {}\n",
+            "- {}, {}; needs {}; {}\n- Answers: {}\n- Edge: {}\n",
             cost.as_str().unwrap(),
             access,
-            if d.gm { ", GM only" } else { "" },
+            d.needs,
             d.stability,
             d.answers
                 .iter()
@@ -397,9 +440,10 @@ fn typescript_table() -> String {
          import type { Request } from \"./Request\";\n\
          import type { Response } from \"./Response\";\n\n\
          /**\n\
-         \x20* Every kernel op: cost class, whether it only reads, whether only the GM's machine sends it, how a write travels\n\
-         \x20* (`door`; `writesWhen` names the field that makes a preview a write), the response types it gives besides `error`, and\n\
-         \x20* its argument names. Descriptions and argument types: `commands.md` beside this file, and `hello`.\n\
+         \x20* Every kernel op: cost class, whether it only reads, who may ask it (`needs`:\n\
+         \x20* \"gm\", \"seat\" or a role; ui-contract access.ts), how a write travels (`door`; `writesWhen` names the field that\n\
+         \x20* makes a preview a write), the response types it gives besides `error`, and its argument names. Descriptions and\n\
+         \x20* argument types: `commands.md` beside this file, and `hello`.\n\
          \x20*/\n\
          export const OPS = {\n",
     );
@@ -438,11 +482,11 @@ fn typescript_table() -> String {
             })
             .collect();
         out.push_str(&format!(
-            "  {}: {{ cost: {}, reads: {}, gm: {}{}{}, stability: {}{}, answers: [{}], args: [{}] }},\n",
+            "  {}: {{ cost: {}, reads: {}, needs: {}{}{}, stability: {}{}, answers: [{}], args: [{}] }},\n",
             d.op,
             cost,
             d.reads,
-            d.gm,
+            q(d.needs),
             door,
             when,
             q(d.stability),
@@ -465,6 +509,10 @@ fn typescript_table() -> String {
          export type Stability = \"settled\" | \"settling\" | \"internal\";\n\
          /** A date argument: whole seconds from the universe's origin, or seconds from its parent's date. */\n\
          export type DateKind = \"universe\" | \"from_parent\";\n\
+         /** Who may ask an op (the one permission check): \"gm\", \"seat\" or a role; an op not in the table needs the GM. */\n\
+         export function needsOf(op: string): string {\n\
+         \x20 return Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op as Op].needs : \"gm\";\n\
+         }\n\
          /** Whether an op only reads (any other op may write). */\n\
          export function readsOnly(op: string): boolean {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) && OPS[op as Op].reads;\n\

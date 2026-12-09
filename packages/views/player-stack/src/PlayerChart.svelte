@@ -5,7 +5,7 @@
   guess. Selecting a body selects it for the other views of the screen.
 -->
 <script lang="ts">
-  import { constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, constant, controlOn, fact, subjectName, wordsFor, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { fitScale, radius, polar } from "../../../chart-grammar/src/scale.ts";
   import { topLevel } from "./pick.ts";
   import HatchDefs from "../../../chart-grammar/src/HatchDefs.svelte";
@@ -34,13 +34,16 @@
   let drift = $state(0);
   $effect(() => {
     if (ctx.params.animate !== true || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
-    let raf = 0;
-    const tick = () => {
-      drift = (drift + 0.15) % 360;
-      raf = requestAnimationFrame(tick);
+    // On the picture time (CLK4): 0.15° a frame at 60 frames a second, by time, so a stepped film steps it.
+    let cancel = () => {};
+    let last: number | null = null;
+    const tick = (t: number) => {
+      if (last !== null) drift = (drift + ((t - last) / 1000) * 9) % 360;
+      last = t;
+      cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const angle = (i: number) => 20 + i * (300 / Math.max(1, placed.length)) + drift / (1 + i);
   const showNames = $derived(ctx.params.labels !== false);

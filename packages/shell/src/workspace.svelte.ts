@@ -2,9 +2,10 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { clockRate, clockStarting, clockYears, emptyPlaybook, followTime, fromYears, lookAt, makeNow, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
+import { pictureNow, clockRate, clockStarting, clockYears, emptyPlaybook, followTime, fromYears, lookAt, makeNow, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
-const wallNow = () => (typeof performance !== "undefined" ? performance.now() : 0);
+// The picture time (CLK4), so a held, stepped picture and the campaign clock stay one.
+const wallNow = () => pictureNow();
 
 export function createWorkspace(start_yr: number): Workspace {
   // The picture clock's seconds since the campaign's epoch, from the session clock (TP3): whole seconds subtracted
@@ -44,12 +45,13 @@ export function createWorkspace(start_yr: number): Workspace {
     screen: "system",
     bench: null,
     requests: [],
+    changes: { adopted: [], draft: null },
     branch: null,
     adding: null,
     select(address: string | null) {
       ws.selection = address;
     },
-    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string } = {}) {
+    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string; block?: string } = {}) {
       ws.bench = { flow, ...from };
       ws.screen = "physics";
     },
