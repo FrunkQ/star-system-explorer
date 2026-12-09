@@ -45,12 +45,13 @@ export function createWorkspace(start_yr: number): Workspace {
     screen: "system",
     bench: null,
     requests: [],
+    changes: { adopted: [], draft: null },
     branch: null,
     adding: null,
     select(address: string | null) {
       ws.selection = address;
     },
-    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string } = {}) {
+    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string; block?: string } = {}) {
       ws.bench = { flow, ...from };
       ws.screen = "physics";
     },

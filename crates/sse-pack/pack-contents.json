@@ -169,6 +169,8 @@
         "atlas",
         "ship_styles",
         "station_skin",
+        "built_materials",
+        "built_textures",
         "holding_cards"
       ]
     }
@@ -264,6 +266,22 @@
       "read_by": "screens",
       "floor": null,
       "about": "Built craft."
+    },
+    {
+      "key": "built_materials",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Surface materials for built things (sse.material/1, the material library). Looks only: the coating a material names is the one thing physics may read, and nothing reads it yet."
+    },
+    {
+      "key": "built_textures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Procedural textures for built things (sse.texture/1 recipes, the material library)."
     },
     {
       "key": "calendar",

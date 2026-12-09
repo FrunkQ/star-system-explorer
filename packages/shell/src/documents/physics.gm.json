@@ -16,7 +16,7 @@
       }
     },
     {
-      "view": "sse.view.change-requests",
+      "view": "sse.view.physics-draft",
       "area": "card"
     },
     {
@@ -46,7 +46,7 @@
       "group": "workshop",
       "label": "Physics flows",
       "order": 1,
-      "hint": "Edit flows, review change requests"
+      "hint": "Edit flows and blocks, adopt your changes"
     }
   ]
 }

@@ -8,4 +8,4 @@ export type LetterFrom = { "is": "input" } | { "is": "lookup", what: string, pro
 /**
  * derived, measured, fitted or assumed.
  */
-grade: string, source: FormSource, } | { "is": "table", table: unknown, column?: string, };
+grade: string, source: FormSource, } | { "is": "table", table: unknown, column?: string, } | { "is": "made", box: string, output?: string, reads?: { [key in string]: string }, };

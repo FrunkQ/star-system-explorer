@@ -585,6 +585,8 @@ struct Working {
     flow: Flow,
     /// The box output each of the block's outputs reads, in port order.
     outputs: Vec<String>,
+    /// Whether the box reads each of the block's inputs, in port order.
+    reads: Vec<bool>,
     reg: Arc<AtomRegistry>,
     kinds: Arc<BTreeMap<String, QuantityKind>>,
     units: Arc<Units>,
@@ -648,10 +650,16 @@ impl Working {
             .iter()
             .map(|o| c.outputs[&o.name].clone())
             .collect();
+        let reads = contract
+            .inputs
+            .iter()
+            .map(|p| face.inputs.iter().any(|q| q.name == p.name))
+            .collect();
         Ok(Working {
             decl: contract.clone(),
             flow: c.flow,
             outputs,
+            reads,
             reg: reg.clone(),
             kinds: kinds.clone(),
             units: units.clone(),
@@ -660,18 +668,21 @@ impl Working {
 }
 
 /// How a box's face differs from a block's contract, in words: an input
-/// the box does not take or takes beyond it, an output it lacks, or a
-/// dimension that differs. Empty when the box keeps the contract.
+/// it takes beyond the contract, an output it lacks, or a dimension that
+/// differs. Empty when the box keeps the contract. A box may leave out an
+/// input the block takes (a letter now fed from a table or a number):
+/// callers still pass it and the box does not read it (design of editing
+/// physics by hand, section 10, "Feed from a table").
 pub fn contract_problems(contract: &AtomDecl, face: &AtomDecl) -> Vec<String> {
     let mut out = vec![];
     for p in &contract.inputs {
-        match face.inputs.iter().find(|q| q.name == p.name) {
-            None => out.push(format!("it does not take {} [{}]", p.name, p.dim)),
-            Some(q) if q.dim != p.dim => out.push(format!(
-                "{} is [{}] in the block but [{}] in the box",
-                p.name, p.dim, q.dim
-            )),
-            _ => {}
+        if let Some(q) = face.inputs.iter().find(|q| q.name == p.name) {
+            if q.dim != p.dim {
+                out.push(format!(
+                    "{} is [{}] in the block but [{}] in the box",
+                    p.name, p.dim, q.dim
+                ));
+            }
         }
     }
     for q in &face.inputs {
@@ -713,7 +724,9 @@ impl Atom for Working {
             .inputs
             .iter()
             .zip(inputs)
-            .map(|(p, v)| {
+            .zip(&self.reads)
+            .filter(|(_, read)| **read)
+            .map(|((p, v), _)| {
                 (
                     p.name.clone(),
                     InputValue {

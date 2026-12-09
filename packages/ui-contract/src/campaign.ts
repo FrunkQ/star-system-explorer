@@ -76,9 +76,11 @@ export interface CampaignSave {
   /**
    * The packs over the opening stack (Packs screen) and the campaign's own
    * physics pack: the kernel keeps the stack apart from the chronicle, so the
-   * save carries it and reopening loads it before the import.
+   * save carries it and reopening loads it before the import. `changes` are the campaign's adopted physics change sets
+   * in order (track BE): the record. The campaign pack is built from them again at load, never saved a second time,
+   * so `campaign` is null whenever they are there.
    */
-  stack?: { added: Json[]; campaign: Json | null };
+  stack?: { added: Json[]; campaign: Json | null; changes?: Json[] };
   /** The seat plan (`sse.seats/0`): roles, audiences, kits, layouts per role. Never the live switches or sends. */
   seats?: import("./seats.ts").SeatPlan;
   /** The campaign's pictures and uploaded things (assets.ts), bytes inline: only in a downloaded file; the browser keeps them in its asset store. */

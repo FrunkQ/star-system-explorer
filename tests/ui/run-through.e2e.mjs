@@ -179,7 +179,8 @@ try {
   await gm.locator('[data-walk-pad] [data-time="night"]').click();
   await gm.waitForTimeout(400);
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");
-  await gm.locator("[data-walk-pad] [data-lamps]").check();
+  // Clicked in the page: Playwright's check() waits on many frames after the click, and a lit frame on software GL is slow.
+  await gm.locator("[data-walk-pad] [data-lamps]").evaluate((el) => { if (!el.checked) el.click(); });
   await gm.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
   // The table hears the switch with the GM's pose; if it stays dark, say what each screen holds (7 Dec 2026: a pose
   // change whose one frame fell inside the 250 ms between sends was never sent).

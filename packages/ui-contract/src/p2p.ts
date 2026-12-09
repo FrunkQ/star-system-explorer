@@ -22,6 +22,10 @@ import { gunzipText, gzipText } from "./zip.ts";
 import { fromBase64, toBase64 } from "./chronicle-pack.ts";
 
 export const P2P_PROTOCOL = "sse.p2p/1";
+/** The shortest gap between two manifests to one screen (GmHost), so asking again cannot keep the GM busy. */
+export const MANIFEST_GAP_MS = 1000;
+/** Requests one screen may have waiting for the GM at once; more are declined, said, until some are answered. */
+export const MAX_WAITING_PER_SCREEN = 20;
 
 /**
  * The GM's peer id in every room. Players take the universe's changes (manifest, events, state, beats, answers) only
@@ -289,7 +293,7 @@ export function broadcastHub(room: string, id: string): Hub {
 
 /**
  * A room through the site's signalling Worker (worker/index.js): a WebSocket
- * to /signal/<room>, relayed by the room's Durable Object, which stores
+ * to /signal/v1/<room> (the relay's version is in its path), relayed by the room's Durable Object, which stores
  * nothing. Reconnects with backoff; messages sent while closed wait.
  * `opened` settles true on the first connection, false if none within
  * `timeoutMs` (the caller may then use a same-browser room instead).
@@ -304,7 +308,7 @@ export function gmRoomKey(): string {
 }
 
 export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number; key?: string } = {}): Hub & { opened: Promise<boolean> } {
-  const url = new URL(`signal/${room}?peer=${encodeURIComponent(id)}`, site);
+  const url = new URL(`signal/v1/${room}?peer=${encodeURIComponent(id)}`, site);
   // Every screen joins with a key of its own, kept for its reconnects (worker/index.js).
   url.searchParams.set("key", opts.key ?? gmRoomKey());
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -338,6 +342,9 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
       try {
         const raw = String(e.data);
         const outer = JSON.parse(raw) as { t?: unknown; from?: unknown };
+        // Only the room itself may say a message was refused; the room stamps every screen's own messages with that
+        // screen's id, so a screen cannot pass one off as the room's.
+        if (outer.t === "refused" && outer.from !== "room") return;
         got = join(outer, raw);
         stamp = typeof outer.from === "string" ? outer.from : undefined;
       } catch {
@@ -510,7 +517,7 @@ export class GmHost {
           // The seat this screen is, decided here once: its link's seat when the link's key holds, else the table.
           if (m.t === "hello" || !this.#players.has(m.from)) this.#players.set(m.from, m.t === "hello" ? this.#joinAs(m.seat, m.key) : "table");
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
-          hub.send({ t: "manifest", to: m.from, manifest: this.manifest(m.from) });
+          this.#sendManifest(hub, m.from);
           this.#changed();
         } else if (m.t === "request" && m.run === this.#base.run) this.#request(m);
         else if (m.t === "refused") {
@@ -523,6 +530,24 @@ export class GmHost {
 
   #changed() {
     this.onChange(this.state());
+  }
+
+  // A hello or snapshot makes the GM zip and send the whole manifest: one screen asking again and again could keep
+  // the GM's machine busy. At most one manifest a second goes to a screen; asks in between are met by one more.
+  readonly #manifestAt = new Map<string, number>();
+  readonly #manifestDue = new Set<string>();
+  #sendManifest(hub: Hub, to: string) {
+    const wait = (this.#manifestAt.get(to) ?? -Infinity) + MANIFEST_GAP_MS - Date.now();
+    if (wait <= 0) {
+      this.#manifestAt.set(to, Date.now());
+      return hub.send({ t: "manifest", to, manifest: this.manifest(to) });
+    }
+    if (this.#manifestDue.has(to)) return;
+    this.#manifestDue.add(to);
+    setTimeout(() => {
+      this.#manifestDue.delete(to);
+      if (this.#hub === hub) this.#sendManifest(hub, to);
+    }, wait);
   }
 
   #answer(r: PlayerRequest, status: "approved" | "declined", extra: { reason?: string; event_id?: string } = {}) {
@@ -554,6 +579,7 @@ export class GmHost {
     if (!joined || joined !== m.seat) return this.#answer({ id: m.id, from: m.from, seat: m.seat, intent: m.intent }, "declined", { reason: joined ? `this screen joined as ${joined}, not ${m.seat}` : "this screen has not joined the session" });
     const r: PlayerRequest = { id: m.id, from: m.from, seat: joined, intent: m.intent };
     if (this.#requests.some((x) => x.from === r.from && x.id === r.id)) return;
+    if (this.#requests.filter((x) => x.from === r.from).length >= MAX_WAITING_PER_SCREEN) return this.#answer(r, "declined", { reason: `this screen already has ${MAX_WAITING_PER_SCREEN} requests waiting for the game master` });
     const seat = this.#seats.find((x) => x.id === joined);
     const bad = checkIntent(m.intent);
     const d = seat && !bad ? decide(seat, m.intent) : null;

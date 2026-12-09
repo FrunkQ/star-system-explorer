@@ -3085,6 +3085,95 @@ pub enum Request {
         #[ts(optional)]
         history: Option<bool>,
     },
+    /// Lights (track LT, one light design): a light someone placed, one
+    /// dated record event. It hangs off `parent` (a world, a generated
+    /// feature, a construct, a site) as `<parent>/light:<id>`. `at` is
+    /// `{lat_deg, lon_deg, up_m}` on a world's ground or `{x_m, y_m, z_m}` in
+    /// the parent's own frame; `aim` `{az_deg, el_deg}`. `flux_lm` is the
+    /// light given out (lumens), `beam_deg` the beam's half-angle (180 all
+    /// round), `colour_k` its colour temperature (absent: white), `spread_m`
+    /// how wide many lamps rolled into one spread (a city). A later call for
+    /// the same light replaces it (`on` false switches it off); `withdraw`
+    /// takes it away.
+    #[op(
+        trivial,
+        writes,
+        gm,
+        door = "shared",
+        touches = "system record",
+        answers = "light_set",
+        edge = "one record event"
+    )]
+    SetLight {
+        parent: String,
+        id: String,
+        #[serde(default)]
+        #[ts(optional)]
+        kind: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        name: Option<String>,
+        flux_lm: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        beam_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        colour_k: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        spread_m: Option<f64>,
+        #[ts(
+            type = "{ lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }"
+        )]
+        at: serde_json::Value,
+        #[serde(default)]
+        #[ts(optional, type = "{ az_deg: number, el_deg: number }")]
+        aim: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        on: Option<bool>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        audience: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        withdraw: Option<bool>,
+        at_s: i64,
+    },
+    /// Lights: the placed lights standing at `at_s` (absent: latest), on or
+    /// off, hung under `bounds` (absent: the whole universe), that
+    /// `audience` (absent: the GM) was told of; with `history`, every one by
+    /// date.
+    #[op(
+        light,
+        reads,
+        answers = "lights_listed",
+        edge = "every placed light inside the bounds, linear in the record's lights"
+    )]
+    LightsIn {
+        #[serde(default)]
+        #[ts(optional)]
+        bounds: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        history: Option<bool>,
+    },
     /// FT2: a civilisation's technology, one dated record event on an actor
     /// (or on the universe root, for the whole setting): a `level` on the
     /// setting's ladder, advances gained early (`gain`, "Develop it") or
@@ -5134,6 +5223,25 @@ pub enum Request {
         #[ts(optional)]
         pack: Option<String>,
     },
+    /// A shipped block as a form a person can change (block editing
+    /// design 10): its formula, every letter with the line it comes in on,
+    /// the ports it keeps, and what the form cannot carry, in words. A
+    /// block written in Rust has no form and says so. `box` is the id the
+    /// edited working will take (default `local.<block's last word>`).
+    /// Read-only: the edited form goes into a change set as `make block`
+    /// then `fill`.
+    #[op(
+        light,
+        reads,
+        answers = "block_form",
+        edge = "reads one block's formula entry; read only"
+    )]
+    FormOfBlock {
+        block: String,
+        #[serde(rename = "box", default)]
+        #[ts(optional)]
+        r#box: Option<String>,
+    },
     /// Draft one physics block from a form and check it (the block
     /// creator; drive API design 4.7). `form` is one Equation: its worded
     /// name, its formula, and every letter with the line it comes in on
@@ -6161,6 +6269,19 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         designs: Vec<serde_json::Value>,
     },
+    /// `set_light`: the light as stored.
+    LightSet {
+        light: String,
+        event_id: String,
+        #[ts(type = "unknown")]
+        record: serde_json::Value,
+        record_hash: String,
+    },
+    /// `lights_in`: each light as stored.
+    LightsListed {
+        #[ts(type = "unknown[]")]
+        lights: Vec<serde_json::Value>,
+    },
     /// `set_tech`: the event's id.
     TechSet {
         change_id: String,
@@ -6933,6 +7054,18 @@ pub enum Response {
     PackReports {
         #[ts(type = "unknown")]
         reports: serde_json::Value,
+    },
+    /// `form_of_block`: the block's form, the pack its formula is from, and
+    /// what the form cannot carry, in words.
+    BlockForm {
+        block: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pack: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        form: Option<crate::block_maker::BlockForm>,
+        says: Vec<String>,
     },
     /// `check_block`: the drafted box, whether it passes, and why not.
     BlockChecked {
