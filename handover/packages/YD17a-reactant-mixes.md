@@ -105,15 +105,19 @@ be fetched from here; the rows above come from its chemical, NTR and antimatter 
 **Open with Alex**: how Atomic Rockets is named and credited in what we ship. The table cites the underlying papers; the
 site is named only in this log.
 
-## Historic rocket pack (later work)
+## Parts (after PR 1097)
 
-GCAT's propellant labels in `store-packs/sol-today/builds/rockets.json` map to: LOX/LH2 `hydrogen-oxygen`; LOX/Kero
+`sse.part/1` loses `fuels` and gains `mix` and `carries` (entry ids; format cases in `tests/formats/sse.part-1.json`).
+`check_part` takes the part's mix as the fuel the tech marks name (an advance's fuel first), and says in `unchecked`
+when the sheet holds no such mix. Sol today's 465 launcher engines (`store-packs/sol-today/builds/rockets.json`) map
+GCAT's labels through `mix_of_gcat` in `scripts/spaceflight/build_rockets.py`: LOX/LH2 `hydrogen-oxygen`; LOX/Kero
 (RP-1, T-1, RJ-1, Jet A, Sintin) `kerosene-oxygen`; LOX/Methane (LNG) `methane-oxygen`; LOX/Propane `propane-oxygen`;
-LOX/UDMH and LOX/Hydyne `udmh-oxygen`; N2O4/UDMH (UH25) `udmh-nto`; N2O4/AZ-50 `aerozine-nto`; N2O4 or MON-3/MMH
-`mmh-nto`; N2O4/hydrazine `hydrazine-nto`; NA, AK-27, IRFNA, RFNA, WFNA, WIFNA/UDMH `nitric-udmh`; NA or RFNA/kerosene
-and NA/turpentine `nitric-kerosene`; H2O2/kerosene and H2O2/polyethylene `peroxide-kerosene`; hydrazine `hydrazine`;
-HTPB, CTPB, PBAA, PB, PBHL, NEPE, polyurethane and "Solid" grains `solid-htpb`; PBAN `solid-pban`; N2 cold gas `nitrogen`.
-LOX/paraffin hybrids and "RL Green Prop" have no mix of their own yet.
+LOX/UDMH and LOX/Hydyne `udmh-oxygen`; N2O4 or MON-3 with UDMH (UH25) `udmh-nto`, AZ-50 `aerozine-nto`, MMH `mmh-nto`,
+hydrazine `hydrazine-nto`; the nitric acids (NA, AK-27, IRFNA, RFNA, WFNA, WIFNA) with UDMH `nitric-udmh`, with kerosene
+or turpentine `nitric-kerosene`; H2O2 with kerosene or polyethylene `peroxide-kerosene`; hydrazine `hydrazine`; N2 cold
+gas `nitrogen`; PBAN `solid-pban`; HTPB, CTPB, PBAA, PB, PBHL, NEPE, polyurethane, Isolane, JPL 136 and "Solid" grains
+`solid-htpb`. No mix yet (left in `to_read` with GCAT's words): BHT, HEF-20, LOX/paraffin, "RL Green Prop". Backfilling
+the rest of the engine figures for the historic rocket pack is later work.
 
 ## Tests
 
