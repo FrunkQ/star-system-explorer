@@ -935,6 +935,14 @@ impl Atlas {
             .map(|f| f.iter().map(|x| x.2).collect())
     }
 
+    /// Whether the world's plates moved (a mobile lid): its rocks were
+    /// carried, folded and tilted. False for a world whose lid never moved.
+    pub fn plates_moved(&self) -> bool {
+        self.plates
+            .as_ref()
+            .is_some_and(|p| p.land_material.is_none())
+    }
+
     /// The height a tile at `level` gives at a direction, m (the same sum
     /// `build` makes for a sample there).
     pub fn height_at(&self, d: [f64; 3], level: u8) -> f64 {

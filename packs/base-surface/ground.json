@@ -168,6 +168,59 @@
   "step_floors": 1.0,
   "most_rivers": 64
  },
+ "layers": {
+  "about": "Rock layers as a fact (research item 3, fudge GU3e-layers): typical bed thickness at g_ref, its growth as (g_ref/g)^gravity_power (1 where a yield strength stops the flow: lava), how much softer soft beds are, the share of hard and of soluble beds, and the dip of young beds and of old ones on a world whose plates moved (tilting with e-folding age dip_myr). dir_lattice: lattice points per unit of direction for the keyed dip-direction field. A material not listed is unbedded (regolith, granite, carbon, cloud).",
+  "g_ref_m_s2": 9.80665,
+  "dip_myr": 500.0,
+  "dir_lattice": 8.0,
+  "materials": {
+   "lava": {
+    "bed_m": 10.0,
+    "gravity_power": 1.0,
+    "contrast": 0.6,
+    "hard_share": 0.7,
+    "soluble_share": 0.0,
+    "dip_young_deg": 0.5,
+    "dip_old_deg": 6.0
+   },
+   "basalt": {
+    "bed_m": 10.0,
+    "gravity_power": 1.0,
+    "contrast": 0.5,
+    "hard_share": 0.7,
+    "soluble_share": 0.0,
+    "dip_young_deg": 1.0,
+    "dip_old_deg": 10.0
+   },
+   "sediment": {
+    "bed_m": 1.0,
+    "gravity_power": 0.0,
+    "contrast": 0.5,
+    "hard_share": 0.4,
+    "soluble_share": 0.3,
+    "dip_young_deg": 0.5,
+    "dip_old_deg": 15.0
+   },
+   "organic-sediment": {
+    "bed_m": 0.5,
+    "gravity_power": 0.0,
+    "contrast": 0.4,
+    "hard_share": 0.3,
+    "soluble_share": 0.5,
+    "dip_young_deg": 0.2,
+    "dip_old_deg": 5.0
+   },
+   "ice": {
+    "bed_m": 20.0,
+    "gravity_power": 0.0,
+    "contrast": 0.3,
+    "hard_share": 0.5,
+    "soluble_share": 0.0,
+    "dip_young_deg": 0.5,
+    "dip_old_deg": 2.0
+   }
+  }
+ },
  "references": [
   "Shepard, M. K. et al. 2001, JGR 106(E12), 32777: the roughness of natural terrain, a planetary and remote sensing perspective (self-affine RMS height and Hurst exponents). doi:10.1029/2000JE001429",
   "McKay, D. S. et al. 1991, The lunar regolith, in Lunar Sourcebook ch. 7, Cambridge University Press (regolith 4-5 m on the maria, 10-15 m on the highlands)",
@@ -180,6 +233,12 @@
   "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels (at a station, width grows as Q^0.26 and depth as Q^0.40). doi:10.3133/pp252",
   "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight (braided above S = 0.012 Q^-0.44, Q bankfull in m^3/s). doi:10.3133/pp282B",
   "Montgomery, D. R. and Buffington, J. M. 1997, GSA Bulletin 109(5), 596: channel-reach morphology in mountain drainage basins (step-pool and cascade reaches above about 3% slope). doi:10.1130/0016-7606(1997)109<0596:CRMIMD>2.3.CO;2",
-  "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan (the same threshold and geometry rules with methane and ice grains). doi:10.1016/j.icarus.2005.11.012"
+  "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan (the same threshold and geometry rules with methane and ice grains). doi:10.1016/j.icarus.2005.11.012",
+  "Hulme, G. 1974, Geophysical Journal of the Royal Astronomical Society 39, 361: the interpretation of lava flow morphology (a Bingham flow stops at h = tau_y / (rho g sin theta), so flows thicken as 1/g). doi:10.1111/j.1365-246X.1974.tb05460.x",
+  "Self, S., Thordarson, T. and Keszthelyi, L. 1997, in Large Igneous Provinces, AGU Geophysical Monograph 100, 381: emplacement of continental flood basalt lava flows (flow units metres to tens of metres thick)",
+  "Robinson, M. S. et al. 2012, Planetary and Space Science 69, 18: confirmation of sublunarean voids and thin layering in mare deposits (pit walls show layers 3 to 14 m). doi:10.1016/j.pss.2012.05.008",
+  "Milkovich, S. M. and Head, J. W. 2005, JGR 110, E01005: north polar cap of Mars, polar layered deposit characterization and identification of a fundamental climate signal (layers about 30 m). doi:10.1029/2004JE002349",
+  "Grotzinger, J. P. et al. 2015, Science 350, aac7575: deposition, exhumation, and paleoclimate of an ancient lake deposit, Gale crater, Mars (decimetre to metre beds). doi:10.1126/science.aac7575",
+  "Malaska, M. J. et al. 2020, Icarus 344, 113764: Labyrinth terrain on Titan (dissolution of organic sediments in methane and ethane). doi:10.1016/j.icarus.2020.113764"
  ]
 }
