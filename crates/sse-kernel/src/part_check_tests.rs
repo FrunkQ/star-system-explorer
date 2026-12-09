@@ -199,3 +199,51 @@ fn a_set_is_counted_its_designs_summed_and_its_names_checked() {
     assert_eq!(d[0]["fictional"], true, "{c}");
     assert_eq!(d[1]["sums"], false, "{c}");
 }
+
+/// YD18: a burner that throws only its mix has its energy per kilogram from
+/// the sheet's ideal, so the energy books run on its own figures; one that
+/// also carries reaction mass says the ratio is missing; and a part whose
+/// figures nothing reads is Unjudged, not Real.
+#[test]
+fn the_mix_feeds_the_energy_books_and_a_part_nothing_reads_is_unjudged() {
+    let mut k = kernel();
+    // Methane and oxygen: no base-tech advance gives its energy, so only
+    // the sheet's mix can.
+    let mut methalox = engine(3.7);
+    methalox["mix"] = json!("methane-oxygen");
+    methalox.as_object_mut().unwrap().remove("advance");
+    let c = check(&mut k, methalox);
+    let energy = c["balances"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["inputs"].get("fuel_j_per_kg").is_some())
+        .unwrap_or_else(|| panic!("an energy balance reads the mix's energy: {c}"));
+    let j = energy["inputs"]["fuel_j_per_kg"].as_f64().unwrap();
+    assert!(
+        j > 8.0e6 && j < 1.3e7,
+        "methalox gives about 10 MJ/kg, got {j}"
+    );
+
+    let mut thrown = engine(4.4);
+    thrown["carries"] = json!(["water"]);
+    let c = check(&mut k, thrown);
+    assert!(
+        c["unchecked"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|u| u["name"] == "energy per kilogram thrown"),
+        "carried reaction mass leaves the ratio unstated: {c}"
+    );
+
+    let mut gun = part("engine-j-2");
+    gun["id"] = json!("acme.gun");
+    gun["kind"] = json!("weapon");
+    gun.as_object_mut().unwrap().remove("mix");
+    gun.as_object_mut().unwrap().remove("advance");
+    gun["figures"] =
+        json!({"projectile_kg": {"v": 1.0, "unit": "kg", "src": "maker", "mark": "authored"}});
+    let c = check(&mut k, gun);
+    assert_eq!(c["verdict"], "unjudged", "{c}");
+}

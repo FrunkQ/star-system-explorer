@@ -28,6 +28,7 @@ pub const KINDS: &[&str] = &[
     "bay",
     "decoration",
     "dish",
+    "drive",
     "engine",
     "habitat",
     "legs",
@@ -41,6 +42,7 @@ pub const KINDS: &[&str] = &[
     "shield",
     "solar",
     "stage",
+    "store",
     "tank",
     "truss",
     "weapon",
@@ -53,8 +55,80 @@ pub const HINTS: &[&str] = &["box", "dish", "lathe", "panel", "truss"];
 /// Where a connection point sits.
 pub const PLACES: &[&str] = &["bay", "behind", "front", "hull", "port"];
 
-/// What a connection carries.
+/// What a connection carries. A propellant line may name what flows in it,
+/// `propellant:<id>` (a data sheet row or mix id; YD18, design 18.4 fix 3);
+/// a bare `propellant` carries whatever its store holds.
 pub const LINES: &[&str] = &["air", "people", "power", "propellant"];
+
+/// When a running part draws on its mix (YD18, design 18.4 fix 2).
+pub const WHEN: &[&str] = &["always", "ftl", "on_call", "thrust"];
+
+/// At most this many `runs_on` records on one part.
+pub const MAX_RUNS_ON: usize = 8;
+
+/// What a store holds (YD18, design 18.4 fix 1): a data sheet row or mix id,
+/// how much by mass where the part fixes it (else its room at the held
+/// thing's density), and how it is kept.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Holds {
+    pub of: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<Keep>,
+}
+
+/// How a store keeps what it holds: the power it needs all the time, the
+/// share lost each day while kept, and what happens without the power.
+/// Boil-off of cold propellant and an antimatter trap are this one record
+/// with different numbers.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Keep {
+    #[serde(default)]
+    pub power_w: f64,
+    /// Share of the load lost per day while kept (0 to 1).
+    #[serde(default)]
+    pub loss_per_day: f64,
+    /// Share lost per day with no power (0 to 1); ignored when it all goes at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unpowered_loss_per_day: Option<f64>,
+    /// Lose the power and the whole load goes at once (a trap failing).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_at_once: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// One thing a part runs on (YD18, design 18.4 fix 2): a mix drawn at a rate
+/// at full, the electric draw, the heat left over, and when it runs. Engines,
+/// reactors, life support and an FTL projector all read it, and endurance
+/// (what is held over the rate) is worked for each.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunsOn {
+    /// A data sheet mix id, or a row (oxygen for breathing).
+    pub mix: String,
+    /// Kilograms drawn per second at full.
+    pub kg_s: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heat_w: Option<f64>,
+    pub when: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// A line's name and what flows in it: `propellant:<id>` gives
+/// (`propellant`, Some(id)).
+pub fn line_parts(l: &str) -> (&str, Option<&str>) {
+    match l.split_once(':') {
+        Some((k, id)) => (k, Some(id)),
+        None => (l, None),
+    }
+}
 
 /// How a figure is known (the app's `FigureMark`): `cited` (a source says
 /// it), `derived` (worked out, `why` says how), `authored` (the maker's own
@@ -273,6 +347,12 @@ pub struct Part {
     /// Reaction mass it carries besides its mix, as mix ids.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carries: Vec<String>,
+    /// A store's load and how it is kept (YD18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub holds: Option<Holds>,
+    /// What it draws as it runs (YD18).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs_on: Vec<RunsOn>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,
@@ -362,6 +442,18 @@ fn text(what: &str, s: &str, max: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// A finite number from 0 to `max`.
+fn share_or_more(what: &str, v: f64, max: f64) -> Result<(), String> {
+    finite(what, v)?;
+    if (0.0..=max).contains(&v) {
+        Ok(())
+    } else if max.is_finite() {
+        Err(format!("{what} must be from 0 to {max}, got {v}"))
+    } else {
+        Err(format!("{what} must not be below 0, got {v}"))
+    }
+}
+
 fn one_of(what: &str, v: &str, list: &[&str]) -> Result<(), String> {
     if list.contains(&v) {
         Ok(())
@@ -394,6 +486,42 @@ impl Part {
         }
         if self.name.trim().is_empty() {
             return Err("a part needs a name".into());
+        }
+        if let Some(h) = &self.holds {
+            if !valid_entry_id(&h.of) {
+                return Err(format!("holds {:?} must be a sheet row or mix id", h.of));
+            }
+            if let Some(kg) = h.kg {
+                share_or_more("holds kg", kg, f64::INFINITY)?;
+            }
+            if let Some(k) = &h.keep {
+                share_or_more("keep power_w", k.power_w, f64::INFINITY)?;
+                share_or_more("keep loss_per_day", k.loss_per_day, 1.0)?;
+                if let Some(u) = k.unpowered_loss_per_day {
+                    share_or_more("keep unpowered_loss_per_day", u, 1.0)?;
+                }
+                if let Some(w) = &k.why {
+                    text("keep why", w, MAX_TEXT)?;
+                }
+            }
+        }
+        if self.runs_on.len() > MAX_RUNS_ON {
+            return Err(format!("at most {MAX_RUNS_ON} runs_on records"));
+        }
+        for r in &self.runs_on {
+            if !valid_entry_id(&r.mix) {
+                return Err(format!("runs_on {:?} must be a mix or sheet row id", r.mix));
+            }
+            one_of("runs_on when", &r.when, WHEN)?;
+            share_or_more("runs_on kg_s", r.kg_s, f64::INFINITY)?;
+            for (w, v) in [("draw_w", r.draw_w), ("heat_w", r.heat_w)] {
+                if let Some(v) = v {
+                    share_or_more(&format!("runs_on {w}"), v, f64::INFINITY)?;
+                }
+            }
+            if let Some(w) = &r.why {
+                text("runs_on why", w, MAX_TEXT)?;
+            }
         }
         for m in self.mix.iter().chain(&self.carries) {
             if !valid_entry_id(m) {
@@ -451,7 +579,15 @@ impl Part {
             one_of("point place", &pt.place, PLACES)?;
             size(&format!("point {} size_m", pt.id), pt.size_m)?;
             for l in &pt.lines {
-                one_of("point line", l, LINES)?;
+                let (k, flows) = line_parts(l);
+                one_of("point line", k, LINES)?;
+                if let Some(id) = flows {
+                    if k != "propellant" || !valid_entry_id(id) {
+                        return Err(format!(
+                            "point line {l:?}: only a propellant line names what flows, as propellant:<id>"
+                        ));
+                    }
+                }
             }
             for x in pt.at.iter().chain(&pt.facing) {
                 finite(&format!("point {} position", pt.id), *x)?;
