@@ -139,7 +139,6 @@
     importNote = `${r.result.summary}. Written as ${r.result.events.length} events in the history${linked ? `, and ${linked} route${linked === 1 ? "" : "s"} as links` : ""}.`;
     preview = null;
     blockChosen = false;
-    ws.revision++;
     await load();
   }
 
@@ -179,7 +178,6 @@
     const t = await rollEveryWorld((a) => session.rollProfile!(a), program, bodies, atS);
     busy = null;
     rollNote = rollTallyWords(t);
-    if (t.written) ws.revision++;
   }
 </script>
 
