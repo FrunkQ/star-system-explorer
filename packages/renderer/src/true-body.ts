@@ -202,7 +202,7 @@ export function trueLook(b: TrueBody): TrueLook {
   }
   if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds, ...decksNow(b) };
   if (!b.star && b.air) {
-    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
+    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.absorb?.join(",") ?? ""}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
     if (!tables.has(key)) tables.set(key, airLuts(b.air));
     out.air = { key, shape: b.air, luts: tables.get(key)! };
   }

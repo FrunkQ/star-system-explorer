@@ -201,10 +201,11 @@ function airOf(a: { air: Air; radius_m: number }, thickness: number): { key: str
   // Drawn thicker (the recipe's choice, said in the air note): fewer scatterers per metre over a taller column.
   const k = Math.max(1, thickness);
   const rayleigh = a.air.rayleigh_m.map((b) => b / k) as [number, number, number];
-  const key = `air:${rayleigh.join(",")}|${a.air.scale_height_m * k}|${a.radius_m}`;
+  const absorb = a.air.absorb_m?.map((x) => x / k) as [number, number, number] | undefined;
+  const key = `air:${rayleigh.join(",")}|${absorb?.join(",") ?? ""}|${a.air.scale_height_m * k}|${a.radius_m}`;
   let e = airs.get(key);
   if (!e) {
-    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k }, a.radius_m);
+    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k, ...(absorb ? { absorb_m: absorb } : {}) }, a.radius_m);
     e = { shape, luts: airLuts(shape) };
     if (airs.size > 16) airs.delete(airs.keys().next().value!);
     airs.set(key, e);
@@ -265,8 +266,8 @@ function wireScene(g: GlobeLook, w: NonNullable<GlobeLook["wire"]>): { scene: St
   const lines = g.shape
     ? []
     : [
-        { lines: segmentsSeen(gw.contours, frame), colour: w.faint },
-        { lines: segmentsSeen(gw.coast, frame), colour: w.coast },
+        { lines: segmentsSeen(gw.contours, frame), colour: w.faint, spots: "none" as const },
+        { lines: segmentsSeen(gw.coast, frame), colour: w.coast, spots: "none" as const },
       ];
   const scene: StageScene = { look: "lines", items: [item], rings: [], ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
   return { scene, camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2.04, height: 2.04, near: 0.1, far: 10 } } };

@@ -117,7 +117,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
         serde_json::from_str(measured()).map_err(|e| format!("measured fields: {e}"))?;
     let extra: serde_json::Value =
         serde_json::from_str(EXTRA).map_err(|e| format!("sol-field data: {e}"))?;
-    let sol_bodies = sol["provides"]["other"]["sol"]["bodies"]
+    let sol_bodies = sol["provides"]["other"]["systems"]["sol"]["bodies"]
         .as_array()
         .ok_or("base-sol has no bodies")?;
     let sol_of = |id: &str| sol_bodies.iter().find(|b| b["id"] == id);

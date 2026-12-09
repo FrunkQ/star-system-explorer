@@ -22,6 +22,7 @@ pub mod engine;
 pub mod equation;
 pub mod lookup;
 pub mod model;
+pub mod table;
 
 pub use condition::{to_blocks, Condition, SubjectWorld};
 
@@ -36,6 +37,7 @@ pub fn register(reg: &mut sse_flow::AtomRegistry) {
     reg.insert(Box::new(lookup::Lookup::new()));
     reg.insert(Box::new(equation::Equation::new()));
     reg.insert(Box::new(model::ModelNumber::new()));
+    reg.insert(Box::new(table::TableBlock::new()));
 }
 
 /// A registry holding only the logic set (tests, condition flows).

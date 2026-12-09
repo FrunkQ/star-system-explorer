@@ -6,24 +6,14 @@
 // the walk walked on this device. Under reduced motion the pointer is a still frame. On a phone the caption is a sheet
 // at the foot and nothing runs off the side.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 const stepIs = (page, id) => page.waitForSelector(`[data-walk-step="${id}"]`, { timeout: 60000 });
 
 try {
@@ -31,8 +21,7 @@ try {
     const browser = pinClock(await chromium.launch());
     const context = await browser.newContext({ viewport, reducedMotion: motion });
     const gm = await context.newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     await gm.goto(`${base}?walk=zoom-out`);
     await gm.waitForSelector('[data-walk="zoom-out"]', { timeout: 30000 });
     assert.equal(await gm.locator("[data-start]").count(), 0, "a walk asked for by address opens with no start sheet");

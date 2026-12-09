@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, say, sayNumber, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, constant, say, sayNumber, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { smallBodyColour, smallBodyMesh, trueTurn } from "../../../renderer/src/index.ts";
   import { DEFAULT_DESIGN, KINDS, MAKEUPS, designAsk, logPos, logVal, type Design } from "./design.ts";
 
@@ -97,16 +97,17 @@
     if (!c || !s) return;
     const g = c.getContext("2d");
     if (!g) return;
-    let raf = 0;
-    const t0 = performance.now();
+    // The turning strip, on the picture time (CLK4).
+    let raf = () => {};
+    const t0 = pictureNow();
     const paint = (now: number) => {
       const k = reduced ? 0 : Math.floor(((now - t0) / 6000) * s.frames) % s.frames;
       g.clearRect(0, 0, c.width, c.height);
       g.drawImage(s.sheet, k * s.size, 0, s.size, s.size, 0, 0, c.width, c.height);
-      if (!reduced) raf = requestAnimationFrame(paint);
+      if (!reduced) raf = pictureFrame(paint);
     };
-    raf = requestAnimationFrame(paint);
-    return () => cancelAnimationFrame(raf);
+    raf = pictureFrame(paint);
+    return () => raf();
   });
 
   const lengthSaid = (km: number) => say(km * 1000, "length", { class: "small", what: "size" }, { depth }).text;

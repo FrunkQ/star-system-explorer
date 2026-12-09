@@ -47,12 +47,17 @@ use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
 use std::collections::BTreeMap;
 
-/// Every first-wave atom.
-/// Every atom in the library, for callers that merge it into another registry.
+/// Every atom in the library, for callers that merge it into another
+/// registry: the Rust blocks and the floor's formula blocks.
 pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
+    rust_atoms().into_iter().chain(formulas::atoms()).collect()
+}
+
+/// The blocks whose maths is Rust (`handover/packages/ND3b-rust-atoms.txt`).
+/// The formula blocks come from the stack in force (ER3a).
+pub fn rust_atoms() -> Vec<Box<dyn sse_flow::Atom>> {
     star::atoms()
         .into_iter()
-        .chain(formulas::atoms())
         .chain(orbit::atoms())
         .chain(planet::atoms())
         .chain(heat::atoms())
@@ -915,6 +920,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("range.beam_power", "power in a beam as it leaves its mirror or lens"),
     ("range.wavelength", "wavelength of a beam"),
     ("range.aperture", "width of the mirror or lens that sends a beam"),
+    // Reactant mixes (YD17a): the most a mix can give.
+    ("mix.reactant_enthalpy", "a mix's reactants' heats of formation, summed, per mole of reactions"),
+    ("mix.product_enthalpy", "a mix's products' heats of formation, summed, per mole of reactions"),
+    ("mix.reaction_energy", "energy a mix gives off per mole of reactions"),
+    ("mix.mass_lost", "mass a nuclear reaction or annihilation loses, per mole of reactions"),
+    ("mix.mass_per_reaction", "mass spent per mole of reactions, any unburned share included"),
+    ("mix.specific_energy", "most energy a kilogram of a mix can give"),
+    ("mix.ideal_exhaust_speed", "fastest exhaust a mix's energy can pay for"),
+    ("mix.efficiency", "share of a mix's ideal energy an engine puts in its jet"),
     // Ship sizing (RK3).
     ("ship.thrust", "push a drive gives"),
     ("ship.exhaust_speed", "speed of a drive's exhaust"),

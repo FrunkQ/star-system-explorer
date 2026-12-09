@@ -62,7 +62,22 @@ export type Gap =
   | { why: "no_thrust"; part: string }
   | { why: "carried_structure"; t: number }
   | { why: "no_mass"; parts: string[] }
-  | { why: "advances"; advances: string[] };
+  | { why: "advances"; advances: string[] }
+  | { why: "no_store"; part: string; needs: string }
+  | { why: "keep_power"; need_w: number; made_w: number };
+
+/** A part that draws on a store as it runs, and how long what is held lasts at full (YD18). */
+export interface ShipRunning {
+  key: string;
+  part: string;
+  mix: string;
+  kg_s: number;
+  when: "always" | "ftl" | "on_call" | "thrust";
+  held_kg: number;
+  endurance_s?: number;
+  draw_w?: number;
+  heat_w?: number;
+}
 
 /** A build's sums: a ledger, never a judgement. */
 export interface ShipTotals {
@@ -87,6 +102,11 @@ export interface ShipTotals {
   mass_from: Record<string, MassFrom>;
   gaps: Gap[];
   truss_kg_m3?: number;
+  /** What the stores hold, kg by sheet row or mix id (YD18). */
+  held_kg?: Record<string, number>;
+  /** Power the stores need all the time to keep their load, W. */
+  keep_w?: number;
+  running?: ShipRunning[];
 }
 
 /** Propellant for a job's legs (block sse.ship.mass_ratio, worked backwards from the end). A null load is a leg no
@@ -127,6 +147,8 @@ export interface ShipSums {
   blocks: Record<string, string>;
   totals?: ShipTotals;
   legs?: ShipLegs;
+  /** Asked by `design`: the design it was made from. */
+  design?: import("./ship-design.ts").ShipDesignAbout;
 }
 
 export interface ShipSumsAsk {
@@ -143,6 +165,11 @@ export interface ShipSumsAsk {
   refuel?: boolean;
   reserve?: number;
   engine_n?: number;
+  /** SD1: a design the campaign keeps, by id (in place of `ship` or `build`), as in force at `at_s`. */
+  design?: string;
+  at_s?: number;
+  /** What the craft has aboard now. */
+  aboard?: import("./ship-design.ts").ShipAboard;
 }
 
 const massWords = (kg: number): string => (kg >= 1e3 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);
@@ -191,6 +218,10 @@ export function gapWords(g: Gap): string {
       return `No mass given for ${g.parts.join(", ")}: counted as nothing until their masses are read (a tank's wall comes from the thin-wall block once its material and pressure are known).`;
     case "advances":
       return `${g.advances.join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`;
+    case "no_store":
+      return `${g.part} needs ${g.needs}: no store in the build holds it.`;
+    case "keep_power":
+      return `The stores need ${sayNumber(g.need_w, 3)} W all the time to keep their load, and the build makes ${sayNumber(g.made_w, 3)} W.`;
   }
 }
 

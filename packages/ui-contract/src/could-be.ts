@@ -6,7 +6,7 @@
 import sheet from "./handles.json" with { type: "json" };
 import type { Json } from "./json.ts";
 import { fieldValue, handleValue, HANDLES, type Handle } from "./handles.ts";
-import { reachIt, resultFrom } from "./reach.ts";
+import { reachIt } from "./reach.ts";
 import type { ViewSession } from "./session.ts";
 
 export interface CouldBe {
@@ -41,7 +41,7 @@ export async function recipeFor(session: ViewSession, c: CouldBe, w: { system: s
     const h = HANDLES.find((x) => x.id === id && x.on === "world");
     const now = h ? handleValue(h, w.facts) : null;
     if (!h || now === null || now <= 0) continue;
-    const r = await reachIt(session, { system: w.system, address: w.address, field: h.part.field, at_yr: w.at_yr, lo: fieldValue(h, now / 8), hi: fieldValue(h, now * 8), log: true, target: 0.5, read: resultFrom(w.address, c.test.result), within: 0, tries: 12, want: (g) => (g === 1) === c.test.is });
+    const r = await reachIt(session, { system: w.system, address: w.address, field: h.part.field, at_yr: w.at_yr, lo: fieldValue(h, now / 8), hi: fieldValue(h, now * 8), log: true, target: 0.5, key: c.test.result, within: 0, tries: 12, want: (g) => (g === 1) === c.test.is });
     if (!r.ok || (r.got === 1) !== c.test.is) continue;
     const si = handleValue(h, { [h.part.field]: r.value })!;
     out.push({ handle: h, si, ratio: Math.max(si / now, now / si) });

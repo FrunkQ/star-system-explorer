@@ -2,20 +2,17 @@
 // has it. Builds tests/ui/ladder-gpu/ with Vite into a temporary folder, serves it, draws every noise kind into a
 // float target and compares each pixel with ladderAt. Usage: node tests/ui/ladder-gpu.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const dir = mkdtempSync(join(tmpdir(), "ladder-gpu-"));
 await build({ root: "tests/ui/ladder-gpu", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 4000 } });
-const port = 9800 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 let failed = false;
 try {
   for (const [q, label, args, required] of [

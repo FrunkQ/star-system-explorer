@@ -11,24 +11,15 @@
 //    slowed 4x, as Lighthouse does for mobile; not a real phone) the governor
 //    steps quality down until frames fit the budget, and the badge says so.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, devices, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit, devices } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const pixelsOf = async (page, loc) => {
   const b64 = (await loc.screenshot()).toString("base64");
   return page.evaluate(async (b) => {
@@ -57,7 +48,7 @@ const pixelsOf = async (page, loc) => {
 };
 
 async function openEarth(page) {
-  await page.goto(base + "#chart");
+  await startAt(page, base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
   const hash = await page.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   await more(page, "Make a system");
@@ -89,7 +80,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     const { hash } = await openEarth(gm);
     const auto = { tier: await globe(gm).getAttribute("data-tier"), backend: await globe(gm).getAttribute("data-backend") };
 
@@ -370,7 +361,7 @@ try {
       for (const tier of ["canvas", "auto"]) {
         const ctx = await browser.newContext({ ...devices["Moto G4"] });
         const ph = await ctx.newPage();
-        ph.on("pageerror", (e) => errors.push(e.message));
+        collectErrors(ph, errors);
         await openEarth(ph);
         // A page wider than the phone moves the visual viewport off the layout one, and taps land beside their targets.
         const widths = await ph.evaluate(() => ({ screen: screen.width, page: document.scrollingElement.scrollWidth }));

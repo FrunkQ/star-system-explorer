@@ -18,6 +18,7 @@ pub mod canfly;
 pub mod computer;
 pub mod courses;
 pub mod descent;
+pub mod design;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
@@ -27,6 +28,8 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod mix;
+pub mod part;
 pub mod places;
 pub mod power;
 pub mod refuel;
@@ -870,8 +873,24 @@ mod links_tests;
 #[cfg(test)]
 mod mission_tests;
 #[cfg(test)]
+mod part_tests;
+#[cfg(test)]
 mod power_tests;
 #[cfg(test)]
 mod spiral_tests;
 #[cfg(test)]
 mod tests;
+
+/// SD4 (nav): nav settings through the settings door (key `nav`, floor base-nav).
+impl sse_physics::Settings for NavSettings {
+    const KEY: &'static str = "nav";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        NavSettings::from_packs(stack)
+    }
+}
+
+/// The nav settings in force (the settings door): the stack's `nav` block,
+/// base-nav's where it carries none; the built-in settings outside a call.
+pub fn settings() -> std::sync::Arc<NavSettings> {
+    sse_physics::read::<NavSettings>()
+}

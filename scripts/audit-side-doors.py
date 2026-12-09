@@ -25,6 +25,13 @@ Kinds of side door, per file outside tests (one count per kind and file):
             `include_str!` (or, since BP1, `sse_builtin::text`)
             outside its crate's scenario module. Door:
             `physics::settings` (ER6).
+  built-in  (SD1, settings door) the two forms `settings` misses: a built-in
+            value read beside the door, `LightTable::base()`, `Model::base()`,
+            `Reference::base()`, `GiantSettings::base()` (each "in force, else
+            shipped", hand-written), and tuning numbers held in Rust,
+            `impl Default for ...Settings` / `...Params`. Door:
+            `sse_physics::read::<T>()` with the numbers in the floor pack (SD4,
+            SD6). Started on its own ledger lines by SD1.
 
 Not scanned: test files (`*_tests.rs`, `tests.rs`, `tests/`, `benches/`,
 `examples/`) and
@@ -63,9 +70,13 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join("handover", "packages", "ER-side-doors.txt")
-KINDS = ["block", "sheet", "sheet-units", "settings"]
+KINDS = ["block", "sheet", "sheet-units", "settings", "built-in"]
 # Kinds the ledger holds and --check enforces (units never move: Alex, 26 Nov).
-LEDGERED = ["block", "sheet", "settings"]
+LEDGERED = ["block", "sheet", "settings", "built-in"]
+# Kinds the scan learned after the ledger began (SD1 added `built-in`). The change that adds one
+# writes its first lines; from then on it shrinks like the rest. Take a kind off this list once
+# its lines are on main.
+NEW_KINDS = {"built-in"}
 
 SKIP_PATHS = [
     "crates/sse-core/src/sheet.rs",
@@ -95,6 +106,10 @@ SETTINGS = re.compile(
     r'|include_str!\("[./]*packs/(?!base-physics/formulas/)'
     # The same pack read, since BP1 put every built-in file behind one crate.
     r'|sse_builtin::text\("packs/(?!base-physics/formulas/)'
+)
+BUILT_IN = re.compile(
+    r"\b(?:LightTable|Model|Reference|GiantSettings)::base\(\)"
+    r"|\bimpl\s+Default\s+for\s+\w*(?:Settings|Params)\b"
 )
 DEFINES = re.compile(r"^\s*(pub(\([a-z]+\))?\s+)?(const\s+)?fn\s|^\s*use\s")
 
@@ -179,6 +194,8 @@ def scan(root):
                 out.setdefault(("block", rel), []).append(n)
             if SETTINGS.search(line) and not DEFINES.search(line):
                 out.setdefault(("settings", rel), []).append(n)
+            if BUILT_IN.search(line):
+                out.setdefault(("built-in", rel), []).append(n)
             hit = False
             for m in SHEET_PATH.finditer(line):
                 if "sse_flow::" in line[max(0, m.start() - 9) : m.start()]:
@@ -343,7 +360,12 @@ def main(argv):
             print(f"cannot read the base ledger: {e}", file=sys.stderr)
             return 2
         if was is not None:
+            # A kind added to the scan after the base starts its lines in that change: one
+            # in NEW_KINDS with no line at all at the base is not compared with it.
+            started = {k for k, _ in was}
             for key, l in sorted(led.items()):
+                if key[0] in NEW_KINDS and key[0] not in started:
+                    continue
                 if l > was.get(key, 0):
                     bad.append(
                         f"LEDGER GREW {key[0]} {key[1]}: {l}, was {was.get(key, 0)} at {base}. "

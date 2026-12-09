@@ -139,7 +139,7 @@ def pack(id_, label, about, prefix, groups, tags, templates, rules, dressing, le
     declared = SHARED_TAGS + [{"id": t, "label": l, **({"group": g} if g else {}), "about": a, "source": s, "tier": tier}
                               for (t, l, g, a, s, tier) in tags]
     return {
-        "format": "sse.pack/1",
+        "format": "sse.pack/2",
         "id": id_,
         "version": "0.1.0",
         "kind": ["universe"],
@@ -151,7 +151,7 @@ def pack(id_, label, about, prefix, groups, tags, templates, rules, dressing, le
             "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",
                      "groups": groups, "tags": declared},
             "templates": {"templates": templates},
-            "rules": rules,
+            "tag_rules": rules,
             "dressing": {"about": f"{label}: which worlds get a port, a base or a faction's presence, and why.", "rules": dressing},
             "lenses": lenses,
         }},

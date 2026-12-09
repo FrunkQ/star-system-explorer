@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { askToKeep, bytesWords, clearAll, diagnostic, downloadText, restoreSetAside, setAsideText, storageUse, type DiagnosticState, type StorageUse } from "./your-data.ts";
+  import { downloadRescue } from "./campaign-store.ts";
 
   let { onbackup, report }: { onbackup: () => void; report: () => Promise<DiagnosticState> } = $props();
 
@@ -23,8 +24,13 @@
   async function diag() {
     downloadText(await diagnostic(await report()), `sse4-diagnostic-${new Date().toISOString().slice(0, 10)}.json`);
   }
-  function downloadAside() {
-    if (aside) downloadText(aside, "sse4-set-aside-campaign.json");
+  // The rescue file carries the campaign itself: its events, packs and pictures put back from this browser (before
+  // 7 Dec 2026 it held only stubs pointing into this browser). Anything no longer here is said.
+  let rescued = $state<string | null>(null);
+  async function downloadAside() {
+    if (!aside) return;
+    const missing = await downloadRescue(aside, "sse4-set-aside-campaign.json.gz");
+    rescued = missing.length ? `Downloaded, but this browser no longer has ${missing.join(", ")}.` : "Downloaded, with everything it holds.";
   }
   function tryAgain() {
     if (restoreSetAside()) location.reload();
@@ -50,7 +56,7 @@
     </p>
   {/if}
   {#if aside}
-    <p role="status" data-set-aside>A campaign that did not open is set aside here, not lost. <button type="button" class="linkbtn" onclick={tryAgain}>Try opening it again</button> · <button type="button" class="linkbtn" onclick={downloadAside}>Download it</button></p>
+    <p role="status" data-set-aside>A campaign that did not open is set aside here, not lost. <button type="button" class="linkbtn" onclick={tryAgain}>Try opening it again</button> · <button type="button" class="linkbtn" data-rescue onclick={downloadAside}>Download it</button>{#if rescued}<span class="said" data-rescued>{rescued}</span>{/if}</p>
   {/if}
   <p class="row">
     <button type="button" onclick={onbackup}>Download a backup</button>
