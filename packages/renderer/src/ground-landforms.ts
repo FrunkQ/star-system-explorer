@@ -167,6 +167,20 @@ interface Stamp {
   shape: number;
   /** Reach in level-0 node units (half a bounding square). */
   reach: number;
+  /**
+   * A landform the kernel stamped into its own heights (GU3b, `stamped`): the kernel's samples already hold it, so the
+   * drawn ground adds only what they miss, its exact shape less the shape its samples make when the levels below
+   * interpolate them (Catmull-Rom on the level-0 nodes, as each level is made from the one above): a cone keeps its
+   * point and a scarp its edge.
+   */
+  residual: boolean;
+}
+
+/** Catmull-Rom weights at t of the four nodes -1, 0, 1, 2 (the levels' own interpolation, ground-clipmap.ts). */
+function crWeights(t: number): [number, number, number, number] {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2];
 }
 
 /**
@@ -179,8 +193,8 @@ export class LandformStamps {
   /** Feature indices by level-0 node cell. */
   private cells = new Map<number, number[]>();
 
-  constructor(landforms: readonly Landform[], toNode: (d: [number, number, number]) => [number, number], localOf: (px: number, py: number) => [number, number]) {
-    for (const f of landforms) {
+  constructor(landforms: readonly Landform[], toNode: (d: [number, number, number]) => [number, number], localOf: (px: number, py: number) => [number, number], stamped: readonly Landform[] = []) {
+    for (const [f, residual] of [...landforms.map((f) => [f, false] as const), ...stamped.map((f) => [f, true] as const)]) {
       const shape = (LANDFORM_SHAPES as readonly string[]).indexOf(f.shape);
       if (shape < 0 || !(f.size_m > 0) || !Number.isFinite(f.height_m) || f.height_m === 0) continue;
       const la = (f.lat_deg * Math.PI) / 180;
@@ -193,9 +207,11 @@ export class LandformStamps {
       const J: [number, number, number, number] = [a[0] - b[0], c[0] - d[0], a[1] - b[1], c[1] - d[1]];
       const perNode = Math.min(Math.hypot(J[0], J[2]), Math.hypot(J[1], J[3]));
       const half = f.size_m / 2;
-      const reach = (half * Math.SQRT2) / perNode + 1e-9;
+      // A residual reaches two nodes further: the interpolation of its samples spreads that far.
+      const reach = (half * Math.SQRT2) / perNode + (residual ? 2 : 0) + 1e-9;
       const s = this.stamps.length;
-      this.stamps.push({ cx, cy, J, cos: Math.cos(f.facing_rad), sin: Math.sin(f.facing_rad), half, size: f.size_m, height: f.height_m, shape, reach });
+      if (residual) this.residuals++;
+      this.stamps.push({ cx, cy, J, cos: Math.cos(f.facing_rad), sin: Math.sin(f.facing_rad), half, size: f.size_m, height: f.height_m, shape, reach, residual });
       for (let j = Math.floor(cy - reach); j <= Math.floor(cy + reach); j++)
         for (let i = Math.floor(cx - reach); i <= Math.floor(cx + reach); i++) {
           const key = cellKey(i, j);
@@ -206,8 +222,36 @@ export class LandformStamps {
     }
   }
 
+  /** How many of the stamps are the kernel's own, drawn sharp (`residual`). */
+  residuals = 0;
+
+  /** The site's landforms below the fact floor (not counting the kernel's own, drawn sharp). */
   get count(): number {
-    return this.stamps.length;
+    return this.stamps.length - this.residuals;
+  }
+
+  /** A stamp's exact height at an offset from its centre in level-0 node units. */
+  private exact(f: Stamp, dx: number, dy: number): number {
+    const [a, b, c, d] = f.J;
+    const mx = a * dx + b * dy;
+    const my = c * dx + d * dy;
+    return landformProfile(f.shape, (mx * f.cos + my * f.sin) / f.half, (-mx * f.sin + my * f.cos) / f.half);
+  }
+
+  /** What a residual stamp adds at level-0 node (x, y): its exact shape less its samples' interpolation there. */
+  private residualAt(f: Stamp, x: number, y: number): number {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const wx = crWeights(x - ix);
+    const wy = crWeights(y - iy);
+    let sampled = 0;
+    for (let q = 0; q < 4; q++) {
+      if (wy[q] === 0) continue;
+      let row = 0;
+      for (let p = 0; p < 4; p++) if (wx[p] !== 0) row += wx[p]! * this.exact(f, ix - 1 + p - f.cx, iy - 1 + q - f.cy);
+      sampled += wy[q]! * row;
+    }
+    return this.exact(f, x - f.cx, y - f.cy) - sampled;
   }
 
   /** How much of a feature `size_m` across a level of spacing `spacing_m` draws: 0 below three nodes across, whole from six. */
@@ -234,7 +278,8 @@ export class LandformStamps {
     let touched = 0;
     for (const s of list) {
       const f = this.stamps[s]!;
-      const w = LandformStamps.weight(f.size, spacing_m);
+      // The kernel's own stamps are in its samples already: below them, all of what the samples miss.
+      const w = f.residual ? 1 : LandformStamps.weight(f.size, spacing_m);
       if (!(w > 0)) continue;
       const hw = f.height * w;
       const i0 = Math.max(x0, Math.ceil((f.cx - f.reach) * sc));
@@ -249,7 +294,7 @@ export class LandformStamps {
           const dx = i / sc - f.cx;
           const mx = a * dx + b * dy;
           const my = c * dx + d * dy;
-          const v = landformProfile(f.shape, (mx * f.cos + my * f.sin) / f.half, (-mx * f.sin + my * f.cos) / f.half);
+          const v = f.residual ? this.residualAt(f, i / sc, j / sc) : landformProfile(f.shape, (mx * f.cos + my * f.sin) / f.half, (-mx * f.sin + my * f.cos) / f.half);
           if (v !== 0) {
             const q = row + mod(i, n);
             out[q] = out[q]! + hw * v;

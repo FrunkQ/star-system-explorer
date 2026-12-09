@@ -129,7 +129,8 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL,"core_steps":true}),
     );
-    const BESIDE: [&str; 8] = [
+    const BESIDE: [&str; 9] = [
+        "sea",
         "plumes",
         "weathering",
         "ground",
@@ -158,5 +159,58 @@ fn every_record_key_is_the_envelopes_or_added_beside_it() {
     }
     for f in sse_surface::BEFORE_HISTORY {
         assert!(sse_surface::ENVELOPE_FIELDS.contains(&f));
+    }
+}
+
+/// A world's ground comes with the liquid lying on it and that liquid's own
+/// optics from the data sheet (Alex 6 Dec 2026, "Liquid may not be blue!"):
+/// Earth's sea is water, blue from water's absorption; Titan's lakes are
+/// liquid methane, whose visible optics the sheet does not hold yet, so no
+/// colour is sent for them and the note says so.
+#[test]
+fn a_worlds_ground_carries_its_liquid_and_its_optics() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let addr = |name: &str| -> String {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap_or_else(|| panic!("no {name}"))
+    };
+    let sea_of = |k: &mut crate::Kernel, name: &str| -> serde_json::Value {
+        let body = addr(name);
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,
+                "tiles":[{"body":body,"face":0,"level":0,"x":0,"y":0}]}),
+        );
+        let s = r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == body.as_str())
+            .unwrap_or_else(|| panic!("no surface record for {name}: {r:.400}"))
+            .clone();
+        s["sea"].clone()
+    };
+    let earth = sea_of(&mut k, "Earth");
+    assert_eq!(earth["liquid"], "water", "{earth}");
+    let d = earth["deep_rgb"].as_array().expect("water's deep colour");
+    assert!(
+        d[2].as_f64().unwrap() > 10.0 * d[0].as_f64().unwrap(),
+        "deep water is blue from its own absorption: {earth}"
+    );
+    assert!(earth["absorb_per_m"].is_array() && earth["refractive_index"].is_number());
+    assert!(sea_of(&mut k, "Mars").is_null(), "no liquid lies on Mars");
+    let titan = sea_of(&mut k, "Titan");
+    if !titan.is_null() {
+        assert!(titan["deep_rgb"].is_null(), "no colour the sheet cannot back: {titan}");
+        assert!(titan["note"].as_str().is_some_and(|n| n.contains("no liquid")), "{titan}");
     }
 }

@@ -21,6 +21,8 @@ export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "
 export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
+// A sea coloured by its own liquid's optics from the kernel (Alex 6 Dec, "Liquid may not be blue!"), liquid-optics.ts.
+export { liquidOf, liquidSeaOptics, withLiquid } from "./liquid-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
 export { flattenScale, readTrueShape, towardBasis, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
 // V10f: rings and belts in True, from the universe's ring and belt data.

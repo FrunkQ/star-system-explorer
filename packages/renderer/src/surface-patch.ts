@@ -5,7 +5,7 @@
 //
 // The local frame: x east, y north, z up, in metres, origin on the datum below the site. The ground falls away
 // with the world's curve, (x² + y²) / 2R, so the horizon is the true one for the world's size.
-import { faceOf, sampleColour, type DescentSample, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { faceOf, sampleColour, SURFACE_COVERS, type DescentSample, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
 export type TileKey = { face: number; level: number; x: number; y: number };
 
@@ -87,6 +87,8 @@ export interface Patch {
   missing: number;
   /** The tiles read, by their kernel hash. */
   tiles: string[];
+  /** The world's liquid and its optics, where the tiles carry them (liquid-optics.ts). */
+  liquid?: LiquidOptics;
 }
 
 /**
@@ -103,6 +105,8 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   const step = (2 * half_m) / (n - 1);
   const N = n * n;
   const p: Patch = { n, half_m, step_m: step, spacing_m: tiles[0]?.spacing_m ?? 0, level, height_m: new Float32Array(N), floor_m: new Float32Array(N), cover: new Uint8Array(N), material: new Uint8Array(N), albedo: new Float32Array(N), missing: 0, tiles: tiles.map((t) => t.hash) };
+  const liquid = tiles.find((t) => t.liquid)?.liquid;
+  if (liquid) p.liquid = liquid;
   let last = 0;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -188,6 +192,8 @@ export interface GroundPoint {
   depth: number;
   /** The kernel's own height here, before anything finer is drawn (contours follow it); `z` when left out. */
   kernel_z?: number;
+  /** The liquid lying here and its own optics (liquid-optics.ts), which colour it; a liquid without them is drawn clear. */
+  liquid?: LiquidOptics;
 }
 
 /**
@@ -195,10 +201,13 @@ export interface GroundPoint {
  * on the globe) and its chart colour (display values, the globe's diagram palette).
  */
 export function groundColours(g: GroundPoint): { albedo: [number, number, number]; chart: [number, number, number] } {
-  const t = { elevation_dm: [g.cover !== 0 ? -g.depth * 10 : g.z * 10], cover: [g.cover], material: [g.material], albedo: [g.albedo * 1000] } as unknown as SurfaceTile;
+  const t = { elevation_dm: [g.cover !== 0 ? -g.depth * 10 : g.z * 10], cover: [g.cover], material: [g.material], albedo: [g.albedo * 1000], ...(g.liquid ? { liquid: g.liquid } : {}) } as unknown as SurfaceTile;
   const c = sampleColour(t, 0);
   const chart: [number, number, number] = [c[0] / 255, c[1] / 255, c[2] / 255];
   const lin = chart.map((v) => Math.pow(v, 2.2)) as [number, number, number];
+  // A liquid with its own optics is as bright as they make it (its floor seen through it, its deep colour, its surface).
+  const cov = SURFACE_COVERS[g.cover];
+  if ((cov === "water" || cov === "hydrocarbon") && g.liquid?.deep_rgb && g.liquid.absorb_per_m) return { albedo: [Math.min(1, lin[0]), Math.min(1, lin[1]), Math.min(1, lin[2])], chart };
   const lum = Math.max(0.01, 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]);
   const k = Math.max(0.01, g.albedo) / lum;
   return { albedo: [Math.min(1, lin[0] * k), Math.min(1, lin[1] * k), Math.min(1, lin[2] * k)], chart };
@@ -269,7 +278,7 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const j = Math.min(p.n - 1, Math.max(0, Math.round((y + p.half_m) / p.step_m)));
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
-  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!) };
+  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}) };
 }
 
 /**

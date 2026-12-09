@@ -10,6 +10,7 @@ import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-cont
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
+import { liquidOf, withLiquid } from "./liquid-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
@@ -1020,7 +1021,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body)), 128, 64, stains) : null;
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
