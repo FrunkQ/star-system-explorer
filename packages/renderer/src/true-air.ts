@@ -1007,6 +1007,19 @@ export const breathe = (): Promise<void> => {
 };
 
 /**
+ * A world's quick first face from its coarse level-0 tiles (Session.coarseGround): its bare ground in its measured
+ * colour and its stains, as `readTrueFace` lays them, with no clouds or air yet. Null for a giant (its face is its
+ * cloud decks) or a world with no ground tiles. A "fast rough one" (Alex): shown at once, the full face takes its place.
+ */
+export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[], record: unknown, body: string, kind?: string): Promise<TrueTexture | null> {
+  if (kind === "cloud-deck" || !tiles.length) return null;
+  const stains = await readStains(k, record);
+  const optics = await readGroundOptics(k, groundRowsOf(record, body));
+  await breathe();
+  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+}
+
+/**
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
  * `first`: given a giant's face as soon as its decks are coloured, before its storms and curls are read closer (about

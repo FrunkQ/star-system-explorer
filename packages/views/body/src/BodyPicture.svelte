@@ -17,7 +17,7 @@
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import TrueGlobe from "./TrueGlobe.svelte";
-  import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { onTrue, readRoughWorld, readTrueWorld, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
   import type { SmallFigure } from "../../../renderer/src/index.ts";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
@@ -103,13 +103,23 @@
     const t = trueSurfaces.get(trueKey);
     return !!t && typeof t !== "string";
   });
+  // The quick coarse face (readRoughWorld) stands in on the globe until the full one comes: the "Drawing" disc goes in
+  // about a second rather than waiting on the whole ground and its air (Alex: always a picture, a fast rough one first).
+  const roughReady = $derived.by(() => {
+    void trueSeen;
+    return trueRough.has(trueKey);
+  });
+  $effect(() => {
+    if (show !== "globe" || untrack(() => kind === "star")) return;
+    void readRoughWorld(untrack(() => ctx), untrack(() => scene.system), address);
+  });
   let noGpu = $state(false);
   $effect(() => {
     if (!got || (show !== "globe" && show !== "map") || untrack(() => kind === "star")) return;
     const sys = untrack(() => scene.system);
     void readTrueWorld(untrack(() => ctx), sys, address, untrack(() => label), { year_s: untrack(() => yearOf(scene.subjects, address)) });
   });
-  const trueGlobe = $derived(show === "globe" && kind !== "star" && trueReady && !noGpu);
+  const trueGlobe = $derived(show === "globe" && kind !== "star" && (trueReady || (roughReady && !got)) && !noGpu);
   const trueMap = $derived(show === "map" && kind !== "star" && trueReady);
   // The flat map from the store: its ground (under any clouds) laid flat from the very faces True wears, finer tiles
   // and all; a giant's cloud decks as they are. Laid once a picture, 512 across (sharp at the card's size on a dense screen).

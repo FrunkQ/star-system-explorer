@@ -8,7 +8,7 @@
 <script lang="ts" module>
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readTrueWorld, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** Stars read for True's living star, by system and star (a string: why there is none). */
   const liveStars = new Map<string, LiveStar | string>();
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
@@ -717,6 +717,14 @@
           const addr = s.address;
           const cr = untrack(() => ctx.workspace.clock);
           const tr = untrack(() => ctx.workspace.time);
+          // A world in view gets its quick coarse face first (about a second for Mars against several for the whole
+          // ground and its air), so it is never a bare disc while the full face is read (Alex: always a picture).
+          if (inView && !surfaces.has(addr)) {
+            await readRoughWorld(ctx, sys, addr);
+            if (g !== trueGen) return;
+            const rough = trueRough.get(key);
+            if (rough && !trueSurfaces.has(key) && !untrack(() => surfaces.has(addr))) surfaces = new Map(untrack(() => surfaces)).set(addr, rough);
+          }
           await readTrueWorld(ctx, sys, addr, label(s), {
             quick: !!cr && cr.rate !== 0,
             // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
@@ -727,7 +735,9 @@
             // Its ground the moment it is laid, while its clouds and air are read: the world shows in the main view
             // as soon as in the side globe (Alex, 9 Dec), and the whole face takes its place below.
             ground: (gr) => {
-              if (g === trueGen && !untrack(() => surfaces.has(addr))) surfaces = new Map(untrack(() => surfaces)).set(addr, gr);
+              // It takes the quick coarse face's place too (readRoughWorld), never a face already better.
+              const shown = untrack(() => surfaces.get(addr));
+              if (g === trueGen && (!shown || shown === trueRough.get(key))) surfaces = new Map(untrack(() => surfaces)).set(addr, gr);
             },
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
@@ -740,7 +750,12 @@
         if (g !== trueGen) return;
         const t = trueSurfaces.get(key);
         if (t && typeof t !== "string") surfaces = new Map(surfaces).set(s.address, t);
-        else (none++, (noneWhy = String(t)));
+        else {
+          none++;
+          noneWhy = String(t);
+          // No face after all: the quick one does not stay in its place.
+          if (surfaces.get(s.address) === trueRough.get(key)) surfaces = new Map([...surfaces].filter(([a]) => a !== s.address));
+        }
         const a = trueAirs.get(key);
         if (a && airs.get(s.address) !== a) airs = new Map(airs).set(s.address, a);
         done++;
