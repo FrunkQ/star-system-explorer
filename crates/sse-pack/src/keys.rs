@@ -61,6 +61,30 @@ pub struct Key {
     /// one (`base-surface/ground.json`, whose whole text is the value).
     pub floor: Option<String>,
     pub about: String,
+    /// Where this key's things name other things by id (push to the store,
+    /// PS2, design section 4): the one walker follows these rows and nothing
+    /// else. Absent: the key goes to the store only as a whole pack. Empty:
+    /// its things name nothing and may go alone.
+    #[serde(default)]
+    pub refers_to: Option<Vec<RefersTo>>,
+}
+
+/// One "refers to" row: in a thing of this key (of one family under it when
+/// `in` is given), the ids found at `at` name things of the families `to`.
+#[derive(Clone, PartialEq, Eq, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RefersTo {
+    /// The family under the key (`parts` of `palette`); left out: the key's
+    /// own things.
+    #[serde(default, rename = "in")]
+    pub within: Option<String>,
+    /// A path into one thing: dotted fields, `[]` for every item of a list,
+    /// `{}` for every key of an object, `*` for every value of an object
+    /// (`made.build.parts[].part`, `fit_out.fittings{}`).
+    pub at: String,
+    /// The families an id there may be, as [`crate::layering::things`] names
+    /// them (`palette/parts`, `designs`).
+    pub to: Vec<String>,
 }
 
 impl Key {

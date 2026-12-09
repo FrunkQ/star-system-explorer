@@ -12,7 +12,10 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { APP_VERSION } from "./share.svelte.ts";
+  import Publish from "./publish/Publish.svelte";
+  import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
@@ -712,6 +715,9 @@
     };
   }
   let campaignDialog: HTMLDialogElement | undefined = $state();
+  // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
+  let publishDialog: HTMLDialogElement | undefined = $state();
+  const publishSheet = new PublishSheet({ session: () => session, save: () => currentSave(), fileSave, fromStore: cameFromExplorers, offer: offerBytes, appVersion: APP_VERSION });
   // Each opening reads Your data afresh (a save may have been set aside since the page loaded).
   let campaignOpens = $state(0);
   function openCampaign(pick = false) {
@@ -2330,6 +2336,7 @@
       filled,
       canFill,
       clipArmed,
+      publishing: publishSheet.open,
       action: (address) => ({ desk, sharing: !!share?.state.link, canDescribe: !!minervaHost, canCut: !viewing && !baseAddrs.has(address), branch: !!ws.branch }),
       target: (address) => {
         const sub = scene.subjects.find((x) => x.address === address);
@@ -2419,6 +2426,19 @@
     },
     copyLink,
     sendToPlayers,
+    publish: (pick) => {
+      if (!publishDialog?.open) publishDialog?.showModal();
+      return publishSheet.start(pick);
+    },
+    publishSet: (field, value) => publishSheet.set(field, value),
+    publishConnect: () => publishSheet.connect(),
+    publishSaveFile: () => publishSheet.saveFile(),
+    publishSend: (release) => publishSheet.send(release),
+    publishRelease: () => publishSheet.release(),
+    publishClose: () => {
+      publishSheet.close();
+      if (publishDialog?.open) publishDialog.close();
+    },
   };
   /** The one door: run a command of the screen's table as the GM's own seat. */
   const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
@@ -2774,10 +2794,14 @@
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
+<dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
+  {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
   <p class="row"><button type="button" onclick={() => saveFile(notesTravel)}>Save campaign</button> <label><input type="checkbox" data-notes-travel bind:checked={notesTravel} /> Include GM notes <small>if this file is published, other GMs who open it see your notes; players never do</small></label></p>
+  <p class="row"><button type="button" data-publish-campaign onclick={() => void drive("publish", { pick: "campaign" })}>Publish to Explorers…</button> <small>share it on Explorers for other GMs; you choose what goes</small></p>
   <h3>Open a file</h3>
   <p class="hint">Any file: a saved campaign, a clip, a pack, a Star System Explorer 3 save, or a Universe Sandbox or SpaceEngine file. SSE4 looks inside and says what it is. You can also drop a file anywhere on the chart room.</p>
   <label class="row">File <input type="file" data-open-file onchange={pickFile} /></label>
