@@ -102,7 +102,7 @@ drawn?: Array<string>, burn_event?: string, record_hash: string, } | { "type": "
  * mark?}`: depart, burn (leaving the parking orbit), turnover,
  * capture (into the parking orbit at the far end), arrive.
  */
-marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
+marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flown", flight: unknown, verdict: unknown, holds: unknown, slack: number, slack_from: string, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
 /**
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.

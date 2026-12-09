@@ -60,6 +60,8 @@ mod flights;
 #[cfg(test)]
 mod flights_tests;
 #[cfg(test)]
+mod fly_tests;
+#[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
 mod form_tests;

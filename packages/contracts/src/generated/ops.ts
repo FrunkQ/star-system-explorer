@@ -145,6 +145,7 @@ export const OPS = {
   can_fly: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["fly_verdict"], args: ["ship", "from", "stops", "cargo_t", "depart_s", "fixture", "nav", "system", "at_s"] },
   places_for: { cost: "medium", reads: true, gm: false, needs: "seat", answers: ["places_found"], args: ["ship", "from", "body", "known", "cargo_t", "depart_s", "fixture", "nav", "system", "at_s", "dials", "window_days"] },
   commit_flight: { cost: "light", reads: false, gm: false, needs: "gm", door: "shared", touches: ["flights", "system", "record"], answers: ["flight_committed"], args: ["construct", "legs", "accel_g", "writer", "at_s", "fixture", "nav", "system"] },
+  fly: { cost: "medium", reads: false, gm: true, needs: "gm", door: "shared", touches: ["flights", "system", "record"], answers: ["flown"], args: ["construct", "ship", "from", "stops", "drive", "max_leg_days", "depart_s", "accel_g", "writer", "at_s", "fixture", "nav", "system"] },
   change_flight: { cost: "light", reads: false, gm: false, needs: "gm", door: "shared", touches: ["flights", "system", "record"], answers: ["flight_changed"], args: ["construct", "change", "when_s", "to", "dry_run", "writer", "at_s", "fixture", "nav", "system"] },
   flight_figures: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["flight_figures_are"], args: ["construct", "at_s", "ship", "light_to", "fixture", "nav", "system"] },
   flight_now: { cost: "light", reads: true, gm: false, needs: "seat", answers: ["flight_now_is"], args: ["construct", "at_s", "fixture", "nav", "system"] },

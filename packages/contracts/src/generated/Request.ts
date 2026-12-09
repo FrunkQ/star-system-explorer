@@ -272,7 +272,35 @@ port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: n
  * The course list's dials and window (as `plan_route`), so each
  * place is worded from the course the list recommends.
  */
-dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, window_days?: number, } | { "op": "commit_flight", construct: string, legs: unknown[], accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "change_flight", construct: string, change: string, when_s: bigint, to?: unknown, 
+dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, window_days?: number, } | { "op": "commit_flight", construct: string, legs: unknown[], accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "fly", construct: string, 
+/**
+ * A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers; a program's ship is worked out from its construct in RO2).
+ */
+ship: unknown, 
+/**
+ * Where it starts (a body address or name).
+ */
+from: string, 
+/**
+ * The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds).
+ */
+stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past", hold_days?: number }>, 
+/**
+ * `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg.
+ */
+drive?: string, 
+/**
+ * The longest leg it takes, waiting included, days.
+ */
+max_leg_days?: number, 
+/**
+ * When it is free to leave the first place (universe seconds).
+ */
+depart_s: number, 
+/**
+ * The thrust for torch legs, g (as `commit_flight`).
+ */
+accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "change_flight", construct: string, change: string, when_s: bigint, to?: unknown, 
 /**
  * Say what the change would do (for cancel: `does` and `risk`) and write nothing.
  */

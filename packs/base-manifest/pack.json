@@ -99,6 +99,94 @@
             "tier": "scanned",
             "writers": ["gm"],
             "describes": "jump fuel in this ship's tanks now, tonnes (a pack's FTL drive); full when never set"
+          },
+          {
+            "id": "ship.discipline",
+            "shape": "number",
+            "range": [0.0, 1.0],
+            "tier": "scanned",
+            "writers": ["gm", "template.*"],
+            "describes": "how well its crew keeps to orders and drill, from 0 (Bob's mining co) to 1 (a navy); its slack, 1 less this, stretches the time it holds at a stop (ship roles design 4.3). Unset: its owner's, else 0.5"
+          },
+          {
+            "id": "ship.owner",
+            "shape": "ref",
+            "tier": "scanned",
+            "writers": ["gm", "template.*"],
+            "describes": "who owns this ship or station: an actor (a navy, a company, a crew); its discipline is the ship's when the ship has none of its own"
+          },
+          {
+            "id": "orders.ship_role",
+            "shape": "text",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "the ship role it flies by (a program id, such as route); blank: it flies only when told"
+          },
+          {
+            "id": "orders.stops",
+            "shape": "list",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "its standing stops in order, each {to, aim, hold_days} (aim hold, dock, land or fly_past; days held there, before slack)"
+          },
+          {
+            "id": "orders.repeat",
+            "shape": "choice",
+            "choices": ["loop", "once"],
+            "default": "once",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "whether its stops start again after the last (loop) or end there (once)"
+          },
+          {
+            "id": "orders.horizon",
+            "shape": "number",
+            "range": [1.0, 8.0],
+            "default": 2,
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "how many stops it commits ahead"
+          },
+          {
+            "id": "orders.drive",
+            "shape": "choice",
+            "choices": ["fastest", "balanced", "thrifty"],
+            "default": "balanced",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "how it drives: the planner's fastest, balanced or fuel-saving course"
+          },
+          {
+            "id": "orders.max_leg_days",
+            "shape": "number",
+            "range": [0.0, 1e9],
+            "unit": "d",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "the longest leg it takes, waiting included; longer, it does not fly and says why"
+          },
+          {
+            "id": "orders.avoid",
+            "shape": "list",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "places and tags a ship role's pick never chooses (a named stop still may)"
+          },
+          {
+            "id": "orders.home",
+            "shape": "ref",
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "where its orders mean by home"
+          },
+          {
+            "id": "orders.stops_made",
+            "shape": "number",
+            "range": [0.0, 1e15],
+            "default": 0,
+            "tier": "surveyed",
+            "writers": ["gm"],
+            "describes": "how many of its stops it has made: where it is in its orders, and the count its lateness is drawn on"
           }
         ]
       },

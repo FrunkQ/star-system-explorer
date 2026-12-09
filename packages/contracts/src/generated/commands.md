@@ -2086,6 +2086,30 @@ TV10: planned legs (flight-log pieces whose course is a voyage leg, as `plan_voy
 | `nav` | `Option<serde_json::Value>` | optional |  |
 | `system` | `Option<String>` | optional |  |
 
+## `fly`
+
+RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each leg is planned as `plan_route` plans it (the drive's course from the planner's candidates), the whole itinerary is judged by `can_fly`, and the legs are written by the same code as `commit_flight`, back to back: a stop's hold is its `hold_days` stretched by the ship's slack (1 less `ship.discipline`, from the ship, else its `ship.owner`, else 0.5) times a keyed draw on the universe seed, the ship's address and its stop count. Only stopped time stretches. A no from `can_fly`, or a leg longer than `max_leg_days`, flies nothing and says why. The answer is `commit_flight`'s flight, the verdict and each stop's hold.
+
+- medium, writes (shared); touches flights, system, record, GM only
+- Answers: `flown`
+- Edge: GM machine only; one route plan and one can_fly search per stop, then commit_flight's solves and events
+
+| argument | type | | what |
+|---|---|---|---|
+| `construct` | `String` | required |  |
+| `ship` | `serde_json::Value` | required | A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers; a program's ship is worked out from its construct in RO2). |
+| `from` | `String` | required | Where it starts (a body address or name). |
+| `stops` | `Vec<serde_json::Value>` | required | The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds). |
+| `drive` | `Option<String>` | optional | `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg. |
+| `max_leg_days` | `Option<f64>` | optional | The longest leg it takes, waiting included, days. |
+| `depart_s` | `f64` | required | When it is free to leave the first place (universe seconds). |
+| `accel_g` | `Option<f64>` | optional | The thrust for torch legs, g (as `commit_flight`). |
+| `writer` | `Option<String>` | optional |  |
+| `at_s` | `i64` | required |  |
+| `fixture` | `Option<String>` | optional |  |
+| `nav` | `Option<serde_json::Value>` | optional |  |
+| `system` | `Option<String>` | optional |  |
+
 ## `change_flight`
 
 TV10: change a construct's flight at `when_s` (design section 10): `cancel` drops the plan ahead and keeps the path it is on (in orbit, on the ground or docked it simply stays; on its way it drifts on the conic it was on), replying what that does and its risk; `put_back` (GM) withdraws the flight under way as if it had not flown; `move` (GM) puts it at once in the state `to` gives (an orbit, landed or docked piece state). Each writes a dated line saying so. Delay and a new course are a cancel and a new `commit_flight`.
