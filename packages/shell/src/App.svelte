@@ -1422,8 +1422,11 @@
   function lookAtDate(when: string): string | void {
     const r = readDate(when, clockCalendar, ws.time!.view_s);
     if ("why" in r) return r.why;
-    const [lo, hi] = [fromYears(scene.span_yr[0]), fromYears(scene.span_yr[1])];
-    ws.setClock?.(lookAt(ws.time!, r.s < lo ? lo : r.s > hi ? hi : r.s));
+    // A date is a universe second; an age counts from the star's birth (TP2: one axis, no screen zero).
+    const birth = ws.birth_s ?? PRESENT_S;
+    const s = r.deep ? birth + r.s : r.s;
+    const [lo, hi] = [atAge(birth, scene.span_yr[0]), atAge(birth, scene.span_yr[1])];
+    ws.setClock?.(lookAt(ws.time!, s < lo ? lo : s > hi ? hi : s));
   }
   // The ruler's typed date comes through the one door, as a test or a script would.
   ws.lookAtDate = async (when) => {

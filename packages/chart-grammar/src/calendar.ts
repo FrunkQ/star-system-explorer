@@ -383,7 +383,7 @@ export function readDate(text: string, c: Calendar, near?: bigint): DateRead {
   const why = { why: `Could not read "${text.trim()}" as a date. Try ${c.months?.length ? "24 Dec 1968 16:40, 1968-12-24" : "Year 3, day 45, 16:40"} or 4.6 Gyr.` };
   let t = text.trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
   if (!t) return why;
-  // An age in deep time (the ruler's register above 10,000 years): years since the star's birth, the axis's zero.
+  // An age in deep time (the ruler's register above 10,000 years): seconds since the star's birth, marked `deep` (the caller adds the birth second; a date is a universe second).
   const age = /^(-?\d+(?:\.\d+)?) ?(gyr|myr|kyr|yr|years?)(?: old)?$/.exec(t.replace(/(\d) (?=\d{3}\b)/g, "$1"));
   if (age) return { s: BigInt(Math.round(Number(age[1]) * (AGE_UNITS[age[2]!] ?? 1) * YEAR_S)), deep: true };
   t = t.replace(/\b(utc|gmt|tt)$/, "").replace(/(\d)z$/, "$1").trim();
