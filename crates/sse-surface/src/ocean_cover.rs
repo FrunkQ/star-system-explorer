@@ -210,8 +210,22 @@ pub fn current_lines(
         let (lo, hi) = (g.lat_deg[a], g.lat_deg[b]);
         let mid = 0.5 * (lo + hi);
         let (r_lo, r_hi, r_mid) = (row_of(lo), row_of(hi), row_of(mid));
-        let season: Vec<f64> = contrast(mid, &|s| &s.current_k);
-        let year = season.iter().sum::<f64>() / season.len().max(1) as f64;
+        // The line's tone is its contrast where that is strongest along its
+        // course: where its water lies under ice it is at the freezing point
+        // like the water across the basin, so part of a subpolar current's
+        // course can show none (the Labrador Current is cold where it meets
+        // open water, off Newfoundland).
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let season: Vec<f64> = (a..=b)
+            .map(|i| contrast(g.lat_deg[i], &|s| &s.current_k))
+            .fold(vec![], |best, v| {
+                if best.is_empty() || mean(&v).abs() > mean(&best).abs() {
+                    v
+                } else {
+                    best
+                }
+            });
+        let year = mean(&season);
         let interior_north = p > 0.0;
         let west = g.west_side > 0.0;
         let width_m = g.at(&g.boundary_m, mid);
