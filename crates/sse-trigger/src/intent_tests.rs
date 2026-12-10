@@ -384,3 +384,21 @@ fn every_screen_kind_becomes_its_kernel_request() {
     ));
     assert_eq!(decide(&reg, &gm, &one, None), Decision::Apply);
 }
+
+#[test]
+fn an_optional_field_left_out_is_not_a_panic() {
+    // `rename`'s layer is optional: leaving it out must be judged, not crash.
+    let b = IntentRegistry::default();
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0,"text":"Hope Mesa"});
+    assert!(b.check(&i).is_ok(), "{:?}", b.check(&i).err());
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0});
+    assert!(b.check(&i).is_ok(), "{:?}", b.check(&i).err());
+}
+
+#[test]
+fn an_optional_field_left_out_still_becomes_a_request() {
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0});
+    let r = to_request(&i, "gm", 0).unwrap();
+    assert_eq!(r["op"], "rename");
+    assert!(r.get("text").is_none() && r.get("layer").is_none(), "{r}");
+}

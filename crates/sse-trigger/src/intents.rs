@@ -547,6 +547,9 @@ impl IntentRegistry {
                 && b.iter()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"._-".contains(c))
         };
+        // Index the value, not the map: an optional field left out reads as null
+        // (a map's `[]` panics on a missing key).
+        let o = intent;
         match kind {
             "set_value" => {
                 let f = o["field"].as_str().unwrap_or("");
@@ -966,7 +969,9 @@ pub fn years_to_seconds(yr: f64) -> i64 {
 /// sending seat for notes. None for session and record kinds.
 pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
     let secs = |yr: &J| years_to_seconds(yr.as_f64().unwrap_or(0.0));
-    let o = intent.as_object()?;
+    intent.as_object()?;
+    // Index the value, not the map: an optional field left out reads as null.
+    let o = intent;
     // An exact time in whole seconds written out (`at_s`), when given, wins over `at_yr`: a year in floating point
     // is only good to about half a minute.
     let exact = || {
