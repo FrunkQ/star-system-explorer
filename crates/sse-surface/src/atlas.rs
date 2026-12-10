@@ -165,6 +165,12 @@ pub struct Tile {
     /// mantled or no mantle is worked out (no air): read as fully mantled.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// L5: share of bare ground under loose sand the wind has gathered on
+    /// crater floors (`streaks.rs`), 0 to 255, its darkness already in
+    /// `albedo`; the ground's materials draw it as rippled sand. Empty where
+    /// none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sand: Vec<u8>,
     /// PQ10a: the top layer's reflectance at 650, 550 and 450 nm, thousandths,
     /// three per sample (0, 0, 0 where the ground is not open airless ice).
     /// `albedo` is its 550 nm value. Empty where no sample has one.
@@ -1638,6 +1644,25 @@ impl Atlas {
                     tf.craters.push(c);
                 }
             }
+            // L5: the craters whose lees and floors reach the tile, where the
+            // air lifts dust (a lee reaches past the bowl, so these are
+            // gathered on their own reach).
+            if !ly.dust_lift.is_empty() {
+                let listed = self.impacts.as_ref().map(|ip| &ip.features.craters);
+                for c in listed.into_iter().flatten().chain(&ly.craters) {
+                    let reach = crate::streaks::reach_km(c);
+                    if !c.ghost
+                        && c.d_km >= min
+                        && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
+                            <= half + reach / rk
+                    {
+                        let mut c = c.clone();
+                        c.cause.clear();
+                        tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                        tf.streaks.push(c);
+                    }
+                }
+            }
         }
         tf
     }
@@ -1719,6 +1744,10 @@ impl Atlas {
         // Small craters: every band this level carries, from the cells that
         // hold the tile's samples and their neighbours.
         let bands = if small { self.bands_at(level) } else { 0 };
+        let marks = self
+            .layers
+            .as_ref()
+            .is_some_and(|ly| !ly.dust_lift.is_empty());
         let s = self.settings.tile_samples as i64;
         for k in 0..bands {
             let (_, hi) = ip.field.band(f.listed_d_km, k);
@@ -1744,6 +1773,11 @@ impl Atlas {
                 j += step;
             }
             let mut all = std::collections::BTreeSet::new();
+            let cells_kept: Vec<(u8, u32, u32)> = if marks {
+                cells.iter().copied().collect()
+            } else {
+                vec![]
+            };
             for c in cells {
                 for nb in ip.field.neighbourhood(f.listed_d_km, k, c) {
                     all.insert(nb);
@@ -1756,6 +1790,27 @@ impl Atlas {
                         && near(c.dir, 1.1 * c.d_km)
                     {
                         tf.craters.push(c);
+                    }
+                }
+            }
+            // L5: on a world whose air lifts dust, the band's craters whose
+            // wind marks reach the tile, from the cells their lees can span
+            // (a cell is 1.5 of the band's largest diameters across).
+            if marks {
+                let rings = m::ceil(crate::streaks::reach_km_of(hi) / (1.5 * hi)) as i32 + 1;
+                let mut wide = std::collections::BTreeSet::new();
+                for c in &cells_kept {
+                    for nb in ip.field.neighbourhood_within(f.listed_d_km, k, *c, rings) {
+                        wide.insert(nb);
+                    }
+                }
+                for (face, i, j) in wide {
+                    for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
+                        let reach = crate::streaks::reach_km(&c);
+                        if !c.ghost && c.d_km >= min && near(c.dir, reach) {
+                            tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                            tf.streaks.push(c);
+                        }
                     }
                 }
             }
@@ -2204,6 +2259,9 @@ impl Atlas {
             std::sync::Arc::new(self.tile_ground(key, s))
         };
         let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
+        let streak_blocks = near_blocks(key, s, feats.streaks.len(), |k| {
+            (feats.streaks[k].dir, feats.streak_cut[k])
+        });
         let rk = self.radius_m / 1000.0;
         let oct = g.oct;
         let cnt = (s * s) as usize;
@@ -2217,6 +2275,7 @@ impl Atlas {
         let mut wetness: Vec<u8> = vec![];
         let mut snow: Vec<u8> = vec![];
         let mut dust: Vec<u8> = vec![];
+        let mut sand: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -2239,7 +2298,27 @@ impl Atlas {
                 if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
                     let mat = material[k];
                     let cov = &mut cover[k];
-                    let sl = ly.sample(t, (tb, i + 1, j + 1), dc, h, mat, *cov, al, rk, year_phase);
+                    let marks = crate::streaks::at(
+                        streak_blocks
+                            .at(i + 1, j + 1)
+                            .iter()
+                            .map(|&q| &feats.streaks[q as usize]),
+                        dc,
+                        rk,
+                        |lat| !ly.climate.easterly(lat),
+                    );
+                    let sl = ly.sample(
+                        t,
+                        (tb, i + 1, j + 1),
+                        dc,
+                        h,
+                        mat,
+                        *cov,
+                        al,
+                        rk,
+                        year_phase,
+                        marks,
+                    );
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
@@ -2257,6 +2336,7 @@ impl Atlas {
                     let fresh_lava =
                         MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
                     dust.push(if fresh_lava { 0 } else { sl.dust });
+                    sand.push(if fresh_lava { 0 } else { sl.sand });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -2346,7 +2426,7 @@ impl Atlas {
                         let mut rayed = false;
                         for &r in ray_blocks.at(i + 1, j + 1) {
                             let ray = &feats.rays[r as usize];
-                            let sh = ray.share(dc, rk);
+                            let sh = ray.share(dc, rk, self.spacing_m(key.level));
                             if sh > 0.0 {
                                 rayed = true;
                                 for (x, y) in f.iter_mut().zip(ray.factors) {
@@ -2389,6 +2469,9 @@ impl Atlas {
         // keeps no dust channel (and its old hash).
         if dust.iter().all(|x| *x == 255) {
             dust.clear();
+        }
+        if sand.iter().all(|x| *x == 0) {
+            sand.clear();
         }
         // The tile's hash: canonical CBOR of its channels as nested tuples,
         // written in one pass (KR5; test `tile_hashes_stream_as_tuples`).
@@ -2444,6 +2527,12 @@ impl Atlas {
         } else {
             ContentHash::of(&(&hash, &top_rgb)).expect("hash").hex()
         };
+        // L5: a tile with sand on its floors hashes it with the rest.
+        let hash = if sand.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &sand)).expect("hash").hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -2484,6 +2573,7 @@ impl Atlas {
             maturity,
             snow,
             dust,
+            sand,
             top_rgb,
             hash,
         }
@@ -2592,6 +2682,11 @@ pub(crate) struct TileFeatures {
     tags: Vec<String>,
     /// PQ9: young craters' rays that can reach the tile, oldest first.
     rays: Vec<crate::rays::Rays>,
+    /// L5: craters whose wind marks (`streaks.rs`) can reach the tile, on a
+    /// world whose air lifts dust; per crater, the cosine past which its
+    /// marks add nothing.
+    streaks: Vec<crate::impacts::Crater>,
+    streak_cut: Vec<f64>,
 }
 
 impl TileFeatures {

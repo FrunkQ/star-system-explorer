@@ -202,8 +202,8 @@ SpaceEngine keeps 64 photographed textures per planet (about 320 MB) and picks t
 take the mechanism and change two things.
 
 - **A ground recipe per place**: up to four materials with weights, plus what lies over them (dust, frost, snow,
-  wet, living cover). The kernel's material, cover, deposit, dust, snow and wetness layers already say what; ground
-  character says how coarse.
+  wet, living cover). The kernel's material, cover, deposit, dust, snow and wetness layers already say what (and the
+  tile channel `sand`, the share of trapped floor sand, L5, read as rippled sand); ground character says how coarse.
 - **Structure and colour are separate.** A material's *structure* (its small heights, normal, glossiness) is one of
   about sixteen small tiling textures generated on the GPU at start from a recipe (grain sizes, clast shape,
   layering, cracks): dust, rippled sand, gravel lag, angular rubble, blocky lava, ropy lava, jointed bedrock,
@@ -313,7 +313,7 @@ kernel fact; C = below the floor, drawn; F = an object near the eye, promotable 
 
 | Shaper | Landforms | Data we hold | Missing | Link |
 |---|---|---|---|---|
-| **Wind** | ripples, dunes (crescent, linear, star by how steady the wind is), sand sheets, yardangs, deflated stony pavements, wind streaks behind craters, sastrugi in snow, loess mantles | near-ground wind (W10), saltation, dust mantle, loose grains | wind steadiness over the year (for dune kind); sand supply as a budget | dune seas K; dunes and ripples C; yardangs F |
+| **Wind** | ripples, dunes (crescent, linear, star by how steady the wind is), sand sheets, yardangs, deflated stony pavements, wind streaks behind craters, sastrugi in snow, loess mantles | near-ground wind (W10), saltation, dust mantle, loose grains; crater lee and flank winds and the tile `sand` channel (L5, built) | wind steadiness over the year (for dune kind); sand supply as a budget | dune seas K; dunes and ripples C; yardangs F |
 | **Running liquid** (water, methane, any) | valleys and canyons (built), gullies and rills, alluvial fans, deltas, flood plains and meanders, terraces, badlands, playas and salt pans, shore cliffs, beaches, spits | rain, run-off, flow routing, stream-power cutting, deposition, sea level (all built in `wear.rs`) | fans and deltas as named deposits; shorelines of past sea levels | valleys K; rills, fans, mud cracks C; waterfalls, arches, stacks F |
 | **Sun and temperature** | frost-shattered block fields, patterned ground and frost polygons, thermokarst pits, sublimation pits and "swiss cheese", penitentes, dark slope streaks, desert varnish, thermal fracture of boulders on airless worlds, cold traps in shadowed craters | day and night temperatures, ground ice, snow, air pressure, shadows on climate (SH1), ice-shadowed deposits | the skin's daily swing as a number per place | all C; a few F |
 | **Ice that flows** | U valleys and fjords (cutting is built), moraines, drumlins, eskers, crevasse fields, glacier-like flows of nitrogen or CO2 ice | glaciated cells and ice balance (built), other ices' flow from their own strength | deposit shapes; flow of ices other than water | valleys K; moraines C; crevasses, ice caves F |

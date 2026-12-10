@@ -42,6 +42,7 @@ pub mod site;
 pub mod sketch;
 pub mod stains;
 pub mod starlight;
+pub mod streaks;
 pub mod survey;
 pub mod top_layer;
 pub mod tubes;
