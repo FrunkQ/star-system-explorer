@@ -69,7 +69,7 @@
   const shownCard = $derived.by((): Postcard => {
     if (!look) return card;
     const p = card.bookmark.pose;
-    const pose = p ? { ...p, exposure: { mode: look.exposure === "eye" ? ("eye" as const) : look.exposure === "long" ? ("long" as const) : p.exposure.mode, ev: typeof look.ev === "number" ? look.ev : p.exposure.ev } } : undefined;
+    const pose = p ? { ...p, exposure: { mode: "eye" as const, ev: typeof look.ev === "number" ? look.ev : p.exposure.ev } } : undefined;
     return { ...card, bookmark: { ...card.bookmark, view: look, ...(pose ? { pose } : {}) } };
   });
 

@@ -153,7 +153,8 @@ pub fn body_class(k: &str) -> Class {
         "icon_color" | "icon_type" | "color" => Presentation,
         "overrides" | "anomalies" => Impossible,
         "ui_parentId" | "image" => Presentation,
-        "autopilotStuckReason" | "placementHealCount" => Dropped,
+        // `__target` is the class V3's Testion test harness aims each body at.
+        "autopilotStuckReason" | "placementHealCount" | "__target" => Dropped,
         "temperatureK"
         | "temperatureRangeK"
         | "temperatureProfile"
@@ -218,7 +219,10 @@ pub fn body_class(k: &str) -> Class {
         | "loDeltaVBudget_ms"
         | "aerobrakeLandBudget_ms"
         | "propulsiveLandBudget_ms"
-        | "starCategory" => Derived,
+        | "starCategory"
+        // Seen in the shipped Sol save (7 Dec 2026): V3's stability check.
+        | "orbitalStability"
+        | "orbitalStabilityDetails" => Derived,
         _ => Unknown,
     }
 }

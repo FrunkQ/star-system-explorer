@@ -93,6 +93,7 @@ fn the_traveller_pack_loads_clean() {
         &mut k,
         vec![
             pack("packs/base-physics/pack.json"),
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"),
         ],
     );

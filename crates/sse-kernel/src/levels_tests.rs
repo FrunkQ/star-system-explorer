@@ -198,7 +198,7 @@ fn a_gm_place_is_made_once_as_one_authored_record() {
     assert_eq!(sse_resolve::kept_of(&state(&mut k), "place").len(), 1);
     // Made once: a second make is refused and writes nothing.
     let before = state(&mut k).hash();
-    assert_eq!(ask(&mut k, make)["code"], "exists");
+    assert_eq!(ask(&mut k, make)["code"], "already_made");
     assert_eq!(state(&mut k).hash(), before);
     // Each fault on its own is refused.
     let place = |addr: &str, level: &str, facts: serde_json::Value| serde_json::json!({"op":"make_thing","address":addr,"level":level,"facts":facts});

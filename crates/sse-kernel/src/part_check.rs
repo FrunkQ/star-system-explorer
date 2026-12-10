@@ -511,7 +511,13 @@ impl crate::Kernel {
                     problems.push(format!("design {} is not named under {m}", d.id));
                 }
             }
-            let (ship, b) = d.ship_or_build();
+            let (ship, b) = match crate::nav::made(&d) {
+                Ok(m) => m,
+                Err(e) => {
+                    designs.push(json!({"design": d.id, "name": d.name, "sums": false, "fictional": false, "error": message_of(&e)}));
+                    continue;
+                }
+            };
             let uses: Vec<String> = b
                 .as_ref()
                 .and_then(|b| serde_json::from_value::<build::Recipe>(b.clone()).ok())
@@ -538,6 +544,12 @@ impl crate::Kernel {
                     aboard: None,
                 },
             );
+            // YD19: its states must name the build's own mounts and poses.
+            let sums = sums.and_then(|s| {
+                crate::ship_states::check(&d, &with_set)
+                    .map(|_| s)
+                    .map_err(|m| crate::err("bad_design", m))
+            });
             designs.push(match sums {
                 Ok(s) => json!({"design": d.id, "name": d.name, "sums": true, "fictional": fictional, "record": s["record"]}),
                 Err(e) => json!({"design": d.id, "name": d.name, "sums": false, "fictional": fictional, "error": message_of(&e)}),

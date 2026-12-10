@@ -70,7 +70,7 @@ impl Kernel {
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         if state.facts.get(&a).is_some_and(|x| !x.is_empty()) {
             return Err(err(
-                "exists",
+                "already_made",
                 format!("{a} is already made: change it with set_values"),
             ));
         }

@@ -35,10 +35,23 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
      branches, jobs, held drawings) or `door = "opening"` (starts a universe: a stack, an
      open, an import). The UI's write lists (`packages/ui-contract/src/writes.ts`) are made
      from this; a read must not have one;
-   - `gm` if only the GM's machine may send it (players send intents);
+   - `needs = "gm" | "seat" | "<role>"`: who may ask it (the one permission check, `sse_core::access`
+     and ui-contract `access.ts`). Left out: `gm` for a write, `seat` for a read. (The old `gm`
+     flag is gone: a reading op only the GM may ask says `needs = "gm"`);
    - `answers = "type"` or `answers("a", "b")`: the response `type`s it gives besides `error`;
    - `edge = "..."`: what a device below the cost class gets, or a note on the cost. Left out:
-     "runs on every device". With `gm` the text reads "GM machine only; <edge>".
+     "runs on every device".
+
+   - `stability = "settled" | "settling" | "internal"` (left out: settling): whether outside
+     callers may rely on it. An op with a `serde_json::Value` argument cannot be settled;
+   - `dates = "**.epoch_s"`: names that are universe dates anywhere inside its arguments.
+
+   Give each argument a real type, not `serde_json::Value`: the door then parses it and refuses a
+   bad one with the argument's name (`ship: missing field ...`). On a field, `#[arg(...)]` may say
+   `code = "bad_pair"` (the refusal code, default `bad_request`), `date = "universe" |
+   "from_parent" | "none"` (a top-level `at_s`, `from_s`, `to_s`, `when_s`, `depart_s` is a
+   universe date by default), `dates = "from_s to_s"` (paths inside it that are dates) and
+   `api = "address"` (the type as callers read it, where the Rust type and unit suffix do not say it).
 
    The wire name is the variant in snake case (`TideAt` is `tide_at`). A missing `#[op]`, cost,
    `reads`/`writes` or `answers` is a compile error.
@@ -97,6 +110,12 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
   session sends raw fails `tests/ui/writes.test.ts`; send it through the intent path.
 - `hello` lists each op's `doc`, `door`, `writes_when` and `args` (name, Rust type, optional,
   doc), so a driver (an agent, a script) can read what to send from the kernel itself.
+
+## Errors
+
+`err(code, message)` fills `kind` from `error_kind(code)`. A new code should follow a naming rule
+(`bad_...`, `unknown_...`, `no_...`, `..._refused`, `..._failed`) or be given its kind in
+`error_kind`; `every_error_code_has_a_kind` fails otherwise. Screens branch on `kind`, not `code`.
 
 ## Shared helpers for a handler
 

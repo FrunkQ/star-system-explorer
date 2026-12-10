@@ -637,6 +637,14 @@ pub struct Layers {
     /// 255 (rows from the south); empty on a world without land and sea.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub air_land: Vec<u8>,
+    /// OC1: each sea cell's share of its latitude's gyre contrast (128 is
+    /// none, 1 and 255 the coldest and warmest), rows from the south;
+    /// empty on a world without gyres (`ocean_cover`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub current: Vec<u8>,
+    /// OC1: the gyres' warm and cold current lines for maps and diagrams.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub currents: Vec<crate::ocean_cover::CurrentLine>,
     /// PQ15: the rules lying snow follows, on a world with a surface liquid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snow: Option<sse_climate::water::SnowRules>,
@@ -1238,6 +1246,8 @@ pub fn layers(
         solid,
         impact_settings: s.impacts.clone(),
         gravity: g,
+        current: crate::ocean_cover::current_grid(kc, &liq, nlat, nlon, step, rk),
+        currents: crate::ocean_cover::current_lines(kc, &liq, nlat, nlon, step, rk, 3),
         air_land,
         snow,
         frost_m,
@@ -1840,7 +1850,7 @@ impl Layers {
     }
 
     /// A 0-255 grid value at a direction, 0 to 1 (bilinear, wrapping in longitude).
-    fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
+    pub(crate) fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
         self.grid_at_deg(grid, lat_lon(v))
     }
 
@@ -1969,9 +1979,7 @@ impl Layers {
             let land = grid(&self.air_land);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
-                "water" if self.climate.t_local(lat, h, land, year_phase) < self.sea_ice_k => {
-                    cov = 4
-                }
+                "water" if self.sea_freeze_t(v, h, land, year_phase) < self.sea_ice_k => cov = 4,
                 "none" => {
                     let water = self.climate.liquid.as_deref() == Some("water");
                     let white = if water && self.snow.is_some() && year_phase.is_some() {

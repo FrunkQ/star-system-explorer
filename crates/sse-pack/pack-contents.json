@@ -688,6 +688,14 @@
       "about": "Craft studied on paper but not yet built."
     },
     {
+      "key": "real_ground",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-sol/ground/ground.json",
+      "about": "Measured ground: which real worlds have mapped heights and names, and the fill finer than the map."
+    },
+    {
       "key": "recipes",
       "rule": "by_id",
       "physics": true,
@@ -747,9 +755,9 @@
       "key": "sensors",
       "rule": "by_id",
       "physics": true,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Sensor designs."
+      "read_by": "kernel",
+      "floor": "base-parts",
+      "about": "Sensor kinds: each instrument's span and method, and a game pack's combined suites with their range band (ship_sums, SN1)."
     },
     {
       "key": "ship_design",
