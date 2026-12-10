@@ -72,7 +72,7 @@ test("writes once sent round the log now reach players: in step after set_home a
 
     const h0 = await gm.stateHash();
     assert.ok((await gm.setHome("u:kestrel/cell:0.0.0/halo:0")).ok);
-    const sys = await gm.resolvedSystem("u:kestrel/sys:@1");
+    const sys = await gm.resolvedSystem("u:kestrel/sys:@sn-sol");
     assert.ok(sys.ok && sys.result.spec);
     const la = await gm.lookAhead(sys.result.spec, 9000);
     assert.ok(la.ok, JSON.stringify(la).slice(0, 300));
@@ -81,7 +81,7 @@ test("writes once sent round the log now reach players: in step after set_home a
     assert.notEqual(await gm.stateHash(), h0, "the writes moved the GM's universe");
     assert.deepEqual(host.manifest().log.map((e) => (e.intent.kind === "write" ? e.intent.op : e.intent.kind)), ["adopt", "set_home", "look_ahead", "commit_look_ahead"]);
     // A logged change after them still replays to the GM's state.
-    assert.equal((await gm.send({ kind: "set_value", address: "u:kestrel/sys:@1", field: "name", value: "Tarnished", at_yr: 0 })).status, "applied");
+    assert.equal((await gm.send({ kind: "set_value", address: "u:kestrel/sys:@sn-sol", field: "name", value: "Tarnished", at_yr: 0 })).status, "applied");
     const gmHash = await gm.stateHash();
     const inStep = (p: PlayerReplica) => p.status.state === "live" && p.status.seq === 5 && p.status.state_hash === gmHash;
     await until(() => inStep(a.p), "the player to replay all five events");

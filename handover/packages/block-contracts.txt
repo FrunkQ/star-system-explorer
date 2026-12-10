@@ -288,6 +288,8 @@ sse.ship.propellant_flow | formula | yes | thrust ship.thrust [m kg s^-2], exhau
 sse.ship.radiator_area | formula | yes | waste_heat ship.waste_heat [m^2 kg s^-3], radiator_temperature ship.radiator_temperature [K], emissivity ship.emissivity [1], faces ship.radiating_faces [1] | radiator_area ship.radiator_area [m^2]
 sse.ship.shield_mass | formula | yes | shield_areal_density ship.shield_areal_density [m^-2 kg], shell_area ship.shell_area [m^2] | shield_mass ship.shield_mass [kg]
 sse.ship.speeds_added | formula | yes | delta_v_a ship.delta_v [m s^-1], delta_v_b ship.delta_v [m s^-1] | delta_v ship.delta_v [m s^-1]
+sse.ship.spin_gravity | formula | yes | spin_rate station.spin_rate [s^-1], spin_radius station.spin_radius [m] | gravity station.gravity [m s^-2]
+sse.ship.spin_lever | formula | yes | length ship.cable_length [m], mass_near ship.body_mass [kg], mass_far ship.body_mass [kg] | radius station.spin_radius [m]
 sse.ship.split_surface | formula | yes | one_tank_surface ship.one_tank_surface [m^2], tank_count ship.tank_count [1] | split_surface ship.split_surface [m^2]
 sse.ship.stage_dv | formula | yes | exhaust_speed ship.exhaust_speed [m s^-1], start_mass ship.start_mass [kg], burnout_mass ship.burnout_mass [kg] | delta_v ship.delta_v [m s^-1]
 sse.ship.stowed_volume | formula | yes | stowed_mass ship.stowed_mass [kg], packed_density ship.packed_density [m^-3 kg] | stowed_volume ship.stowed_volume [m^3]

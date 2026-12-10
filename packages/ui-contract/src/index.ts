@@ -50,6 +50,7 @@ export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from 
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export * from "./push.ts";
 export * from "./push-goes.ts";
+export * from "./push-pictures.ts";
 export type { BuiltOn } from "./pack-label.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
@@ -107,6 +108,7 @@ export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarg
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";
+export * from "./camera-hud.ts";
 export * from "./view-port.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
 export type { GroundCandidate, GroundSet } from "./grounds.ts";
@@ -187,10 +189,10 @@ export { SIGNIFICANCE_PARTS, valueWords, fieldWords, storyBrief } from "./story.
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
 export * from "./sky-clock.ts";
-export { climateBelts, isExtrapolation, regimeWords } from "./climate.ts";
+export { climateBelts, currentTone, isExtrapolation, regimeWords } from "./climate.ts";
 export { HEAT_BOOK_FIELDS, HEAT_COLUMNS, HEAT_NODES, SUN_COLUMNS, ladderLengths, lifeLadder, lifePace, lifeWhy, SUN_NODES, booksClose, heatBooks, heatCaveats, heatColumn, heatMarksBy, heatRank, heatStepAt, heatWatts, heatWhen, heatWhy, sharePercent, sunBooks, sunColumn, sunRank, sunWhy, surfaceArea } from "./heat-flow.ts";
 export type { HeatBooks, HeatCaveat, HeatEnvelope, HeatEvent, HeatHistory, HeatStep, LifeRung, SunBooks, Sunlight } from "./heat-flow.ts";
-export type { ClimateBelt, ClimateSummary } from "./climate.ts";
+export type { ClimateBelt, ClimateSummary, CurrentLine } from "./climate.ts";
 export { bandWords, replayAt, replayClock, replayModel } from "./replay.ts";
 export type { ReplayBody, ReplayCloud, ReplayEvent, ReplayFrame, ReplayModel, ReplayStage } from "./replay.ts";
 export { chartAu, chartTime, chartXY, formationChart, inheritedRows, massWidth, stageAt, workedAt } from "./formation-chart.ts";

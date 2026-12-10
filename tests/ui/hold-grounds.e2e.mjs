@@ -109,6 +109,30 @@ try {
   await gm.locator("[data-send-live]").click();
   await tv.locator("main.grid .area").first().waitFor({ timeout: 30000 });
 
+  // An imported world arrives with its name shown to the table (the name tier is "obvious"), so the GM
+  // first hides Earth from the table: the hold below must start from a world the table does not know.
+  await go(gm, "system");
+  await gm
+    .locator('.area-chart .body[aria-label^="Earth"]')
+    .first()
+    .locator(".hit")
+    .click();
+  const hide = gm
+    .locator("span.known[data-known]:not([data-known-field])")
+    .first();
+  await hide.locator("[data-known-open]").waitFor({ timeout: 20000 });
+  await hide.locator("[data-known-open]").click();
+  await gm
+    .locator(
+      '[data-known-pop] [data-known-audience] [data-known-step="gm_only"]',
+    )
+    .first()
+    .click();
+  await gm.keyboard.press("Escape");
+  await gm.waitForTimeout(2600);
+  await go(gm, "switchboard");
+  await gm.locator("[data-switchboard]").waitFor();
+
   // A campaign postcard goes only to a role that knows its place: held now, the table is shown no picture.
   await gm.locator(`[data-hold="screen:${tvId}"]`).click();
   await tv.locator("[data-screens-off][data-held]").waitFor({ timeout: 10000 });

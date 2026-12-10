@@ -136,9 +136,9 @@ fn secular_change_keeps_worlds_in_range() {
 #[test]
 fn secular_change_never_makes_orbits_cross() {
     // A hundred generated Sun-like systems as formation hands them on. Secular
-    // change takes each orbit, at most, to the sum of its modes' shares; no
-    // pair may be brought to cross there, and nothing may be driven onto a
-    // radial orbit or turned over. Formation once judged pairs by today's
+    // change swings each neighbour pair's orbits against each other by at most
+    // the sum of its modes' shares of the difference; no pair may be brought to
+    // cross there, and no world driven onto a radial orbit or turned over. Formation once judged pairs by today's
     // orbits only, and 60 of 150 systems held a pair the rest of the system
     // would bring to cross (sunlike 36: a 0.005 Earth-mass world at 0.23 au
     // pumped to tilts of 50 degrees, as the n-body integrator also shows).
@@ -164,15 +164,14 @@ fn secular_change_never_makes_orbits_cross() {
             })
             .collect();
         let s = crate::secular::Secular::new(spec.star_mass, &ps);
-        let (e, i) = (s.reach(&ps), s.tilt_reach(&ps));
+        let (e, i, swing) = (s.reach(&ps), s.tilt_reach(&ps), s.pair_reach(&ps));
         for k in 0..ps.len() - 1 {
-            let gap = ps[k + 1].a * (1.0 - e[k + 1]) - ps[k].a * (1.0 + e[k]);
+            let gap = ps[k + 1].a - ps[k].a - swing[k];
             assert!(
                 gap > 0.0,
-                "sunlike {n}: worlds {k} and {} cross (e {:.2}, {:.2})",
+                "sunlike {n}: worlds {k} and {} cross (swing {:.3} au)",
                 k + 1,
-                e[k],
-                e[k + 1]
+                swing[k]
             );
             worst.0 = worst.0.min(gap / ps[k].a);
         }

@@ -8,6 +8,8 @@
 mod adopt;
 #[cfg(test)]
 mod adopt_bary_tests;
+#[cfg(test)]
+mod adopt_v3_record_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -59,6 +61,8 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod fly_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
@@ -149,12 +153,15 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -209,6 +216,8 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
@@ -661,9 +670,15 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
+    declare_campaign_tag_as(u, tag, tag)
+}
+
+/// Add a tag to the campaign's own declarations under the label the GM
+/// knew it by (a V3 import keeps V3's label).
+fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
-        label: tag.to_string(),
+        label: label.to_string(),
         about: None,
         group: None,
         source: tags::Source::Authored,
@@ -1540,9 +1555,17 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them. L7: a real world's land and sea are
+        // its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
         let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
-            &s, &env, &u.seed, epoch_gyr, b.oceans,
+            &s,
+            &env,
+            &u.seed,
+            epoch_gyr,
+            b.oceans,
+            measured.as_ref().map(|m| m.world.as_str()),
         )))
         .clone();
         let mut x = x;

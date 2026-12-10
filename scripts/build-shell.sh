@@ -71,6 +71,8 @@ cp packs/base-hooks/pack.json packages/shell/public/packs/samples/base-hooks.jso
 cp packs/intrigue/pack.json packages/shell/public/packs/samples/intrigue.json
 cp packs/world-hooks/pack.json packages/shell/public/packs/samples/world-hooks.json
 cp packs/base-resources/pack.json packages/shell/public/packs/samples/base-resources.json
+# Ships that fly themselves (ships-by-role RO2): the route program; a GM or a world pack adds it.
+cp packs/base-ship-roles/pack.json packages/shell/public/packs/samples/base-ship-roles.json
 rm -rf packages/shell/public/samples && mkdir -p packages/shell/public/samples
 # The sample save the Make a system dialog offers: the importer fixture with names that say "(sample)", so nobody takes it for the real Sol (Alex, 21 Nov).
 cp packages/shell/src/documents/sample-sol.v3.json packages/shell/public/samples/synthetic-sol.json

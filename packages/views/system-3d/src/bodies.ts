@@ -195,7 +195,10 @@ export function fromPlayerScene(scene: PlayerScene, field: string, mark?: (s: Pl
     const a = typeof f?.value === "number" ? f.value : f?.band ? (f.band[0] + f.band[1]) / 2 : null;
     const i = parent ? (kids.get(parent) ?? 0) : 0;
     if (parent) kids.set(parent, i + 1);
-    out.push({ id: s.address, parent, name: subjectName(s), a_m: a, phase_deg: 25 + i * 67, phase_known: false, mark: mark ? mark(s) : null });
+    // Its size, where the audience has it: a sent camera (PV) is said in metres about the world it stands by.
+    const r = fact(s, "body.radius");
+    const radius_m = typeof r?.value === "number" ? r.value : r?.band ? (r.band[0] + r.band[1]) / 2 : null;
+    out.push({ id: s.address, parent, name: subjectName(s), a_m: a, phase_deg: 25 + i * 67, phase_known: false, mark: mark ? mark(s) : null, ...(radius_m && radius_m > 0 ? { radius_m } : {}) });
   }
   return out;
 }

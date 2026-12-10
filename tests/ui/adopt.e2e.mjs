@@ -75,7 +75,7 @@ try {
     await dlg.getByRole("button", { name: "Try a sample save" }).click();
     await dlg.getByLabel("Import report").waitFor({ timeout: 8000 });
     await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
-    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@1"), null, { timeout: 15000 });
+    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@sn-sol"), null, { timeout: 15000 });
     await gm.locator('.area-chart .body[aria-label^="Earth"]').first().waitFor({ timeout: 8000 });
     await gm.waitForFunction(() => document.querySelectorAll("[aria-label='System on the chart'] option").length === 3, null, { timeout: 15000 }).catch(() => {});
     assert.equal(await onChart().locator("option").count(), 3);

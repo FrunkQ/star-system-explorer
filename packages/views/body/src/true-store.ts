@@ -117,6 +117,8 @@ export function onStirred(fn: (key: string, was: TrueTexture, still: TrueTexture
 }
 
 const roughReading = new Map<string, Promise<void>>();
+/** Worlds whose coarse ground came back empty or refused: their quick face is not asked for again. */
+const roughNone = new Set<string>();
 /**
  * A world's quick first face into `trueRough`, once, unless its face is already in the store (Alex: always a picture,
  * a "fast crap one" first is fine). Mars's coarse ground comes in about 1.2 s natively where the full face's ground
@@ -125,12 +127,13 @@ const roughReading = new Map<string, Promise<void>>();
 export async function readRoughWorld(ctx: Pick<ViewContext, "session">, system: string, address: string): Promise<void> {
   const key = `${system}|${address}`;
   const face = trueSurfaces.get(key);
-  if ((face && typeof face !== "string") || trueRough.has(key) || !ctx.session.coarseGround) return;
+  if (face || trueRough.has(key) || roughNone.has(key) || !ctx.session.coarseGround) return;
   const on = roughReading.get(key);
   if (on) return on;
   const p = (async () => {
     const r = await ctx.session.coarseGround!(system, address);
-    if (!r.ok) return;
+    // None to show: not asked again this page (the full read says why).
+    if (!r.ok || !r.tiles.length) return void roughNone.add(key);
     const f = trueSurfaces.get(key);
     if (f && typeof f !== "string") return;
     const tex = await readRoughFace(ctx.session as unknown as FaceReader, r.tiles, r.record ?? null, address, r.kind);

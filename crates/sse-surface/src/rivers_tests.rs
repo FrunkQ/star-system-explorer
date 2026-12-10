@@ -17,10 +17,7 @@ fn surveyed(name: &str) -> Survey {
     survey_world(
         &s,
         &b,
-        // Re-picked at the draw change (6 Dec 2026): under "sse.survey-fixture"
-        // Earth's median river bed no longer carried a long river across the
-        // site; two of the next three seeds do.
-        &Seed::from_text("sse.survey-fixture-2"),
+        &Seed::from_text("sse.survey-fixture"),
         b.age_gyr,
         &SurveyOptions::default(),
     )
@@ -164,29 +161,20 @@ fn earth_rivers_cross_their_site() {
     let w = GroundWorld::of(&sv, &gs).expect("ground");
     let ps = sv.atlas.plates.as_ref().unwrap();
     let net = ps.net.as_ref().unwrap();
-    // An inland reach: a bed whose receiver is a bed too. A river-mouth
-    // reach runs its midpoint offshore, and the median of all beds landed on
-    // one in about a third of draws (72 of 200, 7 Dec 2026).
+    // A bed cell that flows on into another bed (not a river's last cell
+    // before the sea, where no line crosses the window).
     let mut beds: Vec<usize> = (0..net.bed.len())
         .filter(|c| net.bed[*c] && net.bed[net.receiver[*c] as usize])
         .collect();
     beds.sort_by(|a, b| net.q_m3_s[*b].total_cmp(&net.q_m3_s[*a]));
-    // From the median reach outwards, the first site with a flowing river
-    // across it (a high or polar reach may be frozen over).
-    let m = beds.len() / 2;
-    let (c, la, lo, r) = (0..beds.len())
-        .map(|k| if k % 2 == 0 { m + k / 2 } else { m - 1 - k / 2 })
-        .filter(|i| *i < beds.len())
-        .take(40)
-        .find_map(|i| {
-            let c = beds[i];
-            let (la, lo) = mid(&sv, c);
-            at_site(&w, la, lo, 2500.0)
-                .into_iter()
-                .find(|r| r.vertices.len() > 10 && r.state == "flowing")
-                .map(|r| (c, la, lo, r))
-        })
-        .expect("a flowing river across a site near the median reach");
+    let c = beds[beds.len() / 2];
+    let (la, lo) = mid(&sv, c);
+    let rivers = at_site(&w, la, lo, 2500.0);
+    let r = rivers
+        .iter()
+        .find(|r| r.vertices.len() > 10)
+        .expect("a river across the site");
+    assert_eq!(r.state, "flowing");
     assert_eq!(r.liquid.as_deref(), Some("water"));
     let site = dir(la, lo);
     let step = w.floor_m;

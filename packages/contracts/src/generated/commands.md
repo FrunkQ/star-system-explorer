@@ -2054,6 +2054,8 @@ TV14: can this ship fly this itinerary? The same planner the flight computer fli
 | `stops` | `Vec<sse_nav::canfly::Stop>` | required |  |
 | `cargo_t` | `Option<f64>` | optional |  |
 | `depart_s` | `Option<f64>` | optional |  |
+| `window_days` | `Option<f64>` | optional | The longest each stop may wait for its window, days (default: the pack's in-system window). A shorter wait is a narrower, quicker search. |
+| `direct` | `Option<bool>` | optional | Judge each stop as one leg straight there, with no refuelling stops between (as `fly` commits them); a much smaller search. |
 | `fixture` | `Option<String>` | optional |  |
 | `nav` | `Option<serde_json::Value>` | optional |  |
 | `system` | `Option<String>` | optional |  |
@@ -2095,6 +2097,30 @@ TV10: planned legs (flight-log pieces whose course is a voyage leg, as `plan_voy
 | `construct` | `String` | required |  |
 | `legs` | `Vec<serde_json::Value>` | required |  |
 | `accel_g` | `Option<f64>` | optional |  |
+| `writer` | `Option<String>` | optional |  |
+| `at_s` | `i64` | required |  |
+| `fixture` | `Option<String>` | optional |  |
+| `nav` | `Option<serde_json::Value>` | optional |  |
+| `system` | `Option<String>` | optional |  |
+
+## `fly`
+
+RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each leg is planned as `plan_route` plans it (the drive's course from the planner's candidates), the whole itinerary is judged by `can_fly`, and the legs are written by the same code as `commit_flight`, back to back: a stop's hold is its `hold_days` stretched by the ship's slack (1 less `ship.discipline`, from the ship, else its `ship.owner`, else 0.5) times a keyed draw on the universe seed, the ship's address and its stop count. Only stopped time stretches. A no from `can_fly`, or a leg longer than `max_leg_days`, flies nothing and says why. The answer is `commit_flight`'s flight, the verdict and each stop's hold.
+
+- medium, writes (shared); touches flights, system, record, GM only
+- Answers: `flown`
+- Edge: GM machine only; one route plan and one can_fly search per stop, then commit_flight's solves and events
+
+| argument | type | | what |
+|---|---|---|---|
+| `construct` | `String` | required |  |
+| `ship` | `Option<serde_json::Value>` | optional | A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers). Absent: the construct's own ship, from its `construct.design` (summed as `ship_sums` sums it) or its `construct.nav_ship` template. |
+| `from` | `String` | required | Where it starts (a body address or name). |
+| `stops` | `Vec<serde_json::Value>` | required | The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds). |
+| `drive` | `Option<String>` | optional | `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg. |
+| `max_leg_days` | `Option<f64>` | optional | The longest leg it takes, waiting included, days. |
+| `depart_s` | `i64` | required | When it is free to leave the first place (universe seconds). |
+| `accel_g` | `Option<f64>` | optional | The thrust for torch legs, g (as `commit_flight`). |
 | `writer` | `Option<String>` | optional |  |
 | `at_s` | `i64` | required |  |
 | `fixture` | `Option<String>` | optional |  |
@@ -2204,11 +2230,11 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 ## `set_campaign_now`
 
-Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back.
+Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
-- trivial, writes (shared); touches clock, record
+- light, writes (shared); touches clock, record, flights
 - Answers: `campaign_now_is`
-- Edge: one universe event
+- Edge: one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget
 
 | argument | type | | what |
 |---|---|---|---|

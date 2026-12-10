@@ -23,7 +23,7 @@
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
-  import { FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
+  import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
@@ -325,6 +325,24 @@
   // near the nearest thing drawn is. A camera, no more: no mass, no fuel, nothing piloted.
   let fly = $state(false);
   const camMove = $derived<"orbit" | "look" | "fly">(fly && lookingAround ? "fly" : lookingAround ? "look" : "orbit");
+  // What each move is for, and what the mouse, wheel, keys and fingers do in it (Alex, 10 Dec 2026): Orbit keeps the
+  // subject in the middle and circles it; Look around keeps the camera where it is and turns its head; Fly goes
+  // anywhere, steered as a space sim is.
+  const MOVE_HINT = {
+    orbit: "Orbit: circles what is in the middle, over the poles too · drag to circle · wheel or + − nearer and farther",
+    look: "Look around: the camera stays put and turns · drag to look · wheel or + − zoom the lens",
+    fly: "Fly: go anywhere · drag to steer · right-drag to slide · wheel forward and back · W S A D R F move, Q E roll, Shift faster",
+  } as const;
+  const MOVE_FINGERS = {
+    orbit: "Orbit: one finger circles, two fingers pinch nearer and farther.",
+    look: "Look around: one finger looks, two fingers pinch the zoom.",
+    fly: "Fly: the stick moves, one finger steers, two fingers slide, pinch forward and back, twist to roll.",
+  } as const;
+  const MOVE_HELP = {
+    orbit: "Orbit: what is in the middle stays there and the camera circles it, over the poles with no stop. Drag circles (Shift-drag slides the middle), the wheel and + − go nearer and farther, the arrows circle. Fingers: one circles, two pinch.",
+    look: "Look around: the camera stays where it is and turns its head, near a world about its upright so the horizon stays level. Drag or the arrows look, the wheel and + − zoom the lens. Fingers: one looks, two pinch the zoom.",
+    fly: "Fly: go anywhere, steered as a space sim is. Drag steers (the view follows the hand), right-drag slides across, the wheel goes forward and back. Keys with the picture chosen: W S forward and back, A D sideways, R F up and down, Q E roll, arrows steer, Shift is faster. Fingers: the stick moves, one finger steers, two slide, pinch goes forward and back, twist rolls. Speed follows how near the nearest thing is.",
+  } as const;
   // FC5: roll about the line of sight (design 4.4), radians, the picture turned clockwise positive; kept as the record's up.
   let roll = $state(0);
   // FC5: Follow (design 4.4): the camera keeps a body framed as the clock runs; null when it follows nothing.
@@ -356,7 +374,7 @@
     eye: eyeAt,
     // Near the world the view tips toward its horizon; from three radii out it looks at the centre. Looking around,
     // along the head.
-    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV) : [pan[0], pan[1], 0],
+    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV, Math.cos(roll) < 0 ? [0, 0, -1] : [0, 0, 1]) : [pan[0], pan[1], 0],
     fovY: FOV,
     width: Math.max(1, w),
     height: Math.max(1, h),
@@ -687,7 +705,10 @@
     const eye = eyeAt;
     if (m === "look-at") {
       heldEye = [...eye];
-      head = headOf([at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]]);
+      const f = unitOf([at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]]);
+      head = headOf(f);
+      // Near a world the horizon comes level as the head turns to it (as Look around keeps it).
+      if (centreR > 0 && Math.hypot(...eye) < centreR * 6) roll = rollFor(f, unitOf(eye));
       return;
     }
     // Look from: the eye stands four of its drawn radii off it, toward where the camera was, looking where it looked.
@@ -801,6 +822,85 @@
     roll = near ? rollFor(f, unitOf(eyeAt)) : 0;
     handMoved = true;
   }
+  /** Up for Look around and Fly's horizon: near the world at the centre (within six of its radii, as Level does) its
+   * local vertical, so its horizon stays level as the head turns; out among the worlds the system's pole. */
+  function verticalAt(eye: Vec3): Vec3 {
+    return centreR > 0 && Math.hypot(...eye) < centreR * 6 ? unitOf(eye) : [0, 0, 1];
+  }
+  // Stand over a place (Alex, 10 Dec 2026, an Earthrise "not from the right place on the moon"): the eye over a typed
+  // latitude, longitude and height on the world at the centre, in its own axes, looking level along the way it looked,
+  // the horizon level. The camera then looks around from there (or flies on, if it was flying).
+  const over = $derived.by(() => {
+    const b = centreBody;
+    if (!b?.radius_m || !(centreR > 0) || centreStar) return null;
+    const p = overPlace(eyeAt, ownAxes(b));
+    return { name: b.name, lat: p.lat, lon: p.lon, h_m: (p.d / centreR - 1) * b.radius_m };
+  });
+  let overTyped = $state<{ lat?: string; lon?: string; h?: string }>({});
+  let overWhy = $state<string | null>(null);
+  function standOverTyped() {
+    const b = centreBody;
+    const now = over;
+    if (!b?.radius_m || !now) return;
+    const lat = overTyped.lat === undefined ? now.lat : readAngle(overTyped.lat, "lat");
+    const lon = overTyped.lon === undefined ? now.lon : readAngle(overTyped.lon, "lon");
+    if (lat === null) return void (overWhy = "A latitude from 90 S to 90 N, such as 11 S or -11");
+    if (lon === null) return void (overWhy = "A longitude such as 114 E or -66");
+    let h_m = now.h_m;
+    if (overTyped.h !== undefined) {
+      const r = readFigure(overTyped.h, "length", { unit: "km" });
+      if (!r.ok) return void (overWhy = r.why);
+      h_m = r.si;
+    }
+    if (!(h_m > 0)) return void (overWhy = `Above the ground of ${b.name}, please`);
+    overWhy = null;
+    overTyped = {};
+    const eye = eyeAtPlace(lat, lon, centreR * (1 + h_m / b.radius_m), ownAxes(b));
+    const v = unitOf(eye);
+    // Ahead: the way the camera looked, laid on the new horizon (north where it looked straight up or down).
+    const f0 = unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]);
+    const fv = f0[0] * v[0] + f0[1] * v[1] + f0[2] * v[2];
+    let ahead: Vec3 = [f0[0] - v[0] * fv, f0[1] - v[1] * fv, f0[2] - v[2] * fv];
+    if (Math.hypot(...ahead) < 1e-6) {
+      const z = ownAxes(b)[2];
+      const zv = z[0] * v[0] + z[1] * v[1] + z[2] * v[2];
+      ahead = [z[0] - v[0] * zv, z[1] - v[1] * zv, z[2] - v[2] * zv];
+    }
+    const f = unitOf(ahead);
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    ladder = null;
+    handMoved = true;
+    following = null;
+    if (seen !== "free") onturned?.();
+    heldEye = eye;
+    head = headOf(f);
+    roll = rollFor(f, v);
+  }
+  // Fly's HUD (Alex, 10 Dec 2026): an artificial horizon against the vertical, the height and speed, and arrows at the
+  // picture's edge toward the nearest worlds out of sight. Presentation only.
+  const flyHud = $derived.by(() => {
+    if (camMove !== "fly" || !(w > 0) || !(h > 0) || !lay) return null;
+    const ax = basis(cam.eye, cam.look, cam.roll);
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    const vert = verticalAt(cam.eye);
+    const hz = horizonOf(ax, vert, k);
+    const things = [
+      ...(centreBody ? [{ id: centreBody.id, name: centreBody.name, at: [0, 0, 0] as Vec3 }] : []),
+      ...lay.nodes.flatMap((n) => (n.id !== centreId && byId(n.id) ? [{ id: n.id, name: byId(n.id)!.name, at: [n.local[0], n.local[1], n.local[2]] as Vec3 }] : [])),
+      ...rest.map((r) => ({ id: r.b.id, name: r.b.name, at: [r.local[0], r.local[1], r.local[2]] as Vec3 })),
+    ];
+    // The world just under the camera is the ground, not something to point at.
+    const under = centreR > 0 && Math.hypot(...cam.eye) < centreR * 6 ? centreId : null;
+    const marks = edgeMarks(cam.eye, ax, k, w, h, [cx, cy], things.filter((t) => t.id !== under), 6);
+    const m_per = centreBody?.radius_m && centreR > 0 && realScale ? centreBody.radius_m / centreR : 0;
+    const height_m = m_per && centreR > 0 && Math.hypot(...cam.eye) < centreR * 6 ? (Math.hypot(...cam.eye) - centreR) * m_per : null;
+    const speed = m_per ? flySpeedAt(cam.eye, false) * m_per : null;
+    const ladderLines = [-60, -45, -30, -15, 15, 30, 45, 60].map((deg) => ({ deg, off: Math.tan(Math.max(-1.5, Math.min(1.5, hz.pitch - (deg * Math.PI) / 180))) * k })).filter((l) => Math.abs(l.off) < h * 0.45);
+    return { hz, marks, height_m, speed, ladderLines, near: Math.hypot(...cam.eye) < centreR * 6 };
+  });
+  const DEG = 180 / Math.PI;
   // FC5: Frame these (design 4.4): two or more things drawn here, fitted by the one shot function given a set.
   let framer = $state<{ x: number; y: number; ids: string[] } | null>(null);
   const framable = $derived<{ id: string; name: string }[]>(!lay ? [] : [...(centreBody ? [{ id: centreBody.id, name: centreBody.name }] : []), ...lay.nodes.filter((n) => n.id !== centreId && byId(n.id)).map((n) => ({ id: n.id, name: byId(n.id)!.name }))]);
@@ -1088,6 +1188,7 @@
         scrolls: "[data-picture-notes]",
         zoom: (_o, f) => void zoomBy(f),
         fly: { on: () => fly, speed: (o, fast) => flySpeedAt(o.held ? o.held.eye : eyeAt, fast), keep: keepOut },
+        vertical: verticalAt,
         toPose: (c) => {
           const f = camFrame();
           return f ? poseOfOrbit(c, f) : null;
@@ -1658,7 +1759,8 @@
   // mouse the choice becomes Free), Shift-drag or two fingers slide, looking around the picture follows the hand; on
   // touch one finger scrolls the page until Free is chosen, so the chart never traps a scroll.
   const RAD = Math.PI / 180;
-  const camLimits = () => ({ pitch: 1.45, near: MIN, far: MAX, fov: [FOV_NARROW * RAD, FOV_WIDE * RAD] as [number, number] });
+  // A right angle of tilt: the orbit goes on over the poles with no stop (control.ts `turnCam`; Alex, 10 Dec 2026).
+  const camLimits = () => ({ pitch: Math.PI / 2, near: MIN, far: MAX, fov: [FOV_NARROW * RAD, FOV_WIDE * RAD] as [number, number] });
   function camNow(): OrbitCam {
     return { yaw, pitch, dist, pan: [pan[0], pan[1]], held: lookingAround ? { eye: [...heldEye!], head: { ...head! } } : null, fov: FOV, roll };
   }
@@ -1681,7 +1783,9 @@
     return centreBody && r_m && centreR > 0 ? { about: centreBody.id, m_per_unit: r_m / centreR, fovY: FOV, frame: "still" as const } : null;
   }
   function camOfPose(p: Pose, now: OrbitCam): OrbitCam | string {
-    const f = camFrame();
+    // A world whose size this view is not given (a players' screen under fog of war, PV): no metres to stand by, so the
+    // camera's angle, slide and field are taken and its distance is kept where it is.
+    const f = camFrame() ?? (centreBody?.id === p.about && centreR > 0 && now.dist > 0 && p.eye_m > 0 ? { about: p.about, m_per_unit: p.eye_m / now.dist, fovY: FOV, frame: "still" as const } : null);
     if (!f) return "this view has no world at its centre to stand the camera by";
     const c = orbitOfPose(p, f, camLimits(), { slide: true, hold: true, placeOf: drawnAt });
     if (typeof c === "string") return c;
@@ -1862,6 +1966,8 @@
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
+  data-yaw={Math.round(yaw * 1000) / 1000}
+  data-pitch={Math.round(pitch * 1000) / 1000}
   data-sky-stars={sky ? sky.share.length / 3 : 0}
   data-rest={rest.length ? [...restDrawn].filter(([, q]) => q.disc_px >= 1).map(([id, q]) => `${byId(id)?.name ?? id}:${Math.round(q.disc_px * 10) / 10}`).join(" ") : undefined}
   data-sight={`${Math.round(cx)},${Math.round(cy)}`}
@@ -1927,18 +2033,21 @@
   {#if cameraTools}
     <div class="cam" class:narrow role="group" aria-label="Camera" data-camera-move={camMove} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)} data-roll={Math.round((roll * 180) / Math.PI)} data-following={following ?? undefined}>
       {#snippet moves()}
-        <button type="button" aria-pressed={!lookingAround} title="Orbit: drag swings round the subject, the wheel goes closer" onclick={() => setMove("orbit")} data-camera-orbit>Orbit</button>
-        <button type="button" aria-pressed={camMove === "look"} title="Look around: the camera stays put and turns its head; the wheel changes the zoom" onclick={() => setMove("look")} data-camera-look>Look around</button>
-        <button type="button" aria-pressed={camMove === "fly"} title="Fly: go anywhere. With the picture chosen, W A S D move, E and Q rise and sink, Shift is faster; drag steers; or use the stick. Speed follows how near the nearest thing is." onclick={() => setMove("fly")} data-camera-fly>Fly</button>
+        <button type="button" aria-pressed={!lookingAround} title={MOVE_HELP.orbit} onclick={() => setMove("orbit")} data-camera-orbit>Orbit</button>
+        <button type="button" aria-pressed={camMove === "look"} title={MOVE_HELP.look} onclick={() => setMove("look")} data-camera-look>Look around</button>
+        <button type="button" aria-pressed={camMove === "fly"} title={MOVE_HELP.fly} onclick={() => setMove("fly")} data-camera-fly>Fly</button>
       {/snippet}
       {#if following}<button type="button" class="follow-chip" title="Stop following" onclick={() => (following = null)} data-following-chip>Following {byId(following)?.name ?? ""} ✕</button>{/if}
       <!-- A phone keeps the picture clear for taps: the moves fold into the Zoom's panel, and the chip sits in the
            bottom row beside + and −. -->
       {#if !narrow}{@render moves()}{/if}
+      <!-- What the move in use does and what each hand does in it, one line under the moves (Alex, 10 Dec 2026: the role
+           of each was unclear). The full list is on each move's button. -->
+      {#if !narrow && !zoomOpen}<p class="cam-hint" data-camera-hint={camMove}>{MOVE_HINT[camMove]}</p>{/if}
       <button type="button" class="zchip" aria-expanded={zoomOpen} aria-controls="s3d-zoom" title="Zoom: the lens's focal length, apart from the distance" onclick={() => (zoomOpen = !zoomOpen)} data-zoom-chip>{zoomMm} mm ▾</button>
       {#if zoomOpen}
         <div class="zpop" id="s3d-zoom" role="group" aria-label="Zoom">
-          {#if narrow}<div class="stops moves">{@render moves()}</div>{/if}
+          {#if narrow}<div class="stops moves">{@render moves()}</div><p class="zwhy" data-camera-hint={camMove}>{MOVE_FINGERS[camMove]}</p>{/if}
           <span class="k">Zoom</span>
           <div class="stops">
             {#each ZOOM_STOPS as st (st.mm)}
@@ -1959,6 +2068,19 @@
             </dl>
             {#if distWhy}<p class="zwhy" role="status">{distWhy}</p>{/if}
             {#if !realScale}<p class="zwhy">Readable scale: the distance is to {subjectNumbers.name} itself; other worlds are not drawn to scale.</p>{/if}
+          {/if}
+          {#if over}
+            <span class="k">Stand over {over.name}</span>
+            <dl class="nums" data-camera-over>
+              <dt><label for="s3d-lat">Latitude</label></dt>
+              <dd><input id="s3d-lat" type="text" value={overTyped.lat ?? `${sayNumber(Math.abs(over.lat), 3)}° ${over.lat < 0 ? "S" : "N"}`} oninput={(e) => (overTyped = { ...overTyped, lat: (e.currentTarget as HTMLInputElement).value })} onkeydown={(e) => e.key === "Enter" && standOverTyped()} data-camera-lat /></dd>
+              <dt><label for="s3d-lon">Longitude</label></dt>
+              <dd><input id="s3d-lon" type="text" value={overTyped.lon ?? `${sayNumber(Math.abs(over.lon), 3)}° ${over.lon < 0 ? "W" : "E"}`} oninput={(e) => (overTyped = { ...overTyped, lon: (e.currentTarget as HTMLInputElement).value })} onkeydown={(e) => e.key === "Enter" && standOverTyped()} data-camera-lon /></dd>
+              <dt><label for="s3d-height">Height</label></dt>
+              <dd><input id="s3d-height" type="text" inputmode="decimal" value={overTyped.h ?? sayText(Math.max(0, over.h_m), "length")} oninput={(e) => (overTyped = { ...overTyped, h: (e.currentTarget as HTMLInputElement).value })} onkeydown={(e) => e.key === "Enter" && standOverTyped()} data-camera-height /></dd>
+            </dl>
+            <button type="button" onclick={standOverTyped} title="The camera stands here, looking level along the way it looked, the horizon level; then Look around or Fly from there" data-camera-stand>Stand here</button>
+            {#if overWhy}<p class="zwhy" role="status">{overWhy}</p>{/if}
           {/if}
           <span class="k">Guides</span>
           <div class="stops">
@@ -2014,6 +2136,30 @@
       </div>
     </div>
   {/if}
+  {#if flyHud}
+    <!-- Fly's HUD: the level line and pitch ladder against the vertical (the world's near it), and arrows toward the
+         nearest worlds out of sight. -->
+    <svg class="hud" width={w} height={h} aria-hidden="true" data-fly-hud data-hud-pitch={Math.round(flyHud.hz.pitch * DEG)} data-hud-bank={Math.round(flyHud.hz.bank * DEG)} data-hud-marks={flyHud.marks.map((m) => m.id).join(" ")}>
+      <g transform="translate({cx + flyHud.hz.x} {cy + flyHud.hz.y}) rotate({flyHud.hz.bank * DEG})">
+        <line class="hz" x1={-Math.min(w, h) * 0.32} x2={-Math.min(w, h) * 0.06} y1="0" y2="0" />
+        <line class="hz" x1={Math.min(w, h) * 0.06} x2={Math.min(w, h) * 0.32} y1="0" y2="0" />
+      </g>
+      <g transform="translate({cx} {cy}) rotate({flyHud.hz.bank * DEG})">
+        {#each flyHud.ladderLines as l (l.deg)}
+          <line class="ladder" class:below={l.deg < 0} x1="-36" x2="36" y1={l.off} y2={l.off} />
+          <text class="hud-t" x="42" y={l.off + 4}>{l.deg > 0 ? "+" : ""}{l.deg}°</text>
+        {/each}
+      </g>
+      <path class="wings" d="M {cx - 26} {cy} h 14 l 6 6 l 6 -6 l 6 6 l 6 -6 h 14" />
+      <text class="hud-t" x={cx} y={h - 140} text-anchor="middle">{flyHud.near ? "Pitch" : "Above the plane"} {Math.round(flyHud.hz.pitch * DEG)}° · Bank {Math.round(flyHud.hz.bank * DEG)}°{flyHud.height_m !== null ? ` · Height ${sayText(flyHud.height_m, "length")}` : ""}{flyHud.speed !== null ? ` · ${sayText(flyHud.speed, "length")}/s` : ""}</text>
+      {#each flyHud.marks as m (m.id)}
+        <g transform="translate({m.x} {m.y})" data-hud-mark={m.id}>
+          <path class="arrow" transform="rotate({m.angle * DEG})" d="M 12 0 L -4 -7 L -1 0 L -4 7 Z" />
+          <text class="hud-t" x={m.x > w / 2 ? -16 : 16} y={m.y > h / 2 ? -10 : 18} text-anchor={m.x > w / 2 ? "end" : "start"}>{m.name}</text>
+        </g>
+      {/each}
+    </svg>
+  {/if}
   {#if cameraTools && camMove === "fly"}
     <div
       class="stick"
@@ -2060,6 +2206,53 @@
     background: var(--sse-ground);
     outline: none;
     cursor: grab;
+  }
+  .cam-hint {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    white-space: nowrap;
+    margin: 0;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink-muted);
+    border: var(--sse-line) solid var(--sse-ink);
+    text-align: right;
+    pointer-events: none;
+  }
+  .hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .hud .hz,
+  .hud .ladder,
+  .hud .wings {
+    stroke: var(--sse-accent);
+    stroke-width: 1.5;
+    fill: none;
+    opacity: 0.8;
+  }
+  .hud .ladder {
+    stroke-width: 1;
+    opacity: 0.5;
+  }
+  .hud .ladder.below {
+    stroke-dasharray: 5 4;
+  }
+  .hud .arrow {
+    fill: var(--sse-accent);
+    opacity: 0.85;
+  }
+  .hud .hud-t {
+    fill: var(--sse-ground-raised);
+    font-family: var(--sse-font-body);
+    font-size: 11px;
+    paint-order: stroke;
+    stroke: var(--sse-ink);
+    stroke-width: 2.5px;
   }
   .s3d:focus-visible {
     box-shadow: inset 0 0 0 2px var(--sse-focus);

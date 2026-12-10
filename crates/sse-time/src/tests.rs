@@ -253,8 +253,16 @@ fn solar_system_secular_frequencies() {
     for v in [5.46 + 0.43, 7.34, 17.33, 18.00, 2.72, 0.63] {
         assert!(near(&g, v, 0.02), "g {v}");
     }
+    // Their theory is linear in the tilts, so the inclination modes are
+    // compared without the own-rate shifts, which slow each nodal rate by
+    // about cos I (checked on its own in `tilt_shift_follows_cos_i`); with
+    // them Mercury's s1 sits 2 percent from theirs.
+    let lin = Secular::linear(1.0, &ps);
+    let mut fl: Vec<f64> = lin.f.iter().map(|x| x / ARCSEC_YR).collect();
+    fl.sort_by(|a, b| a.total_cmp(b));
+    println!("f linear = {fl:.2?}");
     for v in [-5.20, -6.57, -18.74, -17.63, -25.73, -2.90, -0.68] {
-        assert!(near(&f, v, 0.02), "s {v}");
+        assert!(near(&fl, v, 0.02), "s {v}");
     }
     assert!(
         near(&g, 3.7, 0.03) && near(&g, 22.3, 0.03),
@@ -262,6 +270,44 @@ fn solar_system_secular_frequencies() {
     );
     // One inclination mode is zero (the invariable plane).
     assert!(f.iter().any(|x| x.abs() < 1.0e-6));
+}
+
+#[test]
+fn tilt_shift_follows_cos_i() {
+    // A light world at 1 au tilted by I against Jupiter's mass at 30 au: the
+    // ring's pull on it is nearly all quadrupole (the next term is of order
+    // (1/30)^2), whose nodal rate goes as
+    // cos I (Kozai 1962; Murray and Dermott 1999 section 7.4 is its I = 0
+    // limit). The own-rate shift must give that slowing.
+    let jup = 317.8 * 3.003_489e-6;
+    for deg in [5.0, 20.0, 40.0] {
+        let ps = [
+            Planet {
+                mass: 1.0e-12,
+                a: 1.0,
+                e: 0.0,
+                varpi: 0.0,
+                i: deg * DEG,
+                node: 0.0,
+            },
+            Planet {
+                mass: jup,
+                a: 30.0,
+                e: 0.0,
+                varpi: 0.0,
+                i: 0.0,
+                node: 0.0,
+            },
+        ];
+        let rate = |s: &Secular| s.f.iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let ratio = rate(&Secular::new(1.0, &ps)) / rate(&Secular::linear(1.0, &ps));
+        let want = sse_core::math::cos(deg * DEG);
+        println!("I {deg}: rate ratio {ratio:.4}, cos I {want:.4}");
+        assert!(
+            (ratio - want).abs() < 0.01 * want,
+            "I {deg}: {ratio} against {want}"
+        );
+    }
 }
 
 #[test]

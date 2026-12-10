@@ -432,6 +432,11 @@ export interface ViewSession {
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
   keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** YD1: judge one part (`sse.part/1`) against the setting's technology: Real, Plausible, Fictional or Unjudged, with
+   * what judged each figure. Read-only; nothing is refused for its physics. */
+  checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
+  /** YD1: judge a whole set (a pack's parts and designs) and sum each design with the set's parts. */
+  checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }>;
   designs(): Promise<{ ok: true; designs: import("./ship-design.ts").KeptDesign[] } | { ok: false; code: string; message: string }>;
   /** Plan a push to the store (kernel `plan_push`); with `make`, the pack that would go. A read: sends nothing. */
   planPush(ask: import("./push.ts").PushAsk): Promise<{ ok: true; planned: import("./push.ts").PushPlanned } | { ok: false; code: string; message: string }>;
@@ -739,6 +744,12 @@ export const SYSTEMS_KEEP = 6;
  * An answer reaches the run's next line within a few tasks; this only bounds a run that pauses for something else.
  */
 const URGENT_HOLD_MS = 50;
+/**
+ * How long the backdrop lane waits after any other ask has finished before it starts a long read. A world's picture is
+ * several asks in a row, each asked once the last answer is in; without the wait a backdrop read (seconds) started in
+ * every gap, and a world with no surface waited 18 s for its few one-line answers (9 Dec 2026, system3d e2e).
+ */
+const BACKDROP_GAP_MS = 150;
 
 export class Session implements ViewSession {
   readonly #client: KernelClient;
@@ -772,6 +783,9 @@ export class Session implements ViewSession {
    */
   #urgentCall = 0;
   #hold: ReturnType<typeof setTimeout> | undefined;
+  /** When an ask in a lane above the backdrop last finished, and the timer that starts the backdrop after the gap. */
+  #aboveDone = -Infinity;
+  #gap: ReturnType<typeof setTimeout> | undefined;
   /** The moment is up: the other lanes go on until the urgent run asks again. */
   #held = false;
   /**
@@ -929,6 +943,7 @@ export class Session implements ViewSession {
           .then(resolve, reject)
           .finally(() => {
             this.#running = false;
+            if (lane < 3) this.#aboveDone = performance.now();
             this.#pump();
           });
       });
@@ -954,7 +969,19 @@ export class Session implements ViewSession {
       }
       return;
     }
-    next ??= normal.shift() ?? pictures.shift() ?? backdrop.shift();
+    next ??= normal.shift() ?? pictures.shift();
+    if (!next && backdrop.length) {
+      // The backdrop waits a moment after another ask, so a chain of asks (a world's picture) keeps its place.
+      const wait = this.#aboveDone + BACKDROP_GAP_MS - performance.now();
+      if (wait > 0) {
+        this.#gap ??= setTimeout(() => {
+          this.#gap = undefined;
+          this.#pump();
+        }, wait);
+        return;
+      }
+      next = backdrop.shift();
+    }
     if (!next) return;
     if (this.#hold !== undefined) {
       clearTimeout(this.#hold);
@@ -1405,6 +1432,8 @@ export class Session implements ViewSession {
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
+    // No ground to show (a giant's decks are read whole; a world with no atlas): no record read either.
+    if (!x.tiles?.length) return { ok: true, tiles: [], refused: x.refused ?? [] };
     const rs = this.seat.authority === "gm" ? await this.resolvedSystem(system) : null;
     const record = rs?.ok ? (rs.result.surfaces as { address?: string; regime_label?: string; kind?: string }[]).find((s2) => s2.address === body) : undefined;
     const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
@@ -1913,6 +1942,16 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
     const w = await this.#write("keep_design", { design: JSON.parse(JSON.stringify(design)) as Json, ...opts, at_s: 0 });
     return w.ok ? { ok: true } : w;
+  }
+
+  async checkPart(part: Json, year?: number): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_part", part, ...(year === undefined ? {} : { year }) } as unknown as Json);
+    return r.type === "part_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async checkSet(pack: Json): Promise<{ ok: true; check: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "check_set", pack } as unknown as Json);
+    return r.type === "set_checked" ? { ok: true, check: (r as unknown as { check: Json }).check } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {

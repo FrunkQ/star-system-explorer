@@ -3713,6 +3713,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         depart_s: Option<f64>,
+        /// The longest each stop may wait for its window, days (default: the
+        /// pack's in-system window). A shorter wait is a narrower, quicker search.
+        #[serde(default)]
+        #[ts(optional)]
+        window_days: Option<f64>,
+        /// Judge each stop as one leg straight there, with no refuelling
+        /// stops between (as `fly` commits them); a much smaller search.
+        #[serde(default)]
+        #[ts(optional)]
+        direct: Option<bool>,
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
@@ -3800,6 +3810,70 @@ pub enum Request {
         construct: String,
         #[ts(type = "unknown[]")]
         legs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// RO1 (ship roles design 4.2): fly a construct through `stops` in
+    /// one step. Each leg is planned as `plan_route` plans it (the drive's
+    /// course from the planner's candidates), the whole itinerary is judged
+    /// by `can_fly`, and the legs are written by the same code as
+    /// `commit_flight`, back to back: a stop's hold is its `hold_days`
+    /// stretched by the ship's slack (1 less `ship.discipline`, from the
+    /// ship, else its `ship.owner`, else 0.5) times a keyed draw on the
+    /// universe seed, the ship's address and its stop count. Only stopped
+    /// time stretches. A no from `can_fly`, or a leg longer than
+    /// `max_leg_days`, flies nothing and says why. The answer is
+    /// `commit_flight`'s flight, the verdict and each stop's hold.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        gm,
+        touches = "flights system record",
+        answers = "flown",
+        edge = "one route plan and one can_fly search per stop, then commit_flight's solves and events"
+    )]
+    Fly {
+        construct: String,
+        /// A ship template id or a ship record, as `can_fly` takes it (the
+        /// GM's own numbers). Absent: the construct's own ship, from its
+        /// `construct.design` (summed as `ship_sums` sums it) or its
+        /// `construct.nav_ship` template.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<serde_json::Value>,
+        /// Where it starts (a body address or name).
+        from: String,
+        /// The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds).
+        #[ts(
+            type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\", hold_days?: number }>"
+        )]
+        stops: Vec<serde_json::Value>,
+        /// `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg.
+        #[serde(default)]
+        #[ts(optional)]
+        drive: Option<String>,
+        /// The longest leg it takes, waiting included, days.
+        #[serde(default)]
+        #[ts(optional)]
+        max_leg_days: Option<f64>,
+        /// When it is free to leave the first place (universe seconds).
+        depart_s: i64,
+        /// The thrust for torch legs, g (as `commit_flight`).
         #[serde(default)]
         #[ts(optional)]
         accel_g: Option<f64>,
@@ -4001,14 +4075,18 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// Set the campaign's now (`campaign.now_s` on the universe root, a
-    /// `time.campaign_now` event). It moves forwards or back.
+    /// `time.campaign_now` event). It moves forwards or back. Moving it
+    /// forwards runs every program due by the new now (RO2: a `wake_s` at
+    /// or before it), in order of time then address, each at its own wake
+    /// second; a tick may wake again inside the span and is taken in turn.
+    /// At most the stack's tick budget per move; `left` says what remains.
     #[op(
-        trivial,
+        light,
         writes,
         door = "shared",
-        touches = "clock record",
+        touches = "clock record flights",
         answers = "campaign_now_is",
-        edge = "one universe event"
+        edge = "one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget"
     )]
     SetCampaignNow { at_s: i64 },
     /// The campaign's now (absent if never set).
@@ -5903,6 +5981,10 @@ pub enum Response {
         facts: serde_json::Value,
         #[ts(type = "unknown")]
         report: serde_json::Value,
+        /// What adopt would put in the campaign record: GM notes, routes,
+        /// tags to declare, things hidden from players, credits.
+        #[ts(type = "unknown")]
+        record: serde_json::Value,
         #[ts(type = "unknown[]")]
         reconstructed: Vec<serde_json::Value>,
     },
@@ -6175,6 +6257,12 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(type = "unknown[]", optional)]
         places: Vec<serde_json::Value>,
+        /// A V3 adoption: what went into the campaign record beside the
+        /// facts (notes, links, tags, hidden), by count, and anything that
+        /// could not be written, in words.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown", optional)]
+        record: Option<serde_json::Value>,
     },
     /// `life_view`: `source` is `fixture:<name>` (or the body's address).
     /// `held`: for a body, what was held at today's value or left out, in words.
@@ -6759,6 +6847,20 @@ pub enum Response {
         flight: serde_json::Value,
         record_hash: String,
     },
+    /// `fly`: `commit_flight`'s flight, `can_fly`'s verdict, each stop's
+    /// hold (`{to, arrive_s, hold_s, slack_s, leave_s}`), the slack used and
+    /// where it came from, and the record's hash after.
+    Flown {
+        #[ts(type = "unknown")]
+        flight: serde_json::Value,
+        #[ts(type = "unknown")]
+        verdict: serde_json::Value,
+        #[ts(type = "unknown")]
+        holds: serde_json::Value,
+        slack: f64,
+        slack_from: String,
+        record_hash: String,
+    },
     /// `change_flight`: `{change, withdrawn, written, does?, risk?,
     /// flight_id?}`, and the record's hash after.
     FlightChanged {
@@ -6824,6 +6926,18 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         state_hash: Option<String>,
+        /// RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        ran: Option<Vec<serde_json::Value>>,
+        /// RO2: ticks still due when the move's budget ran out (run them with another move to the same now).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        left: Option<u32>,
+        /// RO2: the record after the programs ran.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        record_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
     CalendarIs {

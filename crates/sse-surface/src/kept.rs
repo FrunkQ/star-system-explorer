@@ -19,6 +19,16 @@ use std::borrow::Cow;
 
 sse_kept::weigh_by_serde!(SurfaceEnvelope, Register, PlateHistory);
 
+/// L7: a real world's measured heights by their id in the measured-ground table (the body's `surface.heights`),
+/// as the records below carry it. The kernel loads the files before it asks, so a miss here is a refusal, never an
+/// answer made without them.
+fn measured_of(
+    id: Option<&str>,
+) -> Result<Option<std::sync::Arc<crate::measured::Measured>>, String> {
+    id.map(|i| crate::measured::load(i).map_err(|n| n.to_string()))
+        .transpose()
+}
+
 impl Weigh for Atlas {
     fn bytes(&self) -> usize {
         self.weigh().0
@@ -91,6 +101,8 @@ pub struct AtlasAsk<'a> {
     /// [`AtlasAsk::new`], which snaps.
     epoch_gyr: f64,
     opts: Cow<'a, SurveyOptions>,
+    /// L7: the world's measured heights, by id (`None`: generated ground).
+    pub measured: Option<&'a str>,
 }
 
 impl<'a> AtlasAsk<'a> {
@@ -105,6 +117,7 @@ impl<'a> AtlasAsk<'a> {
         seed: &'a Seed,
         epoch_gyr: f64,
         opts: &'a SurveyOptions,
+        measured: Option<&'a str>,
     ) -> Self {
         let opts = if opts.names.is_empty() && opts.renames.is_empty() {
             Cow::Borrowed(opts)
@@ -122,6 +135,7 @@ impl<'a> AtlasAsk<'a> {
             seed,
             epoch_gyr: crate::detail::orbit_epoch_gyr(epoch_gyr),
             opts,
+            measured,
         }
     }
 
@@ -141,8 +155,17 @@ impl Stage for GroundAtlas {
     const VERSION: u32 = 1;
     type Ask<'a> = AtlasAsk<'a>;
     type Out = Result<Survey, String>;
-    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
-        |a| crate::survey::ground(a.settings, a.level, a.body, a.seed, a.epoch_gyr, &a.opts);
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        crate::survey::ground_measured(
+            a.settings,
+            a.level,
+            a.body,
+            a.seed,
+            a.epoch_gyr,
+            &a.opts,
+            measured_of(a.measured)?,
+        )
+    };
 }
 
 /// A world's ground atlas, from the store.
@@ -248,6 +271,8 @@ pub struct LandAsk<'a> {
     pub seed: &'a Seed,
     epoch_gyr: f64,
     pub oceans: f64,
+    /// L7: the world's measured heights, by id (`None`: generated ground).
+    pub measured: Option<&'a str>,
 }
 
 impl<'a> LandAsk<'a> {
@@ -257,6 +282,7 @@ impl<'a> LandAsk<'a> {
         seed: &'a Seed,
         epoch_gyr: f64,
         oceans: f64,
+        measured: Option<&'a str>,
     ) -> Self {
         LandAsk {
             settings,
@@ -264,6 +290,7 @@ impl<'a> LandAsk<'a> {
             seed,
             epoch_gyr: crate::detail::orbit_epoch_gyr(epoch_gyr),
             oceans,
+            measured,
         }
     }
 }
@@ -285,6 +312,7 @@ impl Stage for Land {
             a.oceans,
             &Default::default(),
             None,
+            measured_of(a.measured).ok().flatten().as_deref(),
         )
     };
 }

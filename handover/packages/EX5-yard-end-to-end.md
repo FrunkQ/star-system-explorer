@@ -49,3 +49,6 @@ fix: the store listing reads the part verdicts that `check_set` gives. Passed to
 - `node --test packages/ui-contract/test/expanse-yard-e2e.test.ts` passes. It needs the built kernel (`scripts/build-wasm.sh`), like the other kernel-backed UI tests.
 - Seen red: with the drive's part id changed to one off the palette, the sums gap `not_on_palette` failed step 4.
 - No golden moved. No screen changed.
+
+## Update 9 Dec (with RO2)
+Three gaps closed and dropped from the test's list: the builder's palette lays the stacked packs' parts over the base (PR 1117, the test checks the Epstein drive is offered); the pack is made by the push walker (`planPush` with `make`, PR 1119: the Expanse pack named as a need, the design renamed under the maker); the push goes through the app's own `sendPush` to a stand-in store (nothing leaves a test). Four remain: the broker's sentence, builder commands (YD21), Session checkPart/checkSet (YD19, PR 1120), Session shipSums by pack design id.

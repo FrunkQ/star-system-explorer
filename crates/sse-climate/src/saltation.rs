@@ -190,7 +190,12 @@ pub fn saltation(
 
 /// Air density at the ground, kg/m³, from a band's temperature.
 pub fn air_density(cl: &Climate, t_k: f64) -> f64 {
-    let c = &cl.conditions;
+    air_density_of(&cl.conditions, t_k)
+}
+
+/// [`air_density`] from a world's conditions alone (OC1: the sea's wind
+/// stress is read before the climate is assembled).
+pub fn air_density_of(c: &crate::Conditions, t_k: f64) -> f64 {
     if !c.solid_surface || c.pressure_bar <= 0.0 {
         return 0.0;
     }

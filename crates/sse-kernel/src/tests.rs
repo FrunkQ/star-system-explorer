@@ -2357,6 +2357,7 @@ fn intents_through_the_api() {
             "set_known",
             "undo_known",
             "add_note",
+            "rename",
             "set_campaign_now",
             "hail"
         ]
@@ -2834,7 +2835,7 @@ fn traveller_pack_reads_codes_through_the_kernel() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     for (f, v) in [
@@ -2899,7 +2900,7 @@ fn traveller_sensors_move_a_world_up_the_ladder() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let world = "u:trav/sys:0/body:3";
@@ -2977,7 +2978,7 @@ fn traveller_stock_ships_are_templates_that_sense() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let t = send(serde_json::json!({"op": "templates"}));
@@ -3077,7 +3078,7 @@ fn a_sector_imports_as_grown_systems() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "kestrel", "seed": "k"}));
     let text =
@@ -4066,7 +4067,7 @@ fn the_traveller_pack_stacks_on_the_apps_opening_packs() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("traveller")]}));
+        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "k", "seed": "k"}));
     let m = send(serde_json::json!({"op": "sector_map", "scope": "u:k", "at_s": 0}));
@@ -4092,7 +4093,7 @@ fn ship_readiness_follows_status_tags_through_visible_triggers() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), traveller.clone()]}));
+        pack("base-physics"), pack("base-time"), pack("base-manifest"), traveller.clone()]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "tg9", "seed": "t"}));
     let make = |send: &mut dyn FnMut(serde_json::Value) -> serde_json::Value, t: &str| {
@@ -4217,6 +4218,8 @@ fn the_traveller_weapons_reach_their_game_bands() {
         &serde_json::json!({"op": "load_stack", "packs": [
             serde_json::from_str::<serde_json::Value>(
                 &std::fs::read_to_string(root().join("packs/base-physics/pack.json")).unwrap()).unwrap(),
+            serde_json::from_str::<serde_json::Value>(
+                &std::fs::read_to_string(root().join("packs/base-manifest/pack.json")).unwrap()).unwrap(),
             pack.clone()]})
         .to_string(),
     );

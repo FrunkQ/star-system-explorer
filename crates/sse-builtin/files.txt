@@ -14,6 +14,7 @@ packs/base-place/pack.json
 packs/base-reference/pack.json
 packs/base-ships/pack.json
 packs/base-small-bodies/pack.json
+packs/base-sol/ground/ground.json
 packs/base-sol/motion/earth-orientation.json
 packs/base-sol/motion/elpmpp02.moon.json
 packs/base-sol/motion/iau-wgccre.json

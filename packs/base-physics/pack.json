@@ -33721,6 +33721,180 @@
             ],
             "shown": "a = F / (m g₀)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spin_rate",
+                "says": "spin rate must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "spin_radius",
+                "says": "radius must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 224.0,
+                  "g": 8.867729892107663,
+                  "n": 0.03166666666666666,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Spin a ship and its decks feel heavy, more the farther out they are: two halves on a 450 m cable turning about twice a minute give each end close to Earth's weight.",
+                "science": "Uniform circular motion: the floor pushes the crew toward the axis with a = omega^2 R, omega = 2 pi n; the inverse of the station spin rate block."
+              },
+              "formula": "g = (2 * pi * max(n, 0))^2 * max(R, 0)",
+              "inputs": {
+                "R": {
+                  "kind": "station.spin_radius",
+                  "name": "the deck's distance from the axis",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "station.spin_rate",
+                  "name": "turns a second",
+                  "unit": "Hz"
+                }
+              },
+              "name": "The gravity felt at a deck of a spinning ship",
+              "outputs": {
+                "g": {
+                  "kind": "station.gravity",
+                  "name": "gravity felt at the deck",
+                  "unit": "m s-2"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 4 (uniform circular motion)"
+              }
+            },
+            "id": "sse.ship.spin_gravity",
+            "inputs": [
+              {
+                "letter": "n",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "R",
+                "port": "spin_radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 4: uniform circular motion, a = omega^2 r. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "g = (2π n)² R",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "length",
+                "says": "length must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_near",
+                "says": "mass must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "mass_far",
+                "says": "mass must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 450.0,
+                  "M": 80000.0,
+                  "m": 120000.0,
+                  "r": 180.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Two halves spun on a cable turn about their balance point: the heavier half swings the smaller circle and feels less weight.",
+                "science": "The centre of mass of two point masses divides the line between them inversely to the masses: r_m = L M / (m + M)."
+              },
+              "formula": "r = if m + M <= 0 then 0 else max(L, 0) * max(M, 0) / (m + M)",
+              "inputs": {
+                "L": {
+                  "kind": "ship.cable_length",
+                  "name": "distance between the two bodies",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "ship.body_mass",
+                  "name": "the other body's mass",
+                  "unit": "kg"
+                },
+                "m": {
+                  "kind": "ship.body_mass",
+                  "name": "this body's mass",
+                  "unit": "kg"
+                }
+              },
+              "name": "How far one of two bodies on a line turns from their shared centre",
+              "outputs": {
+                "r": {
+                  "kind": "station.spin_radius",
+                  "name": "this body's distance from the centre of mass",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+                "where": "chapter 9 (centre of mass)"
+              }
+            },
+            "id": "sse.ship.spin_lever",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "length"
+              },
+              {
+                "letter": "m",
+                "port": "mass_near"
+              },
+              {
+                "letter": "M",
+                "port": "mass_far"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "radius"
+              }
+            ],
+            "references": [
+              "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 9: the centre of mass of a system of particles. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+            ],
+            "shown": "r = L M / (m + M)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ship",
@@ -54781,6 +54955,20 @@
         "range": null
       },
       {
+        "description": "mass of one body of a ship split in two",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.body_mass",
+        "range": null
+      },
+      {
         "description": "share of the mass at lighting a burn spends",
         "dim": [
           0,
@@ -54806,6 +54994,20 @@
           0
         ],
         "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
+        "description": "distance between two bodies let out on a cable or boom",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.cable_length",
         "range": null
       },
       {

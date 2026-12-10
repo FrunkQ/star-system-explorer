@@ -29,7 +29,9 @@ pub mod ice_ground;
 pub mod impacts;
 pub mod kept;
 pub mod landforms;
+pub mod measured;
 pub mod named;
+pub mod ocean_cover;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
@@ -1431,6 +1433,8 @@ pub fn envelopes_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<SurfaceEnvelope
 #[cfg(test)]
 mod atlas_tests;
 #[cfg(test)]
+mod cave_rows_tests;
+#[cfg(test)]
 mod caves_tests;
 #[cfg(test)]
 mod core_tests;
@@ -1446,6 +1450,8 @@ mod ground_tests;
 mod impacts_tests;
 #[cfg(test)]
 mod land_tests;
+#[cfg(test)]
+mod measured_tests;
 #[cfg(test)]
 mod plates_tests;
 #[cfg(test)]
