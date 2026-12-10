@@ -9,6 +9,7 @@
 // - The water: a ribbon at the water's surface, its width the water's width now, marked wet so the sea's shading
 //   draws it, carrying the heading and speed (its ripples are carried downstream) and a froth share from the flow's
 //   Froude number. A frozen river is a white ribbon of ice; a dry bed has no ribbon, only its channel.
+import type { LiquidOptics } from "../../ui-contract/src/index.ts";
 import { curveDrop, groundColours } from "./surface-patch.ts";
 import { LANDFORM_RESOLVE_NODES } from "./ground-landforms.ts";
 
@@ -219,7 +220,7 @@ export interface RiverMesh {
  * The water of the site's rivers as ribbons in the site's frame (`local` takes a direction to m east, north). Flowing
  * rivers are wet, carrying heading and speed; frozen ones are dry white ice; dry beds draw nothing. Null: no ribbon.
  */
-export function riverMesh(rivers: readonly River[], local: (d: [number, number, number]) => [number, number], radius_m: number, gravity_m_s2: number): RiverMesh | null {
+export function riverMesh(rivers: readonly River[], local: (d: [number, number, number]) => [number, number], radius_m: number, gravity_m_s2: number, optics?: LiquidOptics): RiverMesh | null {
   const pos: number[] = [];
   const alb: number[] = [];
   const chart: number[] = [];
@@ -233,6 +234,8 @@ export function riverMesh(rivers: readonly River[], local: (d: [number, number, 
   for (const r of rivers) {
     if (r.state !== "flowing" && r.state !== "frozen") continue;
     const liquid = r.state === "flowing";
+    // The world's liquid optics colour a river of that liquid; a river of another (or of one the sheet lacks) runs clear.
+    const own = optics && (!r.liquid || !optics.liquid || r.liquid === optics.liquid) ? optics : undefined;
     const pts = r.vertices.map((v) => {
       const la = (v.lat_deg * Math.PI) / 180;
       const lo = (v.lon_deg * Math.PI) / 180;
@@ -262,7 +265,7 @@ export function riverMesh(rivers: readonly River[], local: (d: [number, number, 
         const py = y + s * tx * half;
         pos.push(px, py, v.z_m - curveDrop(Math.hypot(px, py), radius_m));
         kz.push(v.z_m);
-        const c = groundColours({ z: v.z_m, cover: liquid ? 1 : 0, material: 3, albedo: liquid ? 0.1 : ICE_ALBEDO, depth: liquid ? v.depth_m : 0 });
+        const c = groundColours({ z: v.z_m, cover: liquid ? 1 : 0, material: 3, albedo: liquid ? 0.1 : ICE_ALBEDO, depth: liquid ? v.depth_m : 0, ...(liquid && own ? { liquid: own } : {}) });
         alb.push(...(liquid ? c.albedo : [ICE_ALBEDO, ICE_ALBEDO, ICE_ALBEDO]));
         chart.push(...c.chart);
         wet.push(liquid ? 1 : 0);

@@ -2703,6 +2703,22 @@ pub(crate) fn resolved_system(
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
                         }
+                        // The liquid lying on its ground and that liquid's own
+                        // optics from the data sheet (sea.rs `optics`: its
+                        // absorption, molecular backscatter, deep colour and
+                        // index), so every picture of the ground colours a sea
+                        // by what it is (Alex 6 Dec, "Liquid may not be
+                        // blue!"); what the sheet lacks is named there, and the
+                        // picture draws that liquid clear.
+                        if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
+                            if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
+                            {
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
+                                sea["liquid"] = serde_json::json!(name);
+                                v["sea"] = sea;
+                            }
+                        }
                     }
                 }
                 v

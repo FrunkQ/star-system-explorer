@@ -19,7 +19,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, IcosahedronGe
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, float, instancedDynamicBufferAttribute, int, max, mix, normalWorld, normalize, positionWorld, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import type { GroundLight } from "./gpu-ground.ts";
+import { bounceOf, sunVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
@@ -125,13 +125,13 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     const m = new MeshBasicNodeMaterial();
     m.colorNode = Fn(() => {
       const a = instancedDynamicBufferAttribute(alb, "vec3");
-      const shade = instancedDynamicBufferAttribute(sun, "float");
+      const shade = instancedDynamicBufferAttribute(sun, "float") as unknown as Node<"float">;
       const nrm = normalize(normalWorld);
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0)));
       const p = positionWorld;
       const kind = int(ROCK_STRUCTURE[Math.floor(s / 4)] ?? ROCK_STRUCTURE[0]);
-      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade, float(0)).add(light.lit(a, nrm, p, float(0), sky));
+      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(sunVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
       return vec4(light.seen(lit, p), 1);
     })();
     const mesh = new InstancedMesh(g, m, perShape);

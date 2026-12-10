@@ -4,14 +4,14 @@
 // toward zero phase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KIT_SIZE, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, widthByte, type RecipeIn } from "../src/ground-materials.ts";
+import { KIT_SIZE, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { siteFrame } from "../src/surface-patch.ts";
 
-test("the kit is sixteen generated pictures, the same every time, each with its heights ranked evenly", () => {
-  assert.equal(STRUCTURES.length, 16);
+test("the kit is nineteen generated pictures (sixteen grounds, three rock faces), the same every time, each with its heights ranked evenly", () => {
+  assert.equal(STRUCTURES.length, 19);
   const a = structurePicture(STRUCTURE["angular rubble"]!);
   const b = structurePicture(STRUCTURE["angular rubble"]!);
   assert.deepEqual(a, b);
@@ -94,14 +94,17 @@ test("the reflectance model: matt ground is Lambert, dust has no dark limb, and 
   const dust = STRUCTURE["pitted regolith"]!;
   // At the reference geometry (sun 45 degrees from the zenith, seen from above) every structure is the kernel's albedo.
   for (let k = 0; k < STRUCTURES.length; k++) assert.ok(Math.abs(sunRatio(k, Math.SQRT1_2, 1, Math.SQRT1_2) - 1) < 1e-12, STRUCTURES[k]!.name);
-  // Lommel-Seeliger's radiance goes as μ0 / (μ0 + μ): seen from above, a sun at μ0 0.2 gives a third of an overhead
-  // sun's light (Lambert would give a fifth). Radiance is Lambert's (∝ μ0) times the ratio.
+  // Lommel-Seeliger's radiance goes as μ0 / (μ0 + μ): seen from above, a sun at μ0 0.2 would give a third of an
+  // overhead sun's light on smooth dust (Lambert a fifth). Roughness finer than drawn (Hapke 1984) shadows and turns
+  // facets from a low sun, so rough lunar dust there is darker than the smooth law: the washed-out low sun GU1 found.
   const rad = (mu0: number) => mu0 * sunRatio(dust, mu0, 1, Math.cos(Math.acos(mu0)));
   const surgeAt = (mu0: number) => 1 + STRUCTURES[dust]!.surge / (1 + Math.tan(Math.acos(mu0) / 2) / STRUCTURES[dust]!.surge_width);
-  assert.ok(Math.abs(rad(0.2) / surgeAt(0.2) / (rad(1) / surgeAt(1)) - 0.2 / 1.2 / 0.5) < 1e-9);
-  // Seen at the limb (μ → 0), dusty ground is about twice what it is face on; icy ground nearly the same.
-  assert.ok(sunRatio(dust, 0.5, 0.01, Math.cos(1)) / sunRatio(dust, 0.5, 0.5, Math.cos(1)) > 1.6);
-  assert.ok(sunRatio(ice, 0.5, 0.01, Math.cos(1)) / sunRatio(ice, 0.5, 0.5, Math.cos(1)) < 1.2);
+  const lowSun = rad(0.2) / surgeAt(0.2) / (rad(1) / surgeAt(1));
+  assert.ok(lowSun < (0.2 / 1.2 / 0.5) * 0.9 && lowSun > 0.2 * 0.5, `rough dust under a low sun: ${lowSun}`);
+  // Seen at the limb (μ → 0), dusty ground is brighter than face on (no dark limb; the facets' roughness tempers
+  // Lommel-Seeliger's doubling); icy ground nearly the same.
+  assert.ok(sunRatio(dust, 0.5, 0.01, Math.cos(1)) / sunRatio(dust, 0.5, 0.5, Math.cos(1)) > 1.25);
+  assert.ok(sunRatio(ice, 0.5, 0.01, Math.cos(1)) / sunRatio(ice, 0.5, 0.5, Math.cos(1)) < 1.3, "ice: the facets seen at the limb face the sun behind the eye a little more");
   // The surge: toward zero phase lunar dust brightens by over half; ice by a little.
   assert.ok(sunRatio(dust, 1, 1, 1) / sunRatio(dust, 1, 1, Math.cos(Math.PI / 4)) > 1.5);
   assert.ok(sunRatio(ice, 1, 1, 1) / sunRatio(ice, 1, 1, Math.cos(Math.PI / 4)) < 1.3);
@@ -130,4 +133,48 @@ test("each kernel sample's recipe is laid on level 0, and no recipe uses a colou
   assert.equal(c.recipe0[q * 4], STRUCTURE["layered sediment"]);
   assert.equal(c.recipe0[q * 4 + 3], 102, "the kernel's dust share, as 255ths");
   assert.ok(c.structuresUsed.has(STRUCTURE["dust"]!));
+});
+
+test("Hapke's roughness: none changes nothing; it only darkens, most under a low sun and toward the sun", () => {
+  for (const [mu0, mu, cp] of [[0.9, 0.7, 1], [0.2, 1, 0.3], [0.5, 0.1, -1]] as const) {
+    const r = hapkeRoughness(mu0, mu, cp, 0);
+    assert.deepEqual([r.mu0e, r.mue, r.s], [mu0, mu, 1]);
+  }
+  const t20 = Math.tan((20 * Math.PI) / 180);
+  for (let i = 0; i < 80; i += 10)
+    for (let e = 0; e < 80; e += 15)
+      for (const cp of [1, 0, -1]) {
+        const r = hapkeRoughness(Math.cos((i * Math.PI) / 180), Math.cos((e * Math.PI) / 180), cp, t20);
+        assert.ok(r.s > 0 && r.s <= 1, `S in (0, 1] at i ${i}, e ${e}`);
+      }
+  // A low sun loses more to the shadows than a high one, seen from above.
+  const high = hapkeRoughness(Math.cos(0.3), 1, 1, t20);
+  const low = hapkeRoughness(Math.cos(1.4), 1, 1, t20);
+  assert.ok(low.s * low.mu0e / Math.cos(1.4) < high.s * high.mu0e / Math.cos(0.3), "a low sun lights rough ground less, share for share");
+  // Rougher ground, darker under the same low sun.
+  const t35 = Math.tan((35 * Math.PI) / 180);
+  assert.ok(hapkeRoughness(Math.cos(1.3), 0.8, -1, t35).s < hapkeRoughness(Math.cos(1.3), 0.8, -1, t20).s);
+});
+
+test("steep ground shows a rock face of its own kind, and every face is in the kit", () => {
+  assert.equal(STRUCTURES[cliffOf(STRUCTURE["layered sediment"]!)]!.name, "bedded cliff");
+  assert.equal(STRUCTURES[cliffOf(STRUCTURE["blocky lava"]!)]!.name, "columnar joints");
+  assert.equal(STRUCTURES[cliffOf(STRUCTURE["jointed bedrock"]!)]!.name, "fractured face");
+  assert.equal(STRUCTURES[cliffOf(STRUCTURE["hard ice"]!)]!.name, "hard ice");
+  for (let i = 0; i < STRUCTURES.length; i++) assert.ok(cliffOf(i) >= 0 && cliffOf(i) < STRUCTURES.length);
+  // The table carries the face and its width in each kind's third texel.
+  const t = reflectanceTable();
+  const k = STRUCTURE["layered sediment"]!;
+  assert.equal(t[k * 12 + 8], STRUCTURE["bedded cliff"]);
+  assert.equal(t[k * 12 + 9], 6);
+});
+
+test("sand caught on the ground shows as rippled sand at its share; none, and the recipe is as before", () => {
+  const base: RecipeIn = { material: 0, era: 8, snow: 0, dust: 0, air: false, rock_share: 0.1 };
+  const without = recipeOf(base);
+  assert.notEqual(without.b, STRUCTURE["rippled sand"]);
+  const withSand = recipeOf({ ...base, sand: 0.4 });
+  assert.equal(withSand.b, STRUCTURE["rippled sand"]);
+  assert.ok(Math.abs(withSand.wb - 0.4) < 1e-9);
+  assert.deepEqual(recipeOf({ ...base, sand: 0 }), without);
 });
