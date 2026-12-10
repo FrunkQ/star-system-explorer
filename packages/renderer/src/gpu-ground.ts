@@ -540,7 +540,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // picture differenced, so its average is exactly zero), at tens and hundreds of metres; the sample's reflectance
       // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
       const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
-        .add(kit(site.div(611.3).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(611.3).add(vec2(0.71, 0.4)), int(0)).x));
+        .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
       const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
