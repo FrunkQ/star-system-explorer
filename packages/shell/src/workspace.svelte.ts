@@ -44,6 +44,7 @@ export function createWorkspace(start_yr: number): Workspace {
     redo: [],
     screen: "system",
     bench: null,
+    metered: null,
     requests: [],
     changes: { adopted: [], draft: null },
     branch: null,
@@ -114,7 +115,8 @@ export function createWorkspace(start_yr: number): Workspace {
         ws.redo = [];
       } else if (as === "undo") ws.redo.push(e);
       else ws.undo.push(e);
-      ws.revision += 1;
+      // No revision bump: the edit's own write moved the session's system
+      // stamp, and App's watch already refreshes the screens (KR2c).
     },
   });
   return ws;

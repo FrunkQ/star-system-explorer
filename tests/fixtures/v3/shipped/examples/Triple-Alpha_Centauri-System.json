@@ -1,0 +1,1275 @@
+{
+  "id": "alpha-centauri-system",
+  "name": "Alpha Centauri System",
+  "seed": "alpha-centauri-real-data",
+  "epochT0": 1762339146908,
+  "age_Gyr": 4.85,
+  "nodes": [
+    {
+      "id": "alpha-centauri-barycenter",
+      "parentId": "alpha-centauri-barycenter-outer",
+      "name": "Alpha Centauri Barycenter",
+      "kind": "barycenter",
+      "memberIds": [
+        "alpha-centauri-a",
+        "alpha-centauri-b"
+      ],
+      "tags": [],
+      "effectiveMassKg": 3.421e+30,
+      "description": "The common center of mass for the Alpha Centauri A/B binary pair. These two Sun-like stars orbit each other in a close, 80-year dance.",
+      "tidallyLocked": false,
+      "orbit": {
+        "hostId": "alpha-centauri-barycenter-outer",
+        "hostMu": 244789029548000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 874.2056190963333,
+          "e": 0.5,
+          "i_deg": 0,
+          "omega_deg": 180,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      }
+    },
+    {
+      "id": "alpha-centauri-a",
+      "parentId": "alpha-centauri-barycenter",
+      "name": "Rigil Kentaurus",
+      "kind": "body",
+      "roleHint": "star",
+      "classes": [
+        "star/G",
+        "star/G2V"
+      ],
+      "massKg": 2.189e+30,
+      "radiusKm": 854400,
+      "temperatureK": 5790,
+      "magneticField": {
+        "strengthGauss": 1
+      },
+      "radiationOutput": 1.7,
+      "image": {
+        "url": "/images/star_types/G.webp"
+      },
+      "tags": [],
+      "areas": [],
+      "orbit": {
+        "hostId": "alpha-centauri-barycenter",
+        "hostMu": 228327803000000000000,
+        "t0": 1762339146908,
+        "n_rad_per_s": 1.7074273396990902e-9,
+        "elements": {
+          "a_AU": 10.29967845659164,
+          "e": 0.5179,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      },
+      "description": "The primary star, a G-type star almost identical to our Sun (just slightly larger and brighter). From its perspective, Alpha Centauri B would be a dazzlingly bright 'second sun' that swings close and far every 80 years.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "alpha-centauri-b",
+      "parentId": "alpha-centauri-barycenter",
+      "name": "Toliman",
+      "kind": "body",
+      "roleHint": "star",
+      "classes": [
+        "star/K",
+        "star/K1V"
+      ],
+      "massKg": 1.232e+30,
+      "radiusKm": 601300,
+      "temperatureK": 5260,
+      "magneticField": {
+        "strengthGauss": 5
+      },
+      "radiationOutput": 0.503,
+      "image": {
+        "url": "/images/star_types/K.ebp.webp"
+      },
+      "tags": [],
+      "areas": [],
+      "orbit": {
+        "hostId": "alpha-centauri-barycenter",
+        "hostMu": 228327803000000000000,
+        "t0": 1762339146908,
+        "n_rad_per_s": 1.7074273396990902e-9,
+        "elements": {
+          "a_AU": 18.300321543408362,
+          "e": 0.5179,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.141592653589793
+        }
+      },
+      "description": "The secondary star, a K-type orange dwarf. It is slightly smaller and cooler than our Sun. Its highly elliptical 80-year orbit brings it as close as Saturn and as far as Neptune from Star A.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "proxima-centauri-star",
+      "parentId": "alpha-centauri-barycenter-outer",
+      "name": "Proxima Centauri (Alpha Centauri C)",
+      "kind": "body",
+      "roleHint": "star",
+      "classes": [
+        "star/M",
+        "star/M5.5V"
+      ],
+      "orbit": {
+        "hostId": "alpha-centauri-barycenter-outer",
+        "hostMu": 244789029548000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 12125.794380903666,
+          "e": 0.5,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      },
+      "massKg": 2.4663599999999997e+29,
+      "radiusKm": 100969.29999999999,
+      "temperatureK": 3042,
+      "magneticField": {
+        "strengthGauss": 600
+      },
+      "radiationOutput": 0.0017,
+      "image": {
+        "url": "/images/star_types/M.webp"
+      },
+      "tags": [],
+      "areas": [],
+      "description": "The third star of the system and our Sun's closest neighbor. Proxima is a tiny, dim M-type red dwarf in a vast, 550,000-year orbit around the central A-B pair. It is a violent 'flare star,' frequently lashing its inner planets with radiation.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "proxima-centauri-d",
+      "parentId": "proxima-centauri-star",
+      "name": "Proxima Centauri d",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16330000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.02885,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.1446310265857464
+        }
+      },
+      "massKg": 1.55e+24,
+      "radiusKm": 4830,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 122.8,
+      "description": "The innermost planet of Proxima. This tiny 'Sub-Earth' orbits in just 5 days, placing it too close for liquid water. It is a small, scorched, and likely airless rocky world, tidally locked and blasted by the star's frequent, powerful flares.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "proxima-centauri-b",
+      "parentId": "proxima-centauri-star",
+      "name": "Proxima Centauri b",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16330000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.04857,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.006958509868666
+        }
+      },
+      "massKg": 6.98e+24,
+      "radiusKm": 6753,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Collapsible CO₂ (Tidally Locked)",
+        "composition": {
+          "CO2": 0.95,
+          "N2": 0.05
+        },
+        "main": "CO2",
+        "pressure_bar": 0.5
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 268.3,
+      "description": "An Earth-sized world orbiting within Proxima's habitable zone. It is tidally locked, so one side is in endless day and the other in endless night. It may be a 'cold eyeball' planet, with a region of liquid water in a 'terminator' ring between the two extremes.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "proxima-centauri-c",
+      "parentId": "proxima-centauri-star",
+      "name": "Proxima Centauri c",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16330000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 1.489,
+          "e": 0.04,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.325338249388114
+        }
+      },
+      "massKg": 4.18e+25,
+      "radiusKm": 19112,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Primordial Envelope (Super-Earth)",
+        "composition": {
+          "H2": 0.9,
+          "He": 0.1
+        },
+        "main": "H2",
+        "pressure_bar": 10
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 46272,
+      "description": "A 'Mini-Neptune' or 'Super-Earth' orbiting far from its star, about 1.5 AU out. It takes over 5 years to complete one orbit. It is a frigid world, well beyond the system's frost line, and has likely retained a thick, primordial atmosphere of hydrogen and helium.",
+      "isNameUserDefined": true,
+      "color": "#81ecec"
+    },
+    {
+      "id": "id-1771729912994-wzp41g4jt",
+      "name": "Phanes/Coeus",
+      "kind": "body",
+      "parentId": "alpha-centauri-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Hydrogen–Helium (Jupiter-like)",
+        "composition": {
+          "H2": 0.845771144278607,
+          "He": 0.1492537313432836,
+          "CH4": 0.0049751243781094535
+        },
+        "pressure_bar": 50005,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 1.4930000000000002e+27,
+      "radiusKm": 76902,
+      "rotation_period_hours": 12.9,
+      "axial_tilt_deg": 23.8,
+      "orbit": {
+        "hostId": "alpha-centauri-a",
+        "hostMu": 146100426999999990000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 1.53836542541,
+          "e": 0.004,
+          "i_deg": 0,
+          "omega_deg": 238,
+          "Omega_deg": 208.97022007821568,
+          "M0_rad": 0.14725537214587978
+        }
+      },
+      "color": "#e74c3c",
+      "isNameUserDefined": true,
+      "description": "Phanes is the 2nd planet from Rigil, and the largest known. It hosts a plethora of moons, two of which are nearly the size of Earth. Despite it being a gas giant, it's actually a pale blue in color due to its proximity to Rigel Kentaurus, due to it being only 1.173 AU from its star. It is too hot for ammonia clouds to form. Instead, they are replaced by water ice, resulting in white or pale-blue bands. Although slightly less dense than water, it has a mass of 0.786 times Jupiter's Mass. Scientists are unsure how Pandora and Ptolemy formed around a gas giant with a mass like this; however, a Traumatic collision with another planet likely formed them. Or they are captured rocky planets."
+    },
+    {
+      "id": "id-1771730045641-k1kr9yi2w",
+      "name": "Phanes/Coeus Ring A",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "ring",
+      "radiusInnerKm": 119307,
+      "radiusOuterKm": 150502,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0009017808834360636,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 70.11188486734088,
+          "Omega_deg": 334.79711940997396,
+          "M0_rad": 0.027271314009844727
+        }
+      },
+      "massKg": 946498214537778700000
+    },
+    {
+      "id": "id-1771730420738-8pn5mytf1",
+      "name": "Galatea",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "Tenuous Oxygen (Europa-like)",
+        "composition": {
+          "O2": 1
+        },
+        "pressure_bar": 5.5000000000000004e-11,
+        "main": "O2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 4.1392606497699305,
+      "rotation_period_hours": 11.7,
+      "massKg": 6.330320000000001e+21,
+      "radiusKm": 709,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0011,
+          "e": 0.00208,
+          "i_deg": 0,
+          "omega_deg": 312,
+          "Omega_deg": 144.30521352353526,
+          "M0_rad": -0.4696662119460798
+        }
+      },
+      "color": "#bdc3c7",
+      "isNameUserDefined": true,
+      "description": "Galatea is a small, rocky world orbiting extremely close to Phanes. Due to its proximity, it is slightly egg-shaped. It has a dark coloration, and Drilling Missions indicate that it is made of Basalt, formed when lava cools extremely fast. It's likely that, in Galatea's past, a giant resurfacing event occurred when a large asteroid collided with the small moon, liquefying its surface. This event likely happened during the moon's formation, as hundreds of craters are present on its surface. Galatea also has a minor effect on Phane's rings. causing wave patterns in its wake."
+    },
+    {
+      "id": "id-1771730814356-aaqdfygr3",
+      "name": "Hestia",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "Sulfur Dioxide (Io-like)",
+        "composition": {
+          "SO2": 0.9,
+          "S": 0.1
+        },
+        "pressure_bar": 5.0499999999999996e-8,
+        "main": "SO2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 3.0094901977574158,
+      "rotation_period_hours": 16.7,
+      "massKg": 6.1526954012e+22,
+      "radiusKm": 1704.29,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00139,
+          "e": 0.002,
+          "i_deg": 0,
+          "omega_deg": 328.8827804197876,
+          "Omega_deg": 203.2502841450972,
+          "M0_rad": -0.19613744753726317
+        }
+      },
+      "color": "#e67e22",
+      "isNameUserDefined": true,
+      "description": "Hestia is the 2nd moon of Phanes and the 4th largest; its surface is extremely similar to Io's, with hundreds of active volcanoes dotting the small moon. This volcanic activity is fueled by the immense gravity of its parent planet, which tugs on the moon. Its nearby sibling moons also tug on Hestia; this heats the interior to immense levels, creating a giant molten subsurface ocean of magma. This magma wells up and creates, you guessed it! Volcanos. Hestia is one of the most volcanically active bodies in the Alpha Centauri system.",
+      "description_playerhidden": false
+    },
+    {
+      "id": "id-1771731933017-bsnoyuuow",
+      "name": "Appianus",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 2.596436309639953,
+      "rotation_period_hours": 28.8,
+      "massKg": 1.52286e+23,
+      "radiusKm": 2301,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0019551314380939345,
+          "e": 0.01,
+          "i_deg": 0,
+          "omega_deg": 325.52319384588475,
+          "Omega_deg": 96.61167325401273,
+          "M0_rad": -0.3801173200119549
+        }
+      },
+      "color": "#e67e22",
+      "isNameUserDefined": true,
+      "description": "The 3rd-largest moon of Phanes, Appianus, is a large, sparsely cratered moon with a mass roughly 2 times that of our moon. its surface features wide flats of regolith rock there are noticibly, a handfull of cracks and ridges along its surface, meaning Appianus Underwent a phase of high geologic activity before going dorment, which cleared the surface of past crater's, and this shut down of geologic activity must have happened very reccently, as if it was even a few hundred million years ago, crater's would've had time to be made by impacts. a truly odd world, and these ridges and canyons offer a dazzling view for anyone brave enough to land here, as the surface radiation here is extremely high due to Phane's radiation belts."
+    },
+    {
+      "id": "id-1771947124914-3l0lafliw",
+      "name": "Pandora",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "N2": 0.9681266441555559,
+          "O2": 0.018088222788687394,
+          "Ar": 0.010668429848385902,
+          "H2O": 0.00011670320737082431,
+          "CO2": 0.003
+        },
+        "pressure_bar": 1,
+        "main": "N2"
+      },
+      "hydrosphere": {
+        "coverage": 0.83,
+        "composition": "water"
+      },
+      "biosphere": {
+        "complexity": "complex",
+        "coverage": 0.93,
+        "biochemistry": "water-carbon",
+        "energy_source": "photosynthesis",
+        "morphologies": [
+          "flora",
+          "fauna",
+          "fungal"
+        ]
+      },
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 0.30701267400638166,
+      "rotation_period_hours": 41.8,
+      "massKg": 4.29984e+24,
+      "radiusKm": 5717,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0038000000002674,
+          "e": 0.00958,
+          "i_deg": 0,
+          "omega_deg": 226.80569387874058,
+          "Omega_deg": 134.04422996060148,
+          "M0_rad": -0.8707146558618194
+        }
+      },
+      "color": "#e67e22",
+      "isNameUserDefined": true,
+      "description": "The Main Jewel of Alpha Centauri, Pandora, is a Vibrant world, home to thousands of different species. a Highly Recommended Refuel and Tourist destination, though, do not anger the Natives, the R.D.A Learnt that lesson. Vast oceans cover Pandora, teaming with life. And the view of Phanes from here is truly beautiful, Tidally locked to Phanes, like its Sibling moons. A single Pandoran day is 41 hours. and in some times of the year, you can see both Alpha Centauri A And B in the sky, appearing as a Yellow and Smaller Orange star."
+    },
+    {
+      "id": "id-1772296184948-ngnhh2unp",
+      "name": "Ptolemy",
+      "kind": "body",
+      "parentId": "id-1771729912994-wzp41g4jt",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "CO2": 0.0031020601643002247,
+          "N2": 0.9712894127085782,
+          "Ar": 0.0141,
+          "O2": 0.011508527127121672
+        },
+        "pressure_bar": 0.98,
+        "main": "CO2"
+      },
+      "hydrosphere": {
+        "coverage": 0.6,
+        "composition": "water"
+      },
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 0.12618929366231713,
+      "rotation_period_hours": 72.7,
+      "massKg": 1.8572920000000002e+24,
+      "radiusKm": 4619,
+      "orbit": {
+        "hostId": "id-1771729912994-wzp41g4jt",
+        "hostMu": 99647299000000000,
+        "t0": 435084623663641200000,
+        "elements": {
+          "a_AU": 0.00749999999966577,
+          "e": 0.0185,
+          "i_deg": 0,
+          "omega_deg": 23.270960770276027,
+          "Omega_deg": 223.35812467283753,
+          "M0_rad": -0.49700291247319217
+        }
+      },
+      "color": "#e67e22",
+      "isNameUserDefined": true,
+      "description": "The Farthest moon of Phanes, Ptolemy, is a bit smaller than its twin, Pandora; however, they are very different. Ptolemy's only inhabitants on land are primitive plants. Ptolemy obviously hasn't had life for as long as Pandora has, even with the plants on land; oxygen levels are still low but have been increasing over time. However, the oceans are full of life, with multiple habitats, from the sun-soaked bays and reefs closer to land to the abyssal plains where little light reaches; a nice place to refuel before venturing off into the depths of space."
+    },
+    {
+      "id": "id-1772514407069-e3vx6ck38",
+      "name": "Oceanus/Khione",
+      "kind": "body",
+      "parentId": "alpha-centauri-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Ice Giant (Uranus-like)",
+        "composition": {
+          "H2": 0.8109452736318409,
+          "He": 0.16915422885572143,
+          "CH4": 0.019900497512437814
+        },
+        "pressure_bar": 50005,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 1.13468e+26,
+      "radiusKm": 26098,
+      "rotation_period_hours": 24.67188900941141,
+      "axial_tilt_deg": 25.457844347413506,
+      "orbit": {
+        "hostId": "alpha-centauri-a",
+        "hostMu": 146100426999999990000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 2.45277844052,
+          "e": 0.023,
+          "i_deg": 0,
+          "omega_deg": 359.95411061286063,
+          "Omega_deg": 14.482360185900497,
+          "M0_rad": -0.9415267551325888
+        },
+        "n_rad_per_s": 7.255385395303015e-8
+      },
+      "isNameUserDefined": true,
+      "color": "#81ecec",
+      "description": "Khione, also known as Oceanus, is the Last Planet of Rigil Kentaurus, a Warm Ice giant with a handful of small moons, many of which are barely large enough to be spherical. This small number of moons is unusual for a Planet as big as Oceanus. It's possible that, due to its distance from Rigil Kentaurus, Toluman's influence on Rigil's Outer protoplanetary disk starved Oceanus of remaining material to form large moons."
+    },
+    {
+      "id": "id-1772514753523-m9ego7zxl",
+      "name": "Khione Ring A",
+      "kind": "body",
+      "parentId": "id-1772514407069-e3vx6ck38",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "ring",
+      "radiusInnerKm": 42698,
+      "radiusOuterKm": 47806,
+      "orbit": {
+        "hostId": "id-1772514407069-e3vx6ck38",
+        "hostMu": 7573194724000000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.0003024909364568917,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 168.03797304980662,
+          "Omega_deg": 334.39061248336765,
+          "M0_rad": -0.19294624556998355
+        }
+      },
+      "massKg": 2.377496022545481e+21,
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1772514787263-dfvw2ak2i",
+      "name": "Kamaraseia",
+      "kind": "body",
+      "parentId": "id-1772514407069-e3vx6ck38",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 4.162248613500539,
+      "rotation_period_hours": 13.9,
+      "massKg": 4.861208e+21,
+      "radiusKm": 584,
+      "orbit": {
+        "hostId": "id-1772514407069-e3vx6ck38",
+        "hostMu": 7573194724000000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.00052199941,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 310.4710267651435,
+          "Omega_deg": 9.87222556184129,
+          "M0_rad": -0.27517724494583934
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#bdc3c7",
+      "description": "Oceanus is the 1st Moon from Khione, and by far the smallest. It's so small, in fact, that it's slightly lumpy in shape and not a perfect sphere. Although nearly entirely rocky, it is still not very dense."
+    },
+    {
+      "id": "id-1772514924784-d0o6a5kp4",
+      "name": "Helline",
+      "kind": "body",
+      "parentId": "id-1772514407069-e3vx6ck38",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 4.784909299146333,
+      "rotation_period_hours": 33.9,
+      "massKg": 3.6847240000000004e+21,
+      "radiusKm": 536,
+      "orbit": {
+        "hostId": "id-1772514407069-e3vx6ck38",
+        "hostMu": 7573194724000000,
+        "t0": 435084631696555970000,
+        "n_rad_per_s": 0.00007451816847828562,
+        "elements": {
+          "a_AU": 0.000949010834,
+          "e": 0.069,
+          "i_deg": 0,
+          "omega_deg": 359.95411061286063,
+          "Omega_deg": 14.482360185900497,
+          "M0_rad": 6.069615907882758
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#bdc3c7",
+      "description": "Helline is the 2nd moon out from Khione, A small, densely cratered moon; it is the smallest of the 4. Its orbit is mostly influenced by its larger sibling moon, Thronike, which makes its orbit slightly wobbly. It is a relatively boring moon; its geological activity likely shut down billions of years ago."
+    },
+    {
+      "id": "id-1772515608414-lhrmmeuza",
+      "name": "Thronike",
+      "kind": "body",
+      "parentId": "id-1772514407069-e3vx6ck38",
+      "tags": [],
+      "atmosphere": {
+        "name": "Traveller-0 (Vacuum/Trace)",
+        "composition": {
+          "H": 0.8181818181818181,
+          "He": 0.09090909090909091,
+          "Na": 0.09090909090909091
+        },
+        "pressure_bar": 0.0005,
+        "main": "H"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 1.591647083710217,
+      "rotation_period_hours": 54.5,
+      "massKg": 5.936168000000001e+21,
+      "radiusKm": 660,
+      "orbit": {
+        "hostId": "id-1772514407069-e3vx6ck38",
+        "hostMu": 7573194724000000,
+        "t0": 435084631696555970000,
+        "n_rad_per_s": 0.000113786511871557,
+        "elements": {
+          "a_AU": 0.0013,
+          "e": 0.069,
+          "i_deg": 0,
+          "omega_deg": 359.95411061286063,
+          "Omega_deg": 14.482360185900497,
+          "M0_rad": 2.200065898457204
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#bdc3c7",
+      "description": "The second-largest and third-closest moon of Khione is a desolate, cratered world similar to its nearby sibling, Helline. Like Helline, it is likely to be geologically dead, though it has been so for a shorter period of time. Its orbit is heavily influenced by Otho, the largest and farthest moon of Khione, which causes it to wobble. Otho also has a significant impact on the other inner moons."
+    },
+    {
+      "id": "id-1772515784242-amyb33c4m",
+      "name": "Otho",
+      "kind": "body",
+      "parentId": "id-1772514407069-e3vx6ck38",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 1.6937093961752074,
+      "rotation_period_hours": 101,
+      "massKg": 4.693992000000001e+22,
+      "radiusKm": 1392,
+      "orbit": {
+        "hostId": "id-1772514407069-e3vx6ck38",
+        "hostMu": 7573194724000000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.00197,
+          "e": 0.035,
+          "i_deg": 0,
+          "omega_deg": 224,
+          "Omega_deg": 283.23036351495506,
+          "M0_rad": -0.22266195435588867
+        },
+        "n_rad_per_s": 0.00002260257304527181
+      },
+      "color": "#e67e22",
+      "isNameUserDefined": true,
+      "description": "Otho is the largest moon of Khione and is known for its immense, barren landscape. This desolate moon features vast plains and rugged terrain,  a stark contrast to Khione's bright, pastel blue swirling clouds. Despite its lifeless appearance, Otho is generally the safest place to land in the Khione system, living outside of Khione’s vast radiation belts.\n"
+    },
+    {
+      "id": "id-1772575372096-fw5wj5tku",
+      "name": "Perseus",
+      "kind": "body",
+      "parentId": "alpha-centauri-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Hot Jupiter (H₂–He + CO/CO₂/H₂O)",
+        "composition": {
+          "H2": 0.8,
+          "He": 0.15000000000000002,
+          "CO": 0.025,
+          "CO2": 0.015,
+          "H2O": 0.01
+        },
+        "pressure_bar": 50.5,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 3.5945468e+25,
+      "radiusKm": 16897,
+      "rotation_period_hours": 47.867,
+      "axial_tilt_deg": 20.438309812898517,
+      "orbit": {
+        "hostId": "alpha-centauri-a",
+        "hostMu": 146100426999999990000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.78531941297,
+          "e": 0.0999,
+          "i_deg": 0,
+          "omega_deg": 32.06639277237015,
+          "Omega_deg": 65.38291851114145,
+          "M0_rad": -2.1426164791640656
+        }
+      },
+      "color": "#81ecec",
+      "isNameUserDefined": true,
+      "description": "Perseus is the closest planet to Rigil Kentaurus and the smallest in the system. It is classified as a mini Neptune, with a mass six times that of Earth. Despite its Tranquil, Cerulean atmosphere, the reality is anything but peaceful. Daytime temperatures reach 492 °C. Even on the night side, temperatures are blazing. Wind speeds on Perseus surpass those of the fastest hurricanes on Earth. This planet is the closest thing to hell on Earth. Additionally, it has two minuscule moons orbiting close to Perseus."
+    },
+    {
+      "id": "id-1772577785733-xqzykeaog",
+      "name": "Seuthetri",
+      "kind": "body",
+      "parentId": "id-1772575372096-fw5wj5tku",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 4.886053343465874,
+      "rotation_period_hours": 5.79,
+      "massKg": 100329600000000020,
+      "radiusKm": 19,
+      "orbit": {
+        "hostId": "id-1772575372096-fw5wj5tku",
+        "hostMu": 2399108370724000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.00030767309,
+          "e": 0,
+          "i_deg": 157,
+          "omega_deg": 112,
+          "Omega_deg": 13.86219757549313,
+          "M0_rad": 4.363323129985824
+        },
+        "isRetrogradeOrbit": true
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1772577787559-m1y94ovuk",
+      "name": "Kametria",
+      "kind": "body",
+      "parentId": "id-1772575372096-fw5wj5tku",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 3.439514127292689,
+      "rotation_period_hours": 15.6,
+      "massKg": 46521880000000000000,
+      "radiusKm": 153,
+      "orbit": {
+        "hostId": "id-1772575372096-fw5wj5tku",
+        "hostMu": 2399108370724000,
+        "t0": 435084631696555970000,
+        "elements": {
+          "a_AU": 0.000581,
+          "e": 0.00886,
+          "i_deg": 0,
+          "omega_deg": 104.24155508519398,
+          "Omega_deg": 324.8736241397625,
+          "M0_rad": 0.6957518153543674
+        }
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1772682847353-l8nurhdtt",
+      "name": "Arethusa",
+      "kind": "body",
+      "parentId": "alpha-centauri-b",
+      "tags": [],
+      "atmosphere": {
+        "name": "Traveller-0 (Vacuum/Trace)",
+        "composition": {
+          "H": 0.8181818181818181,
+          "He": 0.09090909090909091,
+          "Na": 0.09090909090909091
+        },
+        "pressure_bar": 0.0005,
+        "main": "H"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 1.098848e+23,
+      "radiusKm": 1691.3,
+      "rotation_period_hours": 1731.14,
+      "axial_tilt_deg": 25,
+      "orbit": {
+        "hostId": "alpha-centauri-b",
+        "hostMu": 82227375999999980000,
+        "t0": 435084631697036540000,
+        "elements": {
+          "a_AU": 0.49485880817,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 113,
+          "Omega_deg": 181.02160076559892,
+          "M0_rad": -0.526826851454218
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#e67e22",
+      "description": "A small, Desolate world closest to teleman, its proximity to its star brings its temperature up to 53 Degrees Celsius, nearly up to the highest temperature ever recorded on earth, and on the night side, its the complete opposite, temperatures plumet to a Frigid -166 to -39 degrees Celsius. not a very ideal place to be. "
+    },
+    {
+      "id": "id-1773098960958-a4hui1n0t",
+      "name": "Persephone ",
+      "kind": "body",
+      "parentId": "alpha-centauri-b",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "N2": 0.9651918045958626,
+          "O2": 0.0189411,
+          "Ar": 0.012767095404137382,
+          "CO2": 0.0031
+        },
+        "pressure_bar": 0.629,
+        "main": "CO2"
+      },
+      "hydrosphere": {
+        "coverage": 0.74,
+        "composition": "water"
+      },
+      "biosphere": {
+        "complexity": "simple",
+        "coverage": 0.6,
+        "biochemistry": "water-carbon",
+        "energy_source": "photosynthesis",
+        "morphologies": [
+          "microbial"
+        ]
+      },
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 4.999832557516493e+24,
+      "radiusKm": 6007,
+      "rotation_period_hours": 25.54,
+      "axial_tilt_deg": 19,
+      "orbit": {
+        "hostId": "alpha-centauri-b",
+        "hostMu": 82227375999999980000,
+        "t0": 435084630719034900000,
+        "elements": {
+          "a_AU": 0.712,
+          "e": 0.041,
+          "i_deg": 0,
+          "omega_deg": 134,
+          "Omega_deg": 0.12269410425822969,
+          "M0_rad": -1.7404834467273929
+        },
+        "n_rad_per_s": 2.929489702725215e-7
+      },
+      "isNameUserDefined": true,
+      "color": "#e67e22",
+      "description": " Bathed in the warm light of its star, Persephone is an Earth-like planet smaller than Earth, hosting a Primitive ecosystem. There is no life on land, the air is unbreathable due to excess carbon dioxide, and the only visible organisms in the water are vast mats of cyanobacteria covering coastal rocks. And it'll likely stay like that for the next 400 million years without human intervention. However, with a mask, you may last long enough on land to see its two moons in the sky, Panoptes and Melinoe. However, Persephone may be on the verge of entering an oxygenation event due to the abundance of cyanobacteria, which would turn its oceans blood red as the iron dissolved in them would be oxidized. thus, paving the way for complex life on Persephone."
+    },
+    {
+      "id": "id-1773677179942-th7qttx7z",
+      "name": "Panoptes",
+      "kind": "body",
+      "parentId": "id-1773098960958-a4hui1n0t",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 1.1132364927853755,
+      "rotation_period_hours": 91.92,
+      "massKg": 2.3469960000000005e+22,
+      "radiusKm": 1205,
+      "orbit": {
+        "hostId": "id-1773098960958-a4hui1n0t",
+        "hostMu": 333703824386323.25,
+        "t0": 435084628090920500000,
+        "elements": {
+          "a_AU": 0.0007384154,
+          "e": 0.01,
+          "i_deg": 0,
+          "omega_deg": 107.19235124016323,
+          "Omega_deg": 99.96518668541134,
+          "M0_rad": 0.09210792842295033
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#e67e22",
+      "description": "Panoptes is the closest and largest moon of Persephone, only a bit smaller than our moon; its gravity generates tides on Persephone, and its cratered surface is similar to our moons'. Panoptes probably formed when a planet slightly larger than Mars smashed into Persephone, and the debris coalesced into the grand moon that looms in its sky."
+    },
+    {
+      "id": "id-1773677181840-c97k016cl",
+      "name": "Melinoë",
+      "kind": "body",
+      "parentId": "id-1773098960958-a4hui1n0t",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 3.6445669333174897,
+      "rotation_period_hours": 278.64,
+      "massKg": 31663544000000004,
+      "radiusKm": 12,
+      "orbit": {
+        "hostId": "id-1773098960958-a4hui1n0t",
+        "hostMu": 333703824386323.25,
+        "t0": 435084628090920500000,
+        "elements": {
+          "a_AU": 0.00153535324,
+          "e": 0.01,
+          "i_deg": 0,
+          "omega_deg": 203.85356209507472,
+          "Omega_deg": 355.2751946694056,
+          "M0_rad": 0.5122797351866573
+        }
+      },
+      "color": "#bdc3c7",
+      "isNameUserDefined": true,
+      "description": "Melinoë is a boring asteroid moon, not much to talk about, it was probably leftovers from the Persephone Impact."
+    },
+    {
+      "id": "id-1773799573302-q429m5kyl",
+      "name": "Inner Cold Belt",
+      "kind": "body",
+      "parentId": "proxima-centauri-star",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "belt",
+      "radiusInnerKm": 251798286.17504284,
+      "radiusOuterKm": 598391482.8000001,
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16461226547999996000,
+        "t0": 435084628090920500000,
+        "elements": {
+          "a_AU": 2.8415837905874786,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 5.88921479682206,
+          "Omega_deg": 63.79046484461719,
+          "M0_rad": -0.7645056680714934
+        }
+      },
+      "massKg": 1.0619884636752436e+22,
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1773799741785-9l2qw5lbi",
+      "name": "Warm belt",
+      "kind": "body",
+      "parentId": "proxima-centauri-star",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "belt",
+      "radiusInnerKm": 40469048.21145731,
+      "radiusOuterKm": 59839148.279999994,
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16461226547999996000,
+        "t0": 435084628090920500000,
+        "elements": {
+          "a_AU": 0.3352594392623842,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 160.76916672943085,
+          "Omega_deg": 315.1496388286021,
+          "M0_rad": 0.2363529713605157
+        }
+      },
+      "isNameUserDefined": true,
+      "massKg": 1.8885122186525496e+22
+    },
+    {
+      "id": "id-1773799808316-cy2j11zg9",
+      "name": "Outer Cold Belt",
+      "kind": "body",
+      "parentId": "proxima-centauri-star",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "belt",
+      "radiusInnerKm": 3380159073.341477,
+      "radiusOuterKm": 4487936121.000002,
+      "orbit": {
+        "hostId": "proxima-centauri-star",
+        "hostMu": 16461226547999996000,
+        "t0": 435084628090920500000,
+        "elements": {
+          "a_AU": 26.297483906438647,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 116.1692590096089,
+          "Omega_deg": 207.04132816268424,
+          "M0_rad": -0.20960919566202432
+        }
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1773872908277-rji419qo1",
+      "name": "513532 Cameron",
+      "kind": "body",
+      "parentId": "alpha-centauri-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Water Vapor Plume (Enceladus-like)",
+        "composition": {
+          "H2O": 0.8928571428571428,
+          "H2": 0.05102040816326531,
+          "CO2": 0.025510204081632654,
+          "CH4": 0.01530612244897959,
+          "NH3": 0.01530612244897959
+        },
+        "pressure_bar": 5.5000000000000004e-9,
+        "main": "H2O"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 3464357200000000000,
+      "radiusKm": 53,
+      "rotation_period_hours": 22.033724551039892,
+      "axial_tilt_deg": 32.514835333931536,
+      "orbit": {
+        "hostId": "alpha-centauri-a",
+        "hostMu": 146100426999999990000,
+        "t0": 435084629415617600000,
+        "elements": {
+          "a_AU": 6.02,
+          "e": 0.851,
+          "i_deg": 0,
+          "omega_deg": 315,
+          "Omega_deg": 310.7311310595528,
+          "M0_rad": -0.43115022325020896
+        }
+      },
+      "isNameUserDefined": true,
+      "description": "A Tribute to James Cameron, one of the inspirations for this system! btw, this orbit would probably be VERY unstable irl XD",
+      "color": "#bdc3c7"
+    },
+    {
+      "id": "alpha-centauri-barycenter-outer",
+      "parentId": null,
+      "kind": "barycenter",
+      "name": "Alpha Centauri System Barycentre",
+      "memberIds": [
+        "alpha-centauri-barycenter",
+        "proxima-centauri-star"
+      ],
+      "effectiveMassKg": 3.667636e+30,
+      "description": "The common center of mass for the Alpha Centauri A/B binary pair. These two Sun-like stars orbit each other in a close, 80-year dance."
+    }
+  ],
+  "rulePackId": "starter-sf-pack",
+  "rulePackVersion": "0.1.4",
+  "tags": [],
+  "visualScalingMultiplier": 0.01,
+  "toytownFactor": 0,
+  "isManuallyEdited": true
+}

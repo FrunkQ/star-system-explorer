@@ -47,9 +47,11 @@ import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
 import colourant_rows  # noqa: E402
+import io_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
 import gas_heat_rows  # noqa: E402
+import mix_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -828,16 +830,6 @@ MIXTURES = [
          "k": [1.0e-9, 1.0e-9],
          "src": "braude2020", "retrieved_radius_um": 1.0, "size_variance": 0.05,
          "note": "Braude et al. 2020 table 4, their chosen universal solution: cloud real index 1.42 (ammonia ice; 1.6 and above fit poorly, section 4.2) and effective radius 1 um, gamma size spread of variance 0.05; the imaginary index stays at their 1e-9 prior, a conservative cloud. n held flat across the visible"}}},
-    # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
-    {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
-     "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
-    {"id": "fuel-hydrogen-oxygen", "names": {"physics": "liquid hydrogen and liquid oxygen", "plain": "hydrogen and oxygen", "story": "hydrolox"},
-     "recipe": {"h2": 1.0 / 7.0, "o2": 6.0 / 7.0}, "by": "mass", "src": "fudge-register", "check": "authored",
-     "note": "oxidiser to fuel 6:1 by mass, near what hydrogen-oxygen engines burn (the stoichiometric ratio is about 7.9)"},
-    {"id": "fuel-deuterium", "names": {"physics": "liquid deuterium", "plain": "deuterium fuel", "story": "deuterium"},
-     "recipe": {"d2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
-    {"id": "fuel-helium-3", "names": {"physics": "liquid helium-3", "plain": "helium-3 fuel", "story": "helium-3"},
-     "recipe": {"he3": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
     {"id": "surface-rock", "names": {"physics": "generic silicate rock", "plain": "rock", "story": "rock"},
      "recipe": {}, "by": "mass", "density": val(3500.0, "kg m-3", "fudge-register", "authored"),
      "yield_strength": val(1.54e8, "Pa", "lineweaver2010", "unverified", note="calibrated so rock rounds at about 300 km")},
@@ -958,6 +950,37 @@ for _m in _solids:
     MIXTURES.append(_m)
 next(x for x in MIXTURES if x["id"] == "rp-1").update(_rp1)
 
+# YD17a: reactant mixes, the one table of what burns, splits, fuses, decays, annihilates or is
+# only thrown (scripts/mix_rows.py; parts yard design section 19). They replace the four fuel-
+# mixtures and the old reactions table.
+for _k, _v in mix_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+for _id, _formula, _physics, _plain, _groups in mix_rows.substances(val):
+    assert all(x["id"] != _id for x in SUBSTANCES), _id
+    SUBSTANCES.append(substance(_id, _formula, _physics, _plain, **_groups))
+for _id, _el, _a, _hl, _mass, _daughter in mix_rows.ISOTOPES:
+    assert all(i["id"] != _id for i in ISOTOPES), _id
+    ISOTOPES.append(iso(_id, _el, _a, _hl, **({"daughter": _daughter} if _daughter else {}), mass=val(_mass, "u", "ame2020")))
+for _id, _mass in mix_rows.MASSES.items():
+    _row = next(i for i in ISOTOPES if i["id"] == _id)
+    assert "mass" not in _row, _id
+    _row["mass"] = val(_mass, "u", "ame2020")
+next(i for i in ISOTOPES if i["id"] == "pu239")["fission_thermal"] = {
+    "total": val(207.06, "MeV", "sher-beck1981-pu239", note="all of it, neutrinos included"),
+    "split": {"neutrinos": val(7.14, "MeV", "sher-beck1981-pu239", note="leave the reactor unseen")},
+}
+# Kerosene is a refinery cut, not one molecule: the surrogate's formula lets a mix balance it and
+# work its heat of formation from its net heating value.
+next(x for x in MIXTURES if x["id"] == "rp-1")["formula"] = {"c": 11.8, "h": 23.0}
+_G0 = next(c for c in CONSTANTS if c[0] == "g0")[2]["v"]
+def _const(k):
+    return next(c for c in CONSTANTS if c[0] == k)[2]["v"]
+
+
+MIXES = mix_rows.mixes(val, lambda m: next(x for x in MIXTURES if x["id"] == m)["isp_theoretical"]["v"], _G0,
+                       lambda i: next(x for x in ISOTOPES if x["id"] == i)["mass"]["v"], _const("c"), _const("e"), _const("m_u"))
+
 # RK10: the Bands table (scripts/band_rows.py).
 for _k, _v in band_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -997,6 +1020,12 @@ for _k, _v in liquid_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 liquid_rows.apply(SUBSTANCES, math.pi, val)
+# YD17a: the heats of formation the reactant mixes need (after every substance is in).
+for _id, _state, _j, _src in mix_rows.DHF:
+    _row = next(x for x in SUBSTANCES if x["id"] == _id)
+    _st = _row.setdefault("chemical", {}).setdefault("states", {}).setdefault(_state, {})
+    assert "dhf" not in _st, (_id, _state)
+    _st["dhf"] = val(_j, "J mol-1", _src, "unverified", at_k=REF_T)
 
 # MP33: optical constants of condensates for bands, hazes and ground stains (scripts/optical_rows.py).
 for _k, _v in optical_rows.SOURCES.items():
@@ -1018,6 +1047,12 @@ for _k, _v in colourant_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 colourant_rows.apply(MIXTURES, val, SUBSTANCES)
+# L5: Io's plume colours, SO2 frost and red short-chain sulphur (scripts/io_rows.py).
+for _k, _v in io_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+for _m in io_rows.apply(MIXTURES, colourant_rows.S8_NM, colourant_rows.S8_N):
+    MIXTURES.append(_m)
 # TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
 for _k, _v in dust_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -1130,7 +1165,7 @@ def build():
                 "isotopes": ISOTOPES,
                 "substances": add_widening_figures(SUBSTANCES),
                 "mixtures": MIXTURES,
-                "reactions": nuclear_rows.reactions(ISOTOPES, {c[0]: c[2]["v"] for c in CONSTANTS}, val),
+                "mixes": MIXES,
                 "bands": band_rows.rows(val),
                 "sources": sources,
             }
@@ -1175,7 +1210,7 @@ def validate(pack):
     for i in ref["isotopes"]:
         if i["element"] not in el_ids:
             errors.append(f"isotope {i['id']}: unknown element {i['element']}")
-    for table in ("constants", "units", "elements", "isotopes", "substances", "mixtures", "bands", "sources"):
+    for table in ("constants", "units", "elements", "isotopes", "substances", "mixtures", "mixes", "bands", "sources"):
         ids = [r["id"] for r in ref[table]]
         if len(ids) != len(set(ids)):
             errors.append(f"{table}: duplicate ids")

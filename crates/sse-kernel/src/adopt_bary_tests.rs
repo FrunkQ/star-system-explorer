@@ -99,9 +99,9 @@ fn kepler(a_m: f64, mass: f64) -> f64 {
 #[test]
 fn a_v3_binary_becomes_the_companion_orbit() {
     let (mut k, sys, _) = adopted();
-    let at = |n: u32| format!("{sys}/body:@{n}");
-    let (a, b, p, q) = (at(1), at(2), at(3), at(4));
-    let (big, small, moon) = (at(5), at(6), at(7));
+    let at = |k: &str| format!("{sys}/{k}");
+    let (a, b, p, q) = (at("star:@a"), at("star:@b"), at("body:@p"), at("body:@q"));
+    let (big, small, moon) = (at("body:@big"), at("body:@small"), at("body:@moon"));
     let v = send(
         &mut k,
         serde_json::json!({"op": "resolved_system", "system": sys}),
@@ -177,7 +177,7 @@ fn the_report_says_how_each_pair_was_mapped() {
     let said = crate::adopt::rehome_barycentres(&mut im.facts);
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(
-        said[0].contains("now orbit") && said[0].contains("body:@1"),
+        said[0].contains("now orbit") && said[0].contains("star:@a"),
         "{said:?}"
     );
     // A save with no barycentre is left exactly as it was.
@@ -227,9 +227,9 @@ fn a_v3_triple_nests_onto_one_primary() {
             .map(|x| x.value.clone())
     };
     let (a, b, c) = (
-        "u:tri/sys:@1/body:@1",
-        "u:tri/sys:@1/body:@2",
-        "u:tri/sys:@1/body:@3",
+        "u:tri/sys:@s/star:@a",
+        "u:tri/sys:@s/star:@b",
+        "u:tri/sys:@s/star:@c",
     );
     assert_eq!(get(a, "orbit.host"), None);
     assert_eq!(get(b, "orbit.host"), Some(a.into()));
@@ -239,6 +239,6 @@ fn a_v3_triple_nests_onto_one_primary() {
     assert!((sep(c) / outer - 1.0).abs() < 1e-12, "{}", sep(c));
     assert!(im.facts.keys().all(|k| k.last().kind() != "bary"));
     // The pairs' names went with A.
-    assert_eq!(get(a, "v3.pair.bary:@1.name"), Some("O".into()));
-    assert_eq!(get(a, "v3.pair.bary:@2.name"), Some("AB".into()));
+    assert_eq!(get(a, "v3.pair.bary:@o.name"), Some("O".into()));
+    assert_eq!(get(a, "v3.pair.bary:@ab.name"), Some("AB".into()));
 }

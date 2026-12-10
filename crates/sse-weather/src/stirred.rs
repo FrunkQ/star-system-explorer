@@ -20,7 +20,9 @@
 //! (WS5). Eddies are round here: their steady ellipse is what the band's shear does to a round vortex, so giving
 //! them their shape and the shear as well would count the shear twice.
 
-use crate::barriers::{eddy_holds, hold_factor, jet_cores, EddyHold, JetCore};
+use crate::barriers::{
+    eddy_holds, hold_factor, jet_cores, storm_holds, storm_screen, EddyHold, JetCore, StormHold,
+};
 use crate::conditions::Conditions;
 use crate::contract::Date;
 use crate::contract::WeatherSystem;
@@ -33,8 +35,12 @@ use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
 const DAY_S: f64 = sse_core::sheet::DAY;
-/// How far a round eddy's winds reach, in its radii (as a storm's).
+/// How far a round eddy's winds reach, in its radii.
 const REACH_R: f64 = 3.0;
+/// How far a storm's own winds reach, in its radii, tapered over the last one (JB8): its Gaussian stream function is
+/// 1.8 per cent of its peak at 3 radii, so ending there makes a ring of wind of about 3 per cent of its peak, where
+/// ending at 3 over half a radius made one of over a quarter (85 m/s round a 14,000 km oval).
+const STORM_REACH_R: f64 = 4.0;
 /// The time bins the eddies are filed in, days.
 const BIN_D: f64 = 0.5;
 /// The step of the bands' stream-function table, degrees of ρ.
@@ -94,6 +100,8 @@ struct Storm {
     day_ref: f64,
     /// Its drift, degrees of longitude a day (0 for one that stays put).
     drift_deg_d: f64,
+    /// The jet cores that hold its winds in its band (JB8).
+    holds: Vec<StormHold>,
 }
 
 impl Storm {
@@ -223,7 +231,9 @@ impl<'a> Carrier<'a> {
         let turn = spin_sign(l);
         // Storms: the list read every STORM_STEP_D days over the span, each storm once.
         let mut storms: Vec<Storm> = vec![];
-        let mut seen: Vec<String> = vec![];
+        // Each storm once, by its name and birth: a vortex that took in another goes on under its name as a new
+        // record from the merger (`giants::merge_vortices`), with its new shape.
+        let mut seen: Vec<(String, u64)> = vec![];
         let steps = (m::ceil((day1 - day0) / STORM_STEP_D) as i64).max(0);
         for k in 0..=steps {
             let day = (day0 + k as f64 * STORM_STEP_D).min(day1);
@@ -231,10 +241,11 @@ impl<'a> Carrier<'a> {
                 let Some(sense) = spin_sense(&s.kind) else {
                     continue;
                 };
-                if seen.contains(&s.id) {
+                let key = (s.id.clone(), s.born.to_bits());
+                if seen.contains(&key) {
                     continue;
                 }
-                seen.push(s.id.clone());
+                seen.push(key);
                 storms.push(storm_of(gs, l, a, &s, sense, day));
             }
         }
@@ -327,6 +338,23 @@ impl<'a> Carrier<'a> {
         // The jets that hold eddies back (JB1), and which hold each eddy.
         let cores = jet_cores(gs, c, l);
         let holds = eddies.iter().map(|e| eddy_holds(&cores, e, a)).collect();
+        for s in storms.iter_mut() {
+            let k = if s.v.aspect > 0.0 {
+                m::sqrt(s.v.aspect)
+            } else {
+                1.0
+            };
+            let edge_deg = 0.5 * s.v.size_km * 1000.0 / k / a * DEG;
+            let reach_deg = STORM_REACH_R * edge_deg;
+            s.holds = storm_holds(
+                &cores,
+                s.v.lat_deg,
+                s.v.strength,
+                s.v.size_km,
+                edge_deg,
+                reach_deg,
+            );
+        }
         Carrier {
             cores,
             holds,
@@ -361,7 +389,8 @@ impl<'a> Carrier<'a> {
         let mut own = [0.0f64; 2];
         for s in &self.storms {
             if let Some(v) = s.at(day) {
-                if let Some(sw) = tapered_storm_wind(a, &v, self.turn, s.sense, lat, lon) {
+                let screen = |la: f64| storm_screen(&self.cores, &s.holds, v.lat_deg, la);
+                if let Some(sw) = tapered_storm_wind(a, &v, self.turn, s.sense, lat, lon, &screen) {
                     own[0] += sw[0];
                     own[1] += sw[1];
                 }
@@ -729,6 +758,7 @@ fn storm_of(
         ends: s.ends,
         day_ref: day,
         drift_deg_d: drift,
+        holds: vec![],
     }
 }
 
@@ -736,19 +766,24 @@ fn storm_of(
 /// smoothstep), so its winds end with no seam: neighbours either side of a sharp cut would see different flows.
 /// Returns the factor and its slope in radii.
 fn taper(x: f64) -> (f64, f64) {
-    let t = ((REACH_R - x) / 0.5).clamp(0.0, 1.0);
+    taper_to(x, REACH_R, 0.5)
+}
+
+/// The taper ending at `reach` radii over the last `span`, and its slope in radii.
+fn taper_to(x: f64, reach: f64, span: f64) -> (f64, f64) {
+    let t = ((reach - x) / span).clamp(0.0, 1.0);
     let w = t * t * t * (10.0 + t * (6.0 * t - 15.0));
     let dwdt = if t > 0.0 && t < 1.0 {
         30.0 * t * t * (1.0 - t) * (1.0 - t)
     } else {
         0.0
     };
-    (w, -dwdt / 0.5)
+    (w, -dwdt / span)
 }
 
-/// A storm's own winds as [`crate::giants::storm_wind`] has them, with the stream function tapered to nothing by
-/// three radii ([`taper`]), m/s [east, north]. (`giant_cell` keeps the plain cut; only the carrying needs the
-/// winds to end without a seam.)
+/// A storm's own winds as [`crate::giants::storm_wind`] has them, with the stream function tapered to nothing
+/// between 3 and 4 radii ([`taper_to`]) and screened beyond the jets that hold it (`screen`, JB8), m/s [east,
+/// north]. (`giant_cell` keeps the plain cut; only the carrying needs the winds to end without a seam.)
 fn tapered_storm_wind(
     a: f64,
     s: &Vortex,
@@ -756,16 +791,17 @@ fn tapered_storm_wind(
     sense: f64,
     lat: f64,
     lon: f64,
+    screen: &dyn Fn(f64) -> f64,
 ) -> Option<[f64; 2]> {
     let rr = 0.5 * s.size_km.max(1.0);
-    if storm_r_at(a, s, lat, lon) > REACH_R + 0.01 {
+    if storm_r_at(a, s, lat, lon) > STORM_REACH_R + 0.01 {
         return None;
     }
     let h = if s.lat_deg >= 0.0 { 1.0 } else { -1.0 };
     let q = sense * h * turn * s.strength * rr * 1000.0;
     let phi = |la: f64, lo: f64| {
         let x = storm_r_at(a, s, la, lo);
-        -q * m::exp(0.5 * (1.0 - x * x)) * taper(x).0
+        -q * m::exp(0.5 * (1.0 - x * x)) * taper_to(x, STORM_REACH_R, 1.0).0 * screen(la)
     };
     let dd = 1e-5 * rr * 1000.0 / a * DEG;
     let cp = m::cos(lat / DEG);
@@ -927,6 +963,9 @@ pub struct CarryStorm {
     pub ends: f64,
     pub day_ref: f64,
     pub drift_deg_d: f64,
+    /// The jet cores that hold its winds in its band (JB8; indices into the table's `cores`, and where each line runs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holds: Vec<StormHold>,
     /// A storm whose strength rises and dies as sin² over its life (a rocky world's cyclones, RC1, `folds.rs`)
     /// rather than standing at full strength from birth to end (a giant's); absent: standing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1054,6 +1093,7 @@ impl<'a> Carrier<'a> {
                     ends: s.ends,
                     day_ref: s.day_ref,
                     drift_deg_d: s.drift_deg_d,
+                    holds: s.holds.clone(),
                     rises_and_falls: false,
                     drift_lat_deg_d: 0.0,
                 })

@@ -316,15 +316,21 @@ fn an_edit_moves_only_the_edited_worlds_picture_key() {
     let before = keys(&mut k);
     assert_eq!(keys(&mut k), before, "the same state gives the same keys");
     // A day on the campaign's clock moves no world's picture (its season is
-    // the screen's to add until the grain rows).
-    let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
-    let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
-    let r = send(
-        &mut k,
-        serde_json::json!({"op":"set_campaign_now","at_s":at}),
-    );
-    assert!(r["type"] != "error", "{r}");
-    assert_eq!(keys(&mut k), before, "a clock step keeps every picture");
+    // the screen's to add until the grain rows). The first step only sets
+    // where the campaign starts; a second really ages the system a day, and
+    // aged facts move at their last digit, so the key no longer hashes them
+    // (the time pipeline thread, 8 Dec 2026), and the atlas's perihelion is
+    // read at its own grain (GA3's atlas date).
+    for _ in 0..2 {
+        let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
+        let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_campaign_now","at_s":at}),
+        );
+        assert!(r["type"] != "error", "{r}");
+        assert_eq!(keys(&mut k), before, "a clock step keeps every picture");
+    }
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
@@ -420,4 +426,54 @@ fn a_step_inside_the_grain_keeps_every_worlds_atlas() {
         far >= first + 2,
         "ten thousand years on: {far} after {first}"
     );
+}
+
+/// GA4: a world's quick first picture. A tile asked for with fewer samples is
+/// the same ground read coarsely (its spacing widened to match), the full tile
+/// asked after it is the very one asked without it, and more samples than the
+/// atlas keeps is refused.
+#[test]
+fn a_coarse_tile_is_the_same_ground_read_coarsely() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let ask = |k: &mut crate::Kernel, samples: Option<u32>| {
+        let mut t = serde_json::json!({"body":mars,"face":2,"level":0,"x":0,"y":0});
+        if let Some(n) = samples {
+            t["samples"] = n.into();
+        }
+        send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,"tiles":[t]}),
+        )
+    };
+    let full_first = tile_of(&mut k, &mars);
+    let mut k2 = crate::sol_tests::open_sol(&[]);
+    k2.kept().set_mode(Mode::On);
+    let coarse = ask(&mut k2, Some(32));
+    assert_eq!(coarse["type"], "system_resolved", "{coarse}");
+    let c = &coarse["tiles"][0];
+    let full_n = full_first["samples"].as_u64().unwrap();
+    assert_eq!(c["samples"], 32, "{}", c["samples"]);
+    assert!(full_n > 32, "the atlas keeps more: {full_n}");
+    assert_eq!(c["elevation_dm"].as_array().unwrap().len(), 32 * 32);
+    let ratio = c["spacing_m"].as_f64().unwrap() / full_first["spacing_m"].as_f64().unwrap();
+    assert!(
+        (ratio - full_n as f64 / 32.0).abs() < 1e-9,
+        "spacing widened by {ratio}"
+    );
+    let full_after = ask(&mut k2, None);
+    assert_eq!(
+        full_after["tiles"][0], full_first,
+        "full tile unmoved by a coarse ask first"
+    );
+    for n in [full_n as u32 * 2, 0] {
+        let r = ask(&mut k2, Some(n));
+        assert_eq!(
+            r["tiles"].as_array().map(Vec::len),
+            Some(0),
+            "{n}: {}",
+            r["tiles"]
+        );
+        assert_eq!(r["refused"][0]["why"], "BadKey", "{n}: {}", r["refused"]);
+    }
 }

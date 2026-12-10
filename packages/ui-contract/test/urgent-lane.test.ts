@@ -82,3 +82,78 @@ test("asks keep their order with no urgent run, and pictures still go last", asy
     await k.close();
   }
 });
+
+test("another caller's ask made during an urgent run keeps its own place", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const sent: number[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string; at_s?: number };
+      if (q.op === "resolved_system" && q.at_s) {
+        sent.push(q.at_s);
+        if (q.at_s === 1e6 && holding) ((holding = false), await held);
+      }
+      return raw(req);
+    };
+    const background = [s.resolvedSystem(sys, 1e6), s.resolvedSystem(sys, 2e6)];
+    await new Promise((r) => setTimeout(r, 30));
+    // The urgent run's own read goes first; a read another caller makes while the run is open waits its turn.
+    const urgent = s.urgently((v) => v.resolvedSystem(sys, 5e6));
+    const stranger = s.resolvedSystem(sys, 3e6);
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    await Promise.all([urgent, stranger, ...background]);
+    assert.deepEqual(sent, [1e6, 5e6, 2e6, 3e6]);
+  } finally {
+    await k.close();
+  }
+});
+
+test("a world's quick ground goes ahead of queued sky reads, and comes coarse", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const a = await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") });
+    assert.ok(a.ok);
+    const sys = a.result.systems[0]!;
+    const r = await s.resolvedSystem(sys);
+    assert.ok(r.ok);
+    const world = sceneFromResolved(r.result).subjects.find((b) => b.label === "Earth");
+    assert.ok(world);
+    const sent: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string; at_s?: number; tiles_only?: boolean };
+      const name = q.op === "resolved_system" ? (q.tiles_only ? "ground" : `read ${q.at_s}`) : q.op;
+      if (q.op !== "state_hash") sent.push(name);
+      if (name === "read 1000000" && holding) ((holding = false), await held);
+      // A sky read here takes many seconds; the order is what is tested, so it is answered at once.
+      if (q.op === "sky_glow") return JSON.stringify({ type: "error", code: "stub", message: "not asked here" });
+      return raw(req);
+    };
+    const first = s.resolvedSystem(sys, 1e6);
+    await new Promise((r) => setTimeout(r, 30));
+    const sky = s.skyGlow({ system: sys, behind: true } as Parameters<typeof s.skyGlow>[0]);
+    const ground = s.coarseGround!(sys, world.address, 32);
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    const [, , g] = await Promise.all([first, sky, ground]);
+    assert.deepEqual(sent, ["read 1000000", "ground", "sky_glow"]);
+    assert.ok(g.ok, JSON.stringify(g));
+    assert.equal(g.tiles.length, 6);
+    assert.ok(g.tiles.every((t) => t.samples === 32), "every face coarse");
+  } finally {
+    await k.close();
+  }
+});

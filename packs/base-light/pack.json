@@ -750,6 +750,40 @@
       },
       "sensing": {
         "about": "Default sensor fits (RK14, Atomic Rockets plan section 17.2 point 2): every craft gets a passive set for free, by tech and size, so fog of war works with no setup. A fit is a list of instruments whose aperture grows with the hull (a share of its length, between a floor and a cap). Authored stand-ins, modelled on flown instruments; a pack or the GM fits better ones.",
+        "view_bands": {
+          "about": "The bands a view's lenses draw in (ui-contract VIEW_BANDS), as wavelength spans, so a sensor's lenses fall out of what it physically catches (SN1; Alex 7 Dec 2026: sensors are the same concept as the views' lenses). A sensor sees a band when its span overlaps the band's. A magnetometer sees the magnetic field; a gradiometer sees gravity, which no lens draws.",
+          "source": "ISO 21348:2007, Space environment (natural and artificial): Process for determining solar irradiances, table 1 (spectral categories: X-rays 0.001 to 10 nm, ultraviolet 10 to 400 nm, visible 380 to 760 nm, infrared 760 nm to 1 mm); radio from 1 mm, ITU-R V.431 (extremely high frequency, 30 to 300 GHz, begins at 1 mm). https://www.iso.org/standard/39911.html",
+          "bands": [
+            {
+              "id": "xray",
+              "from_m": 1e-12,
+              "to_m": 1e-08
+            },
+            {
+              "id": "ultraviolet",
+              "from_m": 1e-08,
+              "to_m": 4e-07
+            },
+            {
+              "id": "visible",
+              "from_m": 3.8e-07,
+              "to_m": 7.6e-07
+            },
+            {
+              "id": "infrared",
+              "from_m": 7.6e-07,
+              "to_m": 0.001
+            },
+            {
+              "id": "radio",
+              "from_m": 0.001,
+              "to_m": 100000.0
+            }
+          ],
+          "fields": {
+            "magnetometer": "mag"
+          }
+        },
         "default_fits": [
           {
             "tech": "today",

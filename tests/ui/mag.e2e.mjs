@@ -36,7 +36,8 @@ try {
     // Mag is a Band in the one view controls (Alex, 23 Nov): it replaces the globe with the field.
     await magBand(gm);
     await gm.waitForSelector('[data-mag="lines"]', { timeout: 20000 });
-    assert.equal(await gm.locator(".globe").isVisible(), false, "Mag replaces the picture");
+    // The Body screen's own globe: the side card draws a globe of its own (one as soon as a quick picture is in).
+    assert.equal(await gm.locator(".body[data-body] > .top > .globe").isVisible(), false, "Mag replaces the picture");
     const cut = gm.locator("[data-mag-cut]");
     const closed = await cut.locator('path.line[data-kind="closed"]').count();
     const open = await cut.locator("path.line.open").count();

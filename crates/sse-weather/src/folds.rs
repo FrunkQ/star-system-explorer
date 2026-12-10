@@ -315,6 +315,7 @@ impl FlowTable {
                     drift_deg_d: wrap(lo1 - lo0) / 0.5,
                     rises_and_falls: !t.steady(),
                     drift_lat_deg_d: (la1 - la0) / 0.5,
+                    holds: vec![],
                 }
             })
             .collect();

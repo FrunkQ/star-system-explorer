@@ -427,6 +427,7 @@ pub fn with_land(
 /// weather op read the same strips, so they keep one climate. `orbit_run`
 /// may hand over an Orbit-level history already run (no second run). A dry
 /// world, or one without a surface, gets `x` back unchanged.
+#[allow(clippy::too_many_arguments)]
 pub fn land_extra(
     s: &SurfaceSettings,
     env: &SurfaceEnvelope,
@@ -435,6 +436,7 @@ pub fn land_extra(
     oceans: f64,
     x: &Extra,
     orbit_run: Option<&crate::plates::PlateHistory>,
+    measured: Option<&crate::measured::Measured>,
 ) -> Extra {
     if oceans <= 0.0 || env.kind == "cloud-deck" {
         return x.clone();
@@ -450,6 +452,12 @@ pub fn land_extra(
             &*own
         }
     };
+    // L7: a real world's land and sea by latitude are its measured map's (its datum is sea level).
+    if let Some(mw) = measured {
+        let grid = crate::plates::grid_for(h);
+        let elev: Vec<f64> = grid.dirs.iter().map(|&d| mw.height(d, 1)).collect();
+        return with_land(x, &grid, &elev, s.climate.bands as usize);
+    }
     let raw = crate::wear::base_heights(&os, env, seed, h);
     match crate::plates::sea_level(&raw, env.reference_radius_m, oceans) {
         Some(sl) => {

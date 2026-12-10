@@ -664,7 +664,7 @@ impl Kernel {
             (id, String::new(), String::new())
         } else {
             let v = design.ok_or_else(|| bad("give the design".into()))?;
-            let d = sse_nav::design::Design::read(&v).map_err(bad)?;
+            let mut d = sse_nav::design::Design::read(&v).map_err(bad)?;
             if id.as_ref().is_some_and(|i| *i != d.id) {
                 return Err(bad(format!(
                     "id {:?} is not the design's own {:?}",
@@ -674,18 +674,14 @@ impl Kernel {
             }
             // Refused unless it sums: a pack ship that is not there, or a
             // build or record that does not read, is said now, not in flight.
-            let (ship, build) = match &d.made {
-                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
-                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
-                sse_nav::design::Made::Of(i) => (Some(serde_json::Value::String(i.clone())), None),
-            };
+            let (ship, build) = crate::nav::made(&d)?;
             crate::ship_sums::answer(
                 &sse_physics::read::<sse_nav::build::ShipParts>(),
                 &self.observe.reference,
                 crate::ship_sums::Ask {
                     ship: ship.as_ref(),
                     build: build.as_ref(),
-                    year: None,
+                    year: d.year.map(|y| y as f64),
                     shell_m2: None,
                     waste_per_jet: None,
                     legs: None,
@@ -695,6 +691,33 @@ impl Kernel {
                     aboard: None,
                 },
             )?;
+            // YD19: its states name real mounts and poses.
+            crate::ship_states::check(&d, &sse_physics::read::<sse_nav::build::ShipParts>())
+                .map_err(bad)?;
+            // YD0: a kept build records the packs its parts came from, pinned
+            // by the fingerprint the stack was loaded with.
+            if d.parts_from.is_empty() {
+                if let Some(r) = build
+                    .as_ref()
+                    .and_then(|b| serde_json::from_value::<sse_nav::build::Recipe>(b.clone()).ok())
+                {
+                    let ids = sse_physics::read::<sse_nav::build::ShipParts>().packs_of(&r);
+                    let loaded = self
+                        .stack
+                        .as_ref()
+                        .map(|(st, _)| st.packs.clone())
+                        .unwrap_or_default();
+                    d.parts_from = ids
+                        .iter()
+                        .filter_map(|id| loaded.iter().find(|(i, _, _)| i == id))
+                        .map(|(id, version, hash)| sse_nav::design::PackPin {
+                            id: id.clone(),
+                            version: version.clone(),
+                            fingerprint: format!("{id}@{version}#{}", hash.hex()),
+                        })
+                        .collect();
+                }
+            }
             let text = serde_json::to_string(&d).expect("plain");
             (d.id, d.name, text)
         };
@@ -1297,6 +1320,11 @@ impl Kernel {
             &program,
         )
         .map_err(|e| err("chronicle", e))?;
+        // A program that flies runs on the campaign clock: due at once (RO2).
+        if p.doc.flies() {
+            sp::write_wake(&mut u.record, &a, at_s, Some(at_s), &program)
+                .map_err(|e| err("chronicle", e))?;
+        }
         Ok(Response::ProgramAttached {
             event_id: id.hex(),
             record_hash: record_hash(u),
@@ -1334,162 +1362,10 @@ impl Kernel {
         args::ProgramsStep { at_s }: args::ProgramsStep,
     ) -> Result<Response, Response> {
         use sse_trigger::programs as sp;
-        let ps = self.observe.programs.clone();
-        let reg = self.observe.intents.clone();
-        let (running, seats) = {
-            let u = self.universe()?;
-            (
-                sp::running(&u.record, at_s),
-                sse_trigger::intents::seats(&reg, &u.record),
-            )
-        };
+        let running = sp::running(&self.universe()?.record, at_s);
         let mut report = Vec::new();
         for r in running.values() {
-            let a: Address = r.address.parse().expect("record addresses parse");
-            let mut line =
-                serde_json::json!({"address": r.address, "program": r.program, "from": r.state});
-            let Some(p) = ps.get(&r.program) else {
-                line["skipped"] = "the program is no longer in the stack".into();
-                report.push(line);
-                continue;
-            };
-            let d = &p.doc;
-            {
-                let u = self.universe()?;
-                if let Err(e) = sse_trigger::templates::may_run(
-                    &u.chronicle,
-                    &a,
-                    &r.program,
-                    UniverseTime::seconds(at_s),
-                ) {
-                    line["skipped"] = e.into();
-                    report.push(line);
-                    continue;
-                }
-            }
-            let Some(seat) = seats.iter().find(|s| s.id == r.seat).cloned() else {
-                line["skipped"] = format!("no seat {}", r.seat).into();
-                report.push(line);
-                continue;
-            };
-            // Sense: what the seat's audience has been shown, never the GM's truth.
-            let root = self.universe()?.root.to_string();
-            let scene = match self.scene_op(seat.audience.clone(), root, None, at_s, None)? {
-                Response::Scene { scene, .. } => scene,
-                other => return Err(other),
-            };
-            let scene: sse_observe::scene::Scene =
-                serde_json::from_value(scene).expect("scenes round-trip");
-            let sensed: Vec<(Address, sse_sift::Subject)> = scene
-                .subjects
-                .iter()
-                .filter(|x| x.address != a)
-                .map(|x| {
-                    let mut f = BTreeMap::new();
-                    for fact in &x.facts {
-                        if let (Some(v), None) = (&fact.value, &fact.placeholder) {
-                            f.insert(fact.field.clone(), v.clone());
-                        }
-                    }
-                    let subj = sse_sift::Subject {
-                        address: Some(x.address.clone()),
-                        facts: f,
-                        tags: x.tags.iter().cloned().collect(),
-                        now_s: at_s,
-                        ..Default::default()
-                    };
-                    (x.address.clone(), subj)
-                })
-                .collect();
-            line["sensed"] = sensed.len().into();
-            // Think: follow transitions (the program knows itself), at most max_steps.
-            let mut state = r.state.clone();
-            let mut moves = 0u32;
-            let picked = loop {
-                let st = d.state(&state).expect("checked at load");
-                let picked = st
-                    .pick
-                    .as_ref()
-                    .and_then(|pk| sp::pick(pk, d, &sensed))
-                    .cloned();
-                if moves >= d.budget.max_steps {
-                    break picked;
-                }
-                let me = {
-                    let u = self.universe()?;
-                    sse_trigger::subjects(
-                        &u.chronicle,
-                        &u.record,
-                        &u.root,
-                        UniverseTime::seconds(at_s),
-                    )
-                    .remove(&a)
-                    .unwrap_or_default()
-                };
-                let mut me = sp::with_params(me, d);
-                me.now_s = at_s;
-                me.facts
-                    .insert("pick.found".into(), Value::Bool(picked.is_some()));
-                match st
-                    .transitions
-                    .iter()
-                    .find(|t| t.when.eval(&me, false).holds)
-                {
-                    Some(t) => {
-                        let to = t.to.clone();
-                        let u = self.universe()?;
-                        sp::write(
-                            &mut u.record,
-                            sp::kinds::STATE,
-                            &a,
-                            at_s,
-                            &[("program", &r.program), ("state", &to), ("from", &state)],
-                            &r.program,
-                        )
-                        .map_err(|e| err("chronicle", e))?;
-                        state = to;
-                        moves += 1;
-                    }
-                    None => break picked,
-                }
-            };
-            line["to"] = state.clone().into();
-            line["moves"] = moves.into();
-            if let Some(pk) = &picked {
-                line["picked"] = pk.to_string().into();
-            }
-            // Act: the state's intent, through the seat like any player's.
-            let st = d.state(&state).expect("checked at load");
-            if let Some(act) = &st.act {
-                if st.pick.is_some() && picked.is_none() {
-                    line["waiting"] = "nothing sensed fits the pick".into();
-                } else {
-                    let intent = sp::intent(act, d, &a, picked.as_ref());
-                    line["intent"] = intent.clone();
-                    let sent = self.dispatch(Request::SendIntent {
-                        seat: seat.id.clone(),
-                        intent,
-                        at_s,
-                        check_only: None,
-                    })?;
-                    if let Response::IntentSent {
-                        decision,
-                        applied_by,
-                        proposal,
-                        ..
-                    } = sent
-                    {
-                        line["decision"] = decision;
-                        if let Some(b) = applied_by {
-                            line["applied_by"] = b.into();
-                        }
-                        if let Some(p) = proposal {
-                            line["proposal"] = p.into();
-                        }
-                    }
-                }
-            }
-            report.push(line);
+            report.push(self.tick_program(r, at_s)?);
         }
         let rules = match self.dispatch(Request::RulesStep { at_s })? {
             Response::RulesStepped { report, .. } => report,
@@ -1501,5 +1377,190 @@ impl Kernel {
             rules,
             record_hash: record_hash(u),
         })
+    }
+
+    /// One tick of one running program at `at_s`: follow transitions, sense
+    /// through the seat's audience if it ever picks, then act (an intent
+    /// through the seat, or `fly` on its standing orders). The report line.
+    pub(crate) fn tick_program(
+        &mut self,
+        r: &sse_trigger::programs::Running,
+        at_s: i64,
+    ) -> Result<serde_json::Value, Response> {
+        use sse_trigger::programs as sp;
+        let ps = self.observe.programs.clone();
+        let reg = self.observe.intents.clone();
+        let seats = sse_trigger::intents::seats(&reg, &self.universe()?.record);
+        let a: Address = r.address.parse().expect("record addresses parse");
+        let mut line =
+            serde_json::json!({"address": r.address, "program": r.program, "from": r.state});
+        let Some(p) = ps.get(&r.program) else {
+            line["skipped"] = "the program is no longer in the stack".into();
+            return Ok(line);
+        };
+        let d = &p.doc;
+        {
+            let u = self.universe()?;
+            if let Err(e) = sse_trigger::templates::may_run(
+                &u.chronicle,
+                &a,
+                &r.program,
+                UniverseTime::seconds(at_s),
+            ) {
+                line["skipped"] = e.into();
+                return Ok(line);
+            }
+        }
+        let Some(seat) = seats.iter().find(|s| s.id == r.seat).cloned() else {
+            line["skipped"] = format!("no seat {}", r.seat).into();
+            return Ok(line);
+        };
+        // Sense: what the seat's audience has been shown, never the GM's
+        // truth; a program that never picks senses nothing (RO2).
+        let subjects = if d.senses() {
+            let root = self.universe()?.root.to_string();
+            let scene = match self.scene_op(seat.audience.clone(), root, None, at_s, None)? {
+                Response::Scene { scene, .. } => scene,
+                other => return Err(other),
+            };
+            let scene: sse_observe::scene::Scene =
+                serde_json::from_value(scene).expect("scenes round-trip");
+            scene.subjects
+        } else {
+            vec![]
+        };
+        let sensed: Vec<(Address, sse_sift::Subject)> = subjects
+            .iter()
+            .filter(|x| x.address != a)
+            .map(|x| {
+                let mut f = BTreeMap::new();
+                for fact in &x.facts {
+                    if let (Some(v), None) = (&fact.value, &fact.placeholder) {
+                        f.insert(fact.field.clone(), v.clone());
+                    }
+                }
+                let subj = sse_sift::Subject {
+                    address: Some(x.address.clone()),
+                    facts: f,
+                    tags: x.tags.iter().cloned().collect(),
+                    now_s: at_s,
+                    ..Default::default()
+                };
+                (x.address.clone(), subj)
+            })
+            .collect();
+        line["sensed"] = sensed.len().into();
+        // Think: follow transitions (the program knows itself), at most max_steps.
+        let mut state = r.state.clone();
+        let mut moves = 0u32;
+        let picked = loop {
+            let st = d.state(&state).expect("checked at load");
+            let picked = st
+                .pick
+                .as_ref()
+                .and_then(|pk| sp::pick(pk, d, &sensed))
+                .cloned();
+            // No way out of this state, or no steps left: nothing to weigh.
+            if moves >= d.budget.max_steps || st.transitions.is_empty() {
+                break picked;
+            }
+            let me = {
+                let u = self.universe()?;
+                sse_trigger::subjects(
+                    &u.chronicle,
+                    &u.record,
+                    &u.root,
+                    UniverseTime::seconds(at_s),
+                )
+                .remove(&a)
+                .unwrap_or_default()
+            };
+            let mut me = sp::with_params(me, d);
+            me.now_s = at_s;
+            me.facts
+                .insert("pick.found".into(), Value::Bool(picked.is_some()));
+            match st
+                .transitions
+                .iter()
+                .find(|t| t.when.eval(&me, false).holds)
+            {
+                Some(t) => {
+                    let to = t.to.clone();
+                    let u = self.universe()?;
+                    sp::write(
+                        &mut u.record,
+                        sp::kinds::STATE,
+                        &a,
+                        at_s,
+                        &[("program", &r.program), ("state", &to), ("from", &state)],
+                        &r.program,
+                    )
+                    .map_err(|e| err("chronicle", e))?;
+                    state = to;
+                    moves += 1;
+                }
+                None => break picked,
+            }
+        };
+        line["to"] = state.clone().into();
+        line["moves"] = moves.into();
+        if let Some(pk) = &picked {
+            line["picked"] = pk.to_string().into();
+        }
+        // Act: the state's intent, through the seat like any player's.
+        let st = d.state(&state).expect("checked at load");
+        if let Some(act) = st.act.as_ref().filter(|a| a.kind == sp::FLY_ACT) {
+            // Fly the standing orders (RO2): the kernel's own act, and the
+            // program sleeps until the last stop it planned has been held.
+            let fixture = act
+                .payload
+                .get("fixture")
+                .and_then(|f| f.as_str())
+                .map(str::to_string);
+            let wake = match self.fly_orders(&a, at_s, &r.program, fixture) {
+                Ok(f) => {
+                    line["flew"] = f.line;
+                    f.wake_s
+                }
+                Err(Response::Error { code, message, .. }) => {
+                    line["refused"] = serde_json::json!({"code": code, "message": message});
+                    None
+                }
+                Err(other) => return Err(other),
+            };
+            line["wake_s"] = wake.into();
+            let u = self.universe()?;
+            sp::write_wake(&mut u.record, &a, at_s, wake, &r.program)
+                .map_err(|e| err("chronicle", e))?;
+        } else if let Some(act) = &st.act {
+            if st.pick.is_some() && picked.is_none() {
+                line["waiting"] = "nothing sensed fits the pick".into();
+            } else {
+                let intent = sp::intent(act, d, &a, picked.as_ref());
+                line["intent"] = intent.clone();
+                let sent = self.dispatch(Request::SendIntent {
+                    seat: seat.id.clone(),
+                    intent,
+                    at_s,
+                    check_only: None,
+                })?;
+                if let Response::IntentSent {
+                    decision,
+                    applied_by,
+                    proposal,
+                    ..
+                } = sent
+                {
+                    line["decision"] = decision;
+                    if let Some(b) = applied_by {
+                        line["applied_by"] = b.into();
+                    }
+                    if let Some(p) = proposal {
+                        line["proposal"] = p.into();
+                    }
+                }
+            }
+        }
+        Ok(line)
     }
 }

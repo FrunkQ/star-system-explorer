@@ -17,6 +17,7 @@ use std::fmt;
 pub mod keys;
 pub mod label;
 pub mod layering;
+pub mod push;
 pub mod trust;
 
 pub use label::{about_of, label_of, About, PackLabel};
@@ -678,3 +679,6 @@ pub fn json_numbers(v: &mut serde_json::Value) {
 
 #[cfg(test)]
 mod keys_tests;
+
+#[cfg(test)]
+mod push_tests;

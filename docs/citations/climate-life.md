@@ -161,6 +161,20 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse_light::column` asymmetry 0.85 and 0.7 (P2) | Hansen and Travis 1974, Space Sci. Rev. 16, 527, doi 10.1007/BF00168069 | asymmetry of cloud droplets about 0.85, haze about 0.7 | unverified | as the renderer's weather layer cites it; not re-read |
 | `chromophore` refractive index (PQ13) | Braude et al. 2020, Icarus 338, 113589, arXiv 1912.00918 | table 3: retrieved imaginary index of Jupiter's chromophore at 450 to 950 nm (0.2 um column: 0.038 at 450 nm to 0.0069 at 650 nm), real index fixed at 1.4 | verified | table read verbatim from the arXiv PDF; a retrieval from the NEB, not a laboratory measurement |
 
+## OC1. Ocean currents (`crates/sse-climate/src/ocean.rs`, `packs/base-climate` `ocean`)
+
+| Where | Reference as written (short) | Relied on | Status | What was checked |
+|---|---|---|---|---|
+| `ocean.rs` `layout` | Sverdrup 1947 | interior meridional transport = curl(tau) / (rho beta) per metre of basin | textbook | the Sverdrup balance as in Vallis 2017 ch. 19; units checked |
+| `ocean.rs` `layout` | Stommel 1948 | the return flow is a boundary current on the west side of the basin (the side the spin's beta puts it) | textbook | westward intensification, sign of beta |
+| `ocean.rs` `layout` | Munk 1950 | boundary width scales as (A_h / beta)^(1/3), so (beta_ref / beta)^(1/3) from an observed width | textbook | exponent |
+| `ocean.rs` `stress` | Charnock 1955 | sea roughness z0 = alpha u*^2 / g, alpha 0.011 | unverified | value as commonly quoted (0.011 to 0.018) |
+| `ocean.rs` `Gyres` lambda | Haney 1971 | sea-air exchange coefficient = sensible + latent (dq_sat/dT) + longwave slope | unverified | form only |
+| `ocean.rs` Ekman cells (off) | Held 2001; Klinger and Marotzke 2000 | shallow overturning under the easterlies carries the tropics' heat | unverified | coded, switched off (fudge OC1-tropics) |
+| `ocean` eddy K | Marshall and Radko 2003 | mesoscale eddy diffusivity order 1000 m2/s | unverified | order of magnitude |
+| `ocean_tests.rs` | Trenberth and Caron 2001 | ocean heat transport about 1 to 1.5 PW at 20 to 30 N, falling to under 0.5 PW by 60 N | unverified | test band 0.2 to 1.5 PW |
+| fudge OC1-gaps | Czaja and Marshall 2006 | Atlantic overturning carries about 0.5 PW north | unverified | quoted as the gap's size only |
+
 ## Counts
 
 | | count |
