@@ -144,6 +144,10 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   wing: "wings",
   weapon: "sensors",
   light: "sensors",
+  shell: "spine",
+  decoration: "spine",
+  drive: "drive",
+  store: "tanks",
 };
 
 const FLAT: readonly string[] = ["panel", "dish"];

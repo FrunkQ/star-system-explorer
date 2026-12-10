@@ -5,8 +5,8 @@
 Every command the kernel answers, in declaration order, from its one declaration on its `Request` variant (`handover/how-to-add-an-op.md`). Send one as JSON with its name in `op`, for example `{"op": "hello"}`; the answer's `type` is one of those listed, or `error`.
 
 - **Cost**: trivial, light, medium or heavy; a device below the class gets the edge note instead.
-- **Reads** changes nothing a later call can see. A **write** names its door: `shared` changes the universe everyone shares and travels only as a logged write intent; `local` changes this machine's working state only; `opening` starts a universe.
-- **GM**: only the game master's machine sends it.
+- **Reads** changes nothing a later call can see. A **write** names its door: `shared` changes the universe everyone shares and travels only as a logged write intent; `local` changes this machine's working state only; `opening` starts a universe. It names the scopes of state it **touches** (system, clock, sky, flights, stack, record, known, branches, jobs, session): a screen re-reads only when a write touches one of its scopes.
+- **Needs**: who may ask it: `gm` (the game master), `seat` (anyone at the table) or a role.
 - **Stability**: `settled` names and shapes outside callers may rely on; `settling` may still change; `internal` is the app's own.
 - **Dates** on the wire are whole seconds from the universe's origin (`date (universe seconds)`); an offset from its parent's date says so.
 
@@ -22,7 +22,7 @@ The kernel's facts: its version, protocol, harness and draw algorithm, every op 
 
 Load the pack stack every later call runs on: `packs` bottom to top, as `sse.pack/2` documents. Gives the stack's id and physics hash, or why it was refused.
 
-- light, writes (opening); needs seat; settling
+- light, writes (opening); touches stack, system, sky, flights, known, record, clock; needs seat; settling
 - Answers: `stack_loaded`, `stack_rejected`
 - Edge: runs on every device
 
@@ -42,11 +42,25 @@ The one pack fingerprint (pack contract `sse.pack/2` section 5, `id@version#hex`
 |---|---|---|---|
 | `packs` | list of any JSON | optional |  |
 
+## `plan_push`
+
+Plan a push to the store (push to the store PS2, design section 4): from what was picked, follow every id the key table's `refers_to` rows name, and place each thing by its pack: in a pack that ships with the app it is used and never copied (`standard`); in a pack on Explorers it is named as a need at the version in use (`needs`); yours and unpublished, it comes along (`comes`); someone else's from a file, or nowhere, it stays, with why (`stays`). A picked key with no row goes only as a whole pack (`whole_only`). Looks in the stack's built-in packs, the packs given, and the campaign's own designs. With `make`, also makes the one `sse.pack/2` pack that would go, its fingerprint, and the old-to-new ids of a first push. Sends nothing.
+
+- light, reads; needs seat; settling
+- Answers: `push_planned`
+- Edge: reads the stack's built-in packs that carry a key it follows
+
+| argument | type | | what |
+|---|---|---|---|
+| `pick` | list of text | required | What was picked: things as `family/id` (`designs/alex.wayfarer`, `palette/parts/alex.ring`) or a whole pack as `pack:<id>`. |
+| `packs` | list of any JSON | optional | Packs to look in besides the built-in ones, bottom first: each `{pack, place?}`, `pack` an `sse.pack/2` document and `place` one of `app`, `store`, `mine`, `file` (left out: read from its id: `sse.` app, `local.` and `campaign.` mine, else file). |
+| `make` | any JSON | optional | Make the pack too: `{id, version, title?, summary?, licence?, maker?, fan_setting?, changes?, built_on?, figures?}`. |
+
 ## `open_universe`
 
 Open a new, empty universe named `id` (its root address) from `seed` (any text), on the stack in force. Everything later in it is drawn from the seed and the authored chronicle, so the same seed and the same edits give the same universe on every device.
 
-- trivial, writes (opening); needs seat; settling
+- trivial, writes (opening); touches stack, system, sky, flights, known, record, clock, branches, jobs, session; needs seat; settling
 - Answers: `universe_opened`
 - Edge: runs on every device
 
@@ -59,7 +73,7 @@ Open a new, empty universe named `id` (its root address) from `seed` (any text),
 
 Who asks from here on (the one permission check, `sse_core::access`): a seat `{seat, authority, audience, roles?}`. A kernel starts as the game master's; a player's session lowers it after opening, and it never goes back up: once lowered, only the same seat may be set again.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches session, system, sky, flights, stack, record, known, branches, jobs, clock; needs seat; settling
 - Answers: `caller_set`
 - Edge: runs on every device
 
@@ -71,7 +85,7 @@ Who asks from here on (the one permission check, `sse_core::access`): a seat `{s
 
 Apply one change the game master's machine already decided and logged (a player's screen replaying the GM's log, p2p.ts): `request` runs as the GM's. On a player's own machine this is a trust point the room guards (changes are taken from the GM's machine only); it gives no more than that machine could already do to itself.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches system, clock, sky, flights, stack, record, known, branches, jobs, session; needs seat; settling
 - Answers: `authored`
 - Edge: the request's own cost
 
@@ -83,7 +97,7 @@ Apply one change the game master's machine already decided and logged (a player'
 
 Set one authored fact (`edit`: an address, a field, a value and the date it holds from), chronicled as one `authored.set` event. A tag set on keeps its exclusive group and joins the campaign's tags.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: players send intents
 
@@ -95,7 +109,7 @@ Set one authored fact (`edit`: an address, a field, a value and the date it hold
 
 Many authored edits at one time, chronicled as ONE `authored.set` event (a paste on the Build desk is one undo step). The whole batch is refused if any address is outside the universe or any value is malformed. Impossible and possible edits go in separate batches. `evidence` is `authored` (the default) or `catalogued`, for facts entered from a published catalogue (the start sheet's Sol); a catalogued batch may hold no impossible edit. `source` is the citation, kept on the event and shown in `resolved_system`'s evidence.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: one event for the whole batch
 
@@ -110,7 +124,7 @@ Many authored edits at one time, chronicled as ONE `authored.set` event (a paste
 
 Withdraw a subject and everything under it from `at_s` on (Undo of a paste, or removing a body): it drops out of scene, resolved_system and systems. Nothing is deleted; the history keeps the event. What went round it (K13, editing design 10A): `leave` them round its own host (the default, Alex 24 Nov 2026), `take` them too ("remove them too"), or `hand` them to `to`, keeping their motion (`keep`, default `motion`) or a tidy orbit. One event, so one step.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: one authored event, nothing deleted
 
@@ -126,7 +140,7 @@ Withdraw a subject and everything under it from `at_s` on (Undo of a paste, or r
 
 Bring a withdrawn subject back from `at_s` on (Redo), with every fact it had.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: one authored event
 
@@ -208,7 +222,7 @@ One deterministic draw: number `counter` of the named `stream` at `address`, fro
 
 Open a what-if branch of the universe named `label`, from the chronicle as it stands; edits on it (`branch_set`) change nothing else until it is committed or discarded. Gives the branch's id.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches branches; needs seat; settling
 - Answers: `branch_opened`
 - Edge: runs on every device
 
@@ -220,7 +234,7 @@ Open a what-if branch of the universe named `label`, from the chronicle as it st
 
 Set one authored fact on the what-if branch `branch` (as `set_authored` on the main universe).
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches branches; needs seat; settling
 - Answers: `authored`
 - Edge: runs on every device
 
@@ -246,7 +260,7 @@ The hash of the what-if branch `branch`'s state at `at_s` (as `state_hash`).
 
 Keep the what-if branch `branch`: its edits join the universe's chronicle as of `at_s`, and the branch closes.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record, branches; needs gm; settling
 - Answers: `committed`
 - Edge: runs on every device
 
@@ -259,7 +273,7 @@ Keep the what-if branch `branch`: its edits join the universe's chronicle as of 
 
 Throw away the what-if branch `branch` and everything on it.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches branches; needs seat; settling
 - Answers: `discarded`
 - Edge: runs on every device
 
@@ -271,7 +285,7 @@ Throw away the what-if branch `branch` and everything on it.
 
 Start a long job (`job`: a benchmark or a sweep), to run in budgeted steps with `step_job`. Gives the job's id and its total work units.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches jobs; needs seat; settling
 - Answers: `job_started`
 - Edge: the job itself has a cost class by size
 
@@ -283,7 +297,7 @@ Start a long job (`job`: a benchmark or a sweep), to run in budgeted steps with 
 
 Run up to `budget` work units of a job.
 
-- light, writes (local); needs seat; settling
+- light, writes (local); touches jobs; needs seat; settling
 - Answers: `job_done`, `job_progress`
 - Edge: budget bounds the work per call, so a step never blocks for long
 
@@ -296,7 +310,7 @@ Run up to `budget` work units of a job.
 
 Stop the job `job` and drop its work.
 
-- trivial, writes (local); needs seat; settling
+- trivial, writes (local); touches jobs; needs seat; settling
 - Answers: `job_cancelled`
 - Edge: runs on every device
 
@@ -344,7 +358,7 @@ Describe the registered atoms (ports with quantity kinds, dimensions and valid r
 
 The Scanned button: flip `address` between the campaign's before and after views for `audience`. Chronicled; pressing again undoes. GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `scan_toggled`
 - Edge: runs on every device
 
@@ -358,7 +372,7 @@ The Scanned button: flip `address` between the campaign's before and after views
 
 Grant `audience` the data view `view` of `address` and everything under it, or with no `view` take the grant back. With `default`, `address` is the universe root and the view is the audience's starting view. One `observe.grant` event. GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `granted`
 - Edge: runs on every device
 
@@ -388,7 +402,7 @@ SV1: what each audience knows of `address` at `at_s` (absent: now): per audience
 
 SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its own grant back) or, with `field`, one field's exception (null drops it). `scope` is `this` (the default), `children` (the thing and everything under it that has its own setting) or `{list: [addresses]}`. `from_s` is when the news reaches them (later waits on the campaign clock; earlier: known since). ONE `observe.grant` event, so one undo. GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
 - Edge: one grant event over the scope's addresses
 
@@ -406,7 +420,7 @@ SV1: set what `audience` knows: a thing's landmark (`landmark` null takes its ow
 
 SV1: put back what one `set_known` changed (its `undo` id), as one more dated event. GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches known, record; needs gm; settling
 - Answers: `known_set`
 - Edge: one grant event
 
@@ -432,7 +446,7 @@ SV1: for each audience, how many things at or under `bounds` stand at each landm
 
 Look ahead (T2): age a system to `target_myr` (the star's age, Myr) on a new chronicle branch and return its fate: dated transitions with their reasons, and the star and planets at every step. `system` is an `sse-time` SystemSpec (`tests/fixtures/time/solar-system.json` is one); its `system` address must be in the open universe. Settings come from the stack's `provides.other.time` unless `settings` is given. Nothing touches the main chronicle until `commit_look_ahead`; `discard` and `branch_state_hash` take the returned branch as for any branch.
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches branches; needs gm; settling
 - Answers: `looked_ahead`
 - Edge: GM edit: a Solar System run to a cold white dwarf is about 0.2 M work units; weak devices ask the GM machine
 
@@ -446,7 +460,7 @@ Look ahead (T2): age a system to `target_myr` (the star's age, Myr) on a new chr
 
 "Make this system this old, today" (top-level design 12.2 and 17.1): the campaign's now stays put and this system's star is made `age_myr` old at it (older or younger), by an authored `system.age_shift_myr`. The kernel then works back one plausible birthplace and path for the star in the galaxy (a `system.origin` event, evidence resolved), unless the GM has pinned one (`origin.pinned`). `composition`: `follow` (default: its [Fe/H] becomes the gas of that birthplace, written as `star.metallicity_z`; the planets are not re-derived yet) or `keep` (birthplaces weighed by it, marked unusual when no birthplace of that age explains it). IMPOSSIBLE (allowed, stamped with why) only when no origin fits. GM machine only.
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches system, record; needs gm; settling
 - Answers: `system_age_set`
 - Edge: the campaign's galaxy grown once (about a second native) and a few hundred ring reads
 
@@ -462,7 +476,7 @@ Commit a look-ahead branch (top-level design 12.2). `accept` names what acceptin
 
 With neither, the branch is kept as history and nothing moves. (T2's per-system `system.now_year` is no longer written.)
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record, branches; needs gm; settling
 - Answers: `committed`
 - Edge: with accept system_age, the look-ahead again plus set_system_age
 
@@ -492,7 +506,7 @@ Import an SSE 3 save (the text of its `starmap.json` or `system.json`): the impo
 
 Generate one system through the single formation pipeline (F0 to F6, heat, F9 pins) and give every world its surface envelope (S0). The galaxy inheritance is either a cosmos `birth` (G0, read at `now_gyr`) or a patch `envelope`; neither means the stand-in solar neighbourhood. Nothing is recorded in an open universe.
 
-- medium, writes (shared) when `from_star` is given; otherwise reads; needs seat; settling
+- medium, writes (shared) when `from_star` is given; otherwise reads; touches system, sky, record; needs seat; settling
 - Answers: `formation_ran`
 - Edge: one formation pipeline run; with pins, one per candidate history
 
@@ -1058,7 +1072,7 @@ Nebulae at a date (O3): planetary nebulae from stars' deaths (or given inputs), 
 
 Bring a system into the open universe as facts: an SSE 3 save (`import_v3`, its text) or a formation run (`formation`, the same fields as `run_formation`; its `system` must be in the universe). The kernel runs the import or the pipeline itself, so the facts are the ones those ops return. One event per evidence class (an import mixes authored, catalogued and authored-impossible facts); the first carries the report (import) or the request and run summary (formation) and the others cite it. Dated `occurred_at_s` (default the universe origin).
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches system, sky, record; needs gm; settling
 - Answers: `adopted`
 - Edge: an import or one formation run, then one event per evidence class
 
@@ -1172,7 +1186,7 @@ K2 (editing design 15): "what the science expects" for fields that are set: each
 
 A sample world for each class (the class gallery's pictures, V3 gaps item 35): from the atlas of `packs` (as `classify_preview`), the class's own `in` example that sits most centrally in its bands is hand-set on a new what-if branch, one system per class round a Sun-like star, and resolved. Only the example's inputs are set (mass, radius, makeup, orbit, spin, air); everything else is worked out, and `fit` is the class's fit on the resolved world, so a sample that the physics carries out of its class says so. Nothing on the main line changes: read a sample with `resolved_system {system, branch}`.
 
-- light, writes (local); needs gm; settling
+- light, writes (local); touches branches; needs gm; settling
 - Answers: `class_sampled`
 - Edge: one atlas load, then per class a few dozen branch edits and one system resolve (a handful of classes: well under a second)
 
@@ -1272,7 +1286,7 @@ The story finder (U8) and the agents' sift: run sifters over every address at or
 
 ## `window_view`
 
-The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) picks up at `at_s` from beside body `from`, or from the point `at_au` around the star, in a NAV `fixture` or inline `nav` system: each object's sky position, size, brightness, phase, whether it is seen and whether its disc shows. Read only.
+The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) picks up at `at_s` from beside body `from`, or from the point `at_au` around the star, or `offset_au` from body `from` (a moon's place), in a NAV `fixture` or inline `nav` system: each object's sky position, size, brightness, phase, whether it is seen and whether its disc shows. Read only.
 
 - light, reads; needs seat; settling
 - Answers: `window_viewed`
@@ -1285,6 +1299,7 @@ The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in base-nav) 
 | `at_s` | date (universe seconds) | optional |  |
 | `from` | text | optional |  |
 | `at_au` | list of number (AU) | optional |  |
+| `offset_au` | list of number (AU) | optional | With `from`: stand this far from the body's centre (au, the ecliptic frame) instead of just beside it, so the body is seen: a moon's place round its planet (NAV carries no moons). |
 | `sensor` | text | optional |  |
 | `system` | address | optional | The system an inline `nav` is, so the view's `frame` can be keyed (needs an open universe); the Sol fixture's is measured. |
 
@@ -1458,7 +1473,7 @@ The open universe as a saveable log: root, seed text, manifest and stack ids, an
 
 Reopen a universe from `export_chronicle`'s output: opens it, replays every event, checks each id and the head, returns the state hash.
 
-- light, writes (opening); needs seat; settling
+- light, writes (opening); touches stack, system, sky, flights, known, record, clock, branches, jobs, session; needs seat; settling
 - Answers: `chronicle_imported`
 - Edge: linear in the events; replaces the open universe
 
@@ -1470,7 +1485,7 @@ Reopen a universe from `export_chronicle`'s output: opens it, replays every even
 
 The record (J1): write a note at `address`, linked to `links`. The audience is `"everyone"`, `"gm"` (the default) or a list of audience ids; with `tier` it shows only where the audience's view shows that tier. `supersedes` corrects an earlier note (empty `text` withdraws it). Notes never change state; send the event only to the seats the response's `audience` includes.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches record; needs gm; settling
 - Answers: `note_added`
 - Edge: one event
 
@@ -1492,7 +1507,7 @@ The record (J1): write a note at `address`, linked to `links`. The audience is `
 
 The record: change a kept value (`provides.other.record.kept`, or `misc.<name>` for the GM). `value` null clears it. Refused unless `writer` (default `gm`) is one of the kind's writers.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `kept_set`
 - Edge: one fold and one event
 
@@ -1509,7 +1524,7 @@ The record: change a kept value (`provides.other.record.kept`, or `misc.<name>` 
 
 The record (X3j, record-logic design 2.4): move `kg` of resource `kind` from one address to another in one decision. The source loses what the destination gains: its stock first, then its natural amount (raising `resource.<kind>.extracted`); the destination's stock rises. Refused when the source holds less. Nothing is made from nothing.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `transferred`
 - Edge: two reads of the natural amount at Survey, two kept changes
 
@@ -1527,7 +1542,7 @@ The record (X3j, record-logic design 2.4): move `kg` of resource `kind` from one
 
 The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mining.rate_kg_h` fact, capped by what the body holds, by `transfer`. Refused when the ship has no rate or the body none left.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `transferred`
 - Edge: one fact, then a transfer
 
@@ -1544,7 +1559,7 @@ The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mi
 
 The record: an actor (empire, guild, noble, party, crew) at `<root>/actor:<id>` or under `parent`.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `actor_added`
 - Edge: one fold and one event
 
@@ -1573,7 +1588,7 @@ The record at `address` as of `at_s` (absent: latest), for the GM: live notes at
 
 OV3: a holding on a map layer, one dated record event. `status` is `holds` (one holder per place per layer), `claims` (by `by`) or `influences` (with `strength` 0 to 1). `extent` is `{reach: {value, unit}}`, `{band: [q, q]}` or `{outline: [[x, y]...], frame}`. `withdraw` ends the holding in that slot. The layer is a pack's area layer or a GM's own `misc.*` one.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `held`
 - Edge: one record event
 
@@ -1632,7 +1647,7 @@ OV3: the answers for `bounds` and every place held, claimed or influenced inside
 
 Space highways: a link between two places in the universe, one dated record event. `nav` is the travel part in sse-nav's `Link` shape (each end's `place` conditions as `{a: {place}, b: {place}}`, an optional `rule` of its own, `counted` measures); without a rule the link is a charted lane. `withdraw` ends it.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `link_set`
 - Edge: one record event
 
@@ -1670,9 +1685,9 @@ Space highways: the links in force at `at_s` (absent: latest) that `audience` kn
 
 ## `keep_design`
 
-SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it is made from: a build recipe, a ship record or a pack ship id), one dated universe event (a public fact about ships: it travels with a published campaign, unlike the GM's record) at `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw` (with `id`) ends it. Refused unless the design sums. A craft points at it by `construct.design` `{design: <id>}`.
+SD1: keep a ship design in the campaign (`sse.design/1`: what it is made from: a build recipe, a ship record or a pack ship id), one dated universe event (a public fact about ships: it travels with a published campaign, unlike the GM's record) at `u:<id>/design:<design.id>`. A later keep replaces it; `withdraw` (with `id`) ends it. Refused unless the design sums. A craft points at it by `construct.design` `{design: <id>}`.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `design_kept`
 - Edge: one record event and one ship sum
 
@@ -1703,7 +1718,7 @@ SD1: the campaign's ship designs in force at `at_s` (absent: all kept); with `hi
 
 Lights (track LT, one light design): a light someone placed, one dated record event. It hangs off `parent` (a world, a generated feature, a construct, a site) as `<parent>/light:<id>`. `at` is `{lat_deg, lon_deg, up_m}` on a world's ground or `{x_m, y_m, z_m}` in the parent's own frame; `aim` `{az_deg, el_deg}`. `flux_lm` is the light given out (lumens), `beam_deg` the beam's half-angle (180 all round), `colour_k` its colour temperature (absent: white), `spread_m` how wide many lamps rolled into one spread (a city). A later call for the same light replaces it (`on` false switches it off); `withdraw` takes it away.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `light_set`
 - Edge: one record event
 
@@ -1746,7 +1761,7 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 
 FT2: a civilisation's technology, one dated record event on an actor (or on the universe root, for the whole setting): a `level` on the setting's ladder, advances gained early (`gain`, "Develop it") or never taken up (`lose`). Plain data; nothing grows on its own.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `tech_set`
 - Edge: one record event
 
@@ -1787,6 +1802,31 @@ FT2: the availability reading of a design through a civilisation: `parts` are `{
 | `parts` | list of any JSON | required |  |
 | `at_s` | date (universe seconds) | optional |  |
 
+## `check_part`
+
+YD1: judge one part (`sse.part/1`) against the setting's technology: every figure's source (geometry, worked out, stated), each stated figure against its cited marks (Real, Plausible, Fictional), the balance checks on its own quantities, its year against the eras and its volume and area against its shape. Nothing is refused.
+
+- light, reads; needs seat; settling
+- Answers: `part_checked`
+- Edge: one part: its figures against their marks and a handful of balance blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `part` | any JSON | required |  |
+| `year` | integer | optional | The year to read it at (else the part's own). |
+
+## `check_set`
+
+YD1: judge a whole set (a pack's parts and designs): every part as `check_part`, each design summed with the set's parts on the stack in force, verdict counts, the Fictional physics badge, and format problems (names outside the maker's segment, caps).
+
+- medium, reads; needs seat; settling
+- Answers: `set_checked`
+- Edge: linear in the set's parts and designs (at most 5,000 and 500)
+
+| argument | type | | what |
+|---|---|---|---|
+| `pack` | any JSON | required |  |
+
 ## `disclosures`
 
 What one audience may be sent of the record at `at_s` (record design 8A): per subject, the notes it may see (already arrived) and the kept values its view shows, at that view's precision. No event ids, no causes; note ids (`n1`, `n2`, ...) mean something only in this stream. Built on the GM machine; send each seat its own.
@@ -1804,7 +1844,7 @@ What one audience may be sent of the record at `at_s` (record design 8A): per su
 
 Step the stack's trigger rules (J4, `provides.other.triggers`) to a time boundary: fire what is due, pass each firing's effects through the gate under its approval policy, and run further passes for what they set off (up to the pass limit, then the chain is reported). Boundaries run forwards. GM machine only: never run on a seat.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, known, record, session; needs gm; settling
 - Answers: `rules_stepped`
 - Edge: one fold per pass, conditions linear in watched subjects (pairs: subjects x observers)
 
@@ -1824,7 +1864,7 @@ Proposals waiting for the GM (`ask` and `ask_if` effects).
 
 The GM answers a proposal; yes applies its effects at `at_s` (default: the proposal's time).
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, known, record, session; needs gm; settling
 - Answers: `rules_decided`
 - Edge: one fold and the proposal's effects
 
@@ -1838,7 +1878,7 @@ The GM answers a proposal; yes applies its effects at `at_s` (default: the propo
 
 Change a rule's approval policy without editing its pack: `{"policy":"auto"}`, `{"policy":"ask"}` or `{"policy":"ask_if","condition":{..}}`.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches record, session; needs gm; settling
 - Answers: `rules_policy_set`
 - Edge: one record event
 
@@ -1932,7 +1972,7 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 V8 flight log: write one entry of a construct's log on the record, written at `at_s` (the campaign clock). Give one of `piece` (sse-nav `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event` (`LogEvent`: `{at_s, kind, mark, ...}`), `name` and `about`, or `withdraw` (an earlier entry's id). A `split` event starts each new construct's log in the state its parent was in then; a `join` docks the construct it names to this one.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches flights, record; needs gm; settling
 - Answers: `flight_logged`
 - Edge: one record event, and one for each construct a split or join touches
 
@@ -2016,6 +2056,8 @@ TV14: can this ship fly this itinerary? The same planner the flight computer fli
 | `stops` | list of Stop | required |  |
 | `cargo_t` | number (tonnes) | optional |  |
 | `depart_s` | date (universe seconds) | optional |  |
+| `window_days` | number (days) | optional | The longest each stop may wait for its window, days (default: the pack's in-system window). A shorter wait is a narrower, quicker search. |
+| `direct` | true or false | optional | Judge each stop as one leg straight there, with no refuelling stops between (as `fly` commits them); a much smaller search. |
 | `fixture` | text | optional |  |
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
@@ -2048,7 +2090,7 @@ TV20: the places of one world a ship might go to (the place picker's list and ma
 
 TV10: planned legs (flight-log pieces whose course is a voyage leg, as `plan_voyage` gives them) solved and written to the construct's log in one go, tagged with one flight id, with depart and arrive stops. The planned pieces and events already ahead of the ship from the first leg's start are withdrawn first (a new plan replaces the old). `accel_g` is the ship's thrust for torch legs. With a NAV `fixture`, an inline `nav` system or a universe `system`.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches flights, system, record; needs gm; settling
 - Answers: `flight_committed`
 - Edge: one solve per leg, then one record event per piece
 
@@ -2063,11 +2105,35 @@ TV10: planned legs (flight-log pieces whose course is a voyage leg, as `plan_voy
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
 
+## `fly`
+
+RO1 (ship roles design 4.2): fly a construct through `stops` in one step. Each leg is planned as `plan_route` plans it (the drive's course from the planner's candidates), the whole itinerary is judged by `can_fly`, and the legs are written by the same code as `commit_flight`, back to back: a stop's hold is its `hold_days` stretched by the ship's slack (1 less `ship.discipline`, from the ship, else its `ship.owner`, else 0.5) times a keyed draw on the universe seed, the ship's address and its stop count. Only stopped time stretches. A no from `can_fly`, or a leg longer than `max_leg_days`, flies nothing and says why. The answer is `commit_flight`'s flight, the verdict and each stop's hold.
+
+- medium, writes (shared); touches flights, system, record; needs gm; settling
+- Answers: `flown`
+- Edge: one route plan and one can_fly search per stop, then commit_flight's solves and events
+
+| argument | type | | what |
+|---|---|---|---|
+| `construct` | address | required |  |
+| `ship` | ship (a template id, or a Ship) | optional | A ship template id or a ship record, as `can_fly` takes it (the GM's own numbers). Absent: the construct's own ship, from its `construct.design` (summed as `ship_sums` sums it) or its `construct.nav_ship` template. |
+| `from` | text | required | Where it starts (a body address or name). |
+| `stops` | list of any JSON | required | The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds). |
+| `drive` | text | optional | `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg. |
+| `max_leg_days` | number (days) | optional | The longest leg it takes, waiting included, days. |
+| `depart_s` | date (universe seconds) | required | When it is free to leave the first place (universe seconds). |
+| `accel_g` | number (g) | optional | The thrust for torch legs, g (as `commit_flight`). |
+| `writer` | text | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+| `fixture` | text | optional |  |
+| `nav` | NavSystem | optional |  |
+| `system` | address | optional |  |
+
 ## `change_flight`
 
 TV10: change a construct's flight at `when_s` (design section 10): `cancel` drops the plan ahead and keeps the path it is on (in orbit, on the ground or docked it simply stays; on its way it drifts on the conic it was on), replying what that does and its risk; `put_back` (GM) withdraws the flight under way as if it had not flown; `move` (GM) puts it at once in the state `to` gives (an orbit, landed or docked piece state). Each writes a dated line saying so. Delay and a new course are a cancel and a new `commit_flight`.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches flights, system, record; needs gm; settling
 - Answers: `flight_changed`
 - Edge: the log solved once, then a few record events
 
@@ -2138,7 +2204,7 @@ TV3: every ship in a system at `at_s` (ship flight design section 7): each const
 
 TV3: hold flight logs for drawing, beside the record (a pack's recorded flights, such as Sol today's): kept in the open universe's memory under `source`, never in the record, read by `ships_at` and `flight_track`. The same source again replaces its logs; an empty list lets them go. `public` (default true): every audience may see them, as published history. With `system`, the logs are read only in that system (a pack's logs name its own copy of the Solar System's worlds); absent, in any.
 
-- light, writes (local); needs seat; settling
+- light, writes (local); touches flights; needs seat; settling
 - Answers: `flights_held`
 - Edge: parses the logs; solved on the first read in each system
 
@@ -2166,11 +2232,11 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 ## `set_campaign_now`
 
-Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back.
+Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
-- trivial, writes (shared); needs gm; settling
+- light, writes (shared); touches clock, record, flights; needs gm; settling
 - Answers: `campaign_now_is`
-- Edge: one universe event
+- Edge: one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget
 
 | argument | type | | what |
 |---|---|---|---|
@@ -2204,7 +2270,7 @@ The intent registry (J5): built-in kinds and the stack's (`provides.other.intent
 
 Store the seat plan (as the chart room's `SeatPlan.seats`, plus `program` for a program-driven seat). A GM seat is always present.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches session, record; needs gm; settling
 - Answers: `seats_set`
 - Edge: one record event
 
@@ -2217,7 +2283,7 @@ Store the seat plan (as the chart room's `SeatPlan.seats`, plus `program` for a 
 
 A seat sends an intent (`{kind, ...fields}`). The kernel checks it against the registry and the seat, then applies it, queues it for the GM, or refuses it, as the chart room's `decide`. `check_only` decides and writes nothing.
 
-- light, writes (shared); needs seat; settling
+- light, writes (shared); touches session, record; needs seat; settling
 - Answers: `intent_sent`
 - Edge: one fold for a validity condition, then the intent's own request
 
@@ -2240,7 +2306,7 @@ The stack's templates (J7, `provides.other.templates`).
 
 Make an authored object from a template under `under` (`<under>/<kind>:<key>`, the next free number when no key): its facts, tags and programs in one universe event, its kept values in the record. GM machine only.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `created`
 - Edge: one universe event and one record event per kept value
 
@@ -2256,7 +2322,7 @@ Make an authored object from a template under `under` (`<under>/<kind>:<key>`, t
 
 Take an object made from a template out of play (`retired`). Nothing is deleted.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `retired`
 - Edge: one universe event
 
@@ -2270,7 +2336,7 @@ Take an object made from a template out of play (`retired`). Nothing is deleted.
 
 K13 (editing design 10A, R4): put `address`, with everything round it, round `to` from `at_s`, keeping a tidy round orbit at its present distance (`tidy`, the default) or its present position and motion (`motion`; refused, by name, if that is not bound to `to`). Worked out in the barycentre hierarchy; one authored edit, so one Undo.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `authored`
 - Edge: the system's orbits at one time, one universe event
 
@@ -2299,7 +2365,7 @@ K13 (editing design 10A, R1): the system's family tree before and after `edits` 
 
 RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mass_kg` more move to a new construct of the same kind beside it (`key`, else the next free number; `name`, else the old name and the first part), which carries `split.from`. `construct.mass_kg` drops by what moved.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `construct_split`
 - Edge: one universe event
 
@@ -2316,7 +2382,7 @@ RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mas
 
 RS4: join `with` to `address` at `at_s`: `dock` (the default; `with` carries `docked.to`), `undock`, or `merge` (its parts and mass move across and it is retired with `joined.into`).
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `constructs_joined`
 - Edge: one universe event
 
@@ -2331,7 +2397,7 @@ RS4: join `with` to `address` at `at_s`: `dock` (the default; `with` carries `do
 
 CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places (`front`, `behind`, `inside`, `hull`, `outside`), at the carrier's `port` and its own `own_port` if named, in `bay` for inside, at `along_m` and `clock_deg` on the hull or outside (and `stand_off_m` for outside), held by `bond` (default: fixed on the axis, rest in a bay, latch on the hull or outside), passing `lines` (propellant, power, air, people). Nothing moves between the two.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `construct_mounted`
 - Edge: one universe event
 
@@ -2359,7 +2425,7 @@ CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places 
 
 CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, must be its carrier); `push_m_s` overrides the mount's separation push. Nothing moves; a dock (`docked.to`) is released the same way.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `construct_released`
 - Edge: one universe event
 
@@ -2377,7 +2443,7 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 
 CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant_t` (or `fuel.jump_t` with `tank: "jump"`) on both and, where both have one, their `construct.mass_kg`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `propellant_transferred`
 - Edge: one record event
 
@@ -2410,7 +2476,7 @@ CM5 part 2: the delta-v of a stack that drops each stage as it empties (design 6
 
 The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, known, record, session; needs gm; settling
 - Answers: `intent_decided`
 - Edge: the intent's own request
 
@@ -2436,7 +2502,7 @@ The stack's programs (`provides.other.programs`, J6), the campaign's limit and t
 
 Start `program` on `address` (an object whose template lists it), driving `seat` (a program seat naming that program). GM machine only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `program_attached`
 - Edge: one record event
 
@@ -2451,7 +2517,7 @@ Start `program` on `address` (an object whose template lists it), driving `seat`
 
 Stop the program on `address`. GM machine only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `program_detached`
 - Edge: one record event
 
@@ -2464,7 +2530,7 @@ Stop the program on `address`. GM machine only.
 
 One tick for every running program at `at_s`: follow transitions, then sense through the seat's audience, pick and send the state's intent; then run the rules so its effects land. GM machine only.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, flights, known, record, session; needs gm; settling
 - Answers: `programs_stepped`
 - Edge: per running program (at most the campaign's limit) one scene, a few conditions and one intent, then a rules step
 
@@ -2490,7 +2556,7 @@ Game-system codes (handoff 7A part 1) for every body at or under `scope` at `at_
 
 Import a community sector file (handoff 7A part 4) into the open universe through a code sheet: UWP lines, legacy SEC or T5 tab-delimited text (`format`: `t5_tab`, `sec`, `uwp_lines`; detected when left out). Without `apply` it is a preview and changes nothing; with it every world becomes authored events at `at_s` (one for its facts, one more for any impossible ones, kept and marked), so the import can be undone and replayed.
 
-- light, writes (shared) when `apply` is given; otherwise reads; needs gm; settling
+- light, writes (shared) when `apply` is given; otherwise reads; touches sky, system, record; needs gm; settling
 - Answers: `sector_import`
 - Edge: one code-sheet plan per world line; with grow, up to 6 pinned formation runs per world (heavy for a whole sector)
 
@@ -2510,7 +2576,7 @@ Import a community sector file (handoff 7A part 4) into the open universe throug
 
 A pack's rolled profile (WBH part 2, `provides.other.rolls`) for one world: each step's dice, drawn from the universe's seed (the same on every device), read against the world's codes on the program's sheet. A code set by hand is kept unless `reroll`. Without `apply` it is a preview; with it the results become one authored event at `at_s`, each code beside a `roll.<program>.<step>` fact saying how it was rolled. GM machine only.
 
-- light, writes (shared) when `apply` is given; otherwise reads; needs gm; settling
+- light, writes (shared) when `apply` is given; otherwise reads; touches system, record; needs gm; settling
 - Answers: `profile_rolled`
 - Edge: one code reading of one world, then a few dice
 
@@ -2563,7 +2629,7 @@ GZ12: the universe's home galaxy, one of the web's own catalogued haloes: the GM
 
 GZ12 "Make this home": choose another catalogued halo (`…/cell:x.y.z/halo:n`) as the universe's home, written as one record event; `halo` absent or null returns to the web's own choice. Every op that reads the campaign's galaxy follows it. GM machine only.
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `home_set`
 - Edge: reads the chosen halo's cell to check it, then one record event
 
@@ -2587,7 +2653,7 @@ GZ13: a system's star slot, the drawn star of the home galaxy it stands for (giv
 
 GZ13 "Move it": give a system another drawn star as its slot (`…/halo:n/cell:x_y_z/sys:f<frame>k<slot>`), or with `star` absent look again as at adoption. The old slot's star goes back to the fill. GM machine only.
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `star_slot_set`
 - Edge: draws the chosen star (or searches up to 343 cells of 10 pc round the Sun's place), then two to three record events
 
@@ -2795,13 +2861,26 @@ Voyages between stars (V8 part 3): the cheapest chain of legs for one ship from 
 
 Make a fill star permanent: its whole drawn description (address, cell, frame and slot, birth, mass, companions, abundances, orbit) is written to the record, so no later change to the fill rules can move or change it (Y7a). Promoting a pinned star again writes nothing. GM machine only.
 
-- medium, writes (shared); needs gm; settling
+- medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `star_promoted`
 - Edge: draws the star once and stores its whole description in the record
 
 | argument | type | | what |
 |---|---|---|---|
 | `address` | address | required |  |
+
+## `keep_thing`
+
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing. Stars only so far.
+
+- medium, writes (shared); touches sky, system, record; needs gm; settling
+- Answers: `thing_kept`
+- Edge: draws the stub once and stores it as one engine record; again for a held reason writes nothing
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `reason` | text | required |  |
 
 ## `campaign_tags`
 
@@ -2868,7 +2947,7 @@ Dressing candidates (TG12, `provides.other.dressing`) for every world at or unde
 
 Adopt one dressing candidate: an authored object from its template under the world, marked with the pack, rule and candidate. GM only.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `created`
 - Edge: one template creation
 
@@ -2882,7 +2961,7 @@ Adopt one dressing candidate: an authored object from its template under the wor
 
 Hold a dressing candidate off for its world (`held` false lets it back). Kept in the record. GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `dressing_held`
 - Edge: one record fact
 
@@ -2928,7 +3007,7 @@ The names at `address` (NM2, naming design 4.2): every layer's shown name with w
 
 Set the scheme that names `layer` at `address` and beneath (only things of `kind`, when given), from `at_s` on (design 4.3). No `scheme` takes the setting away; an empty one means no names here. Names not yet fixed change at once. With `rename_fixed`, fixed names beneath that the new scheme now governs are renamed from it in the same event, dated `at_s` (the history keeps the old ones). GM only.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: one authored event
 
@@ -2945,7 +3024,7 @@ Set the scheme that names `layer` at `address` and beneath (only things of `kind
 
 Type a name for `address` in `layer` (default `common`) from `at_s` on: plain text that always wins and never follows its parent. No `text` takes the typed name away, so the drawn or fixed name shows again ("follow the parent again"). GM only.
 
-- trivial, writes (shared); needs gm; settling
+- trivial, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: one authored event
 
@@ -2960,7 +3039,7 @@ Type a name for `address` in `layer` (default `common`) from `at_s` on: plain te
 
 Fix the drawn names at `address` and beneath from `at_s` on (design 4.4): their forms and parts are stored, so no later scheme version can change them. A name that clashes with one already fixed in the same system moves to its next draw. GM only.
 
-- light, writes (shared); needs gm; settling
+- light, writes (shared); touches system, record; needs gm; settling
 - Answers: `authored`
 - Edge: draws the names under one address, one event
 

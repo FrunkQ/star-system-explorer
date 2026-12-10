@@ -20,6 +20,7 @@ quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
 quiet lights_in # lists the lights people placed, from the record
 quiet links_in # lists the space highways recorded
+quiet plan_push # plans a push to the store: reads pack contents and recorded designs by id, never a physics number
 still mount_construct # with a system, reads its orbits to check a capture (the NAV fixture or the universe system, not the stack)
 still preview_tree
 quiet read_catalogue # reads a catalogue file as published
@@ -98,7 +99,6 @@ untested plan_descent
 untested plan_voyage
 untested programs
 untested programs_step
-untested promote_star
 untested read_air_optics
 untested read_bows
 untested read_composition
@@ -146,7 +146,7 @@ untested surface_frames
 untested survey_caves
 untested survey_planets
 untested systems
-untested tech_reading
+still tech_reading # its one area case (kernel.json) asks for no figures, so nothing it answers reads a number; a case with needs would move
 untested templates
 untested transfer
 untested transfer_propellant # outside the op table until 6 Dec 2026; its area cases need the compound-budgets fixture's kept kind, which the shipped stack lacks

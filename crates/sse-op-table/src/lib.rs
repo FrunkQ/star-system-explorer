@@ -38,6 +38,10 @@
 //! - on a write that writes only when asked, `writes_when = "field"`: the
 //!   field that makes it a write when true or given (without it the op only
 //!   previews, and is a read).
+//! - on every write, `touches = "system record"`: the scopes of state it can
+//!   change, from `SCOPES` (KR2c). A screen keeps what it read until a write
+//!   touching one of its scopes lands, so a scope left out is a stale screen:
+//!   when unsure, name it.
 //!
 //! - `stability = "settled" | "settling" | "internal"` (left out: settling):
 //!   whether callers outside the app may rely on the op's name and shape. An
@@ -66,6 +70,16 @@ use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{parse_macro_input, Data, DeriveInput, Fields, Ident, LitStr, Type};
 
+/// The scopes of state a write can touch (KR2c, agreed with the drive-API
+/// design): the universe's facts (`system`), the campaign's now (`clock`),
+/// the galaxy and star map (`sky`), ships' flights (`flights`), the packs
+/// (`stack`), the GM's record and chronicle (`record`), what players know
+/// (`known`), what-if branches (`branches`), long jobs (`jobs`), and seats,
+/// intents and rules (`session`).
+const SCOPES: [&str; 10] = [
+    "system", "clock", "sky", "flights", "stack", "record", "known", "branches", "jobs", "session",
+];
+
 /// See the crate documentation.
 #[proc_macro_derive(OpTable, attributes(op, op_table, arg))]
 pub fn derive_op_table(input: TokenStream) -> TokenStream {
@@ -86,6 +100,7 @@ struct Row {
     answers: Vec<String>,
     door: Option<String>,
     writes_when: Option<String>,
+    touches: Vec<String>,
     doc: String,
     /// Field names and types; `None` for a unit variant.
     fields: Option<Vec<(Ident, Type)>>,
@@ -353,6 +368,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         let mut writes_when: Option<String> = None;
         let mut stability = "settling".to_string();
         let mut dates: Vec<String> = vec![];
+        let mut touches: Option<Vec<String>> = None;
         let mut seen = false;
         for a in v.attrs.iter().filter(|a| a.path().is_ident("op")) {
             seen = true;
@@ -401,6 +417,26 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                             .map(str::to_string)
                             .collect()
                     }
+                    "touches" => {
+                        let list = m.value()?.parse::<LitStr>()?.value();
+                        let mut t: Vec<String> = Vec::new();
+                        for w in list.split_whitespace() {
+                            if !SCOPES.contains(&w) {
+                                return Err(m.error(format!(
+                                    "`{w}` is not a scope; touches names some of: {}",
+                                    SCOPES.join(" ")
+                                )));
+                            }
+                            if t.iter().any(|x| x == w) {
+                                return Err(m.error(format!("`{w}` named twice in touches")));
+                            }
+                            t.push(w.to_string());
+                        }
+                        if t.is_empty() {
+                            return Err(m.error("touches names at least one scope"));
+                        }
+                        touches = Some(t);
+                    }
                     "answers" => {
                         if m.input.peek(syn::Token![=]) {
                             answers.push(m.value()?.parse::<LitStr>()?.value());
@@ -413,7 +449,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                     }
                     _ => {
                         return Err(m.error(
-                            "expected a cost class, `reads` or `writes`, `needs`, `answers`, `edge`, `door`, `writes_when`, `stability` or `dates`",
+                            "expected a cost class, `reads` or `writes`, `needs`, `answers`, `edge`, `door`, `writes_when`, `touches`, `stability` or `dates`",
                         ))
                     }
                 }
@@ -469,12 +505,22 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 .collect::<syn::Result<_>>()?,
             _ => vec![],
         };
-        if reads && (door.is_some() || writes_when.is_some()) {
+        if reads && (door.is_some() || writes_when.is_some() || touches.is_some()) {
             return Err(syn::Error::new(
                 span,
-                "a reading op has no `door` or `writes_when`",
+                "a reading op has no `door`, `writes_when` or `touches`",
             ));
         }
+        if !reads && touches.is_none() {
+            return Err(syn::Error::new(
+                span,
+                format!(
+                    "a write names what it `touches`: some of the scopes {} (a screen re-reads only when a write touches its scopes)",
+                    SCOPES.join(" ")
+                ),
+            ));
+        }
+        let touches = touches.unwrap_or_default();
         if !reads && door.is_none() {
             return Err(syn::Error::new(
                 span,
@@ -517,6 +563,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             answers,
             door,
             writes_when,
+            touches,
             doc,
             fields,
             field_info,
@@ -559,6 +606,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             None => quote! { None },
         };
         let doc = &r.doc;
+        let touches = &r.touches;
         quote! {
             OpDef {
                 op: #op,
@@ -569,6 +617,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 answers: &[#(#answers),*],
                 door: #door,
                 writes_when: #writes_when,
+                touches: &[#(#touches),*],
                 doc: #doc,
                 stability: #stability,
                 dates: &[#(#op_dates),*],

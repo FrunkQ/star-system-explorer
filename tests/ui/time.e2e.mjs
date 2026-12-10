@@ -4,7 +4,8 @@
 // it (top-level 12.1); Show "A week" zooms to days; stepping forward while at now moves the campaign
 // (time passes); the track itself only looks, leaving the campaign where it
 // was; Back to now returns; Make this now moves it; Play advances; the
-// campaign's now survives a reload. On a phone the ruler fits its width.
+// campaign's now survives a reload; a date typed on the readout looks there, forwards or back, and says what it
+// understood as it is typed. On a phone the ruler fits its width.
 // On the Play desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
 // (nothing until the kernel's happenings op), and "Jump to a date…" says where it lands before it moves the campaign.
 import "./chart-first.mjs";
@@ -79,6 +80,29 @@ try {
       await page.getByRole("button", { name: "Back to now" }).click();
       assert.equal(await linked(), "yes");
       assert.equal(await readout(), "Year 1, day 3, 00:00");
+
+      // A typed date (the `date` command, through the one door): the readout pressed is a field that says what it
+      // understood; Enter looks there, forwards or back, on that day; the campaign's now stays.
+      const typeDate = async (text) => {
+        await ruler.locator("[data-ruler-date]").click();
+        await ruler.locator("[data-ruler-date-input]").fill(text);
+      };
+      await typeDate("Year 1, day 40 06:30");
+      assert.match(await ruler.locator("[data-ruler-date-reads]").innerText(), /Enter goes to Year 1, day 40, 06:30/);
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector(".area-ruler .ruler .now")?.textContent === "Year 1, day 40, 06:30");
+      assert.equal(await linked(), "no");
+      assert.match(await ruler.locator("[data-campaign-now]").innerText(), /Campaign now: Year 1, day 3, 00:00/);
+      await typeDate("year 1 day 1");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector(".area-ruler .ruler .now")?.textContent === "Year 1, day 1, 00:00");
+      await typeDate("the day after tomorrow");
+      assert.match(await ruler.locator("[data-ruler-date-reads]").innerText(), /Could not read/);
+      await page.keyboard.press("Escape");
+      assert.equal(await readout(), "Year 1, day 1, 00:00");
+      await page.getByRole("button", { name: "Back to now" }).click();
+      await page.getByLabel("Show", { exact: true }).selectOption("week");
+      assert.equal(await linked(), "yes");
 
       // Make this now.
       await page.getByLabel("System time").focus();

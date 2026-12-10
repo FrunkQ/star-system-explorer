@@ -8,6 +8,8 @@
 mod adopt;
 #[cfg(test)]
 mod adopt_bary_tests;
+#[cfg(test)]
+mod adopt_v3_record_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -60,6 +62,8 @@ mod flights;
 #[cfg(test)]
 mod flights_tests;
 #[cfg(test)]
+mod fly_tests;
+#[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
 mod form_tests;
@@ -100,6 +104,9 @@ mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
 pub mod lane;
+mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -128,6 +135,9 @@ mod pace;
 mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
+mod part_check;
+#[cfg(test)]
+mod part_check_tests;
 #[cfg(test)]
 mod perihelion_tests;
 #[cfg(test)]
@@ -141,12 +151,15 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -201,6 +214,8 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
@@ -653,9 +668,15 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
+    declare_campaign_tag_as(u, tag, tag)
+}
+
+/// Add a tag to the campaign's own declarations under the label the GM
+/// knew it by (a V3 import keeps V3's label).
+fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
-        label: tag.to_string(),
+        label: label.to_string(),
         about: None,
         group: None,
         source: tags::Source::Authored,
@@ -888,16 +909,15 @@ fn err(code: &str, message: impl Into<String>) -> Response {
 /// (`every_error_code_has_a_kind`).
 pub fn error_kind(code: &str) -> &'static str {
     match code {
-        "no_universe" | "no_stack" | "no_time_settings" | "no_habitats" | "no_formation" => {
-            "needs_setup"
-        }
+        "no_universe" | "no_stack" | "no_time_settings" | "no_habitats" | "no_formation"
+        | "needs_files" => "needs_setup",
         "not_found" | "not_provided" => "not_found",
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
-        "already_adopted" | "taken" | "grown_from_star" => "conflict",
+        "already_adopted" | "already_imported" | "taken" | "grown_from_star" => "conflict",
         "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
-        | "not_permitted" | "too_many_tiles" | "nothing_to_fix" => "refused",
-        "physics" | "eval" | "chronicle" | "look_ahead" | "internal" => "failed",
+        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" => "refused",
+        "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
         c if c.starts_with("unknown_") || c.starts_with("no_") => "not_found",
@@ -1585,9 +1605,17 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them. L7: a real world's land and sea are
+        // its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
         let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
-            &s, &env, &u.seed, epoch_gyr, b.oceans,
+            &s,
+            &env,
+            &u.seed,
+            epoch_gyr,
+            b.oceans,
+            measured.as_ref().map(|m| m.world.as_str()),
         )))
         .clone();
         let mut x = x;
@@ -2252,14 +2280,14 @@ impl Kernel {
                     old,
                     slot::unpin_facts(),
                     Evidence::Authored,
-                    cosmos::STAR_PIN_KIND,
+                    sse_resolve::thing::KEEP_KIND,
                 )?;
             }
             put(
                 &p.laid.address,
                 slot::pin_facts(&p.laid, &p.drawn, &p.system, &p.over),
                 Evidence::Authored,
-                cosmos::STAR_PIN_KIND,
+                sse_resolve::thing::KEEP_KIND,
             )?;
             let mut f = BTreeMap::new();
             f.insert(
@@ -2705,13 +2733,39 @@ impl Kernel {
         })
     }
 
-    /// `promote_star` (Y7a): draw a fill star once and store it whole.
+    /// `promote_star` (Y7a): draw a fill star once and store it whole. A
+    /// look at a star keeps it (the star level's row says `look_keeps`: an
+    /// unkept star is redrawn every frame and would vanish); a star already
+    /// held whole, pinned or kept, writes nothing.
     fn promote(&mut self, address: &str) -> Result<Response, Response> {
+        let (address, already, event_id, description, state_hash) =
+            self.keep_star(address, sse_resolve::Keep::Look, true)?;
+        Ok(Response::StarPromoted {
+            address,
+            already,
+            event_id,
+            description,
+            state_hash,
+        })
+    }
+
+    /// Keep a star for `why` through the one engine. The first keep draws
+    /// it and stores its whole description; a later keep for a new reason
+    /// adds the reason only. With `look_is_enough`, a star already held
+    /// whole for any reason writes nothing (the old `promote_star` answer).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn keep_star(
+        &mut self,
+        address: &str,
+        why: sse_resolve::Keep,
+        look_is_enough: bool,
+    ) -> Result<(String, bool, Option<String>, serde_json::Value, String), Response> {
         let lib = self.observe.names.clone();
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let hash = |c: &Chronicle| c.state_at(UniverseTime::seconds(i64::MAX)).hash().hex();
+        let publisher = || Publisher::new("sse.base-cosmology", "stars", "1");
         if let Some(Value::Text(t)) = state
             .facts
             .get(&a)
@@ -2719,13 +2773,39 @@ impl Kernel {
         {
             let description: serde_json::Value =
                 serde_json::from_str(t).map_err(|e| err("bad_record", format!("{e}")))?;
-            return Ok(Response::StarPromoted {
-                address: a.to_string(),
-                already: true,
-                event_id: None,
+            let mut id = None;
+            if !look_is_enough {
+                let thing = sse_resolve::kept(&state, &a).unwrap_or_else(|| {
+                    levels::star_thing(&a, sse_resolve::How::Drawn, BTreeMap::new())
+                });
+                if let Some(e) =
+                    sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+                        .map_err(|e| err("bad_event", format!("{e}")))?
+                {
+                    id = Some(
+                        u.chronicle
+                            .append(e)
+                            .map_err(|e| err("chronicle", format!("{e}")))?
+                            .hex(),
+                    );
+                }
+            }
+            return Ok((
+                a.to_string(),
+                id.is_none(),
+                id,
                 description,
-                state_hash: hash(&u.chronicle),
-            });
+                hash(&u.chronicle),
+            ));
+        }
+        if !levels::levels()
+            .get(levels::STAR)
+            .is_some_and(|row| row.keeps(why))
+        {
+            return Err(err(
+                "bad_request",
+                format!("the star level does not keep on {}", why.name()),
+            ));
         }
         let drawn = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
             let s = st
@@ -2734,44 +2814,28 @@ impl Kernel {
                 .ok_or_else(|| err("not_found", format!("no star system drawn at {a}")))?;
             Ok(st.promote(&s))
         })?;
-        let text = serde_json::to_string(&drawn).expect("plain data");
-        let mut f = BTreeMap::new();
-        f.insert(cosmos::STAR_DESCRIPTION.to_string(), Value::Text(text));
-        // Searchable copies; the description is what is read back.
-        f.insert("star.mass_msun".to_string(), Value::Float(drawn.mass_msun));
-        f.insert("star.birth_gyr".to_string(), Value::Float(drawn.birth_gyr));
-        f.insert("star.feh".to_string(), Value::Float(drawn.feh));
-        f.insert(
-            "star.companions".to_string(),
-            Value::Int(drawn.companions.len() as i128),
-        );
+        let mut f = levels::star_facts(&drawn);
         // NM2: looking promotes, and a promoted star's names are fixed with it.
         let mut after = state.clone();
         after.facts.insert(a.clone(), f.clone());
         if let Some(fixed) = names::fixes(&after, &lib, &u.seed, &u.root, &a).remove(&a) {
             f.extend(fixed);
         }
-        let e = clock::timeless_set(
-            &u.chronicle,
-            &a,
-            f,
-            Evidence::Resolved,
-            vec![],
-            cosmos::STAR_PIN_KIND,
-            Publisher::new("sse.base-cosmology", "stars", "1"),
-        )
-        .map_err(|e| err("bad_event", e))?;
+        let thing = levels::star_thing(&a, sse_resolve::How::Drawn, f);
+        let e = sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+            .map_err(|e| err("bad_event", format!("{e}")))?
+            .expect("an unkept star always keeps");
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        Ok(Response::StarPromoted {
-            address: a.to_string(),
-            already: false,
-            event_id: Some(id.hex()),
-            description: serde_json::to_value(&drawn).expect("plain data"),
-            state_hash: hash(&u.chronicle),
-        })
+        Ok((
+            a.to_string(),
+            false,
+            Some(id.hex()),
+            serde_json::to_value(&drawn).expect("plain data"),
+            hash(&u.chronicle),
+        ))
     }
 
     fn universe(&mut self) -> Result<&mut Universe, Response> {

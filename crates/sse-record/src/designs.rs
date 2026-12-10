@@ -4,7 +4,7 @@
 //! (`u:<id>/design:<id>`), written to the universe chronicle, not the GM's
 //! record: a design is a public fact about ships, and a published or
 //! downloaded campaign (which drops the record) keeps its crafts' designs. The design itself rides as `design`, JSON in
-//! sse-nav's `Design` shape (`sse.ship.design/1`) that the record stores and
+//! sse-nav's `Design` shape (`sse.design/1`) that the record stores and
 //! never reads. A later event for the same design replaces it; a withdrawal
 //! ends it. A craft points at one by its id (`construct.design`
 //! `{design: <id>}`); the craft keeps its own crew, cargo and propellant.

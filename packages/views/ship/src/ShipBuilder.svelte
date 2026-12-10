@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -26,6 +26,8 @@
     onopen,
     scene: chart = null,
     onport,
+    about,
+    look = "3d",
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -46,6 +48,10 @@
     scene?: SystemScene | null;
     /** The build camera's port (step E2): handed up once the stage is made, null when it goes. */
     onport?: (p: import("../../../ui-contract/src/index.ts").ViewPort | null) => void;
+    /** What the camera's pose names (a kept design, `design:<id>`); left out, the build's name. */
+    about?: string;
+    /** The style it opens in: 3D (True) or Wireframe. A postcard's still opens in the card's own. */
+    look?: "3d" | "wire";
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -98,7 +104,10 @@
   function withHeld(pal: PartsPalette): PartsPalette {
     let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [], rockets: [] };
     try {
-      held = heldBuilds(ctx.session.stack().base);
+      const stack = ctx.session.stack().base;
+      // The palette in force: every stacked pack's parts by id over the base (a set's own parts, a fan pack's drives).
+      pal = stackPalette(pal, stack);
+      held = heldBuilds(stack);
     } catch {
       // No campaign behind this builder (a card off its desk): the base parts alone.
     }
@@ -182,13 +191,20 @@
   let sym = $state(1);
   let hover = $state<number | null>(null);
   let tab = $state<"part" | "tree" | "fit" | "paint">("part");
-  let viewStyle = $state<"flat" | "3d" | "wire">("3d");
+  let viewStyle = $state<"flat" | "3d" | "wire">(untrack(() => look));
   // Wireframe's look (WF1): the viewer's one device choice, shared with every other view; a press on Wireframe while
   // it is shown moves to the next look.
   let ownWire = $state<WireLook | undefined>(undefined);
   const wireLook = $derived<WireLook>(ownWire ?? ctx.workspace.view?.wire ?? "lines");
+  /** The style shown, told to the shell's view choice (3D as True), so a bookmark or postcard keeps the look it was taken in. */
+  function showStyle(to: "3d" | "wire") {
+    viewStyle = to;
+    const v = ctx.workspace.view;
+    const want = to === "wire" ? "wireframe" : "true";
+    if (!readonly && v && v.style !== want && ctx.workspace.pickView) ctx.workspace.pickView({ ...v, style: want });
+  }
   function pressWire() {
-    if (viewStyle !== "wire") return void (viewStyle = "wire");
+    if (viewStyle !== "wire") return void showStyle("wire");
     const next = nextWireLook(wireLook);
     ownWire = next;
     const v = ctx.workspace.view;
@@ -622,6 +638,11 @@
           return f ? modelOfPose(p, f, CAM_LIMITS) : "the build is not drawn yet";
         },
       },
+      // Each frame is offered to a postcard's still being taken (photograph-build.ts), in the same task as the draw so
+      // the canvas still holds it.
+      ondrawn: (f) => {
+        if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
+      },
       drawLayer: (f) => {
         if (!scene) return false;
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
@@ -635,6 +656,19 @@
       s.dispose();
       world = null;
       scene = null;
+    };
+  });
+  // The camera of a kept design, kept current on the workspace, so Take a postcard puts it on the card (a build not
+  // kept as a design has none to keep).
+  $effect(() => {
+    const w = world;
+    if (!w || readonly || !about || !onport) return;
+    const ws = ctx.workspace;
+    const off = w.port.onpose((c) => (ws.camera = c));
+    ws.camera = w.port.pose();
+    return () => {
+      off();
+      untrack(() => (ws.camera = null));
     };
   });
   $effect(() => {
@@ -747,7 +781,7 @@
   }
   function buildFrame() {
     const f = scene?.framing();
-    return f && f.radius_m > 0 ? { about: `design:${recipe.name}`, ...f } : null;
+    return f && f.radius_m > 0 ? { about: about ?? `design:${recipe.name}`, ...f } : null;
   }
   // Hover says what is under the pointer while no button is down; a press that did not move picks or places.
   function stageHover(e: PointerEvent) {
@@ -908,7 +942,7 @@
       <div class="vgroup"><span class="lbl">View style</span>
         <div class="seg" role="group" aria-label="View style">
           <button type="button" aria-pressed={viewStyle === "flat"} onclick={() => (viewStyle = "flat")} data-view="chart">Chart</button>
-          <button type="button" aria-pressed={viewStyle === "3d"} onclick={() => (viewStyle = "3d")} data-view="3d">3D</button>
+          <button type="button" aria-pressed={viewStyle === "3d"} onclick={() => showStyle("3d")} data-view="3d">3D</button>
           <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
           <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
@@ -924,6 +958,7 @@
         <button type="button" class="chip" class:on={cut} aria-pressed={cut} onclick={() => ((cut = !cut), viewStyle === "flat" && (viewStyle = "3d"))} title="Open bays and habitats on this side, so what they hold shows" data-cutaway>Cutaway</button>
         <button type="button" class="chip" disabled title="Sensor views come with sensor parts and their fields of view (CM13 part 3)">Sensor views</button>
         <button type="button" class="chip" onclick={doUndo} title="Undo (Ctrl+Z)" data-undo>Undo</button>
+        {#if onport}<button type="button" class="chip" disabled={!about || viewStyle === "flat"} onclick={(e) => e.currentTarget.dispatchEvent(new CustomEvent("sse:take-postcard", { bubbles: true }))} title={!about ? "Keep the build as a design first: a postcard draws a kept design" : viewStyle === "flat" ? "A postcard is taken in 3D or Wireframe" : "Take a postcard: this build from this camera, in this look, kept on a card"} data-take-postcard>Take a postcard</button>{/if}
       {/if}
     </div>
     {#if !readonly && viewStyle !== "flat"}
@@ -1141,6 +1176,8 @@
           <div class="bar fig"><div class="t"><span>Room aboard</span></div><div class="left">{m3(layout.totals.habitat_m3)}</div></div>
           <div class="bar fig"><div class="t"><span>Radiator</span></div><div class="left">{sayNumber(layout.totals.radiator_m2, 0, { decimals: 0 })} m²</div></div>
           <div class="bar fig"><div class="t"><span>Size</span></div><div class="left">{sayNumber(layout.length_m, 0, { decimals: 1 })} m long</div></div>
+          <!-- SN1: the lenses the build's sensor parts give, as the kernel's ship_sums works them out from each instrument's span. -->
+          <div class="bar fig" data-sensors title={sums?.sensors?.map((x) => x.label ?? x.kind).join(", ")}><div class="t"><span>Sensors see</span></div><div class="left" class:muted={!sums?.bands}>{sensorWords(sums) || "eyes only"}</div></div>
         {/if}
       </div>
       <div class="shop">

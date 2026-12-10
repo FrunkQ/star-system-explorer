@@ -29,6 +29,8 @@ export interface PhotoOptions {
   air?: AirFacts | null;
   /** The world's aurora, as the globe runtime takes it (runtime.ts `GlobeRunOptions.aurora`). */
   aurora?: GlobeRunOptions["aurora"];
+  /** The camera's brightness over the recipe's exposure (runtime.ts `GlobeRunOptions.exposure_scale`); absent: 1. */
+  exposure_scale?: number;
   label: string;
   lon: number;
   lat: number;
@@ -90,8 +92,8 @@ export async function photograph(o: PhotoOptions): Promise<Photo> {
     const prepared = o.prepared?.(o.globe, colour, exaggeration) ?? prepare(o.globe, colour, exaggeration);
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
-    const { scene, camera } = globeScene({ shown: prepared, plan: pl, lon: o.lon, lat: o.lat, air: atm ? airPhys : null, aurora, shape: null });
+    const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (o.aurora.exposure ?? auPass.exposure) === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), luxOfStar(o.aurora.star), Number(auPass.lift_target ?? 0.6)) : null;
+    const { scene, camera } = globeScene({ shown: prepared, plan: pl, lon: o.lon, lat: o.lat, air: atm ? airPhys : null, aurora, shape: null, exposure_scale: o.exposure_scale ?? 1 });
     const most = Math.max(1, Math.min(32, Math.round(o.frames)));
     const got = await drawStill(scene, camera, { width: o.size, height: o.size, frames: most, budget_ms: Math.max(0, (o.budget_ms ?? 6000) - (performance.now() - t0)), ...(o.onProgress ? { onProgress: o.onProgress } : {}) });
     if (got) {

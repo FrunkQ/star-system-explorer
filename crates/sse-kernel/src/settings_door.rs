@@ -60,10 +60,20 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_climate::ClimateSettings>(&["climate"], true),
     read::<sse_surface::ground::GroundSettings>(&["ground"], false),
     read::<sse_surface::landforms::LandformTable>(&["landforms"], false),
+    read::<sse_surface::measured::GroundTable>(&["real_ground"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
+    read::<crate::tech::Tech>(&["tech"], false),
     read::<sse_nav::build::ShipParts>(
-        &["palette", "ship_design", "builds", "station_design", "tech"],
+        &[
+            "palette",
+            "ship_design",
+            "builds",
+            "station_design",
+            "tech",
+            "sensors",
+            "designs",
+        ],
         false,
     ),
 ];

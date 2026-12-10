@@ -260,3 +260,41 @@ test("GU1 eye looks: rays meet level ground where they should, and the sky above
   }
   assert.ok(looks.some((l) => l.hit) && looks.some((l) => !l.hit));
 });
+
+test("camera meter (9 Dec 2026): an airless world at noon, half black sky, half sunlit ground, is not blown out", () => {
+  const R = 1.737e6;
+  const ga = groundAir(null, R);
+  const lux = sunLux(1, 1.496e11, 5772);
+  const sun = [0, 0, 1];
+  const looks: ViewSample[] = [];
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 6; i++) {
+      const el = ((j < 2 ? -20 : 10) * Math.PI) / 180;
+      const az = ((i - 2.5) * 10 * Math.PI) / 180;
+      const d = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+      looks.push({ d, hit: d[2]! < 0 ? { dist_m: 1.7 / -d[2]!, z_m: 0, n: [0, 0, 1], albedo: 0.12 } : null });
+    }
+  const k = adaptedExposureView(ga, 6, sun, 1.7, looks, lux);
+  // The ground's value on screen: albedo × sun / π × exposure; grey ground under a 45° sun shows at 0.18 × 0.707 / π × 6.
+  const ground = ((0.12 * 1) / Math.PI) * k;
+  const grey = ((0.18 * Math.SQRT1_2) / Math.PI) * 6;
+  // A camera's meter puts the scene about a stop over grey with half the frame black; the log-average opened it about
+  // a thousandfold (Alex's white Moon).
+  assert.ok(ground > 0.5 * grey && ground < 4 * grey, `ground at ${(ground / grey).toFixed(2)} × grey (exposure ${k})`);
+  assert.ok(k < 30, `exposure ${k}`);
+  // Night, no lamp: the night sky's light (camera.ts AUTO_RANGE) opens far, but the adapted key keeps it under grey.
+  const night = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, lux, undefined, 3e-4 / lux);
+  const starlit = ((0.12 * 3e-4) / lux / Math.PI) * night;
+  assert.ok(starlit > 0.02 * grey && starlit < grey, `starlit ground at ${(starlit / grey).toFixed(3)} × grey`);
+});
+
+test("camera meter: a lamp's pool counts by its share of the frame", async () => {
+  const { meterLuminance } = await import("../src/camera.ts");
+  assert.equal(meterLuminance([{ L: 1, w: 1 }, { L: 0, w: 1 }]), 0.5, "linear light, not logs");
+  assert.equal(meterLuminance([]), 0);
+  const ga = groundAir(null, 3.39e6);
+  const looks: ViewSample[] = [{ d: [1, 0, -0.5], hit: { dist_m: 3, z_m: 0, n: [0, 0, 1], albedo: 0.2 } }];
+  const dark = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8);
+  const lit = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8, [{ L: 1e-3, share: 0.2 }]);
+  assert.ok(lit < dark / 100, `a bright pool closes the camera down (${lit} vs ${dark})`);
+});

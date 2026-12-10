@@ -1,0 +1,18 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "open_universe", "id": "push1", "seed": "push1"},
+  {"op": "keep_design", "design": {"format": "sse.design/1", "id": "wayfarer", "name": "Wayfarer", "class": "ship", "made": {"build": {"format": "sse.build/1", "name": "Wayfarer", "parts": [{"key": "h", "part": "habitat-4m"}, {"key": "r", "part": "local.ring", "on": "h", "place": "front"}, {"key": "t", "part": "kestrel.torch", "on": "h", "place": "behind"}]}}, "fit_out": {"fittings": {"seat": 2}}}, "source": "contract", "at_s": 0},
+  {"op": "plan_push", "pick": ["designs/wayfarer"], "packs": [
+    {"place": "store", "pack": {"format": "sse.pack/2", "id": "kestrel.drives", "version": "1.2.0", "kind": ["universe"], "licence": "CC-BY-4.0", "provides": {"other": {"palette": {"parts": [{"id": "kestrel.torch", "name": "Torch", "kind": "engine"}]}}}}},
+    {"pack": {"format": "sse.pack/2", "id": "local.frontier", "version": "0.0.1", "kind": ["universe"], "licence": "CC-BY-4.0", "provides": {"other": {"palette": {"eras": [{"id": "local.frontier-era", "level": 6}], "parts": [{"id": "local.ring", "name": "Ring", "kind": "habitat", "era": "local.frontier-era"}, {"id": "local.spare", "name": "Spare", "kind": "tank"}]}, "postcard_sets": [{"id": "local.views", "name": "Views"}]}}}}
+  ]},
+  {"op": "plan_push", "pick": ["designs/wayfarer"], "packs": [
+    {"place": "store", "pack": {"format": "sse.pack/2", "id": "kestrel.drives", "version": "1.2.0", "kind": ["universe"], "licence": "CC-BY-4.0", "provides": {"other": {"palette": {"parts": [{"id": "kestrel.torch", "name": "Torch", "kind": "engine"}]}}}}},
+    {"pack": {"format": "sse.pack/2", "id": "local.frontier", "version": "0.0.1", "kind": ["universe"], "licence": "CC-BY-4.0", "provides": {"other": {"palette": {"eras": [{"id": "local.frontier-era", "level": 6}], "parts": [{"id": "local.ring", "name": "Ring", "kind": "habitat", "era": "local.frontier-era"}]}}}}}
+  ], "make": {"id": "alex.frontier", "version": "0.1.0", "title": "Frontier Yards", "maker": {"name": "Alex", "handle": "alex"}, "figures": {"designs/alex.wayfarer": {"crew": 2}}}},
+  {"op": "plan_push", "pick": ["postcard_sets/local.views", "designs/no-such"], "packs": [
+    {"pack": {"format": "sse.pack/2", "id": "local.frontier", "version": "0.0.1", "kind": ["universe"], "licence": "CC-BY-4.0", "provides": {"other": {"postcard_sets": [{"id": "local.views", "name": "Views"}]}}}}
+  ]},
+  {"op": "plan_push", "pick": ["designs/wayfarer"], "make": {"id": "local.frontier", "version": "0.1.0"}},
+  {"op": "plan_push", "pick": ["designs/wayfarer"], "packs": [{"place": "somewhere", "pack": {}}]}
+]

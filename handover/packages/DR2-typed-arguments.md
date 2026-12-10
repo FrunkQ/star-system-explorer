@@ -68,10 +68,17 @@ Every `Response::Error` gains three fields:
 Codes stay as they were, so screens that branch on a code (MakeSystem's `already_adopted`) still
 work. They should branch on `kind` from now on.
 
-**Golden change, on purpose (core lane):** 175 error lines gain `kind` and `op` (and `arg` where
-known): 116 in `tests/golden/contract.jsonl`, the rest in area files (after merging main on 9 Dec, with the
-permission check's `not_permitted` lines, kind `refused`). No message changed wording, and nothing else
-moved. This was checked line by line by a script that compares each line with the three fields removed.
+**Golden change, on purpose (core lane):** 182 error lines gain `kind` and `op` (and `arg` where
+known), in `tests/golden/contract.jsonl` and 26 area files. This was re-blessed on 10 Dec at this PR's
+turn, after merging main: the V3 importer, the touches column, fly, part checks, and the permission
+check's `not_permitted`. No message changed wording, and nothing else moved. A script checked this
+line by line, comparing each line with the three fields removed. New codes from main got their kinds:
+`not_permitted`, `cannot_fly` refused; `already_imported` conflict; `needs_files` needs_setup;
+`record` failed.
+
+Typed on the way in from main: `fly`'s `ship` (a `ShipArg`) and `nav`. A kept design's ship reads
+through `nav::made`, so `ship_sums`, `keep_design` and the part checks name a bad ship record the same
+way.
 
 ## `gm` gives way to `needs` (agreed with "Build one permission check")
 

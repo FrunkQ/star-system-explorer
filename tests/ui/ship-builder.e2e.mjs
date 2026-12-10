@@ -227,6 +227,37 @@ try {
       assert.ok(!wide, "no sideways scroll on a phone");
     }
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "nothing written");
+
+    // A postcard of a kept design (push to the store: a ship pack's picture comes from the one camera). Keep the build,
+    // take a postcard from the build camera, and the wall draws its front live: the ship builder off screen.
+    if (!phone) {
+      await b.locator("[data-keep-build]").click();
+      await gm.locator("[data-builder-screen] .note", { hasText: "is kept as a design" }).waitFor({ timeout: 30000 });
+      await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) >= 1, null, { timeout: 60000 });
+      await gm.waitForTimeout(1500);
+      await b.locator("[data-take-postcard]:not([disabled])").click();
+      const drawn = gm.locator("[data-postcard-drawn]");
+      await Promise.race([drawn.waitFor({ timeout: 90000 }), gm.locator("[data-postcard-why]").waitFor({ timeout: 90000 })]);
+      if (!(await drawn.count())) throw new Error(`the ship's postcard was not drawn: ${await gm.locator("[data-postcard-why]").innerText()}`);
+      await shot("postcard", "[data-postcard-drawn]");
+      // Something of the ship is on it: not one flat colour.
+      const spread = await drawn.evaluate((c) => {
+        const s = document.createElement("canvas");
+        s.width = 32;
+        s.height = 32;
+        const x = s.getContext("2d");
+        x.drawImage(c, 0, 0, 32, 32);
+        const d = x.getImageData(0, 0, 32, 32).data;
+        let lo = 765, hi = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = d[i] + d[i + 1] + d[i + 2];
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+        return hi - lo;
+      });
+      assert.ok(spread > 60, `the postcard shows the ship, not a flat colour (spread ${spread})`);
+    }
     assert.deepEqual(errors, []);
     await browser.close();
     console.log(`ship builder ok (${vp})`);

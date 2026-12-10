@@ -1,8 +1,9 @@
 // A world's level-0 surface tiles and air, as the Body globe draws them, kept per system and body for the page's life
 // (they take about a second to build). Shared by the Body view and the body card's pictures, so a world is built once.
-import { KeptStore, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
-import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, readTrueFace, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type FaceReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
+import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type TrueTexture } from "../../../renderer/src/index.ts";
 
 export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string };
 
@@ -140,35 +141,25 @@ export async function loadSurface(ctx: ViewContext, system: string, address: str
 // world the face reader marks as decks (`decks: true`, its outermost layer a cloud deck) gets one; any other world
 // keeps its tiles' own colours and relief.
 export type Decks = { tex: TrueTexture; flow?: AirFlow };
-// Kept in the one screen store (KR2c) under the world's picture key: an edit to the giant reads its face again; an
-// edit elsewhere keeps it. Before, a giant's decks were kept for the page's life whatever changed.
-const decks = new KeptStore("giant-decks", 32);
-const NO_DECKS = { none: true } as const;
-
-/** The decks already read for this body (undefined: not asked yet; null: not a giant, or none could be read). */
-export function decksKept(system: string, address: string): Decks | null | undefined {
-  const v = decks.last<Decks | typeof NO_DECKS>(`${system}|${address}`);
-  return v === undefined ? undefined : v === NO_DECKS ? null : (v as Decks);
-}
-
 /** Whether a surface is a giant's cloud deck (the kernel's outermost layer), so its decks are worth reading. */
 export const isDecks = (s: Surface | null | undefined): boolean => s?.kind === "cloud-deck";
 
-/** A giant's decks, read once for what it is drawn from (concurrent asks share the read); null for a world with ground. */
-export async function loadDecks(ctx: ViewContext, system: string, address: string): Promise<Decks | null> {
-  const stamp = `${keyOf(ctx.session, "", "")}|${(await ctx.session.pictureKey?.(system, address)) ?? ""}`;
-  const failed = { failed: true } as const;
-  const v = await decks.read<Decks | typeof NO_DECKS | typeof failed>(
-    `${system}|${address}`,
-    stamp,
-    async () => {
-      const read = await readTrueFace(ctx.session as unknown as FaceReader, system, address).catch(() => failed);
-      if (read === failed) return failed;
-      const look = read as Exclude<typeof read, typeof failed>;
-      return typeof look !== "string" && (look as { decks?: boolean }).decks === true ? { tex: look.tex, ...(look.flow ? { flow: look.flow } : {}) } : NO_DECKS;
-    },
-    // A read that failed is not kept: the next ask tries again.
-    { keep: (x) => x !== failed },
-  );
-  return v === NO_DECKS || v === failed ? null : (v as Decks);
+/**
+ * A giant's decks as the one True store holds them (true-store.ts), told to `fn` now and each time a better face takes
+ * their place there (its coloured decks first, then its storms and stirring); returns the way to stop. The store reads
+ * the world if no view has yet. Before 9 Dec 2026 the Body screen and the card read a giant's face a second time for
+ * themselves (`loadDecks`), the whole read over again behind the store's, so their globes stayed on the grey deck
+ * tiles for tens of seconds after the system chart already had the colours.
+ */
+export function followDecks(ctx: Pick<ViewContext, "session">, system: string, address: string, label: string, fn: (d: Decks | null) => void): () => void {
+  const key = `${system}|${address}`;
+  const tell = () => {
+    const t = trueSurfaces.get(key);
+    const flow = trueAirs.get(key)?.flow;
+    fn(t && typeof t !== "string" ? { tex: t, ...(flow ? { flow } : {}) } : null);
+  };
+  const stop = onTrue(key, tell);
+  tell();
+  void readTrueWorld(ctx, system, address, label);
+  return stop;
 }

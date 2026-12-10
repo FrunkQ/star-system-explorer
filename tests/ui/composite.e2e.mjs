@@ -76,7 +76,18 @@ try {
   await ready(gm);
   await openFold();
   await band.getByRole("button", { name: "Visible", exact: true }).click();
-  await gm.locator("[data-composite-stack]").waitFor({ state: "detached" });
+  await gm.locator("[data-composite-stack]").waitFor({ state: "detached" }).catch(async (e) => {
+    // Said if it fails (red twice on CI, 9 Dec 2026, never here): what the switch says, what the device keeps, where the
+    // page is, so the next red tells whether the press was lost or the lens was put back after it.
+    const said = await gm.evaluate(() => ({
+      hash: location.hash,
+      band: document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-band"),
+      pressed: [...document.querySelectorAll(".viewbar [role=group][aria-label=Lens] [aria-pressed=true]")].map((b) => b.textContent?.trim()),
+      kept: Object.fromEntries(Object.keys(localStorage).filter((k) => /lens|view/.test(k)).map((k) => [k, localStorage.getItem(k)?.slice(0, 160)])),
+      galaxy: !!document.querySelector("[data-galaxy-3d]"),
+    }));
+    throw new Error(`${e.message}\n${JSON.stringify(said)}`);
+  });
 
   // A phone lays at most two bands, and says why on the third.
   const phone = await browser.newContext({ ...devices["Pixel 7"] });
