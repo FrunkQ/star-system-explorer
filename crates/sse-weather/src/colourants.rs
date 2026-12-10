@@ -323,8 +323,7 @@ pub fn drawn_factor(c: &Conditions, r: &Colourant) -> f64 {
 
 /// A giant's equilibrium temperature from its starlight and Bond albedo, K.
 pub fn t_eq_k(c: &Conditions) -> f64 {
-    let sigma = sse_physics::constant_or_shipped("sigma_SB").expect("the data sheet's sigma_SB");
-    m::pow(c.absorbed_w_m2().max(0.0) / sigma, 0.25)
+    c.t_eq_k()
 }
 
 /// The share of the air that is not hydrogen or helium, by molecules.

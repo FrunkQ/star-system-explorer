@@ -179,7 +179,7 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:0"
     },
     {
-      "digest": "2b74c551bce923ea834ad09506ef2ba251a7d6056dc9f88799a23d1458878aaf",
+      "digest": "ac3cf97d045813728b5cd85fdee888a2cb94c2cdb39c0e46845b123683c6d135",
       "regimes": [
         "stagnant-lid",
         "cold-ice-lid",
@@ -197,7 +197,7 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:1"
     },
     {
-      "digest": "d7c068a66c1b60a01192ddcc61f7ebdad52100f4f68c2d873a66f3e207758eaa",
+      "digest": "d17174abd1d49f45fd9e83f921034a572ee94e9cad8198c10fb5ad8eade6503b",
       "regimes": [
         "stagnant-lid",
         "stagnant-lid",
