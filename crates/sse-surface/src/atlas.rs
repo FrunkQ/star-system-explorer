@@ -584,6 +584,25 @@ impl Atlas {
         Some(self.settings.nyquist * sp / 1000.0)
     }
 
+    /// L7: on a real world, the root mean square height of the fill at `wavelength_m` at a direction, metres, and
+    /// how it shrinks with size (the fill's Hurst exponent): the same rule the heights carry finer than the map
+    /// (fudge L7-fill), so ground drawn finer than the kernel's floor keeps the roughness its place's slope gives it.
+    /// None on a generated world, or at a wavelength the map itself holds.
+    pub fn fill_rms_at(&self, d: [f64; 3], wavelength_m: f64) -> Option<(f64, f64)> {
+        let mw = self.measured.as_ref()?;
+        let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        if !(wavelength_m > 0.0 && wavelength_m < top) {
+            return None;
+        }
+        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+        let corner = self.fill.corner_m;
+        let rms = self.fill.slope_gain
+            * slope
+            * corner
+            * m::pow((wavelength_m / corner).min(1.0), self.fill.hurst);
+        Some((rms, self.fill.hurst))
+    }
+
     /// L7: a measured level's own sample spacing at the face centre, metres (its files keep their own grid,
     /// whatever this atlas's tile size).
     fn measured_spacing_m(&self, mw: &crate::measured::Measured, level: u8) -> f64 {
@@ -1878,7 +1897,12 @@ impl Atlas {
             self.regime_age_myr
         };
         let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
-        let a = match feats.plains_at(d, rk) {
+        // A real world's own lava plains (L7: its named maria where the map is smooth) stand in for the generated
+        // plains its map resolves and so drops.
+        let plains = feats
+            .plains_at(d, rk)
+            .or_else(|| self.measured.as_ref().and_then(|mw| mw.lava_plains_at(d)));
+        let a = match plains {
             Some(t) if !liquid => {
                 // Lava plains; an ice world's floods are refrozen ice.
                 mat_override = Some(if self.ice_ground { 3 } else { 0 });

@@ -255,3 +255,38 @@ fn real_places_carry_their_iau_names() {
         .any(|x| x["feature"] == id.as_str() && x["name"] == "Nix Olympica");
     assert!(typed, "{}", reg["renames"]);
 }
+
+/// Below the kernel's floor a real mountain face is drawn as rough as the measured map's own slopes make it (the
+/// L7 fill), not with a material's half-metre bumps (the live Everest finding of 10 Dec: Land drew a flat tilted
+/// slab with straight edges). The Khumbu face is tens of metres rough at the floor; the Kansas plains stay small.
+/// Without `character_at` both read the material's own roughness, under a metre, and this fails.
+#[test]
+fn real_mountains_stay_rough_below_the_floor() {
+    let mut k = open_sol(&[]);
+    let earth = address_of(&mut k, "Earth");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"read_ground_character","system":SOL,"body":earth,"quick":true,
+            "points":[[27.85, 86.925], [38.5, -98.5]]}),
+    );
+    assert_eq!(r["type"], "ground_read", "{r}");
+    let p = &r["ground"]["points"];
+    let rough = |i: usize| p[i]["character"]["roughness_m"].as_f64().unwrap_or(0.0);
+    println!(
+        "roughness at the floor: Everest {:.1} m, Kansas {:.2} m",
+        rough(0),
+        rough(1)
+    );
+    assert!(rough(0) > 10.0, "Everest at the floor: {}", p[0]);
+    assert!(
+        p[0]["why"][0].as_str().unwrap().contains("L7 fill"),
+        "{}",
+        p[0]
+    );
+    assert!(
+        rough(1) < rough(0) / 5.0,
+        "Kansas {} vs Everest {}",
+        p[1],
+        p[0]
+    );
+}
