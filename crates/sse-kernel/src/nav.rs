@@ -665,6 +665,11 @@ pub(crate) struct FlyAsk<'a> {
     pub stops: &'a [sse_nav::canfly::Stop],
     pub cargo_t: Option<f64>,
     pub depart_s: Option<f64>,
+    /// How long a stop may wait for its window, days (`can_fly`), when
+    /// shorter than the pack's.
+    pub window_days: Option<f64>,
+    /// One leg per stop, no stops between (`can_fly`).
+    pub direct: bool,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -675,7 +680,15 @@ fn fly_prep(
     a: &FlyAsk,
     to: Option<&str>,
 ) -> Result<(sse_nav::NavSettings, NavSystem, sse_nav::Ship, f64), Response> {
-    let s = nav_settings();
+    let mut s = nav_settings();
+    if let Some(w) = a.window_days {
+        if !(w.is_finite() && w >= 0.0) {
+            return Err(bad("window_days: days, 0 or more"));
+        }
+        let own = &mut s.voyage.in_system.window_days;
+        *own = own.min(w);
+    }
+    s.voyage.in_system.direct = a.direct;
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);

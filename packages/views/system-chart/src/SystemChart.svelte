@@ -754,7 +754,8 @@
           none++;
           noneWhy = String(t);
           // No face after all: the quick one does not stay in its place.
-          if (surfaces.get(s.address) === trueRough.get(key)) surfaces = new Map([...surfaces].filter(([a]) => a !== s.address));
+          const rough = trueRough.get(key);
+          if (rough && surfaces.get(s.address) === rough) surfaces = new Map([...surfaces].filter(([a]) => a !== s.address));
         }
         const a = trueAirs.get(key);
         if (a && airs.get(s.address) !== a) airs = new Map(airs).set(s.address, a);
