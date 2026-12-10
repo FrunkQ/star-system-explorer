@@ -5,7 +5,8 @@
  */
 export type ArgInfo = { name: string, 
 /**
- * The Rust type as written (`Option<String>`, `i64`, `serde_json::Value`).
+ * Its type as callers read it (`number (metres)`, `date (universe
+ * seconds)`, `list of text`, `NavSystem`).
  */
 type: string, 
 /**
@@ -15,4 +16,12 @@ optional: boolean,
 /**
  * What it is, when its field says (empty when it does not).
  */
-doc: string, };
+doc: string, 
+/**
+ * `universe` or `from_parent` when it is a date.
+ */
+date?: string, 
+/**
+ * Paths inside it that are universe dates.
+ */
+dates?: Array<string>, };

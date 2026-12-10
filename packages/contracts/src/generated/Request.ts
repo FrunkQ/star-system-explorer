@@ -14,13 +14,24 @@ import type { SkyCone } from "./SkyCone";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 
-export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, 
+export type Request = { "op": "hello" } | { "op": "load_stack", packs: unknown[], } | { "op": "pack_fingerprint", packs?: unknown[], } | { "op": "plan_push", 
 /**
- * What this seat may send and what applies without asking (`may_send`, `auto_approve`, as the seat plan's
- * seat), so `send_intent` judges the caller's own intents by the one rule. Absent: the GM sends anything,
- * a player nothing.
+ * What was picked: things as `family/id` (`designs/alex.wayfarer`,
+ * `palette/parts/alex.ring`) or a whole pack as `pack:<id>`.
  */
-rules?: { may_send?: string[]; auto_approve?: unknown[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
+pick: Array<string>, 
+/**
+ * Packs to look in besides the built-in ones, bottom first: each
+ * `{pack, place?}`, `pack` an `sse.pack/2` document and `place` one
+ * of `app`, `store`, `mine`, `file` (left out: read from its id:
+ * `sse.` app, `local.` and `campaign.` mine, else file).
+ */
+packs?: { pack: unknown, place?: "app" | "store" | "mine" | "file" }[], 
+/**
+ * Make the pack too: `{id, version, title?, summary?, licence?,
+ * maker?, fan_setting?, changes?, built_on?, figures?}`.
+ */
+make?: unknown, } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
 /**
  * Also give each event's fact changes at exactly this address (the ship's Log names what a refit
  * changed). Off by default, so the plain answer is unchanged.
@@ -199,7 +210,13 @@ picture_keys?: boolean, } | { "op": "body_result", system: string, body: string,
  * its real name, four facts, ends, strip and what it breaks, the
  * recommendation and which wish decided it, and the push slider's marks.
  */
-aim?: "hold" | "dock" | "land" | "fly_past", dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], sensor?: string, 
+aim?: "hold" | "dock" | "land" | "fly_past", dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], 
+/**
+ * With `from`: stand this far from the body's centre (au, the
+ * ecliptic frame) instead of just beside it, so the body is seen:
+ * a moon's place round its planet (NAV carries no moons).
+ */
+offset_au?: [number, number, number], sensor?: string, 
 /**
  * The system an inline `nav` is, so the view's `frame` can be
  * keyed (needs an open universe); the Sol fixture's is measured.
@@ -245,7 +262,11 @@ id?: string, withdraw?: boolean, writer?: string, reason?: string,
 /**
  * The import or pack it comes from, for "Why?".
  */
-source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
+/**
+ * The year to read it at (else the part's own).
+ */
+year?: bigint, } | { "op": "check_set", pack: unknown, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
@@ -269,16 +290,57 @@ aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?:
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
+/**
+ * The longest each stop may wait for its window, days (default: the
+ * pack's in-system window). A shorter wait is a narrower, quicker search.
+ */
+window_days?: number, 
+/**
+ * Judge each stop as one leg straight there, with no refuelling
+ * stops between (as `fly` commits them); a much smaller search.
+ */
+direct?: boolean, fixture?: string, nav?: unknown, system?: string, at_s?: number, } | { "op": "places_for", ship: unknown, from: string, body: string, known?: Array<{ kind: "construct" | "site", id: string, name: string, r_m?: number }>, cargo_t?: number, depart_s?: number, fixture?: string, nav?: unknown, system?: string, at_s?: number, 
 /**
  * The course list's dials and window (as `plan_route`), so each
  * place is worded from the course the list recommends.
  */
-dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, window_days?: number, } | { "op": "commit_flight", construct: string, legs: unknown[], accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "change_flight", construct: string, change: string, when_s: bigint, to?: unknown, 
+dials?: { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }, window_days?: number, } | { "op": "commit_flight", construct: string, legs: unknown[], accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "fly", construct: string, 
+/**
+ * A ship template id or a ship record, as `can_fly` takes it (the
+ * GM's own numbers). Absent: the construct's own ship, from its
+ * `construct.design` (summed as `ship_sums` sums it) or its
+ * `construct.nav_ship` template.
+ */
+ship?: unknown, 
+/**
+ * Where it starts (a body address or name).
+ */
+from: string, 
+/**
+ * The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds).
+ */
+stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past", hold_days?: number }>, 
+/**
+ * `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg.
+ */
+drive?: string, 
+/**
+ * The longest leg it takes, waiting included, days.
+ */
+max_leg_days?: number, 
+/**
+ * When it is free to leave the first place (universe seconds).
+ */
+depart_s: bigint, 
+/**
+ * The thrust for torch legs, g (as `commit_flight`).
+ */
+accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "change_flight", construct: string, change: string, when_s: bigint, to?: unknown, 
 /**
  * Say what the change would do (for cancel: `does` and `risk`) and write nothing.
  */
-dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template: string, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
+dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, } | { "op": "templates" } | { "op": "create", template: string, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
@@ -398,7 +460,7 @@ fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<s
  * whether every leg must run along one. The record's links come in
  * as `audience` knows them (absent: the GM).
  */
-links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
+links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "keep_thing", address: string, reason: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
 /**
  * The parent's name, for forms that follow it.
  */

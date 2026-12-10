@@ -1942,7 +1942,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -2376,11 +2376,11 @@ fn intents_through_the_api() {
             "set_values",
             "withdraw",
             "restore",
-            "rename",
             "set_naming",
             "adopt",
             "write",
             "add_note",
+            "rename",
             "set_campaign_now",
             "hail"
         ]
@@ -2858,7 +2858,7 @@ fn traveller_pack_reads_codes_through_the_kernel() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     for (f, v) in [
@@ -2923,7 +2923,7 @@ fn traveller_sensors_move_a_world_up_the_ladder() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let world = "u:trav/sys:0/body:3";
@@ -3001,7 +3001,7 @@ fn traveller_stock_ships_are_templates_that_sense() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let t = send(serde_json::json!({"op": "templates"}));
@@ -3101,7 +3101,7 @@ fn a_sector_imports_as_grown_systems() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "kestrel", "seed": "k"}));
     let text =
@@ -3487,7 +3487,7 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     // A drafted table: worlds by mass alone (the shipped atlas also wants
     // makeup facts that formation does not publish yet).
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],
@@ -3755,8 +3755,26 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let sensors = &traveller["provides"]["other"]["sensors"];
-    let kinds = sensors["kinds"].as_array().unwrap();
+    let all = sensors["kinds"].as_array().unwrap();
+    // SN1: the combined suites (Alex 7 Dec) list several instruments, each one
+    // a real instrument `detect` reads; the twelve kinds are tested below and
+    // every suite instrument must compute a range too.
+    let kinds: Vec<serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instrument").is_some())
+        .cloned()
+        .collect();
     assert_eq!(kinds.len(), 12);
+    let suites: Vec<&serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instruments").is_some())
+        .collect();
+    assert_eq!(suites.len(), 5);
+    for s in &suites {
+        let list = s["instruments"].as_array().unwrap();
+        assert!(!list.is_empty(), "{s}");
+        assert!(s["range_band"].is_string(), "{s}");
+    }
     // A 200-tonne ship 1 au from a Sun-like star: sunlit hull, warm radiators,
     // a transponder, a radar cross-section and its mass.
     let au = 1.495978707e11;
@@ -3809,6 +3827,32 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     // The gravimetric grid finds a ship's mass only close by.
     assert!(by("gravimetric")["range_m"].as_f64().unwrap() < 1.0e5);
+    for s in &suites {
+        let list = s["instruments"].clone();
+        let r = send(
+            serde_json::json!({"op": "detect", "targets": [ship(1.0e7)], "sensors": list,
+            "range_bands": sensors["range_bands"]}),
+        );
+        assert_eq!(r["type"], "detected", "{}: {r}", s["id"]);
+        let ds = r["detections"].as_array().unwrap();
+        assert_eq!(
+            ds.len(),
+            s["instruments"].as_array().unwrap().len(),
+            "{}",
+            s["id"]
+        );
+        for d in ds {
+            // A magnetometer finds nothing on a hull with no magnetic moment: 0 m is its honest range here.
+            let range = d["range_m"].as_f64().unwrap();
+            let field = d["method"] == "magnetometer";
+            assert!(
+                range.is_finite() && (range > 0.0 || field && range == 0.0),
+                "{}: {d}",
+                s["id"]
+            );
+            assert_eq!(d["range_source"], "computed", "{}: {d}", s["id"]);
+        }
+    }
 }
 
 /// ND2: light through gas reads each gas's absorption from the data sheet
@@ -4042,7 +4086,7 @@ fn the_traveller_pack_stacks_on_the_apps_opening_packs() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("traveller")]}));
+        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "k", "seed": "k"}));
     let m = send(serde_json::json!({"op": "sector_map", "scope": "u:k", "at_s": 0}));
@@ -4068,7 +4112,7 @@ fn ship_readiness_follows_status_tags_through_visible_triggers() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), traveller.clone()]}));
+        pack("base-physics"), pack("base-time"), pack("base-manifest"), traveller.clone()]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "tg9", "seed": "t"}));
     let make = |send: &mut dyn FnMut(serde_json::Value) -> serde_json::Value, t: &str| {
@@ -4193,6 +4237,8 @@ fn the_traveller_weapons_reach_their_game_bands() {
         &serde_json::json!({"op": "load_stack", "packs": [
             serde_json::from_str::<serde_json::Value>(
                 &std::fs::read_to_string(root().join("packs/base-physics/pack.json")).unwrap()).unwrap(),
+            serde_json::from_str::<serde_json::Value>(
+                &std::fs::read_to_string(root().join("packs/base-manifest/pack.json")).unwrap()).unwrap(),
             pack.clone()]})
         .to_string(),
     );

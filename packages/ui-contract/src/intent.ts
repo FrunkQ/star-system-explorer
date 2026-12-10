@@ -139,7 +139,7 @@ export function checkIntent(i: Intent): string | null {
   if (i.kind === "stack_packs") {
     if (!Array.isArray(i.packs)) return "packs must be a list";
     for (const p of i.packs as { id?: unknown; format?: unknown }[]) {
-      if (!p || typeof p !== "object" || typeof p.id !== "string" || p.format !== "sse.pack/1") return "each pack must be an sse.pack/1 document";
+      if (!p || typeof p !== "object" || typeof p.id !== "string" || p.format !== "sse.pack/2") return "each pack must be an sse.pack/2 document";
     }
     return null;
   }
@@ -147,7 +147,7 @@ export function checkIntent(i: Intent): string | null {
     if (i.pack === null) return null;
     const p = i.pack as { id?: unknown; format?: unknown };
     if (typeof p !== "object" || Array.isArray(p) || typeof p.id !== "string") return "physics pack must be a pack document";
-    if (p.format !== "sse.pack/1") return "physics pack must be sse.pack/1";
+    if (p.format !== "sse.pack/2") return "physics pack must be sse.pack/2";
     return null;
   }
   if (i.kind === "scan_toggle") {

@@ -27,6 +27,16 @@ export async function go(page, id) {
     const fold = page.locator("[data-rail-fold]").first();
     if ((await fold.count()) && (await fold.isVisible()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
   };
+  // "system" is the system's own chart: from a world, go up by the back door first, since the world rail's In space
+  // (ERISE3) is the same screen framed on the world, in True.
+  if (id === "system") {
+    await unfold();
+    const inSpace = page.locator('.rail [data-go="system"]:visible', { hasText: "In space" }).first();
+    if (await inSpace.count()) {
+      const up = page.locator('.rail [data-go="back"]:visible, .place [data-go="system"]').first();
+      if (await up.isVisible()) await up.click();
+    }
+  }
   const target = page.locator(`.rail [data-go="${id}"]:visible`).first();
   const open = async () => {
     await unfold();

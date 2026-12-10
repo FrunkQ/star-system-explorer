@@ -513,7 +513,7 @@ fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack()
     // show the pack itself loads.
     flow["tests"] = json!([]);
     let campaign = json!({
-        "format": "sse.pack/1", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
+        "format": "sse.pack/2", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "replaces": [{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}],
         "provides": {"flows": [flow], "boxes": [block]}
@@ -971,7 +971,7 @@ fn agreed_departures_apply_only_at_the_value_agreed_and_go_on_the_fudge_list() {
 
     // The campaign's saved pack: the built physics joins it, and an entry it
     // already holds that a set also writes is refused naming both.
-    let campaign = json!({"format": "sse.pack/1", "id": "local.c-1234", "version": "0.3.0",
+    let campaign = json!({"format": "sse.pack/2", "id": "local.c-1234", "version": "0.3.0",
         "kind": ["physics"], "kernel_range": "^0.1", "licence": "Apache-2.0"});
     let r = try_set(&mut k, table_set(agreed.clone()), Some(campaign.clone()));
     assert_eq!(r["pack"]["id"], "local.c-1234", "{r}");

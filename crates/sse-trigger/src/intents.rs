@@ -270,18 +270,6 @@ pub fn builtins() -> Vec<Kind> {
             Kernel,
         ),
         builtin(
-            "rename",
-            "type a name for one layer of a thing (text null: take it away)",
-            vec![
-                field("address", Address, true),
-                field("layer", Text, true),
-                field("text", Any, true),
-                field("at_yr", Number, true),
-            ],
-            true,
-            Kernel,
-        ),
-        builtin(
             "set_naming",
             "choose the scheme that names one layer here and beneath (scheme null: take it away)",
             vec![
@@ -317,6 +305,18 @@ pub fn builtins() -> Vec<Kind> {
                 field("text", Text, true),
                 field("tags", List, false),
                 field("audience", Any, false),
+            ],
+            false,
+            Kernel,
+        ),
+        builtin(
+            "rename",
+            "type a name over any named thing (a world, a feature found on it, a ship): the same rename the GM types; no text puts the drawn or generated name back",
+            vec![
+                field("address", Address, true),
+                field("text", Text, false),
+                field("layer", Text, false),
+                field("at_yr", Number, true),
             ],
             false,
             Kernel,
@@ -681,8 +681,8 @@ impl IntentRegistry {
             }
             "stack_packs" => {
                 for p in o["packs"].as_array().into_iter().flatten() {
-                    if !(p["id"].is_string() && p["format"] == "sse.pack/1") {
-                        return Err("each pack must be an sse.pack/1 document".into());
+                    if !(p["id"].is_string() && p["format"] == "sse.pack/2") {
+                        return Err("each pack must be an sse.pack/2 document".into());
                     }
                 }
             }
@@ -691,8 +691,8 @@ impl IntentRegistry {
                 if !p.is_null() && !(p.is_object() && p["id"].is_string()) {
                     return Err("physics pack must be a pack document".into());
                 }
-                if !p.is_null() && p["format"] != "sse.pack/1" {
-                    return Err("physics pack must be sse.pack/1".into());
+                if !p.is_null() && p["format"] != "sse.pack/2" {
+                    return Err("physics pack must be sse.pack/2".into());
                 }
             }
             _ => {}
@@ -767,14 +767,15 @@ impl Seat {
             rest: BTreeMap::new(),
         }
     }
-    /// The shared table: sees `everyone`, may ask the GM to set a value.
+    /// The shared table: sees `everyone`, may ask the GM to set a value or
+    /// type a name over anything (GU3d: players rename features by over-typing).
     pub fn table() -> Seat {
         Seat {
             id: "table".into(),
             label: "Table".into(),
             audience: "everyone".into(),
             authority: Authority::Player,
-            may_send: vec!["set_value".into()],
+            may_send: vec!["set_value".into(), "rename".into()],
             auto_approve: vec![],
             roles: vec![],
             program: None,
@@ -1006,10 +1007,12 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
         "restore" => serde_json::json!({
             "op": "restore", "address": o["address"], "at_s": secs(&o["at_yr"])
         }),
+        // One rename path (GU3d): any named thing, a layer when given; no text puts the drawn name back.
         "rename" => {
             let mut r = serde_json::json!({
-                "op": "rename", "address": o["address"], "layer": o["layer"], "at_s": secs(&o["at_yr"])
+                "op": "rename", "address": o["address"], "at_s": secs(&o["at_yr"])
             });
+            opt(&mut r, "layer", "layer");
             if let Some(t) = o["text"].as_str() {
                 r["text"] = J::String(t.trim().into());
             }

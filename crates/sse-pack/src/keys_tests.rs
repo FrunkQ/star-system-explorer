@@ -32,7 +32,7 @@ fn every_pack() -> Vec<(String, serde_json::Value)> {
         if f.extension().is_some_and(|x| x == "json") {
             let j: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
-            if j.get("format").and_then(|v| v.as_str()) == Some("sse.pack/1") {
+            if j.get("format").and_then(|v| v.as_str()) == Some("sse.pack/2") {
                 out.push((f.display().to_string(), j));
             }
         }
@@ -144,7 +144,7 @@ fn the_label_lists_agree_with_the_key_table() {
 
 fn manifest(id: &str, other: serde_json::Value, replaces: serde_json::Value) -> PackManifest {
     PackManifest::from_value(&serde_json::json!({
-        "format": "sse.pack/1", "id": id, "version": "0.1.0", "kind": ["universe"],
+        "format": "sse.pack/2", "id": id, "version": "0.1.0", "kind": ["universe"],
         "kernel_range": ">=0.0.0", "licence": "CC0-1.0", "replaces": replaces,
         "provides": { "other": other }
     }))
@@ -245,15 +245,17 @@ fn a_whole_block_key_is_never_a_clash_however_it_is_shaped() {
 fn unread_keys_are_reported_and_known_ones_are_not() {
     let a = manifest(
         "acme.a",
-        serde_json::json!({"sensors": {}, "tags": {}, "acme_mystery": 1}),
+        serde_json::json!({"weapons": {}, "tags": {}, "acme_mystery": 1}),
         serde_json::json!([]),
     );
     assert_eq!(
         keys::unread_words(&[a]),
         [
             "acme.a carries acme_mystery, which nothing reads",
-            "acme.a carries sensors, which nothing reads"
+            "acme.a carries weapons, which nothing reads"
         ]
     );
-    assert_eq!(keys::key("sensors").unwrap().read_by, ReadBy::Nobody);
+    assert_eq!(keys::key("weapons").unwrap().read_by, ReadBy::Nobody);
+    // SN1: ship_sums reads a pack's sensor kinds.
+    assert_eq!(keys::key("sensors").unwrap().read_by, ReadBy::Kernel);
 }

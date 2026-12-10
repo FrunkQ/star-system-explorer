@@ -138,6 +138,9 @@
           {#if role === "added" && editable}
             <button type="button" class="link" onclick={() => propose(`Remove ${p.id}`, info.added.filter((x) => x.id !== p.id))}>Remove…</button>
           {/if}
+          {#if role !== "opening" && ctx.publish && !p.id.startsWith("sse.")}
+            <button type="button" class="link" data-pack-publish={p.id} onclick={() => ctx.publish?.([`pack:${p.id}`])}>Publish to Explorers…</button>
+          {/if}
         </li>
       {/each}
     </ol>

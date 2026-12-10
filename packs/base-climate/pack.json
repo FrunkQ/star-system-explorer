@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-climate",
  "version": "0.1.0",
  "kind": [
@@ -80,6 +80,17 @@
      "hour_steps": 48,
      "whole_year_below": 0.001,
      "source": "SH1: how finely the climate sums the light a body or a ring in the way takes. orbit_steps: points across the stretch of a relative orbit where the two discs can overlap; node_steps: positions of a tilted orbit's turning node, averaged over because the node turns in years to centuries; hour_steps: points across the sunlit half of a day under a ring. Quadrature resolution, not physics (handover/packages/SH1.md). whole_year_below (GA2): when everything in the way takes less than this share of the year's light, each moment's light is the open light times the year's kept share: the year's light stays right and only how the take spreads over the year is dropped; Phobos and Deimos take about 1e-5 of Mars's, and summing them at every moment of 201 ice-age samples cost 1.7 s (handover/packages/GA2-first-visit-speed.md)."
+    },
+    "ocean": {
+     "gyre_contrast_share": 0.2,
+     "boundary_width_km": 300.0,
+     "boundary_reference_beta": 1.8752e-11,
+     "easterly_overturning": false,
+     "eddy_diffusivity_m2_s": 1000.0,
+     "eddy_depth_m": 500.0,
+     "charnock": 0.011,
+     "roughness_iterations": 6,
+     "source": "OC1 heat carried by the surface liquid's currents. Gyres: Sverdrup interior transport curl(tau) / (rho beta) per metre of basin (Sverdrup 1947), returned in a boundary current on the spin's west side (Stommel 1948), its warm or cold water reaching boundary_width_km off the coast where beta is boundary_reference_beta (Earth's at 35 degrees, 2 Omega cos 35 / R; the Gulf Stream and Kuroshio, as observed) and scaled elsewhere by Munk's beta^(-1/3) (Munk 1950). Overturning under the easterlies: Ekman transport -tau_x / (rho f) returned at the temperature of the sea where it sinks (Held 2001; Klinger and Marotzke 2000). Wind stress rho C_D <|V| u> on the climate's 10 m wind, C_D over a sea roughened as Charnock 1955 (alpha 0.011). gyre_contrast_share is the one fitted number (docs/fudges.md): the share of the surface contrast between a gyre's two branches that its whole transport carries."
     },
     "wind10": {
      "gust_share": 0.5,
@@ -650,7 +661,8 @@
      "year_steps": 72,
      "probe_obliquity_deg": 1.0,
      "drawn_inclination_deg": 3.0,
-     "source": "Spin axis s' = alpha (n.s)(s x n), alpha = K (kappa + beta), K = (3/2) E_d GM/(omega a^3), kappa = (1-e^2)^-3/2, beta = g_L (a/a_L)^3 m_L/M (Zeebe 2022 eqs. 1-5; Earth E_d 0.00327381, Table 1). Summer energy over days of at least 275 W/m2 (Huybers 2006). E_d scaled as spin squared, g_L 1 (it reproduces Earth's 50.4 arcsec/yr with the Moon), the linear ice-balance response to summer energy, the 400 kyr window and the drawn sibling inclinations are ours (docs/fudges.md)."
+     "onset_window_yr": 10000.0,
+     "source": "Spin axis s' = alpha (n.s)(s x n), alpha = K (kappa + beta), K = (3/2) E_d GM/(omega a^3), kappa = (1-e^2)^-3/2, beta = g_L (a/a_L)^3 m_L/M (Zeebe 2022 eqs. 1-5; Earth E_d 0.00327381, Table 1). Summer energy over days of at least 275 W/m2 (Huybers 2006). E_d scaled as spin squared, g_L 1 (it reproduces Earth's 50.4 arcsec/yr with the Moon), the linear ice-balance response to summer energy, the 400 kyr window, the drawn sibling inclinations and the 10 kyr window inside which onsets on different ground are one ice age (half of Earth's climatic precession, Berger 1978) are ours (docs/fudges.md)."
     },
     "exchange": {
      "trigger_margin_k": 2.0,

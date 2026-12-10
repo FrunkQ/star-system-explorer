@@ -182,6 +182,34 @@ try {
     await gm.locator("[data-take-off]").click();
     await gm.waitForSelector("[data-surface][data-phase='choose']");
 
+    // A site link with Land open (found by the photoreal shoot): on the same world it is taken (the address bar,
+    // written from the last landing between popstate and hashchange, used to send Land back there), and from another
+    // world the new world draws (the drawing stayed bound to the old world's canvas, and the ground showed blank).
+    const here = decodeURIComponent(await gm.evaluate(() => location.hash));
+    const sys = here.match(/u:[^/~?]+\/sys:[^/~?]+/)[0];
+    const earth = here.match(/u:[^/~?]+\/sys:[^/~?]+\/body:[^/~?]+/)[0];
+    const link = (w, site) => `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(w)}~surface?site=${site}`;
+    const landHere = async () => {
+      await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 30000 });
+      await gm.locator("[data-land]").click();
+      await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
+      if (await gm.locator("[data-skip]").count()) await gm.locator("[data-skip]").click();
+      await gm.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
+    };
+    await gm.evaluate((h) => (location.hash = h), link(earth, "12.5,77"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "12.50,77.00", null, { timeout: 30000 });
+    await landHere();
+    // Away to the world's Body screen and back by a link with a new site, as the shoot does.
+    await gm.evaluate((h) => (location.hash = h), `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(earth)}~body`);
+    await gm.waitForTimeout(1500);
+    await gm.evaluate((h) => (location.hash = h), link(earth, "-20.25,30.5"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-20.25,30.50", null, { timeout: 30000 });
+    // The sample's Moon, authored after the Sun and Earth.
+    const other = earth.replace(/body:@2$/, "body:@3");
+    await gm.evaluate((h) => (location.hash = h), link(other, "5,40"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "5.00,40.00", null, { timeout: 60000 });
+    await landHere();
+
     assert.deepEqual(errors, [], `no page errors: ${errors.join("; ")}`);
     console.log(`${name}: surface ok (verdict ${verdict}, floor ${floor} m, walked ${before} -> ${after})`);
     await browser.close();

@@ -1,0 +1,172 @@
+{
+  "id": "seed-1771197038249",
+  "name": "GJ 86",
+  "seed": "seed-1771179697603",
+  "epochT0": 1771179697603,
+  "age_Gyr": 5.571462436346337,
+  "nodes": [
+    {
+      "id": "seed-1771179697603-barycenter-0",
+      "parentId": null,
+      "name": "GJ 86",
+      "kind": "barycenter",
+      "memberIds": [
+        "seed-1771179697603-star-a",
+        "seed-1771179697603-star-b"
+      ],
+      "tags": [],
+      "effectiveMassKg": 2.7299025e+30,
+      "isNameUserDefined": true
+    },
+    {
+      "id": "seed-1771179697603-star-a",
+      "name": "GJ 86  A",
+      "kind": "body",
+      "parentId": "seed-1771179697603-barycenter-0",
+      "roleHint": "star",
+      "massKg": 1.6508699999999997e+30,
+      "radiusKm": 550108.6,
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 720,
+      "tags": [],
+      "classes": [
+        "star/K"
+      ],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "magneticField": {
+        "strengthGauss": 3.84
+      },
+      "orbit": {
+        "hostId": "seed-1771179697603-barycenter-0",
+        "hostMu": 182201882557499970000,
+        "t0": 1771179697603,
+        "n_rad_per_s": 2.0219284952729476e-9,
+        "elements": {
+          "a_AU": 9.367759562841531,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.141592653589793
+        }
+      },
+      "surfaceTempK": 5778,
+      "starCategory": "main_sequence_star",
+      "temperatureK": 5182,
+      "radiationOutput": 0.438,
+      "image": {
+        "url": "/images/star_types/K.ebp.webp"
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "seed-1771179697603-star-b",
+      "name": "GJ 86  B",
+      "kind": "body",
+      "parentId": "seed-1771179697603-barycenter-0",
+      "roleHint": "star",
+      "massKg": 1.0790324999999999e+30,
+      "radiusKm": 9748.76,
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 3408.5,
+      "tags": [],
+      "classes": [
+        "star/WD"
+      ],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "magneticField": {
+        "strengthGauss": 189000
+      },
+      "orbit": {
+        "hostId": "seed-1771179697603-barycenter-0",
+        "hostMu": 182201882557499970000,
+        "t0": 1771179697603,
+        "n_rad_per_s": 2.0219284952729476e-9,
+        "elements": {
+          "a_AU": 14.332240437158472,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      },
+      "surfaceTempK": 5778,
+      "starCategory": "main_sequence_star",
+      "temperatureK": 5250,
+      "radiationOutput": 15.7,
+      "image": {
+        "url": "/images/star_types/WD.webp"
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1771180248009-6f9w6l9qd",
+      "name": "GJ 86  A I",
+      "kind": "body",
+      "parentId": "seed-1771179697603-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "H2": 0.8835416996526603,
+          "He": 0.079,
+          "CH4": 0.02727208133580172,
+          "C2H2": 0.004072842045587973,
+          "C3H8": 0.00408105322209085,
+          "C8H18": 0.002032323743859168
+        },
+        "pressure_bar": 1.8859
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 9.632836e+27,
+      "radiusKm": 78023,
+      "rotation_period_hours": 379,
+      "axial_tilt_deg": 0,
+      "orbit": {
+        "hostId": "seed-1771179697603-star-a",
+        "hostMu": 123459199110000000000,
+        "t0": 1777832480322.9917,
+        "elements": {
+          "a_AU": 0.11,
+          "e": 0.04,
+          "i_deg": 62.3,
+          "omega_deg": 266,
+          "Omega_deg": 69,
+          "M0_rad": 4.642575810304916
+        }
+      },
+      "color": "#e74c3c"
+    }
+  ],
+  "rulePackId": "starter-sf-pack",
+  "rulePackVersion": "0.1.5",
+  "tags": [],
+  "toytownFactor": 0,
+  "visualScalingMultiplier": 0.5,
+  "isManuallyEdited": true
+}

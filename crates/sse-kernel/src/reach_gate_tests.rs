@@ -52,6 +52,7 @@ const STACK: &[&str] = &[
     "packs/base-life/pack.json",
     "packs/base-time/pack.json",
     "packs/base-place/pack.json",
+    "packs/base-tech/pack.json",
 ];
 
 const NUDGE: f64 = 1.001;
@@ -79,8 +80,10 @@ fn nudge_numbers(v: &mut Value) {
 }
 
 /// Keys whose numbers are counts or bookkeeping that must balance, not
-/// physics a GM would tune: a reaction's terms, a formula's atoms.
-const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons"];
+/// physics a GM would tune: a reaction's terms, a formula's atoms, and a
+/// block's worked examples (test vectors the load checks the block against;
+/// base-tech's balance blocks carry them, YD1).
+const COUNTS: &[&str] = &["terms", "formula", "charge", "electrons", "examples"];
 
 /// The nudged copy of a pack: its settings blocks' numbers, and on the data
 /// sheet every constant that is not a unit or convention, and every value
@@ -256,7 +259,9 @@ fn load_ok(stack: &[Value]) -> Result<(), Vec<String>> {
 }
 
 /// The gate's finding: by op, moved or not; and the ops no case runs.
-fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+/// The shipped stack and its nudged copy, the copy's derived sheet values
+/// repaired so it loads.
+pub(crate) fn shipped_and_nudged() -> (Vec<Value>, Vec<Value>) {
     let base: Vec<Value> = STACK.iter().map(|p| read(p)).collect();
     load_ok(&base).unwrap_or_else(|e| panic!("the shipped stack loads: {e:?}"));
     let mut edited: Vec<Value> = base.iter().map(nudged).collect();
@@ -268,6 +273,11 @@ fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
             "the nudged stack loads: {issues:#?}"
         );
     }
+    (base, edited)
+}
+
+fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+    let (base, edited) = shipped_and_nudged();
     let a = run_areas(&base);
     let b = run_areas(&edited);
     assert_eq!(a.len(), b.len());

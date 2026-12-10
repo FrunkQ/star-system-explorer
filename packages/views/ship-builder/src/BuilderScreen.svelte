@@ -5,11 +5,14 @@
   build as one of the campaign's ship designs (SD1, kernel `keep_design`), and kept designs open from the same list; a build is kept with one ship on its card's Edit desk pictures, where it then flies as built.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { BuildRecipe, DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, shipRecordOf, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, shipRecordOf, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
 
-  let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
+  let { ctx, scene = null, onport }: { ctx: ViewContext; scene?: SystemScene | null; onport?: (p: ViewPort | null) => void } = $props();
+  // Opens in the look the GM's view is in (Wireframe or 3D), so a postcard taken here keeps it.
+  const look = untrack(() => (ctx.workspace.view?.style === "wireframe" ? "wire" : "3d"));
   let pick = $state<string>(STOCK_SHIPS[0]?.id ?? "");
   let ship = $state<DesignShip | null>(null);
   let note = $state<string | null>(null);
@@ -36,7 +39,6 @@
     const kept = await ctx.session.keepDesign({ format: SHIP_DESIGN_FORMAT, id, name: r.name, class: "ship", made: { build: r } });
     if (!kept.ok) return void (note = `${r.name} was not kept: ${kept.message}.`);
     mine = [...mine.filter((d) => d.id !== id), { id, name: r.name, build: r }];
-    ctx.workspace.revision++;
     note = `${r.name} is kept as a design: it opens from the list, travels with the campaign, and a ship can be built to it.`;
     pick = `${MINE}${id}`;
   }
@@ -70,12 +72,22 @@
 </script>
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
-  {#if note}<p class="note">{note}</p>{/if}
-  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" />{/key}
+  {#if note || (ctx.publish && (design || mine.length > 1))}<div class="top">
+    {#if note}<p class="note">{note}</p>{/if}
+    {#if ctx.publish && design}
+      <button type="button" class="link" data-builder-publish={design.id} onclick={() => ctx.publish?.([`designs/${design!.id}`])}>Publish {design.name} to Explorers…</button>
+    {/if}
+    {#if ctx.publish && mine.length > 1}
+      <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
+    {/if}
+  </div>{/if}
+  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" {onport} {look} about={design ? `design:${design.id}` : undefined} />{/key}
 </section>
 
 <style>
   .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0.5em; box-sizing: border-box; min-width: 0; }
   .screen > :global(.builder) { height: 100%; min-height: 0; }
-  .note { color: var(--sse-ink-muted); font-size: 0.85em; }
+  .note { color: var(--sse-ink-muted); font-size: 0.85em; margin: 0; }
+  .top { display: flex; flex-wrap: wrap; gap: 0.4em 1em; align-items: baseline; }
+  .link { background: none; border: 0; padding: 0; color: var(--sse-accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85em; }
 </style>
