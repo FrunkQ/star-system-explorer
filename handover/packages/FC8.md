@@ -62,3 +62,19 @@ pole and a looping, rolled flight come back exactly (`stage-moves.test.ts`).
   in the middle. Look around and Fly are the moves for a horizon now; question 1 to Alex.
 - No GPU check on Alex's PC yet; headless shots only. A phone's twist and pinch need an eyeball on a real phone.
 - The Moon's ground looking dark and smeared in his shot belongs to the ground work, not here.
+
+## Follow-up: the ground under a held camera (10 Dec 2026, found on Alex's PC)
+The thread "Shoot Earthrise from Apollo 8's spot" stood the camera 110 km over the Moon looking at Earth: the Moon showed
+as a dark stand-in ball though the Sun was 78° up there. Three causes, all fixed:
+- System 3D reported the ground under the camera (`onground`, `groundUnder`) only while orbiting close in, never for a
+  held camera (Stand over, Look around, Fly). Now any camera near the world at the centre reports it.
+- The finer ground (the near stack in SystemChart) was laid only on the chosen world; "Look at Earth" makes Earth the
+  choice. Now it is laid on the world under the camera, chosen or not, and that world is read first like a chosen one.
+- The stack was aimed only when a new view came; a camera standing still never asked again once the world's ground
+  arrived. The effect now runs again when the faces land.
+Test `tests/ui/stand-over.e2e.mjs` (Sol, the Moon, Earth chosen, the camera still): the ground under is the Moon, its
+face is read and its stack laid. Seen red with the System 3D fix out (no ground under) and with the re-aim out (no stack
+after all 42 worlds were read). Marks: `data-ground-under`, `data-centre-face`, `data-stack-body`.
+Not checked: the dark strip along the limb when the ground is drawn needs Alex's GPU to see whether it remains. Zoom
+assumes a 35 mm frame (Apollo's 250 mm on 70 mm film is 109 mm here); a film or sensor format belongs to the
+camera-style controls thread, not here.
