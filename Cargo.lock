@@ -946,6 +946,7 @@ dependencies = [
  "sse-light-door",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
  "sse-sift",
  "sse-world",
 ]

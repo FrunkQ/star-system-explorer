@@ -140,6 +140,39 @@ pub fn liquid<'a>(cs: &'a ClimateSettings, c: &Conditions) -> Option<&'a Substan
     cs.substances.iter().find(|s| &s.name == l)
 }
 
+/// Where the surface liquid starts to freeze, with what is dissolved in it
+/// (the substance door: the liquid's own melting line lowered by its
+/// solutes, through the block `sse.ocean.solution_freezing_point`).
+pub fn sea_freezing(
+    cs: &ClimateSettings,
+    c: &Conditions,
+) -> Option<sse_reference::substance::Freezing> {
+    let sub = liquid(cs, c)?;
+    Some(freezing_of(cs, sub, &c.sea_dissolved))
+}
+
+/// Where `sub` carrying `dissolved` starts to freeze.
+pub fn freezing_of(
+    cs: &ClimateSettings,
+    sub: &Substance,
+    dissolved: &std::collections::BTreeMap<String, f64>,
+) -> sse_reference::substance::Freezing {
+    let law = |x: f64, phi: f64, t0: f64, l: f64| -> Result<f64, String> {
+        sse_physics::run("sse.ocean.solution_freezing_point", &[x, phi, t0, l]).map(|v| v[0])
+    };
+    sse_reference::substance::freezing(&sub.gas, sub.solvent(), &cs.solutions, dissolved, &law)
+}
+
+/// Sea ice cover for a band temperature: smooth about the edge, which sits
+/// the pack's `edge_below_freezing_k` under the sea's own freezing point;
+/// none without a surface liquid.
+fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
+    match freeze_k {
+        Some(f) => 0.5 * (1.0 - m::tanh((t - (f - cs.ice.edge_below_freezing_k)) / cs.ice.width_k)),
+        None => 0.0,
+    }
+}
+
 /// Fraction of absorbed sunlight that reaches the ground.
 pub fn surface_sun_fraction(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let col = c.column_kg_m2() / EARTH_COLUMN_KG_M2;
@@ -289,17 +322,8 @@ pub(crate) fn albedo(
     q: &[f64],
     t: &[f64],
 ) -> Vec<f64> {
-    let water = liquid(cs, c).is_some_and(|s| s.name == "water");
-    let ice: Vec<f64> = t
-        .iter()
-        .map(|x| {
-            if water {
-                0.5 * (1.0 - m::tanh((x - cs.ice.t_ice_k) / cs.ice.width_k))
-            } else {
-                0.0
-            }
-        })
-        .collect();
+    let freeze = sea_freezing(cs, c).map(|f| f.t_k);
+    let ice: Vec<f64> = t.iter().map(|x| sea_ice_share(cs, freeze, *x)).collect();
     let q_mean = weighted_mean(&g.w, q).max(1e-12);
     let qi: Vec<f64> = q.iter().zip(&ice).map(|(a, i)| a * i).collect();
     let a0 = c.albedo - cs.ice.albedo_step * weighted_mean(&g.w, &qi) / q_mean;
@@ -672,14 +696,8 @@ fn albedo_two(
     ts: &[f64],
     f: &[f64],
 ) -> (Vec<f64>, Vec<f64>) {
-    let water = liquid(cs, c).is_some_and(|s| s.name == "water");
-    let ice = |x: f64| {
-        if water {
-            0.5 * (1.0 - m::tanh((x - cs.ice.t_ice_k) / cs.ice.width_k))
-        } else {
-            0.0
-        }
-    };
+    let freeze = sea_freezing(cs, c).map(|f| f.t_k);
+    let ice = |x: f64| sea_ice_share(cs, freeze, x);
     let il: Vec<f64> = tl.iter().map(|x| ice(*x)).collect();
     let is: Vec<f64> = ts.iter().map(|x| ice(*x)).collect();
     let q_mean = weighted_mean(&g.w, q).max(1e-12);

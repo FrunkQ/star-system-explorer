@@ -108,11 +108,25 @@ pub fn conditions(
         }
     });
     let t = env.t_surface_now_k;
+    // The sea: its liquid and what is dissolved in it, read through the one
+    // substance door (melting line lowered by the solutes, boiling line,
+    // critical point), so water, methane or ammonia-water go the same way.
+    let (sea_sub, sea_dissolved) = sea_make_up(s, b);
     let liquid = x
         .liquid
         .clone()
         .or_else(|| {
-            (b.oceans > 0.0 && t > sse_core::sheet::T0C && t < 373.0).then(|| "water".to_string())
+            let sub = sea_sub?;
+            let p = b.pressure_bar * 1e5;
+            let f = sse_climate::ebm::freezing_of(&s.climate, sub, &sea_dissolved);
+            let boils = sub.boiling_k(p).unwrap_or(f64::INFINITY);
+            let stable = b.oceans > 0.0
+                && !b.deep_envelope
+                && p >= sub.triple_pa
+                && t > f.t_k
+                && t < boils
+                && sub.critical_k.is_none_or(|c| t < c);
+            stable.then(|| sub.name.clone())
         })
         .or_else(|| {
             let l = liquid_by_phase(&s.climate, &gases, t, b.pressure_bar * 1e5)
@@ -179,6 +193,11 @@ pub fn conditions(
         mean_molar_kg: x.mean_molar_kg.unwrap_or(air.molar_kg),
         gases,
         colourants: x.colourants.clone().unwrap_or_default(),
+        sea_dissolved: if liquid.is_some() {
+            sea_dissolved
+        } else {
+            Default::default()
+        },
         liquid,
         ocean_fraction,
         internal_flux_w_m2: x.internal_flux_w_m2.unwrap_or(own_heat),
@@ -306,6 +325,38 @@ pub struct WorldClimate {
     /// the world has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ice_ages: Option<sse_climate::forcing::IceAgeModel>,
+    /// The world's sea as the substance door reads it, liquid or frozen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea: Option<Sea>,
+}
+
+/// A sea's phase lines at the world's surface pressure: where it freezes
+/// (its liquid's melting line lowered by what is dissolved), where it boils,
+/// and the least pressure a liquid of it can stand under.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Sea {
+    /// The liquid's sheet substance id.
+    pub liquid: String,
+    pub freeze_k: f64,
+    pub boil_k: f64,
+    pub triple_pa: f64,
+    pub why: String,
+}
+
+/// The sea of `b` (stated, or water with the pack's default make-up).
+pub fn sea_of(s: &SurfaceSettings, b: &Body) -> Option<Sea> {
+    let (sub, dissolved) = sea_make_up(s, b);
+    let sub = sub?;
+    let f = sse_climate::ebm::freezing_of(&s.climate, sub, &dissolved);
+    Some(Sea {
+        liquid: sub.gas.clone(),
+        freeze_k: f.t_k,
+        boil_k: sub
+            .boiling_k(b.pressure_bar.max(1e-12) * 1e5)
+            .unwrap_or(f64::INFINITY),
+        triple_pa: sub.triple_pa,
+        why: f.why,
+    })
 }
 
 impl WorldClimate {
@@ -484,6 +535,7 @@ pub fn world_climate(
         lapse_k_km: air.lapse_k_km(&s.cover, env.gravity_m_s2.max(1e-6)),
         assumed,
         ice_ages: None,
+        sea: sea_of(s, b),
     }
 }
 
@@ -550,6 +602,35 @@ pub fn ice_ages(
         moons,
         epoch_myr,
     })
+}
+
+/// A world's sea as stated (`sea.liquid`, `sea.dissolved.<solute>`), else
+/// water carrying the climate pack's default make-up: the liquid's substance
+/// on the sheet and what is dissolved in it.
+pub fn sea_make_up<'a>(
+    s: &'a SurfaceSettings,
+    b: &Body,
+) -> (
+    Option<&'a sse_climate::settings::Substance>,
+    BTreeMap<String, f64>,
+) {
+    let id = b.sea_liquid.as_deref().unwrap_or("h2o");
+    let sub = s
+        .climate
+        .substances
+        .iter()
+        .find(|x| x.gas == id || x.name == id);
+    let dissolved = if b.sea_liquid.is_some() || !b.sea_dissolved.is_empty() {
+        b.sea_dissolved.clone()
+    } else {
+        s.climate
+            .defaults
+            .sea_dissolved
+            .get(id)
+            .cloned()
+            .unwrap_or_default()
+    };
+    (sub, dissolved)
 }
 
 /// The sea's liquid picked by phase: of the air's gases other than water,

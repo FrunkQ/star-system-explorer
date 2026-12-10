@@ -11020,6 +11020,141 @@
             "version": "1.0.0"
           },
           {
+            "checks": [
+              {
+                "finite": true,
+                "max": 1,
+                "min": 0,
+                "port": "solvent_share",
+                "says": "the solvent's share must be between 0 and 1, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "osmotic_coefficient",
+                "says": "the osmotic coefficient must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "pure_melting_point",
+                "says": "the pure liquid's melting point must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "heat_of_fusion",
+                "says": "the heat of fusion must be more than zero, got {}"
+              }
+            ],
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 6009.0,
+                  "T": 271.04506214157476,
+                  "T0": 273.152,
+                  "phi": 0.93,
+                  "x": 0.9781275462044314
+                },
+                {
+                  "L": 939.0,
+                  "T": 84.30362442601795,
+                  "T0": 91.5,
+                  "phi": 1.0,
+                  "x": 0.9
+                },
+                {
+                  "L": 6009.0,
+                  "T": 272.11834701098263,
+                  "T0": 273.152,
+                  "phi": 1.0,
+                  "x": 0.99
+                }
+              ],
+              "explain": {
+                "curious": "Anything dissolved in a liquid makes it harder to freeze: salt keeps the sea liquid below 273 K, and ammonia keeps an icy moon's water liquid far colder still. The same rule works for water, methane or nitrogen; it only needs each liquid's melting point and how much heat it takes to melt.",
+                "science": "The solid that freezes out is the pure solvent, in equilibrium with the solution where its activity a satisfies ln a = -(ΔH_fus/R)(1/T - 1/T₀). The activity is the solvent's mole fraction among all particles (a salt counts each ion) raised to the osmotic coefficient φ, which carries the solution's departure from ideal. Its dilute limit is the cryoscopic law. Where the sheet has a measured liquidus for one solute it is read instead, and nothing freezes colder than the pair's eutectic (the substance door, crates/sse-reference/src/substance.rs)."
+              },
+              "formula": "T = 1 / (1 / T0 - R * phi * ln(x) / L)",
+              "inputs": {
+                "L": {
+                  "kind": "material.molar_heat_of_fusion",
+                  "name": "the solvent's heat of fusion per mole",
+                  "unit": "J mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "molar gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T0": {
+                  "kind": "material.melting_point",
+                  "name": "melting point of the pure solvent",
+                  "unit": "K"
+                },
+                "phi": {
+                  "kind": "ocean.osmotic_coefficient",
+                  "name": "osmotic coefficient (1 for an ideal solution)",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "ocean.solvent_mole_fraction",
+                  "name": "the solvent's share of the particles in the liquid",
+                  "unit": "1"
+                }
+              },
+              "name": "Where a liquid with things dissolved in it starts to freeze",
+              "outputs": {
+                "T": {
+                  "kind": "ocean.freezing_point",
+                  "name": "temperature the liquid starts to freeze at",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press",
+                "url": "https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+                "where": "topic 5B, colligative properties"
+              }
+            },
+            "id": "sse.ocean.solution_freezing_point",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "solvent_share"
+              },
+              {
+                "letter": "phi",
+                "port": "osmotic_coefficient"
+              },
+              {
+                "letter": "T0",
+                "port": "pure_melting_point"
+              },
+              {
+                "letter": "L",
+                "port": "heat_of_fusion"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "freezing_point"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, topic 5B (colligative properties; the solid solvent in equilibrium with its solution, ln x_A = -(ΔH_fus/R)(1/T - 1/T*)) https://global.oup.com/academic/product/atkins-physical-chemistry-9780199697403",
+              "Robinson, R. A. and Stokes, R. H. 1959, Electrolyte Solutions, 2nd edn, Butterworths, appendix 8.10 (osmotic coefficient of NaCl about 0.93 near 2 mol/kg)"
+            ],
+            "shown": "1/T = 1/T₀ − R φ ln x / ΔH_fus",
+            "version": "1.0.0"
+          },
+          {
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -50466,6 +50601,34 @@
         "range": null
       },
       {
+        "description": "temperature at which a pure substance's solid melts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "material.melting_point",
+        "range": null
+      },
+      {
+        "description": "heat to melt one mole of a substance at its melting point",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "material.molar_heat_of_fusion",
+        "range": null
+      },
+      {
         "description": "mass of one mole of a substance",
         "dim": [
           0,
@@ -51866,6 +52029,20 @@
         "range": null
       },
       {
+        "description": "how far a solution departs from ideal in lowering its solvent's activity (1: ideal)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.osmotic_coefficient",
+        "range": null
+      },
+      {
         "description": "dissolved salt as a fraction of the brine's mass",
         "dim": [
           0,
@@ -51905,6 +52082,20 @@
           0
         ],
         "id": "ocean.slope_variance",
+        "range": null
+      },
+      {
+        "description": "the solvent's share of all the particles in a liquid, each ion of a salt counted",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.solvent_mole_fraction",
         "range": null
       },
       {
