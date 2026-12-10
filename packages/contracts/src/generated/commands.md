@@ -721,7 +721,7 @@ B3a: a white dwarf's surface at its ages (Myr from the star's birth): the star's
 | `z` | number | optional |  |
 | `ages_myr` | list of number (million years) | required |  |
 | `address` | address | required |  |
-| `belt` | any JSON | optional |  |
+| `belt` | BeltIn | optional |  |
 | `seed` | text | optional |  |
 
 ## `read_neutron_star`
@@ -738,8 +738,8 @@ B3c: a neutron star's spin and field at its ages (Myr from the star's birth): th
 | `z` | number | optional |  |
 | `ages_myr` | list of number (million years) | required |  |
 | `address` | address | required |  |
-| `glitches` | any JSON | optional |  |
-| `bursts` | any JSON | optional |  |
+| `glitches` | GlitchWindowIn | optional |  |
+| `bursts` | BurstWindowIn | optional |  |
 | `seed` | text | optional |  |
 
 ## `read_scattering`
@@ -1232,7 +1232,7 @@ NAV (T3): candidate courses between two places, or the ways out for a drifting s
 | `prefer` | text | optional |  |
 | `rescue` | ship (a template id, or a Ship) | optional |  |
 | `aim` | text | optional | The flight computer (TV15): what to do on arrival (`hold`, `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share` of the tank, `risk` safe\|some\|any, `by_s`). Either one adds `computer` to the reply: the named course families, each with its real name, four facts, ends, strip and what it breaks, the recommendation and which wish decided it, and the push slider's marks. |
-| `dials` | any JSON | optional |  |
+| `dials` | Dials | optional |  |
 
 ## `ship_at_world`
 
@@ -2083,7 +2083,7 @@ TV20: the places of one world a ship might go to (the place picker's list and ma
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
-| `dials` | any JSON | optional | The course list's dials and window (as `plan_route`), so each place is worded from the course the list recommends. |
+| `dials` | Dials | optional | The course list's dials and window (as `plan_route`), so each place is worded from the course the list recommends. |
 | `window_days` | number (days) | optional |  |
 
 ## `commit_flight`
