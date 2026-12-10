@@ -11,9 +11,15 @@
 // made-up world). On a world with measured heights (the body fact `surface.heights`, L7) a feature the kernel made up
 // below the data is shown by what it is ("crater, 1.2 km") and never by a made-up name, so a real place never gets an
 // invented one. Typing a name over it (the kernel's one `rename` op) is the way to name it.
+//
+// Places (NAV5): a GM marks a place by hand (a city, a site, a landing spot) as one thing of the collapse engine's
+// authored `place` level, at `<body>/feature:@<slug>` (kernel `make_thing`, packs/base-surface/levels.json), named with
+// the same one `rename`. The world's system read (`resolved_system`) carries them like every other thing's facts, so
+// they come back with the campaign file and nothing here keeps them.
 
 import type { Landmark } from "./landing.ts";
 import { say } from "./figures.ts";
+import type { Json } from "./json.ts";
 
 /** One point of interest as the map draws it. */
 export interface PointOfInterest {
@@ -31,7 +37,46 @@ export interface PointOfInterest {
   /** Prominent enough to mark unasked (the kernel's labels table). */
   notable: boolean;
   /** Which read found it. */
-  from: "register" | "landform" | "river" | "cave";
+  from: "register" | "landform" | "river" | "cave" | "place";
+}
+
+/** What a hand-made place may be (its `feature.kind`); the first is the default. Free text is accepted too. */
+export const PLACE_KINDS = ["site", "city", "settlement", "base", "landing", "ruin", "anomaly"] as const;
+
+/** A world's hand-made places, from its system read's facts (`resolved_system` facts by address). */
+export function poisFromPlaces(facts: Readonly<Record<string, Readonly<Record<string, Json>>>>, body: string): PointOfInterest[] {
+  const prefix = `${body}/feature:@`;
+  const out: PointOfInterest[] = [];
+  for (const [address, f] of Object.entries(facts)) {
+    if (!address.startsWith(prefix) || address.indexOf("/", prefix.length) >= 0 || f["thing.level"] !== "place") continue;
+    const lat = f["place.lat"];
+    const lon = f["place.lon"];
+    if (typeof lat !== "number" || typeof lon !== "number") continue;
+    const size = f["place.size"];
+    const name = f["name.common"];
+    const kind = f["feature.kind"];
+    out.push({
+      id: address.slice(address.lastIndexOf("/feature:") + "/feature:".length),
+      address,
+      kind: typeof kind === "string" && kind ? kind : PLACE_KINDS[0],
+      name: typeof name === "string" && name ? name : null,
+      lat_deg: lat,
+      lon_deg: lon,
+      size_m: typeof size === "number" && size > 0 ? size : 0,
+      notable: true,
+      from: "place",
+    });
+  }
+  return out;
+}
+
+/** The authored key for a new place from its name (kernel rules: lower-case letters, digits and `-`, at most 48),
+ * made unique among the keys `taken` on the world by a number after it. */
+export function placeKey(name: string, taken: ReadonlySet<string>): string {
+  const base = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 44).replace(/-+$/, "") || "place";
+  let key = base;
+  for (let n = 2; taken.has(key); n++) key = `${base}-${n}`;
+  return key;
 }
 
 /** The region scan the map runs round a place: wide enough for a hop's neighbourhood, coarse enough to be quick (a scan
@@ -105,9 +150,9 @@ export function poisFromCaves(openings: readonly { passage: string; kind: string
   return out;
 }
 
-/** Notable first, then the biggest, then by id (the same order on every screen). */
+/** Hand-made places first, then notable, then the biggest, then by id (the same order on every screen). */
 export function poiOrder(list: readonly PointOfInterest[]): PointOfInterest[] {
-  return [...list].sort((a, b) => Number(b.notable) - Number(a.notable) || b.size_m - a.size_m || a.id.localeCompare(b.id));
+  return [...list].sort((a, b) => Number(b.from === "place") - Number(a.from === "place") || Number(b.notable) - Number(a.notable) || b.size_m - a.size_m || a.id.localeCompare(b.id));
 }
 
 /** Up to `per` points, notable first, one of each kind, the biggest of each (the ladder's shot list). */
@@ -119,7 +164,8 @@ export function pickPois(list: readonly PointOfInterest[], per: number): PointOf
 
 /** What the map writes beside a point: its name, or its kind and size when it has no name to show. */
 export function poiWords(p: PointOfInterest): string {
-  return p.name ?? `${p.kind.charAt(0).toUpperCase()}${p.kind.slice(1).replace(/-/g, " ")}, ${say(p.size_m, "length").text}`;
+  const kind = `${p.kind.charAt(0).toUpperCase()}${p.kind.slice(1).replace(/-/g, " ")}`;
+  return p.name ?? (p.size_m > 0 ? `${kind}, ${say(p.size_m, "length").text}` : kind);
 }
 
 /** Great-circle distance between two places on a world of radius `r_m`, m. */
@@ -144,6 +190,12 @@ export class WorldPois {
   add(list: readonly PointOfInterest[], scan?: { lat_deg: number; lon_deg: number; radius_m: number }): void {
     for (const p of list) if (!this.#byId.has(p.id)) this.#byId.set(p.id, p);
     if (scan) this.scans.push(scan);
+  }
+  /** The world's hand-made places as its latest system read has them: replaces every earlier place (a rename or a new
+   * one shows at once). */
+  setPlaces(list: readonly PointOfInterest[]): void {
+    for (const [id, p] of this.#byId) if (p.from === "place") this.#byId.delete(id);
+    for (const p of list) this.#byId.set(p.id, p);
   }
   /** Is a place already inside a scan, at least `margin_m` from its edge? */
   covered(lat_deg: number, lon_deg: number, margin_m = 0): boolean {
