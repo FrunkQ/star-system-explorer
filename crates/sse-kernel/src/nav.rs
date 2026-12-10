@@ -482,7 +482,7 @@ pub(crate) struct Ask<'a> {
     pub rescue: Option<&'a ShipArg>,
     /// The flight computer (TV15): the aim on arrival and the dials.
     pub aim: Option<&'a str>,
-    pub dials: Option<&'a serde_json::Value>,
+    pub dials: Option<&'a sse_nav::computer::Dials>,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -540,10 +540,7 @@ pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
     let plan = if a.aim.is_some() || a.dials.is_some() {
         let aim: sse_nav::canfly::Aim = serde_json::from_value(a.aim.unwrap_or("hold").into())
             .map_err(|_| bad("aim is one of hold, dock, land, fly_past"))?;
-        let dials: sse_nav::computer::Dials = match a.dials {
-            Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
-            None => Default::default(),
-        };
+        let dials = a.dials.cloned().unwrap_or_default();
         if let Some(r) = dials.risk.as_deref() {
             if !matches!(r, "safe" | "some" | "any") {
                 return Err(bad("dials.risk is one of safe, some, any"));
@@ -761,14 +758,11 @@ pub(crate) fn places_for(
     a: FlyAsk,
     body: &str,
     known: &[sse_nav::places::Known],
-    dials: Option<&serde_json::Value>,
+    dials: Option<&sse_nav::computer::Dials>,
     window_days: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
     let (s, sys, ship, t0) = fly_prep(source, &a, Some(body))?;
-    let dials: sse_nav::computer::Dials = match dials {
-        Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
-        None => Default::default(),
-    };
+    let dials = dials.cloned().unwrap_or_default();
     let ask = sse_nav::places::PlaceAsk {
         known,
         t0_s: t0,

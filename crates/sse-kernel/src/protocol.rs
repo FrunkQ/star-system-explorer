@@ -493,6 +493,12 @@ pub enum Request {
             type = "{ seat: string; authority: \"gm\" | \"player\"; audience: string; roles?: string[] }"
         )]
         caller: serde_json::Value,
+        /// What this seat may send and what applies without asking (`may_send`, `auto_approve`, as the seat plan's
+        /// seat), so `send_intent` judges the caller's own intents by the one rule. Absent: the GM sends anything,
+        /// a player nothing.
+        #[serde(default)]
+        #[ts(optional, type = "{ may_send?: string[]; auto_approve?: unknown[] }")]
+        rules: Option<serde_json::Value>,
     },
     /// Apply one change the game master's machine already decided and logged
     /// (a player's screen replaying the GM's log, p2p.ts): `request` runs as
@@ -1402,7 +1408,8 @@ pub enum Request {
         address: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        belt: Option<serde_json::Value>,
+        #[arg(code = "bad_belt")]
+        belt: Option<sse_time::white_dwarf::BeltIn>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,
@@ -1432,10 +1439,12 @@ pub enum Request {
         address: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        glitches: Option<serde_json::Value>,
+        #[arg(code = "bad_neutron_star")]
+        glitches: Option<sse_time::neutron_star::GlitchWindowIn>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        bursts: Option<serde_json::Value>,
+        #[arg(code = "bad_neutron_star")]
+        bursts: Option<sse_time::neutron_star::BurstWindowIn>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,
@@ -2321,7 +2330,7 @@ pub enum Request {
             optional,
             type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
         )]
-        dials: Option<serde_json::Value>,
+        dials: Option<sse_nav::computer::Dials>,
     },
     /// A ship at each of some worlds (aerobraking and landing on the
     /// physics): aerocapture, entry and landing, runway landing, powered
@@ -3842,7 +3851,7 @@ pub enum Request {
             optional,
             type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
         )]
-        dials: Option<serde_json::Value>,
+        dials: Option<sse_nav::computer::Dials>,
         #[serde(default)]
         #[ts(optional)]
         window_days: Option<f64>,
@@ -4220,14 +4229,16 @@ pub enum Request {
         seats: Vec<serde_json::Value>,
         at_s: i64,
     },
-    /// A seat sends an intent (`{kind, ...fields}`). The kernel checks it
-    /// against the registry and the seat, then applies it, queues it for the
-    /// GM, or refuses it, as the chart room's `decide`. `check_only` decides
-    /// and writes nothing.
+    /// A seat sends an intent (`{kind, ...fields}`): the one intent system. The kernel checks it against the
+    /// registry and the seat, then applies it, queues it for the GM, or refuses it (the one rule, `decide`).
+    /// `check_only` decides and writes nothing. A player sends only as its own seat; the GM's machine judges a
+    /// player's request by naming the seat it bound that screen to (`for_seat`, the seat plan's seat, GM only).
+    /// It is the intent door itself (like `replay`): the session logs the intent it carries and sends it to every
+    /// screen, so it is never wrapped in a `write`.
     #[op(
         light,
         writes,
-        door = "shared",
+        door = "local",
         needs = "seat",
         touches = "session record",
         answers = "intent_sent",
@@ -4241,6 +4252,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         check_only: Option<bool>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        for_seat: Option<serde_json::Value>,
     },
     /// The stack's templates (J7, `provides.other.templates`).
     #[op(trivial, reads, answers = "templates_listed", edge = "read at load")]
@@ -5224,6 +5238,26 @@ pub enum Request {
         edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
     )]
     KeepThing { address: String, reason: String },
+    /// Make a thing by hand on an authored level (R0b): one engine record,
+    /// how `authored`, kept by the edit that makes it. `address` ends in an
+    /// authored key (`<body>/feature:@<slug>`: lower-case letters, digits
+    /// and `-`, at most 48 characters); `level` names an authored level row
+    /// (`place`); `facts` maps each fact under the row's prefixes to its
+    /// value. A thing already there is refused: change it with `set_values`.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        touches = "system record",
+        answers = "thing_kept",
+        edge = "writes one engine record; nothing is drawn"
+    )]
+    MakeThing {
+        address: String,
+        level: String,
+        #[ts(type = "Record<string, unknown>")]
+        facts: serde_json::Value,
+    },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(

@@ -1371,12 +1371,9 @@ fn the_moons_younger_maria_keep_roofed_tubes() {
 fn airless_ground_weathers_with_exposure_age() {
     // The young craters checked here are the generated ground's: the Moon's measured map (L7) is switched off.
     // On the real map no crater carries an age yet, so Tycho and Copernicus are as mature as the maria.
-    // Mercury's map is switched off too: lava plains wider than the map resolves are its to draw, and it carries no
-    // plains material yet, so the plains-iron check (L5) reads the generated plains.
-    let mut k = open_sol(&[
-        ("moon", "surface.heights", serde_json::json!("")),
-        ("mercury", "surface.heights", serde_json::json!("")),
-    ]);
+    // Mercury keeps its map: its smooth plains are its named planitiae where the map is smooth (ground.json
+    // `lava_plains`), so the plains-iron check (L5) reads the real plains.
+    let mut k = open_sol(&[("moon", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),

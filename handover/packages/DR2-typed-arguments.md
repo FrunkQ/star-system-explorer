@@ -97,3 +97,12 @@ says `needs = "gm"`. Every op's `needs` is the same as before. The `gm` field is
 - `dates_are_declared_on_the_table` checks universe dates, the flight ops' deep names, the piece and
   leg paths, and that every argument has an `api` and every op a stability.
 - `every_error_code_has_a_kind`.
+
+## DR2b: more loose arguments typed (10 Dec)
+
+A first batch, chosen because it moves no golden. `read_white_dwarf`'s `belt` and `read_neutron_star`'s
+`glitches` and `bursts` are now typed (their own codes, `bad_belt` and `bad_neutron_star`, are kept with
+`#[arg(code)]`), and so is the flight computer's `dials` on `plan_route` and `places_for`. The handlers'
+own re-parsing is gone. `jump_map`'s `rule` stays untyped for now: typing it adds `arg` to one
+core-golden error line, so it waits for a core lane turn. The rest of the list (weather, formation pins,
+flight pieces and the local `In` structs) is still open.

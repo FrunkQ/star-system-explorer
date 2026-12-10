@@ -13,7 +13,7 @@
 // Nothing here measures wall-clock time itself: the host passes `now()`.
 import { APPLIED, GRANT_VIEWS, REOPENED, REPLAY, type Session } from "./session.ts";
 import { checkIntent, type Intent } from "./intent.ts";
-import { audienceOf, decide, type Seat, type Shown } from "./seat.ts";
+import { audienceOf, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
 import { publicExport } from "./campaign.ts";
@@ -446,6 +446,8 @@ export interface HostState {
  */
 export class GmHost {
   readonly #session: Session;
+  /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
+  readonly #judging = new Set<string>();
   #hub: Hub | null = null;
   #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
@@ -519,7 +521,7 @@ export class GmHost {
           if (m.t === "hello" && m.screen && typeof m.screen.id === "string") this.onScreen({ id: m.screen.id, name: String(m.screen.name ?? ""), role: String(m.screen.role ?? m.seat ?? "table"), ...(m.screen.output === true ? { output: true } : {}), ...(m.screen.local === true ? { local: true } : {}) });
           this.#sendManifest(hub, m.from);
           this.#changed();
-        } else if (m.t === "request" && m.run === this.#base.run) this.#request(m);
+        } else if (m.t === "request" && m.run === this.#base.run) void this.#request(m);
         else if (m.t === "refused") {
           this.#problem = `The players' room would not pass a message: ${m.reason}`;
           this.#changed();
@@ -562,7 +564,7 @@ export class GmHost {
   takeRequest(m: Extract<Wire, { t: "request" }>, reply: (w: Wire) => void) {
     if (m.run !== this.#base.run) return;
     if (!this.#requests.some((x) => x.from === m.from && x.id === m.id)) this.#replies.set(`${m.from}\u0000${m.id}`, reply);
-    this.#request(m, true);
+    void this.#request(m, true);
   }
 
   /** The run id (a sealed room checks requests against it). */
@@ -574,20 +576,21 @@ export class GmHost {
    * A player's request: checked against the seat the GM's machine joined that screen as (never the seat the request
    * names), then queued for the GM (never applied here). A sealed room hands over requests it has checked itself.
    */
-  #request(m: Extract<Wire, { t: "request" }>, sealed = false) {
+  async #request(m: Extract<Wire, { t: "request" }>, sealed = false) {
     const joined = sealed ? m.seat : this.#players.get(m.from);
     if (!joined || joined !== m.seat) return this.#answer({ id: m.id, from: m.from, seat: m.seat, intent: m.intent }, "declined", { reason: joined ? `this screen joined as ${joined}, not ${m.seat}` : "this screen has not joined the session" });
     const r: PlayerRequest = { id: m.id, from: m.from, seat: joined, intent: m.intent };
-    if (this.#requests.some((x) => x.from === r.from && x.id === r.id)) return;
+    if (this.#requests.some((x) => x.from === r.from && x.id === r.id) || this.#judging.has(`${r.from}\n${r.id}`)) return;
     if (this.#requests.filter((x) => x.from === r.from).length >= MAX_WAITING_PER_SCREEN) return this.#answer(r, "declined", { reason: `this screen already has ${MAX_WAITING_PER_SCREEN} requests waiting for the game master` });
     const seat = this.#seats.find((x) => x.id === joined);
-    const bad = checkIntent(m.intent);
-    const d = seat && !bad ? decide(seat, m.intent) : null;
-    const why = !seat ? `no seat ${m.seat} in this session` : bad ? bad : d!.action === "refuse" ? (d as { reason: string }).reason : null;
-    if (why) return this.#answer(r, "declined", { reason: why });
+    if (!seat) return this.#answer(r, "declined", { reason: `no seat ${m.seat} in this session` });
+    // The one intent rule, in the GM's kernel, for the seat this screen was bound to (never the one it names).
+    this.#judging.add(`${r.from}\n${r.id}`);
+    const d = await this.#session.judge(m.intent, seat).finally(() => this.#judging.delete(`${r.from}\n${r.id}`));
+    if (d.action === "refuse") return this.#answer(r, "declined", { reason: d.reason });
     this.#requests.push(r);
     // V10: what the seat's auto-approve scopes cover is applied at once, through the GM's own session.
-    if (d!.action === "apply") return void this.approve(r.id, r.from);
+    if (d.action === "apply") return void this.approve(r.id, r.from);
     this.#changed();
   }
 
@@ -801,12 +804,11 @@ export class PlayerReplica {
    */
   async request(intent: Intent): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
     if (this.#status.state !== "live" || !this.#session) return { ok: false, reason: "The game master is not connected; requests wait until they are." };
-    // The seat decides first; even what its auto-approve covers is applied by the GM (the single writer), never here.
-    const bad = checkIntent(intent);
-    if (bad) return { ok: false, reason: bad };
-    const seat = this.#seats.find((x) => x.id === this.#session!.seat.id) ?? (this.#session.seat as Seat);
-    const d = decide(seat, intent);
+    // The seat judges first, in this screen's own kernel by the one intent rule; even what its auto-approve covers is
+    // applied by the GM (the single writer), never here.
+    const d = await this.#session.judge(intent);
     if (d.action === "refuse") return { ok: false, reason: d.reason };
+    if (this.#status.state !== "live" || !this.#session) return { ok: false, reason: "The game master is not connected; requests wait until they are." };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
     this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#session.seat.id, id, intent });
@@ -1141,10 +1143,10 @@ export class SealedReplica {
 
   async request(intent: Intent): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
     if (this.#status.state !== "live" || !this.#seat) return { ok: false, reason: "The game master is not connected; requests wait until they are." };
+    // A sealed screen holds no universe and no kernel: it checks the intent is well formed and the GM's machine judges
+    // it (the one intent rule); a refusal comes back as declined.
     const bad = checkIntent(intent);
     if (bad) return { ok: false, reason: bad };
-    const d = decide(this.#seat, intent);
-    if (d.action === "refuse") return { ok: false, reason: d.reason };
     const id = `${this.#hub.id}-${this.#nextId++}`;
     this.#own.push({ id, intent: structuredClone(intent), status: "waiting" });
     this.#hub.send({ t: "request", run: this.#run, from: this.#hub.id, to: GM_PEER, seat: this.#seatId, id, intent });

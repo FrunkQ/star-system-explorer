@@ -212,6 +212,12 @@ pub enum State {
         body: String,
         lat_deg: f64,
         lon_deg: f64,
+        /// The made place it stands at (NAV5), by address
+        /// (`<body>/feature:@<slug>`, the collapse engine's authored `place`
+        /// level): a reference only, so a renamed place stays the same one.
+        /// `lat_deg`/`lon_deg` still say where it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<String>,
     },
     Docked {
         to: String,

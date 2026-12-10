@@ -75,10 +75,10 @@ import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type 
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
 import { crossesFlightDoor, flightReplyIn, flightRequestOut } from "./present.ts";
-import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
+import { carriedOp, checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
-import { audienceOf, decide, type Seat } from "./seat.ts";
+import { audienceOf, type Decision, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
@@ -845,12 +845,15 @@ export class Session implements ViewSession {
     }
     const r = await call(client, { op: "open_universe", id: universe.id, seed: universe.seed });
     if (r.type !== "universe_opened") throw new Error(`kernel would not open the universe: ${JSON.stringify(r)}`);
-    // Who asks from here on (the one permission check, access.ts): a player's seat lowers its kernel once, after
-    // opening, and the kernel then answers every ask as that seat (its own audience; the GM's ops refused).
-    if (seat.authority !== "gm") {
-      const c = await call(client, { op: "set_caller", caller: { seat: seat.id, authority: seat.authority, audience: audienceOf(seat), ...(seat.roles?.length ? { roles: seat.roles } : {}) } });
-      if (c.type !== "caller_set") throw new Error(`kernel would not take the seat ${seat.id}: ${JSON.stringify(c)}`);
-    }
+    // Who asks from here on (the one permission check, access.ts): the kernel answers every ask as this seat (a
+    // player's own audience, the GM's ops refused), and judges the seat's intents by its rules (the one intent system).
+    // A player's seat lowers its kernel once, after opening; it never goes back up.
+    const c = await call(client, {
+      op: "set_caller",
+      caller: { seat: seat.id, authority: seat.authority, audience: audienceOf(seat), ...(seat.roles?.length ? { roles: seat.roles } : {}) },
+      rules: { may_send: [...seat.may_send], auto_approve: structuredClone(seat.auto_approve ?? []) as unknown as Json },
+    } as Json);
+    if (c.type !== "caller_set") throw new Error(`kernel would not take the seat ${seat.id}: ${JSON.stringify(c)}`);
     const s = new Session(client, seat, { ...universe, root: String(r.root) }, scratch);
     s.#flows = flows;
     s.#opening = structuredClone(packs) as PackDoc[];
@@ -1185,7 +1188,9 @@ export class Session implements ViewSession {
   [REPLAY](intent: Intent): Promise<IntentResult> {
     const bad = checkIntent(intent);
     if (bad) return Promise.resolve({ status: "refused", reason: bad });
-    return this.#apply(intent, this.seat.authority !== "gm");
+    // Replayed as the GM's (the kernel's `replay`), whoever this screen is: the GM's machine already judged it, and a
+    // second GM screen replaying the host's log must not judge it again by its own role's list.
+    return this.#apply(intent, true);
   }
 
   /** This session's seat as the one permission check sees it. */
@@ -1193,18 +1198,34 @@ export class Session implements ViewSession {
     return { seat: this.seat.id, authority: this.seat.authority, audience: audienceOf(this.seat), roles: this.seat.roles ?? [] };
   }
 
-  async send(intent: Intent): Promise<IntentResult> {
+  /**
+   * The one intent rule (the kernel's `send_intent`, `check_only`): what `seat` sending `intent` meets. Without a
+   * seat, this session's own. The GM's machine judges a player's request by naming the seat it bound that screen to;
+   * nothing is written.
+   */
+  async judge(intent: Intent, seat?: Seat): Promise<Decision> {
     const bad = checkIntent(intent);
-    if (bad) return { status: "refused", reason: bad };
-    const d = decide(this.seat, intent);
+    if (bad) return { action: "refuse", reason: bad };
+    const who = seat ?? this.seat;
+    const ask = { op: "send_intent", seat: who.id, intent, at_s: intentSeconds(intent), check_only: true, ...(seat ? { for_seat: seat } : {}) };
+    const r = await this.#serial(() => call(this.#client, ask as unknown as Json));
+    if (r.type === "intent_sent") return r.decision as unknown as Decision;
+    return { action: "refuse", reason: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async send(intent: Intent): Promise<IntentResult> {
+    // A GM-authority seat never waits on the GM: the kernel judges as it carries the intent out (one call, in turn).
+    if (this.seat.authority === "gm") {
+      const bad = checkIntent(intent);
+      return bad ? { status: "refused", reason: bad } : this.#apply(intent);
+    }
+    const d = await this.judge(intent);
     if (d.action === "refuse") return { status: "refused", reason: d.reason };
     if (d.action === "ask_gm") {
       this.#pending.push(intent);
       return { status: "pending", intent };
     }
-    // A player seat's intent its auto-approve covers was decided just now by the one rule (decide, the kernel's GATES):
-    // its kernel applies it as decided, the GM's way (`replay`), since the kernel lets a player write nothing directly.
-    return this.#apply(intent, this.seat.authority !== "gm");
+    return this.#apply(intent);
   }
 
   // Intents apply one at a time, in the order they were sent: each one's state hash is the state after it, so two
@@ -1227,7 +1248,16 @@ export class Session implements ViewSession {
 
   async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
     this.#era++;
-    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true, { replay });
+    // The one intent system: the kernel judges the intent and carries it out (`send_intent`). A change the GM's machine
+    // already decided and logged is replayed as the GM's, never re-judged here. The stamps move as the op it carries says.
+    this.#touch(carriedOp(intent));
+    const sent = await this.#call({ op: "send_intent", seat: replay ? "gm" : this.seat.id, intent, at_s: intentSeconds(intent) } as unknown as Json, true, { replay });
+    if (sent.type !== "intent_sent") return sent.type === "error" ? { status: "error", code: String(sent.code), message: String(sent.message) } : { status: "error", code: "unexpected", message: JSON.stringify(sent) };
+    const d = sent.decision as unknown as Decision;
+    if (d.action === "refuse") return { status: "refused", reason: d.reason };
+    if (d.action !== "apply") return { status: "error", code: "unexpected", message: `the kernel queued ${intent.kind} for the game master` };
+    // The pack stack lives in the session: a stack intent the kernel approved is loaded here.
+    const r: Raw = sent.applied_by === "session" ? await this.#call(stackFor(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true) : ((sent.applied ?? {}) as Raw);
     if (intent.kind === "adopt_physics" || intent.kind === "stack_packs") {
       if (r.type !== "stack_loaded") return { status: "refused", reason: String(r.report ?? r.message ?? JSON.stringify(r)) };
       if (intent.kind === "adopt_physics") this.#campaign = intent.pack === null ? null : (structuredClone(intent.pack) as unknown as PackDoc);
@@ -1291,8 +1321,8 @@ export class Session implements ViewSession {
     if (intent.kind !== "set_value") return { status: "refused", reason: "a what-if branch takes value edits only" };
     const bad = checkIntent(intent);
     if (bad) return { status: "refused", reason: bad };
-    const req = intentToRequest(intent) as { edit: unknown };
-    const r = await this.#call({ op: "branch_set", branch, edit: req.edit });
+    const edit = { address: intent.address, field: intent.field, value: intent.value, occurred_at_s: yearsToSeconds(intent.at_yr), impossible: intent.impossible ?? false };
+    const r = await this.#call({ op: "branch_set", branch, edit } as unknown as Json);
     if (r.type === "authored") return { status: "applied", event_id: String(r.event_id), state_hash: String(r.state_hash), affected: r.affected as string[] };
     return { status: "error", code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }

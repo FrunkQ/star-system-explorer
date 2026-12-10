@@ -31,7 +31,13 @@ packs?: { pack: unknown, place?: "app" | "store" | "mine" | "file" }[],
  * Make the pack too: `{id, version, title?, summary?, licence?,
  * maker?, fan_setting?, changes?, built_on?, figures?}`.
  */
-make?: unknown, } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
+make?: unknown, } | { "op": "open_universe", id: string, seed: string, } | { "op": "set_caller", caller: { seat: string; authority: "gm" | "player"; audience: string; roles?: string[] }, 
+/**
+ * What this seat may send and what applies without asking (`may_send`, `auto_approve`, as the seat plan's
+ * seat), so `send_intent` judges the caller's own intents by the one rule. Absent: the GM sends anything,
+ * a player nothing.
+ */
+rules?: { may_send?: string[]; auto_approve?: unknown[] }, } | { "op": "replay", request: Request, } | { "op": "set_authored", edit: AuthoredEdit, } | { "op": "set_authored_batch", edits: Array<BatchEdit>, occurred_at_s: bigint, evidence?: string, source?: string, } | { "op": "withdraw", address: string, at_s: bigint, others?: "take" | "leave" | "hand", to?: string, keep?: "tidy" | "motion", } | { "op": "restore", address: string, at_s: bigint, } | { "op": "history", address: string, 
 /**
  * Also give each event's fact changes at exactly this address (the ship's Log names what a refit
  * changed). Off by default, so the plain answer is unchanged.
@@ -164,7 +170,7 @@ giants?: unknown[],
  * Young stars still accreting (`sse_nebula::outflow::YoungStarInput`):
  * their jets (O3b).
  */
-young?: unknown[], } | { "op": "adopt", import_v3?: string, formation?: FormationRequest, occurred_at_s?: number, } | { "op": "resolved_system", system: string, at_s?: bigint, tiles?: Array<TileRequest>, 
+young?: unknown[], } | { "op": "adopt", import_v3?: string, formation?: FormationRequest, occurred_at_s?: number, } | { "op": "resolved_system", system: string, at_s?: number, tiles?: Array<TileRequest>, 
 /**
  * A what-if branch (from `branch`) to resolve instead of the main
  * line: the line it was cut from plus its own edits. Nothing is
@@ -340,13 +346,7 @@ accel_g?: number, writer?: string, at_s: bigint, fixture?: string, nav?: unknown
 /**
  * Say what the change would do (for cancel: `does` and `risk`) and write nothing.
  */
-dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, 
-/**
- * What the logs' dates count from: `"origin"` (default, universe
- * seconds) or `"present"` (seconds from the universe's present, as
- * a pack's `dates.count_from` declares; Sol today's do).
- */
-count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, } | { "op": "templates" } | { "op": "create", template: string, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
+dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_figures", construct: string, at_s: bigint, ship?: unknown, light_to?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_now", construct: string, at_s: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "ships_at", at_s: bigint, audience?: string, fixture?: string, nav?: unknown, system?: string, } | { "op": "hold_flights", source: string, system?: string, logs: unknown[], public?: boolean, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template: string, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
@@ -466,7 +466,7 @@ fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<s
  * whether every leg must run along one. The record's links come in
  * as `audience` knows them (absent: the GM).
  */
-links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "keep_thing", address: string, reason: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
+links?: unknown[], only_links?: boolean, audience?: string, } | { "op": "promote_star", address: string, } | { "op": "keep_thing", address: string, reason: string, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
 /**
  * The parent's name, for forms that follow it.
  */

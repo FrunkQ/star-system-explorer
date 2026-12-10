@@ -27,12 +27,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, nightSkyOnGround, type ViewSample } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, nightSkyOnGround, type ViewSample } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
-  import { groundPlace, mayScout, poisFromCaves, poisFromLandmarks, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -65,6 +65,8 @@
   let failed = $state<string | null>(null);
   /** The world's ground is measured (L7 `surface.heights`): the map names no feature the kernel made up below the data. */
   let measured = $state(false);
+  /** The world's hand-made places (NAV5), from its system read. */
+  let places = $state<PointOfInterest[]>([]);
   /** A world with no ground: the view goes down into its air instead of landing. */
   /** Days since the campaign began, as the weather counts its clock. */
   function campaignDay(): number {
@@ -73,8 +75,15 @@
   }
   let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
   let gen = 0;
+  /**
+   * Which world is chosen, as text: the ground is read again only when this changes. The scene is built afresh after
+   * every write (a place marked, a name typed, a flight logged), so keying on the subject object itself threw the GM
+   * off the ground at each one.
+   */
+  const subjectKey = $derived(subject ? `${subject.address}\n${subject.kind}` : "");
   $effect(() => {
-    const sub = subject;
+    void subjectKey;
+    const sub = untrack(() => subject);
     const sys = system;
     const fw = followWorld;
     const g = ++gen;
@@ -83,6 +92,7 @@
     landmarks = [];
     world = null;
     measured = false;
+    places = [];
     failed = null;
     inside = null;
     if (!sub || sub.kind === "star") return;
@@ -120,6 +130,7 @@
       const f = facts[sub.address] ?? {};
       // L7: a world whose ground is measured (real heights from its pack); its made-up features are never named on the map.
       measured = f["surface.heights"] !== undefined && f["surface.heights"] !== null;
+      places = poisFromPlaces(facts, sub.address);
       const surf = rs.result.surfaces.find((x) => x.address === sub.address) as { gravity_m_s2?: number; t_surface_now_k?: number; reference_radius_m?: number } | undefined;
       const radius = Number(f["body.radius"] ?? surf?.reference_radius_m ?? 0) || (t.tiles[0]!.spacing_m * t.tiles[0]!.samples * 2) / Math.PI;
       // The star: up the chain of hosts to the one with a temperature; its disc's size from its radius and distance.
@@ -268,7 +279,8 @@
   $effect(() => {
     const s = site;
     const l = JSON.parse(landerKey) as string | Record<string, unknown>;
-    const sub = subject;
+    void subjectKey;
+    const sub = untrack(() => subject);
     const sys = system;
     const g = ++pgen;
     plan = null;
@@ -313,7 +325,6 @@
       if (g === seaGen && r.ok) seaRead = landingSeaOf(r.data, t_s);
     });
   });
-  const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaRead);
 
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
   type Haze = NonNullable<LandingShow["haze"]>;
@@ -345,12 +356,15 @@
     return airKept.air;
   });
   // The liquid's own numbers (W-sea2 to W-sea4), read once per sea; the words say what the kernel has not sent yet.
-  const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
 
   // ── The ground round the site ─────────────────────────────────────────────────────────────
   let phase = $state<"choose" | "loading" | "flying" | "down">("choose");
   let near = $state<Patch | null>(null);
   let far = $state<Patch | null>(null);
+  // The report speaks for the whole band of latitude: only a patch with a sea in it hears of waves and tide.
+  const seaHere = $derived(patchHasSea(near) || patchHasSea(far));
+  const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaHere ? seaRead : null);
+  const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
   let groundFailed = $state<string | null>(null);
   // Lava tube openings near the site (TRUE6): the kernel's cave survey, its fallen roofs cut into the walk patch.
   let openings = $state<CaveOpening[]>([]);
@@ -1171,7 +1185,7 @@
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000 } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps }) } : {}),
-      sea: seaRead,
+      sea: seaHere ? seaRead : null,
       haze: hazeRead,
       hour_deg: Math.round(sunHour * 100) / 100,
       decl_deg: Math.round(sunDecl * 100) / 100,
@@ -1197,7 +1211,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, hazeRead, ownModel];
+    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -1558,6 +1572,25 @@
    * its role says, through the one permission check). Players land with their ship.
    */
   const mayHop = $derived(!watching && mayScout(ctx!.session.seat));
+  /** Who may mark a place by hand: the game master (the kernel's `make_thing` needs it). */
+  const mayMark = $derived(!watching && access.holds(ctx!.session.seat, "gm"));
+  /**
+   * Mark a place where the eye stands (NAV5): one thing of the collapse engine's authored `place` level, named with the
+   * one `rename`, both through the one write door so players' screens follow. Null when made, or why not.
+   */
+  async function markPlace(at: { lat: number; lon: number }, name: string, kind: string): Promise<string | null> {
+    if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
+    const body = subject.address;
+    const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": at.lat, "place.lon": at.lon } } });
+    if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
+    // A made place has no date (it is there at every time the map is read), so its name is not dated either.
+    const named = await ctx.session.send({ kind: "rename", address, layer: "common", text: name, at_yr: 0 });
+    if (named.status !== "applied") return `Marked, but not named: ${named.status === "refused" ? named.reason : named.status === "error" ? named.message : "waiting"}`;
+    const rs = await ctx.session.resolvedSystem(system);
+    if (rs.ok && subject?.address === body) places = poisFromPlaces(rs.result.facts as Record<string, Record<string, Json>>, body);
+    return null;
+  }
   /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */
   function hopTo(to: { lat: number; lon: number; label: string }) {
     if (!subject || !mayHop || !ctx?.goPlace) return;
@@ -1669,7 +1702,7 @@
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} {places} {mayMark} onMark={markPlace} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}

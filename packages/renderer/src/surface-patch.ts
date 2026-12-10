@@ -263,6 +263,17 @@ export function wetOnly<M extends { wet: Float32Array; indices: Uint32Array }>(m
   return { ...m, indices: new Uint32Array(keep) };
 }
 
+/**
+ * Whether any point of a patch lies under a sea (water or hydrocarbon cover). The weather report a landing reads is
+ * for the whole band of latitude, so waves, tide and open water are spoken of only where the ground in view has a sea:
+ * Everest's band holds the Bay of Bengal, its patch none.
+ */
+export function patchHasSea(p: Pick<Patch, "cover"> | null | undefined): boolean {
+  if (!p) return false;
+  for (let k = 0; k < p.cover.length; k++) if (p.cover[k] === 1 || p.cover[k] === 3) return true;
+  return false;
+}
+
 /** A patch's ground at a point (nearest cover and material, bilinear height and albedo). */
 export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const i = Math.min(p.n - 1, Math.max(0, Math.round((x + p.half_m) / p.step_m)));

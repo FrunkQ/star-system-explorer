@@ -94,11 +94,12 @@ test("the ruler's dates count leap days: J2000's calendar reads 8 April 2024 at 
 });
 
 test("the campaign's now travels to players as a record write, exact past 2^53", async () => {
-  const { checkIntent, intentToRequest } = await import("../src/intent.ts");
+  // The kernel turns it into set_campaign_now at that exact second (crates/sse-trigger/src/intent_tests.rs).
+  const { checkIntent, intentSeconds } = await import("../src/intent.ts");
   const at = "435494880000000123";
   const i = { kind: "write" as const, op: "set_campaign_now" as const, ask: { at_s: at } };
   assert.equal(checkIntent(i), null);
-  assert.deepEqual(intentToRequest(i), { op: "set_campaign_now", at_s: 435_494_880_000_000_123n });
+  assert.equal(intentSeconds(i), 435_494_880_000_000_123n, "dated at that exact second");
   assert.ok(checkIntent({ ...i, ask: { at_s: 4.35e17 } }));
 });
 

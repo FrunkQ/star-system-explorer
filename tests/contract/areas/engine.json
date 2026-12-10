@@ -7,5 +7,8 @@
  {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "visit"},
  {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "stare"},
  {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "pin"},
- {"op": "keep_thing", "address": "u:engine/sys:0/body:1/feature:rock@1.2.3.4", "reason": "scan"}
+ {"op": "keep_thing", "address": "u:engine/sys:0/body:1/feature:rock@1.2.3.4", "reason": "scan"},
+ {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby", "level": "place", "facts": {"feature.kind": "city", "place.lat": 12.5, "place.lon": -40.0}},
+ {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby", "level": "place", "facts": {"place.lat": 1.0}},
+ {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@Port", "level": "place", "facts": {"place.lat": 1.0}}
 ]
