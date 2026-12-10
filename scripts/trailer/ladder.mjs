@@ -213,7 +213,7 @@ try {
     const n = document.querySelector("[aria-roledescription='3D chart'] [data-body], [data-body]");
     return n?.getAttribute("data-body")?.split("/").slice(0, 2).join("/") ?? "";
   });
-  ctx = { sys, page, base, ask: kernelAsk, goTo: (h) => goTo(page, h) };
+  ctx = { sys, page, base, ask: (req) => kernelAsk(req), goTo: (h) => goTo(page, h) };
   // The rungs inside the Solar System first, the scales above it last: coming back down from the galaxy reopens the
   // campaign at its start date (1 Jan 2000) rather than the pinned one, which would move every world's light. The
   // sheet still reads top to bottom.
