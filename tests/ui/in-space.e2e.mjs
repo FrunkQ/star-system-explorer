@@ -2,7 +2,7 @@
 // Usage: node tests/ui/in-space.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // A moon's world (9 Dec 2026: the Moon's world view was its globe alone, so Earth could not be framed from it): the
 // world rail's In space is the system's 3D view in True framed on the moon, with its planet drawn where it truly is
-// (the rest of the system, ERISE1), a link that comes back to it, the object menu's Look at without leaving it, and
+// (the rest of the system, ERISE1), a link that comes back to it, the object menu's Look at and a press on the planet without leaving it, and
 // Sky from here from the moon itself, looking at its planet.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -45,6 +45,14 @@ try {
     assert.equal(await view.getAttribute("data-frame"), MOON, "the frame stays on the moon");
     assert.match(decodeURIComponent(await gm.evaluate(() => location.hash)), /^#chart\/world\/.*~system$/, "still In space at a world");
     await shot(gm, "erise3-look-at-tarn");
+    // A press on Tarn where it is drawn (now at the line of sight) selects it and the frame stays on the moon (10 Dec
+    // 2026, on the PC: a press, or a short drag that landed on it, framed Earth from the Moon).
+    const [sx, sy] = (await view.getAttribute("data-sight")).split(",").map(Number);
+    const box = await view.boundingBox();
+    await gm.mouse.click(box.x + sx, box.y + sy);
+    await gm.waitForFunction((t) => decodeURIComponent(location.hash).includes(`${t}~system`), TARN, { timeout: 5000 });
+    await gm.waitForTimeout(800);
+    assert.equal(await view.getAttribute("data-frame"), MOON, "a press on Tarn keeps the frame on the moon");
     // Sky from here, from the moon itself, looks at its planet.
     await gm.evaluate((m) => window.sse.drive("select", { address: m }), MOON);
     await gm.locator(".rail").getByRole("button", { name: "Sky from here" }).click();

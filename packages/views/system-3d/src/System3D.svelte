@@ -1703,7 +1703,10 @@
   /** A press that did not move: the body nearest it, else the sky's star or smudge under it. */
   function pressAt(e: PointerEvent) {
     const id = nearestAt(e.clientX, e.clientY);
-    if (id) press(id);
+    // A body of the rest of the system is chosen where it is drawn: the frame stays (10 Dec 2026, on the PC a press on
+    // Earth from the Moon framed Earth, and a short drag in Orbit that landed on it jumped there).
+    if (id && restDrawn.has(id)) onselect(id);
+    else if (id) press(id);
     else if (onsky) {
       const hit = skyAt(e.clientX, e.clientY);
       if (hit) onsky(hit);
