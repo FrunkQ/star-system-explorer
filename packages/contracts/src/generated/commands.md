@@ -80,6 +80,7 @@ Who asks from here on (the one permission check, `sse_core::access`): a seat `{s
 | argument | type | | what |
 |---|---|---|---|
 | `caller` | any JSON | required |  |
+| `rules` | any JSON | optional | What this seat may send and what applies without asking (`may_send`, `auto_approve`, as the seat plan's seat), so `send_intent` judges the caller's own intents by the one rule. Absent: the GM sends anything, a player nothing. |
 
 ## `replay`
 
@@ -2281,9 +2282,9 @@ Store the seat plan (as the chart room's `SeatPlan.seats`, plus `program` for a 
 
 ## `send_intent`
 
-A seat sends an intent (`{kind, ...fields}`). The kernel checks it against the registry and the seat, then applies it, queues it for the GM, or refuses it, as the chart room's `decide`. `check_only` decides and writes nothing.
+A seat sends an intent (`{kind, ...fields}`): the one intent system. The kernel checks it against the registry and the seat, then applies it, queues it for the GM, or refuses it (the one rule, `decide`). `check_only` decides and writes nothing. A player sends only as its own seat; the GM's machine judges a player's request by naming the seat it bound that screen to (`for_seat`, the seat plan's seat, GM only). It is the intent door itself (like `replay`): the session logs the intent it carries and sends it to every screen, so it is never wrapped in a `write`.
 
-- light, writes (shared); touches session, record; needs seat; settling
+- light, writes (local); touches session, record; needs seat; settling
 - Answers: `intent_sent`
 - Edge: one fold for a validity condition, then the intent's own request
 
@@ -2293,6 +2294,7 @@ A seat sends an intent (`{kind, ...fields}`). The kernel checks it against the r
 | `intent` | any JSON | required |  |
 | `at_s` | date (universe seconds) | required |  |
 | `check_only` | true or false | optional |  |
+| `for_seat` | any JSON | optional |  |
 
 ## `templates`
 
