@@ -5973,6 +5973,10 @@ pub enum Response {
         facts: serde_json::Value,
         #[ts(type = "unknown")]
         report: serde_json::Value,
+        /// What adopt would put in the campaign record: GM notes, routes,
+        /// tags to declare, things hidden from players, credits.
+        #[ts(type = "unknown")]
+        record: serde_json::Value,
         #[ts(type = "unknown[]")]
         reconstructed: Vec<serde_json::Value>,
     },
@@ -6245,6 +6249,12 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(type = "unknown[]", optional)]
         places: Vec<serde_json::Value>,
+        /// A V3 adoption: what went into the campaign record beside the
+        /// facts (notes, links, tags, hidden), by count, and anything that
+        /// could not be written, in words.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown", optional)]
+        record: Option<serde_json::Value>,
     },
     /// `life_view`: `source` is `fixture:<name>` (or the body's address).
     /// `held`: for a body, what was held at today's value or left out, in words.

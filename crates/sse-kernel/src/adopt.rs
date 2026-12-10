@@ -98,6 +98,9 @@ pub(crate) struct Adoption {
     pub facts: u32,
     /// Formation adoptions: the run, cached for `resolved_system`.
     pub run: Option<(String, SystemRun)>,
+    /// V3 adoptions: the notes, routes, tags and hidden things the save
+    /// carried, for the campaign record once the facts are in.
+    pub record: Option<sse_import_v3::Record>,
 }
 
 fn universe_key(root: &Address) -> Result<String, Response> {
@@ -166,8 +169,35 @@ fn adopt_v3(
     save: &str,
     at: UniverseTime,
 ) -> Result<Adoption, Response> {
-    let mut im = sse_import_v3::import_json(save, &universe_key(root)?)
+    let st = ch.state_at(UniverseTime::seconds(i64::MAX));
+    // Several V3 files share one campaign: the systems already here keep
+    // their keys and a clash takes `-2`, `-3`, ...
+    let taken: std::collections::BTreeSet<String> = st
+        .facts
+        .keys()
+        .filter(|a| a.segments().len() == 2 && a.last().kind() == "sys")
+        .map(|a| a.last().key().trim_start_matches('@').to_string())
+        .collect();
+    let mut im = sse_import_v3::import_into(save, &universe_key(root)?, &taken)
         .map_err(|e| err("import_failed", e.0))?;
+    let source = Value::Text(im.report.source.clone());
+    if st
+        .facts
+        .values()
+        .any(|f| f.get("import.v3.source") == Some(&source))
+    {
+        return Err(err(
+            "already_imported",
+            "this V3 file is already in this campaign",
+        ));
+    }
+    // The campaign's own facts from an earlier file stay as they are.
+    if let Some(row) = im.facts.get_mut(root) {
+        if let Some(have) = st.facts.get(root) {
+            row.retain(|k, _| !have.contains_key(k));
+        }
+    }
+    drop(st);
     let said = rehome_barycentres(&mut im.facts);
     im.report.barycentres_mapped = said;
     let systems: Vec<Address> = im
@@ -233,6 +263,7 @@ fn adopt_v3(
         systems: subject.iter().map(|a| a.to_string()).collect(),
         facts: count,
         run: None,
+        record: Some(im.record),
     })
 }
 
@@ -496,7 +527,10 @@ pub(crate) fn rehome_barycentres(facts: &mut V3Facts) -> Vec<String> {
         let kept: Vec<(String, Fact)> = row
             .into_iter()
             .filter_map(|(k, f)| {
-                let rest = k.strip_prefix("v3.")?;
+                let rest = match k.as_str() {
+                    "name" | "import.v3.id" => k.as_str(),
+                    _ => k.strip_prefix("v3.")?,
+                };
                 Some((format!("v3.pair.{seg}.{rest}"), f))
             })
             .collect();
@@ -669,6 +703,7 @@ fn adopt_formation(
         systems: vec![system.to_string()],
         facts: count,
         run: Some((system.to_string(), run)),
+        record: None,
     })
 }
 
@@ -1204,7 +1239,8 @@ fn bodies_from_facts(
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: r
-                .get("v3.name")
+                .get("name")
+                .or_else(|| r.get("v3.name"))
                 .and_then(as_text)
                 .map(str::to_string)
                 .unwrap_or_else(|| a.to_string()),
@@ -1306,7 +1342,9 @@ fn bodies_from_facts(
                         || k.starts_with("body.axial_tilt")
                 })
                 .then(|| {
-                    if r.keys().any(|k| k.starts_with("v3.")) {
+                    if r.keys()
+                        .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
+                    {
                         "authored (V3)".to_string()
                     } else {
                         "authored".to_string()

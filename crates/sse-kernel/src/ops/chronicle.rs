@@ -779,18 +779,156 @@ impl Kernel {
         if let Some((sys, run)) = a.run {
             u.runs.insert(sys, run);
         }
+        let record = match a.record {
+            Some(r) if !events.is_empty() => {
+                Some(self.adopt_v3_record(&r, occurred_at_s.unwrap_or(0))?)
+            }
+            _ => None,
+        };
         let u = self.universe()?;
         Ok(Response::Adopted {
             events,
             systems: a.systems,
             facts: a.facts,
             places,
+            record,
             state_hash: u
                 .chronicle
                 .state_at(UniverseTime::seconds(i64::MAX))
                 .hash()
                 .hex(),
         })
+    }
+
+    /// A V3 save's record items, after its facts: GM notes and descriptions
+    /// as notes with their audience, routes as links, its tags declared in
+    /// the campaign under V3's labels, and what players must not see set
+    /// GM only. In order, so a replay writes the same record.
+    fn adopt_v3_record(
+        &mut self,
+        r: &sse_import_v3::Record,
+        at_s: i64,
+    ) -> Result<serde_json::Value, Response> {
+        let at = UniverseTime::seconds(at_s);
+        let stack_tags = self.observe.tags.clone();
+        let setup = self.observe.setup.clone();
+        let u = self.universe()?;
+        let mut skipped: Vec<String> = vec![];
+        let mut notes = 0u32;
+        for n in &r.notes {
+            let Ok(a) = in_universe(&u.root, &n.address) else {
+                skipped.push(format!("note on {}: not an address here", n.address));
+                continue;
+            };
+            let d = sse_record::NoteDraft {
+                subjects: vec![a],
+                text: n.text.clone(),
+                tags: n.tags.clone(),
+                by: "import".into(),
+                audience: match n.audience {
+                    sse_import_v3::Audience::Gm => sse_record::Audience::gm(),
+                    sse_import_v3::Audience::Everyone => sse_record::Audience::everyone(),
+                },
+                tier: None,
+                supersedes: None,
+                narrative: false,
+                arrives: None,
+            };
+            sse_record::add_note(
+                &mut u.record,
+                &d,
+                at,
+                &Publisher::new("sse.import-v3", "note", sse_import_v3::IMPORTER_VERSION),
+            )
+            .map_err(record_err)?;
+            notes += 1;
+        }
+        let mut links = 0u32;
+        for l in &r.routes {
+            let (Ok(a), Ok(b)) = (in_universe(&u.root, &l.a), in_universe(&u.root, &l.b)) else {
+                skipped.push(format!("route {}: an end is not in this campaign", l.key));
+                continue;
+            };
+            let d = sse_record::links::LinkDraft {
+                root: u.root.clone(),
+                id: l.key.clone(),
+                a,
+                b,
+                name: l.name.clone(),
+                kind: "route".into(),
+                one_way: false,
+                nav: None,
+                tier: None,
+                audience: sse_record::Audience::everyone(),
+                writer: "import".into(),
+                reason: l.style.as_ref().map(|s| format!("V3 line style {s}")),
+                source: Some("v3".into()),
+                withdraw: false,
+            };
+            sse_record::links::set_link(
+                &mut u.record,
+                &d,
+                at,
+                &Publisher::new("sse.import-v3", "set_link", sse_import_v3::IMPORTER_VERSION),
+            )
+            .map_err(record_err)?;
+            links += 1;
+        }
+        let set = campaign_tags(u, &stack_tags)?;
+        let mut tags = 0u32;
+        for (id, label) in &r.tags_declared {
+            if !set.declared(id) {
+                declare_campaign_tag_as(u, id, label)?;
+                tags += 1;
+            }
+        }
+        let mut changes: Vec<sse_observe::KnownChange> = vec![];
+        for h in &r.hidden {
+            if let Ok(a) = in_universe(&u.root, h) {
+                changes.push(sse_observe::KnownChange {
+                    address: a,
+                    field: None,
+                    to: Some(sse_observe::Landmark::GmOnly),
+                });
+            }
+        }
+        for (h, f) in &r.hidden_fields {
+            if let Ok(a) = in_universe(&u.root, h) {
+                changes.push(sse_observe::KnownChange {
+                    address: a,
+                    field: Some(f.clone()),
+                    to: Some(sse_observe::Landmark::GmOnly),
+                });
+            }
+        }
+        let hidden = changes.len() as u32;
+        match (&setup, changes.is_empty()) {
+            (_, true) => {}
+            (None, false) => skipped.push(format!(
+                "{hidden} hidden from players: the pack stack defines no data views, so set them by hand"
+            )),
+            (Some(setup), false) => {
+                sse_observe::set_known(
+                    &mut u.chronicle,
+                    &changes,
+                    sse_observe::view::EVERYONE,
+                    &setup.landmarks(),
+                    &setup.views_by_id(),
+                    &setup.campaign,
+                    at,
+                    at,
+                    &Publisher::new("sse.import-v3", "set_known", sse_import_v3::IMPORTER_VERSION),
+                )
+                .map_err(|e| err("chronicle", format!("{e}")))?;
+            }
+        }
+        Ok(serde_json::json!({
+            "notes": notes,
+            "links": links,
+            "tags_declared": tags,
+            "hidden": hidden,
+            "skipped": skipped,
+        }))
     }
 
     /// `set_authored_batch`: every edit in one `authored.set` event. Tag
