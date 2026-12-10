@@ -8,6 +8,7 @@
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
   "description": "The place line's galaxies nearby scale (U24): the haloes in this cell of the cosmic web, and which one to chart.",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.cluster-map",

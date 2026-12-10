@@ -770,6 +770,7 @@ dependencies = [
  "sse-physics",
  "sse-record",
  "sse-reference",
+ "sse-resolve",
  "sse-sector-io",
  "sse-sense",
  "sse-sift",

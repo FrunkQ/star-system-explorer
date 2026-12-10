@@ -7,7 +7,7 @@
 // Night chart and phone (no sideways scroll) too.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more, orbitsInALine } from "./nav.mjs";
+import { go, more, orbitsInALine, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -24,7 +24,31 @@ try {
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "voyages");
+    // The map (the place picker's default picture) draws the course the flight computer shows, flat and in True, and a
+    // press there picks a world without framing it, so the course stays in view (FL3: the trailer filmed none).
+    await gm.locator("[data-pick-map] path.course[data-course]").waitFor({ timeout: 60000 });
     await orbitsInALine(gm);
+    // The same in True, the style the trailer films in (Voyages keeps the style chosen on the chart).
+    {
+      const tp = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      collectErrors(tp, errors);
+      await startAt(tp, base);
+      await tp.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+      await view(tp, "View style", "True");
+      await go(tp, "voyages");
+      const map3d = tp.locator("[data-pick-map] [aria-roledescription='3D chart']");
+      await tp.locator("[data-pick-map] [aria-roledescription='3D chart'][data-course]").waitFor({ timeout: 60000 });
+      const star = await map3d.getAttribute("data-frame");
+      const was = await tp.locator("[data-pick-map]").getAttribute("data-pick-map");
+      const other = await tp.locator("[data-pick-map] button.pin[data-body]").evaluateAll((bs, [s, w]) => bs.map((b) => b.dataset.body).find((id) => id !== s && id !== w && !/belt|moon/.test(id)) ?? null, [star, was]);
+      assert.ok(other, "another world to pick on the map");
+      await tp.locator(`[data-pick-map] button.pin[data-body='${other}']`).click();
+      await tp.waitForFunction((o) => document.querySelector("[data-pick-map]")?.getAttribute("data-pick-map") === o, other, { timeout: 10000 });
+      await tp.locator("[data-pick-map] [aria-roledescription='3D chart'][data-course]").waitFor({ timeout: 60000 });
+      assert.equal(await map3d.getAttribute("data-frame"), star, "a press on the map picks, it does not frame the world");
+      await shot(tp, "fl3-course-on-the-map");
+      await tp.context().close();
+    }
 
     // In this system first: the next world out by a real transfer, waiting for its window.
     const ins = gm.locator(".insys");

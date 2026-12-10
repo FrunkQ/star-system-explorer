@@ -456,7 +456,8 @@
      "height_over_width": 0.6,
      "width_sigma": 0.25,
      "fallen_run": 2.0,
-     "window_max_km": 25.0
+     "window_max_km": 25.0,
+     "row_cell_km": 2.0
     },
     "top_layer": {
      "materials": [
@@ -562,6 +563,7 @@
       "flood_rays": 48,
       "flood_steps_per_radius": 16,
       "flood_reach_max": 3.0,
+      "vent_tries": 8,
       "shields_per_gyr": 2.0,
       "shields_max": 12,
       "shield_height_m": 9000.0,
@@ -894,11 +896,11 @@
      }
     },
     "ground": {
-     "note": "Which data sheet rows (packs/base-reference mixtures) each bare ground material reads, by whether the world has air (PQ6b). An airless world's bare ground is soil gardened by micrometeorites and matured by space weathering (SW1), so it reads Apollo soils, fresh and mature. Under air (at least the weathering's AIR_STOPS_BAR) small impactors burn up and nothing weathers it by space, so bare ground is rock: a stagnant or episodic lid and its lava plains are mantle melts, basalt, and its regolith is broken basalt. The kernel takes a sample's brightness from the row at 550 nm, the renderer its hue at three bands; a material with no row keeps the regime's number and the palette's hue (fudge register 'pq6b-ground-without-a-row').",
+     "note": "Which data sheet rows (packs/base-reference mixtures) each bare ground material reads, by whether the world has air (PQ6b). An airless world's bare ground is soil gardened by micrometeorites and matured by space weathering (SW1), so it reads Apollo soils, fresh and mature. Under air (at least the weathering's AIR_STOPS_BAR) small impactors burn up and nothing weathers it by space, so bare ground is rock: a stagnant or episodic lid and its lava plains are mantle melts, basalt, and its regolith is broken basalt. The kernel takes a sample's brightness from the row at 550 nm, the renderer its hue at three bands; a material with no row keeps the regime's number and the palette's hue (fudge register 'pq6b-ground-without-a-row'). 'feo' is the FeO mass share of the samples behind a material's rows (Apollo 16 highland soils about 5%, Apollo 11 mare soils 16 to 18%, Morris et al. 1998): an airless world's lava plains reflect between the regolith and basalt rows by its own rock's FeO against these (L5), so plains melted from iron-poor rock are not dark seas.",
      "airless": {
-      "regolith": {"mature": "lunar-soil-mature-highland"},
+      "regolith": {"mature": "lunar-soil-mature-highland", "feo": 0.05},
       "sediment": {"mature": "lunar-soil-mature-highland"},
-      "basalt": {"fresh": "lunar-soil-immature-mare", "mature": "lunar-soil-mature-mare"},
+      "basalt": {"fresh": "lunar-soil-immature-mare", "mature": "lunar-soil-mature-mare", "feo": 0.16},
       "ice": {"fresh": "h2o"}
      },
      "under_air": {

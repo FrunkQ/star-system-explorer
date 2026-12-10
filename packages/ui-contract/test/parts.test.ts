@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clips, flownBy, lineParts, type Line, paletteByUse, partWarnings, shapeVolume, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
+import { clips, flownBy, lineParts, type Line, paletteByUse, partWarnings, shapeVolume, stackPalette, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
 
 const PACK = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const PAL = PACK.provides.other.palette as PartsPalette;
@@ -141,4 +141,16 @@ test("the parts list groups the palette by what parts are for, every part once, 
   const years = drives.filter((p) => p.year !== undefined).map((p) => p.year!);
   assert.deepEqual(years, [...years].sort((a, b) => a - b));
   assert.equal(groups[0]!.parts[0]!.year, undefined, "a shape with no year leads its group");
+});
+
+test("the palette in force is every stacked pack's parts by id over the base: a pack adds parts and a later pack wins", () => {
+  const engine = PAL.parts.find((p) => p.kind === "engine")!;
+  const added = { ...engine, id: "acme.torch", name: "Acme torch" } as Part;
+  const first = { provides: { other: { palette: { parts: [added, { ...engine, name: "First" }] } } } };
+  const later = { provides: { other: { palette: { parts: [{ ...engine, name: "Later" }] } } } };
+  const pal = stackPalette(PAL, [first, { provides: {} }, later]);
+  assert.equal(pal.parts.length, PAL.parts.length + 1, "one part added, the rest replaced in place");
+  assert.equal(pal.parts.find((p) => p.id === "acme.torch")?.name, "Acme torch");
+  assert.equal(pal.parts.find((p) => p.id === engine.id)?.name, "Later", "the later pack wins by id");
+  assert.equal(stackPalette(PAL, []).parts.length, PAL.parts.length, "no packs, the base as it is");
 });

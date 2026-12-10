@@ -1,6 +1,7 @@
 //! `survey_caves`: S14a's Site-level cave survey. A world is surveyed
 //! (through the same cache as `survey_surface`), and the lava-tube passages
-//! within `radius_km` of a site are placed from its tube fields' envelopes.
+//! within `radius_km` of a site are placed from its tube fields' envelopes,
+//! with the landform table's passage rows (GU10) beside them.
 
 use crate::err;
 use crate::protocol::Response;
@@ -12,7 +13,7 @@ pub const DEFAULT_RADIUS_KM: f64 = 5.0;
 
 pub(crate) struct Ask<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub quick: bool,
     pub lat_deg: f64,
     pub lon_deg: f64,
@@ -38,12 +39,16 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
         ));
     }
     let settings = sse_surface::settings();
+    let ground = sse_surface::ground::settings();
+    let table = sse_surface::landforms::table();
     // KR2: the passages round a site, kept in the store (stage
     // `surface.caves`): Land asks again on every return to a landing.
     let caves = sse_kept::get::<Caves>(&CavesAsk {
         from: sv.keyed().key(),
         survey: &sv,
         settings: &settings.caves,
+        ground: &ground,
+        table: &table,
         lat_deg: a.lat_deg,
         lon_deg: a.lon_deg,
         radius_km: radius,
@@ -55,6 +60,33 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
         "source": source,
         "caves": caves,
     });
+    // Each passage's label (GU3d's scheme): one identity for maps, discovery
+    // and naming, keyed by the passage's own id; a GM's name wins.
+    let lab = sse_surface::named::Labeller::new(
+        &sv.settings.features,
+        &sv.seed,
+        &sv.envelope.address,
+        &table,
+    );
+    let register = sv.register();
+    let register = match register.as_ref() {
+        Some(Ok(r)) => Some(r),
+        _ => None,
+    };
+    for (k, p) in caves.passages.iter().enumerate() {
+        let key = p.id.split_once('@').map_or(p.id.as_str(), |(_, k)| k);
+        let group = (p.kind != "lava-tube").then_some(sse_surface::landforms::PASSAGE);
+        let mut l = lab.label(&p.kind, group, key, |f| match f {
+            "length_m" => Some(p.length_km * 1000.0),
+            "width_m" => Some(p.width_m),
+            "depth_m" => Some(p.depth_m),
+            _ => None,
+        });
+        if let Some(reg) = register {
+            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+        }
+        o["caves"]["passages"][k]["label"] = serde_json::to_value(&l).expect("plain data");
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }
@@ -70,6 +102,9 @@ struct CavesAsk<'a> {
     #[serde(skip)]
     survey: &'a sse_surface::survey::Survey,
     settings: &'a sse_surface::caves::CaveSettings,
+    /// The ground settings and landform table the passage rows read (GU10).
+    ground: &'a sse_surface::ground::GroundSettings,
+    table: &'a sse_surface::landforms::LandformTable,
     lat_deg: f64,
     lon_deg: f64,
     radius_km: f64,
@@ -85,12 +120,13 @@ impl serde::Serialize for Passages {
     }
 }
 
-/// The lava-tube passages round a site (stage `surface.caves`).
+/// The lava-tube passages and the landform table's passage rows round a site
+/// (stage `surface.caves`).
 struct Caves;
 
 impl sse_kept::Stage for Caves {
     const ID: &'static str = "surface.caves";
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
     type Ask<'a> = CavesAsk<'a>;
     type Out = Passages;
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
@@ -100,7 +136,7 @@ impl sse_kept::Stage for Caves {
             sv.envelope.address.clone(),
             Stream::new("surface.caves.v1").expect("valid stream"),
         );
-        Passages(sse_surface::caves::passages(
+        let mut caves = sse_surface::caves::passages(
             a.settings,
             &sv.atlas,
             &sv.tubes,
@@ -108,6 +144,19 @@ impl sse_kept::Stage for Caves {
             a.lat_deg,
             a.lon_deg,
             a.radius_km,
-        ))
+        );
+        // GU10: the landform table's passage rows (solution caves, ice caves).
+        if let Some(world) = sse_surface::ground::GroundWorld::of(sv, a.ground) {
+            let (rows, more) = sse_surface::caves::row_passages(
+                a.settings,
+                &world,
+                a.table,
+                a.lat_deg,
+                a.lon_deg,
+                caves.radius_km,
+            );
+            caves.add_rows(rows, more);
+        }
+        Passages(caves)
     };
 }

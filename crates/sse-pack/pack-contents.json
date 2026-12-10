@@ -208,7 +208,7 @@
     "presentation": "looks",
     "suite": "looks"
   },
-  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads.",
+  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads. refers_to (push to the store, PS2): where this key's things name other things by id, {in?: sub-family, at: path ([] every item, {} every key, * every value), to: [families]}; absent means the key goes to the store only as a whole pack, [] means its things name nothing.",
   "keys": [
     {
       "key": "about",
@@ -328,7 +328,28 @@
       "physics": true,
       "read_by": "kernel",
       "floor": null,
-      "about": "Ship, station and land structure designs (sse.design/1)."
+      "about": "Ship, station and land structure designs (sse.design/1).",
+      "refers_to": [
+        {
+          "at": "made.build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        },
+        {
+          "at": "fit_out.fittings{}",
+          "to": [
+            "palette/fittings"
+          ]
+        },
+        {
+          "at": "made.of",
+          "to": [
+            "examples",
+            "nav_ships/ships"
+          ]
+        }
+      ]
     },
     {
       "key": "difficulty",
@@ -376,7 +397,15 @@
       "physics": true,
       "read_by": "screens",
       "floor": null,
-      "about": "Example ships."
+      "about": "Example ships.",
+      "refers_to": [
+        {
+          "at": "build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
     },
     {
       "key": "files",
@@ -592,7 +621,23 @@
       "physics": true,
       "read_by": "both",
       "floor": "base-parts",
-      "about": "Ship parts palette."
+      "about": "Ship parts palette.",
+      "refers_to": [
+        {
+          "in": "parts",
+          "at": "era",
+          "to": [
+            "palette/eras"
+          ]
+        },
+        {
+          "in": "parts",
+          "at": "engine",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
     },
     {
       "key": "patch_model",
@@ -710,9 +755,9 @@
       "key": "sensors",
       "rule": "by_id",
       "physics": true,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Sensor designs."
+      "read_by": "kernel",
+      "floor": "base-parts",
+      "about": "Sensor kinds: each instrument's span and method, and a game pack's combined suites with their range band (ship_sums, SN1)."
     },
     {
       "key": "ship_design",
@@ -808,7 +853,16 @@
       "physics": true,
       "read_by": "both",
       "floor": null,
-      "about": "Tag declarations."
+      "about": "Tag declarations.",
+      "refers_to": [
+        {
+          "in": "tags",
+          "at": "group",
+          "to": [
+            "tags/groups"
+          ]
+        }
+      ]
     },
     {
       "key": "tech",

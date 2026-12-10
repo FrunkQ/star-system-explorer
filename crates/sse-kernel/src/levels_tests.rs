@@ -1,0 +1,174 @@
+//! R0: stars kept through the one collapse engine.
+
+use sse_chronicle::UniverseTime;
+
+fn ask(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
+}
+
+/// A kernel on universe g3 and a few drawn star addresses from its sky.
+fn open_with_stars(n: usize) -> (crate::Kernel, Vec<String>) {
+    let mut k = crate::Kernel::new();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"g3","seed":"g3"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+    let sky = ask(
+        &mut k,
+        serde_json::json!({"op":"sky_from_here","limit_mag":3,"galaxies":false,
+            "cone":{"l_deg":90,"b_deg":0,"half_angle_deg":60}}),
+    );
+    let stars: Vec<String> = sky["sky"]["stars"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["address"].as_str().map(str::to_string))
+        .filter(|a| a.contains("/sys:"))
+        .take(n)
+        .collect();
+    assert_eq!(stars.len(), n, "the sky shows {n} drawn stars");
+    (k, stars)
+}
+
+fn state(k: &mut crate::Kernel) -> sse_chronicle::State {
+    k.universe()
+        .unwrap()
+        .chronicle
+        .state_at(UniverseTime::seconds(i64::MAX))
+}
+
+#[test]
+fn the_built_in_level_rows_load_and_the_star_row_matches_the_star_field() {
+    let l = crate::levels::levels();
+    let star = l.get(crate::levels::STAR).expect("star row");
+    // The row's key version is the star field's: a kept star records it.
+    assert_eq!(
+        star.key.version,
+        sse_cosmos::stars::StarParams::default().key_version,
+    );
+    assert!(star.look_keeps, "an unkept star vanishes outside its frame");
+    for p in star.plugins() {
+        assert!(crate::levels::PLUGINS.iter().any(|(n, _)| *n == p), "{p}");
+    }
+    // Every registered plug-in is used by some row (no dead names).
+    for (n, _) in crate::levels::PLUGINS {
+        assert!(
+            l.rows.values().any(|r| r.plugins().contains(n)),
+            "plug-in {n} is registered but no row names it"
+        );
+    }
+}
+
+#[test]
+fn a_look_keeps_a_star_as_one_engine_record() {
+    let (mut k, stars) = open_with_stars(1);
+    let p = ask(
+        &mut k,
+        serde_json::json!({"op":"promote_star","address":stars[0]}),
+    );
+    assert_eq!(p["type"], "star_promoted", "{p}");
+    assert_eq!(p["already"], false);
+    let st = state(&mut k);
+    let a: sse_core::Address = stars[0].parse().unwrap();
+    let t = sse_resolve::kept(&st, &a).expect("kept through the engine");
+    assert_eq!(t.level, "star");
+    assert_eq!(t.how, sse_resolve::How::Drawn);
+    assert_eq!(t.kept_by, vec![sse_resolve::Keep::Look]);
+    assert_eq!(t.key_version, 2);
+    assert!(t.facts.contains_key(crate::cosmos::STAR_DESCRIPTION));
+    assert_eq!(sse_resolve::kept_of(&st, "star").len(), 1);
+    // The description read back is the one returned.
+    let back = crate::cosmos::star_pins(&st).unwrap();
+    assert_eq!(serde_json::to_value(&back[0]).unwrap(), p["description"]);
+    // Promoting again writes nothing.
+    let again = ask(
+        &mut k,
+        serde_json::json!({"op":"promote_star","address":stars[0]}),
+    );
+    assert_eq!(again["already"], true, "{again}");
+    assert_eq!(again["state_hash"], p["state_hash"]);
+}
+
+#[test]
+fn keep_thing_adds_reasons_once_and_keeps_the_first_record() {
+    let (mut k, stars) = open_with_stars(1);
+    let named = ask(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":stars[0],"reason":"name"}),
+    );
+    assert_eq!(named["type"], "thing_kept", "{named}");
+    assert_eq!(named["new"], true);
+    assert_eq!(named["kept_by"], serde_json::json!(["name"]));
+    let before = state(&mut k);
+    let a: sse_core::Address = stars[0].parse().unwrap();
+    let first = sse_resolve::kept(&before, &a).unwrap();
+    let visited = ask(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":stars[0],"reason":"visit"}),
+    );
+    assert_eq!(visited["kept_by"], serde_json::json!(["name", "visit"]));
+    let again = ask(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":stars[0],"reason":"visit"}),
+    );
+    assert_eq!(again["new"], false, "{again}");
+    assert_eq!(again["state_hash"], visited["state_hash"]);
+    let after = sse_resolve::kept(&state(&mut k), &a).unwrap();
+    assert_eq!(after.facts, first.facts, "a new reason never redraws");
+}
+
+#[test]
+fn keep_thing_refuses_what_no_level_keeps() {
+    let (mut k, stars) = open_with_stars(1);
+    let bad = ask(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":stars[0],"reason":"stare"}),
+    );
+    assert_eq!(bad["code"], "bad_request", "{bad}");
+    let feature = format!("{}/body:1/feature:rock@1.2.3.4", stars[0]);
+    let none = ask(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":feature,"reason":"scan"}),
+    );
+    assert_eq!(none["code"], "no_level", "{none}");
+}
+
+/// The harness's order-of-looking test over the star level's real path:
+/// stars kept in any order, on fresh kernels, are the same records.
+#[test]
+fn kept_stars_do_not_depend_on_the_order_of_looking() {
+    let (_, stars) = open_with_stars(4);
+    let keys: Vec<sse_core::Address> = stars.iter().map(|s| s.parse().unwrap()).collect();
+    let mut forward = std::collections::BTreeMap::new();
+    let (mut k, _) = open_with_stars(4);
+    for s in &stars {
+        ask(&mut k, serde_json::json!({"op":"promote_star","address":s}));
+    }
+    let st = state(&mut k);
+    for a in &keys {
+        forward.insert(a.clone(), sse_resolve::kept(&st, a).unwrap());
+    }
+    let (mut k2, _) = open_with_stars(4);
+    sse_resolve::harness::order_free(&keys, |a| {
+        ask(
+            &mut k2,
+            serde_json::json!({"op":"promote_star","address":a.to_string()}),
+        );
+        let t = sse_resolve::kept(&state(&mut k2), a).ok_or("not kept")?;
+        Ok(t)
+    })
+    .unwrap();
+    // Kept in reverse on a third kernel: the same records as forwards.
+    let (mut k3, _) = open_with_stars(4);
+    for s in stars.iter().rev() {
+        ask(
+            &mut k3,
+            serde_json::json!({"op":"promote_star","address":s}),
+        );
+    }
+    let st3 = state(&mut k3);
+    for a in &keys {
+        assert_eq!(sse_resolve::kept(&st3, a).as_ref(), forward.get(a), "{a}");
+    }
+}

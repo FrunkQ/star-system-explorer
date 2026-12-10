@@ -144,6 +144,8 @@ export interface Part {
   holds?: PartHolds;
   /** What it draws as it runs (YD18). */
   runs_on?: PartRunsOn[];
+  /** How it moves and its named poses (YD19): a hinge (degrees), slide or reel (metres). */
+  motion?: { kind: "hinge" | "slide" | "reel"; axis: [number, number, number]; at?: [number, number, number]; poses: Record<string, number> };
   rules?: ShapeRule[];
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */
@@ -223,6 +225,21 @@ export interface Era {
 }
 
 /** base-parts `palette`. */
+/** The palette in force for a stack of packs, bottom first: each pack's `palette.parts` and `palette.eras` laid over the
+ * base by id, a later pack's entry replacing an earlier one's (the `palette` key is by id in the pack contents table, as
+ * the kernel's settings door reads it). So a pack's parts reach the builder exactly as they reach `ship_sums`. */
+export function stackPalette(base: PartsPalette, stack: readonly unknown[]): PartsPalette {
+  const parts = new Map(base.parts.map((p) => [p.id, p]));
+  const eras = new Map((base.eras ?? []).map((e) => [e.id, e]));
+  for (const pack of stack) {
+    const pal = (pack as { provides?: { other?: { palette?: { parts?: unknown; eras?: unknown } } } }).provides?.other?.palette;
+    if (!pal) continue;
+    for (const x of Array.isArray(pal.parts) ? pal.parts : []) if (x && typeof (x as Part).id === "string") parts.set((x as Part).id, x as Part);
+    for (const x of Array.isArray(pal.eras) ? pal.eras : []) if (x && typeof (x as Era).id === "string") eras.set((x as Era).id, x as Era);
+  }
+  return { ...base, parts: [...parts.values()], ...(eras.size ? { eras: [...eras.values()] } : {}) };
+}
+
 export interface PartsPalette {
   /** Eras of spaceflight, in order. */
   eras?: Era[];

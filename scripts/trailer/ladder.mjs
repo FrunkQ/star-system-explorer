@@ -200,6 +200,8 @@ await context.addInitScript(clockScript(at(LADDER_DATE)));
 const page = await context.newPage();
 const workers = [];
 page.on("worker", (w) => workers.push(w));
+/** One kernel request in the page's own kernel worker (tests/ui/nav.mjs). */
+const kernelAsk = (req) => askKernel(workers, req);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message.split("\n")[0]));
 const t0 = Date.now();
@@ -290,9 +292,6 @@ try {
 }
 const n = (f) => report.shots.filter(f).length;
 console.log(`${n((x) => x.shown)} pictures, ${n((x) => x.offered === false)} styles not offered, ${n((x) => x.shown === false && x.offered !== false && !x.missing)} failed, ${n((x) => x.missing)} rungs with no view, ${n((x) => x.changed)} changed, in ${report.seconds} s; ${join(out, "sheet.png")}`);
-
-/** One kernel request in the page's own kernel worker (tests/ui/nav.mjs). */
-const kernelAsk = (req) => askKernel(workers, req);
 
 /** Every labelled feature the region scans find on a world (points-of-interest.ts, the Land map's own reading). */
 async function scanWorld(ctx, w) {

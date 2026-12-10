@@ -202,7 +202,8 @@ try {
   await view.locator("[data-following-chip]").click();
   assert.equal(await cam.getAttribute("data-following"), null);
 
-  // FC6: Fly: W goes forward, E rises (the shell's own E, Edit, is not taken), and the stick moves the camera too.
+  // FC6: Fly: W goes forward, R rises and E rolls (the shell's own R and E are not taken while flying), the HUD shows,
+  // and the stick moves the camera too.
   await view.locator("[data-camera-fly]").click();
   assert.equal(await cam.getAttribute("data-camera-move"), "fly");
   await view.locator("[data-fly-stick]").waitFor();
@@ -215,11 +216,20 @@ try {
   await gm.keyboard.up("w");
   const f1 = await far();
   assert.notEqual(f1, f0, `W flew the camera: ${f0} then ${f1}`);
+  await view.locator("[data-fly-hud]").waitFor();
+  await view.focus();
+  await gm.keyboard.down("r");
+  await gm.waitForTimeout(300);
+  await gm.keyboard.up("r");
+  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "R rose the camera, it did not change desk");
+  const r0 = await cam.getAttribute("data-roll");
   await view.focus();
   await gm.keyboard.down("e");
-  await gm.waitForTimeout(200);
+  await gm.waitForTimeout(300);
   await gm.keyboard.up("e");
-  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "E rose the camera, it did not change desk");
+  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "E rolled the camera, it did not change desk");
+  assert.notEqual(await cam.getAttribute("data-roll"), r0, "E rolled the camera");
+  await view.locator("[data-camera-roll]").fill("0");
   const sb = await view.locator("[data-fly-stick]").boundingBox();
   await gm.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
   await gm.mouse.down();

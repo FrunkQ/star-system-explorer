@@ -1,0 +1,11 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "engine", "seed": "engine"},
+ {"op": "promote_star", "address": "u:engine/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7"},
+ {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7", "reason": "name"},
+ {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7", "reason": "name"},
+ {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "visit"},
+ {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "stare"},
+ {"op": "keep_thing", "address": "u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4", "reason": "pin"},
+ {"op": "keep_thing", "address": "u:engine/sys:0/body:1/feature:rock@1.2.3.4", "reason": "scan"}
+]

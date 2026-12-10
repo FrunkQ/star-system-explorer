@@ -22,7 +22,7 @@ pub const MAX_POINTS: usize = 64;
 
 pub(crate) struct Ask<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub quick: bool,
     pub tiles: &'a [SurfaceTile],
     pub packed: bool,

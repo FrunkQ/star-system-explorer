@@ -218,6 +218,8 @@ pub struct Atlas {
     renewal_age_myr: Option<f64>,
     /// IG1: no air to speak of, so worn-down debris is regolith, not sediment.
     airless: bool,
+    /// L5: 0 (plains reflect as highland soil) to 1 (as mare soil).
+    plains_iron: f64,
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
@@ -537,6 +539,7 @@ impl Atlas {
             weathering: None,
             ice_ground: false,
             airless: false,
+            plains_iron: 1.0,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
@@ -805,6 +808,15 @@ impl Atlas {
         if let Some(ps) = self.plates.as_mut() {
             ps.land_material = ps.land_material.map(|x| land(ice, airless, x));
         }
+        self
+    }
+
+    /// L5: how far an airless world's lava plains reflect as iron-rich mare
+    /// soil rather than iron-poor highland soil (`ice_ground::plains_iron_share`).
+    pub fn with_plains_iron(mut self, share: f64) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
+        self.plains_iron = share.clamp(0.0, 1.0);
         self
     }
 
@@ -1477,6 +1489,22 @@ impl Atlas {
         state: SurveyState,
         mean_anomaly: Option<f64>,
     ) -> Result<Tile, Refusal> {
+        self.tile_in_samples(key, state, mean_anomaly, None)
+    }
+
+    /// [`Self::tile_in`], coarse when `samples` is fewer than the atlas's own
+    /// (a quick first picture; more than its own is refused as a bad key).
+    pub fn tile_in_samples(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+        mean_anomaly: Option<f64>,
+        samples: Option<u32>,
+    ) -> Result<Tile, Refusal> {
+        let samples = samples.unwrap_or(self.settings.tile_samples);
+        if samples == 0 || samples > self.settings.tile_samples {
+            return Err(Refusal::BadKey);
+        }
         if TileKey::new(key.face, key.level, key.x, key.y).is_none() {
             return Err(Refusal::BadKey);
         }
@@ -1502,7 +1530,7 @@ impl Atlas {
             }
             _ => {}
         }
-        Ok(self.build_in(key, mean_anomaly))
+        Ok(self.build_in_samples(key, mean_anomaly, samples))
     }
 
     /// Regime landforms (S6) and the GM's ranges and pins (S7).
@@ -1957,8 +1985,7 @@ impl Atlas {
     /// GA3: the season-free part of a tile: heights (with craters,
     /// landforms, stamps and cloud tops), slopes, the ground's material,
     /// cover, age and flow, and its albedo before the cover layers.
-    fn tile_ground(&self, key: TileKey) -> TileGround {
-        let s = self.settings.tile_samples as i64;
+    fn tile_ground(&self, key: TileKey, s: i64) -> TileGround {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
         let oct = self.octaves_at(key.level);
@@ -2097,9 +2124,20 @@ impl Atlas {
                 if COVERS[g.cover as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
-                        "basalt" => al = go.basalt,
+                        // L5: plains as dark as mare soil only as far as
+                        // their rock holds the mare samples' iron.
+                        // L5: each lava unit its own tone, within the span
+                        // of the measured mature mare soils.
+                        "basalt" => {
+                            let tone = feats.plains_tone_at(dirs[c], rk).unwrap_or(0.0);
+                            let b = go.basalt * (1.0 + tone * (go.basalt_pale_ratio - 1.0));
+                            al = go.regolith + self.plains_iron * (b - go.regolith);
+                        }
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
+                        // L5: new lava (a patera's floor, a fresh flow) is
+                        // rock, not yet gardened into soil.
+                        "lava" => al = go.rock,
                         _ => {}
                     }
                 }
@@ -2138,7 +2176,7 @@ impl Atlas {
         if let Some(g) = lock().0.get(&key) {
             return g.clone();
         }
-        let g = std::sync::Arc::new(self.tile_ground(key));
+        let g = std::sync::Arc::new(self.tile_ground(key, self.settings.tile_samples as i64));
         let mut c = lock();
         if c.0.len() >= CACHE_GROUND_TILES {
             c.0.clear();
@@ -2150,10 +2188,21 @@ impl Atlas {
     /// One tile at the phase of the year where the orbit that makes the
     /// world's year has this mean anomaly (none: the year's mean).
     pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        self.build_in_samples(key, mean_anomaly, self.settings.tile_samples)
+    }
+
+    /// [`Self::build_in`] with `samples` a side: fewer than the atlas's own
+    /// for a coarse tile, a quick first picture of the same ground at wider
+    /// spacing (its ground is worked out for it alone, never kept).
+    pub fn build_in_samples(&self, key: TileKey, mean_anomaly: Option<f64>, samples: u32) -> Tile {
         let year_phase = self.year_phase_of(mean_anomaly);
-        let s = self.settings.tile_samples as i64;
+        let s = samples as i64;
         let total = s as f64 * (1u64 << key.level) as f64;
-        let g = self.tile_ground_kept(key);
+        let g = if samples == self.settings.tile_samples {
+            self.tile_ground_kept(key)
+        } else {
+            std::sync::Arc::new(self.tile_ground(key, s))
+        };
         let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
         let rk = self.radius_m / 1000.0;
         let oct = g.oct;
@@ -2202,7 +2251,12 @@ impl Atlas {
                     };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
-                    dust.push(sl.dust);
+                    // L5: new lava has had no time to gather a mantle: what
+                    // settles from the air or a plume (and the stains laid on
+                    // it) lies on older ground.
+                    let fresh_lava =
+                        MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
+                    dust.push(if fresh_lava { 0 } else { sl.dust });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -2411,7 +2465,8 @@ impl Atlas {
             key,
             epoch_myr: self.epoch_myr,
             samples: s as u32,
-            spacing_m: self.spacing_m(key.level),
+            spacing_m: self.spacing_m(key.level) * self.settings.tile_samples as f64
+                / samples as f64,
             octaves: oct,
             elevation_dm,
             material,
@@ -2601,6 +2656,27 @@ impl TileFeatures {
             })
             .map(|(c, _)| c.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
+    }
+
+    /// L5: the tone of the newest plains unit covering the point, 0 (the
+    /// darkest measured mature mare soil) to 1 (the palest), or None off
+    /// the plains. Lava units differ in what they melted from, titanium
+    /// above all (Apollo 11's high-titanium soils are darker than Apollo
+    /// 15's low-titanium ones): with no melt composition carried, each unit
+    /// draws its place in that measured span (fudge register
+    /// `l5-mare-unit-tone`).
+    fn plains_tone_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
+        self.plains
+            .iter()
+            .zip(&self.plains_cut)
+            .filter(|(p, cut)| p.covers_within(d, radius_km, **cut))
+            .map(|(p, _)| p)
+            .max_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr))
+            .map(|p| {
+                use crate::place_hash::{fnv1a32, fold, unit};
+                let at = (p.dir[0].to_bits() >> 32) as u32;
+                unit(fold(fnv1a32(&p.id), &[at, 0x6d61_7265]))
+            })
     }
 
     /// When the newest plains unit covering the point erupted, Myr since the
