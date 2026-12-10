@@ -18,6 +18,7 @@
 // Memory: one float per node per level on the processor (doubles while baking) and on the GPU (32-bit, minus a base
 // per level so a 2 cm bump keeps its precision 5 km up). The mesh is one small grid drawn again for every level
 // (gpu-ground.ts), so the triangles cost no memory of their own.
+import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { groundColours, siteFrame } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
@@ -164,6 +165,11 @@ export interface ClipmapSetup {
    * far the ground falls at a point. Applied to what is drawn and walked on, never to the chain of levels.
    */
   cut?: { boxes: readonly (readonly [number, number, number, number])[]; at: (x: number, y: number) => number };
+  /**
+   * Where true 3D pieces take the ground away (ground-solids.ts: cave openings and mouths), site metres. Cut exactly
+   * in the drawn ground's fragment stage, never in its heights: the solid's own surfaces fill the hole.
+   */
+  holes?: readonly Hole[];
 }
 
 /** A rock drawn as a shape near the eye: the rock, its centre in local metres, the ground under it (m), its level-0 node (toroidal index), how near for its size. */

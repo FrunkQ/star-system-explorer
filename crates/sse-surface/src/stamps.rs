@@ -211,6 +211,7 @@ impl<'a> Run<'a> {
             .table
             .rows
             .iter()
+            .filter(|r| r.shape != crate::landforms::PASSAGE)
             .map(|r| r.size_m[1])
             .fold(0.0, f64::max);
         let mut classes = 0u32;
@@ -508,6 +509,7 @@ impl<'a> Run<'a> {
         let dc = decide(
             &self.world,
             &t,
+            false,
             &here,
             &boost,
             [lo, hi],
@@ -666,7 +668,9 @@ pub(crate) fn tolerance_m(atlas: &Atlas, child_level: u8) -> f64 {
     let tallest = |lo: f64, hi: f64| {
         t.rows
             .iter()
-            .filter(|r| r.size_m[1] > lo && r.size_m[0] < hi)
+            .filter(|r| {
+                r.shape != crate::landforms::PASSAGE && r.size_m[1] > lo && r.size_m[0] < hi
+            })
             .map(|r| {
                 let s = hi.min(r.size_m[1]);
                 let h = r.aspect.abs() * s;
