@@ -244,12 +244,19 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   material.blendDst = OneMinusSrcAlphaFactor;
   material.blendSrcAlpha = OneFactor;
   material.blendDstAlpha = OneMinusSrcAlphaFactor;
-  const setHeights = (a: CloudDecks) =>
+  // The heights are metres, read against the world's radius; with no radius known (time() given radius 1, as gpu.ts
+  // does with the clock stopped) they are left out, never taken as thousands of radii (RM1's first cut lit the whole
+  // night side white that way on the PC's GPU).
+  let heldDecks: CloudDecks = d;
+  let radiusKnown = false;
+  const setHeights = (a: CloudDecks) => {
+    heldDecks = a;
     a.layers.forEach((_, i) => {
-      const h = a.heights?.[i];
+      const h = radiusKnown ? a.heights?.[i] : undefined;
       uTop[i]!.value = h ? Math.max(0, h.top_m) : 0;
       uRelief[i]!.value = h ? RELIEF_SHARE * Math.max(0, h.top_m - h.base_m) : 0;
     });
+  };
   setHeights(d);
   return {
     material,
@@ -270,6 +277,9 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       laySlots(slots[1]!, t.b_share > 0 ? keys[1]!.decks : null, t.since_b_s);
       uShare.value = Math.min(1, Math.max(0, t.b_share));
       uRadius.value = Math.max(1, t.radius_m);
+      // A world is far more than a kilometre across; anything less is "not given".
+      const known = t.radius_m > 1000;
+      if (known !== radiusKnown) ((radiusKnown = known), setHeights(heldDecks));
     },
     dispose() {
       for (const k of keys) (k.layers.forEach((t) => t.dispose()), k.zonal.dispose());

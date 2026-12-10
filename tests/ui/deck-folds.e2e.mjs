@@ -56,8 +56,10 @@ try {
     // Cloud tops' own light (detail.ts lightCheck): lit just past the ground's terminator, dark beyond the tops' dip.
     // Before the tops had their own light, the night side was exactly black past the ground's terminator (0.0000).
     const li = out.light;
-    const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005;
-    console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it`);
+    // With no radius given (the clock stopped), the tops must not be taken as thousands of radii high: on the PC's GPU
+    // that lit the whole night side white (RM1 first cut).
+    const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005 && li.deepNightNoRadius <= 0.0005;
+    console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it, ${li.deepNightNoRadius.toFixed(4)} with no radius given`);
     if (!lok) failed = true;
     const ok = out.still === 0 && out.wrong <= 0.01 * out.checked && out.moved >= 0.1 * out.checked;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.checked} pixels, still picture ${out.still} wrong, carried half a day ${out.wrong} wrong, ${out.moved} moved into another band`);

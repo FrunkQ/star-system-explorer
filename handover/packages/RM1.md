@@ -34,6 +34,16 @@ Not on this path. A giant's face is its decks baked on the processor into one pi
 not the GPU deck shader, so neither the pixel rule nor the relief reaches giants. The same helper and lighting could
 serve giants once their decks are drawn by the GPU (RC4, one roll for giants and rocky).
 
+## First PC look (10 Dec, RTX 4070) and the fix
+
+The first cut blew every cloud out to white, night side and crescent included, at any exposure. Cause: with the
+clock stopped the decks got no time, so gpu.ts gave them radius 1 m, and the tops' 12 km heights became 12,000
+radii: lit from everywhere, with enormous slopes. Headless checks missed it because they always gave a radius. Fixed
+twice over: `true-body.ts` always hands the decks the world's radius, and the deck leaves its heights out when no
+radius is given. The browser check now also draws with no radius and holds the night side black (0.82 before the
+fix, 0 after). The PC also found angular black shards in Earth's cloud layer seen from the Moon (272 mm); they are
+on main too (older than RM1) and move with the day's clouds. Not looked into here.
+
 ## Honest limits
 
 - At true slopes the relief barely shows at whole-disc size (tops vary by kilometres over puffs tens of km wide); it

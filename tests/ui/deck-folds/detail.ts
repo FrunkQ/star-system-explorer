@@ -112,6 +112,8 @@ export interface LightOut {
   pastTerminator: number;
   /** Mean light well past it, where no top can see the star. */
   deepNight: number;
+  /** The same with the world's radius not given (gpu.ts lays radius 1 then, the clock stopped): beyond the dip too. */
+  deepNightNoRadius: number;
   show?: string[];
 }
 
@@ -161,6 +163,11 @@ export async function lightCheck(r: WebGPURenderer, webgl: boolean, show: boolea
   cam.position.set(0, 0, 3);
   cam.lookAt(0, 0, 0);
   const px = await grab(cam);
+  mat.time({ since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: 1 });
+  const pxNoRadius = await grab(cam);
+  mat.time({ since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: 6.371e6 });
+  let ndn = 0;
+  let sdn = 0;
   let nb = 0;
   let sb = 0;
   let nd = 0;
@@ -174,8 +181,9 @@ export async function lightCheck(r: WebGPURenderer, webgl: boolean, show: boolea
       // On the ball, the place under this pixel has μ = u toward the star (x).
       if (u > -0.05 && u < -0.008) ((nb += 1), (sb += lum));
       if (u < -0.15) ((nd += 1), (sdk += lum));
+      if (u < -0.15) ((ndn += 1), (sdn += Math.max(pxNoRadius[(y * S + x) * 4]!, pxNoRadius[(y * S + x) * 4 + 1]!, pxNoRadius[(y * S + x) * 4 + 2]!) / 255));
     }
-  const out: LightOut = { pastTerminator: sb / Math.max(1, nb), deepNight: sdk / Math.max(1, nd) };
+  const out: LightOut = { pastTerminator: sb / Math.max(1, nb), deepNight: sdk / Math.max(1, nd), deepNightNoRadius: sdn / Math.max(1, ndn) };
   if (show) {
     const url = (p: Uint8ClampedArray) => {
       const c = document.createElement("canvas");
