@@ -89,6 +89,7 @@ fn lit_by(mut b: Body, msun: f64, a_au: f64, age_myr: f64) -> Body {
         a_au,
         e: 0.0,
         host_msun: msun,
+        angles: None,
     });
     b
 }
@@ -149,6 +150,7 @@ fn a_measured_star_lights_its_worlds_with_its_measured_light() {
         a_au: 1.0,
         e: 0.0167,
         host_msun: 1.0,
+        angles: None,
     });
     let s0 = sse_core::sheet::L_SUN / (4.0 * m::PI * sse_core::sheet::AU * sse_core::sheet::AU);
     let (c, _) = conditions_of(&b);
@@ -184,6 +186,7 @@ fn moon() -> Body {
         a_au: 0.002_57,
         e: 0.0549,
         host_msun: 3.0e-6,
+        angles: None,
     });
     b.locked = Some(true);
     b.spin_hours = None;

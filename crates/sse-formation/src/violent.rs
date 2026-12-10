@@ -806,7 +806,7 @@ impl Ctx<'_> {
     /// orbits are apart today can be brought to cross by the rest of the
     /// system's pull (sunlike 36's inner worlds, thread "Fix orbits pumped past
     /// their valid range", 7 Dec 2026). Worlds in today's order.
-    fn secular_reach(&self) -> (Vec<f64>, Vec<f64>) {
+    fn secular_reach(&self) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let ps: Vec<crate::secular::Planet> = self
             .worlds
             .iter()
@@ -820,7 +820,93 @@ impl Ctx<'_> {
             })
             .collect();
         let s = crate::secular::Secular::new(self.host, &ps);
-        (s.pair_reach(&ps), s.line_up_years(&ps))
+        (s.pair_reach(&ps), s.line_up_years(&ps), s.reach(&ps))
+    }
+
+    /// The first world secular change drives in to the star's tides: its
+    /// pericentre at its largest eccentricity (`Secular::reach`) comes inside
+    /// `CIRC_Q_AU`, where tides circularise it (Ford and Rasio 2006), once its
+    /// modes line up. Its pairs with its neighbours may stay apart while it
+    /// does (sunlike 23 on the field draw: a 0.13 Earth-mass world at 0.44 au
+    /// reaches e 0.93 with no neighbour crossed). Returns (time, world, e).
+    fn next_plunge(&self, reach: &[f64], line_up: &[f64]) -> Option<(f64, usize, f64)> {
+        let mut best: Option<(f64, usize, f64)> = None;
+        for (i, w) in self.worlds.iter().enumerate() {
+            if w.a_au * (1.0 - w.e) < CIRC_Q_AU || w.a_au * (1.0 - reach[i]) >= CIRC_Q_AU {
+                continue;
+            }
+            let t = w.changed_myr + line_up[i] * 1e-6;
+            if best.is_none_or(|(bt, _, _)| t < bt) {
+                best = Some((t, i, reach[i]));
+            }
+        }
+        best
+    }
+
+    /// Angular momentum `dl` that secular change took from world `i`, handed
+    /// back to the most massive other world (lowering its e).
+    fn give_back(&mut self, i: usize, dl: f64) {
+        let g = (0..self.worlds.len()).filter(|&k| k != i).max_by(|&x, &y| {
+            self.worlds[x]
+                .mass_earth()
+                .total_cmp(&self.worlds[y].mass_earth())
+                .then(y.cmp(&x))
+        });
+        match g {
+            Some(g) => {
+                let gw = &mut self.worlds[g];
+                let lg = gw.angmom() + dl;
+                let mg = gw.mass_earth();
+                let x = (lg / mg) * (lg / mg) / gw.a_au;
+                if x <= 1.0 {
+                    gw.e = m::sqrt(1.0 - x);
+                } else {
+                    // More than a circular orbit holds: the rest goes to debris.
+                    let over = lg - mg * m::sqrt(gw.a_au);
+                    gw.e = 0.0;
+                    self.dy.angmom_debris += over;
+                }
+            }
+            None => self.dy.angmom_debris += dl,
+        }
+    }
+
+    /// World `i`, driven to eccentricity `e` by secular change, falls into the
+    /// star if its pericentre gets there; otherwise it is circularised by the
+    /// star's tides at a (1 - e^2), keeping the angular
+    /// momentum it has there; the deficit it took is handed back to the most
+    /// massive other world (secular change only moves angular momentum
+    /// between orbits), and the orbit's lost energy is heat.
+    fn plunge(&mut self, t: f64, i: usize, e: f64) {
+        // Driven onto the star itself (to e = 1 at the extreme): engulfed.
+        if self.worlds[i].a_au * (1.0 - e) < self.engulf_au {
+            let l0 = self.worlds[i].angmom();
+            self.worlds[i].e = e.min(1.0);
+            let dl = l0 - self.worlds[i].angmom();
+            self.give_back(i, dl);
+            self.engulf(t);
+            return;
+        }
+        let (l0, e0) = (self.worlds[i].angmom(), self.worlds[i].energy());
+        let a2 = self.worlds[i].a_au * (1.0 - e * e);
+        let cause = self.worlds[i].last_event;
+        {
+            let w = &mut self.worlds[i];
+            w.a_au = a2;
+            w.e = 0.0;
+        }
+        let dl = l0 - self.worlds[i].angmom();
+        self.dy.energy_heat += e0 - self.worlds[i].energy();
+        self.give_back(i, dl);
+        let id = self.worlds[i].id.clone();
+        let ev = self.push(UpheavalEvent::Circularised {
+            t_myr: t,
+            cause,
+            id,
+            a_au: a2,
+        });
+        self.worlds[i].bump(t, ev);
+        self.sort();
     }
     /// The closest pair (i, i + 1) can come under secular change, in mutual
     /// Hill radii: the gap in a less the largest swing of their orbits'
@@ -889,13 +975,12 @@ impl Ctx<'_> {
     }
 
     /// The earliest instability among unprotected neighbour pairs.
-    fn next_pair(&self) -> Option<(f64, usize)> {
+    fn next_pair(&self, reach: &[f64], line_up: &[f64]) -> Option<(f64, usize)> {
         let n = self.worlds.len();
         if n < 2 {
             return None;
         }
         let deltas: Vec<f64> = (0..n - 1).map(|i| self.hill(i)).collect();
-        let (reach, line_up) = self.secular_reach();
         let mut best: Option<(f64, usize)> = None;
         for i in 0..n - 1 {
             if self.protected(i) {
@@ -921,7 +1006,7 @@ impl Ctx<'_> {
                 0.951 * dl.max(0.0) - 1.202 + T_SCATTER_DEX * self.d.normal(key >> 2)
             } else if dl < 2.0 * m::sqrt(3.0) {
                 1.0 + 0.5 * self.d.unit(key)
-            } else if self.hill_at(i, &reach) < 2.0 * m::sqrt(3.0) {
+            } else if self.hill_at(i, reach) < 2.0 * m::sqrt(3.0) {
                 wait_myr = line_up[i].max(line_up[i + 1]) * 1e-6;
                 1.0 + 0.5 * self.d.unit(key)
             } else {
@@ -1868,18 +1953,31 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
     let mut first_break: Option<f64> = None;
     let mut last_t = t0;
     while c.k < MAX_EVENTS {
-        let pair = c.next_pair();
+        let (swing, line_up, reach) = if c.worlds.len() >= 2 {
+            c.secular_reach()
+        } else {
+            (vec![], vec![], vec![])
+        };
+        let pair = c.next_pair(&swing, &line_up);
+        let plunge = if c.worlds.len() >= 2 {
+            c.next_plunge(&reach, &line_up)
+        } else {
+            None
+        };
         pending.sort_by(|x, y| x.0.total_cmp(&y.0));
         let trig = pending.first().copied();
         let t_pair = pair.map_or(f64::INFINITY, |p| p.0);
         let t_trig = trig.map_or(f64::INFINITY, |p| p.0);
-        let t = t_pair.min(t_trig);
+        let t_plunge = plunge.map_or(f64::INFINITY, |p| p.0);
+        let t = t_pair.min(t_trig).min(t_plunge);
         if t > horizon {
             break;
         }
         first_break.get_or_insert(t);
         last_t = t;
-        if t_trig <= t_pair {
+        if let Some((_, i, e)) = plunge.filter(|_| t_plunge < t_pair.min(t_trig)) {
+            c.plunge(t, i, e);
+        } else if t_trig <= t_pair {
             pending.remove(0);
             match trig.expect("trigger").1 {
                 0 => {

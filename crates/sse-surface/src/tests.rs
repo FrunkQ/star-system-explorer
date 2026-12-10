@@ -222,6 +222,7 @@ fn tides_lock_close_worlds() {
         a_au: 1.0,
         e: 0.0,
         host_msun: 1.0,
+        angles: None,
     };
     assert!(lock_time_gyr(&b, &o, &s.tide) > 100.0);
     let close = Orbit {
@@ -302,6 +303,7 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
         a_au: 0.002_57,
         e: 0.055,
         host_msun: 3.0e-6,
+        angles: None,
     });
     b.star_au = Some(1.0);
     let e = envelope(&s, &b);

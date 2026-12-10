@@ -1314,6 +1314,7 @@ fn bodies_from_facts(
                 a_au: a_own / AU,
                 e,
                 host_msun,
+                angles: None,
             }),
             locked: None,
             tidal_history: vec![],
