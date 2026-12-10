@@ -131,6 +131,10 @@ formation (upheaval, pipeline, leftovers), time, time-generated, surface, travel
   every step, and that walked a 0.01 Earth-mass world (sunlike 3, 0.197 au) to e 0.87, where the theory
   with fixed modes never takes it past 0.27. The passes now start from the linear answer (sizes of modes
   only): four plain passes, then the running mean. Twelve sunlike systems aged: largest e 0.55, tilt 41.
-- **Open, for a ruling:** `solar_system_secular_frequencies` s1 reads -5.0955 against Brouwer and van
-  Woerkom's -5.20 (2.01 percent; main already 1.98). Without the tilt own-rate term every s mode agrees to
-  0.2 to 0.6 percent; the term lowers each rate by about a factor cos I, which their linear theory omits.
+- **Mercury's check, ruled by Alex 10 Dec 2026 (card: "Split the check (same 2%)").** With the own-rate
+  shifts, s1 read -5.0955 against Brouwer and van Woerkom's -5.20 (2.01 percent; main already 1.98). Their
+  theory is linear in the tilts; without the shifts every s mode agrees to 0.2 to 0.6 percent. So
+  `solar_system_secular_frequencies` now compares `Secular::linear` (first order plus relativity) with
+  them for the s modes, same 2 percent; the g modes stay on the full model. The shift itself is checked by
+  `tilt_shift_follows_cos_i`: a light world tilted against a distant ring slows as cos I (Kozai 1962),
+  within 0.15 percent at 5, 20 and 40 degrees (1 percent allowed).

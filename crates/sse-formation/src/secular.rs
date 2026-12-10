@@ -373,6 +373,17 @@ impl Secular {
     /// Matrices for planets around a star of `star_mass` (solar masses),
     /// each world's own rates taken at its own amplitude.
     pub fn new(star_mass: f64, ps: &[Planet]) -> Self {
+        Self::build(star_mass, ps, true)
+    }
+
+    /// The same without the own-rate shifts: first-order Laplace-Lagrange
+    /// with relativity, the theory that classical secular solutions (Brouwer
+    /// and van Woerkom 1950) are compared with.
+    pub fn linear(star_mass: f64, ps: &[Planet]) -> Self {
+        Self::build(star_mass, ps, false)
+    }
+
+    fn build(star_mass: f64, ps: &[Planet], own_rates: bool) -> Self {
         let n = ps.len();
         let mut a = vec![vec![0.0; n]; n];
         let mut b = vec![vec![0.0; n]; n];
@@ -440,7 +451,7 @@ impl Secular {
                 let s1e2 = 1.0 - 0.5 * x2j;
                 ae[j][j] += gr_precession(star_mass + ps[j].mass, ps[j].a, s1e2 * s1e2, c);
                 for k in 0..n {
-                    if let Some((tab, scale)) = &selfs[j][k] {
+                    if let (true, Some((tab, scale))) = (own_rates, &selfs[j][k]) {
                         ae[j][j] += scale * tab.ecc(x2j);
                         let t = scale * tab.tilt(y2[j][k]);
                         bi[j][j] += t;
