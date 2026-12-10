@@ -7,7 +7,7 @@
 // Everything a pixel needs is in uniforms set each frame from the item (setShade), so the materials compile once.
 import { DataTexture, RGBAFormat, UnsignedByteType, Vector3, Vector4 } from "three";
 import { PhysicalLightingModel, type NodeMaterial } from "three/webgpu";
-import { abs, acos, asin, atan, clamp, cross, dot, exp, float, Fn, length, max, min, normalize, normalView, positionViewDirection, positionWorld, pow, select, sqrt, texture, uniform, vec2, vec3 } from "three/tsl";
+import { abs, acos, asin, atan, clamp, cross, diffuseColor, dot, exp, float, Fn, length, max, min, normalize, normalView, positionView, positionViewDirection, positionWorld, pow, select, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3 } from "three/tsl";
 import { GLINT_FALLBACK, MAX_CASTERS, type Shade } from "./eclipse.ts";
 import type { Vec3 } from "./frames.ts";
 
@@ -49,11 +49,40 @@ const blank = () => {
 export interface ShadeState {
   /** Set from the item each frame: where it is drawn, how big, the way to its star and what stands in the way. */
   set(o: { rel: Vec3; radius: number; toStar: Vec3; shade?: Shade; rings?: { normal: Vec3; inner: number; outer: number; tex: DataTexture } | null; glint?: { slope_variance?: number; normal_reflectance?: number } | null }): void;
-  /** Give a lit material this world's shadows (and, with `wet`, its glint where `wet` is above zero). Once per material. */
-  wear(m: NodeMaterial, wet?: N): void;
+  /**
+   * Give a lit material this world's shadows (and, with `wet`, its glint where `wet` is above zero; with `cloud`, the
+   * light of a cloud deck's tops, `CloudLight`). Once per material.
+   */
+  wear(m: NodeMaterial, wet?: N, cloud?: CloudLight): void;
   /** The ring material's light: the world's shadow across it, times `scale` (the ring's own lighting). */
   ringLight(): N;
   readonly uRingScale: { value: number };
+}
+
+/**
+ * How a cloud deck's tops take the light (render-mining item 1), as per-pixel values its colour writes (TSL
+ * properties, read here after the colour is worked out):
+ * - `height`: the tops' relief above the deck's shell, in the world's radii. The light falls on the slope of the tops,
+ *   worked out from how the height changes across the pixel (Mikkelsen 2010, the surface gradient from screen
+ *   derivatives), so thick cloud stands up with a lit side and a shaded side and thin cloud lies flat.
+ * - `lift`: the tops' height above the ground, in radii. A top sees the star until it sets below that top's own
+ *   horizon, which lies below the ground's by the dip angle (cos dip = 1 / (1 + lift)): the tops stay lit past the
+ *   ground's terminator. Plain geometry of a sphere.
+ * - `rough`: the slope (standard deviation, along one direction) of tops too fine to draw at this pixel. Their light is
+ *   the mean over those slopes of the light on each, μ̄ = σ φ(μ/σ) + μ Φ(μ/σ) for normally spread slopes, so the
+ *   unseen heaps still catch a low sun (the sea glint's rule for unseen waves, render-mining items 2 and 9).
+ * - `tau`: the deck's optical depth over the pixel (cover-weighted). Light scattered once by the droplets is thrown
+ *   forward (Henyey and Greenstein 1941, asymmetry CLOUD_G); the slab's reflectance already holds the even part of
+ *   it, so only the forward excess is added: thin cloud between the eye and the star glows (single scattering in a
+ *   slab, Chandrasekhar 1960 / Liou 2002 eq. 3.5.13 form).
+ */
+export interface CloudLight {
+  height: N;
+  lift: N;
+  tau: N;
+  rough: N;
+  /** The droplets' asymmetry parameter (weather.ts CLOUD_G). */
+  g: number;
 }
 
 export function makeShade(): ShadeState {
@@ -109,13 +138,17 @@ export function makeShade(): ShadeState {
   };
 
   class Shadowed extends PhysicalLightingModel {
-    constructor(private readonly wet: N | null) {
+    constructor(
+      private readonly wet: N | null,
+      private readonly cloud: CloudLight | null = null,
+    ) {
       super();
     }
     direct(args: N, builder: N) {
       const p = local();
       const light = pastCasters(p).mul(ringPass(p));
       const lightColor = args.lightColor.mul(light);
+      if (this.cloud) return this.cloudDirect(args, lightColor, this.cloud);
       super.direct({ ...args, lightColor }, builder);
       if (!this.wet) return;
       // The glint (eclipse.ts `glintBrdf`), in view space: the facets tipped to mirror the star into the eye.
@@ -132,6 +165,49 @@ export function makeShade(): ShadeState {
       const fres = uF0.add(float(1).sub(uF0).mul(pow(float(1).sub(max(dot(v, h), 0)), 5)));
       const brdf = fres.mul(pdf).div(max(mu0, 1e-3).mul(mu).mul(cb2).mul(cb2).mul(4));
       args.reflectedLight.directSpecular.addAssign(lightColor.mul(mu0).mul(brdf).mul(this.wet).mul(uGlint));
+    }
+    /** A cloud deck's tops (CloudLight): no gloss, the light on the tops' own slope while the star is above their horizon. */
+    cloudDirect(args: N, lightColor: N, c: CloudLight) {
+      const l = args.lightDirection;
+      const v = positionViewDirection;
+      const nn = normalView;
+      // The tops' slope (Mikkelsen 2010, listing 1): the height in view-space units, its change across the pixel.
+      const sx = positionView.dFdx();
+      const sy = positionView.dFdy();
+      const r1 = cross(sy, nn);
+      const r2 = cross(nn, sx);
+      const det = dot(sx, r1);
+      // Radii to the scene's units: the world's radius as drawn.
+      const h = c.height.mul(uR);
+      const grad = det.sign().mul(r1.mul(h.dFdx()).add(r2.mul(h.dFdy())));
+      const tilted = normalize(abs(det).mul(nn).sub(grad));
+      // The star above this top's own horizon (its centre sets at μ = −sin dip, its disc spans ±its angular radius).
+      const rho = float(1).add(max(c.lift, 0));
+      const dip = sqrt(max(float(1).sub(float(1).div(rho.mul(rho))), 0));
+      const mu = dot(normalize(local()), s());
+      const sees = smoothstep(dip.negate().sub(uAs), dip.negate().add(uAs), mu);
+      const lit = lightColor.mul(sees);
+      const mt = dot(tilted, l);
+      const sg = max(c.rough, 1e-4);
+      const x = mt.div(sg);
+      const phi = exp(x.clamp(-6, 6).mul(x.clamp(-6, 6)).mul(-0.5)).mul(1 / Math.sqrt(2 * Math.PI));
+      // The normal distribution's integral (Page 1977's tanh form, within 2e-4); x held to ±6, where it is 0 or 1, as
+      // tanh of a large number is not a number on some GPUs.
+      const xc = x.clamp(-6, 6);
+      const big = float(0.5).mul(float(1).add(tanh(xc.add(xc.mul(xc).mul(xc).mul(0.044715)).mul(0.7978845608))));
+      const mu0t = max(sg.mul(phi).add(mt.mul(big)), 0);
+      args.reflectedLight.directDiffuse.addAssign(lit.mul(mu0t).mul(diffuseColor.rgb).mul(1 / Math.PI));
+      // Thin cloud's forward glow: once-scattered light, the excess of the droplets' phase function over an even one.
+      const g = c.g;
+      const mu0 = max(dot(nn, l), 1e-3);
+      const muv = max(dot(nn, v), 1e-3);
+      const cosT = dot(l, v).negate();
+      const hg = float((1 - g * g) / (4 * Math.PI)).div(pow(float(1 + g * g).sub(cosT.mul(2 * g)), 1.5));
+      const excess = max(hg.sub(1 / (4 * Math.PI)), 0);
+      const once = float(1).sub(exp(c.tau.mul(float(1).div(mu0).add(float(1).div(muv))).negate()));
+      const tint = diffuseColor.rgb.div(max(max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), 1e-4));
+      const lit0 = select(dot(nn, l).greaterThan(0), float(1), float(0));
+      args.reflectedLight.directDiffuse.addAssign(lit.mul(tint).mul(excess).mul(once).mul(mu0.div(mu0.add(muv))).mul(lit0));
     }
   }
 
@@ -166,8 +242,8 @@ export function makeShade(): ShadeState {
         uF0.value = o.glint.normal_reflectance ?? GLINT_FALLBACK.normal_reflectance;
       }
     },
-    wear(m, wet) {
-      (m as unknown as { setupLightingModel: () => unknown }).setupLightingModel = () => new Shadowed(wet ?? null);
+    wear(m, wet, cloud) {
+      (m as unknown as { setupLightingModel: () => unknown }).setupLightingModel = () => new Shadowed(wet ?? null, cloud ?? null);
       m.needsUpdate = true;
     },
     ringLight() {

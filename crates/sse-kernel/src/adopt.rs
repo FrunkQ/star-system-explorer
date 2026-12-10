@@ -1199,7 +1199,7 @@ fn bodies_from_facts(
             .filter(|x| (0.0..1.0).contains(x));
         let albedo = measured_albedo.unwrap_or(s.albedo_default);
         let greenhouse = if oceans > 0.0 { s.greenhouse_k } else { 0.0 };
-        let t_eq = teff * m::sqrt(r_star / (2.0 * a_star)) * m::pow(1.0 - albedo, 0.25);
+        let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
         // air's warming as a ratio to equilibrium (the grey factor
@@ -1456,7 +1456,23 @@ fn equilibrium_of(
         .and_then(as_f64)
         .filter(|x| (0.0..1.0).contains(x))
         .unwrap_or(s.albedo_default);
-    (a > 0.0).then(|| teff * m::sqrt(r_star / (2.0 * a)) * m::pow(1.0 - albedo, 0.25))
+    (a > 0.0).then(|| bare_temperature_k(teff, r_star, a, albedo))
+}
+
+/// How warm a bare world `a_m` from a star of radius `r_star_m` and
+/// effective temperature `teff_k` is, K, with Bond albedo `albedo` (BE6):
+/// the star's light from `sse.star.luminosity`, spread through the light door
+/// by the law in force, and the bare temperature from the block in force
+/// (`sse_physics::warmth::bare_k`). No light known is no warmth.
+fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
+        return 0.0;
+    };
+    let s = sse_light_door::Door::open().whole_w_m2(
+        &[sse_light_door::Source::new(l_w, a_m)],
+        &sse_surface::starlight::law_in_force,
+    );
+    sse_physics::warmth::bare_k(s, albedo)
 }
 
 /// The facts as their catalogued events left them: only events with
@@ -2577,6 +2593,19 @@ pub(crate) fn resolved_system(
                             "its air stops micrometeorites and the star's wind, so its bare ground is unweathered rock"
                         },
                     });
+                    if airless {
+                        // L5: its lava plains are as dark as mare soil only
+                        // as far as its rock holds the mare samples' iron.
+                        let feo = sse_surface::stains::rust_iron(b.core_mass_fraction).0;
+                        let share = sse_surface::ice_ground::plains_iron_share(&s.ground, feo);
+                        v["ground"]["rock_feo"] = serde_json::json!(feo);
+                        v["ground"]["plains_iron"] = serde_json::json!(share);
+                        v["ground"]["plains_why"] = serde_json::json!(format!(
+                            "its rock holds about {:.0}% FeO, so its lava plains reflect {:.0}% of the way from iron-poor highland soil to iron-rich mare soil",
+                            100.0 * feo,
+                            100.0 * share
+                        ));
+                    }
                 }
                 // PQ12: fresh ice settling on it, and from where.
                 let fresh = fresh_ice_of(&bodies, &envelopes, b, seed);

@@ -995,6 +995,10 @@
         ],
         "nodes": [
           {
+            "id": "bare",
+            "atom": "sse.climate.equilibrium_temperature"
+          },
+          {
             "id": "glow",
             "atom": "sse.light.effective_temperature"
           },
@@ -1018,11 +1022,15 @@
         "wires": [
           {
             "from": "in.flux",
-            "to": "glow.flux"
+            "to": "bare.flux"
           },
           {
             "from": "in.albedo",
-            "to": "glow.albedo"
+            "to": "bare.albedo"
+          },
+          {
+            "from": "bare.teq",
+            "to": "glow.teq"
           },
           {
             "from": "in.internal_flux",

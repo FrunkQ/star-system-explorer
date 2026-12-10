@@ -729,7 +729,23 @@ impl Ctx<'_> {
                 let glow = |t| crate::giant_field::glow_k(self.b, albedo, t, true);
                 match (heat, glow(t_gyr), glow(self.b.age_gyr)) {
                     (true, Some(then), Some(now)) => t_surface_k * then / now,
-                    _ if l_now > 0.0 => t_surface_k * m::pow((l / l_now).max(0.0), 0.25),
+                    // The bare temperature then over now, from the block in
+                    // force (BE6), so an edited working moves the ratio too.
+                    _ if l_now > 0.0 => {
+                        let d = crate::starlight::star_place(self.b).map_or(1.0, |p| p.d_au);
+                        let bare = |l| {
+                            sse_physics::warmth::bare_k(
+                                crate::starlight::stars_w_m2(&[(l, d)]),
+                                albedo,
+                            )
+                        };
+                        let now = bare(l_now);
+                        if now > 0.0 {
+                            t_surface_k * bare(l) / now
+                        } else {
+                            *t_surface_k
+                        }
+                    }
                     _ => *t_surface_k,
                 }
             }
@@ -744,13 +760,13 @@ impl Ctx<'_> {
             } => {
                 let fits = self.fits.as_ref().expect("fits for a star climate");
                 let age = formed_myr + t_gyr * 1000.0;
-                let l = life.state_at(fits, age).luminosity;
-                let mut flux = l / (a_au * a_au);
+                let mut stars = vec![(life.state_at(fits, age).luminosity, *a_au)];
                 for o in others {
-                    flux += o.life.state_at(fits, age).luminosity / (o.d_au * o.d_au);
+                    stars.push((o.life.state_at(fits, age).luminosity, o.d_au));
                 }
+                // BE6: the bare temperature from the block in force.
                 let t_eq =
-                    278.6 * m::pow(flux.max(0.0), 0.25) * m::pow((1.0 - albedo).max(0.0), 0.25);
+                    sse_physics::warmth::bare_k(crate::starlight::stars_w_m2(&stars), *albedo);
                 // GH1: a giant's own heat warms it as well as its star.
                 crate::giant_field::warmed_k(self.b, *albedo, t_gyr, t_eq) + greenhouse_k
             }

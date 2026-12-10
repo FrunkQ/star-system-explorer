@@ -142,7 +142,7 @@ sse.light.beam_through | formula | yes | optical_depth particle.optical_depth [1
 sse.light.cyclotron_frequency | formula | yes | moment body.magnetic_moment [m^2 A], radius body.radius [m] | frequency radio.max_frequency [s^-1]
 sse.light.disc_shift | formula | yes | gravitational_radius gravity.gravitational_radius [m], distance gravity.distance [m], impact_parameter gravity.impact_parameter [m], tilt light.view_tilt [1], image_angle light.image_angle [1] | shift_factor light.shift_factor [1]
 sse.light.dust_extinction | rust | yes | wavelength light.wavelength [m] | ratio dust.extinction_ratio [1]
-sse.light.effective_temperature | formula | yes | flux planet.insolation [kg s^-3], albedo planet.bond_albedo [1], internal_flux body.internal_heat_flux [kg s^-3] | teff body.effective_temperature [K]
+sse.light.effective_temperature | formula | yes | teq planet.equilibrium_temperature [K], internal_flux body.internal_heat_flux [kg s^-3] | teff body.effective_temperature [K]
 sse.light.eye_lobe | formula | yes | wavelength_nm eye.wavelength_nm [1], lobe_centre_nm eye.lobe_centre_nm [1], lobe_width_blue_nm eye.lobe_width_blue_nm [1], lobe_width_red_nm eye.lobe_width_red_nm [1] | lobe eye.lobe [1]
 sse.light.gas_column_between | formula | yes | reference_pressure air.reference_pressure [m^-1 kg s^-2], height_low air.height [m], height_high air.height [m], scale_height atmosphere.scale_height [m], molecule_mass atmosphere.mean_molecular_mass [kg], gravity body.surface_gravity [m s^-2] | column gas.column [m^-2]
 sse.light.giant_cooling | formula | yes | mass body.mass [kg], age body.age [s], radius body.radius [m] | luminosity body.luminosity [m^2 kg s^-3], internal_flux body.internal_heat_flux [kg s^-3]
