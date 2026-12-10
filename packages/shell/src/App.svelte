@@ -206,7 +206,8 @@
   /** Where the GM is, as a send would carry it, with nothing set aside: what the bar and the Switchboard compare and say. */
   const hereNow = (): Shown => {
     // A send is the postcard (PV1): where the GM is and how they are looking, whole; the live date follows the campaign's now.
-    const rec = sendOf(whereabouts());
+    const star = primaryOf(scene)?.address;
+    const rec = { ...sendOf(whereabouts()), ...(star ? { star } : {}) };
     if (ws.screen === "surface" && lastLanding) return { ...rec, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding };
     // A world's own screen (not Land): the table is shown it in orbit, turning below (LR4).
     const world = orbitWorld;

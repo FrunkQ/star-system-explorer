@@ -488,5 +488,20 @@
   "to": "Mercury",
   "window_days": 4000,
   "aim": "hold"
+ },
+ {
+  "op": "fly",
+  "construct": "u:fly/sys:1/ship:roci",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "stops": [
+   {
+    "to": "Mars",
+    "hold_days": 2
+   }
+  ],
+  "depart_s": 63116064000,
+  "at_s": 63115200000,
+  "fixture": "sol"
  }
 ]

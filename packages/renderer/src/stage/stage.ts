@@ -11,7 +11,7 @@
 // to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
-import { clockAt, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
+import { clockAt, pageFrame, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Pose } from "../../../ui-contract/src/index.ts";
 import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
 import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
@@ -234,6 +234,8 @@ export function createStage(o: StageOptions): Stage {
   // The picture time of the last frame drawn: rest frames sharpen that same moment.
   let lastNow: number | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
+  // The next rest frame (a cancel), on the screen's frame in page time, not picture time: a held picture still sharpens.
+  let restFrame: (() => void) | null = null;
   let frames = 0;
   let workMs = 0;
   let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
@@ -548,6 +550,7 @@ export function createStage(o: StageOptions): Stage {
 
   function stopRest() {
     if (restTimer) (clearTimeout(restTimer), (restTimer = null));
+    if (restFrame) (restFrame(), (restFrame = null));
   }
 
   function scheduleRest() {
@@ -566,6 +569,7 @@ export function createStage(o: StageOptions): Stage {
 
   function restStep() {
     restTimer = null;
+    restFrame = null;
     if (disposed || held || running()) return;
     const r = rest();
     const now = performance.now();
@@ -597,7 +601,12 @@ export function createStage(o: StageOptions): Stage {
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
     tell();
-    if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
+    // The next rest frame waits for the screen's next frame, not a bare timer. The browser gives the next frame only once
+    // the GPU has taken the last, so rest frames go at the speed the GPU really draws them. On a timer, the processor's
+    // share of each frame (a few milliseconds) set the pace: on CI's software GPU, 16 rest frames were handed over in a
+    // quarter of a second. The GPU then spent about 7 s drawing them, and the page answered nothing meanwhile
+    // (9 Dec 2026: the run-through test's first night frame on the Moon).
+    if (r.state === "sharpening") restFrame = pageFrame(restStep);
     else (tell(true), checkSettled());
   }
 
