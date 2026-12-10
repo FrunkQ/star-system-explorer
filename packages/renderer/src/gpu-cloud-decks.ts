@@ -41,6 +41,19 @@ export const RELIEF_SHARE = 0.5;
 /** A deck with no heights from the kernel: its tops at the shell (gpu.ts CLOUD_LIFT) and no relief. */
 const SHELL_LIFT = 0.002;
 
+/**
+ * A shell drawn over its own world's ground a hair above it (gpu.ts CLOUD_LIFT, 0.2% of a radius): pulled toward the
+ * eye in the depth test so it never loses to that ground. Far off, through a long lens (Earth from the Moon at 272 mm,
+ * seen on the PC 10 Dec), the depth buffer cannot tell 0.2% of a radius apart at that range, and the ground won
+ * triangle by triangle: black angular shards in the cloud, a fan of them at the pole. The pull is a few depth steps
+ * (slope-scaled), far less than anything that really stands in front.
+ */
+export function overGround(m: { polygonOffset: boolean; polygonOffsetFactor: number; polygonOffsetUnits: number }): void {
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -1;
+  m.polygonOffsetUnits = -4;
+}
+
 /** The cover pattern's tail as a small table, one for every deck (cloud-cover.ts `coverAbove`). */
 let aboveTable: DataTexture | null = null;
 function aboveTex(): DataTexture {
@@ -239,6 +252,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   })();
   const material = new MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   material.colorNode = colour;
+  overGround(material);
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
   material.blendDst = OneMinusSrcAlphaFactor;

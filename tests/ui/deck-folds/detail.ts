@@ -4,7 +4,7 @@
 // what each small pixel truly holds; the small drawing must agree with it pixel by pixel, not only on average. Before
 // the fix the small drawing sampled octaves finer than its pixels and thresholded them: salt and pepper. Run from
 // main.ts after the folds check; the bounds are in tests/ui/deck-folds.e2e.mjs.
-import { AmbientLight, DirectionalLight, Mesh, OrthographicCamera, RenderTarget, Scene, SphereGeometry } from "three";
+import { AmbientLight, DirectionalLight, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, SphereGeometry } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { makeDeckMaterial } from "../../../packages/renderer/src/gpu-cloud-decks.ts";
 import { makeShade } from "../../../packages/renderer/src/gpu-shade.ts";
@@ -200,6 +200,75 @@ export async function lightCheck(r: WebGPURenderer, webgl: boolean, show: boolea
     back.position.set(-2.9, 0, 0.75);
     back.lookAt(0, 0, 0);
     out.show = [url(px), url(await grab(near)), url(await grab(back))];
+  }
+  mat.dispose();
+  return out;
+}
+
+/**
+ * A world far off through a long lens (Earth from the Moon at 272 mm: the PC found black angular shards in its cloud):
+ * the deck's shell, 0.2% of a radius above an opaque ground of the same mesh, with the views' own near and far planes
+ * (gpu.ts: 1e-3 and 1e4 display units). At this range the depth buffer cannot tell the two shells apart, and where the
+ * ground wins, triangle by triangle, the deck shows a hole. Full cover everywhere, so any dark pixel on the disc is one.
+ * Returns the share of the disc's pixels that are holes.
+ */
+export async function farCheck(r: WebGPURenderer, webgl: boolean, show: boolean): Promise<{ holes: number; show?: string }> {
+  const W = 360;
+  const H = 180;
+  const S = 256;
+  const pic = new Uint8Array(W * H * 4);
+  for (let o = 0; o < pic.length; o += 4) pic.set([230, 230, 230, 0], o);
+  const decks: CloudDecks = { width: W, height: H, layers: [pic], freq: coverFrequency(Math.sqrt((4 * Math.PI) / EARTH_CELLS)), offsets: [[61, 73, 89]], zonal: new Float32Array(H * 4) };
+  const mat = makeDeckMaterial(decks);
+  mat.set(decks, null);
+  mat.time({ since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: 6.371e6 });
+  const scene = new Scene();
+  scene.add(new AmbientLight(0xffffff, 3));
+  // Earth 0.05 display units across its radius, sixty radii off (the Moon's distance), the same 64-segment globe.
+  const R = 0.05;
+  const geo = new SphereGeometry(1, 64, 32);
+  const ground = new Mesh(geo, new MeshBasicMaterial({ color: 0x000000 }));
+  ground.scale.setScalar(R);
+  ground.position.set(0, 0, -60 * R);
+  const deck = new Mesh(geo, mat.material);
+  deck.scale.setScalar(R * 1.002);
+  deck.position.copy(ground.position);
+  deck.renderOrder = 0.25;
+  scene.add(ground, deck);
+  // About 272 mm on a full-frame sensor: a 5° field across the shorter side.
+  const cam = new PerspectiveCamera(5, 1, 1e-3, 1e4);
+  cam.position.set(0, 0, 0);
+  cam.lookAt(0, 0, -1);
+  const rt = new RenderTarget(S, S, { depthBuffer: true });
+  r.setRenderTarget(rt);
+  await r.renderAsync(scene, cam);
+  const raw = (await r.readRenderTargetPixelsAsync(rt, 0, 0, S, S)) as Uint8Array;
+  r.setRenderTarget(null);
+  rt.dispose();
+  // The disc's radius on screen: atan(R / distance) over half the field.
+  const disc = (Math.atan(1 / 60) / ((2.5 * Math.PI) / 180)) * (S / 2);
+  let n = 0;
+  let holes = 0;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const dx = x + 0.5 - S / 2;
+      const dy = y + 0.5 - S / 2;
+      if (dx * dx + dy * dy > 0.8 * disc * disc) continue;
+      n++;
+      if (raw[(y * S + x) * 4]! < 60) holes++;
+    }
+  const out: { holes: number; show?: string } = { holes: holes / Math.max(1, n) };
+  if (show) {
+    const px = new Uint8ClampedArray(S * S * 4);
+    for (let y = 0; y < S; y++) {
+      const src = webgl ? S - 1 - y : y;
+      px.set(raw.subarray(src * S * 4, (src + 1) * S * 4), y * S * 4);
+    }
+    const c = document.createElement("canvas");
+    c.width = S;
+    c.height = S;
+    c.getContext("2d")!.putImageData(new ImageData(px, S, S), 0, 0);
+    out.show = c.toDataURL();
   }
   mat.dispose();
   return out;

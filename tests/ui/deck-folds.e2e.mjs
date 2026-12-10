@@ -44,6 +44,7 @@ try {
     if (screens && out.show) {
       mkdirSync(screens, { recursive: true });
       out.show.forEach((u, i) => writeFileSync(join(screens, `deck-folds-${label}-${i ? "half-day" : "still"}.png`), Buffer.from(u.split(",")[1], "base64")));
+      if (out.far?.show) writeFileSync(join(screens, `cloud-far-${label}.png`), Buffer.from(out.far.show.split(",")[1], "base64"));
       (out.light?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-light-${label}-${["terminator", "terminator-close", "crescent"][i]}.png`), Buffer.from(u.split(",")[1], "base64")));
       (out.detail?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-detail-${label}-${i ? "eight-times-averaged" : "disc-size"}.png`), Buffer.from(u.split(",")[1], "base64")));
     }
@@ -61,6 +62,10 @@ try {
     const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005 && li.deepNightNoRadius <= 0.0005;
     console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it, ${li.deepNightNoRadius.toFixed(4)} with no radius given`);
     if (!lok) failed = true;
+    // A far world through a long lens (detail.ts farCheck): the deck never loses to its own ground in the depth buffer.
+    const fok = out.far.holes <= 0.005;
+    console.log(`${fok ? "ok" : "FAIL"} ${label} far world through a long lens: ${(100 * out.far.holes).toFixed(2)}% of the disc shows holes in full cloud`);
+    if (!fok) failed = true;
     const ok = out.still === 0 && out.wrong <= 0.01 * out.checked && out.moved >= 0.1 * out.checked;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.checked} pixels, still picture ${out.still} wrong, carried half a day ${out.wrong} wrong, ${out.moved} moved into another band`);
     if (!ok) failed = true;

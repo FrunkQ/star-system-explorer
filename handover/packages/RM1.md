@@ -42,7 +42,11 @@ radii: lit from everywhere, with enormous slopes. Headless checks missed it beca
 twice over: `true-body.ts` always hands the decks the world's radius, and the deck leaves its heights out when no
 radius is given. The browser check now also draws with no radius and holds the night side black (0.82 before the
 fix, 0 after). The PC also found angular black shards in Earth's cloud layer seen from the Moon (272 mm); they are
-on main too (older than RM1) and move with the day's clouds. Not looked into here.
+on main too (older than RM1). Cause: depth precision. The cloud shells sit 0.2% of a radius over their ground on
+the same mesh; with the views' near plane at 1e-3 and the world sixty radii off, the depth buffer cannot separate
+them and the ground wins triangle by triangle (hence straight edges and the pole fan). Fixed with `overGround`
+(gpu-cloud-decks.ts): the deck, the haze layer and the air filter are pulled a few depth steps toward the eye. The
+browser check `farCheck` draws that case: 5% (WebGL2) and 13% (WebGPU) of the disc were holes before, 0 after.
 
 ## Honest limits
 
