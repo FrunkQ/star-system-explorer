@@ -2292,8 +2292,11 @@ mod tests {
         for g in &sats {
             let rc = g["from_centre_kpc"].as_f64().unwrap();
             // On orbits now (GH2): a satellite can swing out past r200 to
-            // its farthest point (the splashback radius, about 1.5 r200).
-            assert!(rc <= r200 * 1.5, "{g}");
+            // its farthest point. Bound satellites reach about 2.5 r200
+            // (Gill et al. 2005, MNRAS 356, 1327); the splashback radius,
+            // about 1.5 r200, is where most turn round, not the limit.
+            // Alex chose 2.5 on 10 Dec 2026.
+            assert!(rc <= r200 * 2.5, "{g}");
             // Quenched: no star formation once ram pressure has taken its gas.
             let infall = g["infall_gyr"].as_f64().unwrap();
             if let Some(q) = g["orbit"]["quenched_gyr"].as_f64() {
@@ -2302,8 +2305,11 @@ mod tests {
                     assert_eq!(g["sfr_msun_yr"].as_f64(), Some(0.0), "{g}");
                 }
             }
-            // Light time inside our halo is under a Myr.
-            assert!(g["lookback_myr"].as_f64().unwrap() < 1.0, "{g}");
+            // Light time inside our halo is its distance over c, a Myr per
+            // 307 kpc (we sit about 8 kpc from the centre, so allow 10 kpc).
+            let light = |kpc: f64| kpc * 3.2616e-3;
+            let lb = g["lookback_myr"].as_f64().unwrap();
+            assert!(lb < light(rc + 10.0) && lb > light((rc - 10.0).max(0.0)) - 1.0e-6, "{lb} Myr at {rc} kpc: {g}");
             if g["absolute"][0]["m_vega"].as_f64().unwrap() < -8.0 {
                 classical += 1;
             }

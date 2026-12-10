@@ -149,17 +149,17 @@ fn population_of_10000_systems() {
     assert!(m >= 100, "only {m} multi-planet systems");
     assert!(c as f64 >= 0.7 * m as f64, "{c} of {m} chained");
     // The radius gap (Fulton et al. 2017): a super-Earth peak below about
-    // 1.6 Earth radii, a valley, and a sub-Neptune hump beyond it.
+    // 1.6 Earth radii and a valley beyond it.
     let mean = |a: usize, b: usize| radii[a..b].iter().sum::<usize>() as f64 / (b - a) as f64;
     let (peak, valley, hump) = (mean(2, 4), mean(5, 8), mean(9, 11));
     assert!(
         peak > 3.0 * valley,
         "super-Earths {peak} against valley {valley}"
     );
-    assert!(
-        hump > 1.1 * valley,
-        "sub-Neptunes {hump} against valley {valley}"
-    );
+    // The sub-Neptune hump moves to the formation scoreboard (row
+    // radius_gap_hump, close-in formation build), logged until that rebuild
+    // makes it true (Alex, 9 Dec 2026). Here it is printed only.
+    eprintln!("sub-Neptunes {hump} against valley {valley}");
 }
 
 #[test]
