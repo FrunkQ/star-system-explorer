@@ -606,8 +606,12 @@ export function createStage(o: StageOptions): Stage {
     // share of each frame (a few milliseconds) set the pace: on CI's software GPU, 16 rest frames were handed over in a
     // quarter of a second. The GPU then spent about 7 s drawing them, and the page answered nothing meanwhile
     // (9 Dec 2026: the run-through test's first night frame on the Moon).
-    if (r.state === "sharpening") restFrame = pageFrame(restStep);
-    else (tell(true), checkSettled());
+    // A slow frame (a GPU in software): the next also waits as long as the last took, so the page answers between them.
+    if (r.state === "sharpening") {
+      const wait = r.dueIn(performance.now());
+      if (wait > 0) restTimer = setTimeout(() => ((restTimer = null), (restFrame = pageFrame(restStep))), wait);
+      else restFrame = pageFrame(restStep);
+    } else (tell(true), checkSettled());
   }
 
   function kick() {
