@@ -162,6 +162,8 @@ export interface Workspace {
   playbook?: import("./playbook.ts").Playbook;
   /** Whose work is in the campaign (credits.ts), saved with it. */
   credits?: import("./credits.ts").Credit[];
+  /** Where each of the campaign's things was published (push to the store, PS3: one home), saved with it. */
+  homes?: import("./push.ts").PushHome[];
   /**
    * True while nothing on the stage can be seen or should compete with a door (the start sheet covers it, or a door is
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
@@ -244,6 +246,9 @@ export interface ViewContext {
   goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
   showSystem?(system: string): void;
+  /** Open Publish to Explorers on a pick (push to the store, PS7): `pack:<id>`, or things as `family/id` (`designs/<id>`).
+   * The shell runs the `publish` screen command. Absent where publishing is not offered. */
+  publish?(pick: readonly string[]): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */

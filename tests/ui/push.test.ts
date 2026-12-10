@@ -112,3 +112,28 @@ test("Connect: start, poll until ready, keep the token in this browser only", as
   keepConnection(null, store);
   assert.equal(connection(store), null);
 });
+
+// One home (PS3) and credit on copies (PS6).
+import { copiedFrom, homeOfPick, homesAfter, nextVersion } from "../../packages/ui-contract/src/index.ts";
+
+test("a published thing keeps its home: the next push grows the same pack by a minor version", () => {
+  assert.equal(nextVersion("0.1.0"), "0.2.0");
+  assert.equal(nextVersion("1.4.2"), "1.5.0");
+  assert.equal(nextVersion("rubbish"), "0.1.0");
+  const plan: PushPlan = { goes: [{ thing: "designs/wayfarer", pack: "campaign.designs" }], comes: [{ thing: "palette/parts/local.tank", pack: "local.frontier", by: "designs/wayfarer" }, { thing: "palette/parts/kestrel.torch", pack: "kestrel.drives" }], needs: [], standard: {}, stays: [], whole_only: [], whole: [] } as unknown as PushPlan;
+  const homes = homesAfter([], plan, { wayfarer: "alex.wayfarer", "local.tank": "alex.tank" }, "alex.frontier", "0.1.0", "2026-12-09T14:00:00Z");
+  assert.deepEqual(homes.map((h) => [h.thing, h.as, h.pack]), [["designs/wayfarer", "alex.wayfarer", "alex.frontier"], ["palette/parts/local.tank", "alex.tank", "alex.frontier"]], "only the campaign's own things get a home; a store pack's part does not");
+  assert.deepEqual(homeOfPick(homes, ["designs/wayfarer"]), { pack: "alex.frontier", version: "0.1.0" });
+  assert.equal(homeOfPick(homes, ["designs/other"]), null, "a thing never published has no home");
+  const two = homesAfter(homes, { ...plan, goes: [{ thing: "designs/skiff", pack: "campaign.designs" }], comes: [] } as unknown as PushPlan, {}, "alex.skiffs", "0.1.0", "2026-12-09T15:00:00Z");
+  assert.equal(homeOfPick(two, ["designs/wayfarer", "designs/skiff"]), null, "things in two homes share none: the sheet asks for a name");
+});
+
+test("a design copied from someone else's pack credits that pack; the app's own and the maker's do not", () => {
+  const made = { provides: { other: { designs: [{ id: "alex.copy", made: { build: { format: "sse.build/1", parts: [], from: "kestrel.corvette" } } }, { id: "alex.mine", made: { of: "sse.wayfarer" } }] } } };
+  const packs = [
+    { pack: { id: "kestrel.ships", version: "2.1.0", licence: "CC-BY-SA-4.0", about: { maker: { name: "Kestrel" } }, provides: { other: { examples: [{ id: "kestrel.corvette" }] } } }, place: "store" as const },
+    { pack: { id: "sse.base-parts", version: "1.0.0", provides: { other: { examples: [{ id: "sse.wayfarer" }] } } }, place: "app" as const },
+  ];
+  assert.deepEqual(copiedFrom(made, packs as never), [{ pack: "kestrel.ships", version: "2.1.0", maker: "Kestrel", licence: "CC-BY-SA-4.0" }]);
+});

@@ -29,7 +29,7 @@ export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
 export const MAKE_TABS = ["import", "generate"] as const;
 export const DEPTH_IDS = ["curious", "science", "engine"] as const;
 /** The fields `publish_set` may change on the Publish sheet. */
-export const PUBLISH_FIELDS = ["title", "summary", "name", "version", "licence", "handle", "fan_setting", "changes", "tick", "untick", "mine"] as const;
+export const PUBLISH_FIELDS = ["title", "summary", "name", "version", "licence", "handle", "fan_setting", "changes", "tick", "untick", "mine", "picture", "unpicture", "cover", "screen"] as const;
 export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16"] as const;
 export type StarterId = (typeof STARTER_IDS)[number];
 
@@ -130,6 +130,8 @@ export interface ScreenSeat {
   publishSet(field: (typeof PUBLISH_FIELDS)[number], value: string): Promise<Ran>;
   publishConnect(): Promise<Ran>;
   publishSaveFile(): Ran;
+  publishAddPictures(): Promise<Ran>;
+  publishPostcard(): Promise<Ran>;
   publishSend(release: boolean): Promise<Ran>;
   publishRelease(): Promise<Ran>;
   publishClose(): void;
@@ -306,11 +308,13 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   {
     id: "publish_set",
     words: "Change one thing on the Publish sheet (title, summary, name, version, licence, handle, fan setting, what changed, a tick, a pack that is yours), and work out again what goes.",
-    args: [pick("field", PUBLISH_FIELDS, "What to change: tick and untick take a tick id (gm-notes, party, pictures); mine takes a pack id."), text("value", "The new value.")],
+    args: [pick("field", PUBLISH_FIELDS, "What to change: tick and untick take a tick id (gm-notes, party, pictures); mine takes a pack id; picture, unpicture and cover take a picture on the sheet (postcard:<id>, or a campaign picture's id; cover with nothing: Explorers' own diagram card); screen takes <picture id or card>=<night, amber, mono or green>, nothing after = for as taken."), text("value", "The new value.")],
     why: (s) => (s.publishing ? null : "Open Publish to Explorers first"),
     run: (s, a) => s.publishSet(a.field as (typeof PUBLISH_FIELDS)[number], str(a, "value")),
   },
   { id: "publish_connect", words: "Connect this device to Explorers: approve a short code in the browser, once per device.", args: [], run: (s) => s.publishConnect() },
+  { id: "publish_postcard", words: "Take a postcard of the view as it is now, framed and in its look (True or Wireframe), and put it in the listing's pictures.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishPostcard() },
+  { id: "publish_add_pictures", words: "Add your own pictures to the listing: they are kept with the campaign too, and one may be the cover.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishAddPictures() },
   { id: "publish_save_file", words: "Save the file the Publish sheet would send, instead of sending it; Explorers' upload page takes it.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishSaveFile() },
   {
     id: "publish_send",

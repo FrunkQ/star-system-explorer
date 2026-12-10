@@ -8,7 +8,7 @@
   import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
-  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
@@ -18,7 +18,7 @@
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -91,7 +91,8 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -711,6 +712,7 @@
       ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
     };
     ws.credits = creditsFrom(save.workspace.credits).credits;
+    ws.homes = Array.isArray(save.workspace.homes) ? save.workspace.homes.filter((h) => !!h && typeof h.thing === "string" && typeof h.pack === "string") : [];
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
     takeMade(save.workspace.made);
     // The seat plan goes back to the table once the share is made (it is made after the reopen).
@@ -738,7 +740,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -808,7 +810,43 @@
   let campaignDialog: HTMLDialogElement | undefined = $state();
   // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
   let publishDialog: HTMLDialogElement | undefined = $state();
-  const publishSheet = new PublishSheet({ session: () => session, save: () => currentSave(), fileSave, fromStore: cameFromExplorers, offer: offerBytes, appVersion: APP_VERSION });
+  const publishSheet = new PublishSheet({
+    session: () => session,
+    save: () => currentSave(),
+    fileSave,
+    fromStore: cameFromExplorers,
+    offer: offerBytes,
+    appVersion: APP_VERSION,
+    // The listing's pictures: the campaign's postcards (the one camera; drawn by the postcard's own still), its photos
+    // and art, and the maker's added pictures kept as its art. What it holds and its system, for the store's card.
+    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b)).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
+    drawPostcard: async (id) => {
+      const b = (ws.bookmarks ?? []).find((x) => x.id === id);
+      if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
+      const r = await drawStill(viewContext(), scene, envelope(b as Bookmark & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      return r.ok ? r.photo.canvas : r.why;
+    },
+    takePostcard: () => {
+      const before = new Set((ws.bookmarks ?? []).map((b) => b.id));
+      seat.takePostcard();
+      const made = (ws.bookmarks ?? []).find((b) => !before.has(b.id));
+      return made && isPostcard(made) ? { id: made.id } : (clipNote ?? "This view cannot be a postcard");
+    },
+    holds: async () => {
+      const d = session ? await session.designs() : null;
+      const marks = ws.bookmarks ?? [];
+      return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.filter((b) => isPostcard(b)).length, bookmarks: marks.filter((b) => !isPostcard(b)).length });
+    },
+    sketch: () => campaignSketch(scene.subjects),
+    pictures: async () => (await listAssets()).filter((a) => a.kind === "photo" || a.kind === "art"),
+    homes: () => ws.homes ?? [],
+    keepHomes: (h) => ((ws.homes = h), ws.revision++),
+    keepPicture: async (blob, name) => {
+      const a: Asset = { id: assetId("art"), kind: "art", mime: blob.type, sha256: "", bytes: blob.size, created: new Date().toISOString(), title: name, name, blob };
+      await keepAsset(a);
+      return a;
+    },
+  });
   // Each opening reads Your data afresh (a save may have been set aside since the page loaded).
   let campaignOpens = $state(0);
   function openCampaign(pick = false) {
@@ -2535,6 +2573,17 @@
     publishSet: (field, value) => publishSheet.set(field, value),
     publishConnect: () => publishSheet.connect(),
     publishSaveFile: () => publishSheet.saveFile(),
+    publishPostcard: () => publishSheet.shoot(),
+    publishAddPictures: () =>
+      new Promise((done) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/webp,image/jpeg,image/png";
+        input.multiple = true;
+        input.onchange = () => void publishSheet.addPictures([...(input.files ?? [])]).then(done);
+        input.oncancel = () => done(undefined);
+        input.click();
+      }),
     publishSend: (release) => publishSheet.send(release),
     publishRelease: () => publishSheet.release(),
     publishClose: () => {
@@ -2555,8 +2604,12 @@
     };
   });
 
+  /** The context every view is mounted with (and a postcard's still is drawn with). */
+  function viewContext(params: Record<string, Json> = {}): ViewContext {
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+  }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
+    const h = m.module.mount(node, viewContext(m.params), shown);
     handles.push(h);
     return {
       destroy: () => {
