@@ -65,7 +65,11 @@ fn total(f: impl Fn(&Import) -> usize) -> usize {
 }
 
 fn have() -> bool {
-    assert_eq!(saves().len(), 14, "V3 ships 12 example systems and 2 starmaps");
+    assert_eq!(
+        saves().len(),
+        14,
+        "V3 ships 12 example systems and 2 starmaps"
+    );
     true
 }
 
