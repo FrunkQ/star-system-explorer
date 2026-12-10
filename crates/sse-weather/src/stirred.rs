@@ -49,8 +49,14 @@ const PSI_STEP_DEG: f64 = 0.01;
 const TIERS: usize = 12;
 /// How often the storm list is read over a cloud's age, days (the shortest storm family lives years).
 const STORM_STEP_D: f64 = 30.0;
-/// The offset, m, of the neighbours whose one-step paths give each step's Jacobian.
+/// The offset, m, of the neighbours whose moved places give the read place's Jacobian.
 const NUDGE_M: f64 = 1.0;
+/// The offset, m, of the neighbours whose one-step paths give each step's Jacobian. Near a storm the wind is itself
+/// a difference over tens of metres of stream functions of about 1e10 m^2/s, so a metre's nudge read its rounding
+/// as strain, about 2e-4 a step: the stretch wandered by 0.02 in log2 with a 1 per cent change of the halving rule
+/// and never settled as the steps shrank (Neptune's storm on the field draws, 10 Dec 2026). At 100 m it holds to
+/// 3e-4 whatever the steps, and the nudge is still 1e-4 of the smallest storm's radius.
+const STEP_NUDGE_M: f64 = 100.0;
 /// A step is halved while it changes the local map by more than this (each entry of its Jacobian from the identity).
 const STEP_STRAIN: f64 = 0.05;
 /// At most this many halvings of a step.
@@ -632,10 +638,10 @@ impl<'a> Carrier<'a> {
     }
 
     /// One step of `h` s back from `p` on day `t`, with its Jacobian (east and north at `p` to east and north at
-    /// the end) from the one-step paths of two neighbours a metre off.
+    /// the end) from the one-step paths of two neighbours `STEP_NUDGE_M` off.
     fn step_with_jacobian(&self, p: [f64; 3], t: f64, h: f64) -> ([f64; 3], [f64; 2], [f64; 2]) {
         let a = self.a;
-        let d = NUDGE_M / a;
+        let d = STEP_NUDGE_M / a;
         let (la, lo) = lat_lon(p);
         let (e, nn) = frame(la, lo);
         let p1 = self.step(p, t, -h);
@@ -643,8 +649,8 @@ impl<'a> Carrier<'a> {
         let pn = self.step(norm(axpy(p, d, nn)), t, -h);
         (
             p1,
-            tangent(p1, pe, a).map(|v| v / NUDGE_M),
-            tangent(p1, pn, a).map(|v| v / NUDGE_M),
+            tangent(p1, pe, a).map(|v| v / STEP_NUDGE_M),
+            tangent(p1, pn, a).map(|v| v / STEP_NUDGE_M),
         )
     }
 
