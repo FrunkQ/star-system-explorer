@@ -20,10 +20,21 @@ pub mod kinds {
     pub const ATTACHED: &str = "programs.attached";
     pub const DETACHED: &str = "programs.detached";
     pub const STATE: &str = "programs.state";
+    /// The next second a program wants to think (RO2), or none.
+    pub const WAKE: &str = "programs.wake";
 }
 
-/// Running programs a campaign allows when no pack says otherwise.
-pub const DEFAULT_LIMIT: usize = 16;
+/// The act that flies the object's standing orders (RO2): the kernel runs
+/// `fly` itself instead of sending an intent. A program with a state that
+/// acts `fly` runs on the campaign clock.
+pub const FLY_ACT: &str = "fly";
+
+/// Running programs a campaign allows when no pack says otherwise. Sleeping
+/// programs cost nothing, so the old 16 is gone (ships-by-role design 4.4).
+pub const DEFAULT_LIMIT: usize = 256;
+/// Program ticks one move of the campaign's now may run when no pack says
+/// otherwise; past it the move stops and says what is left.
+pub const DEFAULT_TICK_BUDGET: usize = 4096;
 /// State changes one program may make in one tick when its doc says nothing.
 pub const DEFAULT_MAX_STEPS: u32 = 4;
 
@@ -113,6 +124,19 @@ impl ProgramDoc {
     pub fn state(&self, id: &str) -> Option<&State> {
         self.states.iter().find(|s| s.id == id)
     }
+
+    /// Runs on the campaign clock: a state acts `fly`.
+    pub fn flies(&self) -> bool {
+        self.states
+            .iter()
+            .any(|s| s.act.as_ref().is_some_and(|a| a.kind == FLY_ACT))
+    }
+
+    /// Senses anything: a state picks. A program that never picks never
+    /// builds a scene.
+    pub fn senses(&self) -> bool {
+        self.states.iter().any(|s| s.pick.is_some())
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -127,6 +151,7 @@ pub struct Program {
 pub struct Programs {
     pub programs: Vec<Program>,
     pub limit: usize,
+    pub tick_budget: usize,
 }
 
 impl Default for Programs {
@@ -134,6 +159,7 @@ impl Default for Programs {
         Programs {
             programs: vec![],
             limit: DEFAULT_LIMIT,
+            tick_budget: DEFAULT_TICK_BUDGET,
         }
     }
 }
@@ -145,6 +171,8 @@ struct PackPrograms {
     programs: Vec<ProgramDoc>,
     #[serde(default)]
     limit: Option<usize>,
+    #[serde(default)]
+    tick_budget: Option<usize>,
 }
 
 impl Programs {
@@ -163,6 +191,9 @@ impl Programs {
             };
             if let Some(l) = p.limit {
                 out.limit = l;
+            }
+            if let Some(b) = p.tick_budget {
+                out.tick_budget = b.max(1);
             }
             for d in p.programs {
                 problems.extend(check(pack, &d));
@@ -191,7 +222,7 @@ impl Programs {
         let mut out = vec![];
         for p in &self.programs {
             for s in &p.doc.states {
-                if let Some(a) = &s.act {
+                if let Some(a) = s.act.as_ref().filter(|a| a.kind != FLY_ACT) {
                     out.push((p.doc.id.clone(), a.kind.clone()));
                 }
             }
@@ -275,6 +306,9 @@ pub struct Running {
     pub seat: String,
     pub state: String,
     pub since_s: i64,
+    /// The next second it wants to think (RO2); none sleeps until stepped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wake_s: Option<i64>,
 }
 
 fn text(s: &str) -> Value {
@@ -311,8 +345,20 @@ pub fn running(record: &Chronicle, at_s: i64) -> BTreeMap<String, Running> {
                         seat: data_text(e, "seat").unwrap_or("").into(),
                         state: data_text(e, "state").unwrap_or("").into(),
                         since_s: e.body.occurred_at.s,
+                        wake_s: None,
                     },
                 );
+            }
+            kinds::WAKE => {
+                if let Some(r) = out.get_mut(&a) {
+                    r.wake_s = match &e.body.payload.data {
+                        Some(Value::Map(m)) => match m.get("wake_s") {
+                            Some(Value::Int(i)) => i64::try_from(*i).ok(),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                }
             }
             kinds::DETACHED => {
                 out.remove(&a);
@@ -350,6 +396,39 @@ pub fn write(
             data: Some(Value::Map(
                 data.iter().map(|(k, v)| (k.to_string(), text(v))).collect(),
             )),
+            ..Default::default()
+        },
+        evidence: Evidence::Authored,
+        publisher: Publisher::new("program", program, "1"),
+    })
+    .map_err(|e| e.to_string())?;
+    record.append(e).map_err(|e| e.to_string())
+}
+
+/// Set (or clear, with none) when a running program next wants to think.
+pub fn write_wake(
+    record: &mut Chronicle,
+    subject: &Address,
+    at_s: i64,
+    wake_s: Option<i64>,
+    program: &str,
+) -> Result<ContentHash, String> {
+    let at = UniverseTime::seconds(at_s);
+    let mut data = BTreeMap::new();
+    data.insert("program".to_string(), text(program));
+    data.insert(
+        "wake_s".to_string(),
+        wake_s.map_or(Value::Null, |w| Value::Int(w.into())),
+    );
+    let e = Event::new(EventBody {
+        kind: kinds::WAKE.into(),
+        subject: vec![subject.clone()],
+        occurred_at: at,
+        activated_at: at,
+        recognised_at: record.next_stamp(),
+        causes: vec![],
+        payload: Payload {
+            data: Some(Value::Map(data)),
             ..Default::default()
         },
         evidence: Evidence::Authored,

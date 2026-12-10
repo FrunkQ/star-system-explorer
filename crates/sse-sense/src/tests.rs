@@ -401,3 +401,36 @@ fn range_bands_label_a_distance() {
     assert_eq!(band_of(1e9, &bands).unwrap().id, "far");
     assert!(band_of(1e12, &bands).is_none());
 }
+
+// SN1: a sensor's lenses are what it physically catches.
+fn sensor(method: &str, from_m: f64, to_m: f64) -> Sensor {
+    serde_json::from_value(
+        serde_json::json!({"name": "s", "from_m": from_m, "to_m": to_m,
+        "aperture_m": 0.1, "method": method}),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_sensor_sees_the_view_bands_its_span_overlaps() {
+    let vb = base_view_bands().unwrap();
+    assert_eq!(
+        bands_seen(&sensor("image", 4e-7, 9e-7), &vb),
+        ["visible", "infrared"]
+    );
+    assert_eq!(
+        bands_seen(&sensor("image", 3e-6, 1.4e-5), &vb),
+        ["infrared"]
+    );
+    assert_eq!(bands_seen(&sensor("image", 1e-10, 5e-9), &vb), ["xray"]);
+    assert_eq!(bands_seen(&sensor("active", 0.03, 0.031), &vb), ["radio"]);
+    assert_eq!(
+        bands_seen(&sensor("spectrum", 1e-7, 2e-6), &vb),
+        ["ultraviolet", "visible", "infrared"]
+    );
+    assert_eq!(
+        bands_seen(&sensor("magnetometer", 4e-7, 9e-7), &vb),
+        ["mag"]
+    );
+    assert!(bands_seen(&sensor("gradiometer", 4e-7, 9e-7), &vb).is_empty());
+}

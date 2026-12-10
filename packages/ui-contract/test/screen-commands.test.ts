@@ -248,3 +248,18 @@ test("the table describes itself as data, every command unsettled", () => {
   assert.deepEqual(desk.keys, ["v", "e", "r"]);
   assert.equal(desk.args[0]!.kind, "explore | build | run");
 });
+
+test("date looks at a typed date on Explore and Edit; Play keeps its forward-only now and says where to go", async () => {
+  for (const desk of ["explore", "build"] as const) {
+    const { seat, calls } = fakeSeat({ desk });
+    assert.deepEqual(await driveCommand(seat, "date", { when: "24 Dec 1968 16:40" }), { status: "done" });
+    assert.deepEqual(calls, ['lookAtDate("24 Dec 1968 16:40")']);
+  }
+  const { seat, calls } = fakeSeat({ desk: "run" });
+  const r = await driveCommand(seat, "date", { when: "1968" });
+  assert.equal(r.status, "refused");
+  assert.match((r as { why: string }).why, /Jump to a date/);
+  assert.deepEqual(calls, []);
+  const unread = { ...fakeSeat().seat, state: fakeSeat().seat.state, lookAtDate: () => "Could not read it" } as ScreenSeat;
+  assert.deepEqual(await driveCommand(unread, "date", { when: "soon" }), { status: "refused", why: "Could not read it" });
+});

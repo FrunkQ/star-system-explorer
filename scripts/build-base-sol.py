@@ -634,6 +634,78 @@ def composition_facts(pid, src):
     return out
 
 
+# GU3d: how finely each world is charted, as `surface.charted_m`: generated
+# features this size or larger start known on a catalogued world (the labels'
+# `known`); smaller ones wait to be found. About three pixels of the best
+# near-global image mosaic, read from each mosaic's catalogue page (6 Dec
+# 2026). Earth's sea floor is charted far more coarsely than its land: one
+# size per world is the first cut (fudge register GU3d-charted). Worlds with
+# no near-global mosaic at hand (Europa, Ganymede, Titan, Pluto...) carry
+# none, so nothing on them starts known.
+CHARTED = {
+    "earth": (30.0, "sentinel2", "three 10 m pixels of the Copernicus Sentinel-2 land imagery"),
+    "mars": (15.0, "dickson2024", "three 5 m pixels of the global CTX mosaic (99.5% of Mars)"),
+    "moon": (300.0, "lroc-wac-100m", "three 100 m pixels of the LROC WAC global mosaic"),
+    "mercury": (500.0, "mdis-166m", "three 166 m pixels of the MESSENGER MDIS global mosaic"),
+    "venus": (400.0, "saunders1992", "Magellan radar mapped 98% at about 120 m resolution; about three resolution cells"),
+    "io": (3000.0, "usgs-io-1km", "three 1 km pixels of the Voyager and Galileo global mosaic"),
+    "callisto": (3000.0, "usgs-callisto-1km", "three 1 km pixels of the Galileo and Voyager global mosaic"),
+}
+CHARTED_SOURCES = [
+    {"id": "sentinel2", "text": "ESA Copernicus Sentinel-2 MultiSpectral Instrument: land surface imaged at 10 m (visible and near-infrared bands)",
+     "status": "unverified", "url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-2"},
+    {"id": "dickson2024", "text": "Dickson, J. L. et al. 2024, Earth and Space Science 11: The global Context Camera (CTX) mosaic of Mars, about 5 m/pixel over 99.5% of the planet",
+     "status": "unverified", "url": "https://murray-lab.caltech.edu/CTX/"},
+    {"id": "lroc-wac-100m", "text": "USGS Astrogeology: Moon LRO LROC WAC Global Morphology Mosaic 100m",
+     "status": "verified", "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m"},
+    {"id": "mdis-166m", "text": "USGS Astrogeology: Mercury MESSENGER MDIS Global Basemap BDR 166m",
+     "status": "verified", "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_basemap_bdr_166m"},
+    {"id": "saunders1992", "text": "Saunders, R. S. et al. 1992, J. Geophys. Res. 97(E8), 13067: Magellan mission summary (radar images of 98% of Venus)",
+     "status": "unverified", "doi": "10.1029/92JE01397"},
+    {"id": "usgs-io-1km", "text": "USGS Astrogeology: Io Voyager - Galileo SSI Global Mosaic 1km",
+     "status": "verified", "url": "https://astrogeology.usgs.gov/search/map/io_voyager_galileo_ssi_global_mosaic_1km"},
+    {"id": "usgs-callisto-1km", "text": "USGS Astrogeology: Callisto Galileo/Voyager Global Mosaic 1km",
+     "status": "verified", "url": "https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km"},
+]
+
+
+# L7 real ground: worlds whose measured heights ship as level files (packs/base-sol/ground/ground.json, packed by
+# scripts/build-real-ground.py). The fact names the table's entry; the kernel reads the files only when asked.
+HEIGHTS = {
+    "earth": ("terrain-tiles", "AWS Terrain Tiles (ETOPO1 and GMTED2010 at globe scale), about 5 km"),
+    "mars": ("smith2001-mola", "MGS MOLA global elevation, 463 m"),
+    "mercury": ("becker2016-messenger-dem", "MESSENGER global elevation, 665 m"),
+    "moon": ("smith2010-lola", "LRO LOLA global elevation, 118 m"),
+    "venus": ("ford-pettengill1992", "Magellan global topography, 4.6 km"),
+}
+HEIGHTS_SOURCES = [
+    {"id": "smith2001-mola", "text": "Smith, D. E. et al. 2001, J. Geophys. Res. 106(E10), 23689: Mars Orbiter Laser Altimeter, experiment summary after the first year of global mapping of Mars; map: USGS Astrogeology Mars MGS MOLA DEM 463m (public domain)",
+     "status": "unverified", "doi": "10.1029/2000JE001364", "url": "https://astrogeology.usgs.gov/search/map/mars_mgs_mola_dem_463m"},
+    {"id": "smith2010-lola", "text": "Smith, D. E. et al. 2010, Space Sci. Rev. 150, 209: The Lunar Orbiter Laser Altimeter investigation on the Lunar Reconnaissance Orbiter mission; map: USGS Astrogeology Moon LRO LOLA DEM 118m (public domain)",
+     "status": "unverified", "doi": "10.1007/s11214-009-9512-y", "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lola_dem_118m"},
+    {"id": "becker2016-messenger-dem", "text": "Becker, K. J. et al. 2016, 47th LPSC, abstract 2959: First global digital elevation model of Mercury; map: USGS Astrogeology Mercury MESSENGER Global DEM 665m v2 (public domain)",
+     "status": "unverified", "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"},
+    {"id": "ford-pettengill1992", "text": "Ford, P. G. and Pettengill, G. H. 1992, J. Geophys. Res. 97(E8), 13103: Venus topography and kilometer-scale slopes; map: USGS Astrogeology Venus Magellan Global Topography 4641m (public domain)",
+     "status": "unverified", "doi": "10.1029/92JE01085", "url": "https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m"},
+    {"id": "terrain-tiles", "text": "Terrain Tiles on the AWS Registry of Open Data (Tilezen joerd): ETOPO1 (NOAA) and GMTED2010 and SRTM (courtesy of the U.S. Geological Survey), public domain sources at the zooms used",
+     "status": "verified", "url": "https://registry.opendata.aws/terrain-tiles/"},
+]
+
+
+def heights_facts(pid):
+    if pid not in HEIGHTS:
+        return {}
+    src, note = HEIGHTS[pid]
+    return {"surface.heights": val(pid, "heights", src, note=f"measured heights ({note}) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in")}
+
+
+def charted_facts(pid):
+    if pid not in CHARTED:
+        return {}
+    v, src, note = CHARTED[pid]
+    return {"surface.charted_m": val(v, "m", src, note=note)}
+
+
 def build():
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import sol_extra  # the Sun's age, Ceres and the regions, each with its source
@@ -649,9 +721,11 @@ def build():
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))
+        b["values"].update(charted_facts(b["id"]))
+        b["values"].update(heights_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -683,6 +757,12 @@ def validate(pack):
             if v["unit"] == "model":
                 table = v["v"].split(":")[0]
                 assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", table + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
+                continue
+            if v["unit"] == "heights":
+                g = json.load(open(os.path.join(ROOT, "packs", "base-sol", "ground", "ground.json")))
+                assert v["v"] in g["worlds"], "%s: no measured heights %s in ground.json" % (b["id"], v["v"])
+                for f in g["worlds"][v["v"]]["files"]:
+                    assert os.path.exists(os.path.join(ROOT, f)), "%s: missing %s" % (b["id"], f)
                 continue
             if v["unit"] == "substance":
                 assert v["v"] in subs, "%s %s: %s is not a substance on the sheet" % (b["id"], k, v["v"])

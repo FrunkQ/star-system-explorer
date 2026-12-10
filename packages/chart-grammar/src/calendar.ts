@@ -312,3 +312,156 @@ export function between(a: RulerWindow, b: RulerWindow, k: number): RulerWindow 
   const from = p - f * span;
   return { from, to: from + span };
 }
+
+/** A date in a calendar's own terms, for `dateSecond`: the year by its number, then a month and day of it, or a day of the year. */
+export interface DateAsked {
+  year: number;
+  /** Month, from 0, with `mday` from 1; left out, `day` is the day of the year from 1. */
+  month?: number;
+  mday?: number;
+  day?: number;
+  hh?: number;
+  mm?: number;
+  ss?: number;
+}
+
+/** Days in calendar year `year`, and in each of its months (the long year's extra day in its leap month). */
+function yearDays(c: Calendar, year: number): { len: number; months: number[] } {
+  const long = Number.isInteger(c.year_days) && isLong(c, year);
+  const months = (c.months ?? []).map((m, i) => m.days + (long && i === (c.leap_month ?? 1) ? 1 : 0));
+  return { len: c.year_days + (long ? 1 : 0), months };
+}
+
+/**
+ * The second on the session clock's axis where a calendar date falls: the inverse of `dateParts`, so a date read back
+ * says what was asked. Null when the date is not one of the calendar's (a 30 February, hour 25). Whole days are
+ * counted from the epoch with the leap rule's cycles taken off first, as `dateParts` does, so a year far from the
+ * epoch costs no more than one near it.
+ */
+export function dateSecond(d: DateAsked, c: Calendar): bigint | null {
+  const { hh = 0, mm = 0, ss = 0 } = d;
+  if (![d.year, hh, mm, ss].every(Number.isInteger) || hh < 0 || mm < 0 || mm > 59 || ss < 0 || ss > 59 || hh * 3600 + mm * 60 + ss >= c.day_s) return null;
+  const { len, months } = yearDays(c, d.year);
+  let dayIndex: number;
+  if (d.month !== undefined) {
+    const days = months[d.month];
+    if (days === undefined || !Number.isInteger(d.mday) || d.mday! < 1 || d.mday! > days) return null;
+    dayIndex = months.slice(0, d.month).reduce((a, b) => a + b, 0) + d.mday! - 1;
+  } else {
+    const day = d.day ?? 1;
+    if (!Number.isInteger(day) || day < 1 || day > Math.ceil(len)) return null;
+    dayIndex = day - 1;
+  }
+  const base = c.epoch_year ?? 1;
+  const years = d.year - base;
+  let days: number;
+  if (c.leap && Number.isInteger(c.year_days)) {
+    const cycle = c.leap.but_every ?? c.leap.except_every ?? c.leap.every;
+    let cycleDays = 0;
+    for (let k = 0; k < cycle; k++) cycleDays += yearDays(c, base + k).len;
+    const q = Math.floor(years / cycle);
+    days = q * cycleDays;
+    for (let y = base + q * cycle; y < d.year; y++) days += yearDays(c, y).len;
+    days += dayIndex;
+  } else days = years * c.year_days + dayIndex;
+  const from = c.epoch_s ?? BigInt(Math.round(c.epoch_yr * YEAR_S));
+  return from + BigInt(Math.round(days * c.day_s)) + BigInt(hh * 3600 + mm * 60 + ss);
+}
+
+/** What `readDate` understood: the second on the session clock's axis, or why not, with examples to type. */
+export type DateRead = { s: bigint; deep?: true } | { why: string };
+
+/**
+ * A date and time typed loosely, read in the calendar on the ruler (suggest, never refuse: as much as can sensibly be
+ * understood is). Understood: "24 Dec 1968 16:40", "December 24, 1968", "1968-12-24T16:40Z", "24/12/1968" (day first,
+ * unless the second number cannot be a month), "Dec 1968", "1968", "44 BC", "16:40" or "24 Dec" (the rest from
+ * `near`, the time in view), "Year 3, day 45" for a calendar without months, and an age in deep time, "4.6 Gyr" or
+ * "120 Myr". A trailing UTC, GMT, TT or Z is read as the calendar's own time (the real sky's calendar counts on TT,
+ * about a minute from UTC today). Pure: the shell's `date` command and the ruler's typed date both read through it.
+ */
+export function readDate(text: string, c: Calendar, near?: bigint): DateRead {
+  const why = { why: `Could not read "${text.trim()}" as a date. Try ${c.months?.length ? "24 Dec 1968 16:40, 1968-12-24" : "Year 3, day 45, 16:40"} or 4.6 Gyr.` };
+  let t = text.trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
+  if (!t) return why;
+  // An age in deep time (the ruler's register above 10,000 years): years since the star's birth, the axis's zero.
+  const age = /^(-?\d+(?:\.\d+)?) ?(gyr|myr|kyr|yr|years?)(?: old)?$/.exec(t.replace(/(\d) (?=\d{3}\b)/g, "$1"));
+  if (age) return { s: BigInt(Math.round(Number(age[1]) * (AGE_UNITS[age[2]!] ?? 1) * YEAR_S)), deep: true };
+  t = t.replace(/\b(utc|gmt|tt)$/, "").replace(/(\d)z$/, "$1").trim();
+  const here = near !== undefined ? dateParts(near, c) : null;
+  const monthOf = (w: string): number | undefined => {
+    if (w.length < 3) return undefined;
+    const i = (c.months ?? []).findIndex((m) => m.name.toLowerCase().startsWith(w));
+    return i >= 0 ? i : undefined;
+  };
+  // The time of day, anywhere in it.
+  let hh = 0, mm = 0, ss = 0, timed = false;
+  const tm = /(?:^|[ t])(\d{1,2}):(\d{2})(?::(\d{2}))? ?(am|pm)?(?= |$)/.exec(t);
+  if (tm) {
+    (hh = Number(tm[1])), (mm = Number(tm[2])), (ss = Number(tm[3] ?? 0)), (timed = true);
+    if (tm[4]) {
+      if (hh < 1 || hh > 12) return why;
+      hh = (hh % 12) + (tm[4] === "pm" ? 12 : 0);
+    }
+    t = (t.slice(0, tm.index) + " " + t.slice(tm.index + tm[0].length)).trim();
+  }
+  const at = (d: Omit<DateAsked, "hh" | "mm" | "ss">): DateRead => {
+    const s = dateSecond({ ...d, hh, mm, ss }, c);
+    return s === null ? { why: `${text.trim()} is not a date in the ${c.label} calendar.` } : { s };
+  };
+  // A time alone: that time on the day in view.
+  if (!t) return here ? at(here.month !== undefined ? { year: here.year, month: monthIndex(c, here.month), mday: here.mday! } : { year: here.year, day: here.day }) : why;
+  // "Year 3, day 45" (a calendar's own words).
+  const yd = /^year (-?\d+)(?: day (\d+))?$/.exec(t);
+  if (yd) return at({ year: Number(yd[1]), day: yd[2] ? Number(yd[2]) : 1 });
+  const dy = /^day (\d+)(?: (?:of )?year (-?\d+))?$/.exec(t);
+  if (dy) return dy[2] !== undefined || here ? at({ year: dy[2] !== undefined ? Number(dy[2]) : here!.year, day: Number(dy[1]) }) : why;
+  // ISO order: 1968-12-24, 1968/12/24.
+  const iso = /^(-?\d{3,6})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?$/.exec(t);
+  if (iso) return at({ year: Number(iso[1]), month: Number(iso[2]) - 1, mday: iso[3] ? Number(iso[3]) : 1 });
+  // Day first: 24/12/1968, 24.12.68 is not guessed (two-digit years are years 0 to 99 of the calendar).
+  const dmy = /^(\d{1,2})[-/.](\d{1,2})[-/.](-?\d{1,6})$/.exec(t);
+  if (dmy) {
+    const [a, b] = [Number(dmy[1]), Number(dmy[2])];
+    const [mday, month] = b > 12 && a <= 12 ? [b, a] : [a, b];
+    return at({ year: Number(dmy[3]), month: month - 1, mday });
+  }
+  // Words: a month's name, numbers, BC or AD.
+  const bc = /\b(bc|bce)$/.test(t);
+  t = t.replace(/\b(bc|bce|ad|ce)$/, "").trim();
+  let month: number | undefined;
+  const nums: string[] = [];
+  for (const w of t.split(/[ /-]/).filter(Boolean)) {
+    const n = /^(-?\d+)(?:st|nd|rd|th)?$/.exec(w);
+    if (n) nums.push(n[1]!);
+    else if (w === "of" || w === "the") continue;
+    else if (month === undefined && monthOf(w.replace(/\.$/, "")) !== undefined) month = monthOf(w.replace(/\.$/, ""));
+    else return why;
+  }
+  const yearOf = (y: string) => (bc ? 1 - Number(y) : Number(y));
+  if (month !== undefined) {
+    if (nums.length > 2) return why;
+    // The day is a number that can be one (up to 31) written beside a year that cannot, or first of two.
+    let mday: number, year: number | undefined;
+    if (nums.length === 2) {
+      const [x, y] = nums as [string, string];
+      // A day is at most the month's length (its long-year length) and written in fewer digits than a year usually is.
+      const most = (c.months?.[month]?.days ?? 31) + (c.leap ? 1 : 0);
+      const day = (n: string) => Number(n) >= 1 && Number(n) <= most && n.length <= String(most).length;
+      [mday, year] = day(x) || !day(y) ? [Number(x), yearOf(y)] : [Number(y), yearOf(x)];
+    } else if (nums.length === 1) {
+      const n = nums[0]!;
+      if (n.length <= 2 && Number(n) >= 1 && Number(n) <= (c.months?.[month]?.days ?? 31) + (c.leap ? 1 : 0) && !bc && here) [mday, year] = [Number(n), here.year];
+      else [mday, year] = [1, yearOf(n)];
+    } else {
+      if (!here) return why;
+      [mday, year] = [1, here.year];
+    }
+    return at({ year: year!, month, mday });
+  }
+  // A year alone.
+  if (nums.length === 1 && !timed) return at(c.months?.length ? { year: yearOf(nums[0]!), month: 0, mday: 1 } : { year: yearOf(nums[0]!), day: 1 });
+  return why;
+}
+
+const AGE_UNITS: Record<string, number> = { gyr: 1e9, myr: 1e6, kyr: 1e3 };
+const monthIndex = (c: Calendar, name: string) => Math.max(0, (c.months ?? []).findIndex((m) => m.name === name));

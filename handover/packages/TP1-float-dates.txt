@@ -29,6 +29,7 @@
 1 crates/sse-kernel/src/clock.rs
 1 crates/sse-kernel/src/lib.rs
 7 crates/sse-kernel/src/nav.rs
+1 crates/sse-kernel/src/ops/fly.rs
 9 crates/sse-kernel/src/protocol.rs
 3 crates/sse-kernel/src/systems.rs
 1 crates/sse-logic/src/blocks.rs

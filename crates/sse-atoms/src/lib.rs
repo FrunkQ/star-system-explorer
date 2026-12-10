@@ -920,6 +920,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("range.beam_power", "power in a beam as it leaves its mirror or lens"),
     ("range.wavelength", "wavelength of a beam"),
     ("range.aperture", "width of the mirror or lens that sends a beam"),
+    // Reactant mixes (YD17a): the most a mix can give.
+    ("mix.reactant_enthalpy", "a mix's reactants' heats of formation, summed, per mole of reactions"),
+    ("mix.product_enthalpy", "a mix's products' heats of formation, summed, per mole of reactions"),
+    ("mix.reaction_energy", "energy a mix gives off per mole of reactions"),
+    ("mix.mass_lost", "mass a nuclear reaction or annihilation loses, per mole of reactions"),
+    ("mix.mass_per_reaction", "mass spent per mole of reactions, any unburned share included"),
+    ("mix.specific_energy", "most energy a kilogram of a mix can give"),
+    ("mix.ideal_exhaust_speed", "fastest exhaust a mix's energy can pay for"),
+    ("mix.efficiency", "share of a mix's ideal energy an engine puts in its jet"),
     // Ship sizing (RK3).
     ("ship.thrust", "push a drive gives"),
     ("ship.exhaust_speed", "speed of a drive's exhaust"),
@@ -970,6 +979,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.shell_area", "outer shell a shield covers"),
     ("ship.shield_mass", "mass of a radiation shield"),
     ("ship.thrust_to_weight", "push in standard gravities: thrust over weight at Earth"),
+    // A ship's states (YD19).
+    ("ship.cable_length", "distance between two bodies let out on a cable or boom"),
+    ("ship.body_mass", "mass of one body of a ship split in two"),
     // One set of station sums (SS2).
     ("station.gravity", "gravity at a spun hull's rim or a world's surface"),
     ("station.spin_rate", "turns a second of a spun hull"),

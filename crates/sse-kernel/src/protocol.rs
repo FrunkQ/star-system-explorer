@@ -76,8 +76,6 @@ pub struct OpDef {
     /// campaign's now, branches, jobs, the stack): checked against the
     /// contract by `every_reading_op_leaves_the_state_alone`.
     pub reads: bool,
-    /// Only the GM's machine sends it; players send intents.
-    pub gm: bool,
     /// Who may ask it (the one permission check, `sse_core::access`): `gm`,
     /// `seat` (anyone at the table, reads shown through their own audience)
     /// or a role. The kernel door refuses a caller who does not hold it.
@@ -100,8 +98,25 @@ pub struct OpDef {
     /// What the op does, for the GM and for callers: its variant's `///`
     /// comment.
     pub doc: &'static str,
+    /// Whether outside callers may rely on its name and shape: `settled`,
+    /// `settling` (may still change) or `internal` (the app's own).
+    pub stability: &'static str,
+    /// Names that are universe dates wherever they sit inside its arguments
+    /// (`**.epoch_s`: at any depth).
+    pub dates: &'static [&'static str],
     /// The request's arguments, in declaration order.
     pub args: &'static [ArgDef],
+}
+
+/// A request that would not parse, put down to one argument
+/// (`Request::arg_error`): its op, the argument, and why.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ArgError {
+    pub op: &'static str,
+    pub arg: &'static str,
+    /// The argument's refusal code (`#[arg(code)]`, else `bad_request`).
+    pub code: &'static str,
+    pub message: String,
 }
 
 /// One argument of an op (`OpDef::args`), from its field on the variant.
@@ -111,10 +126,18 @@ pub struct ArgDef {
     pub name: &'static str,
     /// The Rust type, as written (`Option<String>`, `i64`, `serde_json::Value`).
     pub ty: &'static str,
+    /// Its type as callers read it (`number (metres)`, `date (universe
+    /// seconds)`, `list of text`, `NavSystem`).
+    pub api: &'static str,
     /// A request may leave it out (`Option`, or `#[serde(default)]`).
     pub optional: bool,
     /// Its `///` comment, if any.
     pub doc: &'static str,
+    /// `universe` (whole seconds from the origin) or `from_parent` (seconds
+    /// from its parent's date) when it is a date.
+    pub date: Option<&'static str>,
+    /// Paths inside it that are universe dates.
+    pub dates: &'static [&'static str],
 }
 
 impl OpDef {
@@ -191,8 +214,8 @@ pub struct OpInfo {
     pub edge: String,
     /// Changes nothing a later call can see.
     pub reads: bool,
-    /// Only the GM's machine sends it.
-    pub gm: bool,
+    /// Who may ask it (the one permission check): `gm`, `seat` or a role.
+    pub needs: String,
     /// The response types it gives besides `error`.
     pub answers: Vec<String>,
     /// What the op does.
@@ -205,6 +228,12 @@ pub struct OpInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub writes_when: Option<String>,
+    /// `settled`, `settling` (may still change) or `internal`.
+    pub stability: String,
+    /// Names that are universe dates anywhere inside its arguments.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub dates: Vec<String>,
     /// For a write, the scopes of state it can change; absent for a read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -218,13 +247,22 @@ pub struct OpInfo {
 #[ts(export)]
 pub struct ArgInfo {
     pub name: String,
-    /// The Rust type as written (`Option<String>`, `i64`, `serde_json::Value`).
+    /// Its type as callers read it (`number (metres)`, `date (universe
+    /// seconds)`, `list of text`, `NavSystem`).
     #[serde(rename = "type")]
     pub ty: String,
     /// A request may leave it out.
     pub optional: bool,
     /// What it is, when its field says (empty when it does not).
     pub doc: String,
+    /// `universe` or `from_parent` when it is a date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub date: Option<String>,
+    /// Paths inside it that are universe dates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub dates: Vec<String>,
 }
 
 impl From<&OpDef> for OpInfo {
@@ -234,11 +272,13 @@ impl From<&OpDef> for OpInfo {
             cost: d.cost,
             edge: d.edge.into(),
             reads: d.reads,
-            gm: d.gm,
+            needs: d.needs.into(),
             answers: d.answers.iter().map(|a| (*a).into()).collect(),
             doc: d.doc.into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
+            stability: d.stability.into(),
+            dates: d.dates.iter().map(|x| (*x).into()).collect(),
             touches: (!d.touches.is_empty())
                 .then(|| d.touches.iter().map(|t| (*t).into()).collect()),
             args: d
@@ -246,9 +286,11 @@ impl From<&OpDef> for OpInfo {
                 .iter()
                 .map(|a| ArgInfo {
                     name: a.name.into(),
-                    ty: a.ty.into(),
+                    ty: a.api.into(),
                     optional: a.optional,
                     doc: a.doc.into(),
+                    date: a.date.map(Into::into),
+                    dates: a.dates.iter().map(|x| (*x).into()).collect(),
                 })
                 .collect(),
         }
@@ -349,7 +391,7 @@ pub enum JobSpec {
     },
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS, OpTable)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
 #[op_table(handler = crate::Kernel, answer = Result<Response, Response>)]
@@ -383,6 +425,43 @@ pub enum Request {
         #[serde(default)]
         #[ts(type = "unknown[]", optional)]
         packs: Vec<serde_json::Value>,
+    },
+    /// Plan a push to the store (push to the store PS2, design section 4):
+    /// from what was picked, follow every id the key table's `refers_to`
+    /// rows name, and place each thing by its pack: in a pack that ships
+    /// with the app it is used and never copied (`standard`); in a pack on
+    /// Explorers it is named as a need at the version in use (`needs`);
+    /// yours and unpublished, it comes along (`comes`); someone else's from
+    /// a file, or nowhere, it stays, with why (`stays`). A picked key with
+    /// no row goes only as a whole pack (`whole_only`). Looks in the stack's
+    /// built-in packs, the packs given, and the campaign's own designs.
+    /// With `make`, also makes the one `sse.pack/2` pack that would go, its
+    /// fingerprint, and the old-to-new ids of a first push. Sends nothing.
+    #[op(
+        light,
+        reads,
+        answers = "push_planned",
+        edge = "reads the stack's built-in packs that carry a key it follows"
+    )]
+    PlanPush {
+        /// What was picked: things as `family/id` (`designs/alex.wayfarer`,
+        /// `palette/parts/alex.ring`) or a whole pack as `pack:<id>`.
+        pick: Vec<String>,
+        /// Packs to look in besides the built-in ones, bottom first: each
+        /// `{pack, place?}`, `pack` an `sse.pack/2` document and `place` one
+        /// of `app`, `store`, `mine`, `file` (left out: read from its id:
+        /// `sse.` app, `local.` and `campaign.` mine, else file).
+        #[serde(default)]
+        #[ts(
+            type = "{ pack: unknown, place?: \"app\" | \"store\" | \"mine\" | \"file\" }[]",
+            optional
+        )]
+        packs: Vec<serde_json::Value>,
+        /// Make the pack too: `{id, version, title?, summary?, licence?,
+        /// maker?, fan_setting?, changes?, built_on?, figures?}`.
+        #[serde(default)]
+        #[ts(type = "unknown", optional)]
+        make: Option<serde_json::Value>,
     },
     /// Open a new, empty universe named `id` (its root address) from `seed`
     /// (any text), on the stack in force. Everything later in it is drawn from
@@ -441,7 +520,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "players send intents"
     )]
@@ -459,7 +537,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "one event for the whole batch"
     )]
@@ -485,7 +562,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "one authored event, nothing deleted"
     )]
@@ -509,7 +585,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "one authored event"
     )]
@@ -609,7 +684,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record branches",
-        gm,
         answers = "committed"
     )]
     Commit { branch: String, at_s: i64 },
@@ -700,7 +774,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "known record",
-        gm,
         answers = "scan_toggled"
     )]
     ScanToggle {
@@ -717,7 +790,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "known record",
-        gm,
         answers = "granted"
     )]
     Grant {
@@ -739,7 +811,7 @@ pub enum Request {
     #[op(
         trivial,
         reads,
-        gm,
+        needs = "gm",
         answers = "known_to",
         edge = "one scene of one address per audience"
     )]
@@ -764,7 +836,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "known record",
-        gm,
         answers = "known_set",
         edge = "one grant event over the scope's addresses"
     )]
@@ -791,7 +862,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "known record",
-        gm,
         answers = "known_set",
         edge = "one grant event"
     )]
@@ -802,7 +872,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "known_counted",
         edge = "one scene of the bounds per audience"
     )]
@@ -852,7 +922,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "system_age_set",
         edge = "the campaign's galaxy grown once (about a second native) and a few hundred ring reads"
     )]
@@ -882,7 +951,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record branches",
-        gm,
         answers = "committed",
         edge = "with accept system_age, the look-ahead again plus set_system_age"
     )]
@@ -996,7 +1064,8 @@ pub enum Request {
         body: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        stack: Option<serde_json::Value>,
+        #[arg(code = "bad_world_stack")]
+        stack: Option<sse_world::WorldStack>,
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
@@ -1095,7 +1164,8 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        bodies: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_conditions")]
+        bodies: Option<Vec<sse_light::emit::Conditions>>,
     },
     /// ER11a: bake a table for the renderer (`sse.table/1`, edits-reach
     /// design section 11) from the physics in force: `table` is its id
@@ -1142,7 +1212,8 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        bodies: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_light_paths")]
+        bodies: Option<Vec<sse_light::paths::PathsAsk>>,
         #[serde(default)]
         #[ts(optional)]
         table: Option<bool>,
@@ -1163,15 +1234,18 @@ pub enum Request {
         #[ts(type = "unknown[]")]
         targets: Vec<serde_json::Value>,
         #[ts(type = "unknown[]")]
-        sensors: Vec<serde_json::Value>,
+        #[arg(code = "bad_sensing")]
+        sensors: Vec<sse_sense::Sensor>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        radar: Option<serde_json::Value>,
+        #[arg(code = "bad_sensing")]
+        radar: Option<sse_sense::Radar>,
         /// The setting's range bands (a measure, RK11): each detection's
         /// distance and range are labelled with them.
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        range_bands: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_sensing")]
+        range_bands: Option<Vec<sse_sense::RangeBand>>,
     },
     /// Air optics (light track, for the renderer's sky): for each air (gas
     /// fractions by number, surface pressure, temperature, gravity), Rayleigh
@@ -1186,7 +1260,8 @@ pub enum Request {
     )]
     ReadAirOptics {
         #[ts(type = "unknown[]")]
-        airs: Vec<serde_json::Value>,
+        #[arg(code = "bad_air")]
+        airs: Vec<sse_light::air::Air>,
         #[serde(default)]
         #[ts(optional)]
         wavelengths_m: Option<Vec<f64>>,
@@ -1238,14 +1313,16 @@ pub enum Request {
     )]
     AgePair {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         to_myr: f64,
         #[serde(default)]
         #[ts(optional)]
         z: Option<f64>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        planets: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_pair")]
+        planets: Option<Vec<sse_time::pair::PlanetIn>>,
         /// BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
         #[serde(default)]
         #[ts(optional)]
@@ -1264,7 +1341,8 @@ pub enum Request {
     )]
     ReadNovae {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         from_myr: f64,
         to_myr: f64,
         #[serde(default)]
@@ -1291,7 +1369,8 @@ pub enum Request {
     )]
     PairFlow {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         age_myr: f64,
         #[serde(default)]
         #[ts(optional)]
@@ -1373,7 +1452,8 @@ pub enum Request {
     )]
     ReadScattering {
         #[ts(type = "unknown[]")]
-        items: Vec<serde_json::Value>,
+        #[arg(code = "bad_particle")]
+        items: Vec<sse_light::scatter::Particle>,
     },
     /// The colour of light inside a world's shadow (VP-L3): each of `items`
     /// is `sse_light::shadow::ShadowAsk` `{id, air {address, gases
@@ -1388,7 +1468,8 @@ pub enum Request {
     )]
     ReadShadowLight {
         #[ts(type = "unknown[]")]
-        items: Vec<serde_json::Value>,
+        #[arg(code = "bad_shadow")]
+        items: Vec<sse_light::shadow::ShadowAsk>,
     },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
@@ -1488,7 +1569,8 @@ pub enum Request {
     )]
     EffectAtRange {
         #[ts(type = "unknown[]")]
-        asks: Vec<serde_json::Value>,
+        #[arg(code = "bad_ask")]
+        asks: Vec<sse_sense::reach::Ask>,
     },
     /// The Hazard map's reading (exotic objects design 3.8, XO18): how close
     /// a ship can go round a dangerous body, along a stated line ("equator",
@@ -1509,7 +1591,8 @@ pub enum Request {
     HazardMap {
         #[serde(default)]
         #[ts(type = "unknown[]")]
-        asks: Vec<serde_json::Value>,
+        #[arg(code = "bad_hazard")]
+        asks: Vec<sse_hazard::Ask>,
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
@@ -1518,7 +1601,8 @@ pub enum Request {
         body: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        #[arg(code = "bad_hazard")]
+        ship: Option<sse_hazard::Ship>,
         #[serde(default)]
         #[ts(optional)]
         line: Option<String>,
@@ -1897,26 +1981,32 @@ pub enum Request {
         seed: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        deaths: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        deaths: Option<Vec<sse_nebula::Death>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        planetary: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        planetary: Option<Vec<sse_nebula::PnInput>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        remnants: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        remnants: Option<Vec<sse_nebula::SnrInput>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        glows: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        glows: Option<Vec<sse_nebula::GlowInput>>,
         /// Cool giants losing mass (`sse_nebula::outflow::GiantInput`): their
         /// dusty shells (O3b).
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        giants: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        giants: Option<Vec<sse_nebula::outflow::GiantInput>>,
         /// Young stars still accreting (`sse_nebula::outflow::YoungStarInput`):
         /// their jets (O3b).
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        young: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        young: Option<Vec<sse_nebula::outflow::YoungStarInput>>,
     },
     /// Bring a system into the open universe as facts: an SSE 3 save
     /// (`import_v3`, its text) or a formation run (`formation`, the same
@@ -1931,7 +2021,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system sky record",
-        gm,
         answers = "adopted",
         edge = "an import or one formation run, then one event per evidence class"
     )]
@@ -2045,7 +2134,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "classify_previewed",
         edge = "one atlas load plus one label per body in scope (a campaign of a few systems: milliseconds)"
     )]
@@ -2111,7 +2200,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "expected",
         edge = "per field one branch edit and one system resolve"
     )]
@@ -2137,7 +2226,6 @@ pub enum Request {
         writes,
         door = "local",
         touches = "branches",
-        gm,
         answers = "class_sampled",
         edge = "one atlas load, then per class a few dozen branch edits and one system resolve (a handful of classes: well under a second)"
     )]
@@ -2181,7 +2269,8 @@ pub enum Request {
         medium,
         reads,
         answers = "route_planned",
-        edge = "about a thousand Lambert solves on the departure and flight-time grid plus torch flights; drift asks plan once per body and port (about 0.1 to 1 s native)"
+        edge = "about a thousand Lambert solves on the departure and flight-time grid plus torch flights; drift asks plan once per body and port (about 0.1 to 1 s native)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlanRoute {
         #[serde(default)]
@@ -2189,7 +2278,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2200,7 +2289,7 @@ pub enum Request {
         #[ts(optional)]
         ports: Option<Vec<String>>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[ts(type = "unknown")]
         from: serde_json::Value,
         #[serde(default)]
@@ -2217,7 +2306,7 @@ pub enum Request {
         prefer: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        rescue: Option<serde_json::Value>,
+        rescue: Option<crate::nav::ShipArg>,
         /// The flight computer (TV15): what to do on arrival (`hold`,
         /// `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share`
         /// of the tank, `risk` safe|some|any, `by_s`). Either one adds
@@ -2249,7 +2338,8 @@ pub enum Request {
         light,
         reads,
         answers = "ship_at_world_read",
-        edge = "per world closed-form passes and burns, plus one descent at 0.1 s steps where there is ground and air (tens of ms native)"
+        edge = "per world closed-form passes and burns, plus one descent at 0.1 s steps where there is ground and air (tens of ms native)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ShipAtWorld {
         #[serde(default)]
@@ -2257,7 +2347,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2265,7 +2355,7 @@ pub enum Request {
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         worlds: Vec<String>,
         #[serde(default)]
         #[ts(optional)]
@@ -2281,7 +2371,8 @@ pub enum Request {
         light,
         reads,
         answers = "jump_mapped",
-        edge = "closed form per body: a shell, five points or a gravity level each"
+        edge = "closed form per body: a shell, five points or a gravity level each",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     JumpMap {
         #[serde(default)]
@@ -2289,7 +2380,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2314,7 +2405,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "sifted",
         edge = "linear in addresses x sifters within the scope (a campaign of a few systems: milliseconds), plus one scene for an audience"
     )]
@@ -2334,14 +2425,16 @@ pub enum Request {
     },
     /// The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in
     /// base-nav) picks up at `at_s` from beside body `from`, or from the point
-    /// `at_au` around the star, in a NAV `fixture` or inline `nav` system:
+    /// `at_au` around the star, or `offset_au` from body `from` (a moon's
+    /// place), in a NAV `fixture` or inline `nav` system:
     /// each object's sky position, size, brightness, phase, whether it is
     /// seen and whether its disc shows. Read only.
     #[op(
         light,
         reads,
         answers = "window_viewed",
-        edge = "one Kepler solve and one brightness per body (microseconds)"
+        edge = "one Kepler solve and one brightness per body (microseconds)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     WindowView {
         #[serde(default)]
@@ -2349,7 +2442,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<f64>,
@@ -2359,6 +2452,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_au: Option<[f64; 3]>,
+        /// With `from`: stand this far from the body's centre (au, the
+        /// ecliptic frame) instead of just beside it, so the body is seen:
+        /// a moon's place round its planet (NAV carries no moons).
+        #[serde(default)]
+        #[ts(optional)]
+        offset_au: Option<[f64; 3]>,
         #[serde(default)]
         #[ts(optional)]
         sensor: Option<String>,
@@ -2476,7 +2575,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         detail: Option<String>,
@@ -2511,7 +2610,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2552,7 +2651,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2597,7 +2696,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2607,7 +2706,7 @@ pub enum Request {
         lon_deg: f64,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        entry: Option<serde_json::Value>,
+        entry: Option<sse_nav::descent::EntryState>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -2644,7 +2743,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         tiles: Option<Vec<SurfaceTile>>,
@@ -2875,7 +2974,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "held",
         edge = "one record event"
     )]
@@ -2977,7 +3075,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "link_set",
         edge = "one record event"
     )]
@@ -3040,7 +3137,7 @@ pub enum Request {
         #[ts(optional)]
         history: Option<bool>,
     },
-    /// SD1: keep a ship design in the campaign (`sse.ship.design/1`: what it
+    /// SD1: keep a ship design in the campaign (`sse.design/1`: what it
     /// is made from: a build recipe, a ship record or a pack ship id), one
     /// dated universe event (a public fact about ships: it travels with a
     /// published campaign, unlike the GM's record) at
@@ -3050,7 +3147,6 @@ pub enum Request {
     #[op(
         trivial,
         writes,
-        gm,
         door = "shared",
         touches = "system record",
         answers = "design_kept",
@@ -3108,7 +3204,6 @@ pub enum Request {
     #[op(
         trivial,
         writes,
-        gm,
         door = "shared",
         touches = "system record",
         answers = "light_set",
@@ -3193,7 +3288,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "tech_set",
         edge = "one record event"
     )]
@@ -3251,6 +3345,39 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
+    /// YD1: judge one part (`sse.part/1`) against the setting's technology:
+    /// every figure's source (geometry, worked out, stated), each stated
+    /// figure against its cited marks (Real, Plausible, Fictional), the
+    /// balance checks on its own quantities, its year against the eras and
+    /// its volume and area against its shape. Nothing is refused.
+    #[op(
+        light,
+        reads,
+        answers = "part_checked",
+        edge = "one part: its figures against their marks and a handful of balance blocks"
+    )]
+    CheckPart {
+        #[ts(type = "unknown")]
+        part: serde_json::Value,
+        /// The year to read it at (else the part's own).
+        #[serde(default)]
+        #[ts(optional)]
+        year: Option<i64>,
+    },
+    /// YD1: judge a whole set (a pack's parts and designs): every part as
+    /// `check_part`, each design summed with the set's parts on the stack in
+    /// force, verdict counts, the Fictional physics badge, and format
+    /// problems (names outside the maker's segment, caps).
+    #[op(
+        medium,
+        reads,
+        answers = "set_checked",
+        edge = "linear in the set's parts and designs (at most 5,000 and 500)"
+    )]
+    CheckSet {
+        #[ts(type = "unknown")]
+        pack: serde_json::Value,
+    },
     /// What one audience may be sent of the record at `at_s` (record design
     /// 8A): per subject, the notes it may see (already arrived) and the kept
     /// values its view shows, at that view's precision. No event ids, no
@@ -3273,13 +3400,12 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights known record session",
-        gm,
         answers = "rules_stepped",
         edge = "one fold per pass, conditions linear in watched subjects (pairs: subjects x observers)"
     )]
     RulesStep { at_s: i64 },
     /// Proposals waiting for the GM (`ask` and `ask_if` effects).
-    #[op(trivial, reads, gm, answers = "rules_pending")]
+    #[op(trivial, reads, needs = "gm", answers = "rules_pending")]
     RulesPending,
     /// The GM answers a proposal; yes applies its effects at `at_s` (default:
     /// the proposal's time).
@@ -3288,7 +3414,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights known record session",
-        gm,
         answers = "rules_decided",
         edge = "one fold and the proposal's effects"
     )]
@@ -3306,7 +3431,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "record session",
-        gm,
         answers = "rules_policy_set",
         edge = "one record event"
     )]
@@ -3321,7 +3445,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "rules_listed",
         edge = "linear in the record events"
     )]
@@ -3359,7 +3483,7 @@ pub enum Request {
     )]
     ShipPower {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[serde(default)]
         #[ts(optional)]
         flux_w_m2: Option<f64>,
@@ -3390,7 +3514,7 @@ pub enum Request {
     ShipSums {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         build: Option<serde_json::Value>,
@@ -3484,15 +3608,18 @@ pub enum Request {
         door = "shared",
         touches = "flights record",
         answers = "flight_logged",
-        edge = "one record event, and one for each construct a split or join touches"
+        edge = "one record event, and one for each construct a split or join touches",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     LogFlight {
         construct: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         piece: Option<serde_json::Value>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         event: Option<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
@@ -3519,7 +3646,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_log_is",
-        edge = "linear in the record events; with where_at, one Kepler or Lambert solve"
+        edge = "linear in the record events; with where_at, one Kepler or Lambert solve",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightLog {
         construct: String,
@@ -3534,7 +3662,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3552,10 +3680,12 @@ pub enum Request {
         light,
         reads,
         answers = "flight_solved",
-        edge = "one Lambert solve per planned leg"
+        edge = "one Lambert solve per planned leg",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     SolveFlight {
         #[ts(type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         piece: serde_json::Value,
         #[serde(default)]
         #[ts(optional)]
@@ -3565,7 +3695,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3582,7 +3712,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_track_is",
-        edge = "the log assembled and solved once, then points closed-form"
+        edge = "the log assembled and solved once, then points closed-form",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightTrack {
         construct: String,
@@ -3604,7 +3735,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3622,11 +3753,12 @@ pub enum Request {
         medium,
         reads,
         answers = "fly_verdict",
-        edge = "one in-system voyage search per stop, and the world checks where it lands"
+        edge = "one in-system voyage search per stop, and the world checks where it lands",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     CanFly {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         from: String,
         #[ts(type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\" }>")]
         stops: Vec<sse_nav::canfly::Stop>,
@@ -3636,12 +3768,22 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         depart_s: Option<f64>,
+        /// The longest each stop may wait for its window, days (default: the
+        /// pack's in-system window). A shorter wait is a narrower, quicker search.
+        #[serde(default)]
+        #[ts(optional)]
+        window_days: Option<f64>,
+        /// Judge each stop as one leg straight there, with no refuelling
+        /// stops between (as `fly` commits them); a much smaller search.
+        #[serde(default)]
+        #[ts(optional)]
+        direct: Option<bool>,
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3661,11 +3803,12 @@ pub enum Request {
         medium,
         reads,
         answers = "places_found",
-        edge = "up to four in-system voyage searches (hold, dock, land, pass) and the world checks"
+        edge = "up to four in-system voyage searches (hold, dock, land, pass) and the world checks",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlacesFor {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         from: String,
         body: String,
         #[serde(default)]
@@ -3685,7 +3828,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3717,11 +3860,13 @@ pub enum Request {
         door = "shared",
         touches = "flights system record",
         answers = "flight_committed",
-        edge = "one solve per leg, then one record event per piece"
+        edge = "one solve per leg, then one record event per piece",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     CommitFlight {
         construct: String,
         #[ts(type = "unknown[]")]
+        #[arg(dates = "at_s from_s to_s")]
         legs: Vec<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
@@ -3735,7 +3880,70 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// RO1 (ship roles design 4.2): fly a construct through `stops` in
+    /// one step. Each leg is planned as `plan_route` plans it (the drive's
+    /// course from the planner's candidates), the whole itinerary is judged
+    /// by `can_fly`, and the legs are written by the same code as
+    /// `commit_flight`, back to back: a stop's hold is its `hold_days`
+    /// stretched by the ship's slack (1 less `ship.discipline`, from the
+    /// ship, else its `ship.owner`, else 0.5) times a keyed draw on the
+    /// universe seed, the ship's address and its stop count. Only stopped
+    /// time stretches. A no from `can_fly`, or a leg longer than
+    /// `max_leg_days`, flies nothing and says why. The answer is
+    /// `commit_flight`'s flight, the verdict and each stop's hold.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        touches = "flights system record",
+        answers = "flown",
+        edge = "one route plan and one can_fly search per stop, then commit_flight's solves and events"
+    )]
+    Fly {
+        construct: String,
+        /// A ship template id or a ship record, as `can_fly` takes it (the
+        /// GM's own numbers). Absent: the construct's own ship, from its
+        /// `construct.design` (summed as `ship_sums` sums it) or its
+        /// `construct.nav_ship` template.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<crate::nav::ShipArg>,
+        /// Where it starts (a body address or name).
+        from: String,
+        /// The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds).
+        #[ts(
+            type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\", hold_days?: number }>"
+        )]
+        stops: Vec<serde_json::Value>,
+        /// `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg.
+        #[serde(default)]
+        #[ts(optional)]
+        drive: Option<String>,
+        /// The longest leg it takes, waiting included, days.
+        #[serde(default)]
+        #[ts(optional)]
+        max_leg_days: Option<f64>,
+        /// When it is free to leave the first place (universe seconds).
+        depart_s: i64,
+        /// The thrust for torch legs, g (as `commit_flight`).
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3754,7 +3962,8 @@ pub enum Request {
         door = "shared",
         touches = "flights system record",
         answers = "flight_changed",
-        edge = "the log solved once, then a few record events"
+        edge = "the log solved once, then a few record events",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ChangeFlight {
         construct: String,
@@ -3776,7 +3985,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3794,14 +4003,15 @@ pub enum Request {
         light,
         reads,
         answers = "flight_figures_are",
-        edge = "the construct's log solved once (cached), its voyage's marks, and a few block runs"
+        edge = "the construct's log solved once (cached), its voyage's marks, and a few block runs",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightFigures {
         construct: String,
         at_s: i64,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional)]
         light_to: Option<String>,
@@ -3810,7 +4020,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3828,7 +4038,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_now_is",
-        edge = "the construct's log solved once (cached), then one closed-form read"
+        edge = "the construct's log solved once (cached), then one closed-form read",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightNow {
         construct: String,
@@ -3838,7 +4049,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3853,7 +4064,8 @@ pub enum Request {
         light,
         reads,
         answers = "ships_are",
-        edge = "one closed-form read per logged ship; held logs solved once per system"
+        edge = "one closed-form read per logged ship; held logs solved once per system",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ShipsAt {
         at_s: i64,
@@ -3865,7 +4077,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3930,14 +4142,18 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// Set the campaign's now (`campaign.now_s` on the universe root, a
-    /// `time.campaign_now` event). It moves forwards or back.
+    /// `time.campaign_now` event). It moves forwards or back. Moving it
+    /// forwards runs every program due by the new now (RO2: a `wake_s` at
+    /// or before it), in order of time then address, each at its own wake
+    /// second; a tick may wake again inside the span and is taken in turn.
+    /// At most the stack's tick budget per move; `left` says what remains.
     #[op(
-        trivial,
+        light,
         writes,
         door = "shared",
-        touches = "clock record",
+        touches = "clock record flights",
         answers = "campaign_now_is",
-        edge = "one universe event"
+        edge = "one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget"
     )]
     SetCampaignNow { at_s: i64 },
     /// The campaign's now (absent if never set).
@@ -3984,7 +4200,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "intents_listed",
         edge = "linear in the record events"
     )]
@@ -3996,7 +4212,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "session record",
-        gm,
         answers = "seats_set",
         edge = "one record event"
     )]
@@ -4015,7 +4230,6 @@ pub enum Request {
         door = "shared",
         needs = "seat",
         touches = "session record",
-        gm,
         answers = "intent_sent",
         edge = "one fold for a validity condition, then the intent's own request"
     )]
@@ -4040,7 +4254,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "created",
         edge = "one universe event and one record event per kept value"
     )]
@@ -4061,7 +4274,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "retired",
         edge = "one universe event"
     )]
@@ -4082,7 +4294,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "authored",
         edge = "the system's orbits at one time, one universe event"
     )]
@@ -4120,7 +4331,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "construct_split",
         edge = "one universe event"
     )]
@@ -4148,7 +4358,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "constructs_joined",
         edge = "one universe event"
     )]
@@ -4172,7 +4381,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "construct_mounted",
         edge = "one universe event"
     )]
@@ -4221,7 +4429,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -4235,7 +4443,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "construct_released",
         edge = "one universe event"
     )]
@@ -4255,7 +4462,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -4272,7 +4479,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights record",
-        gm,
         answers = "propellant_transferred",
         edge = "one record event"
     )]
@@ -4326,7 +4532,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights known record session",
-        gm,
         answers = "intent_decided",
         edge = "the intent's own request"
     )]
@@ -4357,7 +4562,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "program_attached",
         edge = "one record event"
     )]
@@ -4373,7 +4577,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "program_detached",
         edge = "one record event"
     )]
@@ -4386,7 +4589,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system flights known record session",
-        gm,
         answers = "programs_stepped",
         edge = "per running program (at most the campaign's limit) one scene, a few conditions and one intent, then a rules step"
     )]
@@ -4399,7 +4601,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "codes",
         edge = "one classification per digit per body, rules per body, linear in the system"
     )]
@@ -4423,7 +4625,6 @@ pub enum Request {
         door = "shared",
         touches = "sky system record",
         writes_when = "apply",
-        gm,
         answers = "sector_import",
         edge = "one code-sheet plan per world line; with grow, up to 6 pinned formation runs per world (heavy for a whole sector)"
     )]
@@ -4473,7 +4674,6 @@ pub enum Request {
         door = "shared",
         touches = "system record",
         writes_when = "apply",
-        gm,
         answers = "profile_rolled",
         edge = "one code reading of one world, then a few dice"
     )]
@@ -4493,7 +4693,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "sector_export",
         edge = "one code reading per mapped system"
     )]
@@ -4512,7 +4712,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "sector_mapped",
         edge = "one code reading per mapped system"
     )]
@@ -4543,7 +4743,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "sky system record",
-        gm,
         answers = "home_set",
         edge = "reads the chosen halo's cell to check it, then one record event"
     )]
@@ -4572,7 +4771,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "sky system record",
-        gm,
         answers = "star_slot_set",
         edge = "draws the chosen star (or searches up to 343 cells of 10 pc round the Sun's place), then two to three record events"
     )]
@@ -4933,7 +5131,8 @@ pub enum Request {
         medium,
         reads,
         answers = "voyage_planned",
-        edge = "between stars: draws the star cells around the start and the destination (up to 125), then searches legs with fuel carried; in a system: one NAV course plan per place per step (about 0.1 to 2 s native); read only"
+        edge = "between stars: draws the star cells around the start and the destination (up to 125), then searches legs with fuel carried; in a system: one NAV course plan per place per step (about 0.1 to 2 s native); read only",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlanVoyage {
         from: String,
@@ -4944,7 +5143,7 @@ pub enum Request {
         #[ts(optional)]
         home: Option<String>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[serde(default)]
         #[ts(optional)]
         minimise: Option<String>,
@@ -4971,7 +5170,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -5007,11 +5206,24 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "sky system record",
-        gm,
         answers = "star_promoted",
         edge = "draws the star once and stores its whole description in the record"
     )]
     PromoteStar { address: String },
+    /// Keep a stub through the one collapse engine (R0): it is written to the
+    /// record once, as one record shape at every level, and read back from
+    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
+    /// again for a reason already held writes nothing. Stars only so far.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        touches = "sky system record",
+        answers = "thing_kept",
+        edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
+    )]
+    KeepThing { address: String, reason: String },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(
@@ -5081,7 +5293,7 @@ pub enum Request {
     #[op(
         light,
         reads,
-        gm,
+        needs = "gm",
         answers = "dressed",
         edge = "one condition per rule per world in the scope (a system: well under a millisecond each)"
     )]
@@ -5098,7 +5310,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "created",
         edge = "one template creation"
     )]
@@ -5116,7 +5327,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "dressing_held",
         edge = "one record fact"
     )]
@@ -5193,7 +5403,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "one authored event"
     )]
@@ -5220,7 +5429,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "one authored event"
     )]
@@ -5243,7 +5451,6 @@ pub enum Request {
         writes,
         door = "shared",
         touches = "system record",
-        gm,
         answers = "authored",
         edge = "draws the names under one address, one event"
     )]
@@ -5535,6 +5742,12 @@ pub struct TileRequest {
     pub level: u8,
     pub x: u32,
     pub y: u32,
+    /// A coarse tile: this many samples a side, fewer than the atlas's own
+    /// (a quick first picture of the same ground, drawn while the full tile
+    /// is read). None: the atlas's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub samples: Option<u32>,
 }
 
 /// Every op with its cost class and edge behaviour, from the op table.
@@ -5624,6 +5837,26 @@ pub enum Response {
     },
     PackFingerprints {
         fingerprints: Vec<String>,
+    },
+    /// `plan_push`: the plan (`goes`, `comes`, `needs`, `standard`,
+    /// `stays`, `whole_only`, `whole`), and with `make` the pack, its
+    /// fingerprint and the ids it renamed (old to new), or why it could not
+    /// be made.
+    PushPlanned {
+        #[ts(type = "unknown")]
+        plan: serde_json::Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown", optional)]
+        pack: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        fingerprint: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(type = "Record<string, string>", optional)]
+        renamed: Option<BTreeMap<String, String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        refused: Option<String>,
     },
     UniverseOpened {
         root: String,
@@ -5810,6 +6043,10 @@ pub enum Response {
         facts: serde_json::Value,
         #[ts(type = "unknown")]
         report: serde_json::Value,
+        /// What adopt would put in the campaign record: GM notes, routes,
+        /// tags to declare, things hidden from players, credits.
+        #[ts(type = "unknown")]
+        record: serde_json::Value,
         #[ts(type = "unknown[]")]
         reconstructed: Vec<serde_json::Value>,
     },
@@ -6082,6 +6319,12 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(type = "unknown[]", optional)]
         places: Vec<serde_json::Value>,
+        /// A V3 adoption: what went into the campaign record beside the
+        /// facts (notes, links, tags, hidden), by count, and anything that
+        /// could not be written, in words.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(type = "unknown", optional)]
+        record: Option<serde_json::Value>,
     },
     /// `life_view`: `source` is `fixture:<name>` (or the body's address).
     /// `held`: for a body, what was held at today's value or left out, in words.
@@ -6344,6 +6587,17 @@ pub enum Response {
         holder: String,
         #[ts(type = "unknown")]
         reading: serde_json::Value,
+    },
+    /// `check_part`: `{part, name, kind, verdict, fuel, figures, judged,
+    /// balances, unchecked, shape, year, rules, where?}`.
+    PartChecked {
+        #[ts(type = "unknown")]
+        check: serde_json::Value,
+    },
+    /// `check_set`: `{pack, counts, fictional_physics, parts, designs, problems}`.
+    SetChecked {
+        #[ts(type = "unknown")]
+        check: serde_json::Value,
     },
     /// `disclosures`: `items` are `{subject, notes?: [{id, at_s, text, tags?,
     /// by, links?}], kept?: [{field, value?, band?}]}`, where `kept` holds the
@@ -6643,6 +6897,20 @@ pub enum Response {
         flight: serde_json::Value,
         record_hash: String,
     },
+    /// `fly`: `commit_flight`'s flight, `can_fly`'s verdict, each stop's
+    /// hold (`{to, arrive_s, hold_s, slack_s, leave_s}`), the slack used and
+    /// where it came from, and the record's hash after.
+    Flown {
+        #[ts(type = "unknown")]
+        flight: serde_json::Value,
+        #[ts(type = "unknown")]
+        verdict: serde_json::Value,
+        #[ts(type = "unknown")]
+        holds: serde_json::Value,
+        slack: f64,
+        slack_from: String,
+        record_hash: String,
+    },
     /// `change_flight`: `{change, withdrawn, written, does?, risk?,
     /// flight_id?}`, and the record's hash after.
     FlightChanged {
@@ -6713,6 +6981,18 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         state_hash: Option<String>,
+        /// RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        ran: Option<Vec<serde_json::Value>>,
+        /// RO2: ticks still due when the move's budget ran out (run them with another move to the same now).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        left: Option<u32>,
+        /// RO2: the record after the programs ran.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        record_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
     /// `source` is `campaign` when it is the campaign's own; then `calendars`
@@ -6955,9 +7235,21 @@ pub enum Response {
         worlds: Vec<serde_json::Value>,
         skipped: Vec<String>,
     },
+    /// A refusal or a failure. `code` names it exactly; `kind` is one of a few
+    /// a caller may branch on (`bad_argument`, `not_found`, `needs_setup`,
+    /// `conflict`, `refused`, `failed`; see `error_kind`); `op` is the op asked and `arg`
+    /// the argument at fault, when known.
     Error {
         code: String,
         message: String,
+        #[serde(default)]
+        kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        op: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        arg: Option<String>,
     },
     /// `home_galaxy`: `{halo, key, cell, mass_msun, position_mpc, neighbour,
     /// by ("web" or "gm"), fits_wish, why, cells_read, wish, model}`.
@@ -7212,6 +7504,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_thing`: the kept record's level, how it came to be and every reason
+    /// it is kept; `new` is false when nothing was written.
+    ThingKept {
+        address: String,
+        level: String,
+        how: String,
+        kept_by: Vec<String>,
+        new: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `atmosphere_advice`: `{body, says, redox_iw, redox_from (formation,

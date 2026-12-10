@@ -1128,7 +1128,7 @@ impl crate::Kernel {
     pub(crate) fn flight_nav(
         &mut self,
         fixture: Option<&str>,
-        nav: Option<&serde_json::Value>,
+        nav: Option<&sse_nav::NavSystem>,
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
@@ -1152,7 +1152,7 @@ impl crate::Kernel {
     pub(crate) fn flight_nav_or_none(
         &mut self,
         fixture: Option<&str>,
-        nav: Option<&serde_json::Value>,
+        nav: Option<&sse_nav::NavSystem>,
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         if fixture.is_none() && nav.is_none() && system.is_none() {
