@@ -26,13 +26,13 @@
         "deep": 1,
         "ice-cap": 16,
         "island": 26,
-        "lake": 2,
+        "lake": 3,
         "mine": 20,
         "ocean": 1,
         "peak": 10,
         "port": 12,
         "range": 11,
-        "sea": 6,
+        "sea": 7,
         "settlement": 40
       },
       "first_names": [
@@ -42,12 +42,12 @@
         "Sea of Ulnythu",
         "Sea of Driursa"
       ],
-      "layers": "0390189e684f986b0dd1e89cb62fbf1ebda59ac07152da7f1cf6e127172c0719",
-      "register": "a4724339d4481a603b88d03c2a761b1bdad4d8292ecb6de0a0be1e3165e009b4",
+      "layers": "cd9c945e967017ddbbbdd8b32cc090c7978a5370c17c0b567c76d712ce33478e",
+      "register": "577f311ede48a79ef18e52c245d721f3f7793c4625048f3e493a2b7d24e101d7",
       "tiles": [
-        "b197d8abfa5b4431a2217fbe1a56a133c2ea6702f8f6f8ed585112297d5a5ddf",
-        "48bf8451418631512f31b1acef0ec8284d60de5f09eb107cba6c5785bf5229c1",
-        "49c1166a432321a0b284e0f12eba7881ffd68dcc570ebffdb9cb2da66a35f1f7"
+        "d347e1cb9335c6402d2137fc89c5ca4d2f3a72f404331d60bf4262582665278f",
+        "04ead5360f73ef5cbc7568feabe393de8455c33fa33946035b8ca0ae179c12b2",
+        "88d8c593585d6a8dfa4529dbf38794b8107f77b5e80d94d900198673d34ede52"
       ]
     },
     {
@@ -72,11 +72,11 @@
         "Mount Velthu",
         "Rizenthu Range"
       ],
-      "layers": "adcdcb035050bc45362275ec9cdbc810593a5941d3f4ede87444d71a131e49d6",
-      "register": "e0a264db1af454ae617b3afaa34e36a7f7d9b4ec1c55ab1cc4e4292f856400a4",
+      "layers": "b5a4b7f6f3731dce2607d29d40361b9af4017fce8f1d3477aae1632d6fd06e25",
+      "register": "f816a92475093b891d457a9ba8aa33856ca54f24f8954b74127dd25c95651e69",
       "tiles": [
-        "2c9e4f413c2230155a92555e0defe0c1956a05e0a0afa2be5ce0f19f8b5e95c3",
-        "9d3cabb640dcc38d047a0ea49880f3955f1ea2b8dd5aa8963406b281a8b9c926",
+        "417c35ee69729bd525d7a3d6e6161f140abdeb98fdce4a1dde95861dc52cdea9",
+        "4b46065d20b1938c447d461f51ce5b2ebf9d9e9aba4f59265babd92a996e4a2e",
         "eb0fbe478de2c95402918611ce295b10ec23af2e17fde55e575e921fb995e882"
       ]
     }

@@ -78,12 +78,23 @@ birth_year: number,
 /**
  * Beyond this star age, futures are "one plausible future".
  */
-horizon_myr: number, events: Array<FateEvent>, snapshots: Array<FateSnapshot>, work_units: number, } | { "type": "v3_imported", universe: string, facts: unknown, report: unknown, reconstructed: unknown[], } | { "type": "formation_ran", system: string, pipeline: string, run: unknown, pinned?: unknown, surfaces: unknown[], } | { "type": "weather_read", want: string, world: string, provenance: unknown, data: unknown, } | { "type": "world_stack_read", body: string, source: string, stack: unknown, ladder: unknown[], notes: Array<string>, held?: Array<string>, problems: unknown[], invalid: unknown[], } | { "type": "light_read", source: string, table: unknown, bodies: unknown[], } | { "type": "baked", table: unknown, kept: boolean, } | { "type": "light_paths_read", source: string, paths: unknown[], bend_table?: unknown, } | { "type": "detected", detections: unknown[], radar?: unknown, } | { "type": "air_optics_read", airs: unknown[], } | { "type": "gas_passed", passages: unknown[], } | { "type": "pair_aged", line: unknown, } | { "type": "neutron_star_read", neutron_star: unknown, } | { "type": "white_dwarf_read", white_dwarf: unknown, } | { "type": "novae_read", novae: unknown, } | { "type": "pair_flowed", flows: unknown, } | { "type": "bows_read", items: unknown[], } | { "type": "scattering_read", items: unknown[], } | { "type": "shadow_light_read", items: unknown[], } | { "type": "star_described", star: unknown, } | { "type": "zones_read", zones: unknown, } | { "type": "fog_read", seats: unknown[], } | { "type": "limb_read", discs: unknown[], } | { "type": "effects_at_range", effects: unknown[], } | { "type": "hazard_maps", maps: unknown[], } | { "type": "spectrum_read", spectra: unknown[], } | { "type": "activity_read", stars: unknown[], } | { "type": "light_curve_read", stars: unknown[], } | { "type": "field_read", bodies: unknown[], } | { "type": "composition_read", bodies: unknown[], } | { "type": "small_body_is", body?: unknown, notables?: unknown[], } | { "type": "ring_structure_is", ring: unknown, } | { "type": "inventory_read", bodies: unknown[], } | { "type": "photometry_read", stars: unknown[], references: unknown[], } | { "type": "planets_surveyed", result: unknown, } | { "type": "nebulae_read", at_s: number, nebulae: unknown[], absent: Array<string>, } | { "type": "adopted", events: Array<string>, systems: Array<string>, facts: number, state_hash: string, 
+horizon_myr: number, events: Array<FateEvent>, snapshots: Array<FateSnapshot>, work_units: number, } | { "type": "v3_imported", universe: string, facts: unknown, report: unknown, 
+/**
+ * What adopt would put in the campaign record: GM notes, routes,
+ * tags to declare, things hidden from players, credits.
+ */
+record: unknown, reconstructed: unknown[], } | { "type": "formation_ran", system: string, pipeline: string, run: unknown, pinned?: unknown, surfaces: unknown[], } | { "type": "weather_read", want: string, world: string, provenance: unknown, data: unknown, } | { "type": "world_stack_read", body: string, source: string, stack: unknown, ladder: unknown[], notes: Array<string>, held?: Array<string>, problems: unknown[], invalid: unknown[], } | { "type": "light_read", source: string, table: unknown, bodies: unknown[], } | { "type": "baked", table: unknown, kept: boolean, } | { "type": "light_paths_read", source: string, paths: unknown[], bend_table?: unknown, } | { "type": "detected", detections: unknown[], radar?: unknown, } | { "type": "air_optics_read", airs: unknown[], } | { "type": "gas_passed", passages: unknown[], } | { "type": "pair_aged", line: unknown, } | { "type": "neutron_star_read", neutron_star: unknown, } | { "type": "white_dwarf_read", white_dwarf: unknown, } | { "type": "novae_read", novae: unknown, } | { "type": "pair_flowed", flows: unknown, } | { "type": "bows_read", items: unknown[], } | { "type": "scattering_read", items: unknown[], } | { "type": "shadow_light_read", items: unknown[], } | { "type": "star_described", star: unknown, } | { "type": "zones_read", zones: unknown, } | { "type": "fog_read", seats: unknown[], } | { "type": "limb_read", discs: unknown[], } | { "type": "effects_at_range", effects: unknown[], } | { "type": "hazard_maps", maps: unknown[], } | { "type": "spectrum_read", spectra: unknown[], } | { "type": "activity_read", stars: unknown[], } | { "type": "light_curve_read", stars: unknown[], } | { "type": "field_read", bodies: unknown[], } | { "type": "composition_read", bodies: unknown[], } | { "type": "small_body_is", body?: unknown, notables?: unknown[], } | { "type": "ring_structure_is", ring: unknown, } | { "type": "inventory_read", bodies: unknown[], } | { "type": "photometry_read", stars: unknown[], references: unknown[], } | { "type": "planets_surveyed", result: unknown, } | { "type": "nebulae_read", at_s: number, nebulae: unknown[], absent: Array<string>, } | { "type": "adopted", events: Array<string>, systems: Array<string>, facts: number, state_hash: string, 
 /**
  * GZ13: the star slot each adopted system was given (as
  * `star_slot`), or `{system, star: null, why}` when none could be.
  */
-places?: unknown[], } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, 
+places?: unknown[], 
+/**
+ * A V3 adoption: what went into the campaign record beside the
+ * facts (notes, links, tags, hidden), by count, and anything that
+ * could not be written, in words.
+ */
+record?: unknown, } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, 
 /**
  * The build that wrote the export (absent from exports made before
  * builds had ids).
@@ -126,12 +137,24 @@ drawn?: Array<string>, burn_event?: string, record_hash: string, } | { "type": "
  * mark?}`: depart, burn (leaving the parking orbit), turnover,
  * capture (into the parking orbit at the far end), arrive.
  */
-marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
+marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flown", flight: unknown, verdict: unknown, holds: unknown, slack: number, slack_from: string, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_figures_are", figures: unknown, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
 /**
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.
  */
-gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, event_id?: string, state_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, event_id?: string, state_hash?: string, 
+/**
+ * RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
+ */
+ran?: unknown[], 
+/**
+ * RO2: ticks still due when the move's budget ran out (run them with another move to the same now).
+ */
+left?: number, 
+/**
+ * RO2: the record after the programs ran.
+ */
+record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).

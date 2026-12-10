@@ -220,9 +220,10 @@
       "system": "u:g0/patch:9:solar/cohort:1/sys:1"
     },
     {
-      "digest": "cba5d156f36d56be78902a0875b97b4c7933aceab3324f690a30bc07b0cb4c58",
+      "digest": "7722136d6979992960715368633a3f5fbdc4952016367acfff83582b86eaae1c",
       "regimes": [
         "stagnant-lid",
+        "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
