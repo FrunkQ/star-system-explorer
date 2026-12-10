@@ -6,9 +6,9 @@
   ],
   "systems": [
     {
-      "count": 13,
+      "count": 10,
       "day": 100.0,
-      "digest": "45d933866fb28f8eb750699c8af58b01fefdf2578ee1163e411c0bdd521ad19f",
+      "digest": "f1fa4f8e16315bb95f27fc07aa4d567dbf7b94d093e13bda4b80c0d2ee67be6f",
       "ids": [
         "cyclone-n0-93-0",
         "cyclone-n0-96-0",
@@ -19,16 +19,13 @@
         "cyclone-s0-97-0",
         "cyclone-s0-98-0",
         "cyclone-s0-99-0",
-        "polar-vortex-s-0",
-        "tropical-n-98",
-        "tropical-n-99",
-        "tropical-s-98"
+        "polar-vortex-s-0"
       ]
     },
     {
-      "count": 12,
+      "count": 10,
       "day": 250.5,
-      "digest": "2edb709011dda570e9253dfcb4c3d685d13727d87512cb35ce057d8b41f52629",
+      "digest": "5d41b902837fd27732cdbf4d4f36fe2fb99d0f166b9633b46e17217bf2c090d0",
       "ids": [
         "cyclone-n0-245-0",
         "cyclone-n0-246-0",
@@ -39,11 +36,9 @@
         "cyclone-s0-247-0",
         "cyclone-s0-248-0",
         "cyclone-s0-249-0",
-        "polar-vortex-n-0",
-        "tropical-n-246",
-        "tropical-s-246"
+        "polar-vortex-n-0"
       ]
     }
   ],
-  "tile": "0aa20a228ed92838b7b7bce5466f75e900d77041aab2ebdd383dd6ab6c7498ba"
+  "tile": "3b10df4e35f70cae98a8592d6c5489d145da5010e6927318e2511349e89e4873"
 }

@@ -470,6 +470,8 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                         "window_yr": m.spin.last().map(|x| x.t_yr).unwrap_or(0.0),
                     })
                 }),
+                // OC1: the gyres' warm and cold current lines (empty without gyres).
+                "currents": l.currents,
                 // Tides and wind waves, from the formula blocks.
                 "sea": crate::sea::summary(r.reference, cs, &body, k, &moons),
                 // W8: the main gas's ice moving between ground and air.

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC1 boundary current width (`ocean` `boundary_width_km` 300 at `boundary_reference_beta` 1.8752e-11 /m/s, Earth's at 35°; `ocean.rs` `layout`) | The spin-west boundary current is 300 km wide at 35° and scales with Munk’s (β_ref/β)^(1/3); the width is observed, not worked out from the world’s eddy viscosity | The Munk layer width needs an eddy viscosity nobody measures well; the observed Gulf Stream and Kuroshio width is the safer anchor | Munk width (A_h/β)^(1/3) with A_h from the world’s eddies | observed, 7 Dec 2026 |
