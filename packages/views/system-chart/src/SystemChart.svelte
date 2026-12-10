@@ -8,7 +8,7 @@
 <script lang="ts" module>
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readTrueWorld, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** Stars read for True's living star, by system and star (a string: why there is none). */
   const liveStars = new Map<string, LiveStar | string>();
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudElementOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudElementOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -26,7 +26,8 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
-  import { clockAt, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
@@ -36,7 +37,25 @@
   import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
-  let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
+  let {
+    ctx,
+    scene,
+    params,
+    onport,
+    course = null,
+    pressFrames: framesOnPress,
+  }: {
+    ctx: ViewContext;
+    scene: SystemScene;
+    params: Record<string, Json>;
+    onport?: (p: ViewPort | null) => void;
+    /** A course being planned (Voyages' place picker, FL3): the kernel's track in the star's frame, metres; drawn in the
+     * star's frame whatever the HUD shows. */
+    course?: readonly (readonly [number, number, number])[] | null;
+    /** Whether a press on a world frames it (left out: the desk's rule). The place picker passes false: a press picks,
+     * and the voyage stays in view (FL3); a double press or "Moons of" steps in. */
+    pressFrames?: boolean;
+  } = $props();
 
   const prefix = "sc";
   let w = $state(0);
@@ -192,6 +211,16 @@
     if (!Number.isFinite(au)) return null;
     return polar(cx, cy, rr(au), (Math.atan2(p[1], p[0]) * 180) / Math.PI);
   };
+  // The course being planned, on the same log-radial scale as the ships' tracks (FL3).
+  const coursePath = $derived.by(() => {
+    if (frame || !course || course.length < 2) return "";
+    let d = "";
+    for (const r of course) {
+      const p = shipProject(r as [number, number, number]);
+      if (p) d += `${d ? "L" : "M"}${Math.round(p[0] * 10) / 10} ${Math.round(p[1] * 10) / 10}`;
+    }
+    return d.includes("L") ? d : "";
+  });
   let svgEl: SVGSVGElement | undefined = $state();
 
   // Rounded to three figures in the frame's own unit (AU for planets, km for moons), held in AU.
@@ -513,6 +542,9 @@
   // True (V10a): each world's surface is read from its level-0 tiles (the Body globe's own, about 3 s a world in the
   // kernel), one at a time, the selected world first, and kept for this page. Only on the GM's seat, which reads tiles.
   const looksTrue = $derived(shownView.style === "true");
+  // The camera's meter reading from System 3D (camera.ts), for the camera's brightness and the dials.
+  let metered3d = $state<CameraMetered | null>(null);
+  $effect(() => () => untrack(() => (ctx.workspace.metered = null)));
   /** A world drawn at least this wide (pixels) has its first face read at once; a smaller one waits for a quiet page. */
   const FIRST_FACE_PX = 6;
   /** How long the first-face reader waits for the first frame to say how large each world is drawn. */
@@ -535,21 +567,28 @@
     const waits = skyWaits;
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
-      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
-      if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = pictureNow()));
+      // A fast rough sky first (Alex, 7 Dec: a black sky for up to a minute read as "no stars"): the brightest step,
+      // to SKY_STEPS[0], is asked at once; it is cheap (about 1.4 s of kernel in headless Chromium, in parts, against
+      // the 6.5 step's ten), so the first world's picture is barely held up. The fainter steps and the dome still wait.
+      if (waits) {
+        keptSky = skyStore.peek(ctx.session, sys) ?? keptSky;
+        return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo: SKY_STEPS[0] });
+      }
       return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
     });
   });
   $effect(() => {
     const s = keptSky;
-    if (!s || typeof requestAnimationFrame !== "function") return;
-    let raf = 0;
+    if (!s) return;
+    // The sky's fade-in runs on the picture time (CLK4), so a stepped film steps it too.
+    let cancel = () => {};
     const tick = (t: number) => {
       skyNow = t;
-      if (!adaptingWeights(s, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+      if (!adaptingWeights(s, t, skyOpened).settled) cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}`, ...starsBehind(keptSky), ...(keptSky.galaxies ? { galaxies: galaxiesBehind(keptSky) } : {}) } : null);
   // Y5e: a star or galaxy pressed in the sky, for its card; let go when the system changes.
@@ -628,7 +667,7 @@
       const c0 = untrack(() => ctx.workspace.clock);
       const tm0 = untrack(() => ctx.workspace.time);
       // The kernel's date now, as the faces carry theirs.
-      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, performance.now()) : undefined;
+      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, pictureNow()) : undefined;
       if (T0 !== undefined)
         for (const w of worlds) {
           const key = `${sys}|${w.address}`;
@@ -678,12 +717,28 @@
           const addr = s.address;
           const cr = untrack(() => ctx.workspace.clock);
           const tr = untrack(() => ctx.workspace.time);
+          // A world in view gets its quick coarse face first (about a second for Mars against several for the whole
+          // ground and its air), so it is never a bare disc while the full face is read (Alex: always a picture).
+          if (inView && !surfaces.has(addr)) {
+            await readRoughWorld(ctx, sys, addr);
+            if (g !== trueGen) return;
+            const rough = trueRough.get(key);
+            if (rough && !trueSurfaces.has(key) && !untrack(() => surfaces.has(addr))) surfaces = new Map(untrack(() => surfaces)).set(addr, rough);
+          }
           await readTrueWorld(ctx, sys, addr, label(s), {
             quick: !!cr && cr.rate !== 0,
             // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
             // from the campaign's now, is drawn for the date shown.
-            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, performance.now())) / 3600) * 3600 } : {}),
+            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, pictureNow())) / 3600) * 3600 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
+            year_s: yearOf(scene.subjects, addr),
+            // Its ground the moment it is laid, while its clouds and air are read: the world shows in the main view
+            // as soon as in the side globe (Alex, 9 Dec), and the whole face takes its place below.
+            ground: (gr) => {
+              // It takes the quick coarse face's place too (readRoughWorld), never a face already better.
+              const shown = untrack(() => surfaces.get(addr));
+              if (g === trueGen && (!shown || shown === trueRough.get(key))) surfaces = new Map(untrack(() => surfaces)).set(addr, gr);
+            },
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
             },
@@ -695,7 +750,13 @@
         if (g !== trueGen) return;
         const t = trueSurfaces.get(key);
         if (t && typeof t !== "string") surfaces = new Map(surfaces).set(s.address, t);
-        else (none++, (noneWhy = String(t)));
+        else {
+          none++;
+          noneWhy = String(t);
+          // No face after all: the quick one does not stay in its place.
+          const rough = trueRough.get(key);
+          if (rough && surfaces.get(s.address) === rough) surfaces = new Map([...surfaces].filter(([a]) => a !== s.address));
+        }
         const a = trueAirs.get(key);
         if (a && airs.get(s.address) !== a) airs = new Map(airs).set(s.address, a);
         done++;
@@ -712,7 +773,7 @@
     const timer = setInterval(() => {
       const tm = untrack(() => ctx.workspace.time);
       if (!tm) return;
-      const T = Number(tm.epoch_s) + clockAt(c, performance.now());
+      const T = Number(tm.epoch_s) + clockAt(c, pictureNow());
       for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && a.faceAt_s !== undefined && Math.abs(T - a.faceAt_s) >= GIANT_REKEY_S) return void giantTick++;
     }, 1000);
     return () => clearInterval(timer);
@@ -758,7 +819,7 @@
       // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
       // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
       if (c.rate === 0 && !keys.size) return;
-      const T = clockAt(c, performance.now());
+      const T = clockAt(c, pictureNow());
       const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
       const at = step ? Math.floor(T / step) * step : T;
       // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further
@@ -1255,7 +1316,7 @@
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
+      <System3D wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
@@ -1400,6 +1461,7 @@
           {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
+        {#if coursePath}<path class="course" data-course d={coursePath} />{/if}
         {#if shipsHere}
           <ShipsLayer now={shipsHere.now} tracks={shipsHere.tracks} at_s={shipsHere.at_s} project={shipProject} selection={ctx.workspace.selection} onselect={(c) => ctx.workspace.select(c)} showTracks={tracksOn} names={on("labels")} />
         {/if}
@@ -1488,6 +1550,12 @@
 </div>
 
 <style>
+  .course {
+    fill: none;
+    stroke: var(--sse-accent, currentColor);
+    stroke-width: 1.8;
+    pointer-events: none;
+  }
   .chart {
     position: relative;
     width: 100%;

@@ -147,6 +147,9 @@ export interface Workspace {
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;
+  /** What the True view in front's camera meter last read (camera.ts), kept current by that view, so the camera's dials
+   * on the view controls show the shutter auto is using. Null or absent: no meter here. */
+  metered?: import("./camera.ts").CameraMetered | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
@@ -159,6 +162,8 @@ export interface Workspace {
   playbook?: import("./playbook.ts").Playbook;
   /** Whose work is in the campaign (credits.ts), saved with it. */
   credits?: import("./credits.ts").Credit[];
+  /** Where each of the campaign's things was published (push to the store, PS3: one home), saved with it. */
+  homes?: import("./push.ts").PushHome[];
   /**
    * True while nothing on the stage can be seen or should compete with a door (the start sheet covers it, or a door is
    * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
@@ -180,9 +185,11 @@ export interface Workspace {
   /** The screen document in front of the GM ("system", "physics", ...). */
   screen: string;
   /** The flow on the bench in the flow editor, with the values it was opened for. */
-  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string } | null;
+  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; block?: string } | null;
   /** Physics change requests: drafts, adopted, declined. */
   requests: ChangeRequest[];
+  /** The campaign's physics changes by hand (track BE): the adopted sets, saved with the campaign, and the open draft. */
+  changes?: import("./changes.ts").PhysicsChanges;
   /**
    * The open what-if branch (U4), or null. While one is open, edits go to it
    * and the main line does not move until the GM keeps it.
@@ -210,12 +217,14 @@ export interface Workspace {
   lensScene?: PlayerScene | null;
   select(address: string | null): void;
   /** Put a flow on the bench and show the physics screen. */
-  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string }): void;
+  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string; block?: string }): void;
   /** Add a request, or replace the one with the same id. */
   fileRequest(r: ChangeRequest): void;
   /** The physics in force changed: re-derive everything. */
   notePhysics(): void;
   setTime(yr: number): void;
+  /** Look at a date typed loosely (the `date` command, through the shell's one door): why not, in words, or null. */
+  lookAtDate?(when: string): Promise<string | null>;
   /** Move the campaign's now (U11). */
   setCampaignNow?(yr: number): void;
   /** Record an applied edit. `as` says whether it is a new edit (clears redo), an undo or a redo. */
@@ -239,6 +248,9 @@ export interface ViewContext {
   goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
   showSystem?(system: string): void;
+  /** Open Publish to Explorers on a pick (push to the store, PS7): `pack:<id>`, or things as `family/id` (`designs/<id>`).
+   * The shell runs the `publish` screen command. Absent where publishing is not offered. */
+  publish?(pick: readonly string[]): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */

@@ -8,9 +8,12 @@
 mod adopt;
 #[cfg(test)]
 mod adopt_bary_tests;
+#[cfg(test)]
+mod adopt_v3_record_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
+mod author;
 mod bake;
 #[cfg(test)]
 mod bake_tests;
@@ -20,8 +23,11 @@ pub mod block_maker;
 #[cfg(test)]
 mod block_maker_tests;
 #[cfg(test)]
+mod body_result_tests;
+#[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod caller;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -56,7 +62,11 @@ mod flights;
 #[cfg(test)]
 mod flights_tests;
 #[cfg(test)]
+mod fly_tests;
+#[cfg(test)]
 mod flying_tests;
+#[cfg(test)]
+mod form_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
@@ -94,6 +104,9 @@ mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
 pub mod lane;
+mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -122,6 +135,9 @@ mod pace;
 mod pace_tests;
 #[cfg(test)]
 mod pair_flow_tests;
+mod part_check;
+#[cfg(test)]
+mod part_check_tests;
 #[cfg(test)]
 mod perihelion_tests;
 #[cfg(test)]
@@ -135,12 +151,15 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -195,10 +214,14 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+#[cfg(test)]
+mod working_tests;
 mod world_stack;
 #[cfg(test)]
 mod world_stack_tests;
@@ -206,9 +229,10 @@ mod zones;
 #[cfg(test)]
 mod zones_tests;
 
+use author::author_event;
 use protocol::*;
 use sse_chronicle::{
-    kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, RunManifest, UniverseTime,
+    kinds, Chronicle, Event, EventBody, Evidence, Publisher, RunManifest, UniverseTime,
 };
 use sse_core::cbor::Value;
 use sse_core::hash::Hasher;
@@ -263,6 +287,23 @@ struct Universe {
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
     flights: flights::Drawn,
+}
+
+impl Universe {
+    /// Make sure the formation run of the adopted system at `a` is cached
+    /// under `system` (the run is a cache: the `adopt.formation` event holds
+    /// the request to run again). A system with no formation event (an
+    /// authored one) has no run and is left alone. The one place every op
+    /// that reads a system's worlds asks for its run.
+    fn ensure_run(&mut self, system: &str, a: &Address) -> Result<(), Response> {
+        if !self.runs.contains_key(system) {
+            if let Some(req) = adopt::formation_request(&self.chronicle, a) {
+                let (_, run, _) = systems::form(req.into())?;
+                self.runs.insert(system.to_string(), run);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Event kind for a pack stack change in an open universe.
@@ -627,9 +668,15 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
+    declare_campaign_tag_as(u, tag, tag)
+}
+
+/// Add a tag to the campaign's own declarations under the label the GM
+/// knew it by (a V3 import keeps V3's label).
+fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
-        label: tag.to_string(),
+        label: label.to_string(),
         about: None,
         group: None,
         source: tags::Source::Authored,
@@ -716,23 +763,14 @@ impl Universe {
                     .collect(),
             ),
         );
-        let mut set = BTreeMap::new();
-        set.insert(self.root.clone(), f);
-        let e = Event::new(EventBody {
-            kind: STACK_ADOPT.into(),
-            subject: vec![self.root.clone()],
-            occurred_at: UniverseTime::ORIGIN,
-            activated_at: UniverseTime::ORIGIN,
-            recognised_at: self.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                ..Default::default()
-            },
-            evidence: Evidence::Authored,
-            publisher: Publisher::new("gm", "stack", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let set = BTreeMap::from([(self.root.clone(), f)]);
+        let e = author::seal(author_event(
+            STACK_ADOPT,
+            UniverseTime::ORIGIN,
+            self.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "stack", "1"),
+        ))?;
         let id = self
             .chronicle
             .append(e)
@@ -834,6 +872,9 @@ pub struct Kernel {
     /// The kernel stamp in every key: the hash of the kernel's own code where
     /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
     stamp: String,
+    /// Who asks (`sse_core::access`): the GM's until a player's session
+    /// lowers it (`set_caller`); every request is let in as it (`admit`).
+    caller: sse_core::access::Caller,
     /// BK1: the flows and boxes the stack has under the campaign's own
     /// physics pack, with who provides each, so drafted change sets are
     /// laid over the base, in order, by one composer (`try_changes`).
@@ -1023,12 +1064,7 @@ fn natural_kg(
     let sa: Address = system
         .parse()
         .map_err(|e| err("bad_address", format!("{e}")))?;
-    if !u.runs.contains_key(system) {
-        if let Some(req) = adopt::formation_request(&u.chronicle, &sa) {
-            let (_, run, _) = systems::form(req.into())?;
-            u.runs.insert(system.to_string(), run);
-        }
-    }
+    u.ensure_run(system, &sa)?;
     let r = inventory::read(
         &u.chronicle,
         &sa,
@@ -1351,7 +1387,7 @@ fn kernel_atoms() -> sse_flow::AtomRegistry {
 
 /// The same with the block library in force (ER2): each block with the
 /// settings the stack gives it, so a flow compiled against it follows them.
-fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
+pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry {
     let mut r = sse_flow::toy::registry();
     blocks.insert_into(&mut r);
     // J2: the logic set (`logic.*`, `world.*`, `chance.*`).
@@ -1359,56 +1395,88 @@ fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry
     r
 }
 
-impl Kernel {
-    /// Run `f` on the NAV system a request names: a NAV `fixture`, an inline
-    /// `nav` system, or a universe `system` (formed on first use, its air read).
-    fn with_nav_source<T>(
-        &mut self,
-        fixture: Option<String>,
-        nav: Option<serde_json::Value>,
-        system: Option<String>,
+/// The system a NAV op reads: a NAV `fixture`, an inline `nav` system, or a
+/// universe `system` (checked in the open universe, its formation run made
+/// sure of). The one copy of the "one of three" rule every NAV op shares.
+pub(crate) enum NavAsk<'r> {
+    Fixture(&'r str),
+    Inline(&'r serde_json::Value),
+    System {
+        system: &'r str,
+        a: Address,
         at_s: Option<i64>,
-        f: impl FnOnce(nav::Source) -> Result<T, Response>,
-    ) -> Result<T, Response> {
-        match (fixture.as_deref(), nav.as_ref(), system) {
-            (Some(x), None, None) => f(nav::Source::Fixture(x)),
-            (None, Some(n), None) => f(nav::Source::Inline(n)),
+    },
+}
+
+impl<'r> NavAsk<'r> {
+    /// Resolve a request's NAV subject; none when no source is given. Two
+    /// sources at once are refused.
+    fn resolve(
+        u: Option<&mut Universe>,
+        fixture: Option<&'r str>,
+        nav: Option<&'r serde_json::Value>,
+        system: Option<&'r str>,
+        at_s: Option<i64>,
+    ) -> Result<Option<Self>, Response> {
+        Ok(Some(match (fixture, nav, system) {
+            (None, None, None) => return Ok(None),
+            (Some(f), None, None) => NavAsk::Fixture(f),
+            (None, Some(n), None) => NavAsk::Inline(n),
             (None, None, Some(system)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                f(nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s,
-                    run: u.runs.get(&system),
-                    ports: &[],
-                    air: true,
-                })
+                let u = u.ok_or_else(|| err("no_universe", "open a universe first"))?;
+                let a = in_universe(&u.root, system)?;
+                u.ensure_run(system, &a)?;
+                NavAsk::System { system, a, at_s }
             }
-            _ => Err(err(
-                "bad_request",
-                "give one of a fixture, a nav system or a universe system",
-            )),
-        }
+            _ => return Err(NavAsk::none()),
+        }))
     }
 
+    /// As `resolve`, when the op needs a source.
+    fn need(
+        u: Option<&mut Universe>,
+        fixture: Option<&'r str>,
+        nav: Option<&'r serde_json::Value>,
+        system: Option<&'r str>,
+        at_s: Option<i64>,
+    ) -> Result<Self, Response> {
+        NavAsk::resolve(u, fixture, nav, system, at_s)?.ok_or_else(NavAsk::none)
+    }
+
+    fn none() -> Response {
+        err(
+            "bad_request",
+            "give one of a fixture, a nav system or a universe system",
+        )
+    }
+
+    /// The NAV source to read. A universe system needs the universe
+    /// `resolve` checked; `ports` and `air` only reach a universe system.
+    fn source<'a>(
+        &'a self,
+        u: Option<&'a Universe>,
+        ports: &'a [String],
+        air: bool,
+    ) -> nav::Source<'a> {
+        match self {
+            NavAsk::Fixture(f) => nav::Source::Fixture(f),
+            NavAsk::Inline(n) => nav::Source::Inline(n),
+            NavAsk::System { system, a, at_s } => {
+                let u = u.expect("NavAsk::resolve checked the universe is open");
+                nav::Source::System {
+                    ch: &u.chronicle,
+                    system: a,
+                    at_s: *at_s,
+                    run: u.runs.get(*system),
+                    ports,
+                    air,
+                }
+            }
+        }
+    }
+}
+
+impl Kernel {
     pub fn new() -> Self {
         Kernel {
             atoms: kernel_atoms(),
@@ -1421,6 +1489,7 @@ impl Kernel {
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
+            caller: sse_core::access::Caller::gm(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1460,12 +1529,7 @@ impl Kernel {
                 format!("{a} is not in universe {}", u.root),
             ));
         }
-        if !u.runs.contains_key(system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.to_string(), run);
-            }
-        }
+        u.ensure_run(system, &a)?;
         let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, &a, at_s, u.runs.get(system), &s)?;
         let b = w
@@ -1489,9 +1553,17 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them. L7: a real world's land and sea are
+        // its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
         let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
-            &s, &env, &u.seed, epoch_gyr, b.oceans,
+            &s,
+            &env,
+            &u.seed,
+            epoch_gyr,
+            b.oceans,
+            measured.as_ref().map(|m| m.world.as_str()),
         )))
         .clone();
         let mut x = x;
@@ -1532,7 +1604,10 @@ impl Kernel {
         &self.physics
     }
 
-    pub fn handle(&mut self, req: Request) -> Response {
+    pub fn handle(&mut self, mut req: Request) -> Response {
+        if let Err(r) = self.admit(&mut req) {
+            return r;
+        }
         // ER1: the physics in force for the whole call, with its two views:
         // the stack's constants (MP1c; DM6: read at the call's date when any
         // constant has a history) and its sheet for the Look up block (MP17a).
@@ -1646,12 +1721,7 @@ impl Kernel {
             ));
         }
         let key = a.to_string();
-        if !u.runs.contains_key(&key) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(key.clone(), run);
-            }
-        }
+        u.ensure_run(&key, a)?;
         let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, a, None, u.runs.get(&key), &s)?;
         w.spec.ok_or_else(|| {
@@ -2143,14 +2213,14 @@ impl Kernel {
                     old,
                     slot::unpin_facts(),
                     Evidence::Authored,
-                    cosmos::STAR_PIN_KIND,
+                    sse_resolve::thing::KEEP_KIND,
                 )?;
             }
             put(
                 &p.laid.address,
                 slot::pin_facts(&p.laid, &p.drawn, &p.system, &p.over),
                 Evidence::Authored,
-                cosmos::STAR_PIN_KIND,
+                sse_resolve::thing::KEEP_KIND,
             )?;
             let mut f = BTreeMap::new();
             f.insert(
@@ -2596,13 +2666,39 @@ impl Kernel {
         })
     }
 
-    /// `promote_star` (Y7a): draw a fill star once and store it whole.
+    /// `promote_star` (Y7a): draw a fill star once and store it whole. A
+    /// look at a star keeps it (the star level's row says `look_keeps`: an
+    /// unkept star is redrawn every frame and would vanish); a star already
+    /// held whole, pinned or kept, writes nothing.
     fn promote(&mut self, address: &str) -> Result<Response, Response> {
+        let (address, already, event_id, description, state_hash) =
+            self.keep_star(address, sse_resolve::Keep::Look, true)?;
+        Ok(Response::StarPromoted {
+            address,
+            already,
+            event_id,
+            description,
+            state_hash,
+        })
+    }
+
+    /// Keep a star for `why` through the one engine. The first keep draws
+    /// it and stores its whole description; a later keep for a new reason
+    /// adds the reason only. With `look_is_enough`, a star already held
+    /// whole for any reason writes nothing (the old `promote_star` answer).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn keep_star(
+        &mut self,
+        address: &str,
+        why: sse_resolve::Keep,
+        look_is_enough: bool,
+    ) -> Result<(String, bool, Option<String>, serde_json::Value, String), Response> {
         let lib = self.observe.names.clone();
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let hash = |c: &Chronicle| c.state_at(UniverseTime::seconds(i64::MAX)).hash().hex();
+        let publisher = || Publisher::new("sse.base-cosmology", "stars", "1");
         if let Some(Value::Text(t)) = state
             .facts
             .get(&a)
@@ -2610,13 +2706,39 @@ impl Kernel {
         {
             let description: serde_json::Value =
                 serde_json::from_str(t).map_err(|e| err("bad_record", format!("{e}")))?;
-            return Ok(Response::StarPromoted {
-                address: a.to_string(),
-                already: true,
-                event_id: None,
+            let mut id = None;
+            if !look_is_enough {
+                let thing = sse_resolve::kept(&state, &a).unwrap_or_else(|| {
+                    levels::star_thing(&a, sse_resolve::How::Drawn, BTreeMap::new())
+                });
+                if let Some(e) =
+                    sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+                        .map_err(|e| err("bad_event", format!("{e}")))?
+                {
+                    id = Some(
+                        u.chronicle
+                            .append(e)
+                            .map_err(|e| err("chronicle", format!("{e}")))?
+                            .hex(),
+                    );
+                }
+            }
+            return Ok((
+                a.to_string(),
+                id.is_none(),
+                id,
                 description,
-                state_hash: hash(&u.chronicle),
-            });
+                hash(&u.chronicle),
+            ));
+        }
+        if !levels::levels()
+            .get(levels::STAR)
+            .is_some_and(|row| row.keeps(why))
+        {
+            return Err(err(
+                "bad_request",
+                format!("the star level does not keep on {}", why.name()),
+            ));
         }
         let drawn = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
             let s = st
@@ -2625,44 +2747,28 @@ impl Kernel {
                 .ok_or_else(|| err("not_found", format!("no star system drawn at {a}")))?;
             Ok(st.promote(&s))
         })?;
-        let text = serde_json::to_string(&drawn).expect("plain data");
-        let mut f = BTreeMap::new();
-        f.insert(cosmos::STAR_DESCRIPTION.to_string(), Value::Text(text));
-        // Searchable copies; the description is what is read back.
-        f.insert("star.mass_msun".to_string(), Value::Float(drawn.mass_msun));
-        f.insert("star.birth_gyr".to_string(), Value::Float(drawn.birth_gyr));
-        f.insert("star.feh".to_string(), Value::Float(drawn.feh));
-        f.insert(
-            "star.companions".to_string(),
-            Value::Int(drawn.companions.len() as i128),
-        );
+        let mut f = levels::star_facts(&drawn);
         // NM2: looking promotes, and a promoted star's names are fixed with it.
         let mut after = state.clone();
         after.facts.insert(a.clone(), f.clone());
         if let Some(fixed) = names::fixes(&after, &lib, &u.seed, &u.root, &a).remove(&a) {
             f.extend(fixed);
         }
-        let e = clock::timeless_set(
-            &u.chronicle,
-            &a,
-            f,
-            Evidence::Resolved,
-            vec![],
-            cosmos::STAR_PIN_KIND,
-            Publisher::new("sse.base-cosmology", "stars", "1"),
-        )
-        .map_err(|e| err("bad_event", e))?;
+        let thing = levels::star_thing(&a, sse_resolve::How::Drawn, f);
+        let e = sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+            .map_err(|e| err("bad_event", format!("{e}")))?
+            .expect("an unkept star always keeps");
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        Ok(Response::StarPromoted {
-            address: a.to_string(),
-            already: false,
-            event_id: Some(id.hex()),
-            description: serde_json::to_value(&drawn).expect("plain data"),
-            state_hash: hash(&u.chronicle),
-        })
+        Ok((
+            a.to_string(),
+            false,
+            Some(id.hex()),
+            serde_json::to_value(&drawn).expect("plain data"),
+            hash(&u.chronicle),
+        ))
     }
 
     fn universe(&mut self) -> Result<&mut Universe, Response> {
@@ -2688,30 +2794,18 @@ impl Kernel {
         }
         cosmos::check_inked(&u.seed, &u.root, &a, &edit.field, &edit.value)?;
         let v = json_to_value(&edit.value).map_err(|e| err("bad_value", e))?;
-        let mut f = BTreeMap::new();
-        f.insert(edit.field.clone(), v);
-        let mut set = BTreeMap::new();
-        set.insert(a.clone(), f);
+        let set = BTreeMap::from([(a, BTreeMap::from([(edit.field.clone(), v)]))]);
         let t = UniverseTime::seconds(edit.occurred_at_s);
-        Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: vec![a],
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: stamp,
-            causes: vec![],
-            payload: Payload {
+        author::seal(EventBody {
+            evidence: author::evidence(edit.impossible),
+            ..author_event(
+                kinds::AUTHORED_SET,
+                t,
+                stamp,
                 set,
-                ..Default::default()
-            },
-            evidence: if edit.impossible {
-                Evidence::AuthoredImpossible
-            } else {
-                Evidence::Authored
-            },
-            publisher: Publisher::new("gm", "edit", "1"),
+                Publisher::new("gm", "edit", "1"),
+            )
         })
-        .map_err(|e| err("bad_event", format!("{e}")))
     }
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
@@ -2843,21 +2937,13 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: subject.clone(),
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: u.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                ..Default::default()
-            },
-            evidence: Evidence::Authored,
-            publisher: Publisher::new("gm", "withdraw", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let ev = author::seal(author_event(
+            kinds::AUTHORED_SET,
+            t,
+            u.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "withdraw", "1"),
+        ))?;
         let id = u
             .chronicle
             .append(ev)
@@ -3031,42 +3117,18 @@ impl Kernel {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
+        let r = self.on_system_line(&system, branch.as_deref(), |ch, seed, run| {
+            adopt::resolved_system(
+                ch,
+                seed,
+                &a,
+                at_s,
+                tiles.as_deref().unwrap_or(&[]),
+                ask,
+                run,
+            )
+        })?;
         let u = self.universe()?;
-        if !u.root.contains(&a) {
-            return Err(err(
-                "bad_address",
-                format!("{a} is not in universe {}", u.root),
-            ));
-        }
-        if !u.runs.contains_key(&system) {
-            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                let (_, run, _) = systems::form(req.into())?;
-                u.runs.insert(system.clone(), run);
-            }
-        }
-        let what_if = match &branch {
-            Some(b) => {
-                let id = u
-                    .branches
-                    .get(b)
-                    .ok_or_else(|| err("unknown_branch", b.clone()))?;
-                Some(
-                    u.chronicle
-                        .branch_as_main(id)
-                        .map_err(|e| err("chronicle", format!("{e}")))?,
-                )
-            }
-            None => None,
-        };
-        let r = adopt::resolved_system(
-            what_if.as_ref().unwrap_or(&u.chronicle),
-            &u.seed,
-            &a,
-            at_s,
-            tiles.as_deref().unwrap_or(&[]),
-            ask,
-            u.runs.get(&system),
-        )?;
         Ok(Response::SystemResolved {
             system,
             source: r.source,
@@ -3082,6 +3144,51 @@ impl Kernel {
             dust: r.dust,
             frame: frame::drawn(&u.seed, &a)?.json(),
         })
+    }
+
+    /// Runs `read` on one system's line: the main chronicle, or a what-if
+    /// `branch` read as if it were the main line, with the system's
+    /// formation run (formed once and kept) where it was formation-adopted.
+    pub(crate) fn on_system_line<T>(
+        &mut self,
+        system: &str,
+        branch: Option<&str>,
+        read: impl FnOnce(
+            &Chronicle,
+            &Seed,
+            Option<&sse_formation::pipeline::SystemRun>,
+        ) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        let a: Address = system
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e}")))?;
+        let u = self.universe()?;
+        if !u.root.contains(&a) {
+            return Err(err(
+                "bad_address",
+                format!("{a} is not in universe {}", u.root),
+            ));
+        }
+        u.ensure_run(system, &a)?;
+        let what_if = match branch {
+            Some(b) => {
+                let id = u
+                    .branches
+                    .get(b)
+                    .ok_or_else(|| err("unknown_branch", b.to_string()))?;
+                Some(
+                    u.chronicle
+                        .branch_as_main(id)
+                        .map_err(|e| err("chronicle", format!("{e}")))?,
+                )
+            }
+            None => None,
+        };
+        read(
+            what_if.as_ref().unwrap_or(&u.chronicle),
+            &u.seed,
+            u.runs.get(system),
+        )
     }
 
     fn dispatch(&mut self, req: Request) -> Result<Response, Response> {
@@ -3344,36 +3451,10 @@ fn ephemeris(
     inline: Option<&serde_json::Value>,
     system: Option<&str>,
 ) -> Result<Option<sse_nav::NavSystem>, Response> {
-    let source = match (fixture, inline, system) {
-        (None, None, None) => return Ok(None),
-        (Some(f), None, None) => nav::Source::Fixture(f),
-        (None, Some(n), None) => nav::Source::Inline(n),
-        (None, None, Some(sys)) => {
-            let a = in_universe(&u.root, sys)?;
-            if !u.runs.contains_key(sys) {
-                if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                    let (_, run, _) = systems::form(req.into())?;
-                    u.runs.insert(sys.to_string(), run);
-                }
-            }
-            let (s, _) = nav::nav_system(nav::Source::System {
-                ch: &u.chronicle,
-                system: &a,
-                at_s: None,
-                run: u.runs.get(sys),
-                ports: &[],
-                air: false,
-            })?;
-            return Ok(Some(s));
-        }
-        _ => {
-            return Err(err(
-                "bad_request",
-                "give one of a fixture, a nav system or a universe system",
-            ))
-        }
+    let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {
+        return Ok(None);
     };
-    let (s, _) = nav::nav_system(source)?;
+    let (s, _) = nav::nav_system(w.source(Some(u), &[], false))?;
     Ok(Some(s))
 }
 
@@ -3381,7 +3462,7 @@ fn ephemeris(
 /// file: `ship_power` still reads the nav scenario settings and the Sun's flux
 /// from the sheet directly (two side doors on the ER ledger for this file,
 /// `handover/packages/ER-side-doors.txt`), and `jump_map` hands sse-nav its date
-/// as a double (two lines on the TP1 ledger for this file,
+/// as a double (one line on the TP1 ledger for this file,
 /// `handover/packages/TP1-float-dates.txt`). Move each to its family file under
 /// `ops/` when its ledger lines are gone.
 impl Kernel {
@@ -3434,49 +3515,20 @@ impl Kernel {
         }: args::JumpMap,
     ) -> Result<Response, Response> {
         let end = end.unwrap_or(false);
-        let go = |source, t: Option<f64>| nav::jump_map(source, &rule, end, t);
-        let report = match (fixture.as_deref(), nav.as_ref(), system) {
-            (Some(f), None, None) => go(nav::Source::Fixture(f), at_s.map(|t| t as f64))?,
-            (None, Some(n), None) => go(nav::Source::Inline(n), at_s.map(|t| t as f64))?,
-            (None, None, Some(system)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                go(
-                    nav::Source::System {
-                        ch: &u.chronicle,
-                        system: &a,
-                        at_s,
-                        run: u.runs.get(&system),
-                        ports: &[],
-                        air: false,
-                    },
-                    None,
-                )?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give one of a fixture, a nav system or a universe system",
-                ))
-            }
+        let w = NavAsk::need(
+            self.universe.as_mut(),
+            fixture.as_deref(),
+            nav.as_ref(),
+            system.as_deref(),
+            at_s,
+        )?;
+        // A fixture or inline system is read at the asked date; a universe
+        // system's bodies are already placed at it.
+        let t = match w {
+            NavAsk::System { .. } => None,
+            _ => at_s.map(|t| t as f64),
         };
+        let report = nav::jump_map(w.source(self.universe.as_ref(), &[], false), &rule, end, t)?;
         Ok(Response::JumpMapped { report })
     }
 }

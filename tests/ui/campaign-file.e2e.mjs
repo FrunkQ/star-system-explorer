@@ -6,20 +6,17 @@
 // free pack all go into its downloaded file (packs whole); another browser opens it with all of them; another campaign's
 // lens stays out; and the rescue file of a set-aside campaign carries its events and packs.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const port = 9900 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const base = server.base;
+const port = server.port;
 const paper = readFileSync("packages/ui-contract/test/fixtures/paper.pack.json");
 const paperId = JSON.parse(paper.toString("utf8")).id;
 const mine = { schema: "sse.lens/1", id: "mine.file-check", name: "File check", origin: "mine" };
@@ -58,7 +55,7 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
+  collectErrors(gm, errors, "gm");
   await gm.goto(`${base}#chart`);
   await ready(gm);
 
@@ -130,17 +127,27 @@ try {
   const file = JSON.parse(gunzipSync(bytes).toString("utf8"));
   assert.equal(file.schema, "sse.campaign-save/2");
   assert.equal(file.campaign.id, id);
-  assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "a free pack is carried whole");
+  assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "a free pack is carried whole");
   assert.ok(file.seats.seats.some((s) => s.id === seatId), "the role is in the file");
   assert.ok(file.seats.seats.every((s) => !("live" in s) && !("shown" in s)), "never the live switches or sends");
   const photo = file.assets?.items?.find((a) => a.kind === "photo");
   assert.ok(photo?.base64 && photo.sha256 && photo.subject, "the photograph is in the file, with its fingerprint and world");
   assert.deepEqual(file.workspace.made.lenses.map((l) => l.id), [mine.id], "another campaign's lens stays out of the file");
   assert.equal(file.state_hash, h1);
+  assert.equal(file.record_public, undefined, "GM notes are not marked for publishing unless chosen");
+  // "Include GM notes" marks the file so Explorers keeps the record when it is published (Alex 8 Dec 2026).
+  await cd.locator("[data-notes-travel]").check();
+  const [dl2] = await Promise.all([gm.waitForEvent("download"), cd.getByRole("button", { name: "Save campaign" }).click()]);
+  const npath = join(tmpdir(), `campaign-notes-${port}.json.gz`);
+  await dl2.saveAs(npath);
+  const noted = JSON.parse(gunzipSync(readFileSync(npath)).toString("utf8"));
+  assert.equal(noted.record_public, true, "the chosen download is marked");
+  assert.equal(noted.state_hash, h1);
+  assert.equal((await kept(gm)).record_public, undefined, "the browser's own copy is never marked");
 
   // Another browser opens it whole: same state, same campaign id, the role and the photograph back.
   const other = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  other.on("pageerror", (e) => errors.push(`other: ${e.message}`));
+  collectErrors(other, errors, "other");
   await other.goto(`${base}#chart`);
   await ready(other);
   await more(other, "Campaign…");
@@ -170,7 +177,7 @@ try {
   await rescue.saveAs(rpath);
   const r = JSON.parse(gunzipSync(readFileSync(rpath)).toString("utf8"));
   assert.equal(r.export.events.format, "sse.events.packed/1", "the rescue file holds the events themselves");
-  assert.equal(r.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "and its packs whole");
+  assert.equal(r.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "and its packs whole");
   assert.ok(r.assets?.items?.some((a) => a.kind === "photo"), "and its photograph");
   await cd.locator("[data-rescued]").getByText("with everything it holds").waitFor();
   assert.deepEqual((await kept(gm))?.workspace?.made?.lenses ?? [], [], "the fresh campaign has none of the other's lenses");

@@ -1,0 +1,17 @@
+[
+ {
+  "op": "pack_fingerprint",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "pack_fingerprint"
+ }
+]

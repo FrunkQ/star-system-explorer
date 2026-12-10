@@ -6,21 +6,14 @@
 // reflected as a bar, what is given off, and life's share as a ladder (LE2). The Moon, under a lid, carries its honesty mark. On a
 // phone the open panel never scrolls sideways.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { depth, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
 const shot = async (page, n, loc) => {
   if (!screens) return;
   mkdirSync(screens, { recursive: true });
@@ -37,8 +30,7 @@ const watts = (s) => {
 };
 
 async function sol(page) {
-  await page.goto(base);
-  await page.locator('[data-door="sol"]').click();
+  await startAt(page, base, "sol", { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
 }
 /** Pick a world by the picker (find it by name, press its row), open the Body screen and "Energy flow". */
@@ -65,7 +57,7 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     await sol(gm);
     const hashBefore = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
 
@@ -122,7 +114,7 @@ try {
 
     // Phone: the open panel fits.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-    phone.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(phone, errors);
     await sol(phone);
     const ph = await openHeat(phone, "Earth");
     for (const f of await ph.locator("[data-flow]").all()) assert.equal(await f.getAttribute("data-vertical"), "true", "each flow runs top to bottom on a phone");

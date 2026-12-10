@@ -251,6 +251,18 @@ pub fn builtins() -> Vec<Kind> {
             Kernel,
         ),
         builtin(
+            "rename",
+            "type a name over any named thing (a world, a feature found on it, a ship): the same rename the GM types; no text puts the drawn or generated name back",
+            vec![
+                field("address", Address, true),
+                field("text", Text, false),
+                field("layer", Text, false),
+                field("at_yr", Number, true),
+            ],
+            false,
+            Kernel,
+        ),
+        builtin(
             "set_campaign_now",
             "move the campaign's now (universe seconds), so every replica's clock agrees",
             vec![field("now_s", Number, true)],
@@ -258,6 +270,88 @@ pub fn builtins() -> Vec<Kind> {
             Kernel,
         ),
     ]
+}
+
+/// What a player seat's ask of one kind meets (the one permission check for
+/// intents, `sse_core::access`): `seat` may apply under the seat's
+/// auto-approve, `ask` always goes to the GM, `gm` is the GM's alone and is
+/// refused. The GM's own seat applies every kind it may send.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntentGate {
+    Seat,
+    Ask,
+    Gm,
+}
+
+/// Every built-in kind, the kernel's and the session's, with its gate and,
+/// for `gm`, what a player is told. Declared once: the TypeScript twin
+/// (`packages/contracts/src/generated/intent-gates.ts`) is written from it.
+pub const GATES: &[(&str, IntentGate, &str)] = &[
+    ("set_value", IntentGate::Seat, ""),
+    ("add_note", IntentGate::Seat, ""),
+    // Physics, packs and disclosure change what everyone sees: the GM decides (H8.8).
+    ("adopt_physics", IntentGate::Ask, ""),
+    ("stack_packs", IntentGate::Ask, ""),
+    ("scan_toggle", IntentGate::Ask, ""),
+    ("grant", IntentGate::Ask, ""),
+    // Placing and withdrawing bodies (paste and cut on the Edit desk).
+    ("set_values", IntentGate::Ask, ""),
+    ("withdraw", IntentGate::Ask, ""),
+    ("restore", IntentGate::Ask, ""),
+    // What things are called (NM2).
+    ("rename", IntentGate::Ask, ""),
+    ("set_naming", IntentGate::Ask, ""),
+    ("set_campaign_now", IntentGate::Ask, ""),
+    // Who knows what (SV).
+    (
+        "set_known",
+        IntentGate::Gm,
+        "what players know is set by the game master",
+    ),
+    (
+        "undo_known",
+        IntentGate::Gm,
+        "what players know is set by the game master",
+    ),
+    // Adding a system to the universe (V13).
+    (
+        "adopt",
+        IntentGate::Gm,
+        "only the game master adds systems to the universe",
+    ),
+    // Flight logs, kept values and every other write by op are made on the GM's machine.
+    (
+        "write",
+        IntentGate::Gm,
+        "the game master writes the shared universe; seats ask",
+    ),
+];
+
+/// Fields of `set_value` only the GM sets, whatever a seat's auto-approve
+/// says: what an audience knows (V10). Prefixes end in `*`.
+pub const GM_FIELDS: &[&str] = &["observe", "observe.*"];
+
+/// The gate of a kind: its row in [`GATES`], else (a pack kind) `ask` when
+/// it says `never_auto`, else `seat`.
+pub fn gate_of(k: &Kind) -> (IntentGate, &'static str) {
+    GATES
+        .iter()
+        .find(|(n, _, _)| *n == k.doc.kind)
+        .map(|(_, g, why)| (*g, *why))
+        .unwrap_or(if k.doc.never_auto {
+            (IntentGate::Ask, "")
+        } else {
+            (IntentGate::Seat, "")
+        })
+}
+
+/// Is `field` one only the GM sets ([`GM_FIELDS`])?
+pub fn gm_field(field: &str) -> bool {
+    GM_FIELDS.iter().any(|p| match p.strip_suffix('*') {
+        Some(pre) => field.starts_with(pre),
+        None => field == *p,
+    })
 }
 
 /// The built-in kinds plus every pack's, bottom to top.
@@ -448,8 +542,8 @@ impl IntentRegistry {
             }
             "stack_packs" => {
                 for p in o["packs"].as_array().into_iter().flatten() {
-                    if !(p["id"].is_string() && p["format"] == "sse.pack/1") {
-                        return Err("each pack must be an sse.pack/1 document".into());
+                    if !(p["id"].is_string() && p["format"] == "sse.pack/2") {
+                        return Err("each pack must be an sse.pack/2 document".into());
                     }
                 }
             }
@@ -458,8 +552,8 @@ impl IntentRegistry {
                 if !p.is_null() && !(p.is_object() && p["id"].is_string()) {
                     return Err("physics pack must be a pack document".into());
                 }
-                if !p.is_null() && p["format"] != "sse.pack/1" {
-                    return Err("physics pack must be sse.pack/1".into());
+                if !p.is_null() && p["format"] != "sse.pack/2" {
+                    return Err("physics pack must be sse.pack/2".into());
                 }
             }
             _ => {}
@@ -485,12 +579,8 @@ pub struct AutoApprove {
     pub fields: Option<Vec<String>>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Authority {
-    Gm,
-    Player,
-}
+/// A seat's authority: the one in `sse_core::access`.
+pub use sse_core::access::Authority;
 
 /// A seat (as `seat.ts`, plus `program`). Unknown UI fields (screens, lens,
 /// sealed) are carried through untouched.
@@ -505,6 +595,9 @@ pub struct Seat {
     pub may_send: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub auto_approve: Vec<AutoApprove>,
+    /// Roles the seat holds beyond `seat` (`sse_core::access`; crew roles later).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<String>,
     /// The program driving this seat (J6); absent for a person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program: Option<String>,
@@ -513,27 +606,39 @@ pub struct Seat {
 }
 
 impl Seat {
+    /// Who this seat is when it asks (`sse_core::access::Caller`).
+    pub fn caller(&self) -> sse_core::access::Caller {
+        sse_core::access::Caller {
+            seat: self.id.clone(),
+            authority: self.authority,
+            audience: self.audience.clone(),
+            roles: self.roles.clone(),
+        }
+    }
     pub fn gm(reg: &IntentRegistry) -> Seat {
         Seat {
             id: "gm".into(),
             label: "Game master".into(),
-            audience: "all".into(),
+            audience: sse_core::access::GM.into(),
             authority: Authority::Gm,
             may_send: reg.names(),
             auto_approve: vec![],
+            roles: vec![],
             program: None,
             rest: BTreeMap::new(),
         }
     }
-    /// The shared table: sees `everyone`, may ask the GM to set a value.
+    /// The shared table: sees `everyone`, may ask the GM to set a value or
+    /// type a name over anything (GU3d: players rename features by over-typing).
     pub fn table() -> Seat {
         Seat {
             id: "table".into(),
             label: "Table".into(),
             audience: "everyone".into(),
             authority: Authority::Player,
-            may_send: vec!["set_value".into()],
+            may_send: vec!["set_value".into(), "rename".into()],
             auto_approve: vec![],
+            roles: vec![],
             program: None,
             rest: BTreeMap::new(),
         }
@@ -593,11 +698,12 @@ pub fn decide(
     if seat.authority == Authority::Gm {
         return Decision::Apply;
     }
-    if kind == "set_value" {
-        let f = intent["field"].as_str().unwrap_or("");
-        if f == "observe" || f.starts_with("observe.") {
-            return refuse("what players know is set by the game master");
-        }
+    if kind == "set_value" && gm_field(intent["field"].as_str().unwrap_or("")) {
+        return refuse("what players know is set by the game master");
+    }
+    let (gate, why) = gate_of(k);
+    if gate == IntentGate::Gm {
+        return refuse(why);
     }
     if k.applied_by == AppliedBy::Session && seat.program.is_some() {
         return refuse(format!("a program cannot send {kind}"));
@@ -617,7 +723,7 @@ pub fn decide(
             label(seat)
         ));
     }
-    if k.doc.never_auto {
+    if gate == IntentGate::Ask {
         return Decision::AskGm;
     }
     if kind == "add_note" && own_audience(seat, intent) {
@@ -748,6 +854,17 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
             }
             r
         }
+        "rename" => {
+            let mut r = serde_json::json!({
+                "op": "rename", "address": o["address"], "at_s": secs(&o["at_yr"])
+            });
+            for k in ["text", "layer"] {
+                if let Some(v) = o.get(k).filter(|v| !v.is_null()) {
+                    r[k] = v.clone();
+                }
+            }
+            r
+        }
         "undo_known" => serde_json::json!({
             "op": "undo_known", "undo": o["undo"], "at_s": secs(&o["at_yr"])
         }),
@@ -838,6 +955,9 @@ pub fn check_seats(reg: &IntentRegistry, seats: &[Seat]) -> Vec<String> {
                     a.intent
                 ));
             }
+        }
+        if let Err(why) = sse_core::access::seat_audience(s.authority, &s.audience) {
+            out.push(format!("seat {}: {why}", label(s)));
         }
         if s.program.is_some() && s.authority == Authority::Gm {
             out.push(format!(

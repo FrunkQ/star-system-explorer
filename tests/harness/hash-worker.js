@@ -19,7 +19,10 @@ onmessage = async () => {
     const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
     await init();
     // BP1: the kernel compiles in no pack text; hand it the built-in files first.
-    provideBuiltin(wasm, await files);
+    const b = await files;
+    provideBuiltin(wasm, b.texts);
+    // L7: and every on-demand file (measured heights), so a read of a real world answers as natively.
+    for (const [path, url] of b.onDemand) wasm.provide_on_demand(path, new Uint8Array(await (await fetch(url)).arrayBuffer()));
     const t0 = performance.now(); // display only; never enters a hash
     const report = wasm.harness_run();
     const ms = performance.now() - t0;

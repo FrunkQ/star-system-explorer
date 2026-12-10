@@ -195,9 +195,10 @@ pub struct Campaign {
 }
 
 /// "Bodies tagged `tag` are shown to `audience` through view `view`."
-/// `audience` may be `*` (every audience but the GM's), and `tag` may name the
-/// audience as `{audience}`: one rule `* / discovered:{audience} / scanned`
-/// covers every empire.
+/// `audience` may be `players` (every audience but the GM's,
+/// `sse_core::access::PLAYERS`), and `tag` may name the audience as
+/// `{audience}`: one rule `players / discovered:{audience} / scanned` covers
+/// every empire.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct TagGrant {
     pub audience: String,
@@ -208,7 +209,7 @@ pub struct TagGrant {
 impl TagGrant {
     /// The tag this rule looks for when serving `audience`, if it applies to it.
     pub fn tag_for(&self, audience: &str) -> Option<String> {
-        (self.audience == "*" || self.audience == audience)
+        sse_core::access::rule_applies(&self.audience, audience)
             .then(|| self.tag.replace("{audience}", audience))
     }
 }

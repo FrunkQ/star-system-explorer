@@ -42,6 +42,7 @@ pub(crate) fn import_v3(save: &str, universe_id: Option<&str>, reconstruct: Opti
         universe: im.universe.to_string(),
         facts: v["facts"].take(),
         report: v["report"].take(),
+        record: v["record"].take(),
         reconstructed,
     })
 }

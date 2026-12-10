@@ -36,6 +36,9 @@ async function inNode() {
   wasm.initSync({ module: readFileSync(join(here, "pkg/sse_wasm_bg.wasm")) });
   // BP1: the kernel compiles in no pack text; hand it the built-in files from the repo.
   for (const p of JSON.parse(wasm.builtin_missing())) wasm.provide_builtin(p, readFileSync(join(here, "../..", p), "utf8"));
+// L7: and every on-demand file (measured heights), so a read of a real world answers as natively.
+for (const p of readFileSync(join(here, "../..", "crates/sse-builtin/on-demand.txt"), "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")))
+  wasm.provide_on_demand(p, readFileSync(join(here, "../..", p)));
   const results = await runBench(wasm, doc, { runs, only });
   const c = cpus();
   const device = { user_agent: `Node ${process.version}`, platform: process.platform, cores: c.length, cpu: c[0]?.model, memory_gb: Math.round(totalmem() / 2 ** 30), screen: "none", pixel_ratio: 1, gpu: { backend: "none" }, reduced_motion: false };

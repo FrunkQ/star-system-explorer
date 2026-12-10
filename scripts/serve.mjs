@@ -1,4 +1,5 @@
-// Minimal static server: node scripts/serve.mjs <dir> [port]
+// Minimal static server: node scripts/serve.mjs <dir> [port]. Port 0 takes a free one; the first line says which
+// (tests/ui/harness.mjs reads it, so a test never waits on a guess or collides with another on a random port).
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, extname, normalize, resolve } from "node:path";
@@ -11,7 +12,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "applic
 // reports is appended to that file as one JSON line, for a sweep of the screens under the policy.
 const log = process.env.CSP_LOG;
 const policy = log ? `${CSP}; report-uri /__csp-report` : CSP;
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   if (log && req.method === "POST" && req.url === "/__csp-report") {
     let b = "";
     req.on("data", (c) => (b += c));
@@ -26,4 +27,5 @@ createServer(async (req, res) => {
   let body;
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
   res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "content-security-policy": policy }).end(body);
-}).listen(port, () => console.log(`serving ${root} at http://localhost:${port}/`));
+});
+server.listen(port, () => console.log(`serving ${root} at http://localhost:${server.address().port}/`));

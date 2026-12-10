@@ -1,7 +1,7 @@
 //! `ship_sums` (SS1): the one set of ship sums every screen reads. The
 //! sums are sse-nav's (`sums`, `build`), each figure its block's; this file
 //! only gathers what they read: the parts palette and ship rules in force,
-//! and how the master data sheet stores each fuel and rates each alloy.
+//! and how the master data sheet stores each fuel (its reactant mix) and rates each alloy.
 
 use crate::protocol::Response;
 use crate::{err, nav};
@@ -17,35 +17,20 @@ fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a
     r.row(table, id)
 }
 
-/// How the sheet stores a fuel: its mixture `fuel-<id>` mixed by mass, each
-/// substance at its liquid density. A fuel with no mixture row, or a part
-/// with no density, is left out (its tanks are not sized).
+/// How the sheet stores a fuel: its reactant mix (`sse_nav::mix::stores`),
+/// each reactant by mass at its usual ratio and stored density. A fuel that
+/// is no mix, or a part with no density (antimatter), is left out (its tanks
+/// are not sized).
 fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>> {
-    let mix = row(r, "mixtures", &format!("fuel-{fuel}"))?;
-    if mix
-        .get("by")
-        .and_then(J::as_str)
-        .is_some_and(|b| b != "mass")
-    {
-        return None;
-    }
-    let recipe = mix.get("recipe")?.as_object()?;
-    let mut out = vec![];
-    for (id, share) in recipe {
-        let sub = row(r, "substances", id)?;
-        let d = &sub.get("phases")?["density_liquid"];
-        let v = d["v"].as_f64().filter(|v| *v > 0.0)?;
-        let plain = sub
-            .get("names")
-            .and_then(|n| n["plain"].as_str())
-            .unwrap_or(id);
-        out.push(StoredPart {
-            name: format!("liquid {plain}"),
-            share: share.as_f64()?,
-            kg_m3: v,
-            src: d["src"].as_str().unwrap_or("").into(),
-        });
-    }
+    let out: Vec<StoredPart> = sse_nav::mix::stores(r, fuel)?
+        .into_iter()
+        .map(|s| StoredPart {
+            name: s.name,
+            share: s.share,
+            kg_m3: s.kg_m3,
+            src: s.src,
+        })
+        .collect();
     (!out.is_empty()).then_some(out)
 }
 
@@ -160,6 +145,11 @@ pub(crate) fn answer(
         "needs": needs,
         "blocks": sums::blocks(),
     });
+    if !ship.sensors.is_empty() {
+        let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
+        out["sensors"] = J::Array(list);
+        out["bands"] = json!(bands);
+    }
     if let Some(t) = totals {
         out["totals"] = serde_json::to_value(t).expect("totals");
     }
@@ -226,11 +216,7 @@ impl crate::Kernel {
             None => None,
         };
         let (ship, build) = match &kept {
-            Some(d) => match &d.made {
-                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
-                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
-                sse_nav::design::Made::Of(id) => (Some(J::String(id.clone())), None),
-            },
+            Some(d) => d.ship_or_build(),
             None => (ship, build),
         };
         let mut sums = answer(
@@ -239,7 +225,8 @@ impl crate::Kernel {
             Ask {
                 ship: ship.as_ref(),
                 build: build.as_ref(),
-                year,
+                // A kept design is read at its own year unless the ask names one.
+                year: year.or(kept.as_ref().and_then(|d| d.year).map(|y| y as f64)),
                 shell_m2,
                 waste_per_jet,
                 legs: legs.as_deref(),
@@ -251,6 +238,17 @@ impl crate::Kernel {
         )?;
         if let Some(d) = &kept {
             sums["design"] = d.about();
+            // YD19: each of its states, summed as it stands.
+            if !d.states.is_empty() {
+                let year = year.or(d.year.map(|y| y as f64));
+                sums["states"] = crate::ship_states::sums(
+                    d,
+                    &sse_physics::read::<ShipParts>(),
+                    &self.observe.reference,
+                    year,
+                    &sums,
+                )?;
+            }
         }
         Ok(Response::ShipSumsAre { sums })
     }
@@ -261,18 +259,93 @@ impl crate::Kernel {
         id: &str,
         at_s: Option<i64>,
     ) -> Result<sse_nav::design::Design, Response> {
-        let u = self.universe()?;
         let at = sse_chronicle::UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-        let r = sse_record::designs::design_at(u.chronicle.events(), at, id).ok_or_else(|| {
-            err(
-                "unknown_design",
-                format!("no ship design {id:?} kept by then"),
-            )
-        })?;
+        // The campaign's own design first, else a pack's (YD0, `designs`).
+        let kept = match self.universe() {
+            Ok(u) => sse_record::designs::design_at(u.chronicle.events(), at, id),
+            Err(_) => None,
+        };
+        let Some(r) = kept else {
+            return sse_physics::read::<ShipParts>()
+                .designs
+                .get(id)
+                .cloned()
+                .ok_or_else(|| {
+                    err(
+                        "unknown_design",
+                        format!("no ship design {id:?} kept by then or carried by a pack"),
+                    )
+                });
+        };
         let v: J = serde_json::from_str(&r.design)
             .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
         sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))
     }
+}
+
+/// SN1: what each fitted sensor is and sees. A kind is one instrument or a
+/// suite of them (`instruments`, a setting's combined sensor pack); each
+/// instrument's view bands are what its wavelength span or method catches
+/// (`sse_sense::bands_seen`), so a ship's lenses are its sensors'. Returns
+/// each mount and the bands the whole ship sees, in the view bands' order.
+fn sensors_of(
+    mounts: &[sse_nav::SensorMount],
+    kinds: &BTreeMap<String, J>,
+) -> (Vec<J>, Vec<String>) {
+    let vb = sse_sense::base_view_bands().unwrap_or(sse_sense::ViewBands {
+        bands: vec![],
+        fields: BTreeMap::new(),
+    });
+    let mut seen: Vec<String> = vec![];
+    let mut out = vec![];
+    for m in mounts {
+        let Some(k) = kinds.get(&m.kind) else {
+            out.push(json!({"kind": m.kind, "count": m.count,
+                "why": format!("no sensor kind {:?} in the packs in force", m.kind)}));
+            continue;
+        };
+        let raw: Vec<&J> = match (&k["instruments"], &k["instrument"]) {
+            (J::Array(a), _) => a.iter().collect(),
+            (_, i @ J::Object(_)) => vec![i],
+            _ => vec![],
+        };
+        let mut instruments = vec![];
+        let mut problems = vec![];
+        for i in raw {
+            match serde_json::from_value::<sse_sense::Sensor>(i.clone()) {
+                Ok(s) => {
+                    let b = sse_sense::bands_seen(&s, &vb);
+                    for x in &b {
+                        if !seen.contains(x) {
+                            seen.push(x.clone());
+                        }
+                    }
+                    instruments.push(json!({"name": s.name, "method": s.method,
+                        "from_m": s.from_m, "to_m": s.to_m, "bands": b}));
+                }
+                Err(e) => problems.push(format!("an instrument does not read: {e}")),
+            }
+        }
+        let mut row = json!({"kind": m.kind, "label": k["label"], "count": m.count,
+            "instruments": instruments});
+        for key in ["range_band", "range_m", "source"] {
+            if !k[key].is_null() {
+                row[key] = k[key].clone();
+            }
+        }
+        if !problems.is_empty() {
+            row["why"] = json!(problems.join("; "));
+        }
+        out.push(row);
+    }
+    let order: Vec<&str> = vb
+        .bands
+        .iter()
+        .map(|b| b.id.as_str())
+        .chain(vb.fields.values().map(String::as_str))
+        .collect();
+    seen.sort_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
+    (out, seen)
 }
 
 impl crate::Kernel {

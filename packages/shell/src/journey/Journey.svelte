@@ -16,11 +16,14 @@
   and settles at the next rest; a level without one holds before its seam as before. Played for film (`film`, or
   `film=1` in the link) it never shows a coarse picture and holds until each level is proper.
 
-  Levels drawn so far: the cosmic web and the galaxies nearby. The galaxy, local stars, system, world and site follow
-  in later parts; a level not drawn here is passed over and says why on the place line.
+  Levels drawn so far: the cosmic web, the galaxies nearby and our galaxy (carried by its camera port, step E, closing in
+  on the star cell the system sits in). Local stars is held (no view yet) and passed over, saying why on the place
+  line. Below the galaxy the journey hands over (`handover`): it fades away onto the chart room behind it, which was
+  opened on the destination at the start and has been reading it all along, so the last level is the place's own
+  screen, already drawn ("the tracks laid in front of the train").
 -->
 <script lang="ts" module>
-  import { BuildTimes } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, BuildTimes } from "../../../ui-contract/src/index.ts";
   // How long each level's reads took on this device, for this visit only (design 6A: "it knows how long").
   const times = new BuildTimes();
 </script>
@@ -29,15 +32,41 @@
   import { onDestroy } from "svelte";
   import Nearby from "../../../views/cluster-map/src/Nearby.svelte";
   import JourneyWeb from "./JourneyWeb.svelte";
+  import JourneyGalaxy from "./JourneyGalaxy.svelte";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { ZOOM_IN_FROM, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, constant, ZOOM_IN_FROM, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
-  let { session, to = "cluster", approach = ZOOM_IN_FROM, film = false, onclose }: { session: ViewSession; to?: LadderRung; approach?: Approach; film?: boolean; onclose: () => void } = $props();
+  let {
+    session,
+    to = "cluster",
+    system = "",
+    handover = false,
+    approach = ZOOM_IN_FROM,
+    film = false,
+    onclose,
+  }: {
+    session: ViewSession;
+    to?: LadderRung;
+    /** The system the journey goes to (its address): the galaxy level closes in on the star cell it sits in. */
+    system?: string;
+    /** The destination lies below the levels drawn here: at the end, fade onto the chart room behind (which shows it). */
+    handover?: boolean;
+    approach?: Approach;
+    film?: boolean;
+    onclose: () => void;
+  } = $props();
 
-  /** The levels this player can draw today. */
-  const DRAWS: readonly LadderRung[] = ["web", "cluster"];
+  /** The levels this player can draw today (the galaxy only with a system to close in on). */
+  const DRAWS: readonly LadderRung[] = $derived(system ? ["web", "cluster", "galaxy"] : ["web", "cluster"]);
+  const lowest = $derived(DRAWS[DRAWS.length - 1]!);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : "cluster", approach: { ...approach, from: "web" }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced }));
+  /** Handing over below the galaxy, the journey closes in on the system's neighbourhood before it fades: a few
+   * kiloparsecs across, about as close as the galaxy's picture still says something (its face is drawn a few hundred
+   * parsecs a pixel). Local stars, the level that would carry on from here, has no view yet. */
+  const HANDOVER_END_M = 3e3 * constant("pc");
+  /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
+  let closeIn = $state(false);
+  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from: "web" }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
   let t = $state(0);
@@ -77,8 +106,9 @@
   const host = { hot: false, data_saver: typeof navigator !== "undefined" && !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData, memory_over: false, asked: true };
   let failed = $state<string | null>(null);
 
-  // The clock of the journey: real seconds, camera travel only (never the campaign's clock).
-  let raf = 0;
+  // The clock of the journey: the picture time's seconds (CLK4; real seconds unless held and stepped for film), camera
+  // travel only (never the campaign's clock).
+  let raf = () => {};
   let last = 0;
   let waiting = $state<number | null>(null);
   // The start level's slow turn while the way down gets ready, radians about the page's up (not under reduced motion).
@@ -96,10 +126,10 @@
     if (resting || turn !== 0) turn = startTurn(turn, dt, resting);
     if (now - clock > 250) clock = now;
     last = now;
-    raf = requestAnimationFrame(tick);
+    raf = pictureFrame(tick);
   }
-  raf = requestAnimationFrame(tick);
-  onDestroy(() => cancelAnimationFrame(raf));
+  raf = pictureFrame(tick);
+  onDestroy(() => raf());
 
   const frame = $derived(plan ? journeyAt(plan, t) : null);
   // The warm-up: the next level to read, one at a time in the order the journey needs them.
@@ -144,6 +174,15 @@
   };
   const atStop = $derived(!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1));
   const done = $derived(!!frame?.done);
+  // The hand-over: at the end, the journey fades away onto the chart room behind it (the destination's own screen,
+  // read since the start), then closes. Under reduced motion the fade is the plain one used everywhere else.
+  const HANDOVER_MS = reduced ? REDUCED_FADE_S * 1000 : 800;
+  let leaving = $state(false);
+  $effect(() => {
+    if (!handover || !done || leaving) return;
+    leaving = true;
+    setTimeout(onclose, HANDOVER_MS);
+  });
   const width = $derived(frame ? widthLine(frame.width_m) : null);
 
   let box = $state(0);
@@ -189,7 +228,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" aria-label="Zoom in from the cosmic web" data-journey-player data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving style:--handover-ms="{HANDOVER_MS}ms" aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button
@@ -225,6 +264,8 @@
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
               <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} onready={readyOf(i)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
+            {:else if e.rung === "galaxy"}
+              <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={camFor(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
               <Nearby {session} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
@@ -234,7 +275,7 @@
         {#if frame?.stop && atStop}
           <div class="caption" data-journey-caption>
             <b>{RUNG_WORDS[frame.rung]}</b>
-            <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : "Press Zoom in, or Space, to travel down to the galaxies around our own.") : "Press Go on to travel on."}</span>
+            <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : `Press Zoom in, or Space, to travel down to ${handover ? "the place" : RUNG_WORDS[plan.path.at(-1)!.rung].toLowerCase()}.`) : "Press Go on to travel on."}</span>
             {#if waitLine && t === 0}<span class="wait" data-journey-wait>{waitLine}</span>{/if}
           </div>
         {/if}
@@ -257,6 +298,11 @@
     flex-direction: column;
     background: var(--sse-ground);
     color: var(--sse-ink);
+  }
+  .journey.leaving {
+    opacity: 0;
+    transition: opacity var(--handover-ms) ease-in;
+    pointer-events: none;
   }
   .line {
     display: flex;

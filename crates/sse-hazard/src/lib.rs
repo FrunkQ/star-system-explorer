@@ -1084,7 +1084,7 @@ pub fn solar_system_ask(
     let id = id.strip_prefix("sol/").unwrap_or(id);
     let v: serde_json::Value = serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json"))
         .map_err(|e| format!("base-sol: {e}"))?;
-    let b = v["provides"]["other"]["sol"]["bodies"]
+    let b = v["provides"]["other"]["systems"]["sol"]["bodies"]
         .as_array()
         .ok_or("base-sol has no bodies")?
         .iter()

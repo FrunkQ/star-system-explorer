@@ -5,37 +5,24 @@
 // every legend entry opens its why; Science depth names the model and its stand-ins. Mars says it has no field facts
 // yet. The Night chart inks the lines too. On a phone nothing runs off the side. Nothing is written.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { depth, go, more, view, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 const magBand = async (page) => {
   if ((await page.locator("[data-view-controls]").getAttribute("data-band")) !== "mag") await view(page, "Field", "On");
 };
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const shot = shooter(screens, { settle: 500 });
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = pinClock(await chromium.launch());
     const gm = await (await browser.newContext({ viewport })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    const errors = collectErrors(gm);
+    await startAt(gm, base, "sol");
     const pick = async (name) => {
       const b = gm.locator(`.area-chart .body[aria-label^="${name},"]`).first();
       await b.waitFor({ timeout: 20000 });
@@ -49,7 +36,8 @@ try {
     // Mag is a Band in the one view controls (Alex, 23 Nov): it replaces the globe with the field.
     await magBand(gm);
     await gm.waitForSelector('[data-mag="lines"]', { timeout: 20000 });
-    assert.equal(await gm.locator(".globe").isVisible(), false, "Mag replaces the picture");
+    // The Body screen's own globe: the side card draws a globe of its own (one as soon as a quick picture is in).
+    assert.equal(await gm.locator(".body[data-body] > .top > .globe").isVisible(), false, "Mag replaces the picture");
     const cut = gm.locator("[data-mag-cut]");
     const closed = await cut.locator('path.line[data-kind="closed"]').count();
     const open = await cut.locator("path.line.open").count();

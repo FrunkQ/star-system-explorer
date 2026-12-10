@@ -11,7 +11,7 @@
 // to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
-import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
+import { clockAt, pageFrame, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Pose } from "../../../ui-contract/src/index.ts";
 import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
 import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
@@ -48,7 +48,8 @@ export type StageDevice = Device;
 
 /** What the level's `frame` is told. */
 export interface StageFrame {
-  /** performance.now() at this frame. */
+  /** The picture time at this frame (ui-contract picture-time.ts, CLK4): the page's time while running, the stepped
+   * time while held. Anything that moves reads this, never the page's clock. */
   now: number;
   /** The picture clock's seconds since the campaign's epoch (CLK1), null with no clock. */
   clock_s: number | null;
@@ -228,8 +229,13 @@ export function createStage(o: StageOptions): Stage {
   const deviceKnown = new Promise<Device | null>((res) => (deviceReady = res));
   let backend: StageStatus["backend"] = "starting";
   let reason = "";
-  let raf = 0;
+  // The next frame asked of the picture time (CLK4): a cancel, or null when none is asked.
+  let raf: (() => void) | null = null;
+  // The picture time of the last frame drawn: rest frames sharpen that same moment.
+  let lastNow: number | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
+  // The next rest frame (a cancel), on the screen's frame in page time, not picture time: a held picture still sharpens.
+  let restFrame: (() => void) | null = null;
   let frames = 0;
   let workMs = 0;
   let lastFrame: { scene: StageScene; camera: StageCamera; css_w: number; css_h: number } | null = null;
@@ -396,6 +402,7 @@ export function createStage(o: StageOptions): Stage {
   /** Draw one frame: `step` is the rest frame (its index in the running mean and its jitter), or null while moving. */
   function drawOne(now: number, step: RestStep | null, big2d?: HTMLCanvasElement): boolean {
     if (step === null) travelStep(now);
+    lastNow = now;
     const k = step?.k ?? null;
     const jitter = step?.jitter;
     const f0 = frameInfo(now, k !== null && k > 0);
@@ -481,13 +488,17 @@ export function createStage(o: StageOptions): Stage {
   // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
   let rested = 0;
   let slowTimer: ReturnType<typeof setTimeout> | null = null;
+  /** One frame at the picture time's `now` (CLK4): the screen's frame while running, the step's while held. The
+   * frame's period, the governor and the rest clock are timed on the page's own clock (`wall`). */
   function tick(now: number) {
-    raf = 0;
+    raf = null;
     if (disposed || held) return;
     const moving = running();
     // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
     const afterRest = rested > 0;
-    const period = runningSince === null || afterRest ? 0 : now - runningSince;
+    const wall = performance.now();
+    // Held, frames come at the pace of the steps (a film being captured), which says nothing of the frame itself.
+    const period = runningSince === null || afterRest || pictureTime.held() ? 0 : wall - runningSince;
     runningSince = null;
     rested = 0;
     const drew = drawOne(now, null);
@@ -498,12 +509,12 @@ export function createStage(o: StageOptions): Stage {
       // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
       // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
       // e2e: 14 s to open the Show chip, 7 Dec 2026).
-      if (run && afterRest) run.rest.moved(now);
+      if (run && afterRest) run.rest.moved(wall);
       else if (run) {
         const took = gpu?.gpuMs ?? workMs;
-        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, now);
+        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, wall);
       }
-      ownRest.moved(now);
+      ownRest.moved(wall);
       stopRest();
       layer?.hide();
       markRest();
@@ -511,12 +522,13 @@ export function createStage(o: StageOptions): Stage {
     }
     tell();
     if (moving) {
-      if (drew) runningSince = now;
+      if (drew) runningSince = wall;
       // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
       // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
       // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
       // an idle wait of two of their periods.
-      const wait = drew && !afterRest && period > 0 && run?.floorSlow ? Math.min(1500, 2 * period) : 0;
+      // Never while held: a stepped picture draws on each step, and a wait would miss one.
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow && !pictureTime.held() ? Math.min(1500, 2 * period) : 0;
       if (wait > 0) {
         rested = wait;
         if (slowTimer) clearTimeout(slowTimer);
@@ -538,6 +550,7 @@ export function createStage(o: StageOptions): Stage {
 
   function stopRest() {
     if (restTimer) (clearTimeout(restTimer), (restTimer = null));
+    if (restFrame) (restFrame(), (restFrame = null));
   }
 
   function scheduleRest() {
@@ -556,6 +569,7 @@ export function createStage(o: StageOptions): Stage {
 
   function restStep() {
     restTimer = null;
+    restFrame = null;
     if (disposed || held || running()) return;
     const r = rest();
     const now = performance.now();
@@ -574,7 +588,7 @@ export function createStage(o: StageOptions): Stage {
       const live = backend === "canvas2d" ? canvas2d : canvas;
       if (!live) return;
       const big = backend === "canvas2d" ? doc.createElement("canvas") : undefined;
-      if (!drawOne(now, backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
+      if (!drawOne(lastNow ?? pictureNow(), backend === "canvas2d" ? { k: step.k, jitter: [0, 0] } : step, big)) return;
       const host = live.parentElement ?? o.host;
       if (!layer) {
         if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -582,17 +596,26 @@ export function createStage(o: StageOptions): Stage {
       }
       layer.cover(live);
       layer.add(big ?? live, step.k, live.width, live.height);
-    } else if (!drawOne(now, step)) return;
+    } else if (!drawOne(lastNow ?? pictureNow(), step)) return;
     r.done(performance.now(), performance.now() - t0);
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
     tell();
-    if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
-    else (tell(true), checkSettled());
+    // The next rest frame waits for the screen's next frame, not a bare timer. The browser gives the next frame only once
+    // the GPU has taken the last, so rest frames go at the speed the GPU really draws them. On a timer, the processor's
+    // share of each frame (a few milliseconds) set the pace: on CI's software GPU, 16 rest frames were handed over in a
+    // quarter of a second. The GPU then spent about 7 s drawing them, and the page answered nothing meanwhile
+    // (9 Dec 2026: the run-through test's first night frame on the Moon).
+    // A slow frame (a GPU in software): the next also waits as long as the last took, so the page answers between them.
+    if (r.state === "sharpening") {
+      const wait = r.dueIn(performance.now());
+      if (wait > 0) restTimer = setTimeout(() => ((restTimer = null), (restFrame = pageFrame(restStep))), wait);
+      else restFrame = pageFrame(restStep);
+    } else (tell(true), checkSettled());
   }
 
   function kick() {
-    if (!raf && !disposed && !held && typeof requestAnimationFrame === "function") raf = requestAnimationFrame(tick);
+    if (!raf && !disposed && !held) raf = pictureFrame(tick);
   }
 
   function invalidate() {
@@ -795,7 +818,8 @@ export function createStage(o: StageOptions): Stage {
       for (const w of settleWaiters) w.res();
       settleWaiters = [];
       if (settlePoll) clearTimeout(settlePoll);
-      if (raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+      raf?.();
+      raf = null;
       if (slowTimer) clearTimeout(slowTimer);
       stopRest();
       ro?.disconnect();

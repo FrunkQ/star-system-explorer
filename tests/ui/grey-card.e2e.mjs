@@ -3,15 +3,13 @@
 // default (PQ18 b, Alex 2 Dec 2026) and through AgX with ?tone=classic. Builds tests/ui/grey-card/ with Vite into a
 // temporary folder and reads the ball's centre in headless Chromium (WebGL2). Usage: node tests/ui/grey-card.e2e.mjs
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const toLinear = (b) => {
   const c = b / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -22,9 +20,8 @@ const neutral = (x) => x - (x < 0.08 ? x - 6.25 * x * x : 0.04);
 
 const dir = mkdtempSync(join(tmpdir(), "grey-card-"));
 await build({ root: "tests/ui/grey-card", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 9000 } });
-const port = 9700 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 try {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 64, height: 64 } });

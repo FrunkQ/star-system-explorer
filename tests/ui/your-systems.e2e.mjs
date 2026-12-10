@@ -5,35 +5,25 @@
 // Resting on a system shows what it holds (stars, planets, moons...) without opening it; pressing one opens it.
 // Night chart and phone (no sideways scroll) too.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const sample = JSON.parse(readFileSync("packages/shell/src/documents/sample-sol.v3.json", "utf8"));
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n, full = false) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: full }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
     // Two systems into the campaign: one grown, one from the sample V3 save (a starmap with positions).
@@ -55,7 +45,7 @@ try {
     await dlg.locator("input[type=file]").setInputFiles({ name: "starmap.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...sample, systems: [sample.systems[0], twin] })) });
     await dlg.getByLabel("Import report").waitFor({ timeout: 8000 });
     await dlg.getByRole("button", { name: /Add (this system|these systems|them|.*) to the campaign/ }).first().click();
-    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@1"), null, { timeout: 15000 });
+    await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.endsWith("sys:@sn-sol"), null, { timeout: 15000 });
 
     // Your systems, the galaxy scale's second instrument (a link to it, as the place line writes one).
     await gm.evaluate(() => (location.hash = "#chart/galaxy~systems"));

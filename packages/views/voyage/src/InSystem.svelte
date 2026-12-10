@@ -211,7 +211,9 @@
       return [{ i, l, d: `M ${x1} ${AXIS_Y} Q ${(x1 + x2) / 2} ${AXIS_Y - lift * 2} ${x2} ${AXIS_Y}` }];
     }),
   );
-  const nameOf = (a: string) => at(a)?.name ?? a;
+  // A place's name from the plan's places, else from the chart: a name never waits on a plan (the plan is asked again
+  // after a change to the flight and is gone a moment meanwhile, so "Put back" said the body's address, 8 Dec 2026).
+  const nameOf = (a: string) => at(a)?.name ?? scene.subjects.find((x) => x.address === a)?.label ?? a;
   // What the ship can do where the voyage ends: an adopted system's own record on the GM's seat (its air), else the chart's system.
   const atAsk = $derived.by((): ShipAtWorldAsk | null => {
     const dest = v?.to;
@@ -370,6 +372,8 @@
     aim = p.default_aim;
   }
   let flyNote = $state<string | null>(null);
+  // The course the flight computer shows (recommended, or opened in full), drawn on the map (FL3).
+  let shownCourse = $state.raw<Course | null>(null);
   let committing = $state(false);
   /** Fly this (TV15): the chosen course committed through the one door (`flyParty`, kernel `commit_flight`). */
   async function flyCourse(row: CourseRow, cand: Course | undefined, _rp: RoutePlan) {
@@ -577,6 +581,7 @@
       worldName={nameOf((purpose === "move" ? moveWorld : to) ?? "")}
       placesAsk={purpose === "move" ? moveAsk : !live && computerOn ? placesAsk : null}
       picked={purpose === "move" ? null : placeKey}
+      course={purpose !== "move" && computerOn && !live ? (shownCourse?.track ?? null) : null}
       {gm}
       moving={moveName}
       onworld={(a) => (purpose === "move" ? fromScene.bodies.some((b) => b.address === a) && (moveWorld = a) : pickOnMap(a))}
@@ -633,7 +638,7 @@
     {#if !live && computerOn}
       <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
       {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}
-      <FlightComputer {ctx} ask={computerAsk} nav={fromScene.nav} {nameOf} starName={scene.subjects.find((x) => x.kind === "star" && !x.orbit)?.label} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} />
+      <FlightComputer {ctx} ask={computerAsk} nav={fromScene.nav} {nameOf} starName={scene.subjects.find((x) => x.kind === "star" && !x.orbit)?.label} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} oncourse={(c) => (shownCourse = c)} />
       <h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>
     {/if}
     {#if !live}

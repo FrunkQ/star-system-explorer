@@ -80,6 +80,16 @@ attribute before the station sums answered, and failed one run in three locally)
 the palette unseen. The gate is the kernel test `a_pack_s_ship_rules_reach_the_ship_sums_and_a_bad_part_is_refused`,
 which was seen red without the check. A freshly bundled Sol today still loads.
 
+## Pack contract sse.pack/2 (PC1)
+
+Done before the key table freezes, so packs break once. The full rules are in `design/SSE4-pack-contract.md`.
+- `format: "sse.pack/2"` is the contract version. `kernel_range` is an optional label. Unknown manifest fields are refused, so nothing escapes the content hash.
+- Ids are dot segments of `[a-z0-9-]`, at least two. `sse.` is official, `campaign.` and `local.` are reserved (the campaign GM pack is `local.c-<uuid>`). A non-`sse` pack names new entries under its own first segment.
+- Fingerprint `id@version#<hex>`: `PackManifest::fingerprint`, kernel op `pack_fingerprint` (given packs, or the loaded stack).
+- Keys renamed: `sol` and the starter systems into `systems` (by id), `rules` to `tag_rules`, `credit` to `credits`, `waiting` to `proposed_craft`; base-names' notice moved into `about`.
+- Traveller: LICENCE.md covers pack.json and the build script's tables; `OGL-1.0a.txt` holds the licence and Section 15.
+- Goldens: only stack and pack hashes move (the format string and renamed keys are in every manifest).
+
 ## How to read settings through the door
 
 1. Give the key a row in `pack-contents.json` `keys` (sorted), with its floor if a built-in pack supplies it.

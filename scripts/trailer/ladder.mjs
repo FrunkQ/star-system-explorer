@@ -30,6 +30,7 @@ import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { GPU_ARGS, openSol, clockScript, at } from "./match-frame.mjs";
+import { kernelAsk as askKernel } from "../../tests/ui/nav.mjs";
 import { RUNGS, STYLES, LADDER_DATE, POI_WORLDS, poiStandOff, onTheGround, worldLink } from "./ladder-rungs.mjs";
 import { POI_SCAN, pickPois, poisFromGroundRead, poiWords } from "../../packages/ui-contract/src/points-of-interest.ts";
 
@@ -199,6 +200,8 @@ await context.addInitScript(clockScript(at(LADDER_DATE)));
 const page = await context.newPage();
 const workers = [];
 page.on("worker", (w) => workers.push(w));
+/** One kernel request in the page's own kernel worker (tests/ui/nav.mjs). */
+const kernelAsk = (req) => askKernel(workers, req);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message.split("\n")[0]));
 const t0 = Date.now();
@@ -289,28 +292,6 @@ try {
 }
 const n = (f) => report.shots.filter(f).length;
 console.log(`${n((x) => x.shown)} pictures, ${n((x) => x.offered === false)} styles not offered, ${n((x) => x.shown === false && x.offered !== false && !x.missing)} failed, ${n((x) => x.missing)} rungs with no view, ${n((x) => x.changed)} changed, in ${report.seconds} s; ${join(out, "sheet.png")}`);
-
-/** One kernel request, asked inside the page's own kernel worker (as the shell's session asks it), so the scan reads
- * exactly the world the page draws. The worker answers by postMessage; the answer to this id is kept here. */
-async function kernelAsk(req) {
-  // The newest kernel worker: a landing link is a page load, which starts a new one.
-  const w = [...workers].reverse().find((x) => /kernel/.test(x.url())) ?? workers.at(-1);
-  if (!w) throw new Error("no kernel worker on the page");
-  const text = await w.evaluate(async (r) => {
-    const id = 2e9 + Math.floor(Math.random() * 1e6);
-    const was = globalThis.postMessage;
-    const got = new Promise((res) => {
-      globalThis.postMessage = (m, ...rest) => (m && m.id === id ? res(m.response) : was.call(globalThis, m, ...rest));
-    });
-    globalThis.dispatchEvent(new MessageEvent("message", { data: { kind: "call", id, request: JSON.stringify(r) } }));
-    try {
-      return await Promise.race([got, new Promise((res) => setTimeout(() => res('{"type":"error","message":"no answer in 3 minutes"}'), 180000))]);
-    } finally {
-      globalThis.postMessage = was;
-    }
-  }, req);
-  return JSON.parse(text);
-}
 
 /** Every labelled feature the region scans find on a world (points-of-interest.ts, the Land map's own reading). */
 async function scanWorld(ctx, w) {

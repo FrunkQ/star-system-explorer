@@ -1,0 +1,1899 @@
+{
+  "about": "Places for the free fan Expanse world pack, dated March 2351: just after Eros falls into Venus, the RPG core book's default start (Core p.227). Facts come from the Green Ronin Expanse RPG books, the novels and the TV show, written in our own words. Positions marked 'our pick' are placements we chose where no source gives one. Unofficial fan work; not endorsed by the authors, publishers or rights holders.",
+  "date": "2351-03",
+  "places": [
+    {
+      "id": "earth-un-hq",
+      "name": "UN Headquarters, New York",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 40.749,
+      "lon_deg": -73.968,
+      "location_note": "real site of today's UN headquarters; the books put the UN in New York",
+      "kind": "capital",
+      "owner": "un",
+      "population": null,
+      "population_src": "Earth about 30-31 billion (Core p.150); city figure not given",
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "government"
+      ],
+      "trade": "Policy, budgets and orders out; 30 billion people's petitions in.",
+      "at_start": "as-built",
+      "at_start_note": "Earth's capital; Earth-Mars relations soured in recent months (Core p.155).",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.150",
+        "Core p.146"
+      ],
+      "confidence": "H",
+      "about": "Thirty billion people's paperwork ends up in this tower, and a deputy undersecretary with a handbag of pistachios reads the worst of it. The corridors are saltier than the walled-off Atlantic outside."
+    },
+    {
+      "id": "the-hague",
+      "name": "The Hague",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 52.08,
+      "lon_deg": 4.31,
+      "location_note": "real place",
+      "kind": "city",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "government"
+      ],
+      "trade": "Court cases and filing in; rulings out.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.150"
+      ],
+      "confidence": "H",
+      "about": "The UN's courts and administrative offices, where the system's lawyers go when they can't afford to sue over a city on Venus."
+    },
+    {
+      "id": "baltimore",
+      "name": "Baltimore",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 39.29,
+      "lon_deg": -76.61,
+      "location_note": "real place",
+      "kind": "city",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "port"
+      ],
+      "trade": "Basic Assistance rations in; people with hard-earned survival skills out.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "The Churn",
+      "sources": [
+        "Core p.154",
+        "Core p.227",
+        "novella The Churn"
+      ],
+      "confidence": "H",
+      "about": "The Churn's home turf. Kids who grow up here learn every hard lesson before breakfast, and the ones who leave stay eerily calm in a crisis."
+    },
+    {
+      "id": "holden-farm",
+      "name": "Holden family co-op farm, Montana",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 46.9,
+      "lon_deg": -110.4,
+      "location_note": "Montana is named; the exact spot is our pick, not stated in any source",
+      "kind": "city",
+      "owner": "inner-civilian",
+      "population": 9,
+      "population_src": "Core p.151 (eight parents and Holden)",
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "food"
+      ],
+      "trade": "Crops out; one idealist XO out, a long time ago.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.151"
+      ],
+      "confidence": "H",
+      "about": "Twenty-two acres, eight parents and one tax-paid son who grew up believing everybody deserves to hear everything. The neighbours blame the fresh air."
+    },
+    {
+      "id": "pss-durham",
+      "name": "Pope-Sanchez Shipping head office, Durham",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 35.99,
+      "lon_deg": -78.9,
+      "location_note": "real place",
+      "kind": "city",
+      "owner": "pss",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "port"
+      ],
+      "trade": "Freight bookings, couriers and berths sold system-wide.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core adventure",
+      "sources": [
+        "Core p.243"
+      ],
+      "confidence": "H",
+      "about": "Where the cheerful Mars-to-Ceres adverts are written by people who have never seen a cargo hold, or the fourteen-hour detours on the Vesta run."
+    },
+    {
+      "id": "mao-kwik-nyc",
+      "name": "Mao-Kwikowski Mercantile, New York branch",
+      "body": "earth",
+      "where": "surface",
+      "lat_deg": 40.75,
+      "lon_deg": -73.98,
+      "location_note": "our pick, not stated in any source",
+      "kind": "city",
+      "owner": "mao-kwikowski",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 1.0,
+      "role": [
+        "government"
+      ],
+      "trade": "Contracts, lawyers and shipping orders.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.41-49",
+        "Core p.147"
+      ],
+      "confidence": "H",
+      "about": "A whole city block of lawyers and guards, paid for by a cloud city that was never built. The park next door is safer by day than the boardroom."
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "body": "moon",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "the moon as a whole; marker at the sub-Earth point, our pick, not stated in any source",
+      "kind": "city",
+      "owner": "un",
+      "population": 1000000000,
+      "population_src": "Core p.156",
+      "spin": false,
+      "gravity_g": 0.16,
+      "role": [
+        "government",
+        "port"
+      ],
+      "trade": "Earth shuttles all day; long-haul passengers to the Outers; mined regolith.",
+      "at_start": "as-built",
+      "at_start_note": "Settlements linked by the Lunar Transport System tube trains (AB p.119).",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.156-157",
+        "AB p.120"
+      ],
+      "confidence": "H",
+      "about": "A billion people living underground on the only inner world a Belter can stand, breathing air that smells faintly of fireworks. No Basic here, so even the moon dust is well dressed."
+    },
+    {
+      "id": "lovell-city",
+      "name": "Lovell City",
+      "body": "moon",
+      "where": "surface",
+      "lat_deg": 8.0,
+      "lon_deg": -12.0,
+      "location_note": "near side, our pick, not stated in any source",
+      "kind": "city",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.16,
+      "role": [
+        "port",
+        "government"
+      ],
+      "trade": "Ships repaired in pressurised docks; surveillance gear from Caracara; mining from Gray Savannah; cigars smuggled in.",
+      "at_start": "as-built",
+      "at_start_note": "Docking is costly; the cheap option is an orbital platform and a shuttle (AB p.113).",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.156-157",
+        "AB pp.37-40, 113-117"
+      ],
+      "confidence": "H",
+      "about": "The Moon's big port, whose docks fill with air so mechanics can patch a hull in shirt-sleeves. Cigars are contraband here; bribes, apparently, are not."
+    },
+    {
+      "id": "new-hague",
+      "name": "New Hague, Lovell City",
+      "body": "moon",
+      "where": "surface",
+      "lat_deg": 8.05,
+      "lon_deg": -12.05,
+      "location_note": "our pick, not stated in any source",
+      "kind": "capital",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.16,
+      "role": [
+        "government"
+      ],
+      "trade": "UN business without the gravity well; the shrinking UN Science Service.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.143",
+        "Core p.157"
+      ],
+      "confidence": "H",
+      "about": "The UN's offices for people who would rather not ride a gravity well to work. The Science Service lives here too, in a smaller room every year."
+    },
+    {
+      "id": "luna-base",
+      "name": "Luna Base and OPCOM",
+      "body": "moon",
+      "where": "surface",
+      "lat_deg": 10.0,
+      "lon_deg": -14.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "base",
+      "owner": "unn",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.16,
+      "role": [
+        "naval-base",
+        "government"
+      ],
+      "trade": "Marines trained; orders for the outer system out; the Outer Planets Governing Board meets here.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.157"
+      ],
+      "confidence": "H",
+      "about": "Where UN marines learn to fight in a sixth of a gee, then get posted out to glare at Martian marines over Ganymede."
+    },
+    {
+      "id": "bush-yards",
+      "name": "Bush Orbital Shipyards",
+      "body": "moon",
+      "where": "orbit",
+      "altitude_km": 2000,
+      "location_note": "our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "unn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "shipyard",
+        "naval-base"
+      ],
+      "trade": "Most UN warships and many civilian hulls out; metals and parts in.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.112, 143-144, 157",
+        "research-ships-books.md (stealth frigates, H)"
+      ],
+      "confidence": "H",
+      "about": "Earth's main shipyard. Most UN warships start life here, along with one batch of very quiet black hulls that nobody wants to discuss."
+    },
+    {
+      "id": "mao-station",
+      "name": "Mao Station",
+      "body": "moon",
+      "where": "orbit",
+      "altitude_km": 500,
+      "location_note": "our pick, not stated in any source",
+      "kind": "station",
+      "owner": "mao-kwikowski",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "government"
+      ],
+      "trade": "Executive comings and goings; private yacht berth.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB p.42-43"
+      ],
+      "confidence": "H",
+      "about": "Jules-Pierre Mao's private station, handy for a man who likes to keep the Moon between himself and his subpoenas."
+    },
+    {
+      "id": "tsl-5",
+      "name": "Transfer Station Lagrange 5 (TSL-5)",
+      "body": "earth",
+      "where": "orbit",
+      "altitude_km": 378000,
+      "location_note": "Earth-Moon L5, 60 degrees behind Luna in its orbit: this is the distance from Earth's surface",
+      "kind": "waystation",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "port",
+        "waystation"
+      ],
+      "trade": "Cargo up from Earth swapped onto long-haul ships, and the reverse.",
+      "at_start": "as-built",
+      "at_start_note": "Named in the books for the later Transport Union ceremony; we assume it is already working as a transfer station in 2351.",
+      "first_seen": "books (named in the later novels)",
+      "sources": [
+        "research-tv-places.md (books, W)"
+      ],
+      "confidence": "M",
+      "about": "A box-shuffling stop at the Earth-Moon L5 point: freight comes up the well, freight goes out to the Belt, and the café has watched every bureaucrat in the system wait for a connection."
+    },
+    {
+      "id": "luna-orbital-platforms",
+      "name": "Lunar commercial orbital platforms",
+      "body": "moon",
+      "where": "orbit",
+      "altitude_km": 100,
+      "location_note": "our pick, not stated in any source",
+      "kind": "port",
+      "owner": "inner-civilian",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "port"
+      ],
+      "trade": "Cheap berths; shuttle transfers to Lovell City.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB p.113"
+      ],
+      "confidence": "H",
+      "about": "The budget way into Luna: dock up here, shuttle down, and keep the money you'd have spent on a pressurised berth for the bribe."
+    },
+    {
+      "id": "pope-luna-lab",
+      "name": "Old aluminium refinery (Pope's Luna lab)",
+      "body": "moon",
+      "where": "surface",
+      "lat_deg": 8.0,
+      "lon_deg": -11.7,
+      "location_note": "10 km from Lovell City (AB p.119); direction our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "pope",
+      "population": 60,
+      "population_src": "AB p.118 (once running)",
+      "spin": false,
+      "gravity_g": 0.16,
+      "role": [
+        "research"
+      ],
+      "trade": "Nothing, officially. Shuttle flights the flight controllers were paid not to log.",
+      "at_start": "not-yet",
+      "at_start_note": "Derelict at the start; Pope buys it and fits it out as a 60-person lab during Abzu's Bounty.",
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.112, 118-124"
+      ],
+      "confidence": "H",
+      "about": "A refinery shut for a century, ten kilometres of vacuum from Lovell City. Somebody very rich has started buying it through companies that do not exist."
+    },
+    {
+      "id": "xi-mallow-434",
+      "name": "Xi-Mallow 434",
+      "body": "sun",
+      "where": "free",
+      "a_au": 0.4,
+      "location_note": "inside Venus's orbit (Core p.6); 0.4 AU is our pick, not stated in any source",
+      "kind": "mine",
+      "owner": "unn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "mining"
+      ],
+      "trade": "Ore scraped by sundivers who should not be there.",
+      "at_start": "as-built",
+      "at_start_note": "Fictional vulcanoid from the core book's opening story.",
+      "first_seen": "The Last Flight of the Cassandra (Core fiction)",
+      "sources": [
+        "Core p.5-7"
+      ],
+      "confidence": "M",
+      "about": "A tidally locked cinder inside Venus's orbit, under UN Navy quarantine for 160 years and therefore irresistible to every broke sundiver crew with a fussy drive."
+    },
+    {
+      "id": "venus-eros-impact",
+      "name": "Eros impact site, Venus",
+      "body": "venus",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "no source gives the impact point; our pick, not stated in any source",
+      "kind": "lab",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": 0.905,
+      "role": [
+        "research"
+      ],
+      "trade": "Nothing goes in or out, except sensor data to two nervous navies.",
+      "at_start": "as-built",
+      "at_start_note": "'kind' is our nearest fit: it is an alien construct, not a human lab. Protomolecule active for several months by the start.",
+      "first_seen": "end of LW",
+      "sources": [
+        "Core p.157",
+        "AB p.6"
+      ],
+      "confidence": "H",
+      "about": "Where Eros came down after its last-minute change of heart. The planet is now growing crystal towers and glowing filament webs, and two navies watch it like a pot they're scared will boil."
+    },
+    {
+      "id": "eros",
+      "name": "Eros Station",
+      "body": "433-eros",
+      "where": "inside",
+      "kind": "port",
+      "owner": "cpm",
+      "population": 1500000,
+      "population_src": "Core p.171 (before the disaster)",
+      "spin": true,
+      "gravity_g": null,
+      "role": [
+        "port",
+        "shipyard"
+      ],
+      "trade": "Was: spiderweb docks, ship repair, casinos and rest stops for 1.5 million.",
+      "at_start": "gone",
+      "at_start_note": "Lifted off its orbit by the protomolecule and crashed into Venus at the end of LW; see body_edits.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.145, 148, 171",
+        "AB pp.5, 24"
+      ],
+      "confidence": "H",
+      "about": "The Belt's first port: casinos, docks and spiderweb shipyards. It went quiet, then loud, then swerved for Venus because a tired detective asked it nicely."
+    },
+    {
+      "id": "londres-nova",
+      "name": "Londres Nova",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -10.0,
+      "lon_deg": 310.0,
+      "location_note": "northern Aurorae Sinus (Core p.162); exact point our pick, not stated in any source; longitude east-positive",
+      "kind": "capital",
+      "owner": "mcr",
+      "population": null,
+      "population_src": "Mars about 4 billion (Core p.159); city figure not given",
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "government",
+        "port"
+      ],
+      "trade": "Government, finance and farm-dome produce; Belter labour in the deep levels.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.159, 162-163",
+        "AB pp.52-59"
+      ],
+      "confidence": "H",
+      "about": "The Martian capital: ten farm domes on top, seven neighbourhoods underneath, and everyone's flat a 'hole' sized for one ego and a sofa."
+    },
+    {
+      "id": "olympia",
+      "name": "Olympia district",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -10.02,
+      "lon_deg": 310.03,
+      "location_note": "our pick, not stated in any source",
+      "kind": "capital",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "government"
+      ],
+      "trade": "Laws, budgets and navy appropriations.",
+      "at_start": "as-built",
+      "at_start_note": "CLASH: the TV wiki calls Olympia the capital city; the core book makes it a district of Londres Nova, next to the MCR offices. We follow the core book.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.162",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "M",
+      "about": "The seat of Martian government beside downtown Aterpol, where independence-era politicians well past 120 still chair the committees."
+    },
+    {
+      "id": "opportunity-yards",
+      "name": "Opportunity Shipyards and Spaceport",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -9.9,
+      "lon_deg": 310.2,
+      "location_note": "just outside Londres Nova (AB p.54); our pick, not stated in any source",
+      "kind": "port",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "port",
+        "shipyard",
+        "naval-base"
+      ],
+      "trade": "Busiest Martian port: freight, navy berths, orbital assists (about a five-day queue).",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.53-56",
+        "Core p.162"
+      ],
+      "confidence": "H",
+      "about": "Mars's busiest port: a five-day queue for a tug up, a dozen bars, twice as many brothels and not one hotel. Plan your layover accordingly."
+    },
+    {
+      "id": "ashbury-aquaponics",
+      "name": "Ashbury Aquaponics, Martineztown",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -10.03,
+      "lon_deg": 310.1,
+      "location_note": "our pick, not stated in any source",
+      "kind": "city",
+      "owner": "inner-civilian",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "food"
+      ],
+      "trade": "Bluefin, smelt, mussels; fish paste and nori to the Belt. Some crates carry more than fish.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.62-65, 71"
+      ],
+      "confidence": "H",
+      "about": "A sixty-year-old fish farm raising two-metre tuna under Londres Nova. The nori sells well on Ceres; do not ask what else rides in the crates."
+    },
+    {
+      "id": "mariner-valley",
+      "name": "Mariner Valley",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -8.0,
+      "lon_deg": 288.0,
+      "location_note": "in Valles Marineris; exact point our pick, not stated in any source",
+      "kind": "city",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "port",
+        "government"
+      ],
+      "trade": "Rail freight to Londres Nova; football broadcasts planet-wide.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.161-162"
+      ],
+      "confidence": "H",
+      "about": "Canyon city of five neighbourhoods hung on Haizhe, a bridge web that looks like a cartoon jellyfish. Expect a cowboy drawl, low-g football arguments and pilots who sweet-talk their ships."
+    },
+    {
+      "id": "mariner-valley-yards",
+      "name": "Mariner Valley shipyards",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -8.1,
+      "lon_deg": 288.3,
+      "location_note": "our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "shipyard"
+      ],
+      "trade": "Hull work and parts for the Martian fleets.",
+      "at_start": "as-built",
+      "at_start_note": "Named in the TV wiki only; the core book does not mention yards here.",
+      "first_seen": "TV wiki",
+      "sources": [
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "M",
+      "about": "The canyon's shipyards, where Martian pilots learn to love a hull before they learn to fly it."
+    },
+    {
+      "id": "hecate-base",
+      "name": "Hecate Base",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": 18.0,
+      "lon_deg": 228.0,
+      "location_note": "on the slopes of Olympus Mons (Core p.161); our pick, not stated in any source",
+      "kind": "base",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Recruits in, trained marines and sailors out.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.161-162",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "H",
+      "about": "The navy's main training base on Olympus Mons, a steel complex you can spot from orbit. The famous Mexican grill has gone Thai and the bad handball courts are gone, which old hands take personally."
+    },
+    {
+      "id": "hecates-tholus",
+      "name": "Hecates Tholus training facility",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": 32.1,
+      "lon_deg": 150.2,
+      "location_note": "the real volcano Hecates Tholus",
+      "kind": "base",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Marine special forces trainees.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "TV wiki",
+      "sources": [
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "M",
+      "about": "Where the Martian marines who can toss a man across a room in powered armour learn to do it on purpose."
+    },
+    {
+      "id": "asteria-naval-base",
+      "name": "Asteria Naval Base",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": 5.0,
+      "lon_deg": 320.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "base",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Cadets in, officers out.",
+      "at_start": "as-built",
+      "at_start_note": "Named in the TV wiki only; location unknown.",
+      "first_seen": "TV wiki",
+      "sources": [
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "L",
+      "about": "The Martian naval academy, where cadets are taught that ton for ton nothing beats a Martian hull, and then sit an exam on it."
+    },
+    {
+      "id": "dhanbad-nova",
+      "name": "Dhanbad Nova",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -6.0,
+      "lon_deg": 312.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "research",
+        "resort"
+      ],
+      "trade": "Research, patents and visiting dignitaries.",
+      "at_start": "as-built",
+      "at_start_note": "Linked by monorail to Londres Nova's Salton district (Core p.162).",
+      "first_seen": "Core",
+      "sources": [
+        "Core p.163"
+      ],
+      "confidence": "H",
+      "about": "Research city where Epstein's drive was first tinkered with and the anti-cancer pills on every Martian ship were born. Visitors get fluffy towels, fancy soap and a gentle lecture on Earther decadence."
+    },
+    {
+      "id": "syria-planum",
+      "name": "Syria Planum",
+      "body": "mars",
+      "where": "surface",
+      "lat_deg": -12.0,
+      "lon_deg": 256.0,
+      "location_note": "the real Syria Planum",
+      "kind": "city",
+      "owner": "mcr",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.376,
+      "role": [
+        "food"
+      ],
+      "trade": "Farm goods; folk music.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.162"
+      ],
+      "confidence": "H",
+      "about": "Algerian and European settlers on the high plains, with the system's highest count of fiddles per kilopascal."
+    },
+    {
+      "id": "phobos",
+      "name": "Phobos",
+      "body": "phobos",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "base",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.0006,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Navy traffic; tracking.",
+      "at_start": "as-built",
+      "at_start_note": "No source gives Phobos a role; military use is a guess from the TV-wiki notes.",
+      "first_seen": "unknown",
+      "sources": [
+        "research-tv-places.md ([?])"
+      ],
+      "confidence": "L",
+      "about": "Mars's surviving moon, which has gone very quiet and very well guarded since its sibling was turned into a ring."
+    },
+    {
+      "id": "deimos",
+      "name": "Deimos (rubble ring)",
+      "body": "deimos",
+      "where": "inside",
+      "kind": "base",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Was: military facilities and a deep radar station. Now: salvage, if the navy hires trawlers.",
+      "at_start": "gone",
+      "at_start_note": "Destroyed by the UN in reply to Mars nuking Phoebe; see body_edits.",
+      "first_seen": "CW-era (Core p.164)",
+      "sources": [
+        "Core p.164",
+        "AB p.54"
+      ],
+      "confidence": "H",
+      "about": "Formerly a Martian moon with a deep radar station; now a rubble ring the navy wants towed into a tidy orbit. Mars has one moon fewer and one grudge more."
+    },
+    {
+      "id": "ceres",
+      "name": "Ceres Station",
+      "body": "ceres",
+      "where": "inside",
+      "kind": "city",
+      "owner": "opa",
+      "population": 6000000,
+      "population_src": "Core p.170 (plus about 1 million transients)",
+      "spin": true,
+      "gravity_g": 0.3,
+      "role": [
+        "port",
+        "government",
+        "ice-supply"
+      ],
+      "trade": "Ice in from Saturn and melted; food in from Ganymede; ore and people through; 800-1,000 ships docked a day.",
+      "at_start": "as-built",
+      "at_start_note": "OPA holds it under Governor Anderson Dawes since the UN pulled out after Eros; security currently the Loca Greiga (AB p.81). Repair docks at reduced capacity.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.170-171",
+        "AB pp.73-83"
+      ],
+      "confidence": "H",
+      "about": "The Belt's capital: six million residents, a thousand ships a day, and drinks that curve on the way to the glass. The UN left, the OPA moved in, and the new police have interesting tattoos."
+    },
+    {
+      "id": "vesta",
+      "name": "Vesta",
+      "body": "4-vesta",
+      "where": "inside",
+      "kind": "port",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.025,
+      "role": [
+        "port",
+        "ice-supply"
+      ],
+      "trade": "Ice market rivalling Ceres; port authority; Tycho mail run.",
+      "at_start": "as-built",
+      "at_start_note": "Gravity is the real surface figure; no spin is stated.",
+      "first_seen": "Core",
+      "sources": [
+        "Core p.5",
+        "Core p.243"
+      ],
+      "confidence": "M",
+      "about": "An ice market that competes with Ceres and gets its mail from Tycho by a freighter that is oddly often fourteen hours late."
+    },
+    {
+      "id": "pallas",
+      "name": "Pallas Station",
+      "body": "2-pallas",
+      "where": "inside",
+      "kind": "refinery",
+      "owner": "belter-independent",
+      "population": 11000,
+      "population_src": "9,000-13,000 (TV/fan wiki, era not fixed); midpoint is ours",
+      "spin": false,
+      "gravity_g": 0.021,
+      "role": [
+        "refinery",
+        "ice-supply"
+      ],
+      "trade": "Ore in, refined metal out; buys ice.",
+      "at_start": "as-built",
+      "at_start_note": "Security by AnnanSec (fan wiki).",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.5",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "M",
+      "about": "Refinery rock where Belt ore goes in rough and comes out as ingots, with Belter Creole echoing off the smelters and AnnanSec walking the corridors."
+    },
+    {
+      "id": "hygiea",
+      "name": "Hygiea Station",
+      "body": "10-hygiea",
+      "where": "inside",
+      "kind": "port",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.009,
+      "role": [
+        "port"
+      ],
+      "trade": "Small port; heavy taxes.",
+      "at_start": "as-built",
+      "at_start_note": "Only named in a later book; we assume it already exists in 2351.",
+      "first_seen": "Nemesis Games",
+      "sources": [
+        "research-tv-places.md (W, from Nemesis Games)"
+      ],
+      "confidence": "M",
+      "about": "A poor, heavily taxed Belt port that nobody visits on purpose, which makes it popular with people who'd rather not be visited."
+    },
+    {
+      "id": "herculina",
+      "name": "Herculina (Sandman lab)",
+      "body": "532-herculina",
+      "where": "inside",
+      "kind": "lab",
+      "owner": "pope",
+      "population": null,
+      "population_src": "nine Vector Security guards plus staff (Core p.251)",
+      "spin": true,
+      "gravity_g": 0.28,
+      "role": [
+        "research"
+      ],
+      "trade": "Secret cryo-sleep research; supplies brought by a mail freighter's unlogged detours.",
+      "at_start": "as-built",
+      "at_start_note": "Running at the start; it is the core book's adventure and is destroyed shortly after (AB p.133).",
+      "first_seen": "Core adventure",
+      "sources": [
+        "Core p.239, 246-251",
+        "AB p.133"
+      ],
+      "confidence": "H",
+      "about": "An old pirate mine, still booby-trapped, that a London billionaire spun up for his secret sleep lab. The guards are bored; the freezers are not empty."
+    },
+    {
+      "id": "ca-2216862",
+      "name": "Asteroid CA-2216862",
+      "body": "sun",
+      "where": "free",
+      "a_au": 2.3,
+      "location_note": "a small rock off the main Belt (TV wiki); 2.3 AU is our pick, not stated in any source",
+      "kind": "waystation",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "waystation"
+      ],
+      "trade": "Nothing. Just a rock and a wreck.",
+      "at_start": "as-built",
+      "at_start_note": "Fictional rock; the Scopuli was found here. 'kind' is our nearest fit.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.151",
+        "research-tv-places.md"
+      ],
+      "confidence": "H",
+      "about": "A nondescript rock famous only as the place that taught a water hauler never to answer a distress beacon in the Belt."
+    },
+    {
+      "id": "anderson",
+      "name": "Anderson Station",
+      "body": "sun",
+      "where": "free",
+      "a_au": 2.77,
+      "location_note": "on Ceres's orbit but on the far side of the Sun (Core p.171 'far end of the Belt'); phase is ours",
+      "kind": "station",
+      "owner": "anderson-hyosung",
+      "population": 10000,
+      "population_src": "Core p.171",
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "waystation",
+        "refinery"
+      ],
+      "trade": "Ore refining; water and air for a thinly settled part of the Belt.",
+      "at_start": "as-built",
+      "at_start_note": "Site of the massacre in living memory (Core p.147).",
+      "first_seen": "The Butcher of Anderson Station",
+      "sources": [
+        "Core p.147, 171",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "H",
+      "about": "A resupply station at the far end of the Belt from Ceres, about ten thousand people, and a name that still stops conversations on Tycho."
+    },
+    {
+      "id": "tycho",
+      "name": "Tycho Station",
+      "body": "sun",
+      "where": "free",
+      "a_au": 2.6,
+      "location_note": "mobile; it moves round the Belt under its own drive (Core p.171). 2.6 AU is our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "opa-tycho",
+      "population": 15000,
+      "population_src": "Core p.171 (workers, plus families)",
+      "spin": true,
+      "gravity_g": 0.3,
+      "role": [
+        "shipyard",
+        "port",
+        "government"
+      ],
+      "trade": "Ships built and repaired; the Nauvoo was built here; Belt-native warships in progress.",
+      "at_start": "as-built",
+      "at_start_note": "OPA headquarters (Fred Johnson). Gravity 0.3 g is the research file's memory figure (M).",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.157, 171, 241",
+        "GIJ pp.3-5",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "H",
+      "about": "A half-kilometre factory sphere with two counter-rotating habitat rings and its own capital-ship drive, so the whole yard can pack up and move. The boss is a retired UN colonel the Belt has mostly decided to forgive."
+    },
+    {
+      "id": "thoth",
+      "name": "Thoth Station",
+      "body": "sun",
+      "where": "free",
+      "a_au": 2.5,
+      "location_note": "hidden in the Belt; 2.5 AU is our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "opa-tycho",
+      "population": null,
+      "population_src": null,
+      "spin": true,
+      "gravity_g": null,
+      "role": [
+        "research"
+      ],
+      "trade": "None by design. Now: OPA salvage and evidence.",
+      "at_start": "as-built",
+      "at_start_note": "Stormed by the Rocinante and the OPA near the end of LW; held by the OPA at the start.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.137-138, 178",
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "H",
+      "about": "Protogen's hidden lab, built so nobody would ever find it, until a runaway-cargo-container cover story let the OPA stroll in. Its lead scientist was surprised to learn he wasn't the hero."
+    },
+    {
+      "id": "pnn-relay",
+      "name": "PNN relay satellite",
+      "body": "sun",
+      "where": "free",
+      "a_au": 2.7,
+      "location_note": "somewhere in the Belt; our pick, not stated in any source",
+      "kind": "waystation",
+      "owner": "pnn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "waystation"
+      ],
+      "trade": "Conspiracy broadcasts, relayed.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.29-32"
+      ],
+      "confidence": "H",
+      "about": "A home-built relay that carries the Pyramid News Network, including the bulletin about mind-control canned fruit. Every signal bounces through it, which its owners would rather nobody noticed."
+    },
+    {
+      "id": "hungaria-depot",
+      "name": "Hungaria black-market depot",
+      "body": "sun",
+      "where": "free",
+      "a_au": 1.94,
+      "location_note": "the real Hungaria group's typical distance",
+      "kind": "base",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "naval-base"
+      ],
+      "trade": "Missing Martian warships, sold on.",
+      "at_start": "not-yet",
+      "at_start_note": "A Free Navy-era place (about 2355); Martian ordnance is already going missing in 2351 (SO p.8).",
+      "first_seen": "TV S5",
+      "sources": [
+        "research-tv-places.md (W, TV S5)"
+      ],
+      "confidence": "L",
+      "about": "A hiding place among the Hungaria rocks where Martian warships go when their paperwork says they were scrapped."
+    },
+    {
+      "id": "ganymede",
+      "name": "Ganymede Station and domes",
+      "body": "ganymede",
+      "where": "surface",
+      "lat_deg": 10.0,
+      "lon_deg": 180.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "dome",
+      "owner": "mcr",
+      "population": 17000000,
+      "population_src": "Core p.175",
+      "spin": false,
+      "gravity_g": 0.146,
+      "role": [
+        "food",
+        "port"
+      ],
+      "trade": "Hundreds of food transports a day to the Belt, Mars and Earth; Belter mothers in to give birth.",
+      "at_start": "as-built",
+      "at_start_note": "Disputed: the core book says UN and MCR both claim it; GIJ has the Martians running it. The Ganymede attack that opens CW has not happened yet.",
+      "first_seen": "CW",
+      "sources": [
+        "Core p.175-176, 229",
+        "GIJ pp.2-13"
+      ],
+      "confidence": "H",
+      "about": "Breadbasket of the outer planets, with orbital mirrors aiming sunshine at the domes and the system's busiest maternity ward. Botanists talk to soybeans here; just now, two navies talk to each other through gun ports."
+    },
+    {
+      "id": "ganymede-mirrors",
+      "name": "Ganymede orbital mirrors",
+      "body": "ganymede",
+      "where": "orbit",
+      "altitude_km": 5000,
+      "location_note": "our pick, not stated in any source",
+      "kind": "station",
+      "owner": "tmec",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "food"
+      ],
+      "trade": "Sunlight, focused onto the domes.",
+      "at_start": "as-built",
+      "at_start_note": "Built by Tycho (Core p.145).",
+      "first_seen": "Core",
+      "sources": [
+        "Core p.145, 175",
+        "GIJ p.11"
+      ],
+      "confidence": "H",
+      "about": "Mirror stations that point sunlight at the farms. No pilot dares clip one, and every pilot knows somebody who nearly did."
+    },
+    {
+      "id": "europa",
+      "name": "Europa (Kensington)",
+      "body": "europa",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 200.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "capital",
+      "owner": "un",
+      "population": 23000000,
+      "population_src": "Core p.174 (suspect: the same box gets the diameter wrong)",
+      "spin": false,
+      "gravity_g": 0.134,
+      "role": [
+        "food",
+        "ice-supply"
+      ],
+      "trade": "Own water and oxygen from the ice; greenhouse food; gamete banks.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.174"
+      ],
+      "confidence": "M",
+      "about": "Kensington and friends under thick ice: greenhouses forever trying to keep up with Ganymede, a big Methodist congregation, and gamete banks where at least one famous captain left a deposit for later."
+    },
+    {
+      "id": "io",
+      "name": "Io (Kelvin)",
+      "body": "io",
+      "where": "surface",
+      "lat_deg": -10.0,
+      "lon_deg": 30.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "capital",
+      "owner": "un",
+      "population": 1200000,
+      "population_src": "Core p.176",
+      "spin": false,
+      "gravity_g": 0.183,
+      "role": [
+        "refinery"
+      ],
+      "trade": "Power cells out almost every hour.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.176"
+      ],
+      "confidence": "H",
+      "about": "The system's battery charger: volcanic power stations fill power cells and a laden ship leaves nearly every hour. There are rumours of a secret science station too, but rumours on Io are cheap."
+    },
+    {
+      "id": "io-lab",
+      "name": "Io hybrid lab",
+      "body": "io",
+      "where": "surface",
+      "lat_deg": -20.0,
+      "lon_deg": 60.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "mao-kwikowski",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": 0.183,
+      "role": [
+        "research"
+      ],
+      "trade": "Nothing anyone would admit to.",
+      "at_start": "as-built",
+      "at_start_note": "Secret and running at the start; exposed during CW. Kept deliberately unjokey about what happens inside.",
+      "first_seen": "CW",
+      "sources": [
+        "research-tv-places.md (CW, TV S3)",
+        "research-ships-books.md"
+      ],
+      "confidence": "M",
+      "about": "A secret Mao-Kwikowski and Protogen lab under the sulphur. It is the reason a Ganymede botanist is about to become the most determined man in the system."
+    },
+    {
+      "id": "callisto-yards",
+      "name": "Callisto orbital shipyards",
+      "body": "callisto",
+      "where": "orbit",
+      "altitude_km": 1000,
+      "location_note": "our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "shipyard",
+        "naval-base"
+      ],
+      "trade": "Most of the MCRN built here; hulls up to 700 m; Callisto ore in.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.174",
+        "AB pp.32-33"
+      ],
+      "confidence": "H",
+      "about": "The Martian navy's yards, the only ones that can lay down a Donnager: a hull longer than a 130-storey tower is tall."
+    },
+    {
+      "id": "port-hampton",
+      "name": "Port Hampton",
+      "body": "callisto",
+      "where": "surface",
+      "lat_deg": 14.7,
+      "lon_deg": 304.0,
+      "location_note": "a large crater wall; the Valhalla basin is our pick, not stated in any source",
+      "kind": "city",
+      "owner": "mcr",
+      "population": 3000000,
+      "population_src": "Core p.174 (whole moon)",
+      "spin": false,
+      "gravity_g": 0.126,
+      "role": [
+        "port",
+        "naval-base",
+        "mining"
+      ],
+      "trade": "Ore and ships to Mars only; shore leave for marines and miners; an MCRN prison.",
+      "at_start": "as-built",
+      "at_start_note": "An MCRN battle group sits near the docks.",
+      "first_seen": "Core",
+      "sources": [
+        "Core p.174",
+        "AB pp.29-36, 49"
+      ],
+      "confidence": "H",
+      "about": "Callisto's only city, cut into a crater wall: marines on leave, miners with wages and a whole economy built on parting them. Its conspiracy channel broadcasts from between a tattoo parlour and a junk shop."
+    },
+    {
+      "id": "callisto-un-yard",
+      "name": "UN shipyard, Callisto",
+      "body": "callisto",
+      "where": "orbit",
+      "altitude_km": 1200,
+      "location_note": "our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "unn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "shipyard"
+      ],
+      "trade": "UN hull work in the Jovian system.",
+      "at_start": "as-built",
+      "at_start_note": "CLASH: the core book says Callisto sells only to Mars. Only the TV wiki names a UN yard here.",
+      "first_seen": "TV wiki",
+      "sources": [
+        "research-tv-places.md (W)"
+      ],
+      "confidence": "L",
+      "about": "A UN yard on a Martian moon, which makes the neighbours' tea breaks tense."
+    },
+    {
+      "id": "callisto-cesium-mine",
+      "name": "Callisto cesium mine",
+      "body": "callisto",
+      "where": "surface",
+      "lat_deg": 20.0,
+      "lon_deg": 300.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "mine",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.126,
+      "role": [
+        "mining"
+      ],
+      "trade": "Cesium ore to Mars.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "TV S1",
+      "sources": [
+        "research-tv-places.md (W, TV S1)"
+      ],
+      "confidence": "M",
+      "about": "A cesium mine with one famous collapse that still comes up whenever Belters argue about who pays for safety."
+    },
+    {
+      "id": "himalia",
+      "name": "Himalia outpost",
+      "body": "himalia",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "waystation",
+      "owner": "pope",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.0006,
+      "role": [
+        "waystation"
+      ],
+      "trade": "Officially nothing for twenty years.",
+      "at_start": "as-built",
+      "at_start_note": "Secretly reused by Pope's people.",
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.27-29",
+        "Core p.173"
+      ],
+      "confidence": "H",
+      "about": "A mining waystation officially shut for twenty years: one landing pad, one airlock and a lot of fresh footprints for a place nobody uses."
+    },
+    {
+      "id": "saturn-rings",
+      "name": "Saturn's ring ice fields",
+      "body": "saturn",
+      "where": "orbit",
+      "altitude_km": 60000,
+      "location_note": "the B ring, about 60,000 km above the cloud tops; our pick, not stated in any source",
+      "kind": "ice-field",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "ice-supply"
+      ],
+      "trade": "Ice skimmed and hauled to Ceres, Pallas, Vesta, Prometheus and even Luna.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "LW",
+      "sources": [
+        "Core p.5, 80, 151",
+        "AB pp.5, 10-11"
+      ],
+      "confidence": "H",
+      "about": "The Belt's water tap: patched ex-colony ships scoop ice into catch bays the size of cathedrals. Crews argue whether the meltwater is safe to drink straight, then drink it."
+    },
+    {
+      "id": "saturn-ring-waystation",
+      "name": "Ring-work waystation",
+      "body": "saturn",
+      "where": "orbit",
+      "altitude_km": 150000,
+      "location_note": "our pick, not stated in any source",
+      "kind": "waystation",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "waystation",
+        "ice-supply"
+      ],
+      "trade": "Crew swaps, spares, fuel pellets for the ice fleet.",
+      "at_start": "as-built",
+      "at_start_note": "The core book says Saturn 'had' one big waystation for ring work; we assume it still runs.",
+      "first_seen": "Core",
+      "sources": [
+        "Core p.145"
+      ],
+      "confidence": "M",
+      "about": "The big waystation for ring crews, where haulers swap stories about the ship whose XO answered one distress call too many."
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus Station",
+      "body": "prometheus",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "refinery",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.0006,
+      "role": [
+        "refinery",
+        "mining",
+        "ice-supply"
+      ],
+      "trade": "Ring ice melted and filtered; a worked-out mine.",
+      "at_start": "as-built",
+      "at_start_note": "Security by Andersen Security, Ltd. since Protogen was broken up. Home of the Free Fools.",
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.16-19",
+        "Core p.176"
+      ],
+      "confidence": "H",
+      "about": "A 135 km potato of ice and rock just inside the rings: no spin, so everyone clanks about in mag boots, and the local OPA splinter keeps quoting Voltaire about gardening."
+    },
+    {
+      "id": "titan",
+      "name": "Titan City",
+      "body": "titan",
+      "where": "surface",
+      "lat_deg": 10.0,
+      "lon_deg": 200.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "capital",
+      "owner": "mcr",
+      "population": 18000000,
+      "population_src": "Core p.178",
+      "spin": false,
+      "gravity_g": 0.14,
+      "role": [
+        "resort",
+        "food",
+        "government"
+      ],
+      "trade": "Tourists in; yeast foods out, including to Rhea.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.178-179",
+        "AB pp.91-93"
+      ],
+      "confidence": "H",
+      "about": "The Outers' holiday moon: domes taller than skyscrapers, methane rain, orange haze and the best restaurants beyond the Belt. It leads the system in sunlight-free yeast food, so even the bread is a little smug."
+    },
+    {
+      "id": "delos-dome",
+      "name": "Delos Dome Resort and Spa",
+      "body": "titan",
+      "where": "surface",
+      "lat_deg": 12.0,
+      "lon_deg": 205.0,
+      "location_note": "away from the lakeshores, which builders avoid (AB p.92); our pick, not stated in any source",
+      "kind": "resort",
+      "owner": "inner-civilian",
+      "population": 124,
+      "population_src": "AB p.91 (under 100 guests and two dozen servers at a Ball)",
+      "spin": false,
+      "gravity_g": 0.14,
+      "role": [
+        "resort"
+      ],
+      "trade": "Rich guests, private hangars, an auction of things with no paperwork.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB pp.91-111"
+      ],
+      "confidence": "H",
+      "about": "Hosts the invitation-only Titan's Ball every three years. No weapons anywhere in the resort, with the possible exception of the host's violin case."
+    },
+    {
+      "id": "titan-resorts",
+      "name": "Titan resort domes",
+      "body": "titan",
+      "where": "surface",
+      "lat_deg": 8.0,
+      "lon_deg": 195.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "resort",
+      "owner": "inner-civilian",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.14,
+      "role": [
+        "resort"
+      ],
+      "trade": "Holiday-makers and corporate spies.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "AB",
+      "sources": [
+        "AB p.92"
+      ],
+      "confidence": "H",
+      "about": "Three dozen luxury domes, among them Charon's Retreat, the Dome of Divinity and Pallas Park, where penthouse suites host the system's most deniable meetings."
+    },
+    {
+      "id": "corley-station",
+      "name": "Corley Station",
+      "body": "titan",
+      "where": "orbit",
+      "altitude_km": 1500,
+      "location_note": "our pick, not stated in any source",
+      "kind": "station",
+      "owner": "un",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "port"
+      ],
+      "trade": "Saturn traffic.",
+      "at_start": "as-built",
+      "at_start_note": "CLASH: Titan is a Martian colony in the core book; the fan wiki calls Corley a UN station. Details unchecked.",
+      "first_seen": "LW",
+      "sources": [
+        "research-tv-places.md (W, LW ch.23)"
+      ],
+      "confidence": "L",
+      "about": "A UN-flagged station at Titan, which raises the question of whose moon Titan is; the Martians have opinions."
+    },
+    {
+      "id": "phoebe",
+      "name": "Phoebe Station",
+      "body": "phoebe",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "mcrn",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "research"
+      ],
+      "trade": "Was: a joint Martian and Protogen science lab.",
+      "at_start": "gone",
+      "at_start_note": "Lab destroyed by Protogen; then Mars nuked the whole moon to nothing. See body_edits.",
+      "first_seen": "LW",
+      "sources": [
+        "Core p.142, 148, 177-178",
+        "AB p.10"
+      ],
+      "confidence": "H",
+      "about": "A little dark moon that turned out to be a 2.3-billion-year-old parcel addressed to Earth. Mars returned it to sender with nuclear weapons."
+    },
+    {
+      "id": "iapetus",
+      "name": "Iapetus",
+      "body": "iapetus",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 90.0,
+      "location_note": "on the dark leading face; our pick, not stated in any source",
+      "kind": "mine",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.023,
+      "role": [
+        "mining",
+        "refinery"
+      ],
+      "trade": "Surface minerals swept by robots; new helium-3 refineries.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.179"
+      ],
+      "confidence": "H",
+      "about": "Two-tone moon where robots sweep minerals off the dark face for next to nothing: possibly the only mine in the system that pays its way while its owners nap."
+    },
+    {
+      "id": "rhea",
+      "name": "Rhea",
+      "body": "rhea",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "refinery",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.027,
+      "role": [
+        "refinery",
+        "mining"
+      ],
+      "trade": "Helium-3 out; Titan food in.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.176-177"
+      ],
+      "confidence": "H",
+      "about": "Barely big enough to call a colony: refinery workers, miners, imported Titan dinners and a local economy you could fit in a shuttle locker."
+    },
+    {
+      "id": "enceladus",
+      "name": "Enceladus ice field",
+      "body": "enceladus",
+      "where": "surface",
+      "lat_deg": -80.0,
+      "lon_deg": 0.0,
+      "location_note": "south-pole geyser region (real)",
+      "kind": "ice-field",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.011,
+      "role": [
+        "ice-supply"
+      ],
+      "trade": "Possible ice source; nobody lives here.",
+      "at_start": "as-built",
+      "at_start_note": "No settlement in any source. Kept as a named ice field only.",
+      "first_seen": "Core (list only)",
+      "sources": [
+        "Core p.176",
+        "research-tv-places.md ([?])"
+      ],
+      "confidence": "L",
+      "about": "On every planner's list of moons too small for a real habitat, so its geysers carry on spraying ice into space with nobody there to bill for it."
+    },
+    {
+      "id": "opa-saturn-frames",
+      "name": "OPA construction frames near Saturn",
+      "body": "saturn",
+      "where": "orbit",
+      "altitude_km": 1000000,
+      "location_note": "our pick, not stated in any source",
+      "kind": "shipyard",
+      "owner": "opa",
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "shipyard"
+      ],
+      "trade": "New ships built from whatever turns up.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.112"
+      ],
+      "confidence": "M",
+      "about": "Bolted-together frames where the OPA builds ships out of salvage and nerve, which is how the Belt is getting a navy without asking anybody."
+    },
+    {
+      "id": "titania",
+      "name": "Titania colony",
+      "body": "titania",
+      "where": "surface",
+      "lat_deg": 0.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "city",
+      "owner": "belter-independent",
+      "population": 5000,
+      "population_src": "Core p.179",
+      "spin": false,
+      "gravity_g": 0.038,
+      "role": [
+        "research",
+        "ice-supply"
+      ],
+      "trade": "Fusion fuel and organics in by rail-gun rocket; ice plentiful; extrasolar astronomy.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.173, 179"
+      ],
+      "confidence": "H",
+      "about": "Five thousand people round Uranus, so short of sunlight that their supplies are fired at them by rail gun in throwaway braking rockets. Plenty of ice, and lately twice the tariffs."
+    },
+    {
+      "id": "triton",
+      "name": "Triton deep array",
+      "body": "triton",
+      "where": "surface",
+      "lat_deg": -20.0,
+      "lon_deg": 0.0,
+      "location_note": "our pick, not stated in any source",
+      "kind": "lab",
+      "owner": "belter-independent",
+      "population": null,
+      "population_src": null,
+      "spin": false,
+      "gravity_g": 0.08,
+      "role": [
+        "research",
+        "mining"
+      ],
+      "trade": "Deep-space astronomy; prospecting.",
+      "at_start": "as-built",
+      "at_start_note": null,
+      "first_seen": "Core",
+      "sources": [
+        "Core p.180"
+      ],
+      "confidence": "H",
+      "about": "The farthest permanent human outpost. The locals once pointed the big array at Mars and broadcast the dome-park sunbathers to everybody. Mars has not forgiven them."
+    },
+    {
+      "id": "the-ring",
+      "name": "The Ring",
+      "body": "sun",
+      "where": "free",
+      "a_au": 20.7,
+      "location_note": "about 1.5 AU outside Uranus's orbit, from memory (M)",
+      "kind": "waystation",
+      "owner": null,
+      "population": null,
+      "population_src": null,
+      "spin": null,
+      "gravity_g": null,
+      "role": [
+        "waystation"
+      ],
+      "trade": "Nothing yet.",
+      "at_start": "not-yet",
+      "at_start_note": "Built after the Venus construct leaves (about 2352).",
+      "first_seen": "Abaddon's Gate",
+      "sources": [
+        "research-tv-places.md (AG, TV S3)"
+      ],
+      "confidence": "M",
+      "about": "Empty space for now. In about a year, something will leave Venus and build a door out here, and everyone will want to go through it at once."
+    }
+  ],
+  "body_edits": [
+    {
+      "body": "ceres",
+      "what": "spun up for gravity by Tycho over a decade",
+      "figure": "0.3 g on the main habitat levels; lower and with strong Coriolis effect deeper in. A rotation period of about 42 minutes would give 0.3 g at the 470 km mean radius (our arithmetic).",
+      "src": "Core p.145, 170-171",
+      "doubt": "At that spin the surface moves at about 1.2 km/s, well over Ceres's escape speed (about 0.5 km/s), so loose surface material would fly off. The setting ignores this."
+    },
+    {
+      "body": "433-eros",
+      "what": "spun up (faster than Ceres), then flown off its orbit by the protomolecule into Venus",
+      "figure": "No spin rate given. Absent from its orbit at the start (March 2351).",
+      "src": "Core p.145, 148, 171; AB p.5"
+    },
+    {
+      "body": "venus",
+      "what": "Eros impact; protomolecule construct growing",
+      "figure": "2 km crystal towers, 50 km hexagonal filament networks carrying current and superheated water, gravity slightly up, new volcanism. Active for several months by the start.",
+      "src": "Core p.157; AB p.6"
+    },
+    {
+      "body": "deimos",
+      "what": "destroyed by the UN in reply to Mars nuking Phoebe",
+      "figure": "Now a thin ring of rubble round Mars; the MCRN wants trawlers to tow it into a stable ring.",
+      "src": "Core p.164; AB p.54"
+    },
+    {
+      "body": "phoebe",
+      "what": "nuked to nothing by Mars after the protomolecule outbreak",
+      "figure": "Moon gone; a fragment may have reached the rings (AB p.10).",
+      "src": "Core p.148, 177-178; AB p.10"
+    },
+    {
+      "body": "532-herculina",
+      "what": "spun up by Sebastian Pope for his secret lab",
+      "figure": "0.28 g. About a 20-minute rotation would give that at 100 km from the centre (our arithmetic). Book size 260 x 220 x 215 km.",
+      "src": "Core p.246-247"
+    },
+    {
+      "body": "ganymede",
+      "what": "orbital mirror stations focus sunlight on the domes",
+      "figure": "No count or size given.",
+      "src": "Core p.175; GIJ p.11"
+    },
+    {
+      "body": "earth",
+      "what": "seas risen; coastal cities drowned or walled",
+      "figure": "No figure given.",
+      "src": "Core p.149-155"
+    },
+    {
+      "body": "mars",
+      "what": "terraforming under way; no grass outside a dome yet",
+      "figure": "Atmosphere still about 0.64 kPa (Core data box), essentially today's.",
+      "src": "Core p.158-159"
+    }
+  ]
+}

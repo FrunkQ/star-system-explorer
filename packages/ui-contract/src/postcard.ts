@@ -5,7 +5,7 @@
 // a bookmark with a pose and a fixed date is a postcard. `sse.postcard/1` is only the envelope one travels in.
 // Nothing about players is in it (no role, look or knowledge). Presentation only: never read by physics, never in the
 // state hash.
-import { BOOKMARK_SCHEMA, bookmarksFrom, makeBookmark, type Bookmark, type Whereabouts } from "./bookmark.ts";
+import { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, bookmarkRefusal, bookmarksFrom, makeBookmark, type Bookmark, type Whereabouts } from "./bookmark.ts";
 import { placeClip, readClip, type Clip, type ClipEvent, type ClipNode } from "./clip.ts";
 import type { Json } from "./json.ts";
 import { checkPicture } from "./picture.ts";
@@ -30,9 +30,9 @@ export const CAPTION_MAX = 400;
 /** A postcard without a clip is a few kilobytes; one with a clip may be bigger, but not a campaign. */
 export const POSTCARD_MAX = 512_000;
 
-/** The instruments a still can be drawn from (screen document ids). The globe ("body") draws one today; the rest
+/** The instruments a still can be drawn from (screen document ids). The globe and the system chart draw one today; the rest
  * as the renderer's still tier reaches them (PC2). */
-export const STILL_INSTRUMENTS = ["body", "system", "surface", "galaxy", "cluster", "web", "explore"] as const;
+export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, "sse.workspace.gm.surface", "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT] as const;
 
 export interface PackNamed {
   id: string;
@@ -209,7 +209,7 @@ export function checkPostcard(raw: unknown): PostcardRead {
   if (typeof raw.id !== "string" || !raw.id) return no("it has no id");
   if (typeof raw.name !== "string" || !plain(raw.name)) return no("it has no name");
   const [b] = bookmarksFrom([raw.bookmark]);
-  if (!b) return no("its bookmark does not read");
+  if (!b) return no(`its bookmark is ${bookmarkRefusal(raw.bookmark) ?? "not one that reads"}`);
   if (b.at_yr === null) return no("it has no fixed date");
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return no(`its instrument "${b.instrument}" cannot draw a picture`);
   if (isObj(raw.bookmark) && raw.bookmark.pose !== undefined && !b.pose) return no("its camera does not read");

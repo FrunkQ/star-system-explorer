@@ -4,6 +4,7 @@
 // file holds only the answer's shape and its words; there is no maths here (the old screen copies are gone).
 import type { KindMass, PartFigure } from "./parts.ts";
 import { sayNumber } from "./figures.ts";
+import { VIEW_BAND_WORDS, type BandLimits, type ViewBand } from "./view-controls.ts";
 
 /** The drive's figures at full tanks, as the record quotes `accel_g`. */
 export interface ShipDrive {
@@ -62,7 +63,22 @@ export type Gap =
   | { why: "no_thrust"; part: string }
   | { why: "carried_structure"; t: number }
   | { why: "no_mass"; parts: string[] }
-  | { why: "advances"; advances: string[] };
+  | { why: "advances"; advances: string[] }
+  | { why: "no_store"; part: string; needs: string }
+  | { why: "keep_power"; need_w: number; made_w: number };
+
+/** A part that draws on a store as it runs, and how long what is held lasts at full (YD18). */
+export interface ShipRunning {
+  key: string;
+  part: string;
+  mix: string;
+  kg_s: number;
+  when: "always" | "ftl" | "on_call" | "thrust";
+  held_kg: number;
+  endurance_s?: number;
+  draw_w?: number;
+  heat_w?: number;
+}
 
 /** A build's sums: a ledger, never a judgement. */
 export interface ShipTotals {
@@ -87,6 +103,11 @@ export interface ShipTotals {
   mass_from: Record<string, MassFrom>;
   gaps: Gap[];
   truss_kg_m3?: number;
+  /** What the stores hold, kg by sheet row or mix id (YD18). */
+  held_kg?: Record<string, number>;
+  /** Power the stores need all the time to keep their load, W. */
+  keep_w?: number;
+  running?: ShipRunning[];
 }
 
 /** Propellant for a job's legs (block sse.ship.mass_ratio, worked backwards from the end). A null load is a leg no
@@ -129,6 +150,72 @@ export interface ShipSums {
   legs?: ShipLegs;
   /** Asked by `design`: the design it was made from. */
   design?: import("./ship-design.ts").ShipDesignAbout;
+  /** Each of the design's states, summed as it stands (YD19). */
+  states?: ShipStateSums[];
+  /** SN1: each sensor aboard, with what its instruments catch (absent: no sensors). */
+  sensors?: ShipSensor[];
+  /** SN1: every lens the ship's sensors give, in the band switch's order (absent: no sensors, so no claim). */
+  bands?: ViewBand[];
+}
+
+/** One state of a design, summed (YD19): the build as it stands, its push, and for a spin the felt gravity at each
+ * crew room (blocks sse.ship.spin_gravity and sse.ship.spin_lever). */
+export interface ShipStateSums {
+  id: string;
+  name: string;
+  parts: number | null;
+  released: string[];
+  let_out: { mount: string; m: number }[];
+  poses: Record<string, string>;
+  wet_t: number;
+  dry_t: number;
+  accel_g: number;
+  exhaust_km_s: number;
+  thrust_n?: number;
+  spin?: {
+    rpm: number;
+    axis?: [number, number, number] | null;
+    decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
+    why: string;
+    comfort_rpm: number | null;
+    comfortable: boolean | null;
+    blocks: string[];
+  };
+  /** Changes out of it; a one-way change releases a mount for good. */
+  to: { state: string; s: number; one_way: boolean }[];
+}
+
+/** One instrument of a sensor: its span of light (or field) and the view bands it catches (sse-sense `bands_seen`). */
+export interface ShipInstrument {
+  name: string;
+  method: string;
+  from_m: number;
+  to_m: number;
+  bands: ViewBand[];
+}
+
+/** A sensor aboard (SN1): a part of kind `sensor`, or a pack's combined suite with its range band (Traveller). */
+export interface ShipSensor {
+  kind: string;
+  label?: string;
+  count: number;
+  instruments?: ShipInstrument[];
+  range_band?: string;
+  range_m?: number;
+  source?: string;
+  /** Why it gives nothing: a kind no loaded pack describes. */
+  why?: string;
+}
+
+/** The band limits a seat aboard this ship has (view-controls `BandLimits.seat`): its sensors' lenses. A ship the sums
+ * name no sensors for claims nothing, so the switch is left unlimited. */
+export function sensorLimits(sums: Pick<ShipSums, "bands"> | null | undefined): BandLimits {
+  return sums?.bands ? { seat: sums.bands } : {};
+}
+
+/** What a ship's sensors see, in words (the builder's footer): "Visible, Infrared, Mag", or "" for none. */
+export function sensorWords(sums: Pick<ShipSums, "bands"> | null | undefined): string {
+  return (sums?.bands ?? []).map((b) => VIEW_BAND_WORDS[b]).join(", ");
 }
 
 export interface ShipSumsAsk {
@@ -198,6 +285,10 @@ export function gapWords(g: Gap): string {
       return `No mass given for ${g.parts.join(", ")}: counted as nothing until their masses are read (a tank's wall comes from the thin-wall block once its material and pressure are known).`;
     case "advances":
       return `${g.advances.join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`;
+    case "no_store":
+      return `${g.part} needs ${g.needs}: no store in the build holds it.`;
+    case "keep_power":
+      return `The stores need ${sayNumber(g.need_w, 3)} W all the time to keep their load, and the build makes ${sayNumber(g.made_w, 3)} W.`;
   }
 }
 

@@ -227,7 +227,67 @@ pub struct Atlas {
     stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
     /// GU3b: coarse land and decided cells kept across tile builds.
     stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
+    /// L7: a real world's measured heights (None: generated ground only).
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+    /// L7: how the fill finer than the measured map is scaled (the measured-ground table's `fill`).
+    fill: crate::measured::FillRule,
+    /// GA2: each tile's craters, shields, plains and small craters, kept
+    /// across tile builds (a pure function of the atlas and the tile key, so
+    /// the same tile drawn at another season, or read by the register, finds
+    /// them worked out). Its own lock, held only to look up or put.
+    feature_cache: std::sync::Arc<std::sync::Mutex<FeatureCache>>,
+    /// GA3: each tile's ground before the season (heights, slopes, material,
+    /// cover, age, its own albedo), kept across tile builds: a pure function
+    /// of the atlas and the tile key, so a clock step, or the register's
+    /// year's-mean read of a globe face, lays only the season over it.
+    ground_cache: std::sync::Arc<std::sync::Mutex<GroundCache>>,
 }
+
+/// GA3: tile grounds by tile key (see `Atlas::ground_cache`).
+#[derive(Default)]
+struct GroundCache(std::collections::BTreeMap<TileKey, std::sync::Arc<TileGround>>);
+
+impl std::fmt::Debug for GroundCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GroundCache({} tiles)", self.0.len())
+    }
+}
+
+/// Most tile grounds kept before the cache starts again: a globe's six faces
+/// and a little more, at about 2 MB a tile of 256 x 256 samples.
+const CACHE_GROUND_TILES: usize = 8;
+
+/// GA3: a tile before the season ([`Atlas::tile_ground`]); per-sample
+/// vectors run row by row over the tile's samples (no border).
+struct TileGround {
+    oct: u32,
+    feats: TileFeatures,
+    blocks: NearBlocks,
+    ray_blocks: NearBlocks,
+    tl: Option<(crate::cover::TileLayer, crate::cover::TileLayerBlocks)>,
+    height: Vec<f64>,
+    /// Before the cover layers.
+    albedo: Vec<f64>,
+    elevation_dm: Vec<i32>,
+    slope: Vec<u16>,
+    material: Vec<u8>,
+    cover: Vec<u8>,
+    age: Vec<u32>,
+    flow: Vec<u8>,
+}
+
+/// GA2: tile features by tile key (see `Atlas::feature_cache`).
+#[derive(Default)]
+struct FeatureCache(std::collections::BTreeMap<TileKey, std::sync::Arc<TileFeatures>>);
+
+impl std::fmt::Debug for FeatureCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FeatureCache({} tiles)", self.0.len())
+    }
+}
+
+/// Most tiles' features kept before the cache starts again.
+const CACHE_FEATURE_TILES: usize = 256;
 
 /// S4's craters, plains and shields on an atlas.
 #[derive(Clone, Debug)]
@@ -265,31 +325,51 @@ impl std::fmt::Debug for PlateSurface {
 }
 
 impl PlateSurface {
-    /// Bilinear height across the plate grid (across face edges too), and the
-    /// nearest cell's crust.
-    fn at(&self, d: [f64; 3]) -> (f64, usize) {
+    /// Bilinear height across the plate grid (across face edges too),
+    /// reusing the four corner cells of the last sample when this one falls
+    /// in the same square of the grid (GA2: neighbouring samples of a tile
+    /// mostly do; each corner is a pure function of the face and the square,
+    /// so no answer changes).
+    fn at_near(&self, d: [f64; 3], last: &mut PlateCorners) -> f64 {
         let (f, u, v) = face_of(d);
         let n = self.grid.n as f64;
         let ci = (u + 1.0) * 0.5 * n - 0.5;
         let cj = (v + 1.0) * 0.5 * n - 0.5;
         let (i0, j0) = (m::floor(ci), m::floor(cj));
         let (fx, fy) = (ci - i0, cj - j0);
-        let cell = |i: f64, j: f64| {
-            let uu = -1.0 + 2.0 * (i + 0.5) / n;
-            let vv = -1.0 + 2.0 * (j + 0.5) / n;
-            self.grid.cell_at(direction(f, uu, vv))
+        let square = (f, i0.to_bits(), j0.to_bits());
+        let (a, b, c, e) = match last.0 {
+            Some((sq, corners)) if sq == square => corners,
+            _ => {
+                let cell = |i: f64, j: f64| {
+                    let uu = -1.0 + 2.0 * (i + 0.5) / n;
+                    let vv = -1.0 + 2.0 * (j + 0.5) / n;
+                    self.grid.cell_at(direction(f, uu, vv))
+                };
+                let corners = (
+                    cell(i0, j0),
+                    cell(i0 + 1.0, j0),
+                    cell(i0, j0 + 1.0),
+                    cell(i0 + 1.0, j0 + 1.0),
+                );
+                last.0 = Some((square, corners));
+                corners
+            }
         };
-        let (a, b, c, e) = (
-            cell(i0, j0),
-            cell(i0 + 1.0, j0),
-            cell(i0, j0 + 1.0),
-            cell(i0 + 1.0, j0 + 1.0),
-        );
         let h0 = self.heights[a] + (self.heights[b] - self.heights[a]) * fx;
         let h1 = self.heights[c] + (self.heights[e] - self.heights[c]) * fx;
-        (h0 + (h1 - h0) * fy, self.grid.cell_at(d))
+        h0 + (h1 - h0) * fy
     }
 }
+
+/// A plate-grid square: its face and the bits of its first row and column.
+type Square = (u8, u64, u64);
+/// A square's four corner cells.
+type Corners = (usize, usize, usize, usize);
+
+/// GA2: the last grid square a plate height was read in, and its corners.
+#[derive(Default)]
+pub(crate) struct PlateCorners(Option<(Square, Corners)>);
 
 const FACES: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
     ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
@@ -356,6 +436,23 @@ fn lattice(key: u64, oct: u32, i: i64, j: i64, k: i64) -> f64 {
 
 fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
+}
+
+/// L7: the root mean square of [`value_noise`], measured once on a fixed lattice of points, so a fill octave can
+/// be given a root mean square in metres.
+fn noise_rms() -> f64 {
+    static RMS: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *RMS.get_or_init(|| {
+        let mut sum = 0.0;
+        let n = 4096;
+        for i in 0..n {
+            let x = i as f64 * 0.618_034;
+            let p = [x * 1.37, x * 0.71 + 3.1, x * 2.03 + 7.7];
+            let v = value_noise(0x5eed, 0, p);
+            sum += v * v;
+        }
+        m::sqrt(sum / n as f64)
+    })
 }
 
 /// Value noise on a 3D lattice, smooth interpolation, in [-1, 1].
@@ -445,7 +542,85 @@ impl Atlas {
             top_layer: None,
             stamp_kit: None,
             stamp_cache: Default::default(),
+            measured: None,
+            fill: crate::measured::FillRule::default(),
+            feature_cache: Default::default(),
+            ground_cache: Default::default(),
         }
+    }
+
+    /// L7: heights from a real world's measured map instead of the generated ground, down to the map's finest
+    /// level; finer than that, generated detail fills in only below what the map resolves, and so do generated
+    /// craters, shields, plains, landforms and stamps (a feature the map resolves is already in its heights).
+    /// Tiles are cached by address, so the address says the heights are measured.
+    pub fn with_measured(mut self, m: Option<std::sync::Arc<crate::measured::Measured>>) -> Self {
+        if let Some(mw) = &m {
+            self.address = self
+                .address
+                .child_key("measured", &mw.source)
+                .expect("valid measured key");
+        }
+        if let Some(mw) = &m {
+            let t = crate::measured::table();
+            self.fill = t.fill.clone();
+            if let Some(g) = t.worlds.get(&mw.world).and_then(|e| e.fill_gain) {
+                self.fill.slope_gain = g;
+            }
+        }
+        self.measured = m;
+        self
+    }
+
+    /// L7: the measured heights, if this is a real world's atlas.
+    pub fn measured(&self) -> Option<&crate::measured::Measured> {
+        self.measured.as_deref()
+    }
+
+    /// L7: the smallest feature the measured map resolves, km (none on a generated world): generated features
+    /// this size or larger are left out, the map already holds the real ones.
+    pub fn resolved_km(&self) -> Option<f64> {
+        let mw = self.measured.as_ref()?;
+        let sp = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        Some(self.settings.nyquist * sp / 1000.0)
+    }
+
+    /// L7: a measured level's own sample spacing at the face centre, metres (its files keep their own grid,
+    /// whatever this atlas's tile size).
+    fn measured_spacing_m(&self, mw: &crate::measured::Measured, level: u8) -> f64 {
+        let s = mw
+            .level(level)
+            .map_or(self.settings.tile_samples, |l| l.samples) as f64;
+        self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
+    }
+
+    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
+    /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
+    fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
+        if !self.fills(d_km) {
+            return false;
+        }
+        match &self.measured {
+            None => true,
+            Some(mw) => {
+                crate::place_hash::unit(crate::place_hash::fold(
+                    crate::place_hash::fnv1a32(id),
+                    &[0x4c37],
+                )) < mw.crater_share(dir)
+            }
+        }
+    }
+
+    /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
+    pub fn fills(&self, size_km: f64) -> bool {
+        self.resolved_km().is_none_or(|r| size_km < r)
+    }
+
+    /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
+    /// carries them, capped at the map's finest.
+    fn measured_level(&self, mw: &crate::measured::Measured, octaves: u32) -> u8 {
+        (0..=mw.top())
+            .find(|&l| self.octaves_for(self.measured_spacing_m(mw, l)) >= octaves)
+            .unwrap_or(mw.top())
     }
 
     /// The surveyed atlas: heights from the plate history (S2) instead of the
@@ -573,6 +748,8 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
         self
@@ -587,6 +764,8 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.ice_ground = ice.is_some_and(|x| x.ice);
         self.airless = airless;
         // Ice ground is the crust: a regime's own deposits laid over it (a
@@ -614,6 +793,8 @@ impl Atlas {
     pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
         self
     }
@@ -632,6 +813,8 @@ impl Atlas {
     ) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.top_layer =
             crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
                 .map(|t| Box::new(t.with_plasma(plasma).table()));
@@ -644,6 +827,8 @@ impl Atlas {
     pub fn with_landforms(mut self, s: &SurfaceSettings, gravity_m_s2: f64) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.stamp_kit = Some(std::sync::Arc::new(stamps::StampKit {
             surf: s.clone(),
             gs: crate::ground::settings(),
@@ -670,7 +855,10 @@ impl Atlas {
             Some(mut run) => {
                 let ang = radius_m / self.radius_m;
                 let (region, world) = run.scan_work(ang, min_size_m);
-                (run.stamps_in(d, ang, min_size_m), region, world)
+                let mut found = run.stamps_in(d, ang, min_size_m);
+                // L7: on a real world only what the measured map cannot hold.
+                found.retain(|x| self.fills(x.size_m / 1000.0));
+                (found, region, world)
             }
             None => (vec![], 0, 0),
         }
@@ -690,6 +878,7 @@ impl Atlas {
         let r = self.radius_m;
         run.stamps_for(key)
             .into_iter()
+            .filter(|s| self.fills(s.size_m / 1000.0))
             .filter(|s| {
                 m::acos((s.dir[0] * d[0] + s.dir[1] * d[1] + s.dir[2] * d[2]).clamp(-1.0, 1.0)) * r
                     <= radius_m
@@ -700,6 +889,8 @@ impl Atlas {
     pub fn with_weathering(mut self, w: Option<crate::weathering::Weathering>) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.weathering = w.filter(|x| x.active);
         self
     }
@@ -710,6 +901,8 @@ impl Atlas {
     pub fn with_regime(mut self, rs: crate::regimes::RegimeSurface) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -721,6 +914,8 @@ impl Atlas {
     pub fn with_layers(mut self, mut l: crate::cover::Layers) -> Self {
         // What stamps read changed: start their cache again.
         self.stamp_cache = Default::default();
+        self.feature_cache = Default::default();
+        self.ground_cache = Default::default();
         let pins = std::mem::take(&mut l.pins);
         let max = l.max_relief_m;
         self.layers = Some(Box::new(l));
@@ -1058,7 +1253,12 @@ impl Atlas {
 
     /// Detail octaves carried at a level.
     pub fn octaves_at(&self, level: u8) -> u32 {
-        let sp = self.spacing_m(level) / self.radius_m.max(1.0);
+        self.octaves_for(self.spacing_m(level))
+    }
+
+    /// Detail octaves carried at a sample spacing, metres.
+    fn octaves_for(&self, spacing_m: f64) -> u32 {
+        let sp = spacing_m / self.radius_m.max(1.0);
         let mut k = 0u32;
         while k < 40 && self.octave(k).0 >= self.settings.nyquist * sp {
             k += 1;
@@ -1113,10 +1313,24 @@ impl Atlas {
 
     /// Height at a direction carrying `octaves` detail octaves, metres.
     pub fn height(&self, d: [f64; 3], octaves: u32) -> (f64, crate::sketch::Point) {
+        self.height_near(d, octaves, &mut PlateCorners::default())
+    }
+
+    /// [`Self::height`] for a run of neighbouring samples (GA2: the plate
+    /// grid's corner cells are reused while the samples stay in one square).
+    pub(crate) fn height_near(
+        &self,
+        d: [f64; 3],
+        octaves: u32,
+        last: &mut PlateCorners,
+    ) -> (f64, crate::sketch::Point) {
+        if let Some(mw) = &self.measured {
+            return self.measured_height(mw, d, octaves);
+        }
         // The plate history sets all three of the sketch's values, so a
         // plate world never works the sketch out (KR5).
         let p = if let Some(ps) = &self.plates {
-            let (h, _) = ps.at(d);
+            let h = ps.at_near(d, last);
             let [a_lo, a_hi] = self.model.def().albedo;
             let liquid = ps.oceans && h < 0.0;
             crate::sketch::Point {
@@ -1135,6 +1349,62 @@ impl Atlas {
                 h += amp * value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
             }
         }
+        (h, p)
+    }
+
+    /// L7: a measured world's height: the map at the level the octaves ask for; past the map's finest level,
+    /// the generated detail octaves the map cannot resolve (the fill). Albedo stays the generated ground's; a
+    /// world with oceans is wet below its datum.
+    fn measured_height(
+        &self,
+        mw: &crate::measured::Measured,
+        d: [f64; 3],
+        octaves: u32,
+    ) -> (f64, crate::sketch::Point) {
+        let lv = self.measured_level(mw, octaves);
+        let mut h = mw.height(d, lv);
+        if lv == mw.top() {
+            // The fill carries on from the measured ground's own steepness: each octave as tall as the map's local
+            // slope times its wavelength (times the calibrated gain), so the Himalaya's hillsides come out rough and
+            // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
+            // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
+            // slope times the wavelength up to the corner, and level above it, where what the map misses stops growing.
+            let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+            let mut k0 = 0;
+            while k0 < 40 && self.octave(k0).0 * self.radius_m >= top {
+                k0 += 1;
+            }
+            if k0 < octaves {
+                let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+                let base = self.fill.slope_gain * slope / noise_rms();
+                let corner = self.fill.corner_m;
+                for k in k0..octaves {
+                    let (lambda, _) = self.octave(k);
+                    let lm = lambda * self.radius_m;
+                    let amp = base * corner * m::pow((lm / corner).min(1.0), self.fill.hurst);
+                    let f = 1.0 / lambda;
+                    let n = value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
+                    // Ridged on steep ground: folding the noise makes sharp crests and rounded hollows, as erosion
+                    // leaves mountains; plains keep the plain noise. `ridge` 0 turns it off.
+                    let r = self.fill.ridge * (slope * 20.0).min(1.0);
+                    let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
+                    h += amp * (n * (1.0 - r) + folded * r);
+                }
+            }
+        }
+        let mut p = match &self.plates {
+            Some(ps) => {
+                let [a_lo, a_hi] = self.model.def().albedo;
+                let liquid = ps.oceans && h < 0.0;
+                crate::sketch::Point {
+                    height_m: h,
+                    albedo: if liquid { a_lo } else { a_hi },
+                    liquid,
+                }
+            }
+            None => self.model.at(d),
+        };
+        p.height_m = h;
         (h, p)
     }
 
@@ -1188,6 +1458,22 @@ impl Atlas {
         state: SurveyState,
         mean_anomaly: Option<f64>,
     ) -> Result<Tile, Refusal> {
+        self.tile_in_samples(key, state, mean_anomaly, None)
+    }
+
+    /// [`Self::tile_in`], coarse when `samples` is fewer than the atlas's own
+    /// (a quick first picture; more than its own is refused as a bad key).
+    pub fn tile_in_samples(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+        mean_anomaly: Option<f64>,
+        samples: Option<u32>,
+    ) -> Result<Tile, Refusal> {
+        let samples = samples.unwrap_or(self.settings.tile_samples);
+        if samples == 0 || samples > self.settings.tile_samples {
+            return Err(Refusal::BadKey);
+        }
         if TileKey::new(key.face, key.level, key.x, key.y).is_none() {
             return Err(Refusal::BadKey);
         }
@@ -1213,7 +1499,7 @@ impl Atlas {
             }
             _ => {}
         }
-        Ok(self.build_in(key, mean_anomaly))
+        Ok(self.build_in_samples(key, mean_anomaly, samples))
     }
 
     /// Regime landforms (S6) and the GM's ranges and pins (S7).
@@ -1252,7 +1538,9 @@ impl Atlas {
             if m::acos(crate::sketch::dot(l.dir, centre).clamp(-1.0, 1.0)) > half + reach {
                 continue;
             }
-            let relief = l.width_km >= min && crate::regimes::landform_curvature(&l.kind) > 0.0;
+            let relief = l.width_km >= min
+                && self.fills(l.width_km.max(l.size_km))
+                && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
                 out.relief.push(l.clone());
             }
@@ -1282,6 +1570,21 @@ impl Atlas {
         self.tile_features_in(key, key.level, true)
     }
 
+    /// [`Self::tile_features`], kept across tile builds (GA2).
+    fn tile_features_kept(&self, key: TileKey) -> std::sync::Arc<TileFeatures> {
+        let lock = || self.feature_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(f) = lock().0.get(&key) {
+            return f.clone();
+        }
+        let f = std::sync::Arc::new(self.tile_features(key));
+        let mut c = lock();
+        if c.0.len() >= CACHE_FEATURE_TILES {
+            c.0.clear();
+        }
+        c.0.insert(key, f.clone());
+        f
+    }
+
     /// [`Self::tile_features`] over the area of `key` for the features a
     /// finer `level` carries; without the keyed small craters unless `small`
     /// (GU3b's rows read the broad land: listed craters, shields, plains).
@@ -1293,6 +1596,7 @@ impl Atlas {
             let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
+                    && self.keeps_crater(c.d_km, c.dir, &c.id)
                     && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
                         <= half + 1.1 * c.d_km / rk
                 {
@@ -1330,7 +1634,11 @@ impl Atlas {
             m::acos(crate::sketch::dot(d, centre).clamp(-1.0, 1.0)) <= half + reach_km / rk
         };
         for c in &f.craters {
-            if !c.ghost && c.d_km >= min && near(c.dir, 1.1 * c.d_km) {
+            if !c.ghost
+                && c.d_km >= min
+                && self.keeps_crater(c.d_km, c.dir, &c.id)
+                && near(c.dir, 1.1 * c.d_km)
+            {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
@@ -1360,13 +1668,16 @@ impl Atlas {
                 .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
         }
         for sh in &f.shields {
-            if 2.0 * sh.radius_km >= min && near(sh.dir, sh.radius_km) {
+            if 2.0 * sh.radius_km >= min
+                && self.fills(2.0 * sh.radius_km)
+                && near(sh.dir, sh.radius_km)
+            {
                 tf.tags.push(sh.id.clone());
                 tf.shields.push(sh.clone());
             }
         }
         for p in &f.plains {
-            if near(p.dir, p.max_reach_km()) {
+            if self.fills(2.0 * p.max_reach_km()) && near(p.dir, p.max_reach_km()) {
                 tf.tags.push(p.id.clone());
                 let mut p = p.clone();
                 p.cause.clear();
@@ -1409,7 +1720,10 @@ impl Atlas {
             }
             for (face, i, j) in all {
                 for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                    if c.d_km >= min && near(c.dir, 1.1 * c.d_km) {
+                    if c.d_km >= min
+                        && self.keeps_crater(c.d_km, c.dir, &c.id)
+                        && near(c.dir, 1.1 * c.d_km)
+                    {
                         tf.craters.push(c);
                     }
                 }
@@ -1632,15 +1946,24 @@ impl Atlas {
         self.build_in(key, None)
     }
 
-    /// One tile at the phase of the year where the orbit that makes the
-    /// world's year has this mean anomaly (none: the year's mean).
-    pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
-        let year_phase = self.year_phase_of(mean_anomaly);
-        let s = self.settings.tile_samples as i64;
+    /// GA3: the season-free part of a tile: heights (with craters,
+    /// landforms, stamps and cloud tops), slopes, the ground's material,
+    /// cover, age and flow, and its albedo before the cover layers.
+    fn tile_ground(&self, key: TileKey, s: i64) -> TileGround {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
         let oct = self.octaves_at(key.level);
-        let mut feats = self.tile_features(key);
+        let mut feats = (*self.tile_features_kept(key)).clone();
+        if let Some(mw) = &self.measured {
+            // L7: say where the heights come from, and where the generated fill starts.
+            feats.tags.push(format!("measured:{}", mw.source));
+            if key.level > mw.top() {
+                let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
+                feats
+                    .tags
+                    .push(format!("fill:generated-below-{}m", m::round(r) as i64));
+            }
+        }
         let lands = self.tile_landforms(key, &mut feats.tags);
         let blocks = feats.crater_blocks(key, s);
         let ray_blocks = near_blocks(key, s, feats.rays.len(), |k| {
@@ -1656,7 +1979,8 @@ impl Atlas {
         };
         let relief_blocks = land_reach(&lands.relief);
         // GU3b: the landform table's features this level carries.
-        let stamps = stamps::for_tile(self, key);
+        let mut stamps = stamps::for_tile(self, key);
+        stamps.retain(|x| self.fills(x.size_m / 1000.0));
         let stamp_blocks = stamps::blocks(key, s, &stamps);
         let mut rows: Vec<&str> = stamps.iter().map(|x| x.row.as_str()).collect();
         rows.sort_unstable();
@@ -1669,19 +1993,22 @@ impl Atlas {
         let storms = deck.map_or(vec![], |c| c.storm_reach(rk));
         let tl = self.layers.as_ref().map(|ly| {
             let (centre, half) = self.centre_half(key);
-            ly.near_tile(centre, half, rk, &mut feats.tags)
+            let t = ly.near_tile(centre, half, rk, &mut feats.tags);
+            let b = t.blocks(key, s);
+            (t, b)
         });
         // One-sample border for slopes.
         let w = (s + 2) as usize;
         let mut hh = vec![0.0; w * w];
         let mut dirs = vec![[0.0; 3]; w * w];
         let mut pts = vec![];
+        let mut corners = PlateCorners::default();
         for j in -1..=s {
             for i in -1..=s {
                 let u = -1.0 + 2.0 * ((key.x as i64 * s + i) as f64 + 0.5) / total;
                 let v = -1.0 + 2.0 * ((key.y as i64 * s + j) as f64 + 0.5) / total;
                 let d = direction(key.face, u, v);
-                let (mut h, mut p) = self.height(d, oct);
+                let (mut h, mut p) = self.height_near(d, oct, &mut corners);
                 h += feats.height_of(blocks.at((i + 1) as usize, (j + 1) as usize), d, rk);
                 // Only the landforms that can reach this block (KR5): the
                 // rest add +0.0, which matters only to a -0.0 sum, so one
@@ -1716,23 +2043,12 @@ impl Atlas {
         let mut slope = Vec::with_capacity(cnt);
         let mut age = Vec::with_capacity(cnt);
         let mut albedo = Vec::with_capacity(cnt);
+        let mut height = Vec::with_capacity(cnt);
         let mut flow: Vec<u8> = vec![];
-        let mut wetness: Vec<u8> = vec![];
-        let mut snow: Vec<u8> = vec![];
-        let mut dust: Vec<u8> = vec![];
-        let mut deposit: Vec<u8> = vec![];
-        let mut structure: Vec<u8> = vec![];
-        let mut colour: Vec<u32> = vec![];
-        let mut maturity: Vec<u8> = vec![];
-        let mut top_rgb: Vec<u16> = vec![];
         let dist = |a: [f64; 3], b: [f64; 3]| {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
         };
-        // KR5: the last ice-lag and maturity answers, with their inputs' bits.
-        let mut lag_last: Option<([u64; 4], f64)> = None;
-        let mut wx_last: Option<(u64, f64)> = None;
-        let mut wf_last: Option<(u64, [f64; 3])> = None;
         let mut k = 0;
         for j in 0..s as usize {
             for i in 0..s as usize {
@@ -1768,8 +2084,8 @@ impl Atlas {
                 // the regime's number stands, ice included: what settles out
                 // of the air onto the ground (Titan's organic haze) is not
                 // modelled yet, and bare ice there is not bare (fudge register).
-                let mat_now = MATERIALS[*material.last().expect("pushed") as usize];
-                if COVERS[*cover.last().expect("pushed") as usize] == "none" && self.airless {
+                let mat_now = MATERIALS[g.material as usize];
+                if COVERS[g.cover as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
                         "basalt" => al = go.basalt,
@@ -1778,11 +2094,105 @@ impl Atlas {
                         _ => {}
                     }
                 }
+                albedo.push(al);
+                height.push(h);
+            }
+        }
+        TileGround {
+            oct,
+            feats,
+            blocks,
+            ray_blocks,
+            tl,
+            height,
+            albedo,
+            elevation_dm,
+            slope,
+            material,
+            cover,
+            age,
+            flow,
+        }
+    }
+
+    /// GA3 tests: this atlas with no tile grounds kept (a clone shares them).
+    #[cfg(test)]
+    pub(crate) fn without_kept_grounds(mut self) -> Self {
+        self.ground_cache = Default::default();
+        self
+    }
+
+    /// GA3: [`Self::tile_ground`], kept across seasons and readers (the
+    /// register reads the year's mean, a globe the season now).
+    fn tile_ground_kept(&self, key: TileKey) -> std::sync::Arc<TileGround> {
+        let lock = || self.ground_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(g) = lock().0.get(&key) {
+            return g.clone();
+        }
+        let g = std::sync::Arc::new(self.tile_ground(key, self.settings.tile_samples as i64));
+        let mut c = lock();
+        if c.0.len() >= CACHE_GROUND_TILES {
+            c.0.clear();
+        }
+        c.0.insert(key, g.clone());
+        g
+    }
+
+    /// One tile at the phase of the year where the orbit that makes the
+    /// world's year has this mean anomaly (none: the year's mean).
+    pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        self.build_in_samples(key, mean_anomaly, self.settings.tile_samples)
+    }
+
+    /// [`Self::build_in`] with `samples` a side: fewer than the atlas's own
+    /// for a coarse tile, a quick first picture of the same ground at wider
+    /// spacing (its ground is worked out for it alone, never kept).
+    pub fn build_in_samples(&self, key: TileKey, mean_anomaly: Option<f64>, samples: u32) -> Tile {
+        let year_phase = self.year_phase_of(mean_anomaly);
+        let s = samples as i64;
+        let total = s as f64 * (1u64 << key.level) as f64;
+        let g = if samples == self.settings.tile_samples {
+            self.tile_ground_kept(key)
+        } else {
+            std::sync::Arc::new(self.tile_ground(key, s))
+        };
+        let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
+        let rk = self.radius_m / 1000.0;
+        let oct = g.oct;
+        let cnt = (s * s) as usize;
+        let material = g.material.clone();
+        let mut cover = g.cover.clone();
+        let age = g.age.clone();
+        let mut albedo = Vec::with_capacity(cnt);
+        let flow = g.flow.clone();
+        let elevation_dm = g.elevation_dm.clone();
+        let slope = g.slope.clone();
+        let mut wetness: Vec<u8> = vec![];
+        let mut snow: Vec<u8> = vec![];
+        let mut dust: Vec<u8> = vec![];
+        let mut deposit: Vec<u8> = vec![];
+        let mut structure: Vec<u8> = vec![];
+        let mut colour: Vec<u32> = vec![];
+        let mut maturity: Vec<u8> = vec![];
+        let mut top_rgb: Vec<u16> = vec![];
+        // KR5: the last ice-lag and maturity answers, with their inputs' bits.
+        let mut lag_last: Option<([u64; 4], f64)> = None;
+        let mut wx_last: Option<(u64, f64)> = None;
+        let mut wf_last: Option<(u64, [f64; 3])> = None;
+        for j in 0..s as usize {
+            for i in 0..s as usize {
+                let k = j * s as usize + i;
+                // The direction exactly as the ground worked it out.
+                let u = -1.0 + 2.0 * ((key.x as i64 * s + i as i64) as f64 + 0.5) / total;
+                let v = -1.0 + 2.0 * ((key.y as i64 * s + j as i64) as f64 + 0.5) / total;
+                let dc = direction(key.face, u, v);
+                let h = g.height[k];
+                let mut al = g.albedo[k];
                 let mut frost: Option<(f64, f64)> = None;
-                if let (Some(ly), Some(t)) = (&self.layers, &tl) {
-                    let mat = *material.last().expect("pushed");
-                    let cov = cover.last_mut().expect("pushed");
-                    let sl = ly.sample(t, dirs[c], h, mat, *cov, al, rk, year_phase);
+                if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
+                    let mat = material[k];
+                    let cov = &mut cover[k];
+                    let sl = ly.sample(t, (tb, i + 1, j + 1), dc, h, mat, *cov, al, rk, year_phase);
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
@@ -1803,18 +2213,15 @@ impl Atlas {
                 // surface age and the youngest crater whose ejecta cover it.
                 let open_myr = || {
                     feats
-                        .youngest_crater_of(blocks.at(i + 1, j + 1), dirs[c], rk)
+                        .youngest_crater_of(blocks.at(i + 1, j + 1), dc, rk)
                         .map(|t| (self.epoch_myr as f64 - t).max(0.0))
-                        .map_or(*age.last().expect("pushed") as f64, |x| {
-                            x.min(*age.last().expect("pushed") as f64)
-                        })
+                        .map_or(age[k] as f64, |x| x.min(age[k] as f64))
                 };
                 // Ground under lying snow or frost is bare ground with the
                 // snow laid over it last (IC2): it weathers and stains as its
                 // open neighbours do, whether the snow hides part or all of it.
-                let bare_now =
-                    COVERS[*cover.last().expect("pushed") as usize] == "none" || frost.is_some();
-                let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
+                let bare_now = COVERS[cover[k] as usize] == "none" || frost.is_some();
+                let ice_now = MATERIALS[material[k] as usize] == "ice";
                 let mut top = [0u16; 3];
                 if let (true, Some(tl)) = (
                     bare_now && ice_now && self.airless,
@@ -1824,7 +2231,7 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dirs[c][1]);
+                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dc[1]);
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
                     for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
@@ -1887,7 +2294,7 @@ impl Atlas {
                         let mut rayed = false;
                         for &r in ray_blocks.at(i + 1, j + 1) {
                             let ray = &feats.rays[r as usize];
-                            let sh = ray.share(dirs[c], rk);
+                            let sh = ray.share(dc, rk);
                             if sh > 0.0 {
                                 rayed = true;
                                 for (x, y) in f.iter_mut().zip(ray.factors) {
@@ -2006,7 +2413,8 @@ impl Atlas {
             key,
             epoch_myr: self.epoch_myr,
             samples: s as u32,
-            spacing_m: self.spacing_m(key.level),
+            spacing_m: self.spacing_m(key.level) * self.settings.tile_samples as f64
+                / samples as f64,
             octaves: oct,
             elevation_dm,
             material,
@@ -2014,7 +2422,7 @@ impl Atlas {
             slope_ddeg: slope,
             surface_age_myr: age,
             albedo,
-            tags: feats.tags,
+            tags: feats.tags.clone(),
             pending,
             flow,
             wetness,
@@ -2057,7 +2465,7 @@ pub(crate) struct NearBlocks {
 
 impl NearBlocks {
     /// The list for the sample at border-grid index (gi, gj).
-    fn at(&self, gi: usize, gj: usize) -> &[u32] {
+    pub(crate) fn at(&self, gi: usize, gj: usize) -> &[u32] {
         &self.lists[(gj / NEAR_BLOCK) * self.nb + gi / NEAR_BLOCK]
     }
 }
@@ -2070,7 +2478,7 @@ impl NearBlocks {
 /// below that cosine, with a margin far above rounding, so leaving it out
 /// changes no bit; a sample then visits a few features instead of all the
 /// tile's.
-fn near_blocks(
+pub(crate) fn near_blocks(
     key: TileKey,
     s: i64,
     n: usize,
@@ -2119,7 +2527,7 @@ fn near_blocks(
 }
 
 /// Features that can touch one tile (gathered once per tile build).
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct TileFeatures {
     craters: Vec<crate::impacts::Crater>,
     /// Per crater, the cosine beyond which it adds nothing.

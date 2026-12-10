@@ -76,9 +76,8 @@
         "station_design",
         "station_shapes",
         "craft",
-        "structures",
-        "vessels",
         "builds",
+        "designs",
         "nav_ships",
         "recipes",
         "examples"
@@ -93,8 +92,6 @@
         "engines",
         "engine_notes",
         "components",
-        "modules",
-        "drives",
         "palette",
         "tech",
         "weapons",
@@ -117,8 +114,8 @@
         "units",
         "tags",
         "tag_groups",
-        "rules",
-        "sol",
+        "tag_rules",
+        "systems",
         "crews",
         "memorials",
         "in_memory",
@@ -128,12 +125,7 @@
         "record",
         "resources",
         "files",
-        "waiting",
-        "alpha_centauri",
-        "kepler_16",
-        "sirius",
-        "procyon",
-        "61_cygni"
+        "proposed_craft"
       ]
     },
     {
@@ -169,13 +161,14 @@
         "atlas",
         "ship_styles",
         "station_skin",
+        "built_materials",
+        "built_textures",
         "holding_cards"
       ]
     }
   ],
   "neutral": [
     "about",
-    "credit",
     "credits",
     "notice",
     "sources",
@@ -215,16 +208,8 @@
     "presentation": "looks",
     "suite": "looks"
   },
-  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads.",
+  "keys_about": "The settings key table (settings door, SD1): one row per key of provides.other (and provides.reference). rule: whole (the top pack carrying the key supplies the whole block), by_id (every pack adds; the same id twice must be identical or named in the later pack's replaces), by_value (the data sheet, value by value with replaces). physics: counts in the physics hash. read_by: kernel, screens, both or nobody. floor: the built-in pack (or built-in file) that supplies the key when no loaded pack does; a loaded pack replaces a floor value, never removes it. A key not here counts as physics and is reported when a pack carrying it loads. refers_to (push to the store, PS2): where this key's things name other things by id, {in?: sub-family, at: path ([] every item, {} every key, * every value), to: [families]}; absent means the key goes to the store only as a whole pack, [] means its things name nothing.",
   "keys": [
-    {
-      "key": "61_cygni",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
     {
       "key": "about",
       "rule": "whole",
@@ -232,14 +217,6 @@
       "read_by": "both",
       "floor": null,
       "about": "What a pack is."
-    },
-    {
-      "key": "alpha_centauri",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
     },
     {
       "key": "atlas",
@@ -264,6 +241,22 @@
       "read_by": "screens",
       "floor": null,
       "about": "Built craft."
+    },
+    {
+      "key": "built_materials",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Surface materials for built things (sse.material/1, the material library). Looks only: the coating a material names is the one thing physics may read, and nothing reads it yet."
+    },
+    {
+      "key": "built_textures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Procedural textures for built things (sse.texture/1 recipes, the material library)."
     },
     {
       "key": "calendar",
@@ -314,14 +307,6 @@
       "about": "Cosmology: expansion, matter, the present age."
     },
     {
-      "key": "credit",
-      "rule": "whole",
-      "physics": false,
-      "read_by": "both",
-      "floor": null,
-      "about": "Credit line."
-    },
-    {
       "key": "credits",
       "rule": "whole",
       "physics": false,
@@ -336,6 +321,35 @@
       "read_by": "screens",
       "floor": null,
       "about": "Crews."
+    },
+    {
+      "key": "designs",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Ship, station and land structure designs (sse.design/1).",
+      "refers_to": [
+        {
+          "at": "made.build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        },
+        {
+          "at": "fit_out.fittings{}",
+          "to": [
+            "palette/fittings"
+          ]
+        },
+        {
+          "at": "made.of",
+          "to": [
+            "examples",
+            "nav_ships/ships"
+          ]
+        }
+      ]
     },
     {
       "key": "difficulty",
@@ -383,7 +397,15 @@
       "physics": true,
       "read_by": "screens",
       "floor": null,
-      "about": "Example ships."
+      "about": "Example ships.",
+      "refers_to": [
+        {
+          "at": "build.parts[].part",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
     },
     {
       "key": "files",
@@ -440,14 +462,6 @@
       "read_by": "both",
       "floor": null,
       "about": "Intents rules may send."
-    },
-    {
-      "key": "kepler_16",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
     },
     {
       "key": "landforms",
@@ -607,7 +621,23 @@
       "physics": true,
       "read_by": "both",
       "floor": "base-parts",
-      "about": "Ship parts palette."
+      "about": "Ship parts palette.",
+      "refers_to": [
+        {
+          "in": "parts",
+          "at": "era",
+          "to": [
+            "palette/eras"
+          ]
+        },
+        {
+          "in": "parts",
+          "at": "engine",
+          "to": [
+            "palette/parts"
+          ]
+        }
+      ]
     },
     {
       "key": "patch_model",
@@ -642,20 +672,28 @@
       "about": "Slow processes and their pace, by id."
     },
     {
-      "key": "procyon",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
-    {
       "key": "programs",
       "rule": "by_id",
       "physics": true,
       "read_by": "both",
       "floor": null,
       "about": "Programs run by the record."
+    },
+    {
+      "key": "proposed_craft",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "nobody",
+      "floor": null,
+      "about": "Craft studied on paper but not yet built."
+    },
+    {
+      "key": "real_ground",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-sol/ground/ground.json",
+      "about": "Measured ground: which real worlds have mapped heights and names, and the fill finer than the map."
     },
     {
       "key": "recipes",
@@ -698,14 +736,6 @@
       "about": "Game rolls."
     },
     {
-      "key": "rules",
-      "rule": "by_id",
-      "physics": true,
-      "read_by": "both",
-      "floor": null,
-      "about": "Story rules."
-    },
-    {
       "key": "schemes",
       "rule": "by_id",
       "physics": true,
@@ -725,9 +755,9 @@
       "key": "sensors",
       "rule": "by_id",
       "physics": true,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Sensor designs."
+      "read_by": "kernel",
+      "floor": "base-parts",
+      "about": "Sensor kinds: each instrument's span and method, and a game pack's combined suites with their range band (ship_sums, SN1)."
     },
     {
       "key": "ship_design",
@@ -754,28 +784,12 @@
       "about": "Story finders."
     },
     {
-      "key": "sirius",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "screens",
-      "floor": null,
-      "about": "A starter system."
-    },
-    {
       "key": "small_bodies",
       "rule": "whole",
       "physics": true,
       "read_by": "kernel",
       "floor": "base-small-bodies",
       "about": "Belts, rings, comets and dust."
-    },
-    {
-      "key": "sol",
-      "rule": "whole",
-      "physics": true,
-      "read_by": "both",
-      "floor": "base-sol",
-      "about": "The catalogued Solar System."
     },
     {
       "key": "sources",
@@ -818,12 +832,37 @@
       "about": "Surface survey: ground, seas, ice, atlas."
     },
     {
+      "key": "systems",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": "base-sol",
+      "about": "Catalogued systems by id: base-sol carries sol, base-starters the double stars."
+    },
+    {
+      "key": "tag_rules",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "both",
+      "floor": null,
+      "about": "Rules that put tags on worlds from their facts (sse-sift)."
+    },
+    {
       "key": "tags",
       "rule": "by_id",
       "physics": true,
       "read_by": "both",
       "floor": null,
-      "about": "Tag declarations."
+      "about": "Tag declarations.",
+      "refers_to": [
+        {
+          "in": "tags",
+          "at": "group",
+          "to": [
+            "tags/groups"
+          ]
+        }
+      ]
     },
     {
       "key": "tech",
@@ -880,14 +919,6 @@
       "read_by": "screens",
       "floor": null,
       "about": "Words the screens use."
-    },
-    {
-      "key": "waiting",
-      "rule": "by_id",
-      "physics": false,
-      "read_by": "nobody",
-      "floor": null,
-      "about": "Waiting lines."
     },
     {
       "key": "water_zone",

@@ -1,9 +1,9 @@
 //! The master data sheet (matter pack design, MP1): one place for the
-//! constants, elements, isotopes, substances, mixtures and reactions that
+//! constants, elements, isotopes, substances, mixtures and reactant mixes that
 //! every block reads, as pack data under `provides.reference`.
 //!
 //! - **Tables.** `constants`, `elements`, `isotopes`, `substances`,
-//!   `mixtures`, `reactions` (arrays of rows with an `id`) and `sources`
+//!   `mixtures`, `mixes` (arrays of rows with an `id`) and `sources`
 //!   (`[{id, text, doi?, url?}]`).
 //! - **Values.** `{"v": number, "unit": "...", "src": "<source id>"}`, with
 //!   optional `valid` and `status`; a fit is `{"fit": name, "coeffs": [...],
@@ -18,7 +18,9 @@
 //!   a substance's formula names known elements, and a typed molar mass
 //!   agrees with the one worked out from it; a vapour curve passes through
 //!   its own triple point; a mixture's recipe sums to one and names known
-//!   substances; every reaction conserves elements and charge.
+//!   substances; every reactant mix whose energy is worked out balances
+//!   (elements for chemistry, nucleons and charge for nuclear mixes;
+//!   [`mixes`]).
 
 use serde::Serialize;
 use serde_json::{Map, Value as J};
@@ -28,6 +30,7 @@ use std::collections::BTreeMap;
 pub mod expr;
 pub mod laws;
 pub mod lookup;
+pub mod mixes;
 pub mod phases;
 pub mod refs;
 
@@ -84,7 +87,7 @@ pub const TABLES: [&str; 8] = [
     "isotopes",
     "substances",
     "mixtures",
-    "reactions",
+    "mixes",
     "bands",
 ];
 
@@ -304,9 +307,14 @@ impl Reference {
         self.tables.get(table)?.get(id)
     }
 
-    /// A substance's formula as element counts.
+    /// A substance's formula as element counts; or a mixture's, where it
+    /// gives one (a refinery cut such as RP-1, by its surrogate).
     pub fn formula(&self, id: &str) -> Option<BTreeMap<String, f64>> {
-        let f = self.row("substances", id)?.get("formula")?.as_object()?;
+        let f = self
+            .row("substances", id)
+            .or_else(|| self.row("mixtures", id))?
+            .get("formula")?
+            .as_object()?;
         Some(
             f.iter()
                 .filter_map(|(e, n)| n.as_f64().map(|n| (e.clone(), n)))
@@ -345,46 +353,6 @@ impl Reference {
         let el = iso.get("element").and_then(J::as_str)?;
         let z = self.row("elements", el)?.get("z").and_then(J::as_f64)?;
         Some((a, z))
-    }
-
-    /// A nuclear reaction's terms name nuclides (isotope ids, or `neutron`)
-    /// and must conserve nucleons and charge; elements change, by design.
-    fn nuclear_problems(&self, id: &str, terms: &[J]) -> Vec<String> {
-        let mut p = vec![];
-        let (mut a, mut z) = (0.0, 0.0);
-        for t in terms {
-            let (Some(s), Some(nu)) = (t.get(0).and_then(J::as_str), t.get(1).and_then(J::as_f64))
-            else {
-                p.push(format!(
-                    "reaction {id}: a term is not [nuclide, coefficient]"
-                ));
-                continue;
-            };
-            let Some((ai, zi)) = self.nuclide(s) else {
-                p.push(format!(
-                    "reaction {id}: names nuclide {s}, which is not in the isotopes table"
-                ));
-                continue;
-            };
-            a += nu * ai;
-            z += nu * zi;
-        }
-        if p.is_empty() {
-            if a.abs() > 1e-9 {
-                p.push(format!("reaction {id} does not conserve nucleons: {a:+}"));
-            }
-            if z.abs() > 1e-9 {
-                p.push(format!("reaction {id} does not conserve charge: {z:+}"));
-            }
-        }
-        p
-    }
-
-    fn charge(&self, id: &str) -> f64 {
-        self.row("substances", id)
-            .and_then(|r| r.get("charge"))
-            .and_then(J::as_f64)
-            .unwrap_or(0.0)
     }
 
     /// A constant's value in SI. A derived constant (`derived_from`) is
@@ -867,59 +835,7 @@ impl Reference {
                 p.push(format!("mixture {id}: recipe sums to {sum}, not 1"));
             }
         }
-        for (id, row) in self.tables.get("reactions").unwrap_or(&empty) {
-            let Some(terms) = row.get("terms").and_then(J::as_array) else {
-                p.push(format!("reaction {id} has no terms"));
-                continue;
-            };
-            if row.get("kind").and_then(J::as_str) == Some("nuclear") {
-                p.extend(self.nuclear_problems(id, terms));
-                continue;
-            }
-            let mut atoms: BTreeMap<String, f64> = BTreeMap::new();
-            let mut charge = 0.0;
-            let mut ok = true;
-            for t in terms {
-                let (Some(s), Some(nu)) =
-                    (t.get(0).and_then(J::as_str), t.get(1).and_then(J::as_f64))
-                else {
-                    p.push(format!(
-                        "reaction {id}: a term is not [substance, coefficient]"
-                    ));
-                    ok = false;
-                    continue;
-                };
-                let Some(f) = self.formula(s) else {
-                    p.push(format!(
-                        "reaction {id}: names substance {s}, which is not in the substances table"
-                    ));
-                    ok = false;
-                    continue;
-                };
-                for (e, n) in f {
-                    *atoms.entry(e).or_default() += nu * n;
-                }
-                charge += nu * self.charge(s);
-            }
-            if ok {
-                let off: Vec<String> = atoms
-                    .iter()
-                    .filter(|(_, n)| n.abs() > 1e-9)
-                    .map(|(e, n)| format!("{e} {n:+}"))
-                    .collect();
-                if !off.is_empty() {
-                    p.push(format!(
-                        "reaction {id} does not conserve elements: {}",
-                        off.join(", ")
-                    ));
-                }
-                if charge.abs() > 1e-9 {
-                    p.push(format!(
-                        "reaction {id} does not conserve charge: {charge:+}"
-                    ));
-                }
-            }
-        }
+        p.extend(mixes::problems(self));
         p.extend(self.band_problems());
         p
     }

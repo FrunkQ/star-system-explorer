@@ -193,6 +193,9 @@ pub struct Tech {
     pub families: BTreeMap<String, Family>,
     /// Balance checks (design 15.1), by id, later packs replacing earlier.
     pub balances: BTreeMap<String, Balance>,
+    /// The questions a fictional device answers (`fictional_where`, id to
+    /// question), so the heat, light and momentum books still close in play.
+    pub fictional_where: BTreeMap<String, String>,
 }
 
 /// How a balance closes.
@@ -225,6 +228,22 @@ pub struct Balance {
 
 fn num(v: &serde_json::Value) -> Option<f64> {
     v.as_f64().filter(|x| x.is_finite())
+}
+
+/// The setting's technology through the settings door (YD1): the loaded
+/// packs' `tech` over the declared floor (`base-tech`).
+impl sse_physics::Settings for Tech {
+    const KEY: &'static str = "tech";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let mut found = vec![];
+        for p in stack {
+            if let Some(v) = p.provides.other.get("tech") {
+                let j = serde_json::to_value(v).map_err(|e| format!("{}: tech: {e}", p.id))?;
+                found.push((p.id.clone(), j));
+            }
+        }
+        Tech::from_packs(&found).map_err(|e| e.join("; "))
+    }
 }
 
 impl Tech {
@@ -269,6 +288,11 @@ impl Tech {
                         marks,
                     },
                 );
+            }
+            for q in v["fictional_where"].as_array().into_iter().flatten() {
+                if let (Some(id), Some(text)) = (q["id"].as_str(), q["question"].as_str()) {
+                    t.fictional_where.insert(id.to_string(), text.to_string());
+                }
             }
             let l = &v["ladder"];
             if l.is_object() {
@@ -495,7 +519,7 @@ pub struct PartNeed {
 /// Run every balance check that a part has the quantities for (design 15.1):
 /// its quantities, then its needs, then what the advances it leans on set.
 /// A check without enough to go on is listed under `unchecked`, never guessed.
-fn balance_rows(
+pub(crate) fn balance_rows(
     tech: &Tech,
     p: &PartNeed,
     leaned: &[&Advance],
@@ -525,11 +549,8 @@ fn balance_rows(
         let mut own = false;
         for (i, sym) in eq.inputs.iter().enumerate() {
             let v = if let Some(row) = b.look_up.get(sym) {
-                // A fact of nature, already in SI.
-                sse_core::sheet::ALL
-                    .iter()
-                    .find(|(n, _)| n == row)
-                    .map(|(_, v)| *v / eq.in_scales[i])
+                // A fact of nature, already in SI, from the sheet in force.
+                sse_physics::constant_or_base(row).map(|v| v / eq.in_scales[i])
             } else if let Some(v) = have.get(sym) {
                 own |= p.quantities.contains_key(sym) || p.needs.contains_key(sym);
                 Some(*v)

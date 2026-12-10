@@ -616,6 +616,11 @@ pub struct ForcingSettings {
     pub probe_obliquity_deg: f64,
     /// Inclinations not published for a sibling are drawn up to this, degrees.
     pub drawn_inclination_deg: f64,
+    /// Onsets of ice on different ground within this many years of the first
+    /// are one ice age (half of Earth's climatic precession, about 21 kyr):
+    /// neighbouring ground crosses its snow line a sample or two apart.
+    #[serde(default = "onset_window_default")]
+    pub onset_window_yr: f64,
     pub source: String,
 }
 
@@ -723,6 +728,9 @@ pub struct ShadeSettings {
     pub node_steps: u32,
     /// Points across the sunlit half of a day under a ring.
     pub hour_steps: u32,
+    /// GA2: below this share of the year's light taken, the shade is applied
+    /// as its year's share at every moment (the year's light stays right).
+    pub whole_year_below: f64,
     pub source: String,
 }
 
@@ -741,6 +749,10 @@ pub struct ClimateSettings {
     /// SH1: how finely the light a body or a ring in the way takes is summed.
     pub shade: ShadeSettings,
     pub land_sea: LandSeaSettings,
+    /// OC1: heat carried by the surface liquid's currents (none: no
+    /// ocean transport).
+    #[serde(default)]
+    pub ocean: Option<crate::ocean::OceanSettings>,
     pub sea: SeaSettings,
     pub wind10: Wind10Settings,
     pub moisture: Moisture,
@@ -840,4 +852,8 @@ impl ClimateSettings {
     pub fn substance(&self, name: &str) -> Option<&Substance> {
         self.substances.iter().find(|s| s.name == name)
     }
+}
+
+fn onset_window_default() -> f64 {
+    10_000.0
 }

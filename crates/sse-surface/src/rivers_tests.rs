@@ -161,7 +161,11 @@ fn earth_rivers_cross_their_site() {
     let w = GroundWorld::of(&sv, &gs).expect("ground");
     let ps = sv.atlas.plates.as_ref().unwrap();
     let net = ps.net.as_ref().unwrap();
-    let mut beds: Vec<usize> = (0..net.bed.len()).filter(|c| net.bed[*c]).collect();
+    // A bed cell that flows on into another bed (not a river's last cell
+    // before the sea, where no line crosses the window).
+    let mut beds: Vec<usize> = (0..net.bed.len())
+        .filter(|c| net.bed[*c] && net.bed[net.receiver[*c] as usize])
+        .collect();
     beds.sort_by(|a, b| net.q_m3_s[*b].total_cmp(&net.q_m3_s[*a]));
     let c = beds[beds.len() / 2];
     let (la, lo) = mid(&sv, c);

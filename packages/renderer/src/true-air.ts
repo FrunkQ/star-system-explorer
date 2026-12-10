@@ -11,7 +11,7 @@ import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
-import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
+import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
 import { detailGiantOff, mixedFaceOff, trueSurfaceOff } from "./giant-detail-runner.ts";
 import type { CarryTable, FlowTable } from "./stirred-carry.ts";
@@ -872,6 +872,47 @@ export interface FaceReader extends AirReader {
   lightThroughGas?(passages: Json[]): Promise<{ ok: true; passages: Json[] } | { ok: false; message: string }>;
 }
 
+/** Each channel's mean of a value given at every CHANNEL_NM wavelength, in order. */
+function channelMeans(v: readonly number[]): Rgb {
+  let i = 0;
+  const out = CHANNEL_NM.map((band) => {
+    let sum = 0;
+    for (let j = 0; j < band.length; j++, i++) sum += v[i] ?? 0;
+    return sum / band.length;
+  });
+  return [out[0]!, out[1]!, out[2]!];
+}
+
+/** The absorbing gases of an air's mix by the kernel's ids, at their mole fractions (the composition is by name: CH4 is ch4). */
+function absorbingGases(f: AirFacts): { gas: string; number_density_m3: number }[] {
+  const byId: Record<string, number> = {};
+  for (const [name, x] of Object.entries(f.composition)) byId[KERNEL_GASES[name] ?? name.toLowerCase()] = x;
+  return ABSORBING_GASES.filter((id) => (byId[id] ?? 0) > 0).map((id) => ({ gas: id, number_density_m3: byId[id]! }));
+}
+
+/**
+ * LT3: what an air's gases absorb at its surface (a giant's reference level), per metre, red, green, blue: the kernel's
+ * `light_through_gas` over one metre of one molecule per cubic metre, each absorbing gas at its mole fraction (the
+ * absorption per molecule of air, as `readGiantGas` reads it), each channel the mean over its CHANNEL_NM wavelengths,
+ * times the air's density. Methane's red bands are what keep the long paths through Uranus's and Neptune's rims from
+ * reddening into pink (Rayleigh alone takes the blue out). Null with no absorbing gas or no reader.
+ */
+export async function readGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"] }, address: string, f: AirFacts, air: Air): Promise<[number, number, number] | null> {
+  const gases = absorbingGases(f);
+  if (!k.lightThroughGas || !gases.length || !(air.density_m3 > 0)) return null;
+  const wl = CHANNEL_NM.flat().map((nm) => nm * 1e-9);
+  const r = await k.lightThroughGas([{ address, t_k: f.temperature_k, wavelengths_m: wl, layers: [{ t_k: f.temperature_k, path_m: 1, gases }], path_factor: 1 }]);
+  const tau = r.ok ? (r.passages[0] as { passed?: { optical_depth?: number[] } } | undefined)?.passed?.optical_depth : undefined;
+  if (!tau || tau.length !== wl.length) return null;
+  return channelMeans(tau).map((x) => x * air.density_m3) as [number, number, number];
+}
+
+/** The air with its gases' absorption read in (`readGasAbsorb`); the air as it was when there is none. */
+export async function withGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"] }, address: string, f: AirFacts, air: Air): Promise<Air> {
+  const absorb_m = await readGasAbsorb(k, address, f, air);
+  return absorb_m ? { ...air, absorb_m } : air;
+}
+
 /**
  * A world's air in its own radius for the rim and terminator in True (VP-A3): its surface pressure, temperature,
  * gravity and gases from `resolved_system`, its optics from `read_air_optics`, as the Body globe reads them. A string
@@ -887,7 +928,7 @@ export async function readTrueAir(k: FaceReader, system: string, body: string): 
   if (!facts || !req) return "no air";
   const ao = await k.readAirOptics([req.air]);
   if (!ao.ok || !ao.airs[0]) return ao.ok ? "no optics" : ao.message;
-  return airShapeOf(airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req), facts.radius_m);
+  return airShapeOf(await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req)), facts.radius_m);
 }
 
 /**
@@ -914,10 +955,7 @@ export async function readGiantGas(k: FaceReader, system: string, body: string):
   // The light: the system's star where the kernel gives its temperature, else the gas's own (only ratios are used).
   const star = Object.values(rs.result.facts).find((x) => typeof x["star.effective_temperature"] === "number")?.["star.effective_temperature"] as number | undefined;
   const t_k = star ?? facts.temperature_k;
-  // Mole fractions by the kernel's gas ids (the composition is by name: CH4 is ch4).
-  const byId: Record<string, number> = {};
-  for (const [name, x] of Object.entries(facts.composition)) byId[KERNEL_GASES[name] ?? name.toLowerCase()] = x;
-  const gases = ABSORBING_GASES.filter((id) => (byId[id] ?? 0) > 0).map((id) => ({ gas: id, number_density_m3: byId[id]! }));
+  const gases = absorbingGases(facts);
   if (!gases.length) return { deep: deepAirOf(at.map((x) => x.cross_section_m2), []), tint: null };
   // Per molecule of air: each absorbing gas at its mole fraction over one metre of one molecule per cubic metre.
   const unit = { address: body, t_k, wavelengths_m: wl, layers: [{ t_k: facts.temperature_k, path_m: 1, gases }], path_factor: 1 };
@@ -969,10 +1007,28 @@ export const breathe = (): Promise<void> => {
 };
 
 /**
+ * A world's quick first face from its coarse level-0 tiles (Session.coarseGround): its bare ground in its measured
+ * colour and its stains, as `readTrueFace` lays them, with no clouds or air yet. Null for a giant (its face is its
+ * cloud decks) or a world with no ground tiles. A "fast rough one" (Alex): shown at once, the full face takes its place.
+ */
+export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[], record: unknown, body: string, kind?: string): Promise<TrueTexture | null> {
+  if (kind === "cloud-deck" || !tiles.length) return null;
+  const stains = await readStains(k, record);
+  const optics = await readGroundOptics(k, groundRowsOf(record, body));
+  await breathe();
+  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+}
+
+/**
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
+ * `first`: given a giant's face as soon as its decks are coloured, before its storms and curls are read closer (about
+ * a second's work against the whole read's several, up to twenty or more on a busy laptop), so a view shows the
+ * giant in its own colours at once rather than its grey deck tiles while the rest is worked out (9 Dec 2026: the
+ * trailer's grey-banded Jupiter and grey Neptune were that wait). The same face the whole read builds on, not a
+ * second one.
  */
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number } = {}): Promise<AirLook | string> {
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number; first?: (look: AirLook) => void; ground?: (ground: TrueTexture) => void } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -983,6 +1039,9 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   await breathe();
   const ground =
     optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+  // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
+  // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
+  if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
@@ -1011,6 +1070,8 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   await breathe();
   const giant = trueGiant(air.tiles, colours, 128, 64, gg?.tint ?? null, gg?.deep ?? null);
   if (!giant) return groundWhy;
+  if (at_s !== undefined) giant.at_s = at_s;
+  opts.first?.(giant);
   const day = at_s !== undefined ? at_s / constant("day") : 0;
   // Its storms and poles read closer, turned by their winds, with curls at the band edges (giant-detail.ts).
   const detail = opts.detail === false ? null : await readGiantDetail(k, system, body, { ...(at_s !== undefined ? { at_s } : {}), day }, opts.detail_px);

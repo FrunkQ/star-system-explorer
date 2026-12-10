@@ -70,19 +70,30 @@ export interface CampaignSave {
     unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json };
     /** Whose work is in the campaign (credits.ts): pasted or imported content, and systems' authors. */
     credits?: import("./credits.ts").Credit[];
+    /** Where each of the campaign's things was published, so the next push grows the same pack (push.ts PushHome). */
+    homes?: import("./push.ts").PushHome[];
     /** What the user made outside the kernel, by kind (made.ts): lenses, styles, symbologies, recipes, composed screens. */
     made?: import("./made.ts").Made;
   };
   /**
    * The packs over the opening stack (Packs screen) and the campaign's own
    * physics pack: the kernel keeps the stack apart from the chronicle, so the
-   * save carries it and reopening loads it before the import.
+   * save carries it and reopening loads it before the import. `changes` are the campaign's adopted physics change sets
+   * in order (track BE): the record. The campaign pack is built from them again at load, never saved a second time,
+   * so `campaign` is null whenever they are there.
    */
-  stack?: { added: Json[]; campaign: Json | null };
+  stack?: { added: Json[]; campaign: Json | null; changes?: Json[] };
   /** The seat plan (`sse.seats/0`): roles, audiences, kits, layouts per role. Never the live switches or sends. */
   seats?: import("./seats.ts").SeatPlan;
   /** The campaign's pictures and uploaded things (assets.ts), bytes inline: only in a downloaded file; the browser keeps them in its asset store. */
   assets?: import("./assets.ts").AssetsSection;
+  /**
+   * The GM chose "include GM notes" when downloading (Alex 8 Dec 2026): Explorers keeps `export.record` and
+   * `export.record_head` when this file is published, for the GMs who open it. Absent means the store strips them as
+   * before. Only a downloaded file carries it, chosen each time; the browser's own copy never does. Players never see the
+   * record either way: the shared table sends `publicExport` only.
+   */
+  record_public?: true;
 }
 
 /** Problems with a document offered as a campaign save, as sentences; empty when it can be reopened. */
