@@ -338,6 +338,7 @@ impl Weigh for Tile {
             + self.maturity.len()
             + self.snow.len()
             + self.dust.len()
+            + self.sand.len()
             + v(self.top_rgb.len(), 2)
             + self.pending.iter().map(String::len).sum::<usize>()
             + self.hash.len()

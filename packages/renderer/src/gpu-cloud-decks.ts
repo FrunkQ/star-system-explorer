@@ -21,13 +21,51 @@
 import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, ClampToEdgeWrapping, RGBAFormat, Vector3 } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Vector4 } from "three";
-import { acos, atan, cos, exp, float, Fn, fwidth, max, mix, normalize, positionLocal, sin, smoothstep, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { coverPattern, type CloudDecks } from "./cloud-cover.ts";
+import { acos, atan, cos, exp, float, Fn, fwidth, length, max, mix, normalize, positionLocal, property, sin, smoothstep, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks } from "./cloud-cover.ts";
+import { CLOUD_G } from "./weather.ts";
 import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps } from "./deck-folds.ts";
 import { TSL } from "./ladder-node.ts";
+import type { CloudLight } from "./gpu-shade.ts";
 
 /** A dark test ground for reading what the decks let through (true-air.ts FILTER_PROBE, the same method). */
 const PROBE = 0.05;
+
+/**
+ * Render-mining item 1: how far a deck's tops rise and fall from puff to puff, as a share of the deck's thickness
+ * (the kernel's base to top). A drawing of the kernel's thickness, not a fact: fudge register, "Cloud-top relief".
+ * Convective tops in a field vary by about half the layer's depth (cumulus over a 1 to 2 km layer stand 0.5 to 1 km
+ * proud of their neighbours), so thick decks stand up and thin ones lie nearly flat.
+ */
+export const RELIEF_SHARE = 0.5;
+/** A deck with no heights from the kernel: its tops at the shell (gpu.ts CLOUD_LIFT) and no relief. */
+const SHELL_LIFT = 0.002;
+
+/**
+ * A shell drawn over its own world's ground a hair above it (gpu.ts CLOUD_LIFT, 0.2% of a radius): pulled toward the
+ * eye in the depth test so it never loses to that ground. Far off, through a long lens (Earth from the Moon at 272 mm,
+ * seen on the PC 10 Dec), the depth buffer cannot tell 0.2% of a radius apart at that range, and the ground won
+ * triangle by triangle: black angular shards in the cloud, a fan of them at the pole. The pull is a few depth steps
+ * (slope-scaled), far less than anything that really stands in front.
+ */
+export function overGround(m: { polygonOffset: boolean; polygonOffsetFactor: number; polygonOffsetUnits: number }): void {
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -1;
+  m.polygonOffsetUnits = -4;
+}
+
+/** The cover pattern's tail as a small table, one for every deck (cloud-cover.ts `coverAbove`). */
+let aboveTable: DataTexture | null = null;
+function aboveTex(): DataTexture {
+  if (aboveTable) return aboveTable;
+  const t = new DataTexture(coverAboveTable(256), 256, 1, RGBAFormat);
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearFilter;
+  t.wrapS = ClampToEdgeWrapping;
+  t.wrapT = ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return (aboveTable = t);
+}
 
 /** Where the clock stands for the decks this frame: seconds since key A's date and key B's, and the share of B. */
 export interface DeckTime {
@@ -40,6 +78,8 @@ export interface DeckTime {
 
 export interface DeckMaterial {
   material: MeshStandardNodeMaterial;
+  /** The tops' light for the world's shade (gpu-shade.ts `wear`'s third argument). */
+  cloud: CloudLight;
   /** Lay new keys on (same layer count): pictures uploaded again where they changed. B absent: A alone. */
   set(a: CloudDecks, b: CloudDecks | null): void;
   /** This frame's time between the keys. */
@@ -121,6 +161,16 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   const uShare = uniform(0);
   const uRadius = uniform(1);
   const uRows = uniform(d.height);
+  // Each deck's top above the ground and its relief, metres (0 relief: no heights read).
+  const uTop = d.layers.map(() => uniform(0));
+  const uRelief = d.layers.map(() => uniform(0));
+  const table = aboveTex();
+  const above = (x: N): N => textureNode(table, vec2(x.clamp(0, 1).mul(255 / 256).add(0.5 / 256), 0.5)).x;
+  // What the colour hands to the lighting (gpu-shade.ts CloudLight), per pixel.
+  const pHeight: N = property("float", "cloudHeight");
+  const pLift: N = property("float", "cloudLift");
+  const pTau: N = property("float", "cloudTau");
+  const pRough: N = property("float", "cloudRough");
   const dir: N = normalize(positionLocal);
   const add = (r1: N, r2: N): N => r1.add(float(1).sub(r1).mul(float(1).sub(r1)).mul(r2).div(max(float(1).sub(r1.mul(r2)), float(1e-6))));
   const channel = (v: N, i: number): N => (i === 0 ? v.x : i === 1 ? v.y : v.z);
@@ -134,9 +184,13 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   };
   const cosOf = (z: N): N => max(sqrt(float(1).sub(z.mul(z)).max(0)), float(0.02));
   // One key's decks, carried from its own date by its flow: over black and over the test ground.
-  const stackOf = (k: KeyTextures, since: N, sl: TurnerSlots): [N, N] => {
+  const stackOf = (k: KeyTextures, since: N, sl: TurnerSlots): [N, N, N, N, N, N] => {
+    let rough2: N = float(0);
     let s0: N = vec3(0, 0, 0);
     let sp: N = vec3(PROBE, PROBE, PROBE);
+    let height: N = float(0);
+    let lift: N = float(0);
+    let tau: N = float(0);
     // Round the storms by the low deck's rows (deck-folds.ts), the same place for every deck.
     const turners = sl.cr.map((cr, i) => ({ c: [cr.x, cr.y, cr.z] as [N, N, N], r_m: cr.w, k: sl.ks[i]!.x, s: sl.ks[i]!.y }));
     const rate = (z: N): N => rowsAt(k, z).x.div(uRadius.mul(cosOf(z)));
@@ -154,22 +208,43 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       const col: N = atan(y.negate(), x.negate()).div(2 * Math.PI).fract();
       const row: N = float(1).sub(acos(fz.clamp(-1, 1)).div(Math.PI));
       const pic: N = textureNode(t, vec2(col, row));
-      const q = vec3(x, y, fz).mul(uFreq).add(uOff[i]!);
-      const n: N = coverPattern(TSL, [q.x, q.y, q.z]);
+      const q = vec3(x, y, fz).mul(uFreq).add(uOff[i]!).toVar();
+      // Render-mining item 2: the pattern no finer than a pixel. Pixels across one lattice cell, from how far the
+      // pattern's place moves across the pixel; octaves under about two pixels give way to their spread.
+      // The larger of the two screen directions' steps, so a pattern squeezed toward the limb fades by its finer way.
+      const pxPerCell: N = float(1).div(max(max(length(q.dFdx()), length(q.dFdy())), float(1e-6)));
+      const dt = coverDetail(TSL, [q.x, q.y, q.z], pxPerCell);
+      const n: N = dt.value.toVar();
       const edge: N = max(fwidth(n), float(1e-4));
-      const share: N = smoothstep(pic.a.sub(edge), pic.a.add(edge), n);
+      const share: N = coverShare(FOLD_TSL, n, dt.spread, pic.a, edge, above).toVar();
       const r: N = pic.rgb.mul(share);
       s0 = add(r, s0);
       sp = add(r, sp);
+      // Item 1: the tops rise from the cloud's edge to their full height one spread of the pattern inside it.
+      const dome: N = smoothstep(pic.a, pic.a.add(coverSpread()), n);
+      height = height.add(dome.mul(uRelief[i]!).div(uRadius));
+      lift = max(lift, share.mul(uTop[i]!).div(uRadius));
+      // The slope of tops too fine to draw: the relief over the pattern's steepness at full detail, the share of that
+      // steepness the pixel lost, where the pixel holds cloud edges (tops are flat deep inside a cloud, as the dome).
+      const steep: N = uRelief[i]!.div(uRadius).mul(uFreq).mul(coverSteepness() / coverSpread()).mul(dt.steepLost);
+      const r2: N = steep.mul(share.min(float(1).sub(share)).mul(2));
+      rough2 = rough2.add(r2.mul(r2));
+      // The deck's optical depth from its in-cloud reflectance (two-stream, weather.ts slabReflectance inverted).
+      const rIn: N = max(max(pic.r, pic.g), pic.b).clamp(0, 0.98);
+      tau = tau.add(share.mul(rIn.mul(2).div(float(1).sub(rIn).mul(1 - CLOUD_G))));
     });
-    return [s0, sp];
+    return [s0, sp, height, lift, tau, sqrt(rough2)];
   };
   // One program, its intermediate places held as variables (deck-folds.ts `hold`), so it stays small with every storm.
   const colour: N = Fn(() => {
-    const [a0, ap] = stackOf(keys[0]!, uSince[0], slots[0]!);
-    const [b0, bp] = stackOf(keys[1]!, uSince[1], slots[1]!);
+    const [a0, ap, ah, al, at, ar] = stackOf(keys[0]!, uSince[0], slots[0]!);
+    const [b0, bp, bh, bl, bt, br] = stackOf(keys[1]!, uSince[1], slots[1]!);
+    pRough.assign(mix(ar, br, uShare));
     const s0: N = mix(a0, b0, uShare);
     const sp: N = mix(ap, bp, uShare);
+    pHeight.assign(mix(ah, bh, uShare));
+    pLift.assign(max(mix(al, bl, uShare), float(SHELL_LIFT)));
+    pTau.assign(mix(at, bt, uShare));
     // What each colour lets through to the ground and back; the alpha takes out what every colour loses.
     const through: N = sp.sub(s0).div(PROBE);
     const keep: N = max(max(through.x, through.y), through.z).clamp(0, 1);
@@ -177,14 +252,31 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   })();
   const material = new MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   material.colorNode = colour;
+  overGround(material);
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
   material.blendDst = OneMinusSrcAlphaFactor;
   material.blendSrcAlpha = OneFactor;
   material.blendDstAlpha = OneMinusSrcAlphaFactor;
+  // The heights are metres, read against the world's radius; with no radius known (time() given radius 1, as gpu.ts
+  // does with the clock stopped) they are left out, never taken as thousands of radii (RM1's first cut lit the whole
+  // night side white that way on the PC's GPU).
+  let heldDecks: CloudDecks = d;
+  let radiusKnown = false;
+  const setHeights = (a: CloudDecks) => {
+    heldDecks = a;
+    a.layers.forEach((_, i) => {
+      const h = radiusKnown ? a.heights?.[i] : undefined;
+      uTop[i]!.value = h ? Math.max(0, h.top_m) : 0;
+      uRelief[i]!.value = h ? RELIEF_SHARE * Math.max(0, h.top_m - h.base_m) : 0;
+    });
+  };
+  setHeights(d);
   return {
     material,
+    cloud: { height: pHeight, lift: pLift, tau: pTau, rough: pRough, g: CLOUD_G },
     set(a, b) {
+      setHeights(a);
       load(keys[0]!, a);
       if (b) load(keys[1]!, b);
       else uShare.value = 0;
@@ -199,6 +291,9 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       laySlots(slots[1]!, t.b_share > 0 ? keys[1]!.decks : null, t.since_b_s);
       uShare.value = Math.min(1, Math.max(0, t.b_share));
       uRadius.value = Math.max(1, t.radius_m);
+      // A world is far more than a kilometre across; anything less is "not given".
+      const known = t.radius_m > 1000;
+      if (known !== radiusKnown) ((radiusKnown = known), setHeights(heldDecks));
     },
     dispose() {
       for (const k of keys) (k.layers.forEach((t) => t.dispose()), k.zonal.dispose());

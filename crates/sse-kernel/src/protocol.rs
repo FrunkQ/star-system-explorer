@@ -1402,7 +1402,8 @@ pub enum Request {
         address: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        belt: Option<serde_json::Value>,
+        #[arg(code = "bad_belt")]
+        belt: Option<sse_time::white_dwarf::BeltIn>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,
@@ -1432,10 +1433,12 @@ pub enum Request {
         address: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        glitches: Option<serde_json::Value>,
+        #[arg(code = "bad_neutron_star")]
+        glitches: Option<sse_time::neutron_star::GlitchWindowIn>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        bursts: Option<serde_json::Value>,
+        #[arg(code = "bad_neutron_star")]
+        bursts: Option<sse_time::neutron_star::BurstWindowIn>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,
@@ -2321,7 +2324,7 @@ pub enum Request {
             optional,
             type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
         )]
-        dials: Option<serde_json::Value>,
+        dials: Option<sse_nav::computer::Dials>,
     },
     /// A ship at each of some worlds (aerobraking and landing on the
     /// physics): aerocapture, entry and landing, runway landing, powered
@@ -3842,7 +3845,7 @@ pub enum Request {
             optional,
             type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
         )]
-        dials: Option<serde_json::Value>,
+        dials: Option<sse_nav::computer::Dials>,
         #[serde(default)]
         #[ts(optional)]
         window_days: Option<f64>,
@@ -5192,6 +5195,26 @@ pub enum Request {
         edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
     )]
     KeepThing { address: String, reason: String },
+    /// Make a thing by hand on an authored level (R0b): one engine record,
+    /// how `authored`, kept by the edit that makes it. `address` ends in an
+    /// authored key (`<body>/feature:@<slug>`: lower-case letters, digits
+    /// and `-`, at most 48 characters); `level` names an authored level row
+    /// (`place`); `facts` maps each fact under the row's prefixes to its
+    /// value. A thing already there is refused: change it with `set_values`.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        touches = "system record",
+        answers = "thing_kept",
+        edge = "writes one engine record; nothing is drawn"
+    )]
+    MakeThing {
+        address: String,
+        level: String,
+        #[ts(type = "Record<string, unknown>")]
+        facts: serde_json::Value,
+    },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(

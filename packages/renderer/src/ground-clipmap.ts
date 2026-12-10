@@ -83,8 +83,13 @@ export const MATERIAL_SHAPE: readonly { hurst: number; repose_deg: number; repos
  */
 export const SLOPE_DAMP_DEG = 30;
 const SLOPE_DAMP_TAN2 = TAN2_30;
-/** The largest bump at the first level below the floor, as a share of the kernel's spacing (decoration's old cap). */
-export const FIRST_BUMP_CAP = 0.05;
+/**
+ * The largest bump at the first level below the floor, as a share of the kernel's spacing: a quarter, so a bump's
+ * flanks stay under about 45 degrees. The kernel's per-sample roughness decides below that; on a real world's
+ * mountains it is the measured map's own fill (L7), about 11 m at Everest's 76 m floor, which the old 5% cap (the
+ * site judge's decoration cap) cut to 3.8 m and drew as flat slabs. Fudge register "Baked ground: first bump cap".
+ */
+export const FIRST_BUMP_CAP = 0.25;
 
 /** The three drawing tiers' settings (design 3.2, 7): nodes a side per level (odd, so edges sit on parent nodes), finest spacing, triangle aim. */
 export const CLIPMAP_TIERS = {
@@ -426,7 +431,7 @@ export class GroundClipmap {
       // Absent dust on a world with air: the whole tile is mantled (globe.ts SurfaceTile.dust).
       dust = t.dust ? t.dust[a]! / 255 : s.air ? 1 : 0;
       // Loose sand caught on a crater floor (kernel channel `sand`, "Draw rays, caps and marks"; absent: none).
-      sand = ((t as { sand?: ArrayLike<number> }).sand?.[a] ?? 0) / 255;
+      sand = (t.sand?.[a] ?? 0) / 255;
       if (g) {
         const ch = g.channels;
         const v16 = (c: string) => {

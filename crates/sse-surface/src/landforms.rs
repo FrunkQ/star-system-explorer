@@ -584,7 +584,7 @@ impl<'w, 'a> Reader<'w, 'a> {
         let si = ((fu - x as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sj = ((fv - y as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sample = Sample::of(&k.tile, sj * k.tile.samples as usize + si);
-        let ch = self.world.character(&sample, &k.band);
+        let ch = self.world.character_at(&sample, &k.band, d);
         Some((sample, k.band.clone(), ch))
     }
 }

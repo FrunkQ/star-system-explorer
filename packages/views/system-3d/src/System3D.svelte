@@ -386,14 +386,20 @@
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
+  // The world under the camera, said on the chart for tests ("" when none).
+  let groundUnderId = $state("");
   $effect(() => {
     if (!onground) return;
-    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
+    // Any camera near the world at the centre has ground under it: orbiting close in, and held there too (Look around,
+    // Fly, Stand over; 10 Dec 2026, an Earthrise stood 110 km over the Moon drew no ground). groundUnder says null
+    // beyond its reach.
+    const g = (closeUp || (isTrue && lookingAround && centreR > 0)) && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height, ownAxes(centreBody)) : null;
     const now = performance.now();
     const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
     groundAt = now;
     groundSent = k;
+    groundUnderId = g?.body ?? "";
     onground(g);
   });
 
@@ -1963,6 +1969,8 @@
   data-zoom-down={wentDown || undefined}
   data-ground-down={canGoDown() ? "yes" : undefined}
   data-close-ground={closeUp && centreBody && !centreStar && dist < centreR * 1.5 ? "" : undefined}
+  data-centre-face={centreBody && surfaces.has(centreBody.id) ? "" : undefined}
+  data-ground-under={groundUnderId || undefined}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}

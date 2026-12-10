@@ -216,6 +216,8 @@ mod universe_pack_tests;
 mod voyage;
 #[cfg(test)]
 mod wake_tests;
+#[cfg(test)]
+mod warmth_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
@@ -914,7 +916,9 @@ pub fn error_kind(code: &str) -> &'static str {
         "not_found" | "not_provided" => "not_found",
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
-        "already_adopted" | "already_imported" | "taken" | "grown_from_star" => "conflict",
+        "already_adopted" | "already_imported" | "already_made" | "taken" | "grown_from_star" => {
+            "conflict"
+        }
         "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
         | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",

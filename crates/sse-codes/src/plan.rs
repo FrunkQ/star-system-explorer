@@ -219,11 +219,12 @@ pub fn teq_for(ts: f64, tau: f64) -> f64 {
     ts / m::pow(1.0 + 0.75 * tau, 0.25)
 }
 
-/// Orbit (AU) where a world of albedo 0.3 has this equilibrium temperature.
+/// Orbit (AU) where a world of albedo 0.3 has this equilibrium temperature
+/// round a star of `lum` solar luminosities: the bare-world block in force
+/// asked backwards (BE6, `sse_physics::warmth::distance_for_k`).
 pub fn orbit_for(teq: f64, lum: f64) -> f64 {
-    let t1 = 278.6 * m::pow(0.7, 0.25);
-    let r = t1 / teq.max(30.0);
-    m::sqrt(lum) * r * r
+    let l_w = lum.max(1e-9) * sse_physics::warmth::l_sun_w();
+    sse_physics::warmth::distance_for_k(teq.max(30.0), l_w, 0.3) / sse_physics::warmth::au_m()
 }
 
 /// A physics objection to a coded value.
