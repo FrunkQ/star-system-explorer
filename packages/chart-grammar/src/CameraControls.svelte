@@ -7,7 +7,7 @@
      postcard). -->
 <script lang="ts">
   import Segmented from "./Segmented.svelte";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, SHUTTER_STEPS, compWords, focalForFov, nearestShutter, pupilFor, shutterInUse, shutterWords, type CameraMetered, type CameraSetting, type ViewChoice } from "../../ui-contract/src/index.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, SHUTTER_STEPS, compWords, fWords, focalForFov, isoWords, nearestShutter, pupilFor, settingsFor, shutterInUse, shutterWords, type CameraMetered, type CameraSetting, type ViewChoice } from "../../ui-contract/src/index.ts";
 
   let { choice, set, metered = null, onchange }: { choice: ViewChoice; set: CameraSetting; metered?: CameraMetered | null; onchange: (c: ViewChoice) => void } = $props();
 
@@ -26,6 +26,9 @@
     else if (m === "eye") onchange({ ...rest, camera: "eye" });
     else onchange({ ...rest, camera: "manual", shutter_s: SHUTTER_STEPS[shutterAt]! });
   };
+  // What the camera is set to for that time (the magical camera's honest numbers: past 30 s the sensitivity rises,
+  // under 1/8000 s the iris closes; Manual is a real camera's shutter at f/8, ISO 100).
+  const said = $derived(set.mode === "manual" ? { shutter_s: set.shutter_s, f: CAMERA_F, iso: CAMERA_ISO } : settingsFor(inUse ?? SHUTTER_STEPS[shutterAt]!));
   // The eye's pupil for the scene the meter read, and the f-number it makes with the eye's focal length.
   const pupil = $derived(metered?.La_cd ? pupilFor(metered.La_cd, HUMAN_EYE) : null);
   const pickShutter = (i: number) => onchange({ ...choice, camera: "manual", shutter_s: SHUTTER_STEPS[i]! });
@@ -42,7 +45,7 @@
   <label class="dial" class:auto={set.mode !== "manual"} title={set.mode === "manual" ? "The shutter time you chose" : set.mode === "eye" ? "The shutter time a camera would need for what the eye sees. Move it to take the camera to Manual." : "The shutter time the meter picked. Move it to take the camera to Manual."}>
     <span class="k">Shutter</span>
     <input type="range" min="0" max={SHUTTER_STEPS.length - 1} step="1" value={shutterAt} aria-label="Shutter time" aria-valuetext={shutterWords(SHUTTER_STEPS[shutterAt])} data-shutter-dial oninput={(e) => pickShutter(Number((e.currentTarget as HTMLInputElement).value))} />
-    <output data-shutter-said>{shutterWords(inUse ?? SHUTTER_STEPS[shutterAt])}</output>
+    <output data-shutter-said>{shutterWords(said.shutter_s)}</output>
   </label>
   <label class="dial" class:quiet={set.mode !== "auto"} title={set.mode !== "auto" ? "Compensation moves Auto's choice; the eye and Manual set their own" : "Brighter or darker than the meter's choice, in thirds of a stop"}>
     <span class="k">Comp</span>
@@ -50,7 +53,7 @@
     <output>{compWords(set.comp_ev)}</output>
   </label>
   <p class="plate" data-camera-plate>
-    {#if set.mode === "eye"}{HUMAN_EYE.name}{pupil ? ` · pupil ${Math.round(pupil)} mm · f/${Math.round(HUMAN_EYE.focal_mm / pupil)}` : ""}{:else}f/{CAMERA_F} · ISO {CAMERA_ISO}{focal ? ` · ${focal} mm` : ""}{off !== null ? ` · meter ${compWords(Math.round(off * 3) / 3)}` : ""}{/if}
+    {#if set.mode === "eye"}{HUMAN_EYE.name}{pupil ? ` · pupil ${Math.round(pupil)} mm · f/${Math.round(HUMAN_EYE.focal_mm / pupil)}` : ""}{:else}{fWords(said.f)} · {isoWords(said.iso)}{focal ? ` · ${focal} mm` : ""}{off !== null ? ` · meter ${compWords(Math.round(off * 3) / 3)}` : ""}{/if}
   </p>
 </fieldset>
 

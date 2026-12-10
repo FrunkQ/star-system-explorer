@@ -57,6 +57,8 @@ export interface GroundFrame {
 
 export interface GroundGpu {
   readonly group: Group;
+  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks drawn as shapes. */
+  readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
   place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean };
   dispose(): void;
@@ -437,6 +439,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   let lookVersion = -1;
   return {
     group,
+    casters: rocks.group,
     place(c, f, budget = 0) {
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
       const want = finestFor(c, above);
