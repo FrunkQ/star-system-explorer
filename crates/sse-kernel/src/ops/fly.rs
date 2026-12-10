@@ -275,10 +275,8 @@ impl Kernel {
                     ),
                 ));
             };
-            // Whole universe seconds as the planner wrote them (TP1: past 2^53 a
-            // double cannot hold a second).
-            let leave = t.max(course["depart_s"].as_i64().unwrap_or(t));
-            let to_s = (leave + 1).max(course["arrive_s"].as_i64().unwrap_or(0));
+            let leave = t.max(course["depart_s"].as_f64().map_or(t, |d| d.round() as i64));
+            let to_s = (leave + 1).max(course["arrive_s"].as_f64().unwrap_or(0.0).round() as i64);
             let days = (to_s - t) as f64 / DAY_S;
             if let Some(m) = max_leg_days {
                 if days > m {

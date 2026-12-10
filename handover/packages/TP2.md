@@ -65,4 +65,4 @@ From the launch lock-in review (`sse4/audits/what-locks-in-at-launch-2026-12-07.
 
 - Intents still date record writes by `at_yr` (star age in years times a year). Move them to `at_s` (about 115 places).
 - A look-ahead snapshot carries each world's temperature and surface, not only its orbit (rest of TP11 part 2).
-- TP5 path-free ageing; nav times as `Instant`; TP9 checked conversions and deep time; then TP6 and TP8.
+- TP5 path-free ageing; nav times as `Instant` (the planner still answers `depart_s`/`arrive_s` as JSON doubles, read with `as_f64` in `ops/fly.rs`, which the float-date scanner does not see; and `api_seconds` there); TP9 checked conversions and deep time; then TP6 and TP8.
