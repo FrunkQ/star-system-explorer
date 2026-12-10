@@ -227,6 +227,19 @@ export function intentSeconds(i: Intent): bigint {
 }
 
 /**
+ * The kernel op an intent is carried out by (the kernel's `to_request` names it): only so this screen moves the stamps
+ * of the scopes that op touches (the op table's `touches`, KR2c) when the intent is sent. The request itself is the
+ * kernel's to build.
+ */
+export function carriedOp(i: Intent): string {
+  if (i.kind === "set_value") return "set_authored";
+  if (i.kind === "set_values") return "set_authored_batch";
+  if (i.kind === "adopt_physics" || i.kind === "stack_packs") return "load_stack";
+  if (i.kind === "write") return i.op;
+  return i.kind;
+}
+
+/**
  * The stack a pack intent the kernel approved loads (`adopt_physics`, `stack_packs`): the pack stack lives in the
  * session, so these two are carried out here. Every other intent is judged and carried out by the kernel alone
  * (`send_intent`, the one intent system).

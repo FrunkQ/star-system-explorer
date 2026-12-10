@@ -62,7 +62,7 @@ import { parseLane, type KernelClient, type LaneArray } from "../../kernel-clien
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
 import { encodeRequest, type Json } from "./json.ts";
-import { checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
+import { carriedOp, checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
@@ -1234,7 +1234,8 @@ export class Session implements ViewSession {
   async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
     this.#era++;
     // The one intent system: the kernel judges the intent and carries it out (`send_intent`). A change the GM's machine
-    // already decided and logged is replayed as the GM's, never re-judged here.
+    // already decided and logged is replayed as the GM's, never re-judged here. The stamps move as the op it carries says.
+    this.#touch(carriedOp(intent));
     const sent = await this.#call({ op: "send_intent", seat: replay ? "gm" : this.seat.id, intent, at_s: intentSeconds(intent) } as unknown as Json, true, { replay });
     if (sent.type !== "intent_sent") return sent.type === "error" ? { status: "error", code: String(sent.code), message: String(sent.message) } : { status: "error", code: "unexpected", message: JSON.stringify(sent) };
     const d = sent.decision as unknown as Decision;
