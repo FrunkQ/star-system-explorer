@@ -19,7 +19,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
+  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, lookAt, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -73,7 +73,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -1416,6 +1416,21 @@
   // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
+  /**
+   * Look at a typed date (the `date` command): read in the ruler's calendar, forwards or back, kept inside the place's
+   * life so the chart always has something to draw. The campaign's now stays; "Make this now" on the ruler moves it.
+   */
+  function lookAtDate(when: string): string | void {
+    const r = readDate(when, clockCalendar, ws.time!.view_s);
+    if ("why" in r) return r.why;
+    const [lo, hi] = [fromYears(scene.span_yr[0]), fromYears(scene.span_yr[1])];
+    ws.setClock?.(lookAt(ws.time!, r.s < lo ? lo : r.s > hi ? hi : r.s));
+  }
+  // The ruler's typed date comes through the one door, as a test or a script would.
+  ws.lookAtDate = async (when) => {
+    const r = await drive("date", { when });
+    return r.status === "refused" ? r.why : null;
+  };
   /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
@@ -2498,6 +2513,7 @@
     camera: cameraAction,
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
+    lookAtDate,
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
     desk: chooseDesk,

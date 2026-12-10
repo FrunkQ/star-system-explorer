@@ -223,6 +223,8 @@ export interface Workspace {
   /** The physics in force changed: re-derive everything. */
   notePhysics(): void;
   setTime(yr: number): void;
+  /** Look at a date typed loosely (the `date` command, through the shell's one door): why not, in words, or null. */
+  lookAtDate?(when: string): Promise<string | null>;
   /** Move the campaign's now (U11). */
   setCampaignNow?(yr: number): void;
   /** Record an applied edit. `as` says whether it is a new edit (clears redo), an undo or a redo. */

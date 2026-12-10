@@ -11,11 +11,12 @@
   looks: arrows 1 % of the window, Page Up/Down 10 %, Home/End, + and − zoom.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { fraction, keyStep, labelRows, type RulerEvent } from "./ruler.ts";
   import { motionMs } from "./motion.ts";
   import { constant, drawn, pictureFrame, pictureNow, pictureTime } from "../../ui-contract/src/index.ts";
-  import { around, between, calendarTicks, defaultCalendar, spanWords, steps, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
+  import { around, between, calendarTicks, dateWords, defaultCalendar, readDate, spanWords, steps, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
+  import { formatYears } from "./ruler.ts";
 
   let {
     from,
@@ -33,6 +34,7 @@
     note,
     opens,
     onspan,
+    ondate,
   }: {
     from: number;
     to: number;
@@ -62,6 +64,11 @@
     opens?: { key: string; span: number | string | null };
     /** The GM changed the span (zoom, Show, Whole life ›): its length, or null for the whole history, to remember. */
     onspan?: (span: number | null) => void;
+    /**
+     * Look at a date the GM typed (the shell's `date` command, through its one door): why not, in words, or null when it
+     * went. With it, the readout is pressed to type a date.
+     */
+    ondate?: (text: string) => Promise<string | null>;
   } = $props();
 
   const cal = $derived(calendar ?? defaultCalendar(campaignNow ?? now));
@@ -263,13 +270,46 @@
     cancel = pictureFrame(frame);
     return () => cancel();
   });
+  // A typed date: the readout pressed becomes a field; what it understood shows as it is typed, Enter goes there.
+  let typing = $state(false);
+  let typed = $state("");
+  let typedWhy = $state<string | null>(null);
+  const typedRead = $derived(typing && typed.trim() ? readDate(typed, cal, nowS) : null);
+  function startTyping() {
+    typed = timeWords(now, cal, Math.min(span, 29 * DAY), nowS);
+    typedWhy = null;
+    typing = true;
+  }
+  async function goTyped() {
+    const text = typed.trim();
+    if (!text || !ondate) return;
+    const deep = !!typedRead && "s" in typedRead && typedRead.deep;
+    const why = await ondate(text);
+    if (why) return void (typedWhy = why);
+    typing = false;
+    await tick();
+    // A date opens on its day, so the readout says the date and the hour; an age keeps the window it was typed in.
+    if (!deep && span > DAY * 2) glide(around(now, DAY, bounds));
+  }
   const nowWords = $derived(timeWords(now, cal, span, nowS));
   const campaignWords = $derived(campaignNow === undefined ? "" : timeWords(campaignNow, cal, Math.min(span, 1e4 - 1), campaignNowS));
 </script>
 
 <div class="ruler" class:compact data-span={span} data-from={wt.from} data-to={wt.to} data-linked={linked ? "yes" : "no"}>
   <div class="readout">
-    <div class="now" data-viewing={now}>{nowWords}</div>
+    {#if typing}
+      <form class="typed" onsubmit={(e) => (e.preventDefault(), void goTyped())}>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input type="text" bind:value={typed} autofocus aria-label="Go to a date" data-ruler-date-input onkeydown={(e) => e.key === "Escape" && (e.preventDefault(), (typing = false))} onblur={() => !typed.trim() && (typing = false)} />
+        <div class="sub" data-ruler-date-reads aria-live="polite">
+          {#if typedWhy}{typedWhy}{:else if typedRead && "s" in typedRead}Enter goes to {typedRead.deep ? formatYears(Number(typedRead.s) / constant("yr_julian")) : dateWords(typedRead.s, cal, true)}{:else if typedRead}{typedRead.why}{:else}A date, a time or an age{/if}
+        </div>
+      </form>
+    {:else if ondate}
+      <button type="button" class="now pressable" data-viewing={now} data-ruler-date onclick={startTyping} title="Type a date to go to it, forwards or back (24 Dec 1968 16:40)">{nowWords}</button>
+    {:else}
+      <div class="now" data-viewing={now}>{nowWords}</div>
+    {/if}
     {#if campaignNow !== undefined}
       {#if linked}
         <div class="sub"><span class="stamp">Now</span> in the campaign</div>
@@ -371,6 +411,27 @@
     font-family: var(--sse-font-display);
     font-size: 20px;
     line-height: 1.2;
+  }
+  .pressable {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-bottom: var(--sse-line, 1px) dotted transparent;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: text;
+  }
+  .pressable:hover,
+  .pressable:focus-visible {
+    border-bottom-color: var(--sse-ink-muted);
+  }
+  .typed input {
+    width: 100%;
+    font: inherit;
+    font-size: 15px;
+    height: 28px;
+    padding: 0 6px;
   }
   .compact .readout {
     min-width: 84px;
