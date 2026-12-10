@@ -13,7 +13,7 @@ pub const DEFAULT_RADIUS_KM: f64 = 5.0;
 
 pub(crate) struct Ask<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub quick: bool,
     pub lat_deg: f64,
     pub lon_deg: f64,

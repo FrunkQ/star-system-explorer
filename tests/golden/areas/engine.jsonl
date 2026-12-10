@@ -4,6 +4,6 @@
 {"type":"thing_kept","address":"u:engine/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7","level":"star","how":"drawn","kept_by":["look","name"],"new":true,"event_id":"2a5613f67d13488044b57e7318d59f669ca1dadfd0c7d73544c2dc5219272ebb","state_hash":"bb3f9e780c07c83a6e670ea62146d9efd73478f4a0e9eaecc68ab76dee79817f"}
 {"type":"thing_kept","address":"u:engine/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7","level":"star","how":"drawn","kept_by":["look","name"],"new":false,"state_hash":"bb3f9e780c07c83a6e670ea62146d9efd73478f4a0e9eaecc68ab76dee79817f"}
 {"type":"thing_kept","address":"u:engine/cell:2.2.2/halo:3/cell:670_-1_-1/sys:f137879k4","level":"star","how":"drawn","kept_by":["visit"],"new":true,"event_id":"b8f64741df9579a4e13346167bdcdcd7d2ce95a0903543d0dbf97d5eacda9fdb","state_hash":"20bc27fc9d0f433a13b14defb7472cae7dc7774f5cd49e2c8cf89ab4b0c60b5c"}
-{"type":"error","code":"bad_request","message":"unknown keep reason \"stare\"; reasons are [\"look\", \"name\", \"visit\", \"scan\", \"edit\", \"pin\"]"}
-{"type":"error","code":"bad_request","message":"a pin is made by the authoring ops (set_star_slot), never by keep_thing"}
-{"type":"error","code":"no_level","message":"u:engine/sys:0/body:1/feature:rock@1.2.3.4: no level row keeps this kind of address yet (stars only, R0)"}
+{"type":"error","code":"bad_request","message":"unknown keep reason \"stare\"; reasons are [\"look\", \"name\", \"visit\", \"scan\", \"edit\", \"pin\"]","kind":"bad_argument","op":"keep_thing"}
+{"type":"error","code":"bad_request","message":"a pin is made by the authoring ops (set_star_slot), never by keep_thing","kind":"bad_argument","op":"keep_thing"}
+{"type":"error","code":"no_level","message":"u:engine/sys:0/body:1/feature:rock@1.2.3.4: no level row keeps this kind of address yet (stars only, R0)","kind":"not_found","op":"keep_thing"}

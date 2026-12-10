@@ -169,7 +169,7 @@ impl Kernel {
         let c = in_universe(&self.universe()?.root, &construct)?;
         let ship = match ship {
             Some(s) => s,
-            None => self.ship_of_construct(&c, at_s)?,
+            None => crate::nav::ship_arg(self.ship_of_construct(&c, at_s)?)?,
         };
 
         // Judged first, the whole itinerary with the tanks carried on: a no flies nothing.
