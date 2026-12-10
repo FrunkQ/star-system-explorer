@@ -2577,6 +2577,19 @@ pub(crate) fn resolved_system(
                             "its air stops micrometeorites and the star's wind, so its bare ground is unweathered rock"
                         },
                     });
+                    if airless {
+                        // L5: its lava plains are as dark as mare soil only
+                        // as far as its rock holds the mare samples' iron.
+                        let feo = sse_surface::stains::rust_iron(b.core_mass_fraction).0;
+                        let share = sse_surface::ice_ground::plains_iron_share(&s.ground, feo);
+                        v["ground"]["rock_feo"] = serde_json::json!(feo);
+                        v["ground"]["plains_iron"] = serde_json::json!(share);
+                        v["ground"]["plains_why"] = serde_json::json!(format!(
+                            "its rock holds about {:.0}% FeO, so its lava plains reflect {:.0}% of the way from iron-poor highland soil to iron-rich mare soil",
+                            100.0 * feo,
+                            100.0 * share
+                        ));
+                    }
                 }
                 // PQ12: fresh ice settling on it, and from where.
                 let fresh = fresh_ice_of(&bodies, &envelopes, b, seed);

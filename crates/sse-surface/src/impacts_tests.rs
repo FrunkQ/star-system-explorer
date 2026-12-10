@@ -534,6 +534,37 @@ fn the_exact_crater_cut_changes_no_bit() {
 /// PQ7: lava plains follow the ground. On level ground every flood is the
 /// disc of its unit's area; on a real world's ground the same rule gives
 /// edges with bays and headlands, each flood still covering π r².
+/// L5: lava surfaces where the ground is lowest (basin floors, where the
+/// crust is thinnest), so on ground that falls towards the south pole the
+/// vents gather in the south; drawn anywhere, they would not.
+#[test]
+fn lava_surfaces_at_low_ground() {
+    let tilt = |d: [f64; 3], _km: f64| 3000.0 * d[2];
+    let mean_z = |tries: u32| {
+        let mut s = settings();
+        s.impacts.volcanism.vent_tries = tries;
+        let b = body("Moon");
+        let e = envelope(&s, &b);
+        let w = WaterHistory::steady(b.oceans, b.pressure_bar, b.age_gyr);
+        let seed = Seed::from_text("sse4-impacts-tests");
+        let plates = crate::plates::history(&s, &e, &seed, b.age_gyr);
+        let hist = ImpactHistory::lunar();
+        let inp = ImpactInputs {
+            history: &hist,
+            water: &w,
+            pressure_bar: b.pressure_bar,
+            plates: Some(&plates),
+            ground: Some(crate::impacts::FloodGround(&tilt)),
+        };
+        let (f, _) = impacts(&s, &e, &seed, &inp, b.age_gyr).unwrap();
+        assert!(f.plains.len() >= 5, "{} plains", f.plains.len());
+        f.plains.iter().map(|p| p.dir[2]).sum::<f64>() / f.plains.len() as f64
+    };
+    let (anywhere, lowest) = (mean_z(1), mean_z(8));
+    assert!(anywhere.abs() < 0.35, "drawn anywhere: mean z {anywhere}");
+    assert!(lowest < -0.5, "the lowest of eight: mean z {lowest}");
+}
+
 #[test]
 fn lava_plains_follow_the_ground() {
     let s = settings();
