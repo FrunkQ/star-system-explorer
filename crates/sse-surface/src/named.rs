@@ -226,6 +226,9 @@ pub struct Label {
     pub name: String,
     /// Prominent enough to mark on a map unasked (the labels table).
     pub notable: bool,
+    /// Known from the start: large enough for the world's charting (a
+    /// catalogued world's `surface.charted_m`, from its pack) to show it.
+    pub known: bool,
 }
 
 /// Labels generated features of one world. Kinds are data: the landform
@@ -237,6 +240,7 @@ pub struct Labeller<'a> {
     d: Draws,
     body: sse_core::Address,
     table: &'a crate::landforms::LandformTable,
+    charted_m: Option<f64>,
 }
 
 impl<'a> Labeller<'a> {
@@ -255,7 +259,15 @@ impl<'a> Labeller<'a> {
             ),
             body: body.clone(),
             table,
+            charted_m: None,
         }
+    }
+
+    /// Features at least this size (by each kind's `charted_by` field)
+    /// start known: the world's `surface.charted_m` fact, when it has one.
+    pub fn charted(mut self, charted_m: Option<f64>) -> Self {
+        self.charted_m = charted_m.filter(|c| c.is_finite() && *c > 0.0);
+        self
     }
 
     fn rule(&self, kind: &str, group: Option<&str>) -> Option<&crate::landforms::LabelRule> {
@@ -285,6 +297,14 @@ impl<'a> Labeller<'a> {
         let notable = conds
             .iter()
             .any(|c| value(&c.field).is_some_and(|v| v.abs() >= c.at_least));
+        let by = rule
+            .and_then(|r| r.charted_by.as_deref())
+            .or_else(|| fallback.and_then(|r| r.charted_by.as_deref()))
+            .unwrap_or("size_m");
+        let known = !by.is_empty()
+            && self
+                .charted_m
+                .is_some_and(|c| value(by).is_some_and(|v| v.abs() >= c));
         let w = word_of(self.naming, &self.d, &id, 0);
         let pattern = rule
             .and_then(|r| r.pattern.clone())
@@ -309,6 +329,7 @@ impl<'a> Labeller<'a> {
             id,
             kind: kind.into(),
             notable,
+            known,
         }
     }
 }
@@ -837,6 +858,43 @@ pub fn register(
 }
 
 impl Register {
+    /// L7: a real world's register: the IAU's adopted names stand for its real features (id `iau@<Gazetteer
+    /// number>`, the descriptor term as kind, the IAU name as the original, so a typed rename wins over it as over
+    /// any name), and a generated feature stays only where `keep` says the measured map cannot hold it (smaller
+    /// than the map resolves). The generator's invented names for real places go.
+    pub fn adopt_real_names(
+        &mut self,
+        body: &sse_core::Address,
+        names: &[crate::measured::RealName],
+        keep: impl Fn(&NamedFeature) -> bool,
+    ) {
+        self.features.retain(|f| f.authored || keep(f));
+        for n in names {
+            let id = format!("iau@{}", n.id);
+            self.features.push(NamedFeature {
+                address: body
+                    .child_key("feature", &key_of(&id))
+                    .map(|a| a.to_string())
+                    .unwrap_or_default(),
+                id,
+                kind: n.kind.clone(),
+                lat_deg: n.lat_deg,
+                lon_deg: n.lon_deg,
+                extent_km: n.diameter_km,
+                area_km2: None,
+                height_m: None,
+                formed_myr: None,
+                cause: format!(
+                    "named by the IAU (Gazetteer of Planetary Nomenclature): a {}",
+                    n.term
+                ),
+                original_name: n.name.clone(),
+                remarkable: vec![],
+                authored: false,
+            });
+        }
+    }
+
     pub fn get(&self, id: &str) -> Option<&NamedFeature> {
         self.features.iter().find(|f| f.id == id)
     }

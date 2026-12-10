@@ -251,6 +251,18 @@ pub fn builtins() -> Vec<Kind> {
             Kernel,
         ),
         builtin(
+            "rename",
+            "type a name over any named thing (a world, a feature found on it, a ship): the same rename the GM types; no text puts the drawn or generated name back",
+            vec![
+                field("address", Address, true),
+                field("text", Text, false),
+                field("layer", Text, false),
+                field("at_yr", Number, true),
+            ],
+            false,
+            Kernel,
+        ),
+        builtin(
             "set_campaign_now",
             "move the campaign's now (universe seconds), so every replica's clock agrees",
             vec![field("now_s", Number, true)],
@@ -616,14 +628,15 @@ impl Seat {
             rest: BTreeMap::new(),
         }
     }
-    /// The shared table: sees `everyone`, may ask the GM to set a value.
+    /// The shared table: sees `everyone`, may ask the GM to set a value or
+    /// type a name over anything (GU3d: players rename features by over-typing).
     pub fn table() -> Seat {
         Seat {
             id: "table".into(),
             label: "Table".into(),
             audience: "everyone".into(),
             authority: Authority::Player,
-            may_send: vec!["set_value".into()],
+            may_send: vec!["set_value".into(), "rename".into()],
             auto_approve: vec![],
             roles: vec![],
             program: None,
@@ -838,6 +851,17 @@ pub fn to_request(intent: &J, by: &str, at_s: i64) -> Option<J> {
             }
             if let Some(v) = o.get("from_yr").filter(|v| !v.is_null()) {
                 r["from_s"] = secs(v).into();
+            }
+            r
+        }
+        "rename" => {
+            let mut r = serde_json::json!({
+                "op": "rename", "address": o["address"], "at_s": secs(&o["at_yr"])
+            });
+            for k in ["text", "layer"] {
+                if let Some(v) = o.get(k).filter(|v| !v.is_null()) {
+                    r[k] = v.clone();
+                }
             }
             r
         }

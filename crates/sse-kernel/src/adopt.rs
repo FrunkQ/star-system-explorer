@@ -40,7 +40,7 @@ pub const DEFAULT_Z: f64 = sse_formation::hurley::Z_SUN;
 /// Most tiles one `resolved_system` builds.
 pub const MAX_TILES: usize = 24;
 
-type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 
 fn f(x: f64) -> Value {
     Value::Float(x)
@@ -98,6 +98,9 @@ pub(crate) struct Adoption {
     pub facts: u32,
     /// Formation adoptions: the run, cached for `resolved_system`.
     pub run: Option<(String, SystemRun)>,
+    /// V3 adoptions: the notes, routes, tags and hidden things the save
+    /// carried, for the campaign record once the facts are in.
+    pub record: Option<sse_import_v3::Record>,
 }
 
 fn universe_key(root: &Address) -> Result<String, Response> {
@@ -166,8 +169,35 @@ fn adopt_v3(
     save: &str,
     at: UniverseTime,
 ) -> Result<Adoption, Response> {
-    let mut im = sse_import_v3::import_json(save, &universe_key(root)?)
+    let st = ch.state_at(UniverseTime::seconds(i64::MAX));
+    // Several V3 files share one campaign: the systems already here keep
+    // their keys and a clash takes `-2`, `-3`, ...
+    let taken: std::collections::BTreeSet<String> = st
+        .facts
+        .keys()
+        .filter(|a| a.segments().len() == 2 && a.last().kind() == "sys")
+        .map(|a| a.last().key().trim_start_matches('@').to_string())
+        .collect();
+    let mut im = sse_import_v3::import_into(save, &universe_key(root)?, &taken)
         .map_err(|e| err("import_failed", e.0))?;
+    let source = Value::Text(im.report.source.clone());
+    if st
+        .facts
+        .values()
+        .any(|f| f.get("import.v3.source") == Some(&source))
+    {
+        return Err(err(
+            "already_imported",
+            "this V3 file is already in this campaign",
+        ));
+    }
+    // The campaign's own facts from an earlier file stay as they are.
+    if let Some(row) = im.facts.get_mut(root) {
+        if let Some(have) = st.facts.get(root) {
+            row.retain(|k, _| !have.contains_key(k));
+        }
+    }
+    drop(st);
     let said = rehome_barycentres(&mut im.facts);
     im.report.barycentres_mapped = said;
     let systems: Vec<Address> = im
@@ -233,6 +263,7 @@ fn adopt_v3(
         systems: subject.iter().map(|a| a.to_string()).collect(),
         facts: count,
         run: None,
+        record: Some(im.record),
     })
 }
 
@@ -496,7 +527,10 @@ pub(crate) fn rehome_barycentres(facts: &mut V3Facts) -> Vec<String> {
         let kept: Vec<(String, Fact)> = row
             .into_iter()
             .filter_map(|(k, f)| {
-                let rest = k.strip_prefix("v3.")?;
+                let rest = match k.as_str() {
+                    "name" | "import.v3.id" => k.as_str(),
+                    _ => k.strip_prefix("v3.")?,
+                };
                 Some((format!("v3.pair.{seg}.{rest}"), f))
             })
             .collect();
@@ -669,6 +703,7 @@ fn adopt_formation(
         systems: vec![system.to_string()],
         facts: count,
         run: Some((system.to_string(), run)),
+        record: None,
     })
 }
 
@@ -1204,7 +1239,8 @@ fn bodies_from_facts(
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: r
-                .get("v3.name")
+                .get("name")
+                .or_else(|| r.get("v3.name"))
                 .and_then(as_text)
                 .map(str::to_string)
                 .unwrap_or_else(|| a.to_string()),
@@ -1306,7 +1342,9 @@ fn bodies_from_facts(
                         || k.starts_with("body.axial_tilt")
                 })
                 .then(|| {
-                    if r.keys().any(|k| k.starts_with("v3.")) {
+                    if r.keys()
+                        .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
+                    {
                         "authored (V3)".to_string()
                     } else {
                         "authored".to_string()
@@ -1769,6 +1807,35 @@ pub(crate) fn catalogued_gases(
     (!gases.is_empty()).then_some(gases)
 }
 
+/// L7: a real world's measured heights, named by its `surface.heights` fact (an id in the pack's measured-heights
+/// table, `packs/base-sol/ground/ground.json`); None for a world without one or with it cleared. Err in words while a file is not
+/// held yet (the browser kernel's shell fetches every file `sse_builtin::wanted` lists and asks again), so no
+/// answer is ever made from part of the data.
+pub(crate) fn measured_of(
+    row: Option<&BTreeMap<String, Value>>,
+) -> Result<Option<std::sync::Arc<sse_surface::measured::Measured>>, String> {
+    let Some(Value::Text(id)) = row.and_then(|r| r.get("surface.heights")) else {
+        return Ok(None);
+    };
+    // A GM clears the fact to draw the world's generated ground instead.
+    if id.is_empty() {
+        return Ok(None);
+    }
+    sse_surface::measured::load(id)
+        .map(Some)
+        .map_err(|n| n.to_string())
+}
+
+/// L7: the id of a world's measured heights (its `surface.heights` fact), as the ground atlas's record carries
+/// it; None without one or with it cleared. The files are loaded by [`measured_of`] before the atlas is asked
+/// for, so the store never keeps a refusal made for want of them.
+pub(crate) fn measured_id(row: Option<&BTreeMap<String, Value>>) -> Option<&str> {
+    match row.and_then(|r| r.get("surface.heights")) {
+        Some(Value::Text(id)) if !id.is_empty() => Some(id.as_str()),
+        _ => None,
+    }
+}
+
 /// TC1: a world's own factors on the colourants its air makes, from its
 /// `atmosphere.colourant.<id>` facts (the Air box); None when it holds none.
 pub(crate) fn colourant_factors(
@@ -1869,9 +1936,10 @@ pub(crate) fn ground_of(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
+    measured: Option<&str>,
 ) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
     sse_surface::kept::atlas(&sse_surface::kept::AtlasAsk::new(
-        s, level, body, seed, epoch_gyr, opts,
+        s, level, body, seed, epoch_gyr, opts, measured,
     ))
 }
 
@@ -1895,6 +1963,7 @@ fn orbit_ground(
         seed,
         (b.age_gyr + shift_gyr).max(0.0),
         &opts,
+        measured_id(facts.get(&b.address)),
     )
 }
 
@@ -1926,6 +1995,7 @@ fn picture_key(
             seed,
             (b.age_gyr + shift_gyr).max(0.0),
             &opts,
+            measured_id(facts.get(&b.address)),
         ))?;
     let mut h = sse_kept::Hashing::new("sse-kernel.picture");
     h.bytes(&atlas.0);
@@ -2165,6 +2235,8 @@ impl TileAt<'_> {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
             .ok_or_else(|| "bad tile key".to_string())?;
         let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
+        // L7: a real world whose heights are not loaded yet has its tiles refused (needs files).
+        measured_of(self.facts.get(&b.address))?;
         let ground = orbit_ground(
             self.s,
             self.facts,
@@ -2181,7 +2253,8 @@ impl TileAt<'_> {
             key,
             sse_surface::SurveyState::Surveyed,
             season,
-        )?;
+        )?
+        .coarse(tr.samples);
         // The tile is kept as raw numbers; JSON and base64 only for the reply.
         match sse_surface::kept::tile(&ask).as_ref() {
             Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
@@ -2600,7 +2673,10 @@ pub(crate) fn resolved_system(
                 // It used to come whenever the atlas happened to be in the
                 // kernel's cache, so the answer hung on what was asked before
                 // (KR2: keeping must never change an answer).
-                if tiles.iter().any(|tr| tr.body == b.address.to_string()) {
+                // L7: a real world whose heights are not loaded yet has its tiles refused, so no stains either.
+                if tiles.iter().any(|tr| tr.body == b.address.to_string())
+                    && measured_of(facts.get(&b.address)).is_ok()
+                {
                     let ground =
                         orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
                     if let Ok(g) = ground.as_ref() {

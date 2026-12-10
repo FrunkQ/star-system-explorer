@@ -497,7 +497,7 @@ fn an_adopted_v3_world_keeps_its_name_and_its_kind() {
     let n = names_of(&mut k, &earth, None);
     assert_eq!(n["common"], "Earth", "{n:?}");
     assert!(n["designation"].ends_with(" I"), "{n:?}");
-    let moon = format!("{sys}/body:@3");
+    let moon = format!("{sys}/body:@moon");
     let m = names_of(&mut k, &moon, None);
     assert_eq!(m["common"], "Moon", "{m:?}");
     assert!(m["designation"].ends_with(" I a"), "{m:?}");

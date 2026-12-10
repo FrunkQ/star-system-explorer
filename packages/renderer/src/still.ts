@@ -27,6 +27,12 @@ export const REST_AFTER_MS = 500;
 /** Most frames averaged at rest, by the tier the view is drawn at (a canvas gets one supersampled frame). */
 export const REST_FRAMES: Readonly<Record<Tier, number>> = { still: 32, "gpu-ultra": 32, "gpu-high": 16, "gpu-basic": 16, canvas: 1, text: 0 };
 
+/**
+ * A refining frame that takes longer than this, ms, is slow (several screen frames: a GPU in software); the next waits
+ * as long as it took, so the page has as much time as the picture, as the moving picture leaves it (stage.ts).
+ */
+export const SLOW_REST_MS = 100;
+
 /** Refining stops after this long even if frames remain, ms (the design's 0.5 to 3 s). */
 export const REST_BUDGET_MS = 3000;
 
@@ -46,6 +52,20 @@ export class RestClock {
   #k = 0;
   #started = -1;
   #slowest = 0;
+  /** When the last refining frame was handed out (-1: none yet since the last move). */
+  #lastStep = -1;
+  /**
+   * The device's real time for one refining frame, learned from the gap between two in a row, and kept across moves
+   * (it is the device's, not the view's). Each frame is asked for only once the last has been drawn (the stage paces
+   * them on the screen's frames), so the gap is the whole frame, the GPU's part included. `done`'s time is only the
+   * processor's part: on CI's software GPU a frame handed over in 20 ms took 2 to 5 s to draw, and the page answered
+   * nothing meanwhile (9 to 10 Dec 2026, run-through e2e at night with the lander's lamps).
+   */
+  #learned = 0;
+  /** No frame time learned yet in this rest: the first one replaces the last rest's, later ones only raise it. */
+  #fresh = true;
+  /** The wait left after the last frame on purpose (its learned time when slow), not part of the next gap. */
+  #planned = 0;
   #frames: number;
   #budget: number;
   state: RestState = "moving";
@@ -71,26 +91,51 @@ export class RestClock {
     this.#k = 0;
     this.#started = -1;
     this.#slowest = 0;
+    this.#lastStep = -1;
+    this.#fresh = true;
     this.state = this.#frames > 0 ? "waiting" : "moving";
+  }
+
+  #learn(ms: number): void {
+    this.#learned = this.#fresh ? ms : Math.max(this.#learned, ms);
+    this.#fresh = false;
   }
 
   /** When the next refining frame becomes due, ms from `now` (Infinity when none will be). */
   dueIn(now: number): number {
     if (this.state === "waiting") return Math.max(0, this.#since + REST_AFTER_MS - now);
-    return this.state === "sharpening" ? 0 : Infinity;
+    if (this.state !== "sharpening") return Infinity;
+    // Slow frames: the next waits as long as the last took, so the page answers between them.
+    return this.#lastStep >= 0 && this.#planned > 0 ? Math.max(0, this.#lastStep + this.#planned - now) : 0;
   }
 
   next(now: number): { k: number; jitter: [number, number] } | null {
     if (this.state === "waiting" && now - this.#since >= REST_AFTER_MS) {
       this.state = "sharpening";
       this.#started = now;
+      // Asked for late: the page was held past the wait, by the GPU drawing the last moving frame (a frame's cost shows
+      // where the page next waits on the GPU, not in the frame's own time). That is the device's frame too.
+      const late = now - this.#since - REST_AFTER_MS;
+      if (late > SLOW_REST_MS && late <= 4 * this.#budget) this.#learn(late);
     }
     if (this.state !== "sharpening") return null;
-    // Stop when the frames are made, or when the next would pass the budget (the slowest frame so far as its guess).
-    if (this.#k >= this.#frames || (this.#k > 0 && now - this.#started + this.#slowest > this.#budget)) {
+    // A gap far past any frame (a hidden tab gets no screen frames) says nothing of the device.
+    // Within one rest the slowest gap stands (a frame handed over at once can still be drawn later); a new rest starts
+    // from the last one's.
+    // The gap less the wait left on purpose after a slow frame (dueIn).
+    const gap = now - this.#lastStep - this.#planned;
+    if (this.#lastStep >= 0 && gap <= 4 * this.#budget) this.#learn(Math.max(0, gap));
+    // Stop when the frames are made, or when the next would pass the budget: the slowest frame so far, or the device's
+    // learned frame, as its guess. A device whose one frame passes the budget does not refine at all.
+    const guess = Math.max(this.#slowest, this.#learned);
+    if (this.#k >= this.#frames || ((this.#k > 0 || this.#learned > 0) && now - this.#started + guess > this.#budget)) {
+      // Refused before its first frame: the guess halves, so a later rest tries one again and learns afresh.
+      if (this.#k === 0) this.#learned /= 2;
       this.state = "sharp";
       return null;
     }
+    this.#lastStep = now;
+    this.#planned = this.#learned > SLOW_REST_MS ? this.#learned : 0;
     return { k: this.#k, jitter: restJitter(this.#k) };
   }
 
