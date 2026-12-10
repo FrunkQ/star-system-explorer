@@ -2713,8 +2713,8 @@ pub(crate) fn resolved_system(
                         if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
                             if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
                             {
-                                let sheet = sse_reference::Reference::base();
-                                let mut sea = crate::sea::optics(&sheet, &s.climate, name);
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
                                 sea["liquid"] = serde_json::json!(name);
                                 v["sea"] = sea;
                             }
