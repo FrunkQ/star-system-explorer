@@ -471,12 +471,13 @@ export interface ViewSession {
   /** The kernel `weather` op: a fixture `world`, or a `body` of an adopted `system` at `at_s`; `want` picks climate, systems, field (a cube-sphere `tile`), report, column or sound, at `day` (days since the campaign epoch). */
   /** Y2: the stars seen from a place at a time down to a limiting magnitude (kernel `sky_from_here`); read only. */
   /**
-   * `behind: true`: a picture read (the sky store's stars, glow and galaxies), run behind every click and edit like a
-   * world's ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky.
+   * `behind: true`: a picture read (the sky store's first stars), run behind every click and edit like a world's
+   * ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky. `"backdrop"`: the
+   * sky's long reads (fainter stars, glow, galaxies), behind the world pictures as well (`#backdrop`).
    */
-  skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  skyFromHere(ask: SkyAsk & { behind?: boolean | "backdrop"; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
-  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
+  skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean | "backdrop" }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
   readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
@@ -721,6 +722,12 @@ export const SYSTEMS_KEEP = 6;
  * An answer reaches the run's next line within a few tasks; this only bounds a run that pauses for something else.
  */
 const URGENT_HOLD_MS = 50;
+/**
+ * How long the backdrop lane waits after any other ask has finished before it starts a long read. A world's picture is
+ * several asks in a row, each asked once the last answer is in; without the wait a backdrop read (seconds) started in
+ * every gap, and a world with no surface waited 18 s for its few one-line answers (9 Dec 2026, system3d e2e).
+ */
+const BACKDROP_GAP_MS = 150;
 
 export class Session implements ViewSession {
   readonly #client: KernelClient;
@@ -738,11 +745,12 @@ export class Session implements ViewSession {
   #campaign: PackDoc | null = null;
   #stackHash = "";
   /**
-   * Requests run one after another, so a trial's temporary stack is never seen by another call. Three lanes, taken in
-   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, then
-   * picture reads (`#picture`). Each lane keeps its own order.
+   * Requests run one after another, so a trial's temporary stack is never seen by another call. Four lanes, taken in
+   * order whenever the kernel is free: asks a person is waiting on (`urgently`), every other ask in its turn, picture
+   * reads (`#picture`: a world's face and ground, the sky's first stars), then the backdrop's long reads (`#backdrop`:
+   * the rest of the sky). Each lane keeps its own order.
    */
-  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], []];
+  readonly #lanes: [Array<() => void>, Array<() => void>, Array<() => void>, Array<() => void>] = [[], [], [], []];
   #running = false;
   /** Open `urgently` calls: while any is open, other lanes wait a moment between its asks. */
   #urgent = 0;
@@ -753,6 +761,9 @@ export class Session implements ViewSession {
    */
   #urgentCall = 0;
   #hold: ReturnType<typeof setTimeout> | undefined;
+  /** When an ask in a lane above the backdrop last finished, and the timer that starts the backdrop after the gap. */
+  #aboveDone = -Infinity;
+  #gap: ReturnType<typeof setTimeout> | undefined;
   /** The moment is up: the other lanes go on until the urgent run asks again. */
   #held = false;
   /**
@@ -897,7 +908,18 @@ export class Session implements ViewSession {
     return this.#enqueue(this.#urgentCall > 0 ? 0 : 2, f);
   }
 
-  #enqueue<T>(lane: 0 | 1 | 2, f: () => Promise<T>): Promise<T> {
+  /**
+   * Run a backdrop read (the sky's naked-eye stars, its glow, galaxies and nebulae: up to a few seconds each, and ten
+   * or more on a slow device) behind every world picture as well. A world's face is the picture's subject; the sky's
+   * first stars still come with the pictures, so there is a sky at once. On CI's software GPU a world with no surface
+   * waited 35 s for its one-line answer behind the sky's long reads, and the chart's note never came (9 Dec 2026,
+   * system3d e2e).
+   */
+  #backdrop<T>(f: () => Promise<T>): Promise<T> {
+    return this.#enqueue(this.#urgentCall > 0 ? 0 : 3, f);
+  }
+
+  #enqueue<T>(lane: 0 | 1 | 2 | 3, f: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.#lanes[lane].push(() => {
         Promise.resolve()
@@ -905,6 +927,7 @@ export class Session implements ViewSession {
           .then(resolve, reject)
           .finally(() => {
             this.#running = false;
+            if (lane < 3) this.#aboveDone = performance.now();
             this.#pump();
           });
       });
@@ -915,13 +938,13 @@ export class Session implements ViewSession {
   /** Start the next ask, if the kernel is free: the first lane with one waiting. */
   #pump(): void {
     if (this.#running) return;
-    const [urgent, normal, pictures] = this.#lanes;
+    const [urgent, normal, pictures, backdrop] = this.#lanes;
     let next = urgent.shift();
     if (next) this.#held = false;
     else if (this.#urgent > 0 && !this.#held) {
       // An urgent run is between asks (its next one comes once the last answer has reached it): give it a moment
       // rather than start a long read in front of it. Never more than a moment, so nothing stalls.
-      if (this.#hold === undefined && (normal.length || pictures.length)) {
+      if (this.#hold === undefined && (normal.length || pictures.length || backdrop.length)) {
         this.#hold = setTimeout(() => {
           this.#hold = undefined;
           this.#held = true;
@@ -931,6 +954,18 @@ export class Session implements ViewSession {
       return;
     }
     next ??= normal.shift() ?? pictures.shift();
+    if (!next && backdrop.length) {
+      // The backdrop waits a moment after another ask, so a chain of asks (a world's picture) keeps its place.
+      const wait = this.#aboveDone + BACKDROP_GAP_MS - performance.now();
+      if (wait > 0) {
+        this.#gap ??= setTimeout(() => {
+          this.#gap = undefined;
+          this.#pump();
+        }, wait);
+        return;
+      }
+      next = backdrop.shift();
+    }
     if (!next) return;
     if (this.#hold !== undefined) {
       clearTimeout(this.#hold);
@@ -1002,8 +1037,9 @@ export class Session implements ViewSession {
     return r;
   }
 
-  /** A read-only ask, behind every click and edit when it only feeds a picture (`#picture`), else in its turn. */
-  #read(request: Json, behind: boolean): Promise<Raw> {
+  /** A read-only ask, behind every click and edit when it only feeds a picture (`#picture`), behind the pictures too when it is the backdrop's (`#backdrop`), else in its turn. */
+  #read(request: Json, behind: boolean | "backdrop"): Promise<Raw> {
+    if (behind === "backdrop") return this.#track(() => this.#backdrop(() => call(this.#client, request)));
     return behind ? this.#track(() => this.#picture(() => call(this.#client, request))) : this.#call(request);
   }
 
@@ -1659,15 +1695,15 @@ export class Session implements ViewSession {
     return { ok: true, frames: f.frames, label: f.label, source: f.source };
   }
 
-  async skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+  async skyFromHere(ask: SkyAsk & { behind?: boolean | "backdrop"; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
-    const r = await this.#read({ op: "sky_from_here", ...rest } as Json, !!behind);
+    const r = await this.#read({ op: "sky_from_here", ...rest } as Json, behind === "backdrop" ? behind : !!behind);
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
+  async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean | "backdrop" }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
-    const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind);
+    const r = await this.#read({ op: "sky_glow", ...rest } as Json, behind === "backdrop" ? behind : !!behind);
     return r.type === "sky_glowed" ? { ok: true, glow: (r as unknown as { glow: Json }).glow } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
