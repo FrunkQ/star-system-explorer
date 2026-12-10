@@ -259,7 +259,9 @@ fn load_ok(stack: &[Value]) -> Result<(), Vec<String>> {
 }
 
 /// The gate's finding: by op, moved or not; and the ops no case runs.
-fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+/// The shipped stack and its nudged copy, the copy's derived sheet values
+/// repaired so it loads.
+pub(crate) fn shipped_and_nudged() -> (Vec<Value>, Vec<Value>) {
     let base: Vec<Value> = STACK.iter().map(|p| read(p)).collect();
     load_ok(&base).unwrap_or_else(|e| panic!("the shipped stack loads: {e:?}"));
     let mut edited: Vec<Value> = base.iter().map(nudged).collect();
@@ -271,6 +273,11 @@ fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
             "the nudged stack loads: {issues:#?}"
         );
     }
+    (base, edited)
+}
+
+fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
+    let (base, edited) = shipped_and_nudged();
     let a = run_areas(&base);
     let b = run_areas(&edited);
     assert_eq!(a.len(), b.len());

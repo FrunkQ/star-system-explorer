@@ -18,6 +18,9 @@ export interface WeatherLayer {
   optical_depth: number;
   wind_m_s: [number, number];
   turbulence: number;
+  /** The layer's base and top above the ground, m (the contract leaves them out at zero). */
+  base_m?: number;
+  top_m?: number;
 }
 
 export interface WeatherCell {
