@@ -52,9 +52,8 @@ struct Cell {
 /// by halving on the energy balance block itself (so an edited block moves it too). None when the own heat alone
 /// already keeps the world warmer than `t`.
 fn flux_for(t: f64, albedo: f64, internal: f64) -> Result<Option<f64>, String> {
-    let teff = |f: f64| -> Result<f64, String> {
-        sse_physics::run("sse.light.effective_temperature", &[f, albedo, internal]).map(|v| v[0])
-    };
+    let teff =
+        |f: f64| -> Result<f64, String> { Ok(sse_physics::warmth::glow_k(f, albedo, internal)) };
     if teff(0.0)? >= t {
         return Ok(None);
     }
@@ -151,7 +150,7 @@ fn one(
         ));
     }
     let teff = |f: f64, internal: f64| -> Result<f64, String> {
-        sse_physics::run("sse.light.effective_temperature", &[f, c.albedo, internal]).map(|v| v[0])
+        Ok(sse_physics::warmth::glow_k(f, c.albedo, internal))
     };
     match cell.t_k {
         Some(t) => {

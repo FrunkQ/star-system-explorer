@@ -611,7 +611,10 @@ impl Kernel {
             "atmosphere.surface_pressure",
             "atmosphere.main",
         ];
-        use sse_core::{math as m, sheet as sh};
+        // The sample sun and its year from the sheet in force.
+        let sheet = |id: &str| {
+            sse_physics::constant_or_shipped(id).unwrap_or_else(|| panic!("the data sheet's {id}"))
+        };
         if classes.is_empty() || classes.len() > 128 {
             return Err(err("bad_request", "classes: 1 to 128 class ids"));
         }
@@ -680,22 +683,22 @@ impl Kernel {
                 (
                     star.clone(),
                     "body.mass".into(),
-                    serde_json::json!(sh::M_SUN),
+                    serde_json::json!(sheet("M_sun")),
                 ),
                 (
                     star.clone(),
                     "body.radius".into(),
-                    serde_json::json!(sh::R_SUN),
+                    serde_json::json!(sheet("R_sun")),
                 ),
                 (
                     star.clone(),
                     "star.luminosity".into(),
-                    serde_json::json!(sh::L_SUN),
+                    serde_json::json!(sheet("L_sun")),
                 ),
                 (
                     star.clone(),
                     "star.effective_temperature".into(),
-                    serde_json::json!(sh::T_SUN),
+                    serde_json::json!(sheet("T_sun")),
                 ),
                 (
                     body.clone(),
@@ -711,21 +714,22 @@ impl Kernel {
             // The system's age: the example's, else the Sun's.
             let age_s = num_of("system.age")
                 .filter(|a| *a > 0.0)
-                .unwrap_or(4.6e9 * sh::YR_JULIAN);
+                .unwrap_or(4.6e9 * sheet("yr_julian"));
             edits.push((
                 system.clone(),
                 "system.age".into(),
                 serde_json::json!(age_s),
             ));
             edits.push((body.clone(), "orbit.host".into(), serde_json::json!(star)));
-            // An example with no orbit sits where the star warms a fast
-            // rotating black body to the example's equilibrium temperature,
-            // L = 16 pi sigma a^2 T^4, else at 1 AU.
+            // An example with no orbit sits where a Sun warms a fast
+            // rotating black body to the example's equilibrium temperature
+            // (the bare-world block in force asked backwards, BE6), else at
+            // 1 AU.
             if num_of("orbit.semi_major_axis").is_none() {
                 let a_m = num_of("planet.equilibrium_temperature")
                     .filter(|t| *t > 0.0)
-                    .map_or(sh::AU, |t| {
-                        m::sqrt(sh::L_SUN / (16.0 * m::PI * sh::SIGMA_SB * t * t * t * t))
+                    .map_or(sheet("au"), |t| {
+                        sse_physics::warmth::distance_for_k(t, sse_physics::warmth::l_sun_w(), 0.0)
                     });
                 edits.push((
                     body.clone(),

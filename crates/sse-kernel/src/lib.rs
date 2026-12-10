@@ -216,6 +216,8 @@ mod universe_pack_tests;
 mod voyage;
 #[cfg(test)]
 mod wake_tests;
+#[cfg(test)]
+mod warmth_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
