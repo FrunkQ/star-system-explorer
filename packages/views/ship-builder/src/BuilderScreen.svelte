@@ -72,12 +72,22 @@
 </script>
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
-  {#if note}<p class="note">{note}</p>{/if}
+  {#if note || (ctx.publish && (design || mine.length > 1))}<div class="top">
+    {#if note}<p class="note">{note}</p>{/if}
+    {#if ctx.publish && design}
+      <button type="button" class="link" data-builder-publish={design.id} onclick={() => ctx.publish?.([`designs/${design!.id}`])}>Publish {design.name} to Explorers…</button>
+    {/if}
+    {#if ctx.publish && mine.length > 1}
+      <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
+    {/if}
+  </div>{/if}
   {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" {onport} {look} about={design ? `design:${design.id}` : undefined} />{/key}
 </section>
 
 <style>
   .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0.5em; box-sizing: border-box; min-width: 0; }
   .screen > :global(.builder) { height: 100%; min-height: 0; }
-  .note { color: var(--sse-ink-muted); font-size: 0.85em; }
+  .note { color: var(--sse-ink-muted); font-size: 0.85em; margin: 0; }
+  .top { display: flex; flex-wrap: wrap; gap: 0.4em 1em; align-items: baseline; }
+  .link { background: none; border: 0; padding: 0; color: var(--sse-accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85em; }
 </style>

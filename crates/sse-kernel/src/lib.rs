@@ -8,6 +8,8 @@
 mod adopt;
 #[cfg(test)]
 mod adopt_bary_tests;
+#[cfg(test)]
+mod adopt_v3_record_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -59,6 +61,8 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod fly_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
@@ -210,6 +214,8 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
@@ -662,9 +668,15 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
+    declare_campaign_tag_as(u, tag, tag)
+}
+
+/// Add a tag to the campaign's own declarations under the label the GM
+/// knew it by (a V3 import keeps V3's label).
+fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
-        label: tag.to_string(),
+        label: label.to_string(),
         about: None,
         group: None,
         source: tags::Source::Authored,
@@ -886,6 +898,32 @@ fn err(code: &str, message: impl Into<String>) -> Response {
     Response::Error {
         code: code.into(),
         message: message.into(),
+        kind: error_kind(code).into(),
+        op: None,
+        arg: None,
+    }
+}
+
+/// The kind of an error code, for callers that branch: codes stay free to
+/// name the fault exactly, kinds are few and fixed. `other` is never given
+/// (`every_error_code_has_a_kind`).
+pub fn error_kind(code: &str) -> &'static str {
+    match code {
+        "no_universe" | "no_stack" | "no_time_settings" | "no_habitats" | "no_formation"
+        | "needs_files" => "needs_setup",
+        "not_found" | "not_provided" => "not_found",
+        "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
+        | "not_a_giant" => "bad_argument",
+        "already_adopted" | "already_imported" | "taken" | "grown_from_star" => "conflict",
+        "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
+        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" => "refused",
+        "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
+        // A pack catalogue that breaks its own rules (sse-catalogue's codes).
+        c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
+        c if c.starts_with("unknown_") || c.starts_with("no_") => "not_found",
+        c if c.ends_with("_refused") => "refused",
+        c if c.ends_with("_failed") => "failed",
+        _ => "other",
     }
 }
 
@@ -1073,6 +1111,32 @@ fn natural_kg(
         // Not a world with a mass and a radius: a construct or a place on one.
         Err(Response::Error { code, .. }) if code == "unknown_body" => Ok(0.0),
         Err(e) => Err(e),
+    }
+}
+
+/// A request that would not parse: named by the argument it got wrong when
+/// one can be found (`nav: missing field `bodies``), else serde's own words.
+fn parse_error(req: &str, e: serde_json::Error) -> Response {
+    let named = serde_json::from_str::<serde_json::Value>(req)
+        .ok()
+        .and_then(|v| Request::arg_error(&v));
+    match named {
+        Some(a) => match err(a.code, a.message) {
+            Response::Error {
+                code,
+                message,
+                kind,
+                ..
+            } => Response::Error {
+                code,
+                message,
+                kind,
+                op: Some(a.op.into()),
+                arg: Some(a.arg.into()),
+            },
+            other => other,
+        },
+        None => err("bad_request", e.to_string()),
     }
 }
 
@@ -1388,7 +1452,7 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// sure of). The one copy of the "one of three" rule every NAV op shares.
 pub(crate) enum NavAsk<'r> {
     Fixture(&'r str),
-    Inline(&'r serde_json::Value),
+    Inline(&'r sse_nav::NavSystem),
     System {
         system: &'r str,
         a: Address,
@@ -1402,7 +1466,7 @@ impl<'r> NavAsk<'r> {
     fn resolve(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Option<Self>, Response> {
@@ -1424,7 +1488,7 @@ impl<'r> NavAsk<'r> {
     fn need(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Self, Response> {
@@ -1574,7 +1638,7 @@ impl Kernel {
     pub fn handle_json(&mut self, req: &str) -> String {
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
-            Err(e) => err("bad_request", e.to_string()),
+            Err(e) => parse_error(req, e),
         };
         serde_json::to_string(&resp).expect("responses serialise")
     }
@@ -1611,9 +1675,24 @@ impl Kernel {
             stamp: self.stamp.clone(),
             physics: sse_kept::Key(physics.hash().0),
         };
+        let asked = req.op();
         sse_physics::with(&physics, c, || {
             sse_kept::with(&kept, ctx, || match self.dispatch(req) {
                 Ok(r) => r,
+                // Every error says which op it answers.
+                Err(Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op,
+                    arg,
+                }) => Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op: op.or_else(|| Some(asked.into())),
+                    arg,
+                },
                 Err(r) => r,
             })
         })
@@ -3436,7 +3515,7 @@ fn estimated_laws(atoms: &[String]) -> Option<Vec<String>> {
 fn ephemeris(
     u: &mut Universe,
     fixture: Option<&str>,
-    inline: Option<&serde_json::Value>,
+    inline: Option<&sse_nav::NavSystem>,
     system: Option<&str>,
 ) -> Result<Option<sse_nav::NavSystem>, Response> {
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {

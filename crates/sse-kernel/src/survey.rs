@@ -33,7 +33,7 @@ pub(crate) enum From<'a> {
 
 pub(crate) struct Request<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub tiles: &'a [SurfaceTile],
     pub quick: bool,
     /// Most features and deposits listed (0: all).
@@ -152,7 +152,7 @@ impl Kept {
 
 pub(crate) fn surveyed(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
@@ -205,14 +205,10 @@ pub(crate) struct Resolved {
 
 pub(crate) fn resolve(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Resolved, Response> {
-    let mut opts: SurveyOptions = match options {
-        Some(v) => serde_json::from_value(v.clone())
-            .map_err(|e| err("bad_request", format!("options: {e}")))?,
-        None => SurveyOptions::default(),
-    };
+    let mut opts: SurveyOptions = options.cloned().unwrap_or_default();
     let s = (*sse_surface::settings()).clone();
     // Quick is the Orbit level (S16): the world's one ground atlas, the same
     // one its globe is drawn from (track GA). Without it, the refined run.
@@ -470,6 +466,8 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                         "window_yr": m.spin.last().map(|x| x.t_yr).unwrap_or(0.0),
                     })
                 }),
+                // OC1: the gyres' warm and cold current lines (empty without gyres).
+                "currents": l.currents,
                 // Tides and wind waves, from the formula blocks.
                 "sea": crate::sea::summary(r.reference, cs, &body, k, &moons),
                 // W8: the main gas's ice moving between ground and air.

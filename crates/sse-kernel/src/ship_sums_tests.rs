@@ -548,7 +548,8 @@ fn a_traveller_suite_is_every_band_its_instruments_catch_and_a_range_band() {
     let r = ask(
         &mut k,
         json!({"op": "load_stack", "packs": [
-        serde_json::from_str::<J>(sse_builtin::text("packs/base-reference/pack.json")).unwrap(), traveller()]}),
+        serde_json::from_str::<J>(sse_builtin::text("packs/base-reference/pack.json")).unwrap(),
+        serde_json::from_str::<J>(include_str!("../../../packs/base-manifest/pack.json")).unwrap(), traveller()]}),
     );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let ship = json!({"name": "Free trader", "accel_g": 1.0, "exhaust_km_s": 3000.0, "wet_t": 840.0, "dry_t": 800.0,

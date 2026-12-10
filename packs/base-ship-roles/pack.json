@@ -1,0 +1,30 @@
+{
+ "format": "sse.pack/2",
+ "id": "sse.base-ship-roles",
+ "version": "0.1.0",
+ "kind": ["game-system"],
+ "kernel_range": "^0.1",
+ "licence": "Apache-2.0",
+ "requires": [{"id": "sse.base-manifest", "range": "^0.1"}],
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Ship roles",
+    "text": "Ships that fly themselves (ships-by-role design, RO2). A ship role is a program on the ship: route flies the ship's own standing orders, a few stops at a time, and sleeps until the last of them has been held. Patrols, haulers, couriers and liners are all routes with different stops."
+   },
+   "programs": {
+    "programs": [
+     {
+      "id": "route",
+      "label": "Route",
+      "start": "fly",
+      "states": [
+       {"id": "fly", "act": {"kind": "fly"}}
+      ],
+      "explain": "Fly the next of my stops (orders.stops), orders.horizon at a time, round and round when orders.repeat is loop. Senses nothing, decides nothing: the same in compact form and as blocks."
+     }
+    ]
+   }
+  }
+ }
+}

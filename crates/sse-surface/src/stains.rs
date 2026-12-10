@@ -229,9 +229,11 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 kind: "sulphur".into(),
                 material_id: "sulfur".into(),
                 share: s,
-                bare_share: None,
+                // L5: the coat settles from plumes onto older ground; new
+                // lava in the vents (tiles' mantle 0) has none yet.
+                bare_share: Some(0.0),
                 why: format!(
-                    "Its heat flow of {q:.2} W/m² keeps dry volcanoes going that paint it with sulphur (coating {:.0}%).",
+                    "Its heat flow of {q:.2} W/m² keeps dry volcanoes going that paint it with sulphur (coating {:.0}%); the newest lava in its vents is not coated yet.",
                     s * 100.0
                 ),
             });

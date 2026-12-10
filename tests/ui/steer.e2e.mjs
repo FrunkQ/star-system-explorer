@@ -99,6 +99,33 @@ try {
   await wall.locator("[data-view='sse.view.system-3d']").waitFor({ timeout: 20000 });
   assert.equal(await wall.locator("[data-view='sse.view.chart']").count(), 0, "the chart gave way to the stage the GM sent");
   await shot(wall, "pv1-chart-in-3d-wall");
+  // The GM's camera goes with the send: turned on the GM's stage and sent, the wall's stage looks from the same angle. The
+  // table is not told the star's size here, so the wall keeps its own distance (no metres to stand by) and says nothing.
+  const S3D = "main.stage .area-chart .s3d";
+  await gm.waitForFunction((q) => document.querySelector(q)?.getAttribute("data-tier"), S3D, { timeout: 20000 });
+  const gmStage = gm.locator(S3D);
+  const wallStage = wall.locator("[data-view='sse.view.system-3d'] .s3d");
+  await wall.waitForFunction((q) => document.querySelector(q)?.getAttribute("data-tier"), "[data-view='sse.view.system-3d'] .s3d", { timeout: 20000 });
+  const wallDist0 = Number(await wallStage.getAttribute("data-dist"));
+  const stageBox = await gmStage.boundingBox();
+  await gm.mouse.move(stageBox.x + stageBox.width * 0.5, stageBox.y + stageBox.height * 0.45);
+  await gm.mouse.down();
+  for (let i = 1; i <= 8; i++) await gm.mouse.move(stageBox.x + stageBox.width * 0.5 + i * 20, stageBox.y + stageBox.height * 0.45 + i * 6);
+  await gm.mouse.up();
+  await gm.waitForTimeout(600);
+  const gmCam = { yaw: Number(await gmStage.getAttribute("data-yaw")), pitch: Number(await gmStage.getAttribute("data-pitch")) };
+  const wallCam0 = { yaw: Number(await wallStage.getAttribute("data-yaw")), pitch: Number(await wallStage.getAttribute("data-pitch")) };
+  assert.ok(Math.abs(gmCam.yaw - wallCam0.yaw) > 0.1, `the GM turned away from the wall's angle (${JSON.stringify(gmCam)}, ${JSON.stringify(wallCam0)})`);
+  await gm.locator("header.bar [data-on-air]").click();
+  await gm.locator("[data-switchboard] [data-send-live]").click();
+  await wall.locator("[data-view='sse.view.system-3d'] [data-sent-pose='taken']").waitFor({ timeout: 20000 });
+  await wall.waitForFunction((q) => !document.querySelector(q)?.hasAttribute("data-flying"), "[data-view='sse.view.system-3d'] .s3d");
+  const wallCam = { yaw: Number(await wallStage.getAttribute("data-yaw")), pitch: Number(await wallStage.getAttribute("data-pitch")) };
+  assert.ok(Math.abs(wallCam.yaw - gmCam.yaw) < 0.02 && Math.abs(wallCam.pitch - gmCam.pitch) < 0.02, `the wall looks from the GM's angle (GM ${JSON.stringify(gmCam)}, wall ${JSON.stringify(wallCam)})`);
+  assert.equal(Number(await wallStage.getAttribute("data-dist")), wallDist0, "without the star's size the wall keeps its own distance");
+  assert.equal(await wall.locator("[data-sent-note]").count(), 0, "a camera taken says nothing");
+  await shot(wall, "pv-camera-wall");
+  await go(gm, "system");
   await view(gm, "View style", "Chart");
   await gm.locator("[data-send-view]").click();
   await wall.locator("[data-view='sse.view.chart']").waitFor({ timeout: 20000 });

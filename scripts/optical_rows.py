@@ -19,7 +19,9 @@ absorption coefficient follows as alpha = 4 pi k / lambda.
   magnetite      Fe3O4, 310 to 1230 nm (Schlegel et al. 1979)
   lunar-soil-*   reflectance factor (i 30, e 0) of Apollo soils: mature highland
                  62231 (Pieters 1999), mature, submature and immature mare
-                 10084, 71501, 12030 (LSCC, Taylor et al. 2001)
+                 10084, 71501, 12030, and mature low-titanium mare 15041 (LSCC,
+                 Taylor et al. 2001; 15041 read from RELAB's 15041Kdata.txt on
+                 9 Dec 2026, the <45 micron column)
 
 The Table I values were read on 24 Nov 2026 from the text layer of the
 HITRAN aerosol archive's copy of the paper, which drops the minus sign of
@@ -97,6 +99,8 @@ LUNAR_SOILS = [
      [(414.9, 0.1077), (753.3, 0.1776), (898.8, 0.1893), (951.5, 0.1941), (1000.4, 0.2004)]),
     ("lunar-soil-mature-mare", "mature lunar mare soil (Apollo 11, 10084)", "Moon dust (maria)", "10084", "mature", 88.0, "taylor2001-lscc",
      [(400, 0.043507), (450, 0.048341), (500, 0.052659), (550, 0.057191), (600, 0.061273), (650, 0.065615), (700, 0.069243), (750, 0.072632), (900, 0.079021), (1000, 0.081303)]),
+    ("lunar-soil-mature-mare-low-ti", "mature low-titanium lunar mare soil (Apollo 15, 15041)", "Moon dust (pale maria)", "15041", "mature", None, "taylor2001-lscc",
+     [(400, 0.044043), (450, 0.051160), (500, 0.057992), (550, 0.065089), (600, 0.071176), (650, 0.077201), (700, 0.082081), (750, 0.086666), (900, 0.091691), (1000, 0.097257)]),
     ("lunar-soil-submature-mare", "submature lunar mare soil (Apollo 17, 71501)", "Moon dust (young maria)", "71501", "submature", 44.0, "taylor2001-lscc",
      [(400, 0.044713), (450, 0.050048), (500, 0.054586), (550, 0.059588), (600, 0.063925), (650, 0.068261), (700, 0.072944), (750, 0.076743), (900, 0.083770), (1000, 0.086709)]),
     ("lunar-soil-immature-mare", "immature lunar mare soil (Apollo 12, 12030)", "fresh Moon dust", "12030", "immature", 20.0, "taylor2001-lscc",
