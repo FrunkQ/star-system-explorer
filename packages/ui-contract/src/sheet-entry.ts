@@ -136,7 +136,8 @@ export function readTable(text: string, rowsFor: (b: SheetBody) => readonly Shee
   const heads = cellsOf(lines[0]!);
   const unitOf = (h: string) => /[([]\s*([^)\]]+)\s*[)\]]/.exec(h)?.[1]?.trim() ?? null;
   const bare = (h: string) => h.replace(/[([][^)\]]*[)\]]/g, "").trim().toLowerCase();
-  const sample = bodies[0] ? rowsFor(bodies[0]) : [];
+  // Every body's inputs, so a column names one whichever body comes first (a star has no orbit to type).
+  const sample = bodies.flatMap((b) => rowsFor(b));
   for (const [i, h] of heads.entries()) {
     if (i === 0) continue;
     const r = sample.find((x) => x.aliases.includes(bare(h)));

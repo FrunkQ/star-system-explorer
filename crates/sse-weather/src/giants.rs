@@ -1771,7 +1771,7 @@ fn family(
     name: &str,
     day: f64,
     d: &Draws,
-    out: &mut Vec<WeatherSystem>,
+    out: &mut Vec<Drawn>,
 ) {
     if !applies(&f.applies, l) || f.per_year <= 0.0 {
         return;
@@ -1787,14 +1787,16 @@ fn family(
     let back = m::ceil(f.life_years[1] * YEAR_D / w) as i64;
     let lam = f.per_year * w / YEAR_D;
     let nj = l.jets as f64;
-    for i in (now - back)..=now {
+    // Every vortex whose life can touch today's, or a neighbour's that merges with it (`merge_vortices`): drawn from
+    // two lives back to one ahead; the draws are keyed by window, so drawing more changes none of them.
+    for i in (now - 2 * back)..=(now + back) {
         let n = poisson(d.unit(ctr(fam, i, 0)), lam);
         for j in 0..n as u64 {
             let u = |k: u64| d.unit(ctr(fam, i, 1 + 32 * j + k));
             let born = (i as f64 + u(0)) * w;
             let life = f.life_years[0] * m::exp(u(1) * m::ln(f.life_years[1] / f.life_years[0]));
             let ends = born + life * YEAR_D;
-            if day < born || day >= ends {
+            if ends < day - back as f64 * w || born > day {
                 continue;
             }
             let hemi = if u(2) < 0.5 { 1.0 } else { -1.0 };
@@ -1837,12 +1839,12 @@ fn family(
                 } else {
                     format!("{name}:{i}:{j}")
                 };
-                out.push(WeatherSystem {
+                out.push(Drawn { lon0, wind, s: WeatherSystem {
                     id,
                     kind: f.kind.clone(),
                     lat_deg: lat,
-                    lon_deg: drift_lon(wind, a, lat, lon0, born, day),
-                    track: track(wind, a, lat, lon0, born, ends),
+                    lon_deg: lon0,
+                    track: vec![],
                     size_km: size,
                     strength,
                     born,
@@ -1864,9 +1866,149 @@ fn family(
                         life
                     ),
                     evidence: "drawn".into(),
-                });
+                }});
             }
         }
+    }
+}
+
+/// A drawn vortex before merging: its record, where it stood when born, and the wind that drifts it.
+struct Drawn {
+    s: WeatherSystem,
+    lon0: f64,
+    wind: f64,
+}
+
+impl Drawn {
+    fn lon_at(&self, a: f64, day: f64) -> f64 {
+        drift_lon(self.wind, a, self.s.lat_deg, self.lon0, self.s.born, day)
+    }
+    /// Its half extents along and across its zone, km (the ellipse `storm_r_at` reads).
+    fn half_km(&self) -> (f64, f64) {
+        let k = if self.s.aspect > 0.0 {
+            m::sqrt(self.s.aspect)
+        } else {
+            1.0
+        };
+        (0.5 * self.s.size_km * k, 0.5 * self.s.size_km / k)
+    }
+}
+
+/// When two drawn vortices first touch, if they do while both live: like-signed, in one hemisphere and one band of
+/// the jets, their ellipses' extents added (each drifting with its own latitude's wind).
+fn contact(l: &GiantLayout, a: f64, p: &Drawn, q: &Drawn) -> Option<f64> {
+    if spin_sense(&p.s.kind)? != spin_sense(&q.s.kind)?
+        || (p.s.lat_deg >= 0.0) != (q.s.lat_deg >= 0.0)
+    {
+        return None;
+    }
+    let nj = l.jets.max(1) as f64;
+    let band = |lat: f64| m::floor(m::sin(lat.abs() / DEG) * nj);
+    if band(p.s.lat_deg) != band(q.s.lat_deg) {
+        return None;
+    }
+    let t0 = p.s.born.max(q.s.born);
+    let t1 = p.s.ends.min(q.s.ends);
+    if t0 >= t1 {
+        return None;
+    }
+    let ((xp, yp), (xq, yq)) = (p.half_km(), q.half_km());
+    let dy = (p.s.lat_deg - q.s.lat_deg).abs() / DEG * a / 1000.0;
+    if dy >= yp + yq {
+        return None;
+    }
+    let along = (xp + xq) * m::sqrt(1.0 - (dy / (yp + yq)) * (dy / (yp + yq)));
+    let cos = m::cos(0.5 * (p.s.lat_deg + q.s.lat_deg) / DEG).max(1e-6);
+    let reach = (along * 1000.0 / (a * cos) * DEG).min(180.0);
+    let gap = wrap(p.lon_at(a, t0) - q.lon_at(a, t0));
+    if gap.abs() <= reach {
+        return Some(t0);
+    }
+    // The gap closes at the difference of their drifts, degrees a day.
+    let rate = |d: &Drawn| d.wind * DAY_S / (a * m::cos(d.s.lat_deg / DEG).max(1e-6)) * DEG;
+    let dr = rate(p) - rate(q);
+    if dr == 0.0 {
+        return None;
+    }
+    let target = if dr > 0.0 {
+        if gap < -reach {
+            -reach
+        } else {
+            360.0 - reach
+        }
+    } else if gap > reach {
+        reach
+    } else {
+        reach - 360.0
+    };
+    let t = t0 + (target - gap) / dr;
+    (t < t1).then_some(t)
+}
+
+/// Like-signed vortices that meet in one zone merge (Sánchez-Lavega et al. 2001: two of Jupiter's long-lived white
+/// ovals merged on contact in 1998, and the third joined them in 2000 to make Oval BA; Youssef and Marcus 2003 find
+/// like-signed vortices in a zone merge whenever they meet). In order of meeting: both records end there, and one
+/// vortex goes on under the larger's name from its place and drift, its area the two together, its strength the
+/// larger's, its shape from the shear again (a new record, born at the merger). No number is fitted.
+fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<Drawn>) {
+    loop {
+        let mut first: Option<(f64, usize, usize)> = None;
+        for i in 0..drawn.len() {
+            for j in (i + 1)..drawn.len() {
+                if let Some(t) = contact(l, a, &drawn[i], &drawn[j]) {
+                    if first.is_none_or(|(ft, _, _)| t < ft) {
+                        first = Some((t, i, j));
+                    }
+                }
+            }
+        }
+        let Some((t, i, j)) = first else {
+            return;
+        };
+        // The larger goes on; between equals, the elder.
+        let (big, small) = {
+            let (p, q) = (&drawn[i].s, &drawn[j].s);
+            if q.size_km > p.size_km || (q.size_km == p.size_km && q.born < p.born) {
+                (j, i)
+            } else {
+                (i, j)
+            }
+        };
+        let b = &drawn[big];
+        let sm = &drawn[small].s;
+        let _ = small;
+        let size = m::sqrt(b.s.size_km * b.s.size_km + sm.size_km * sm.size_km);
+        let lat = b.s.lat_deg;
+        let aspect = if b.s.aspect > 0.0 {
+            sheared_aspect(gs, l, a, lat, size, b.s.strength, false)
+        } else {
+            0.0
+        };
+        let merged = Drawn {
+            lon0: b.lon_at(a, t),
+            wind: b.wind,
+            s: WeatherSystem {
+                id: b.s.id.clone(),
+                size_km: size,
+                aspect,
+                born: t,
+                count: 0,
+                why: format!(
+                    "{} It formed on day {t:.0} when {} met {} in their zone and the two merged (like-signed vortices in one zone merge when they meet, as Oval BA formed), so it holds both their areas.",
+                    b.s.why, b.s.id, sm.id
+                ),
+                ..b.s.clone()
+            },
+        };
+        let (pi, pj) = (drawn[i].s.id.clone(), drawn[j].s.id.clone());
+        for (k, other) in [(i, pj), (j, pi)] {
+            drawn[k].s.ends = t;
+            drawn[k].s.why.push_str(&format!(
+                " On day {t:.0} it met {other} in its zone and the two merged, going on as {}.",
+                merged.s.id
+            ));
+        }
+        drawn.push(merged);
     }
 }
 
@@ -2053,8 +2195,9 @@ fn systems_for(
 ) -> Vec<WeatherSystem> {
     let d = draws(c, STORMS_STREAM);
     let mut out = polar_systems(gs, c, l);
-    family(gs, c, l, &gs.ovals, 1, "oval", date.day, &d, &mut out);
-    family(gs, c, l, &gs.strings, 2, "string", date.day, &d, &mut out);
+    let mut drawn = vec![];
+    family(gs, c, l, &gs.ovals, 1, "oval", date.day, &d, &mut drawn);
+    family(gs, c, l, &gs.strings, 2, "string", date.day, &d, &mut drawn);
     family(
         gs,
         c,
@@ -2064,8 +2207,21 @@ fn systems_for(
         "dark-spot",
         date.day,
         &d,
-        &mut out,
+        &mut drawn,
     );
+    let a = c.radius_m;
+    merge_vortices(gs, l, a, &mut drawn);
+    for x in drawn {
+        if date.day < x.s.born || date.day >= x.s.ends {
+            continue;
+        }
+        let lon = x.lon_at(a, date.day);
+        out.push(WeatherSystem {
+            lon_deg: lon,
+            track: track(x.wind, a, x.s.lat_deg, x.lon0, x.s.born, x.s.ends),
+            ..x.s
+        });
+    }
     outbreaks(gs, c, l, date.day, &d, &mut out);
     out
 }

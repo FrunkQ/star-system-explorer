@@ -19,6 +19,27 @@ export interface ClimateSummary {
   pressure_bar: number;
   assumed: string[];
   why: string[];
+  /** OC1: the gyres' warm and cold current lines (absent without gyres). */
+  currents?: CurrentLine[];
+}
+
+/** OC1: one drawn line of a gyre, points in the direction the water flows. */
+export interface CurrentLine {
+  gyre: string;
+  /** `boundary` (a narrow current along its coast) or `interior` (the broad drift back). */
+  part: string;
+  /** Its surface water against the basin's mean over the year, K: positive warm, negative cold. */
+  warm_k: number;
+  /** The same by season, from northern spring. */
+  season_k: number[];
+  transport_m3_s: number;
+  /** [lat, lon] degrees. */
+  points: [number, number][];
+}
+
+/** A current line's look on a map: warm, cold, or too slight to tell (under 1 K). */
+export function currentTone(warmK: number): "warm" | "cold" | "mild" {
+  return warmK >= 1 ? "warm" : warmK <= -1 ? "cold" : "mild";
 }
 
 export interface ClimateBelt {

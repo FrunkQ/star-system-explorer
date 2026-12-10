@@ -12,12 +12,14 @@
 <script lang="ts">
   import Segmented from "./Segmented.svelte";
   import LensSwitch from "./LensSwitch.svelte";
+  import CameraControls from "./CameraControls.svelte";
   import { opensFrom } from "./motion.ts";
-  import { COMPOSITE, EXPOSURE_WORDS, COMPOSITE_WORD, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, withField, withHudElement, hudElementTicked, type BandLimits, type BandPick, type ViewExposure, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
+  import { COMPOSITE, CAMERA_MODE_WORDS, COMPOSITE_WORD, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, withField, withHudElement, hudElementTicked, type BandLimits, type BandPick, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle, type CameraMetered, compWords, shutterWords } from "../../ui-contract/src/index.ts";
 
   // `only: "show"`: just the Show fold's switches, laid out open, for a place that keeps the style, the side it is seen
   // from and the scale fixed (a postcard, design 8.5: its lens, HUD and sky change, its camera never).
-  let { spec, choice, onchange, compact = false, limits = {}, only }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; compact?: boolean; limits?: BandLimits; only?: "show" } = $props();
+  // `metered`: what the view's camera meter last read (camera.ts), so the camera's dials show the values in use.
+  let { spec, choice, onchange, compact = false, limits = {}, only, metered = null }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; compact?: boolean; limits?: BandLimits; only?: "show"; metered?: CameraMetered | null } = $props();
   const o = $derived(viewOptions(spec, choice, limits));
   const legend = $derived(o.composite ? compositeLegend({ layers: o.layers }, VIEW_BAND_WORDS) : null);
   // A band names its lens beside it where it has several ("Infrared: Thermal infrared"); Visible's first, the chart's
@@ -35,9 +37,9 @@
   let open = $state(false);
   let chip = $state<HTMLButtonElement | null>(null);
   let fold = $state<HTMLDivElement | null>(null);
-  // The chip says what the fold holds now: the HUD, the field when it is drawn, and in True the lens and exposure.
+  // The chip says what the fold holds now: the HUD, the field when it is drawn, and in True the lens and the camera.
   const skyOffered = $derived(o.skies.some((x) => !x.unavailable));
-  const summary = $derived([`HUD ${o.shown.hud ? "on" : "off"}`, skyOffered && !o.shown.sky ? "Sky off" : null, o.fieldOn ? "Field on" : null, o.lensOn && !o.fieldOn ? lensSaid : null, o.lensOn ? EXPOSURE_WORDS[o.shown.exposure] : null].filter(Boolean).join(" · "));
+  const summary = $derived([`HUD ${o.shown.hud ? "on" : "off"}`, skyOffered && !o.shown.sky ? "Sky off" : null, o.fieldOn ? "Field on" : null, o.lensOn && !o.fieldOn ? lensSaid : null, o.lensOn && o.shown.camera.mode === "manual" ? `Manual ${shutterWords(o.shown.camera.shutter_s)}` : o.lensOn && o.shown.camera.mode === "eye" ? CAMERA_MODE_WORDS.eye : o.lensOn && o.shown.camera.comp_ev !== 0 ? compWords(o.shown.camera.comp_ev) : null].filter(Boolean).join(" · "));
   // A choice closes it, as a menu does; so does a press off it, or Escape, which gives the keyboard back to the chip.
   $effect(() => {
     if (!open) return;
@@ -92,14 +94,7 @@
     {#if o.lensOn}
       <LensSwitch {spec} {choice} {onchange} {limits} onpicked={picked} />
       {#if o.line}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
-      <div class="field">
-        <span class="k" aria-hidden="true">Exposure</span>
-        <Segmented label="Exposure" value={o.shown.exposure} options={o.exposures} onchange={(e: ViewExposure) => ((open = false), onchange({ ...choice, exposure: e }))} />
-      </div>
-      <div class="field">
-        <span class="k" aria-hidden="true">Stops</span>
-        <Segmented label="Stops" value={String(o.shown.ev)} options={o.evs} onchange={(v: string) => onchange({ ...choice, ev: Number(v) })} />
-      </div>
+      <CameraControls {choice} set={o.shown.camera} {metered} {onchange} />
       {#if o.reliefOn}
         <div class="field">
           <span class="k" aria-hidden="true">Relief</span>
@@ -114,7 +109,7 @@
     {@render showFields()}
   </div>
 {:else}
-<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   <div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s, o.shown.style, spec))} />

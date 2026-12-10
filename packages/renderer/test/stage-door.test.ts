@@ -53,6 +53,10 @@ test("the stage's frames come from the one picture time, so a held picture is st
   const s = read("renderer/src/stage/stage.ts");
   assert.match(s, /pictureFrame\(tick\)/);
   assert.doesNotMatch(s, /requestAnimationFrame\(/);
+  // Sharpening at rest is paced on the screen's frames in page time (a held picture still sharpens), never a bare timer:
+  // on a timer a software GPU was handed 16 rest frames in a quarter of a second and held the page for 7 s.
+  assert.match(s, /restFrame = pageFrame\(restStep\)/);
+  assert.doesNotMatch(s, /setTimeout\(restStep, 0\)/);
 });
 
 test("startGpu is gone: new 3D views build on createStage", () => {

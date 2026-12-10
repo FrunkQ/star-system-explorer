@@ -142,6 +142,10 @@ pub struct Climate {
     /// column (empty otherwise; the seasons then carry no column values).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub land: Vec<f64>,
+    /// OC1: the sea's gyres and overturning cells, on a world whose surface
+    /// liquid has land and sea and a wind over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ocean: Option<crate::ocean::Gyres>,
     /// IC1: ice of the air's other gases that lasts the year somewhere
     /// (vapour stability, Mellon and Jakosky 1993). Empty where none does.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -246,6 +250,10 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
             ));
         }
     }
+    let ocean = crate::ocean::layout(cs, c);
+    if let Some(w) = ocean.as_ref().and_then(|g| crate::ocean::why(g, &seasons)) {
+        why.push(w);
+    }
     if let Some(w) = crate::shade::why(c) {
         why.push(w);
     }
@@ -275,6 +283,7 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         liquid_kg_m3: rho,
         exchange,
         land,
+        ocean,
         lasting_ice: vec![],
         why,
     };
