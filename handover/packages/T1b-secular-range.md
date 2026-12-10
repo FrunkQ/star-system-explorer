@@ -138,3 +138,21 @@ formation (upheaval, pipeline, leftovers), time, time-generated, surface, travel
   them for the s modes, same 2 percent; the g modes stay on the full model. The shift itself is checked by
   `tilt_shift_follows_cos_i`: a light world tilted against a distant ring slows as cos I (Kozai 1962),
   within 0.15 percent at 5, 20 and 40 degrees (1 percent allowed).
+
+## T1c, part 3 (10 Dec 2026): the star's tides, and one set of angles
+
+Two checks failed on the field draw branch once its draws came in.
+- **A world driven to the star's tides.** `secular_change_never_makes_orbits_cross` read e 0.927 at its
+  reach: sunlike 23's 0.13 Earth-mass world at 0.44 au, driven by the giants' modes with no neighbour
+  crossed, so the pair rule had nothing to say. At that e its pericentre is 0.032 au, inside the 0.05 au
+  where the star's tides circularise an orbit (Ford and Rasio 2006, `CIRC_Q_AU`). The violent phase now
+  takes, as one more kind of event, the first world whose pericentre at its secular reach comes inside
+  `CIRC_Q_AU` (dated by its modes' line-up time): it is circularised at a (1 - e^2) (event
+  `Circularised`), the angular momentum it gave up goes back to the most massive other world (secular
+  change only moves it between orbits), and the orbit energy lost is heat. The check now reads e 0.71.
+- **One set of angles.** `adopt_age_and_read_back_a_system` read an obliquity swing of 6 to 72 degrees for a
+  world of u:home/sys:5. The climate's orbit track (`sse-kernel/src/ice_ages.rs`) drew its own
+  inclinations (uniform up to 3 degrees), nodes and perihelia because "formation does not publish them";
+  formation now does, and judged the system stable with its own. `sse_surface::Orbit` carries formation's
+  `angles`, and the track reads them (drawing only for worlds that came another way). The swing is now
+  inside the 30 degree check.

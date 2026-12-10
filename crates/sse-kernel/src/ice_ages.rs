@@ -3,10 +3,11 @@
 //! A planet's orbit wobbles because its siblings pull on it: T1's
 //! Laplace-Lagrange secular theory (`sse_time::secular`) over the planets
 //! that share its star gives its eccentricity, perihelion, inclination and
-//! node through the window. Formation does not publish inclinations, nodes or
-//! perihelia, so those are drawn from each planet's address (up to
-//! `forcing.drawn_inclination_deg`, angles uniform) and the track's source
-//! says so. A world with no siblings, or a moon, gets no track (no cycles).
+//! node through the window. Inclinations, nodes and perihelia are the ones
+//! formation drew (it judged the orbits' secular change by them); a world that
+//! came another way draws its own from its address (up to
+//! `forcing.drawn_inclination_deg`, angles uniform), and the track's source
+//! says which. A world with no siblings, or a moon, gets no track (no cycles).
 //! Its moons pull on its bulge (the β of the precession constant).
 
 use sse_climate::forcing::{MoonPull, OrbitTrack, TrackSample};
@@ -110,6 +111,7 @@ pub(crate) fn orbit_inputs_from(
                     mass_earth: b.mass_earth,
                     a_au: o.a_au,
                     e: o.e,
+                    angles: o.angles,
                 }
             })
             .collect(),
@@ -141,6 +143,7 @@ struct TrackPlanet<'a> {
     mass_earth: f64,
     a_au: f64,
     e: f64,
+    angles: Option<[f64; 3]>,
 }
 
 /// The track worked out.
@@ -168,13 +171,23 @@ fn track_fresh(a: &TrackAsk<'_>) -> OrbitTrack {
         .iter()
         .map(|b| {
             let d = Draws::new(*a.seed, b.address.clone(), stream.clone());
+            // Formation's own angles where it drew them (it judged the
+            // orbits' secular change by them); otherwise drawn here.
+            let [varpi, node, i] = b.angles.map_or(
+                [
+                    d.uniform(0, 0.0, m::TAU),
+                    d.uniform(2, 0.0, m::TAU),
+                    d.uniform(1, 0.0, f.drawn_inclination_deg) * m::PI / 180.0,
+                ],
+                |x| x.map(|v| v * m::PI / 180.0),
+            );
             sse_time::secular::Planet {
                 mass: b.mass_earth * M_EARTH_MSUN,
                 a: b.a_au,
                 e: b.e,
-                varpi: d.uniform(0, 0.0, m::TAU),
-                i: d.uniform(1, 0.0, f.drawn_inclination_deg) * m::PI / 180.0,
-                node: d.uniform(2, 0.0, m::TAU),
+                varpi,
+                i,
+                node,
             }
         })
         .collect();
@@ -197,8 +210,13 @@ fn track_fresh(a: &TrackAsk<'_>) -> OrbitTrack {
     OrbitTrack {
         samples,
         source: format!(
-            "T1 secular theory over {} planets (inclinations, nodes and perihelia drawn: formation does not publish them)",
-            a.planets.len()
+            "T1 secular theory over {} planets ({})",
+            a.planets.len(),
+            if a.planets.iter().all(|p| p.angles.is_some()) {
+                "inclinations, nodes and perihelia as formation drew them"
+            } else {
+                "inclinations, nodes and perihelia drawn where formation gives none"
+            }
         ),
     }
 }
