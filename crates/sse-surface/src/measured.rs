@@ -593,7 +593,7 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
         let r_km = rule.radius_km;
         mw.plains = units
             .iter()
-            .filter(|u| rule.terms.iter().any(|t| *t == u.term) && u.diameter_km > 0.0)
+            .filter(|u| rule.terms.contains(&u.term) && u.diameter_km > 0.0)
             .map(|u| {
                 let (la, lo) = (u.lat_deg.to_radians(), u.lon_deg.to_radians());
                 let c = [

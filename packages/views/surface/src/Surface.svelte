@@ -313,9 +313,6 @@
       if (g === seaGen && r.ok) seaRead = landingSeaOf(r.data, t_s);
     });
   });
-  // The report speaks for the whole band of latitude: only a patch with a sea in it hears of waves and tide.
-  const seaHere = $derived(patchHasSea(near) || patchHasSea(far));
-  const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaHere ? seaRead : null);
 
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
   type Haze = NonNullable<LandingShow["haze"]>;
@@ -347,12 +344,15 @@
     return airKept.air;
   });
   // The liquid's own numbers (W-sea2 to W-sea4), read once per sea; the words say what the kernel has not sent yet.
-  const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
 
   // ── The ground round the site ─────────────────────────────────────────────────────────────
   let phase = $state<"choose" | "loading" | "flying" | "down">("choose");
   let near = $state<Patch | null>(null);
   let far = $state<Patch | null>(null);
+  // The report speaks for the whole band of latitude: only a patch with a sea in it hears of waves and tide.
+  const seaHere = $derived(patchHasSea(near) || patchHasSea(far));
+  const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaHere ? seaRead : null);
+  const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
   let groundFailed = $state<string | null>(null);
   // Lava tube openings near the site (TRUE6): the kernel's cave survey, its fallen roofs cut into the walk patch.
   let openings = $state<CaveOpening[]>([]);

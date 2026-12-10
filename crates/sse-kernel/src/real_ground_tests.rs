@@ -290,3 +290,54 @@ fn real_mountains_stay_rough_below_the_floor() {
         p[0]
     );
 }
+
+/// The real Moon's maria and Mercury's smooth plains are lava rock (L7 with L5): the generated plains the measured
+/// map resolves are dropped, so the plains come from the IAU's named units where the map is smooth. Mare Imbrium is
+/// basalt and dark against the highland regolith; the southern highlands are not basalt; Mercury's Borealis
+/// Planitia is basalt but not a dark sea (its iron went to its core). Without `lava_plains` no basalt is found at
+/// all and this fails.
+#[test]
+fn real_maria_are_lava_rock() {
+    let mut k = open_sol(&[]);
+    let survey = |k: &mut crate::Kernel, body: &str, lat: f64, lon: f64| {
+        let (f, x, y, i) = key_at(lat, lon, 1, 256);
+        let s = send(
+            k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":body,"limit":0,
+                "tiles":[{"face":f,"level":1,"x":x,"y":y}]}),
+        );
+        assert_eq!(s["type"], "surface_surveyed", "{s}");
+        (s["survey"]["tiles"][0].clone(), i)
+    };
+    let mean = |t: &serde_json::Value, want: u64| {
+        let (mut sum, mut n) = (0.0, 0usize);
+        for (a, m) in t["albedo"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(t["material"].as_array().unwrap())
+        {
+            if m.as_u64() == Some(want) {
+                sum += a.as_f64().unwrap();
+                n += 1;
+            }
+        }
+        (sum / n.max(1) as f64, n)
+    };
+    let moon = address_of(&mut k, "Moon");
+    let (t, i) = survey(&mut k, &moon, 32.8, -15.6);
+    assert_eq!(t["material"][i], 0, "Mare Imbrium is basalt");
+    let ((mare, nm), (high, nh)) = (mean(&t, 0), mean(&t, 2));
+    assert!(nm > 1000 && nh > 1000, "both in the tile: {nm} {nh}");
+    assert!(mare < 0.7 * high, "the real maria are dark: {mare} {high}");
+    let (t, i) = survey(&mut k, &moon, -45.0, 10.0);
+    assert_ne!(t["material"][i], 0, "the southern highlands are not mare");
+    let mercury = address_of(&mut k, "Mercury");
+    let (t, i) = survey(&mut k, &mercury, 67.0, 32.0);
+    assert_eq!(t["material"][i], 0, "Borealis Planitia is lava plains");
+    let ((plains, _), (high, _)) = (mean(&t, 0), mean(&t, 2));
+    assert!(
+        plains > 0.9 * high,
+        "Mercury's plains are not dark seas: {plains} {high}"
+    );
+}
