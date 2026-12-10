@@ -2,7 +2,8 @@
 // ground under cloud, measured at points the threshold was not read from, and the processor's pattern is the GPU's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverFrequency, coverOffsets, coverPattern, coverThreshold, COVER_LAYERS } from "../src/cloud-cover.ts";
+import { coverAbove, coverDetail, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS } from "../src/cloud-cover.ts";
+import { deckHeights } from "../src/true-air.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
 test("the share of ground under cloud is the kernel's cover", () => {
@@ -45,4 +46,38 @@ test("the pattern stays within 0..1, has detail below a cell, and differs by lay
   assert.notDeepEqual(a[0], a[1], "each layer its own part of the pattern");
   assert.notDeepEqual(a, coverOffsets("s|earth|101"), "a new day, a new pattern");
   assert.deepEqual(a, coverOffsets("s|earth|100"), "the same day, the same pattern");
+});
+
+// Render-mining item 2: the pattern drawn no finer than a pixel keeps the kernel's cover at every size on screen, from
+// every octave drawn to none (a part-clear veil of the cell's own cover), and keeps it per threshold, not only on
+// average. Absolute bounds: within 0.015 of the cover everywhere.
+test("cloud drawn no finer than a pixel keeps the kernel's cover at every size", () => {
+  const D = { ...NUM, div: (a: number, b: number) => a / b };
+  for (const cover of [0.1, 0.3, 0.5, 0.8, 0.95]) {
+    const t = coverThreshold(cover);
+    for (const px of [100, 8, 3, 1.5, 1, 0.3, 0.05]) {
+      let s = 0;
+      const N = 4000;
+      for (let i = 0; i < N; i++) {
+        const d = coverDetail(NUM, [50 + ((i * 0.6180339) % 37), 60 + ((i * 0.4142135) % 29), 70 + ((i * 0.7320508) % 31)], px);
+        s += coverShare(D, d.value, d.spread, t, 1e-4, coverAbove);
+      }
+      assert.ok(Math.abs(s / N - cover) < 0.015, `cover ${cover} at ${px} pixels a cell: drawn ${(s / N).toFixed(3)}`);
+    }
+  }
+  // Every octave drawn at a large size, none lost; none drawn far off, every octave's spread lost.
+  const near = coverDetail(NUM, [51, 62, 73], 1000);
+  const far = coverDetail(NUM, [51, 62, 73], 0.01);
+  assert.equal(near.spread, 0);
+  assert.ok(Math.abs(near.value - coverPattern(NUM, [51, 62, 73])) < 1e-12, "near: the full pattern");
+  assert.ok(Math.abs(far.value - 0.5) < 1e-12 && far.spread > 0.1 && far.steepLost > 0.999, "far: the mean, all its spread lost");
+});
+
+test("each deck's heights are the kernel's, cover-weighted", () => {
+  const layer = (cover: number, base: number, top: number) => ({ cloud_cover: cover, cloud_type: "cumulus", condensate: "water", optical_depth: 10, wind_m_s: [0, 0] as [number, number], turbulence: 0, base_m: base, top_m: top });
+  const cell = (ls: ReturnType<typeof layer>[]) => ({ lat_deg: 0, lon_deg: 0, layers: ls, precip_kind: "", precip_mm_day: 0, temp_offset_k: 0 });
+  const h = deckHeights([cell([layer(0.75, 1000, 3000)]), cell([layer(0.25, 2000, 7000)])] as never, 1).heights!;
+  assert.equal(h[0]!.base_m, 1250);
+  assert.equal(h[0]!.top_m, 4000);
+  assert.deepEqual(deckHeights([cell([layer(0.5, 0, 0)])] as never, 1), {}, "no heights read, none made up");
 });
