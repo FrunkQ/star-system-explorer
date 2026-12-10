@@ -1266,7 +1266,7 @@ Where an FTL leg may begin (or end, `end: true`) in a system at `at_s` under a p
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
-| `rule` | FtlRule | required |  |
+| `rule` | any JSON | required |  |
 | `end` | true or false | optional |  |
 
 ## `sift`
