@@ -8,8 +8,8 @@
 // A row's `run` is written against `ScreenSeat`, the small set of moves the shell offers (go to a screen, select,
 // frame, choose a desk...). The shell implements the seat once; the table composes it. Nothing here holds state.
 //
-// Left out on purpose until their packages: the clock (set the date, run the clock, make this now, look ahead:
-// DR3d, after the time pipeline), the five doors that reload the page (open a campaign file, start fresh, reset
+// Left out on purpose until their packages: the rest of the clock (run the clock, make this now, look ahead: DR3d,
+// after the time pipeline; looking at a typed date is `date`), the five doors that reload the page (open a campaign file, start fresh, reset
 // settings, clear everything, recover a set-aside campaign), and any door outside the app (design question 9).
 
 import { OBJECT_ACTIONS, appliesTo, type ActionState, type ActionTarget } from "./actions.ts";
@@ -78,6 +78,8 @@ export interface ScreenSeat {
   camera(address: string, move: CameraMove): Promise<void>;
   togglePhysics(): void;
   focus(what: "ruler" | "chart"): void;
+  /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
+  lookAtDate(when: string): Ran;
   openFind(): void;
   openJourney(): void;
   // Desk, depth, lens, look.
@@ -235,6 +237,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "physics", words: "Between the chart and Physics (the flow editor and change requests).", args: [], keys: [{ key: "p" }], run: (s) => s.togglePhysics() },
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
+  {
+    id: "date",
+    words: "Look at a date and time, typed loosely in the ruler's calendar (24 Dec 1968 16:40, 1968-12-24, 4.6 Gyr), forwards or back. The campaign's now stays where it is; Make this now moves it.",
+    args: [text("when", "The date, as a GM would type it.")],
+    // Play keeps the campaign's one now, which only moves forward there (the clock's steps and Jump to a date).
+    why: (st) => (st.desk === "run" ? "On the Play desk the campaign only moves forward: use the clock's Jump to a date, or look at another date from Explore" : null),
+    run: (s, a) => s.lookAtDate(str(a, "when")),
+  },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
   { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
