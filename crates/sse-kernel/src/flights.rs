@@ -1792,13 +1792,31 @@ pub(crate) fn cancel_outcome(
             "safe",
         );
     };
-    // At the second a piece begins nothing of it has been flown: a cancel
-    // then is a cancel of the piece before it (the screens' "now" can sit on
-    // a departure second exactly, as when the GM flies at the campaign's now).
-    let p = match i.checked_sub(1).map(|j| &log.pieces[j]) {
-        Some(prev) if p.from_s == t_s => prev,
-        _ => p,
-    };
+    // At the second a piece begins nothing of it has been flown (the screens'
+    // "now" can sit on a departure second exactly, as when the GM flies at
+    // the campaign's now): a cancel then is a cancel of the log as it stood
+    // before that piece, or, with nothing before it, a cancel before leaving.
+    if p.from_s == t_s {
+        if i > 0 {
+            let mut before = log.clone();
+            before.pieces.truncate(i);
+            before.pieces[i - 1].to_s = None;
+            return cancel_outcome(&before, t_s, eph);
+        }
+        let from = log.events.iter().find_map(|e| match &e.what {
+            sse_nav::flightlog::What::Stop(s)
+                if s.kind == "depart" && e.at_s == t_s && e.src == p.src =>
+            {
+                s.place_id.as_deref()
+            }
+            _ => None,
+        });
+        let does = match from {
+            Some(f) => format!("does not leave: stays at {}", eph.name_of(f)),
+            None => "does not leave: stays where it was before the flight".into(),
+        };
+        return (None, does, "safe");
+    }
     let keep = |why: &str| Piece {
         from_s: t_s,
         to_s: None,

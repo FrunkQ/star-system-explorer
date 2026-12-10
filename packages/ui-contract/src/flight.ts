@@ -163,7 +163,8 @@ export function flightNow(f: Flight, now_s: number): FlightNow {
   if (now_s >= f.arrive_s) return { stage: "arrived", at: f.legs[f.legs.length - 1]!.to, leg: f.legs.length - 1, share: 1, next: null };
   const i = legIndex(f, now_s);
   const l = f.legs[i]!;
-  if (now_s < l.leave_s) {
+  // At its leaving second nothing of a leg is flown yet (the kernel's cancel says the same): still waiting there.
+  if (now_s <= l.leave_s) {
     const stage: Stage = i === 0 ? "waiting" : "stopped";
     return { stage, at: l.from, leg: i, share: 0, next: { kind: "leave", at_s: l.leave_s, place: l.to } };
   }

@@ -841,6 +841,33 @@ fn cancelling_on_a_legs_first_second_cancels_the_piece_before_it() {
     assert!(p.is_some(), "{does}");
 }
 
+/// The same second on a log whose first piece is the torch (a ship flown
+/// from a place the log has never held, as after a put back): nothing is
+/// flown and there is nothing before it, so it stays where the flight's
+/// depart stop says it leaves from.
+#[test]
+fn cancelling_on_the_first_second_of_a_log_stays_where_it_leaves_from() {
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [
+            { "from_s": T0, "to_s": T0 + 30 * D, "mark": "planned", "src": "flight:1",
+              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
+                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }],
+        "events": [{ "at_s": T0, "kind": "stop", "type": "depart", "place_id": "Earth", "mark": "planned", "src": "flight:1" }]
+    }))
+    .unwrap();
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0, &eph);
+    assert_eq!(
+        (risk, does.as_str()),
+        ("safe", "does not leave: stays at Earth")
+    );
+    assert!(p.is_none());
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + 1, &eph);
+    assert_eq!(risk, "high", "{does}");
+    assert!(p.is_some(), "{does}");
+}
+
 // ---------------------------------------------------------------- TV14
 
 #[test]
