@@ -674,7 +674,7 @@ impl Kernel {
             }
             // Refused unless it sums: a pack ship that is not there, or a
             // build or record that does not read, is said now, not in flight.
-            let (ship, build) = d.ship_or_build();
+            let (ship, build) = crate::nav::made(&d)?;
             crate::ship_sums::answer(
                 &sse_physics::read::<sse_nav::build::ShipParts>(),
                 &self.observe.reference,

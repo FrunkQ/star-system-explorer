@@ -50,7 +50,7 @@ fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
 }
 
 pub(crate) struct Ask<'a> {
-    pub ship: Option<&'a J>,
+    pub ship: Option<&'a crate::nav::ShipArg>,
     pub build: Option<&'a J>,
     pub year: Option<f64>,
     pub shell_m2: Option<f64>,
@@ -216,7 +216,7 @@ impl crate::Kernel {
             None => None,
         };
         let (ship, build) = match &kept {
-            Some(d) => d.ship_or_build(),
+            Some(d) => crate::nav::made(d)?,
             None => (ship, build),
         };
         let mut sums = answer(
