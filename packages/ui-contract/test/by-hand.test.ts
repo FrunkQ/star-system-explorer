@@ -109,7 +109,8 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.equal(grown.title, "Tarn's Reach", "the name typed is the system's name");
     assert.deepEqual(grown.position, at);
     assert.equal(grown.unit, "pc");
-    assert.ok(grown.summary.planets > 0, "grown: its worlds arrived");
+    // About one Sun-like disc in six leaves belts and no planets (4 of 24 typed names, 10 Dec): what formed arrived.
+    assert.ok(grown.summary.planets + grown.summary.belts > 0, "grown: what it formed arrived");
     const ember = r.systems.find((x) => x.system === lone)!;
     assert.deepEqual(ember.position, { x: 5, y: -4, z: 0.5 });
     assert.equal(ember.summary.stars, 1);

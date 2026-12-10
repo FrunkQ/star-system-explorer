@@ -67,7 +67,9 @@ test("a generated system is a scene; the same seed gives the same system", async
     assert.equal(scene.subjects[0]!.kind, "star");
     // Every star (this seed grows a pair; the companion was left out of the preview before) and every world.
     assert.equal(scene.subjects.filter((x) => x.kind === "star").length, a.result.run.history.stars.length);
-    assert.equal(scene.subjects.length, a.result.run.worlds.length + a.result.run.history.stars.length);
+    assert.equal(scene.subjects.filter((x) => x.kind === "planet").length, a.result.run.worlds.length);
+    // The rest are the leftovers: belts, discs, the Oort cloud and rings, the companion's disc's among them.
+    assert.ok(scene.subjects.every((x) => x.kind === "star" || x.kind === "planet" || x.kind === "belt"), JSON.stringify(scene.subjects.map((x) => x.kind)));
     if (a.result.run.worlds.length) {
       const w = scene.subjects.find((x) => x.kind === "planet")!;
       assert.ok(w.orbit && w.orbit.a_au > 0);
