@@ -218,6 +218,8 @@ pub struct Atlas {
     renewal_age_myr: Option<f64>,
     /// IG1: no air to speak of, so worn-down debris is regolith, not sediment.
     airless: bool,
+    /// L5: 0 (plains reflect as highland soil) to 1 (as mare soil).
+    plains_iron: f64,
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
@@ -537,6 +539,7 @@ impl Atlas {
             weathering: None,
             ice_ground: false,
             airless: false,
+            plains_iron: 1.0,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
@@ -786,6 +789,15 @@ impl Atlas {
         if let Some(ps) = self.plates.as_mut() {
             ps.land_material = ps.land_material.map(|x| land(ice, airless, x));
         }
+        self
+    }
+
+    /// L5: how far an airless world's lava plains reflect as iron-rich mare
+    /// soil rather than iron-poor highland soil (`ice_ground::plains_iron_share`).
+    pub fn with_plains_iron(mut self, share: f64) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
+        self.plains_iron = share.clamp(0.0, 1.0);
         self
     }
 
@@ -2088,9 +2100,20 @@ impl Atlas {
                 if COVERS[g.cover as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
-                        "basalt" => al = go.basalt,
+                        // L5: plains as dark as mare soil only as far as
+                        // their rock holds the mare samples' iron.
+                        // L5: each lava unit its own tone, within the span
+                        // of the measured mature mare soils.
+                        "basalt" => {
+                            let tone = feats.plains_tone_at(dirs[c], rk).unwrap_or(0.0);
+                            let b = go.basalt * (1.0 + tone * (go.basalt_pale_ratio - 1.0));
+                            al = go.regolith + self.plains_iron * (b - go.regolith);
+                        }
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
+                        // L5: new lava (a patera's floor, a fresh flow) is
+                        // rock, not yet gardened into soil.
+                        "lava" => al = go.rock,
                         _ => {}
                     }
                 }
@@ -2204,7 +2227,12 @@ impl Atlas {
                     };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
-                    dust.push(sl.dust);
+                    // L5: new lava has had no time to gather a mantle: what
+                    // settles from the air or a plume (and the stains laid on
+                    // it) lies on older ground.
+                    let fresh_lava =
+                        MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
+                    dust.push(if fresh_lava { 0 } else { sl.dust });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -2604,6 +2632,27 @@ impl TileFeatures {
             })
             .map(|(c, _)| c.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
+    }
+
+    /// L5: the tone of the newest plains unit covering the point, 0 (the
+    /// darkest measured mature mare soil) to 1 (the palest), or None off
+    /// the plains. Lava units differ in what they melted from, titanium
+    /// above all (Apollo 11's high-titanium soils are darker than Apollo
+    /// 15's low-titanium ones): with no melt composition carried, each unit
+    /// draws its place in that measured span (fudge register
+    /// `l5-mare-unit-tone`).
+    fn plains_tone_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
+        self.plains
+            .iter()
+            .zip(&self.plains_cut)
+            .filter(|(p, cut)| p.covers_within(d, radius_km, **cut))
+            .map(|(p, _)| p)
+            .max_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr))
+            .map(|p| {
+                use crate::place_hash::{fnv1a32, fold, unit};
+                let at = (p.dir[0].to_bits() >> 32) as u32;
+                unit(fold(fnv1a32(&p.id), &[at, 0x6d61_7265]))
+            })
     }
 
     /// When the newest plains unit covering the point erupted, Myr since the
