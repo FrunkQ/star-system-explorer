@@ -51,9 +51,12 @@ test("a chain of asks, each asked when the last is answered, keeps its place ahe
     const chain = (async () => {
       for (const m of [1, 2, 3]) assert.ok((await s.skyFromHere({ limit_mag: m, band: "V" })).ok);
     })();
-    const back = s.skyFromHere({ limit_mag: 9, band: "V", behind: true });
+    // The backdrop's read is a star step (the store reads stars to 6.5 at most). A whole-sky star read to 9 walks about
+    // two million systems from a Sun-like place in the disc (5 GB natively, past the wasm's 4 GB); it fitted only while
+    // this universe's Sun stood 26 kpc out in the thin outer disc (10 Dec 2026).
+    const back = s.skyFromHere({ limit_mag: 5, band: "V", behind: true });
     await Promise.all([chain, back]);
-    assert.deepEqual(order, ["1", "2", "3", "9"], "the backdrop read waits for the whole chain");
+    assert.deepEqual(order, ["1", "2", "3", "5"], "the backdrop read waits for the whole chain");
   } finally {
     await k.close();
   }
