@@ -20480,6 +20480,53 @@
      }
     },
     {
+     "id": "lunar-soil-mature-mare-low-ti",
+     "names": {
+      "physics": "mature low-titanium lunar mare soil (Apollo 15, 15041)",
+      "plain": "Moon dust (pale maria)",
+      "story": "regolith"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "the ground of an airless rocky world after long exposure to space: grey to the eye, a few to twenty per cent reflective, rising slowly towards the red",
+     "optical": {
+      "reflectance": {
+       "kind": "table",
+       "lambda_nm": [
+        400.0,
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        650.0,
+        700.0,
+        750.0,
+        900.0,
+        1000.0
+       ],
+       "r": [
+        0.044043,
+        0.05116,
+        0.057992,
+        0.065089,
+        0.071176,
+        0.077201,
+        0.082081,
+        0.086666,
+        0.091691,
+        0.097257
+       ],
+       "quantity": "reflectance factor",
+       "i_deg": 30.0,
+       "e_deg": 0.0,
+       "maturity": "mature",
+       "src": "taylor2001-lscc",
+       "check": "unverified",
+       "note": "laboratory spectrum of Apollo soil 15041, relative to a Lambertian surface; space weathering (nanophase iron) darkens and reddens soil as it matures; interpolate linearly, hold the ends"
+      }
+     }
+    },
+    {
      "id": "lunar-soil-submature-mare",
      "names": {
       "physics": "submature lunar mare soil (Apollo 17, 71501)",
@@ -21506,6 +21553,149 @@
        "src": "fuller1998",
        "check": "authored",
        "note": "an estimate of Fuller et al. 1998's curve as Gao et al. 2017 plot and describe it (k rising below 0.45 um from vibrational modes, scattering beyond, n near 2); not read from the handbook's table (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
+     "id": "so2-frost",
+     "names": {
+      "physics": "sulphur dioxide frost",
+      "plain": "white volcanic frost",
+      "story": "volcano snow"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "SO2 frozen out of a volcano's plume: Io's white rings and bright plains (Carlson et al. 2007)",
+     "optical": {
+      "refractive_index": {
+       "kind": "table",
+       "lambda_nm": [
+        260.0,
+        280.0,
+        300.0,
+        320.0,
+        330.0,
+        340.0,
+        350.0,
+        360.0,
+        380.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0,
+        900.0
+       ],
+       "n": [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+       ],
+       "k": [
+        0.005,
+        0.01,
+        0.003,
+        0.0005,
+        5e-05,
+        5e-06,
+        1e-05,
+        3e-06,
+        3e-07,
+        1e-07,
+        1e-07,
+        1e-07,
+        1e-07,
+        1e-07
+       ],
+       "src": "carlson2007-io",
+       "check": "authored",
+       "at_k": 125.0,
+       "note": "n 1.50, the visible value of SO2 crystal at 125 K (Schmitt et al. 1994, SSHADE, src schmitt1994); k an estimate drawn to the band places Carlson et al. 2007 give (sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm), clear in the visible; not a measured table (fudge register, l5-io-plume-k)"
+      }
+     }
+    },
+    {
+     "id": "sulfur-short-chain",
+     "names": {
+      "physics": "short-chain sulphur (S3 and S4)",
+      "plain": "red sulphur",
+      "story": "red brimstone"
+     },
+     "recipe": {
+      "s": 1.0
+     },
+     "by": "mass",
+     "note": "the red sulphur a plume's S2 gas condenses as (Spencer et al. 2000), metastable and relaxing to yellow S8 (Carlson et al. 2007): Pele's red ring",
+     "optical": {
+      "refractive_index": {
+       "kind": "table",
+       "lambda_nm": [
+        380.0,
+        400.0,
+        420.0,
+        440.0,
+        460.0,
+        480.0,
+        500.0,
+        530.0,
+        560.0,
+        590.0,
+        610.0,
+        630.0,
+        650.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        2.35,
+        2.3,
+        2.25,
+        2.2,
+        2.16,
+        2.13,
+        2.11,
+        2.086,
+        2.064,
+        2.046,
+        2.037,
+        2.031,
+        2.025,
+        2.01,
+        1.99,
+        1.97
+       ],
+       "k": [
+        0.012,
+        0.01,
+        0.008,
+        0.006,
+        0.006,
+        0.007,
+        0.009,
+        0.01,
+        0.008,
+        0.003,
+        0.0008,
+        0.0002,
+        5e-05,
+        1e-05,
+        2e-06,
+        1e-06
+       ],
+       "src": "carlson2007-io",
+       "check": "authored",
+       "note": "n alpha sulphur's estimated index (src fuller1998, as sulfur-haze); k an estimate drawn to the band places Carlson et al. 2007 give after Meyer et al. 1972 (S3 centred at 400 nm reaching 500 nm, S4 near 530 nm from 460 to 590 nm) with an authored peak of 0.01; not a measured table (fudge register, l5-io-plume-k)"
       }
      }
     },
@@ -23882,6 +24072,12 @@
      "doi": "10.1111/j.1365-246X.2004.02330.x"
     },
     {
+     "id": "carlson2007-io",
+     "text": "Carlson, R. W., Kargel, J. S., Doute, S., Soderblom, L. A. and Dalton, J. B. 2007, Io's surface composition, in Io after Galileo, ed. R. M. C. Lopes and J. R. Spencer, Springer-Praxis, ch. 9: section 9.2.2 (sulphur allotropes S3 at 400 nm, S4 near 530 nm, after Meyer et al. 1972) and 9.2.3 (SO2 frost's sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm)",
+     "status": "unverified",
+     "url": "https://lasp.colorado.edu/mop/files/2018/07/Chapter-9.pdf"
+    },
+    {
      "id": "carrillosanchez2016",
      "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
      "status": "unverified",
@@ -24978,6 +25174,13 @@
      "doi": "10.1016/0378-3812(85)87016-3"
     },
     {
+     "id": "schmitt1994",
+     "text": "Schmitt, B., de Bergh, C., Lellouch, E., Maillard, J.-P., Barbe, A. and Doute, S. 1994, Icarus 111, 79: identification of three absorption bands in the 2-um spectrum of Io; optical constants of SO2 crystal at 125 K in SSHADE/GhoSST, doi 10.26302/SSHADE/EXPERIMENT_BS_20130124_002, whose real part is held at the visible value n = 1.50",
+     "status": "unverified",
+     "doi": "10.1006/icar.1994.1134",
+     "url": "https://sshade.eu/data/SPECTRUM_BS_20130124_002"
+    },
+    {
      "id": "schneider2012",
      "text": "Schneider, A. et al. 2012, MNRAS 424, 684: non-linear evolution of cosmological structures in warm dark matter models (the half-mode mass)",
      "status": "verified",
@@ -25084,6 +25287,12 @@
      "text": "Span, R., Lemmon, E. W., Jacobsen, R. T., Wagner, W. and Yokozeki, A. 2000, J. Phys. Chem. Ref. Data 29, 1361: a reference equation of state for the thermodynamic properties of nitrogen from 63.151 to 1000 K and pressures to 2200 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.1349047"
+    },
+    {
+     "id": "spencer2000",
+     "text": "Spencer, J. R., Jessup, K. L., McGrath, M. A., Ballester, G. E. and Yelle, R. 2000, Science 288, 1208: discovery of gaseous S2 in Io's Pele plume",
+     "status": "unverified",
+     "doi": "10.1126/science.288.5469.1208"
     },
     {
      "id": "sromovsky2019",

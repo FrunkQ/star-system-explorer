@@ -13,13 +13,17 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, acos, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { KIT_SIZE, KitMaker, kitHas, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
+import { holesNear } from "./ground-solids.ts";
+
+/** Most holes (ground-solids.ts) cut in one frame, nearest the eye first. */
+export const MAX_GROUND_HOLES = 48;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -166,6 +170,20 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uR = uniform(1);
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunR = uniform(0.0047);
+  // The holes true 3D pieces make in the ground (ground-solids.ts): a = (ax, ay, bx, by), b = (half-width, disc).
+  const uHoleA = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
+  const uHoleB = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
+  const uHoles = uniform(0, "int");
+  // Where any hole touches: a coarse mask over the box round all the holes (a texel is set where a hole comes within
+  // it), so a pixel tests the holes only where one may be. Holes are few and narrow; testing every one on every pixel
+  // cut a software GPU's frame rate by a third.
+  const uHoleBox = uniform(new Vector4(0, 0, -1, -1));
+  const maskData = new Uint8Array(HOLE_MASK * HOLE_MASK * 4);
+  const holeMask = new DataTexture(maskData, HOLE_MASK, HOLE_MASK, RGBAFormat);
+  holeMask.minFilter = holeMask.magFilter = NearestFilter;
+  holeMask.wrapS = holeMask.wrapT = ClampToEdgeWrapping;
+  holeMask.needsUpdate = true;
+  let maskKey = "";
   /**
    * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
    * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
@@ -387,13 +405,36 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const t4 = P(k, 4);
       const d = vDelta;
       Discard(d.x.greaterThan(t4.x).and(d.x.lessThan(t4.z)).and(d.y.greaterThan(t4.y)).and(d.y.lessThan(t4.w)));
+      // Where a true 3D piece takes the ground away (a cave's opening or mouth), nothing of the height map is drawn.
+      const site = vec2(positionWorld.x, positionWorld.y).add(uEyeXY);
+      // Only where the mask says a hole may be, and bounded by the holes in use.
+      const span = uHoleBox.zw.sub(uHoleBox.xy);
+      const muv = site.sub(uHoleBox.xy).div(max(span, vec2(1e-6, 1e-6)));
+      const inBox = muv.x.greaterThanEqual(0).and(muv.x.lessThanEqual(1)).and(muv.y.greaterThanEqual(0)).and(muv.y.lessThanEqual(1)).and(texture(holeMask, muv).r.greaterThan(0.5));
+      If(inBox, () => {
+        Loop({ start: int(0), end: uHoles, type: "int", condition: "<" }, ({ i }: { i: N }) => {
+          If(i.lessThan(int(MAX_GROUND_HOLES)), () => {
+            const a: N = uHoleA.element(i);
+            const b: N = uHoleB.element(i);
+            // Each hole's own bounding circle first (b.z), then its exact shape.
+            If(length(site.sub(a.xy.add(a.zw).mul(0.5))).lessThan(b.z), () => {
+              const ab = a.zw.sub(a.xy);
+              const l2 = max(dot(ab, ab), 1e-9);
+              const t = dot(site.sub(a.xy), ab).div(l2);
+              const off = length(site.sub(a.xy).sub(ab.mul(clamp(t, float(0), float(1)))));
+              const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(b.x));
+              const disc = length(site.sub(a.xy)).lessThan(b.x);
+              Discard(select(b.y.greaterThan(0.5), disc, strip));
+            });
+          });
+        });
+      });
       if (kind === "wire") return vec4(light.ink, 1);
       const lk = texture(look, vUv);
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
       const p = positionWorld;
-      // GU4 materials. Where on the site: metres east and north of the site.
-      const site = vec2(p.x, p.y).add(uEyeXY);
+      // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
       const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
       // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
       // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
@@ -536,6 +577,20 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
+      const holes = c.s.holes?.length ? holesNear([{ holes: c.s.holes }], f.eye[0], f.eye[1], MAX_GROUND_HOLES) : [];
+      uHoles.value = holes.length;
+      holes.forEach((h, i) => {
+        (uHoleA.array[i] as Vector4).set(h.ax, h.ay, h.bx, h.by);
+        (uHoleB.array[i] as Vector4).set(h.half, h.ax === h.bx && h.ay === h.by ? 1 : 0, Math.hypot(h.bx - h.ax, h.by - h.ay) / 2 + h.half + 0.01, 0);
+      });
+      const all = c.s.holes ?? [];
+      const key = all.length ? `${all.length}|${all[0]!.ax}|${all[0]!.ay}|${all[all.length - 1]!.bx}|${all[all.length - 1]!.by}` : "";
+      if (key !== maskKey) {
+        maskKey = key;
+        const b = holeMaskOf(all, maskData);
+        uHoleBox.value.set(b[0], b[1], b[2], b[3]);
+        holeMask.needsUpdate = true;
+      }
       const L0 = c.levels[0]!;
       if (L0.version !== lookVersion && L0.filled) {
         lookVersion = L0.version;
@@ -626,4 +681,44 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       mats.wire.dispose();
     },
   };
+}
+
+/** Texels on a side of the hole mask (gpu-ground's coarse "a hole may be here" lookup). */
+const HOLE_MASK = 512;
+
+/**
+ * Marks, in an RGBA mask of HOLE_MASK texels a side over the box round `holes`, every texel a hole comes within
+ * (conservatively: within half a texel's diagonal); returns the box (min x, min y, max x, max y), empty if none.
+ */
+export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number }[], out: Uint8Array): [number, number, number, number] {
+  out.fill(0);
+  if (!holes.length) return [0, 0, -1, -1];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const h of holes) {
+    x0 = Math.min(x0, h.ax - h.half, h.bx - h.half);
+    y0 = Math.min(y0, h.ay - h.half, h.by - h.half);
+    x1 = Math.max(x1, h.ax + h.half, h.bx + h.half);
+    y1 = Math.max(y1, h.ay + h.half, h.by + h.half);
+  }
+  const tx = Math.max(1e-6, (x1 - x0) / HOLE_MASK);
+  const ty = Math.max(1e-6, (y1 - y0) / HOLE_MASK);
+  const pad = 0.75 * Math.hypot(tx, ty);
+  for (const h of holes) {
+    const ex = h.bx - h.ax;
+    const ey = h.by - h.ay;
+    const l2 = ex * ex + ey * ey;
+    const r = h.half + pad;
+    const i0 = Math.max(0, Math.floor((Math.min(h.ax, h.bx) - r - x0) / tx));
+    const i1 = Math.min(HOLE_MASK - 1, Math.floor((Math.max(h.ax, h.bx) + r - x0) / tx));
+    const j0 = Math.max(0, Math.floor((Math.min(h.ay, h.by) - r - y0) / ty));
+    const j1 = Math.min(HOLE_MASK - 1, Math.floor((Math.max(h.ay, h.by) + r - y0) / ty));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const px = x0 + (i + 0.5) * tx - h.ax;
+        const py = y0 + (j + 0.5) * ty - h.ay;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, (px * ex + py * ey) / l2)) : 0;
+        if (Math.hypot(px - t * ex, py - t * ey) <= r) out[(j * HOLE_MASK + i) * 4] = 255;
+      }
+  }
+  return [x0, y0, x1, y1];
 }

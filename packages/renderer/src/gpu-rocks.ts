@@ -24,6 +24,7 @@ import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
 import { mix32, unit24 } from "./place-noise.ts";
+import { inHole } from "./ground-solids.ts";
 
 /** A rock shape is drawn this much larger than its stamp, so the shape hides the bump it stands on. */
 export const SHAPE_OVER_STAMP = 1.05;
@@ -223,8 +224,11 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
         const counts = new Array<number>(ROCK_SHAPES).fill(0);
         const R = c.s.radius_m;
         let drawn = 0;
+        // No rock over a hole a true 3D piece cuts in the ground (a cave's opening, ground-solids.ts): it would float.
+        const holes = c.s.holes ?? [];
         for (const { r, s: sh } of all) {
           if (drawn >= cap) break;
+          if (holes.length && holes.some((h) => inHole(h, r.x, r.y))) continue;
           const k = r.rock.shape;
           const i = counts[k]!;
           if (i >= perShape) continue;

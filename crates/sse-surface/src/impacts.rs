@@ -77,6 +77,15 @@ pub struct VolcanismSettings {
     pub flood_steps_per_radius: u32,
     /// PQ7: farthest a flood may run from its vent, in unit radii.
     pub flood_reach_max: f64,
+    /// L5: places a unit's magma may surface, the lowest of them taken. Melt
+    /// rises until its column's head no longer clears the ground, so lava
+    /// reaches the surface first where the ground is lowest and the crust
+    /// thinnest: the floors of old basins (Head and Wilson 1992; Wieczorek
+    /// et al. 2001). Equally likely places drawn, the lowest wins, stands in
+    /// for a crust-thickness field (fudge register `l5-vent-lowest-of`).
+    /// 1: the first place drawn, wherever it is.
+    #[serde(default = "one_vent")]
+    pub vent_tries: u32,
     pub shields_per_gyr: f64,
     /// Regimes that build long-lived shields over fixed sources, and the
     /// smallest world that does (smaller ones vent as plains only).
@@ -566,6 +575,10 @@ pub struct CraterField {
     /// Each plain's `reach_cos` on this world, set with `plains`; a list of
     /// another length is ignored and every plain asked in full.
     plains_cut: Vec<f64>,
+}
+
+fn one_vent() -> u32 {
+    1
 }
 
 fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
@@ -1321,12 +1334,35 @@ pub fn impacts(
         let mut order: Vec<usize> = (0..f.plains.len()).collect();
         order.sort_by(|a, b| f.plains[*a].formed_myr.total_cmp(&f.plains[*b].formed_myr));
         let reach_max = is.volcanism.flood_reach_max.max(1.0);
+        let tries = is.volcanism.vent_tries.clamp(1, 16) as u64;
         for i in order {
-            let (dir, r, when) = (
-                f.plains[i].dir,
-                f.plains[i].radius_km,
-                f.plains[i].formed_myr,
-            );
+            let (r, when) = (f.plains[i].radius_km, f.plains[i].formed_myr);
+            // L5: the melt surfaces at the lowest of its possible places, the
+            // ground read at the unit's own breadth (a basin, not a pit).
+            if tries > 1 {
+                let older: Vec<(&Crater, f64)> = standing
+                    .iter()
+                    .filter(|c| c.formed_myr < when && c.d_km >= r)
+                    .map(|c| (c, crater_reach_cos_exact(c, radius_km)))
+                    .collect();
+                let broad = |d: [f64; 3]| {
+                    inputs.ground.map_or(0.0, |g| (g.0)(d, r))
+                        + older
+                            .iter()
+                            .map(|(c, cut)| crater_height_within(c, d, radius_km, *cut))
+                            .sum::<f64>()
+                };
+                let mut best = (broad(f.plains[i].dir), f.plains[i].dir);
+                for t in 1..tries {
+                    let d = unit_dir(&field.d, (1 << 62) + 64 * (16 * i as u64 + t));
+                    let h = broad(d);
+                    if h < best.0 {
+                        best = (h, d);
+                    }
+                }
+                f.plains[i].dir = best.1;
+            }
+            let dir = f.plains[i].dir;
             let near: Vec<(&Crater, f64)> = standing
                 .iter()
                 .filter(|c| {

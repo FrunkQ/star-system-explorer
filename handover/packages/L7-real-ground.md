@@ -1,0 +1,78 @@
+# L7 Real ground for Solar System worlds
+
+Thread "Use real ground for Solar System worlds" (6 Dec 2026, photoreal audit package L7). Alex: real NASA heights
+and IAU names, "Pack things up for the kernel to load", "Save space"; Earth as the test of our generated detail.
+
+## What it does
+- **Heights as pack data.** `packs/base-sol/ground/<world>-L<n>.srg`, one file per world per atlas level, on the
+  kernel's own cube-sphere tile grid (256 samples, 1-sample border). Each level is stored as its residual against
+  the parent spread by an integer 9-3-3-1 rule, in whole steps of `max(1, spacing/1000)` m, zig-zag, two byte
+  planes, zlib. Decoding is exact in Python and Rust; `ground.json` lists each world's files, source, datum and the
+  sum of every decoded height per level (a test checks them). Packer: `scripts/build-real-ground.py`.
+- **Loaded only when touched.** `crates/sse-builtin/on-demand.txt`: native builds compile the files in, the wasm
+  build holds only their paths. `sse_builtin::bytes` records a miss; the worker fetches the wanted files
+  (content-hashed by `scripts/build-builtin.mjs`) and asks again. Nothing answers from missing data: survey ops
+  answer `needs_files`, tiles are refused one by one. Kernel wasm unchanged in size by the data.
+- **One height source.** A body fact `surface.heights` (base-sol, `build-base-sol.py` `HEIGHTS`) names the map.
+  The atlas reads it at the asked level, capped at the finest held (Catmull-Rom); the climate's land, cover,
+  snow, floods, landing and every tile read the same atlas. A GM clears `surface.heights` (empty text) to go back
+  to generated ground. Tags: `measured:<source>`, and finer than the map `fill:generated-below-<m>m`.
+- **Generated features only below what the map resolves.** Craters, shields, plains, landform rows and stamps are
+  drawn only when smaller than `resolved_km = nyquist x max(finest spacing, data spacing)` (`Atlas::fills`):
+  Mars about 42 km, the Moon 21 km, Earth 78 km with L1 shipped.
+- **IAU names.** `packs/base-sol/ground/names-<world>.json` from the Gazetteer of Planetary Nomenclature
+  (adopted names only, `scripts/build-iau-names.py`): register features `iau@<number>`, kind = descriptor term.
+  Generated register features stay only below `resolved_km`. Renames go through the one `rename` op.
+
+## Sizes (shipped, L0 + L1)
+Mars 0.34 + 0.98 MB, Moon 0.48 + 1.67, Mercury 0.44 + 1.42, Venus 0.27 + 0.79, Earth 0.30 + 0.94; names
+Mars 2055, Moon 9087, Mercury 621, Venus 1985 features. About 8.2 MB in all, fetched per world on first use.
+Deeper levels (measured 6 Dec): Mars to 650 m ~320 MB, Moon to 167 m ~1.3 GB, Mercury to 468 m ~240 MB, Venus all
+18 MB. They wait on the storage question (status file).
+
+## Sources and licences
+MOLA MEGDR 463 m (Smith 2001), LRO LOLA 118 m (Smith 2010), MESSENGER 665 m (Becker 2016), Magellan 4641 m
+(Ford and Pettengill 1992): USGS Astrogeology mosaics, public domain. Earth: AWS Terrain Tiles zoom 4 (ETOPO1 and
+GMTED2010 at that zoom, public domain; other zooms mix licences, see tilezen joerd attribution). IAU names: WGPSN
+Gazetteer (public). Citations in `packs/base-sol/pack.json` and `handover/citations/papers/`.
+
+## Earth test: does our generated detail look familiar? (Alex 15:42)
+Compared the kernel's Earth at level 9 (76 m) with SRTM (Terrain Tiles zoom 12) at Everest, Mont Blanc, the
+Colorado Rockies and central Kansas. Shots: project files `sse4/handover-screens/L7-screens/` (views from the south
+and south-west towards Everest, and hillshades; each shows real 76 m, the kernel today, and a 610 m detail pack
+plus the kernel's fill).
+- **Before:** the fill used the world-wide sketch relief and came out 20 to 60 times too smooth; the map's 19.5 km
+  samples drew faceted blobs.
+- **Rule now (fudge L7-fill):** each fill octave as tall as 4 x the map's local slope x its wavelength, level above
+  a 3 km corner, skipping octaves the map already carries, folded into crests on steep ground. Against what the map
+  misses, every band from 305 m to 19.5 km lands within 0.3 to 1.4 times real at all four places (first fit; the
+  later slope-variation rule with gain 5.5 lands within 0.4 to 1.2). Test `fill_is_as_rough_as_the_map_is_steep`.
+- **Looks right:** mountain roughness, plains smooth, ridgelines from the fold; with a 610 m detail pack the
+  Everest massif's silhouette comes back and the view reads as the Khumbu.
+- **Looks wrong:** from the map alone there is no dominant summit (the 19.5 km map smooths Everest to about 7 km);
+  the fill is blobby and directionless from above, with no dendritic valleys and no flat glacier floors.
+  Fix in the ground-character rules: carve the fill's valleys along the drainage the map already gives (GU3c's
+  routing), widen valley floors where ice sat; detail tiles fix the summit.
+
+## Other worlds: fill and craters fitted to their own finer data (6 Dec, after CI)
+CI's landing walk found real Mars plains (IAU planitia, now offered as plains landmarks) all "bad ground": 73 to 120 m
+rough over 2 km, where MOLA gives 2.8 to 5.5 m. Two causes, both fixed at the cause:
+- **Generated craters everywhere.** Every generated crater below what the map holds was kept, at the generated world's
+  ages. Now a keyed draw keeps the share the place's measured roughness allows against the world's roughest ground
+  (fudge L7-craters): young plains keep few, highlands all.
+- **Earth's fill gain on Mars and the Moon.** Their small-scale ground is far smoother than their crater-made map
+  slopes suggest. The fill now reads slope *variation* (an even tilt hides nothing) and each world with finer data
+  carries its own gain (`fill_gain`): Mars 0.5 (2 km roughness within 0.65 to 0.95 of MOLA at Utopia, Isidis, Arabia),
+  Moon 0.1 (1.5 to 1.9 times LOLA in maria and highlands), Mercury 0.1 (assumed Moon-like; its 665 m map is too
+  coarse to check at 2 km), Venus unfitted. Test `utopia_planitia_is_smooth_enough_to_land_on` (2.0 m; red at 73 m).
+- IAU descriptor terms map to the register's own kinds where one fits (`kinds` in ground.json: planitia to plains,
+  mons to peak, tholus and patera to shield, satellite feature to crater), the term kept in the feature's cause.
+
+## Findings the real map exposed (not loosened, reported)
+- Earth's winter sea freezes at 50 to 58 N with real geography (no ocean heat transport) and polar-desert snow is
+  thin on some Arctic coast: `snow_and_frost_follow_the_date` now runs with Earth's heights cleared.
+- The Moon's real craters carry no age, so Tycho is as mature as the maria: `airless_ground_weathers_with_exposure_age`
+  runs with the Moon's heights cleared.
+- Earth's rivers, lakes and rock types still come from the plate history, not the real map.
+- Earth's map repeats its edge row beyond 85.05 degrees (fudge L7-poles); Mercury and Venus datum offsets (L7-datum).
+- Bicubic reads and slope blocks clamp at tile edges (a faint seam is possible across faces at L1).

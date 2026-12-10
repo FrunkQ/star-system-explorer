@@ -15,9 +15,9 @@ edge: string,
  */
 reads: boolean, 
 /**
- * Only the GM's machine sends it.
+ * Who may ask it (the one permission check): `gm`, `seat` or a role.
  */
-gm: boolean, 
+needs: string, 
 /**
  * The response types it gives besides `error`.
  */
@@ -34,6 +34,14 @@ door?: string,
  * For a write only when asked: the field that makes it one.
  */
 writes_when?: string, 
+/**
+ * `settled`, `settling` (may still change) or `internal`.
+ */
+stability: string, 
+/**
+ * Names that are universe dates anywhere inside its arguments.
+ */
+dates?: Array<string>, 
 /**
  * For a write, the scopes of state it can change; absent for a read.
  */

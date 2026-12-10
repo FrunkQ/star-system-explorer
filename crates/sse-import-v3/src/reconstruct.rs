@@ -57,7 +57,8 @@ pub fn known_systems(im: &Import) -> Vec<KnownSystem> {
             .iter()
             .filter(|(a, _)| {
                 a.to_string().starts_with(&prefix)
-                    && a.to_string()[prefix.len()..].starts_with("body:")
+                    && (a.to_string()[prefix.len()..].starts_with("body:")
+                        || a.to_string()[prefix.len()..].starts_with("star:"))
             })
             .collect();
         let is_star = |f: &std::collections::BTreeMap<String, crate::Fact>| {
@@ -92,7 +93,7 @@ pub fn known_systems(im: &Import) -> Vec<KnownSystem> {
                     (*a).clone(),
                     WorldPin {
                         label: f
-                            .get("v3.name")
+                            .get("name")
                             .and_then(|x| x.value.as_str())
                             .map_or_else(|| a.to_string(), str::to_owned),
                         mass_earth: mk / M_EARTH_KG,

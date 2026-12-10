@@ -210,7 +210,15 @@ fn a_worlds_ground_carries_its_liquid_and_its_optics() {
     assert!(sea_of(&mut k, "Mars").is_null(), "no liquid lies on Mars");
     let titan = sea_of(&mut k, "Titan");
     if !titan.is_null() {
-        assert!(titan["deep_rgb"].is_null(), "no colour the sheet cannot back: {titan}");
-        assert!(titan["note"].as_str().is_some_and(|n| n.contains("no liquid")), "{titan}");
+        assert!(
+            titan["deep_rgb"].is_null(),
+            "no colour the sheet cannot back: {titan}"
+        );
+        assert!(
+            titan["note"]
+                .as_str()
+                .is_some_and(|n| n.contains("no liquid")),
+            "{titan}"
+        );
     }
 }
