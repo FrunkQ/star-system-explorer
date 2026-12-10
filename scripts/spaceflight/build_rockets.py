@@ -86,6 +86,57 @@ def fig(v, unit, mark="cited", why=None):
         f["why"] = why
     return f
 
+# YD17a: GCAT's propellant labels (oxidiser, fuel) to the data sheet's reactant mixes. A "?" in GCAT is a guess
+# there and is read as the label without it. A label with no mix yet goes in to_read with GCAT's words.
+SOLID_MIX = {"PBAN": "solid-pban"}
+SOLID_HTPB = ("HTPB", "CTPB", "PBAA", "PB", "PBHL", "NEPE", "Polyurethane", "Solid", "Isolane", "JPL 136")
+NITRIC = ("NA", "IRFNA", "RFNA", "WFNA", "WIFNA", "NA AK-27", "NA27S")
+
+
+def mix_of_gcat(ox, fuel):
+    """The mix an engine burning GCAT's (oxidiser, fuel) runs on, or None."""
+    ox, fuel = ox.rstrip("?").strip(), fuel.rstrip("?").strip()
+    if not ox:
+        if fuel in SOLID_MIX:
+            return SOLID_MIX[fuel]
+        if fuel.startswith(SOLID_HTPB):
+            return "solid-htpb"
+        return {"Hydrazine": "hydrazine", "N2": "nitrogen"}.get(fuel)
+    if ox == "LOX":
+        if fuel == "LH2":
+            return "hydrogen-oxygen"
+        if fuel.startswith("Kero"):
+            return "kerosene-oxygen"
+        if fuel.startswith("Methane"):
+            return "methane-oxygen"
+        return {"Propane": "propane-oxygen", "UDMH": "udmh-oxygen", "Hydyne": "udmh-oxygen"}.get(fuel)
+    if ox in ("N2O4", "MON-3"):
+        if fuel.startswith("UDMH"):
+            return "udmh-nto"
+        return {"AZ-50": "aerozine-nto", "MMH": "mmh-nto", "Hydrazine": "hydrazine-nto"}.get(fuel)
+    if ox in NITRIC:
+        if fuel == "UDMH":
+            return "nitric-udmh"
+        if fuel in ("Kerosene", "Turpentine"):
+            return "nitric-kerosene"
+    if ox == "H2O2" and fuel in ("Kerosene", "Polyethylene"):
+        return "peroxide-kerosene"
+    return None
+
+
+def propellant_of(e):
+    """An engine part's mix (or what is still to be read about it), from GCAT's columns."""
+    ox, fuel = [x for x in (e["Oxidizer"], e["Fuel"])]
+    ox = "" if ox in ("", "-") else ox
+    fuel = "" if fuel in ("", "-") else fuel
+    if not ox and not fuel:
+        return {}
+    m = mix_of_gcat(ox, fuel) if fuel else None
+    if m:
+        return {"mix": m}
+    return {"to_read": [f"mix (GCAT: {' and '.join(x for x in (ox, fuel) if x)})"]}
+
+
 src = sys.argv[1]
 lv = rd(os.path.join(src, "lv.tsv"))
 lvs = rd(os.path.join(src, "lvs.tsv"))
@@ -164,7 +215,7 @@ for e in used_engines.values():
                   "points": [{"id": "mount", "place": "front", "size_m": 1.0, "lines": ["propellant", "power"], "at": [2.0, 0, 0], "facing": [1, 0, 0]}],
                   "shape": {"hint": "lathe", "length_m": 2.0, "radius_m": 0.8, "profile": [[0, 1], [0.7, 0.45], [1, 0.35]], "shape_src": "estimated: the bell is sized to fit its stage's cluster; GCAT gives no bell size"},
                   "scale": {"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only: no figure follows it"},
-                  "maker": e["Manufacturer"], "fuels": [x for x in (e["Oxidizer"], e["Fuel"]) if x and x != "-"], "credit": "gcat",
+                  "maker": e["Manufacturer"], **propellant_of(e), "credit": "gcat",
                   **({"year": int(e["Date"][:4])} if e["Date"][:4].isdigit() else {})})
 
 # What sits on each stage in the first rocket that flies it (for the taper at its top), and whether it is a strap-on.
@@ -198,9 +249,17 @@ for s, (sid, is_strap) in [(s, x) for s in used_stages.values() for x in stage_p
     n = int(num(s["NEng"]) or 0)
     if n:
         f["engine_count"] = fig(n, "")
+    if not (L and D):
+        L, D, unsized = 1, 1.0, True
+    else:
+        unsized = False
     shape = {"hint": "lathe", "length_m": L, "radius_m": D / 2}
     h = HAND.get(s["Stage_Name"])
-    if h:
+    if unsized:
+        # sse.part/1 refuses a shape with no size (YD0); GCAT leaves carriers and interstages unsized.
+        shape = {"hint": "lathe", "length_m": 1, "radius_m": 0.5, "profile": [[0, 1], [1, 1]],
+                 "shape_src": "estimated: GCAT gives no size (a carrier aircraft or an interstage); a 1 m stand-in so the shape reads"}
+    elif h:
         shape["profile"] = h["profile"] if "profile" in h else [[0, 1], [1, round(h["taper_to_m"] / D, 4)]]
         shape["shape_src"] = "checked by hand: " + h["why"]
     elif is_strap:

@@ -15,7 +15,7 @@
     onclose,
     onopenflow,
     depth = "curious",
-  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: DeriveRef & { kind: string }; label: string; onclose: () => void; onopenflow?: (node: string) => void } = $props();
+  }: { depth?: "curious" | "science" | "engine"; session: ViewSession; why: DeriveRef & { kind: string }; label: string; onclose: () => void; onopenflow?: (node: string, change?: boolean) => void } = $props();
 
   let trail = $state<{ ref: string; label: string }[]>([]);
   // Opens at the app's depth (top-level design 2.4); its own tabs still move freely.
@@ -96,7 +96,7 @@
       <p class="muted">Parameters: {Object.entries(e.params).map(([k, v]) => `${k} = ${v}`).join(", ")}</p>
     {/if}
     {#if onopenflow}
-      <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
+      <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> · <button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "", true)}>Change this</button> <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
     {/if}
     {#if e.references.length}
       <References refs={e.references} />

@@ -38,9 +38,16 @@
       "one_at_a_time": [ { "family": "calendar", "packs": ["acme.time", "zed.time"], "in_force": "zed.time" } ] },
     { "name": "maps whose keys are not ids are settings, not things",
       "stack": [
+        { "id": "acme.a", "other": { "acme_tuning": { "albedo": { "value": 0.3 } } } },
+        { "id": "zed.b", "other": { "acme_tuning": { "albedo": { "value": 0.4 } } } }
+      ],
+      "clashes": [], "one_at_a_time": [] },
+    { "name": "a whole-block key in the key table is one at a time: the top pack's block is in force",
+      "stack": [
         { "id": "acme.a", "other": { "climate": { "albedo": { "value": 0.3 } } } },
         { "id": "zed.b", "other": { "climate": { "albedo": { "value": 0.4 } } } }
       ],
-      "clashes": [], "one_at_a_time": [] }
+      "clashes": [],
+      "one_at_a_time": [ { "family": "climate", "packs": ["acme.a", "zed.b"], "in_force": "zed.b" } ] }
   ]
 }

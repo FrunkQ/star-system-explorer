@@ -7,14 +7,14 @@
       "name": "Opening the app",
       "meaning": "Starting the kernel, loading the packs, opening the universe and measuring the device, once per visit.",
       "budget_ms": 5000,
-      "sources": ["hello", "load_stack", "open_universe", "job:benchmark"]
+      "sources": ["hello", "load_stack", "open_universe", "set_caller", "replay", "job:benchmark"]
     },
     {
       "id": "resolve",
       "name": "Working out a system",
       "meaning": "Resolving a system and its worlds from the packs and the chronicle: what every card, chart, edit and search reads. A click must not wait on it.",
       "budget_ms": 100,
-      "sources": ["derive", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "resolved_system", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
+      "sources": ["derive", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
       "bench": ["resolve", "sift", "observe", "classify", "place", "traveller-codes"]
     },
     {
@@ -69,7 +69,7 @@
       "name": "Galaxy and cosmic web",
       "meaning": "The galaxy chart, star and halo cells, the cosmic web, the Window and sector import and export.",
       "budget_ms": 1000,
-      "sources": ["galaxy_chart", "web_slice", "halo_cell", "matter_budget", "star_cell", "window_view", "import_sector", "read_catalogue", "roll_profile", "export_sector", "sector_map", "promote_star", "home_galaxy", "set_home", "star_slot", "set_star_slot", "site_history", "local_stars", "place_chain", "read_galaxy_events", "read_cell_events"],
+      "sources": ["galaxy_chart", "web_slice", "halo_cell", "matter_budget", "star_cell", "window_view", "import_sector", "read_catalogue", "roll_profile", "export_sector", "sector_map", "promote_star", "keep_thing", "home_galaxy", "set_home", "star_slot", "set_star_slot", "site_history", "local_stars", "place_chain", "read_galaxy_events", "read_cell_events"],
       "bench": ["cosmos", "cosmology", "haloes", "galaxy", "galaxy-events", "envelope", "stars", "nucleus"]
     },
     {
@@ -77,7 +77,7 @@
       "name": "Orbits, routes and voyages",
       "meaning": "Where everything is at a time, the calendar, routes between stars and voyages in a system.",
       "budget_ms": 300,
-      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "station_sums", "calendar", "campaign_now", "set_campaign_now", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
+      "sources": ["orbits_at", "orbit_stability", "pace_ladder", "ship_power", "ship_sums", "station_sums", "designs", "keep_design", "check_part", "check_set", "calendar", "campaign_now", "set_campaign_now", "plan_route", "plan_voyage", "ship_at_world", "jump_map", "elements_in"],
       "bench": ["time", "time-generated", "nav"]
     },
     {
@@ -85,7 +85,7 @@
       "name": "Seats, rules and programs",
       "meaning": "The game layer: seats and grants, disclosure, rules, ship programs, intents and the chronicle's notes.",
       "budget_ms": 100,
-      "sources": ["grant", "scan_toggle", "known_to", "set_known", "undo_known", "known_in", "disclosures", "rules", "rules_step", "rules_pending", "rules_decide", "rules_policy", "programs", "programs_step", "attach_program", "detach_program", "templates", "create", "retire", "split_construct", "join_constructs", "mount_construct", "release_construct", "transfer_propellant", "staging_dv", "intents", "set_seats", "send_intent", "intent_decide", "add_actor", "record", "add_note", "set_kept", "transfer", "mine", "hold", "who_holds", "holdings_in", "set_tech", "tech_of", "tech_reading", "export_chronicle", "import_chronicle", "codes", "set_link", "links_in", "log_flight", "flight_log", "solve_flight", "flight_track", "ships_at", "flight_now", "flight_figures", "commit_flight", "change_flight", "can_fly", "places_for", "hold_flights"]
+      "sources": ["grant", "scan_toggle", "known_to", "set_known", "undo_known", "known_in", "disclosures", "rules", "rules_step", "rules_pending", "rules_decide", "rules_policy", "programs", "programs_step", "attach_program", "detach_program", "templates", "create", "retire", "split_construct", "join_constructs", "mount_construct", "release_construct", "transfer_propellant", "staging_dv", "intents", "set_seats", "send_intent", "intent_decide", "add_actor", "record", "add_note", "set_kept", "transfer", "mine", "hold", "who_holds", "holdings_in", "set_tech", "tech_of", "tech_reading", "export_chronicle", "import_chronicle", "codes", "set_link", "links_in", "set_light", "lights_in", "log_flight", "flight_log", "solve_flight", "flight_track", "ships_at", "flight_now", "flight_figures", "commit_flight", "change_flight", "can_fly", "places_for", "hold_flights", "fly"]
     },
     {
       "id": "drawing",

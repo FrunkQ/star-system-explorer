@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-surface",
  "version": "0.1.0",
  "kind": [
@@ -456,7 +456,8 @@
      "height_over_width": 0.6,
      "width_sigma": 0.25,
      "fallen_run": 2.0,
-     "window_max_km": 25.0
+     "window_max_km": 25.0,
+     "row_cell_km": 2.0
     },
     "top_layer": {
      "materials": [

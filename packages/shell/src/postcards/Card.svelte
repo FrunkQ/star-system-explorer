@@ -6,7 +6,7 @@
   import ViewControls from "../../../chart-grammar/src/ViewControls.svelte";
   import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
-  import { DEFAULT_VIEW, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
@@ -61,7 +61,7 @@
   let restyling = $state(false);
   const baseView = $derived<PostcardView>(frontView(card.bookmark.view ?? DEFAULT_VIEW));
   // A card of a star re-looks with the star's controls (X-ray offered), as the Body screen does: the kind is the scene's.
-  const lookSpec = $derived(card.bookmark.instrument === "body" ? bodyControlsFor(scene.subjects.find((x) => x.address === card.bookmark.selected)?.kind) : SYSTEM_CHART_CONTROLS);
+  const lookSpec = $derived(card.bookmark.instrument === GLOBE_INSTRUMENT ? bodyControlsFor(scene.subjects.find((x) => x.address === card.bookmark.selected)?.kind) : SYSTEM_CHART_CONTROLS);
   function relook(c: PostcardView) {
     const v: PostcardView = { ...c, style: baseView.style, seen: baseView.seen, scale: baseView.scale ?? "readable", ...(baseView.mix ? { mix: baseView.mix } : {}) };
     look = JSON.stringify(v) === JSON.stringify(baseView) ? null : v;
@@ -69,7 +69,7 @@
   const shownCard = $derived.by((): Postcard => {
     if (!look) return card;
     const p = card.bookmark.pose;
-    const pose = p ? { ...p, exposure: { mode: look.exposure === "eye" ? ("eye" as const) : look.exposure === "long" ? ("long" as const) : p.exposure.mode, ev: typeof look.ev === "number" ? look.ev : p.exposure.ev } } : undefined;
+    const pose = p ? { ...p, exposure: { mode: "eye" as const, ev: typeof look.ev === "number" ? look.ev : p.exposure.ev } } : undefined;
     return { ...card, bookmark: { ...card.bookmark, view: look, ...(pose ? { pose } : {}) } };
   });
 

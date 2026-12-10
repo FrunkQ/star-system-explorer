@@ -50,3 +50,21 @@ is the list of what it had to do (parity audit `handover/status/sse3-parity-2026
 - `tests/ui/local-galaxy.e2e.mjs`: places two systems, Traveller grid, galaxy stars drawn, 3D turned by a drag,
   a star's speed on its card, True, Wireframe, link and unlink, set depth, the list. Screens in project files
   `sse4/handover-screens/LG1-screens/`.
+
+## LG1b: one Overlay choice, styled per view (Alex 7 Dec)
+
+Alex: "On the star map level we need to be able to overlay a grid or hex (like traveller) or a 'compass' like sse3";
+then "Some effects on the true view (like a hud making scale - maybe a couple of options (SSE3 had fade off ones) also
+vector/wireframe will need a similar view in window. And chart - something quite 'chatty'".
+
+- One **Overlay** choice, SSE3's list: Squares, Hex, Subsector hex (borders, no numbers), Traveller hex (borders and
+  each hex's CCRR number once a hex is big enough to read), Compass (rings and 24 spokes round the map's centre
+  system, bearings every 45 degrees, 0 up the map and clockwise as the placing readout counts), Compass with
+  distances (rings at round distances, labelled), None. Sums in `ui-contract/src/local-map.ts` (`compassGrid`,
+  `niceRings`, `hexCentres`).
+- **Fade** (SSE3's falloff): as the view suits (True and Vector fade like a HUD, the others even), even, fades out,
+  fades fast. An SVG mask round the centre.
+- Per view: True draws the overlay as a light HUD over the sky (screen blend, instrument-face numbers); Wireframe in
+  its own ink, Vector with a beam glow; Chart ruled (every fifth square line heavier) and numbered along its top and
+  left edges.
+- Checked in `tests/ui/local-galaxy.e2e.mjs`; screens in `sse4/handover-screens/LG1-screens/overlays/`.

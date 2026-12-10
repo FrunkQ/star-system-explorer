@@ -65,7 +65,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
@@ -538,6 +538,7 @@ pub(crate) fn window_view(
     at_s: Option<f64>,
     from: Option<&str>,
     at_au: Option<[f64; 3]>,
+    offset_au: Option<[f64; 3]>,
     sensor: Option<&str>,
 ) -> Result<serde_json::Value, Response> {
     let s = nav_settings();
@@ -553,13 +554,12 @@ pub(crate) fn window_view(
         }
         _ => return Err(bad("give a fixture or a nav system")),
     };
-    let vp = match (from, at_au) {
-        (Some(b), None) => sse_nav::sky::Viewpoint::Body(b.into()),
-        (None, Some(p)) => sse_nav::sky::Viewpoint::Point([
-            p[0] * sse_core::quantity::consts::AU,
-            p[1] * sse_core::quantity::consts::AU,
-            p[2] * sse_core::quantity::consts::AU,
-        ]),
+    let au = |p: [f64; 3]| p.map(|x| x * sse_core::quantity::consts::AU);
+    let vp = match (from, at_au, offset_au) {
+        (Some(b), None, None) => sse_nav::sky::Viewpoint::Body(b.into()),
+        (Some(b), None, Some(o)) => sse_nav::sky::Viewpoint::Near(b.into(), au(o)),
+        (None, Some(p), None) => sse_nav::sky::Viewpoint::Point(au(p)),
+        (None, None, Some(_)) => return Err(bad("offset_au is from a body: give from too")),
         _ => return Err(bad("give a body to look from or a point at_au, not both")),
     };
     let v = sse_nav::sky::window(
@@ -665,6 +665,11 @@ pub(crate) struct FlyAsk<'a> {
     pub stops: &'a [sse_nav::canfly::Stop],
     pub cargo_t: Option<f64>,
     pub depart_s: Option<f64>,
+    /// How long a stop may wait for its window, days (`can_fly`), when
+    /// shorter than the pack's.
+    pub window_days: Option<f64>,
+    /// One leg per stop, no stops between (`can_fly`).
+    pub direct: bool,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -675,7 +680,15 @@ fn fly_prep(
     a: &FlyAsk,
     to: Option<&str>,
 ) -> Result<(sse_nav::NavSettings, NavSystem, sse_nav::Ship, f64), Response> {
-    let s = nav_settings();
+    let mut s = nav_settings();
+    if let Some(w) = a.window_days {
+        if !(w.is_finite() && w >= 0.0) {
+            return Err(bad("window_days: days, 0 or more"));
+        }
+        let own = &mut s.voyage.in_system.window_days;
+        *own = own.min(w);
+    }
+    s.voyage.in_system.direct = a.direct;
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
@@ -734,15 +747,9 @@ pub(crate) fn places_for(
     Ok(out)
 }
 
-/// The nav settings in force (the stack's `nav`, base-nav at the bottom),
-/// or the shipped ones where no stack is in force or it gives none: the one
-/// place this file reads them, so an edit to the stack reaches every NAV op.
+/// The nav settings in force (the settings door: the stack's `nav`,
+/// base-nav as the floor): the one place this file reads them, so an edit to
+/// the stack reaches every NAV op.
 pub(crate) fn nav_settings() -> sse_nav::NavSettings {
-    let in_force = sse_physics::settings("nav")
-        .and_then(|v| serde_json::to_value(v).ok())
-        .and_then(|v| serde_json::from_value(v).ok());
-    match in_force {
-        Some(s) => s,
-        None => sse_nav::scenario::settings(),
-    }
+    (*sse_nav::settings()).clone()
 }

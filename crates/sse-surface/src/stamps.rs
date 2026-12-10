@@ -67,6 +67,8 @@ pub struct Stamp {
     pub class: u32,
     /// Face, cell level, i, j.
     pub cell: [u32; 4],
+    /// The land's own bumps at its size, m (`landforms::relief_at`).
+    pub relief_m: f64,
     #[serde(skip)]
     pub dir: [f64; 3],
     #[serde(skip)]
@@ -209,6 +211,7 @@ impl<'a> Run<'a> {
             .table
             .rows
             .iter()
+            .filter(|r| r.shape != crate::landforms::PASSAGE)
             .map(|r| r.size_m[1])
             .fold(0.0, f64::max);
         let mut classes = 0u32;
@@ -506,6 +509,7 @@ impl<'a> Run<'a> {
         let dc = decide(
             &self.world,
             &t,
+            false,
             &here,
             &boost,
             [lo, hi],
@@ -531,6 +535,7 @@ impl<'a> Run<'a> {
             softness: dc.softness,
             class: j,
             cell: [f as u32, cl, i, jj],
+            relief_m: crate::landforms::relief_at(&ch, self.world.floor_m, dc.size_m),
             dir: d,
             east: e,
             north: nn,
@@ -605,7 +610,7 @@ impl<'a> Run<'a> {
         let gy =
             (h_at(offset(d, e, nn, 0.0, k)).0 - h_at(offset(d, e, nn, 0.0, -k)).0) / (2.0 * sp);
         let slope = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
-        let g = a.ground_base(d, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
+        let g = a.ground_base(d, h0, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
                 let (c, w, du) = ly.land_at(tl, d, h0, g.cover);
@@ -663,7 +668,9 @@ pub(crate) fn tolerance_m(atlas: &Atlas, child_level: u8) -> f64 {
     let tallest = |lo: f64, hi: f64| {
         t.rows
             .iter()
-            .filter(|r| r.size_m[1] > lo && r.size_m[0] < hi)
+            .filter(|r| {
+                r.shape != crate::landforms::PASSAGE && r.size_m[1] > lo && r.size_m[0] < hi
+            })
             .map(|r| {
                 let s = hi.min(r.size_m[1]);
                 let h = r.aspect.abs() * s;

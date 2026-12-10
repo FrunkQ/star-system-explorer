@@ -605,11 +605,19 @@ impl Kernel {
         args::SetCampaignNow { at_s }: args::SetCampaignNow,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
+        let before = orbits::campaign_now(&u.chronicle, &u.root).0;
         let e = orbits::campaign_now_event(&u.chronicle, &u.root, at_s)?;
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
+        // Forwards (or the first now): what is due runs (RO2). Back: nothing.
+        let (ran, left) = if before.is_none_or(|b| at_s >= b) {
+            self.run_due(at_s)?
+        } else {
+            (vec![], 0)
+        };
+        let u = self.universe()?;
         Ok(Response::CampaignNowIs {
             at_s: Some(at_s),
             event_id: Some(id.hex()),
@@ -619,7 +627,60 @@ impl Kernel {
                     .hash()
                     .hex(),
             ),
+            record_hash: (!ran.is_empty()).then(|| record_hash(u)),
+            ran: (!ran.is_empty()).then_some(ran),
+            left: (left > 0).then_some(left),
         })
+    }
+
+    /// Run every program due by `now` (RO2, design 4.4): the earliest wake
+    /// first, ties by address, each ticked at its own wake second. Nothing
+    /// else wakes a program, so the record is the same however the clock
+    /// got here. At most the stack's tick budget; the count still due.
+    pub(crate) fn run_due(&mut self, now: i64) -> Result<(Vec<serde_json::Value>, u32), Response> {
+        use sse_trigger::programs as sp;
+        let budget = self.observe.programs.tick_budget;
+        // One fold of the record per move: the queue of what is due, by
+        // (wake, address). A tick changes only its own program, so its line
+        // says where it goes next and nothing is folded again.
+        let mut queue: std::collections::BTreeMap<(i64, String), sp::Running> =
+            sp::running(&self.universe()?.record, now)
+                .into_values()
+                .filter_map(|r| {
+                    let w = r.wake_s.filter(|w| *w <= now)?;
+                    Some(((w, r.address.clone()), r))
+                })
+                .collect();
+        let mut ran = vec![];
+        while let Some(((at, address), r)) = queue.pop_first() {
+            if ran.len() >= budget {
+                return Ok((ran, queue.len() as u32 + 1));
+            }
+            let mut line = self.tick_program(&r, at)?;
+            line["at_s"] = at.into();
+            let next = line["wake_s"].as_i64();
+            if line.get("wake_s").is_none() {
+                // A tick that did not fly (an intent or a skip) leaves no
+                // new wake: it sleeps rather than run again at this second.
+                let u = self.universe()?;
+                sp::write_wake(
+                    &mut u.record,
+                    &address.parse().expect("record addresses parse"),
+                    at,
+                    None,
+                    &r.program,
+                )
+                .map_err(|e| err("chronicle", e))?;
+            }
+            if let Some(w) = next.filter(|w| *w <= now) {
+                let mut r = r;
+                r.state = line["to"].as_str().unwrap_or(&r.state).to_string();
+                r.wake_s = Some(w);
+                queue.insert((w, address), r);
+            }
+            ran.push(line);
+        }
+        Ok((ran, 0))
     }
 
     pub(crate) fn campaign_now(&mut self) -> Result<Response, Response> {
@@ -629,6 +690,9 @@ impl Kernel {
             at_s,
             event_id,
             state_hash: None,
+            ran: None,
+            left: None,
+            record_hash: None,
         })
     }
 
@@ -948,29 +1012,21 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(occurred_at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: subject.clone(),
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: u.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                data: source
-                    .map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))]))),
-                ..Default::default()
-            },
-            evidence: if impossible {
-                Evidence::AuthoredImpossible
-            } else if catalogued {
-                Evidence::Catalogued
-            } else {
-                Evidence::Authored
-            },
-            publisher: Publisher::new("gm", "edit", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let mut body = author_event(
+            kinds::AUTHORED_SET,
+            t,
+            u.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "edit", "1"),
+        );
+        body.payload.data =
+            source.map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))])));
+        body.evidence = if catalogued && !impossible {
+            Evidence::Catalogued
+        } else {
+            author::evidence(impossible)
+        };
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)

@@ -4,24 +4,14 @@
 // kernel's log beside it; Skip puts the camera on the ground; walking moves it; True, 3D and Wireframe all draw
 // (Chart draws the ground as 3D's diagram); Take off returns to choosing. The Moon with a capsule is offered, failing, not refused.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const style = async (page, label) => {
   await page.getByRole("group", { name: "View style" }).getByRole("button", { name: label, exact: true }).click();
 };
@@ -31,9 +21,9 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     if (process.env.SL_DEBUG) gm.on("console", (m) => m.type() !== "log" && console.log("console", m.type(), m.text().slice(0, 400)));
-    await gm.goto(base + "#chart");
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "system");
     await more(gm, "Make a system");
@@ -95,6 +85,20 @@ try {
     await gm.keyboard.up("ArrowUp");
     const after = await gm.locator("[data-surface]").getAttribute("data-walk");
     assert.notEqual(after, before, `walking moves: ${before} -> ${after}`);
+    // STG5b: a drag turns the head as a walker's does, through the one camera controller: dragging right looks right
+    // (the compass heading grows by about 0.004 rad a pixel, 100 px about 23 degrees), and a drag never walks.
+    const heading = async () => Number((await gm.locator("[data-surface-hud] span").first().innerText()).match(/(\d+)°/)[1]);
+    const h0 = await heading();
+    const gbox = await gm.locator("[data-ground]").boundingBox();
+    await gm.mouse.move(gbox.x + gbox.width / 2, gbox.y + gbox.height / 2);
+    await gm.mouse.down();
+    await gm.mouse.move(gbox.x + gbox.width / 2 + 50, gbox.y + gbox.height / 2, { steps: 4 });
+    await gm.mouse.move(gbox.x + gbox.width / 2 + 100, gbox.y + gbox.height / 2, { steps: 4 });
+    await gm.mouse.up();
+    await gm.waitForFunction((h) => { const t = document.querySelector("[data-surface-hud] span")?.textContent ?? ""; const m = t.match(/(\d+)°/); return m && Number(m[1]) !== h; }, h0, { timeout: 5000 });
+    const turned = ((await heading()) - h0 + 360) % 360;
+    assert.ok(turned > 18 && turned < 28, `a drag right of 100 px turns the walker right about 23 degrees: ${turned}`);
+    assert.equal(await gm.locator("[data-surface]").getAttribute("data-walk"), after, "a drag never walks");
 
     // Every look draws.
     await style(gm, "True");
@@ -134,6 +138,19 @@ try {
     const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
     assert.ok(stars > 500, `stars over the site: ${stars}`);
     await shot(gm, "sl1-ground-true-night");
+    // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
+    // the exposure falls from the starlit night's, and the lamp is drawn.
+    // One press each way, toggled in the page: the picture runs on (the sea moves) and software GL on the CI runners takes
+    // seconds a frame, which Playwright's check() waits on many times over.
+    const carry = (on) => gm.locator("[data-carry-lamp]").evaluate((el, v) => { if (el.checked !== v) el.click(); }, on);
+    await carry(true);
+    // Software GL on the CI runners draws a True frame in seconds, so wait for the frame that takes up the lamp.
+    await gm.waitForSelector("[data-surface][data-lamps-drawn='1']", { timeout: 60000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
+    await gm.waitForTimeout(600);
+    const lit = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
+    assert.ok(lit < darkest.exposure, `the eye settles on the lamp-lit ground: exposure ${lit} after ${darkest.exposure}`);
+    await shot(gm, "lt1-ground-true-night-lamp");
+    await carry(false);
     await gm.locator("[data-hour]").fill("-5.25");
     await gm.locator("[data-drone]").check();
     await gm.waitForTimeout(500);
@@ -164,6 +181,34 @@ try {
     await gm.waitForSelector("[data-surface][data-look='3d']");
     await gm.locator("[data-take-off]").click();
     await gm.waitForSelector("[data-surface][data-phase='choose']");
+
+    // A site link with Land open (found by the photoreal shoot): on the same world it is taken (the address bar,
+    // written from the last landing between popstate and hashchange, used to send Land back there), and from another
+    // world the new world draws (the drawing stayed bound to the old world's canvas, and the ground showed blank).
+    const here = decodeURIComponent(await gm.evaluate(() => location.hash));
+    const sys = here.match(/u:[^/~?]+\/sys:[^/~?]+/)[0];
+    const earth = here.match(/u:[^/~?]+\/sys:[^/~?]+\/body:[^/~?]+/)[0];
+    const link = (w, site) => `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(w)}~surface?site=${site}`;
+    const landHere = async () => {
+      await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 30000 });
+      await gm.locator("[data-land]").click();
+      await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
+      if (await gm.locator("[data-skip]").count()) await gm.locator("[data-skip]").click();
+      await gm.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
+    };
+    await gm.evaluate((h) => (location.hash = h), link(earth, "12.5,77"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "12.50,77.00", null, { timeout: 30000 });
+    await landHere();
+    // Away to the world's Body screen and back by a link with a new site, as the shoot does.
+    await gm.evaluate((h) => (location.hash = h), `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(earth)}~body`);
+    await gm.waitForTimeout(1500);
+    await gm.evaluate((h) => (location.hash = h), link(earth, "-20.25,30.5"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-20.25,30.50", null, { timeout: 30000 });
+    // The sample's Moon, authored after the Sun and Earth.
+    const other = earth.replace(/body:@2$/, "body:@3");
+    await gm.evaluate((h) => (location.hash = h), link(other, "5,40"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "5.00,40.00", null, { timeout: 60000 });
+    await landHere();
 
     assert.deepEqual(errors, [], `no page errors: ${errors.join("; ")}`);
     console.log(`${name}: surface ok (verdict ${verdict}, floor ${floor} m, walked ${before} -> ${after})`);

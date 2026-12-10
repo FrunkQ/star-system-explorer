@@ -4,16 +4,13 @@
 // save (on 6 Dec 2026 none of them was). With this device's copies gone, as on another device, reopening the campaign
 // puts every one back, and the lens is offered in the lens list again.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
 const asked = process.argv.slice(2).filter((a) => ["chromium", "firefox", "webkit"].includes(a));
 const engines = asked.length ? asked : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve();
+const port = server.port;
 const made = {
   lenses: [{ schema: "sse.lens/1", id: "mine.made-check", name: "Made check", origin: "mine" }],
   styles: [{ schema: "sse.style/1", id: "made-check-style", name: "Made check style" }],
@@ -26,12 +23,14 @@ try {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     await page.goto(`http://localhost:${port}/#chart`);
     await ready();
-    // Made on this device (the stores keep them under sse4.made.<kind>), then the page opens again with them.
-    await page.evaluate((m) => { for (const [k, v] of Object.entries(m)) localStorage.setItem(`sse4.made.${k}`, JSON.stringify(v)); }, made);
+    // Made for this campaign (the stores keep them under sse4.made.<campaign id>.<kind>), then the page opens again.
+    await page.waitForFunction(() => !!JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.campaign?.id, null, { timeout: 20000 });
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign")).campaign.id);
+    await page.evaluate(([m, c]) => { for (const [k, v] of Object.entries(m)) localStorage.setItem(`sse4.made.${c}.${k}`, JSON.stringify(v)); }, [made, id]);
     await page.reload();
     await ready();
     const savedMade = () => page.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.workspace?.made ?? null);
@@ -39,11 +38,11 @@ try {
     const inSave = await savedMade();
     for (const [k, docs] of Object.entries(made)) assert.deepEqual(inSave[k]?.map((d) => d.id), docs.map((d) => d.id), `${k} in the campaign's save`);
     // As on another device: this device's copies gone, the campaign kept. Reopening puts them back.
-    await page.evaluate((m) => { for (const k of Object.keys(m)) localStorage.removeItem(`sse4.made.${k}`); }, made);
+    await page.evaluate(([m, c]) => { for (const k of Object.keys(m)) localStorage.removeItem(`sse4.made.${c}.${k}`); }, [made, id]);
     await page.reload();
     await ready();
-    await page.waitForFunction(() => !!localStorage.getItem("sse4.made.screens"), null, { timeout: 20000 });
-    const back = await page.evaluate((m) => Object.fromEntries(Object.keys(m).map((k) => [k, JSON.parse(localStorage.getItem(`sse4.made.${k}`) ?? "[]").map((d) => d.id)])), made);
+    await page.waitForFunction((c) => !!localStorage.getItem(`sse4.made.${c}.screens`), id, { timeout: 20000 });
+    const back = await page.evaluate(([m, c]) => Object.fromEntries(Object.keys(m).map((k) => [k, JSON.parse(localStorage.getItem(`sse4.made.${c}.${k}`) ?? "[]").map((d) => d.id)])), [made, id]);
     for (const [k, docs] of Object.entries(made)) assert.deepEqual(back[k], docs.map((d) => d.id), `${k} back from the campaign`);
     assert.deepEqual(errors, [], `${name}: page errors`);
     console.log(`${name}: made things saved with the campaign and reopened from it`);

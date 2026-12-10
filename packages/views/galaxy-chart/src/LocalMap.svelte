@@ -7,6 +7,8 @@
   parsec hexes with their subsector lines. Presentation only: every place is the campaign's or the kernel's.
 -->
 <script lang="ts" module>
+  /** Each map on the page its own mask ids. */
+  let maps = 0;
   import type { Pen as PenT } from "../../../chart-grammar/src/index.ts";
   import type { LocalStar as LocalStarT, MapPoint as MapPointT } from "../../../ui-contract/src/index.ts";
   export interface MapSystem {
@@ -27,7 +29,7 @@
 
 <script lang="ts">
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
-  import { dragTurn, fitProjected, hexAt, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
+  import { compassGrid, dragTurn, fitProjected, hexAt, hexCentres, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapFade, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
   import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
   let {
@@ -53,6 +55,8 @@
     onleave,
     under,
     picture = null,
+    compassCentre = null,
+    fade = "view",
   }: {
     systems: readonly MapSystem[];
     routes: readonly SystemRoute[];
@@ -80,6 +84,10 @@
     /** Drawn on the map's plane under everything else (a pack's area layer): a plane point to the drawing, and drawing units per map unit. */
     /** The GM's own picture behind the stars (SSE3's map background): pinned on the plane, `width` map units across, centred at cx, cy, turned `rot_deg` clockwise. */
     picture?: { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number } | null;
+    /** Where the compass overlay's rings are centred (the map's centre system); left out, the middle of the map. */
+    compassCentre?: MapPoint | null;
+    /** How the overlay fades away from the middle: by view (True and Vector fade, as a HUD; the others even), even, softly or fast. */
+    fade?: MapFade;
     under?: import("svelte").Snippet<[(p: readonly number[]) => { x: number; y: number }, number]>;
   } = $props();
 
@@ -203,14 +211,60 @@
     return [middle.x - r, middle.y - r, middle.x + r, middle.y + r];
   });
   const bar = $derived(mapScaleBar(upp / zoom, 110));
-  const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[] }>(() => {
-    if (!showGrid || grid === "none") return { thin: [], thick: [] };
-    if (grid === "squares") return { thin: squareGrid(box, mapScaleBar(upp, 110).units), thick: [] };
-    const size = grid === "traveller" ? hexSize : mapScaleBar(upp, 60).units;
-    if (!size) return { thin: [], thick: [] };
-    // Hexes too small to see are left out; Traveller keeps its subsector lines.
-    const thin = size / upp >= 5 ? hexGrid(box, size) : [];
-    return { thin, thick: grid === "traveller" ? subsectorLines(box, size) : [] };
+  // The overlay's fade (SSE3's falloff): a mask bright in the middle, gone toward the edge.
+  const fadeIs = $derived(fade === "view" ? (style === "true" || (style === "wireframe" && wire === "vector") ? "soft" : "even") : fade);
+  const fadeId = `lm-fade-${++maps}`;
+  const fadeAt = $derived(at({ ...(compassCentre && (grid === "compass" || grid === "compass-scaled") ? compassCentre : middle), z: 0 }));
+  // Ring distances in the short form ("5 pc"), so neighbouring rings' labels do not run into each other.
+  const ringUnit = $derived(unitWords === "parsecs" ? "pc" : unitWords === "light years" ? "ly" : unitWords);
+  // A hex's number grows with the hex, a fifth of its width, so it always sits inside it.
+  const hexFont = $derived(Math.min(18 / Math.sqrt(zoom), (hexSize ?? 1) / upp / 5));
+  type Words = { at: MapPoint; text: string; kind: "hex" | "ring" | "bearing" | "edge" };
+  const gridLines = $derived.by<{ thin: MapSegment[]; thick: MapSegment[]; words: Words[] }>(() => {
+    const none = { thin: [], thick: [], words: [] };
+    if (!showGrid || grid === "none") return none;
+    if (grid === "squares") {
+      // Ruled like a chart: every fifth line heavier; on the Chart the lines are numbered along the top and left.
+      const step = mapScaleBar(upp, 110).units;
+      const major = (v: number) => Math.abs(v / (5 * step) - Math.round(v / (5 * step))) < 1e-6;
+      const all = squareGrid(box, step);
+      const words: Words[] = [];
+      if (flat) {
+        const top = middle.y + (S / 2 - 16) * upp;
+        const left = middle.x - (S / 2 - 22) * upp;
+        for (const [a, b] of all) {
+          if (a.x === b.x) words.push({ at: { x: a.x, y: top, z: 0 }, text: sayNumber(a.x, 3), kind: "edge" });
+          else words.push({ at: { x: left, y: a.y, z: 0 }, text: sayNumber(a.y, 3), kind: "edge" });
+        }
+      }
+      return { thin: all.filter(([a, b]) => !major(a.x === b.x ? a.x : a.y)), thick: all.filter(([a, b]) => major(a.x === b.x ? a.x : a.y)), words };
+    }
+    if (grid === "compass" || grid === "compass-scaled") {
+      // SSE3's compass: rings and bearings round the map's centre system, out past everything drawn.
+      const c = compassCentre ?? middle;
+      const reach = Math.max(MIN_SPAN / 2, ...everything.map((p) => Math.hypot(p.x - c.x, p.y - c.y)));
+      const g = compassGrid({ x: c.x, y: c.y, z: 0 }, reach, grid === "compass-scaled");
+      return {
+        thin: g.spokes,
+        thick: g.rings,
+        words: [
+          ...g.ringLabels.map((l) => ({ at: l.at, text: `${sayNumber(l.value, 3)} ${ringUnit}`, kind: "ring" as const })),
+          ...g.bearings.map((b) => ({ at: b.at, text: `${b.deg}°`, kind: "bearing" as const })),
+        ],
+      };
+    }
+    const size = grid === "traveller" || grid === "subsector" ? hexSize : mapScaleBar(upp, 60).units;
+    if (!size) return none;
+    // Hexes too small to see are left out; the subsector borders stay. Traveller numbers each hex once it is big
+    // enough to read (CCRR, counted from the map's own hex 0101).
+    const px = size / upp;
+    const thin = px >= 5 ? hexGrid(box, size) : [];
+    const thick = grid === "traveller" || grid === "subsector" ? subsectorLines(box, size) : [];
+    const words: Words[] =
+      grid === "traveller" && px * zoom >= 30
+        ? hexCentres(box, size, 600).map((h) => ({ at: { x: h.x, y: h.y + size * 0.3, z: 0 }, text: travellerHex(h.col, h.row).hex, kind: "hex" as const }))
+        : [];
+    return { thin, thick, words };
   });
 
   // Draw far things first.
@@ -239,7 +293,7 @@
   const isWire = $derived(style === "wireframe");
   const ghostPoint = $derived(ghost && armed?.what === "place" ? planeAt(ghost[0], ghost[1]) : null);
   const hexWords = (p: MapPoint) => {
-    if (grid !== "traveller" || !hexSize) return "";
+    if ((grid !== "traveller" && grid !== "subsector") || !hexSize) return "";
     const [c, r] = hexAt(p.x, p.y, hexSize);
     const h = travellerHex(c, r);
     return `hex ${h.hex}, subsector ${h.subsector}`;
@@ -277,9 +331,19 @@
       </g>
     {/if}
     {#if gridLines.thin.length || gridLines.thick.length}
-      <g class="grid" data-grid={grid} style={isWire ? `stroke: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
+      {#if fadeIs !== "even"}
+        <defs>
+          <radialGradient id="{fadeId}-g" gradientUnits="userSpaceOnUse" cx={fadeAt.x} cy={fadeAt.y} r={S * (fadeIs === "fast" ? 0.38 : 0.62)}>
+            <stop offset={fadeIs === "fast" ? 0.15 : 0.35} stop-color="white" />
+            <stop offset="1" stop-color="black" />
+          </radialGradient>
+          <mask id={fadeId} maskUnits="userSpaceOnUse" x={-S} y={-S} width={S * 3} height={S * 3}><rect x={-S} y={-S} width={S * 3} height={S * 3} fill="url(#{fadeId}-g)" /></mask>
+        </defs>
+      {/if}
+      <g class="grid" class:vector-glow={isWire && wire === "vector"} data-grid={grid} data-grid-fade={fadeIs} mask={fadeIs !== "even" ? `url(#${fadeId})` : undefined} style={isWire ? `stroke: ${ink.line.stroke}; color: ${ink.line.stroke}; stroke-opacity: ${ink.line.strokeOpacity * 0.5}` : undefined}>
         {#each gridLines.thin as [a, b], i (i)}{@const p = at(a)}{@const q = at(b)}<line x1={p.x} y1={p.y} x2={q.x} y2={q.y} />{/each}
         {#each gridLines.thick as [a, b], i ("t" + i)}{@const p = at(a)}{@const q = at(b)}<line class="thick" x1={p.x} y1={p.y} x2={q.x} y2={q.y} />{/each}
+        {#each gridLines.words as w, i ("w" + i)}{@const p = at(w.at)}<text class="grid-word gw-{w.kind}" x={p.x} y={p.y} text-anchor="middle" style="font-size: {w.kind === 'hex' ? hexFont : (w.kind === 'edge' ? 10 : 12) * k}px" data-grid-word={w.kind}>{w.text}</text>{/each}
       </g>
     {/if}
     {#if under}{@render under((q) => at({ x: q[0] ?? 0, y: q[1] ?? 0, z: 0 }), 1 / upp)}{/if}
@@ -305,7 +369,7 @@
           <circle cx={p.x} cy={p.y} r={r * 0.6} fill={starColour(m.star.teff_k || undefined)} style="mix-blend-mode: screen" />
           <circle cx={p.x} cy={p.y} r={r * 2.2} fill={starColour(m.star.teff_k || undefined)} opacity="0.35" style="mix-blend-mode: screen" />
         {:else if isWire}
-          <circle cx={p.x} cy={p.y} r={ink.dot.r * k} fill={ink.dot.fill} />
+          <circle cx={p.x} cy={p.y} r={ink.dot.r * k} fill={ink.dot.fill} style:filter={ink.dot.filter} />
         {:else}
           <circle class="fstar" cx={p.x} cy={p.y} r={r} />
         {/if}
@@ -381,8 +445,41 @@
   .grid line.thick {
     stroke-width: 1.4;
   }
+  .grid-word.gw-edge {
+    font-family: var(--sse-font-mono);
+  }
+  /* True draws the overlay as a HUD over the sky: thin, light and lifted, numbers in the instrument face. */
+  .true-look .grid {
+    mix-blend-mode: screen;
+  }
+  .true-look .grid-word {
+    font-family: var(--sse-font-mono);
+    letter-spacing: 0.04em;
+  }
+  /* Vector's lines glow like a beam on a screen. */
+  .grid.vector-glow {
+    filter: drop-shadow(0 0 1.5px currentColor);
+  }
+  .grid-word {
+    fill: var(--sse-ink-muted);
+    stroke: none;
+    font-family: var(--sse-font-body);
+  }
+  .grid-word.gw-hex {
+    opacity: 0.75;
+  }
+  .true-look .grid-word {
+    fill: color-mix(in srgb, var(--sse-ground) 55%, var(--sse-ink));
+  }
+  .wire-look .grid-word {
+    fill: currentColor;
+  }
   .true-look .grid line {
-    stroke: color-mix(in srgb, var(--sse-ground) 22%, var(--sse-ink));
+    stroke: var(--sse-ground);
+    stroke-opacity: 0.28;
+  }
+  .true-look .grid line.thick {
+    stroke-opacity: 0.55;
   }
   .route {
     stroke: var(--sse-accent);

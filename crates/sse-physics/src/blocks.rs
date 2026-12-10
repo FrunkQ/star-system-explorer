@@ -8,14 +8,29 @@
 //! library in force and its own node settings are applied on top.
 //!
 //! Compiled code runs a block through [`crate::run`]; flows are compiled
-//! against [`crate::registry`]. Only settings change here: a block's formula
-//! comes from the stack in ER3.
+//! against [`crate::registry`].
+//!
+//! ER3a: the formula blocks come from the stack: every pack's
+//! `provides.formulas` (the base pack carries all of them), or, when no
+//! pack in the stack carries any, the floor (the built-in base pack's). The
+//! library's hash ([`Blocks::hash`]) is part of the physics hash.
+//!
+//! ER3c: a block edit may give a block a new working, a box in the stack
+//! that keeps the block's contract (the same inputs and outputs by name, in
+//! the same dimensions), so every caller runs the new working unchanged and
+//! a working that breaks the contract is refused, naming what differs.
 
 use semver::{Version, VersionReq};
-use sse_flow::{Atom, AtomDecl, AtomError, AtomRegistry, Call, DimRule, Out, Port, Val};
+use sse_core::{ContentHash, QuantityKind, Units};
+use sse_flow::boxes::{BoxDoc, BoxSource};
+use sse_flow::flow::{InputValue, SourceLabel};
+use sse_flow::{
+    Atom, AtomDecl, AtomError, AtomRegistry, Call, Context, DimRule, Flow, Out, Port, Val,
+};
+use sse_formula::FormulaAtom;
 use sse_pack::PackManifest;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The pack the shipped blocks belong to (their formula files live in it).
 pub const SHIPPED_BY: &str = "sse.base-physics";
@@ -31,10 +46,21 @@ pub struct SettingEdit {
     pub pack: String,
 }
 
+/// One block a stack gave a new working (ER3c): which block, the box that
+/// works it out now, and the pack that said so.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorkingEdit {
+    pub block: String,
+    pub r#box: String,
+    pub pack: String,
+}
+
 /// The block library in force.
 pub struct Blocks {
     by_id: BTreeMap<String, Arc<dyn Atom>>,
     edits: Vec<SettingEdit>,
+    workings: Vec<WorkingEdit>,
+    hash: ContentHash,
 }
 
 impl std::fmt::Debug for Blocks {
@@ -42,6 +68,7 @@ impl std::fmt::Debug for Blocks {
         f.debug_struct("Blocks")
             .field("blocks", &self.by_id.len())
             .field("edits", &self.edits)
+            .field("workings", &self.workings)
             .finish()
     }
 }
@@ -130,18 +157,72 @@ impl Blocks {
         Self::from_packs(&[]).expect("no edits, nothing to refuse")
     }
 
-    /// The library in force for a stack (bottom first): the shipped blocks
-    /// with every pack's `provides.blocks` applied in order. Every problem
-    /// is collected, as `(pack id, message)`, before refusing.
+    /// The library in force for a stack (bottom first), with the kinds and
+    /// units its packs declare and the boxes they provide. A loader that
+    /// has the resolved stack calls [`Blocks::from_stack`].
     pub fn from_packs(packs: &[PackManifest]) -> Result<Self, Vec<(String, String)>> {
+        let mut kinds = BTreeMap::new();
+        let mut units = Units::standard();
+        let mut boxes = BTreeMap::new();
+        for p in packs {
+            for k in &p.provides.quantity_kinds {
+                kinds.insert(k.id.clone(), k.clone());
+            }
+            for u in &p.provides.units {
+                units.insert(u.clone());
+            }
+            for b in &p.provides.boxes {
+                boxes.insert(b.id.clone(), b.clone());
+            }
+        }
+        Self::from_stack(packs, &kinds, &units, &boxes, &|_| {})
+    }
+
+    /// The library in force for a stack (bottom first): the Rust blocks and
+    /// the stack's formula blocks (ER3a), with every pack's
+    /// `provides.blocks` applied in order: new settings (ER2) and new
+    /// workings (ER3c). A new working is a box from `boxes`, compiled with
+    /// `kinds`, `units` and the library before any new working, plus what
+    /// `extra` adds (the kernel's logic blocks). Every problem is collected,
+    /// as `(pack id, message)`, before refusing.
+    pub fn from_stack(
+        packs: &[PackManifest],
+        kinds: &BTreeMap<String, QuantityKind>,
+        units: &Units,
+        boxes: &BTreeMap<String, BoxDoc>,
+        extra: &dyn Fn(&mut AtomRegistry),
+    ) -> Result<Self, Vec<(String, String)>> {
         let mut decls: BTreeMap<String, AtomDecl> = BTreeMap::new();
         let mut owner: BTreeMap<String, String> = BTreeMap::new();
         let mut from: BTreeMap<(String, String), String> = BTreeMap::new();
         let mut shipped: BTreeMap<String, Box<dyn Atom>> = BTreeMap::new();
-        for a in sse_atoms::atoms() {
-            shipped.insert(a.decl().id.clone(), a);
-        }
         let mut issues = vec![];
+        let rust: Vec<String> = sse_atoms::rust_atoms()
+            .into_iter()
+            .map(|a| {
+                let id = format!("{}@{}", a.decl().id, a.decl().version);
+                shipped.insert(a.decl().id.clone(), a);
+                id
+            })
+            .collect();
+        let (formulas, sources) = formula_blocks(packs)?;
+        let mut by_pack: BTreeMap<String, String> = BTreeMap::new();
+        for (pack, a) in formulas {
+            let id = a.decl().id.clone();
+            if shipped.contains_key(&id) {
+                let other = by_pack
+                    .get(&id)
+                    .map_or("a built-in Rust block", String::as_str);
+                issues.push((
+                    pack.clone(),
+                    format!("provides block {id}, already {other}; give a block a new working with provides.blocks instead"),
+                ));
+                continue;
+            }
+            by_pack.insert(id.clone(), format!("provided by {pack}"));
+            shipped.insert(id, Box::new(a));
+        }
+        let mut wanted: Vec<(String, String, String)> = vec![];
         let mut seen: BTreeMap<&str, Version> = BTreeMap::new();
         for p in packs {
             for e in &p.provides.blocks {
@@ -224,6 +305,9 @@ impl Blocks {
                     q.default = *v;
                     from.insert((e.id.clone(), name.clone()), p.id.clone());
                 }
+                if let Some(w) = &e.working {
+                    wanted.push((e.id.clone(), w.box_id.clone(), p.id.clone()));
+                }
                 if ok {
                     owner.insert(e.id.clone(), p.id.clone());
                 }
@@ -252,7 +336,130 @@ impl Blocks {
             }
             by_id.insert(id, Arc::new(InForce { inner, decl }));
         }
-        Ok(Blocks { by_id, edits })
+        // ER3c: new workings, each compiled against the library before any
+        // new working (so one new working never runs another's).
+        let mut workings = vec![];
+        if !wanted.is_empty() {
+            let mut reg = AtomRegistry::default();
+            for a in by_id.values() {
+                reg.insert(Box::new(Shared(a.clone())));
+            }
+            extra(&mut reg);
+            let reg = Arc::new(reg);
+            let kinds = Arc::new(kinds.clone());
+            let units = Arc::new(units.clone());
+            for (block, box_id, pack) in wanted {
+                let contract = by_id[&block].decl().clone();
+                match Working::new(&contract, &box_id, boxes, &reg, &kinds, &units) {
+                    Ok(w) => {
+                        by_id.insert(block.clone(), Arc::new(w));
+                        workings.push(WorkingEdit {
+                            block,
+                            r#box: box_id,
+                            pack,
+                        });
+                    }
+                    Err(ms) => issues.extend(ms.into_iter().map(|m| (pack.clone(), m))),
+                }
+            }
+        }
+        if !issues.is_empty() {
+            return Err(issues);
+        }
+        let worked: Vec<(&str, &str, Option<ContentHash>)> = workings
+            .iter()
+            .map(|w| {
+                (
+                    w.block.as_str(),
+                    w.r#box.as_str(),
+                    boxes.get(&w.r#box).map(BoxDoc::content_hash),
+                )
+            })
+            .collect();
+        let hash = ContentHash::of(&(&rust, &sources, &worked)).expect("the block library hashes");
+        Ok(Blocks {
+            by_id,
+            edits,
+            workings,
+            hash,
+        })
+    }
+
+    /// The library's hash: the Rust blocks' ids, the formula blocks' text
+    /// and every new working. Two stacks with the same library share it, so
+    /// it is part of the physics hash (ER3a).
+    pub fn hash(&self) -> ContentHash {
+        self.hash
+    }
+
+    /// The blocks this stack gave a new working, in stack order.
+    pub fn workings(&self) -> &[WorkingEdit] {
+        &self.workings
+    }
+
+    /// This library with more blocks given new workings, each a box from
+    /// `boxes` that must keep the block's contract, compiled against this
+    /// library plus what `extra` adds. For trying a change before it is
+    /// adopted (`try_changes`); a load builds its library with
+    /// [`Blocks::from_stack`]. Problems come back in words.
+    pub fn with_workings(
+        &self,
+        wanted: &[(String, String)],
+        kinds: &BTreeMap<String, QuantityKind>,
+        units: &Units,
+        boxes: &BTreeMap<String, BoxDoc>,
+        extra: &dyn Fn(&mut AtomRegistry),
+    ) -> Result<Blocks, Vec<String>> {
+        let mut reg = AtomRegistry::default();
+        for a in self.by_id.values() {
+            reg.insert(Box::new(Shared(a.clone())));
+        }
+        extra(&mut reg);
+        let (reg, kinds, units) = (
+            Arc::new(reg),
+            Arc::new(kinds.clone()),
+            Arc::new(units.clone()),
+        );
+        let mut by_id = self.by_id.clone();
+        let mut workings = self.workings.clone();
+        let mut problems = vec![];
+        for (block, box_id) in wanted {
+            let Some(a) = self.by_id.get(block) else {
+                problems.push(format!("there is no block {block} to give a new working"));
+                continue;
+            };
+            match Working::new(a.decl(), box_id, boxes, &reg, &kinds, &units) {
+                Ok(w) => {
+                    by_id.insert(block.clone(), Arc::new(w));
+                    workings.push(WorkingEdit {
+                        block: block.clone(),
+                        r#box: box_id.clone(),
+                        pack: String::new(),
+                    });
+                }
+                Err(ms) => problems.extend(ms),
+            }
+        }
+        if !problems.is_empty() {
+            return Err(problems);
+        }
+        let worked: Vec<(&str, &str, Option<ContentHash>)> = workings
+            .iter()
+            .map(|w| {
+                (
+                    w.block.as_str(),
+                    w.r#box.as_str(),
+                    boxes.get(&w.r#box).map(BoxDoc::content_hash),
+                )
+            })
+            .collect();
+        let hash = ContentHash::of(&(self.hash, &worked)).expect("the block library hashes");
+        Ok(Blocks {
+            by_id,
+            edits: self.edits.clone(),
+            workings,
+            hash,
+        })
     }
 
     /// One block in force by id.
@@ -289,5 +496,257 @@ impl Blocks {
     pub fn run(&self, id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
         let a = self.get(id).ok_or_else(|| format!("no block {id}"))?;
         a.eval(inputs, &[]).map_err(|e| format!("{id}: {e}"))
+    }
+}
+
+/// The formula blocks of a stack and the content hash of each source: every
+/// pack's `provides.formulas`, bottom first, or the floor's when no pack in
+/// the stack carries any. Parsed formulas are kept by content, so loading
+/// the same base pack again costs one hash.
+#[allow(clippy::type_complexity)]
+fn formula_blocks(
+    packs: &[PackManifest],
+) -> Result<(Vec<(String, FormulaAtom)>, Vec<ContentHash>), Vec<(String, String)>> {
+    static PARSED: OnceLock<Mutex<BTreeMap<ContentHash, Arc<Vec<FormulaAtom>>>>> = OnceLock::new();
+    static FLOOR: OnceLock<ContentHash> = OnceLock::new();
+    let carrying: Vec<&PackManifest> = packs
+        .iter()
+        .filter(|p| !p.provides.formulas.is_empty())
+        .collect();
+    if carrying.is_empty() {
+        let h = *FLOOR.get_or_init(|| {
+            let docs: Vec<&serde_json::Value> = sse_atoms::formulas::files()
+                .into_iter()
+                .map(|(_, d)| d)
+                .collect();
+            ContentHash::of(&docs).expect("the floor's formulas hash")
+        });
+        let atoms = sse_atoms::formulas::loaded()
+            .iter()
+            .map(|a| (crate::blocks::SHIPPED_BY.to_string(), a.clone()))
+            .collect();
+        return Ok((atoms, vec![h]));
+    }
+    let cache = PARSED.get_or_init(Default::default);
+    let mut out = vec![];
+    let mut sources = vec![];
+    let mut issues = vec![];
+    for p in carrying {
+        let docs: Vec<serde_json::Value> = match p
+            .provides
+            .formulas
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<_, _>>()
+        {
+            Ok(d) => d,
+            Err(e) => {
+                issues.push((p.id.clone(), format!("formulas do not read: {e}")));
+                continue;
+            }
+        };
+        let h = ContentHash::of(&docs).expect("formulas hash");
+        sources.push(h);
+        let hit = cache.lock().expect("formula cache").get(&h).cloned();
+        let parsed = match hit {
+            Some(a) => a,
+            None => match sse_atoms::formulas::parse(&docs) {
+                Ok(a) => {
+                    let a = Arc::new(a);
+                    let mut c = cache.lock().expect("formula cache");
+                    // A handful of packs of formulas in a session at most;
+                    // the oldest goes past eight.
+                    if c.len() >= 8 {
+                        let first = *c.keys().next().expect("non-empty");
+                        c.remove(&first);
+                    }
+                    c.insert(h, a.clone());
+                    a
+                }
+                Err(e) => {
+                    issues.push((p.id.clone(), e));
+                    continue;
+                }
+            },
+        };
+        out.extend(parsed.iter().map(|a| (p.id.clone(), a.clone())));
+    }
+    if issues.is_empty() {
+        Ok((out, sources))
+    } else {
+        Err(issues)
+    }
+}
+
+/// A block worked out by a box that keeps its contract (ER3c). Its face is
+/// the block's own; its maths is the box's flow.
+struct Working {
+    decl: AtomDecl,
+    flow: Flow,
+    /// The box output each of the block's outputs reads, in port order.
+    outputs: Vec<String>,
+    /// Whether the box reads each of the block's inputs, in port order.
+    reads: Vec<bool>,
+    reg: Arc<AtomRegistry>,
+    kinds: Arc<BTreeMap<String, QuantityKind>>,
+    units: Arc<Units>,
+}
+
+struct Boxes<'a>(&'a BTreeMap<String, BoxDoc>);
+impl BoxSource for Boxes<'_> {
+    fn get_box(&self, id: &str) -> Option<&BoxDoc> {
+        self.0.get(id)
+    }
+}
+
+impl Working {
+    fn new(
+        contract: &AtomDecl,
+        box_id: &str,
+        boxes: &BTreeMap<String, BoxDoc>,
+        reg: &Arc<AtomRegistry>,
+        kinds: &Arc<BTreeMap<String, QuantityKind>>,
+        units: &Arc<Units>,
+    ) -> Result<Self, Vec<String>> {
+        let id = &contract.id;
+        let Some(b) = boxes.get(box_id) else {
+            return Err(vec![format!(
+                "gives block {id} the working of box {box_id}, which no pack in the stack provides"
+            )]);
+        };
+        let cx = Context {
+            atoms: reg,
+            kinds,
+            units,
+        };
+        let src = Boxes(boxes);
+        let face = sse_flow::boxes::box_decl(b, &cx, &src).map_err(|es| {
+            es.iter()
+                .map(|e| format!("block {id}'s new working {box_id}: {e}"))
+                .collect::<Vec<_>>()
+        })?;
+        let mut problems = contract_problems(contract, &face);
+        for p in contract.inputs.iter().chain(&contract.outputs) {
+            if p.shape.is_some() {
+                problems.push(format!(
+                    "block {id}'s port {} is not a plain number, so its working stays built in",
+                    p.name
+                ));
+            }
+        }
+        if !problems.is_empty() {
+            return Err(problems
+                .into_iter()
+                .map(|m| format!("block {id}'s new working {box_id} breaks its contract: {m}"))
+                .collect());
+        }
+        let c = sse_flow::boxes::compile_box(b, &cx, &src).map_err(|es| {
+            es.iter()
+                .map(|e| format!("block {id}'s new working {box_id}: {e}"))
+                .collect::<Vec<_>>()
+        })?;
+        let outputs = contract
+            .outputs
+            .iter()
+            .map(|o| c.outputs[&o.name].clone())
+            .collect();
+        let reads = contract
+            .inputs
+            .iter()
+            .map(|p| face.inputs.iter().any(|q| q.name == p.name))
+            .collect();
+        Ok(Working {
+            decl: contract.clone(),
+            flow: c.flow,
+            outputs,
+            reads,
+            reg: reg.clone(),
+            kinds: kinds.clone(),
+            units: units.clone(),
+        })
+    }
+}
+
+/// How a box's face differs from a block's contract, in words: an input
+/// it takes beyond the contract, an output it lacks, or a dimension that
+/// differs. Empty when the box keeps the contract. A box may leave out an
+/// input the block takes (a letter now fed from a table or a number):
+/// callers still pass it and the box does not read it (design of editing
+/// physics by hand, section 10, "Feed from a table").
+pub fn contract_problems(contract: &AtomDecl, face: &AtomDecl) -> Vec<String> {
+    let mut out = vec![];
+    for p in &contract.inputs {
+        if let Some(q) = face.inputs.iter().find(|q| q.name == p.name) {
+            if q.dim != p.dim {
+                out.push(format!(
+                    "{} is [{}] in the block but [{}] in the box",
+                    p.name, p.dim, q.dim
+                ));
+            }
+        }
+    }
+    for q in &face.inputs {
+        if !contract.inputs.iter().any(|p| p.name == q.name) {
+            out.push(format!(
+                "it needs {}, which no caller of the block passes",
+                q.name
+            ));
+        }
+    }
+    for p in &contract.outputs {
+        match face.outputs.iter().find(|q| q.name == p.name) {
+            None => out.push(format!(
+                "it gives no {} [{}], which callers read",
+                p.name, p.dim
+            )),
+            Some(q) if q.dim != p.dim => out.push(format!(
+                "{} is [{}] in the block but [{}] in the box",
+                p.name, p.dim, q.dim
+            )),
+            _ => {}
+        }
+    }
+    out
+}
+
+impl Atom for Working {
+    fn decl(&self) -> &AtomDecl {
+        &self.decl
+    }
+    fn eval(&self, inputs: &[f64], _params: &[f64]) -> Result<Vec<f64>, AtomError> {
+        let cx = Context {
+            atoms: &self.reg,
+            kinds: &self.kinds,
+            units: &self.units,
+        };
+        let ins: BTreeMap<String, InputValue> = self
+            .decl
+            .inputs
+            .iter()
+            .zip(inputs)
+            .zip(&self.reads)
+            .filter(|(_, read)| **read)
+            .map(|((p, v), _)| {
+                (
+                    p.name.clone(),
+                    InputValue {
+                        q: sse_core::Quantity::si(*v, p.dim),
+                        source: SourceLabel::Derived,
+                    },
+                )
+            })
+            .collect();
+        let ev = self
+            .flow
+            .eval(&cx, &ins)
+            .map_err(|e| AtomError(e.to_string()))?;
+        self.outputs
+            .iter()
+            .map(|r| {
+                ev.value_of(r)
+                    .and_then(Val::num)
+                    .ok_or_else(|| AtomError(format!("{} gave no number for {r}", self.decl.id)))
+            })
+            .collect()
     }
 }

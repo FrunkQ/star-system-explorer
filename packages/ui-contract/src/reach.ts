@@ -1,6 +1,6 @@
 // Reach it (editing design section 8): change a result by moving one true input until the result lands on the figure
 // asked for. The search runs on a scratch what-if branch the kernel resolves (BC1): each try is one set_value there
-// and one `resolved_system {branch}`, and the branch is thrown away at the end, so nothing reaches the campaign until
+// and one read of the result on the branch (`body_result`, or a whole `resolved_system`), and the branch is thrown away at the end, so nothing reaches the campaign until
 // the answer is set as an ordinary change (one Undo). The world stays wholly physical and gets no mark. When no value
 // in the input's range gets there, it says how close it can come (and the caller offers Pin it). The kernel's own sweep
 // (K1) will replace the search with one call; the answer is the same.
@@ -18,9 +18,14 @@ export interface ReachAsk {
   lo: number;
   hi: number;
   log?: boolean;
-  /** The figure wanted, and how to read the result from a resolve (the surface's temperature, say). */
+  /**
+   * The figure wanted, and the result read at each try: `key`, the world's surface record key (`t_surface_now_k`,
+   * `locked`, `core.dynamo_now`), asks the kernel for that one result, worked out only as far as it needs; `read`
+   * takes it from a whole system resolve instead. The value is the same either way.
+   */
   target: number;
-  read: (r: SystemResolved) => number | null;
+  key?: string;
+  read?: (r: SystemResolved) => number | null;
   /** How near counts as there, as a share of the target (default a thousandth), and the most tries (default 24). */
   within?: number;
   tries?: number;
@@ -40,8 +45,18 @@ export type Reached =
  * move one way as the input does, as a surface's warmth does with its distance from the star; when the ends do not
  * straddle the target, the nearer end is how close it can come).
  */
+/**
+ * A scratch branch's label, new each time. The kernel names a branch from the chronicle's head and its label, and a
+ * second branch opened with the same label on the same head takes the first one's place: two held-value answers in
+ * flight at once (a drag moves on while the last answer is still out) wiped each other's edits, and the first to finish
+ * threw away the other's branch, so it was refused as unknown and the strip never said "Held here" (9 Dec 2026,
+ * editing walk on CI).
+ */
+let scratchCount = 0;
+const scratchLabel = (what: string) => `${what} (scratch ${++scratchCount})`;
+
 export async function reachIt(session: ViewSession, ask: ReachAsk): Promise<Reached> {
-  const opened = await session.openBranch("Reach it (scratch)");
+  const opened = await session.openBranch(scratchLabel("Reach it"));
   if (!opened.ok) return { ok: false, why: opened.message, tries: 0 };
   const branch = opened.branch;
   let tries = 0;
@@ -49,6 +64,8 @@ export async function reachIt(session: ViewSession, ask: ReachAsk): Promise<Reac
     tries++;
     const r = await session.branchSend(branch, { kind: "set_value", address: ask.address, field: ask.field, value: v, at_yr: ask.at_yr });
     if (r.status !== "applied") return null;
+    if (ask.key !== undefined) return session.bodyResult(ask.system, ask.address, ask.key, branch);
+    if (!ask.read) return null;
     const res = await session.resolvedSystem(ask.system, undefined, branch);
     return res.ok ? ask.read(res.result) : null;
   };
@@ -102,7 +119,12 @@ export async function reachIt(session: ViewSession, ask: ReachAsk): Promise<Reac
  * branch is thrown away. Nothing reaches the campaign.
  */
 export async function resolveWith(session: ViewSession, ask: { system: string; at_yr: number; edits: { address: string; field: string; value: Json }[] }): Promise<{ ok: true; result: SystemResolved } | { ok: false; why: string }> {
-  const opened = await session.openBranch("Held value (scratch)");
+  // A person is holding a handle still and waiting for this answer: ahead of every background read (`urgently`).
+  return session.urgently ? session.urgently((s) => scratchResolve(s, ask)) : scratchResolve(session, ask);
+}
+
+async function scratchResolve(session: ViewSession, ask: { system: string; at_yr: number; edits: { address: string; field: string; value: Json }[] }): Promise<{ ok: true; result: SystemResolved } | { ok: false; why: string }> {
+  const opened = await session.openBranch(scratchLabel("Held value"));
   if (!opened.ok) return { ok: false, why: opened.message };
   try {
     for (const e of ask.edits) {

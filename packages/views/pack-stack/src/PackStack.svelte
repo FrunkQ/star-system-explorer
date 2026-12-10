@@ -8,6 +8,8 @@
   import {
     checkPackDoc,
     layeringOf,
+    refusedClash,
+    unreadKeys,
     packSummary,
     percentWords,
     previewStack,
@@ -40,6 +42,7 @@
   // SP2 (warnings first): where two packs define one thing differently, which wins; and which calendar is in force.
   const overlap = $derived(layeringOf([...info.base, ...(info.campaign ? [info.campaign] : [])]));
   const silent = $derived(overlap.clashes.filter((c) => !c.on_purpose));
+  const unread = $derived(unreadKeys([...info.base, ...(info.campaign ? [info.campaign] : [])]));
   const titleOf = (id: string) => {
     const p = [...info.base, ...(info.campaign ? [info.campaign] : [])].find((x) => x.id === id);
     return p ? (packSummary(p).title ?? id) : id;
@@ -135,18 +138,28 @@
           {#if role === "added" && editable}
             <button type="button" class="link" onclick={() => propose(`Remove ${p.id}`, info.added.filter((x) => x.id !== p.id))}>Remove…</button>
           {/if}
+          {#if role !== "opening" && ctx.publish && !p.id.startsWith("sse.")}
+            <button type="button" class="link" data-pack-publish={p.id} onclick={() => ctx.publish?.([`pack:${p.id}`])}>Publish to Explorers…</button>
+          {/if}
         </li>
       {/each}
     </ol>
-    {#if silent.length || overlap.one_at_a_time.length}
+    {#if silent.length || overlap.one_at_a_time.length || unread.length}
       <div class="overlap" data-pack-overlap={silent.length}>
-        <div class="k">Where packs overlap</div>
+        <div class="k">{silent.length || overlap.one_at_a_time.length ? "Where packs overlap" : "Worth knowing"}</div>
         <ul class="plain">
           {#each silent as c (c.thing)}
-            <li data-clash={c.thing}><span class="m">{c.thing}</span>: {titleOf(c.wins)} wins over {c.packs.slice(0, -1).map(titleOf).join(", ")}. Not marked as on purpose; the higher pack can name it in <span class="m">replaces</span>.</li>
+            {#if refusedClash(c)}
+              <li data-clash={c.thing} data-refused="true"><span class="m">{c.thing}</span>: {titleOf(c.wins)} defines it differently from {c.packs.slice(0, -1).map(titleOf).join(", ")}. The stack will not load until {titleOf(c.wins)} names it in <span class="m">replaces</span>.</li>
+            {:else}
+              <li data-clash={c.thing}><span class="m">{c.thing}</span>: {titleOf(c.wins)} wins over {c.packs.slice(0, -1).map(titleOf).join(", ")}. Not marked as on purpose; the higher pack can name it in <span class="m">replaces</span>.</li>
+            {/if}
           {/each}
           {#each overlap.one_at_a_time as o (o.family)}
             <li data-one-at-a-time={o.family}>One {o.family} at a time: {titleOf(o.in_force)}'s is in force (also in {o.packs.slice(0, -1).map(titleOf).join(", ")}).</li>
+          {/each}
+          {#each unread as u (u.pack + "/" + u.key)}
+            <li data-unread={u.key}>{titleOf(u.pack)} carries <span class="m">{u.key}</span>, which nothing reads yet.</li>
           {/each}
         </ul>
       </div>

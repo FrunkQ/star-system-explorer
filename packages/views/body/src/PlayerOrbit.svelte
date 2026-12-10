@@ -15,7 +15,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { LIBRARY, mountGlobe, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 
@@ -61,7 +61,7 @@
   // The air the GM's kernel read for this world, sent with the orbit; kept as text so a new send of the same air does not stir the globe.
   const airText = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.air ? JSON.stringify(sh.air) : "";
+    return sh && "scope" in sh && sh.selected === address && sh.air ? JSON.stringify(sh.air) : "";
   });
   const air = $derived(airText ? (JSON.parse(airText) as AirFacts) : null);
   let w = $state(0);
@@ -109,19 +109,20 @@
   const TILT = 0.28;
   const ship = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.ship ? sh.ship : "";
+    return sh && "scope" in sh && sh.selected === address && sh.ship ? sh.ship : "";
   });
   let phase = $state(0);
   $effect(() => {
     if (!ship) return;
-    let raf = 0;
-    const t0 = performance.now();
+    // On the picture time (CLK4).
+    let cancel = () => {};
+    const t0 = pictureNow();
     const tick = (t: number) => {
       phase = (((t - t0) / 1000 / ORBIT_S) % 1) * 2 * Math.PI;
-      raf = requestAnimationFrame(tick);
+      cancel = pictureFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    cancel = pictureFrame(tick);
+    return () => cancel();
   });
   const ring = $derived({ rx: size * 0.62, ry: size * 0.62 * TILT });
   const shipAt = $derived.by(() => {

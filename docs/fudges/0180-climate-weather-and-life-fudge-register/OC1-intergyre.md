@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC1 exchange between gyres (`ocean.rs` `layout`, gyre-flip fill; `Gyres::branches`) | Where the wind curl changes sign the transport across the band edge is set to the weaker neighbour gyre’s, and branches keep their arriving reach across the flip | A Sverdrup gyre carries nothing across its own edge, which made a step in sea temperature at the subtropical to subpolar edge (the fixture Earth’s 47.5 to 52.5° N jump); the real jet (Gulf Stream extension, North Atlantic Current) does cross | The inter-gyre jet and its eddies from a resolved two-gyre circulation | stand-in, 7 Dec 2026 |

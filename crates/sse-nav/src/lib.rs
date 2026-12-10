@@ -18,6 +18,7 @@ pub mod canfly;
 pub mod computer;
 pub mod courses;
 pub mod descent;
+pub mod design;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
@@ -27,11 +28,14 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod mix;
+pub mod part;
 pub mod places;
 pub mod power;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
+pub mod states;
 pub mod station;
 pub mod sums;
 pub mod voyage;
@@ -300,6 +304,36 @@ pub struct Ship {
     pub engines: Vec<power::EngineMount>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loads: Vec<power::Load>,
+    /// SN1: the sensors fitted, by kind (the stacked packs'
+    /// `sensors.kinds`); what each sees and how far is the kernel's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sensors: Vec<SensorMount>,
+}
+
+/// SN1: a sensor fitted to a ship: a kind from the stacked packs'
+/// `sensors.kinds`, and how many.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SensorMount {
+    pub kind: String,
+    #[serde(default = "one_mount")]
+    pub count: u32,
+}
+
+fn one_mount() -> u32 {
+    1
+}
+
+impl SensorMount {
+    /// Count one more of `kind` in a list.
+    pub fn add(list: &mut Vec<SensorMount>, kind: &str) {
+        match list.iter_mut().find(|m| m.kind == kind) {
+            Some(m) => m.count += 1,
+            None => list.push(SensorMount {
+                kind: kind.into(),
+                count: 1,
+            }),
+        }
+    }
 }
 
 impl Ship {
@@ -870,8 +904,24 @@ mod links_tests;
 #[cfg(test)]
 mod mission_tests;
 #[cfg(test)]
+mod part_tests;
+#[cfg(test)]
 mod power_tests;
 #[cfg(test)]
 mod spiral_tests;
 #[cfg(test)]
 mod tests;
+
+/// SD4 (nav): nav settings through the settings door (key `nav`, floor base-nav).
+impl sse_physics::Settings for NavSettings {
+    const KEY: &'static str = "nav";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        NavSettings::from_packs(stack)
+    }
+}
+
+/// The nav settings in force (the settings door): the stack's `nav` block,
+/// base-nav's where it carries none; the built-in settings outside a call.
+pub fn settings() -> std::sync::Arc<NavSettings> {
+    sse_physics::read::<NavSettings>()
+}

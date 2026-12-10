@@ -227,6 +227,74 @@ fn the_worn_atlas_has_channels() {
     assert_eq!(a.build(parent), p);
 }
 
+/// PQ17: a lake fills its basin to its spill level on the fine ground, so
+/// inland water lies only below a lake's level (its own cell's or a
+/// neighbour's) and a lake cell's ground above the level stays dry: the
+/// shore follows the contour, not the coarse cell's straight edges.
+#[test]
+fn lakes_fill_their_basins_to_their_level() {
+    let mut s = settings();
+    s.atlas.tile_samples = 32;
+    let (_, e, h, w) = earth(&s);
+    let a = Atlas::from_worn(&s, &e, &seed(), &h, &w, vec![]);
+    let grid = grid_for(&h);
+    let level_at = |c: usize| {
+        grid.neighbours(c)
+            .iter()
+            .chain(std::iter::once(&c))
+            .filter(|&&n| w.lake[n])
+            .map(|&n| w.level_m[n])
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let (mut inland, mut dry_in_lake_cells) = (0, 0);
+    // Tiles fine enough to carry the ground's own relief, over some lakes.
+    let level = 5u8;
+    let nt = 1u32 << level;
+    let mut keys: Vec<TileKey> = (0..w.lake.len())
+        .filter(|&c| w.lake[c])
+        .map(|c| {
+            let (f, u, v) = crate::atlas::face_of(grid.dirs[c]);
+            let at = |x: f64| (((x + 1.0) * 0.5 * nt as f64) as u32).min(nt - 1);
+            TileKey::new(f, level, at(u), at(v)).unwrap()
+        })
+        .collect();
+    keys.sort_by_key(|k| (k.face, k.x, k.y));
+    keys.dedup();
+    for key in keys.into_iter().step_by(7).take(8) {
+        let t = a.build(key);
+        let n = t.samples as usize;
+        let total = (n as f64) * nt as f64;
+        for (q, (&cv, &dm)) in t.cover.iter().zip(&t.elevation_dm).enumerate() {
+            let (j, i) = (q / n, q % n);
+            let u = -1.0 + 2.0 * ((key.x as usize * n + i) as f64 + 0.5) / total;
+            let v = -1.0 + 2.0 * ((key.y as usize * n + j) as f64 + 0.5) / total;
+            let c = grid.cell_at(crate::atlas::direction(key.face, u, v));
+            let hm = dm as f64 / 10.0;
+            let water = crate::atlas::COVERS[cv as usize] == "water";
+            // Only water by a lake is judged: away from any lake the only
+            // water is the sea's, laid where the coarse ground is below the
+            // datum, whose fine relief can rise a little above it.
+            let by_lake = level_at(c).is_finite();
+            if water && hm > 0.05 && by_lake {
+                inland += 1;
+                assert!(
+                    hm < level_at(c) + 0.05,
+                    "water at {hm} m over a lake level {}",
+                    level_at(c)
+                );
+            }
+            if w.lake[c] && hm > w.level_m[c] + 0.05 && !water {
+                dry_in_lake_cells += 1;
+            }
+        }
+    }
+    assert!(inland > 0, "Earth has lakes");
+    assert!(
+        dry_in_lake_cells > 0,
+        "a lake cell keeps its higher ground dry"
+    );
+}
+
 #[test]
 fn golden_wear() {
     let got = crate::scenario::wear_golden();

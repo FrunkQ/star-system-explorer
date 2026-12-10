@@ -22,12 +22,14 @@ sse-record = { path = "../sse-record" }
 sse-trigger = { path = "../sse-trigger" }
 sse-sift = { path = "../sse-sift" }
 sse-logic = { path = "../sse-logic" }
+semver.workspace = true
 sse-time = { path = "../sse-time" }
 sse-life = { path = "../sse-life" }
 sse-formation.workspace = true
 sse-small = { path = "../sse-small" }
 sse-import-v3 = { workspace = true, features = ["reconstruct"] }
 sse-cosmos = { path = "../sse-cosmos" }
+sse-resolve = { path = "../sse-resolve" }
 sse-surface.workspace = true
 sse-nav.workspace = true
 sse-world.workspace = true

@@ -1750,6 +1750,180 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ship.spin_gravity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    },
+    {
+     "port": "spin_radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "checks": [
+    {
+     "port": "spin_rate",
+     "min": 0,
+     "finite": true,
+     "says": "spin rate must be zero or more, got {}"
+    },
+    {
+     "port": "spin_radius",
+     "min": 0,
+     "finite": true,
+     "says": "radius must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 4: uniform circular motion, a = omega^2 r. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "g = (2π n)² R",
+   "equation": {
+    "name": "The gravity felt at a deck of a spinning ship",
+    "formula": "g = (2 * pi * max(n, 0))^2 * max(R, 0)",
+    "inputs": {
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "turns a second"
+     },
+     "R": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "the deck's distance from the axis"
+     }
+    },
+    "outputs": {
+     "g": {
+      "kind": "station.gravity",
+      "unit": "m s-2",
+      "name": "gravity felt at the deck"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 4 (uniform circular motion)"
+    },
+    "explain": {
+     "curious": "Spin a ship and its decks feel heavy, more the farther out they are: two halves on a 450 m cable turning about twice a minute give each end close to Earth's weight.",
+     "science": "Uniform circular motion: the floor pushes the crew toward the axis with a = omega^2 R, omega = 2 pi n; the inverse of the station spin rate block."
+    },
+    "examples": [
+     {
+      "n": 0.03166666666666666,
+      "R": 224.0,
+      "g": 8.867729892107663,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ship.spin_lever",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "length",
+     "letter": "L"
+    },
+    {
+     "port": "mass_near",
+     "letter": "m"
+    },
+    {
+     "port": "mass_far",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "r"
+    }
+   ],
+   "checks": [
+    {
+     "port": "length",
+     "min": 0,
+     "finite": true,
+     "says": "length must be zero or more, got {}"
+    },
+    {
+     "port": "mass_near",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be zero or more, got {}"
+    },
+    {
+     "port": "mass_far",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 9: the centre of mass of a system of particles. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "r = L M / (m + M)",
+   "equation": {
+    "name": "How far one of two bodies on a line turns from their shared centre",
+    "formula": "r = if m + M <= 0 then 0 else max(L, 0) * max(M, 0) / (m + M)",
+    "inputs": {
+     "L": {
+      "kind": "ship.cable_length",
+      "unit": "m",
+      "name": "distance between the two bodies"
+     },
+     "m": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "this body's mass"
+     },
+     "M": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "the other body's mass"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "this body's distance from the centre of mass"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 9 (centre of mass)"
+    },
+    "explain": {
+     "curious": "Two halves spun on a cable turn about their balance point: the heavier half swings the smaller circle and feels less weight.",
+     "science": "The centre of mass of two point masses divides the line between them inversely to the masses: r_m = L M / (m + M)."
+    },
+    "examples": [
+     {
+      "L": 450.0,
+      "m": 120000.0,
+      "M": 80000.0,
+      "r": 180.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
   }
  ]
 }

@@ -1,0 +1,37 @@
+{
+  "about": "Shared format cases for sse.texture/1 (YD9, the Yard design 10.4): a texture is a bounded recipe of at most 16 steps from a fixed list, never shader code. One file, read by the renderer's tests (packages/renderer/test/materials.test.ts) and any later reader. `base` is a good recipe; each case applies `set` (top-level keys replaced; null removes) and expects ok, or a reason containing `error`.",
+  "base": {
+    "format": "sse.texture/1",
+    "id": "acme.plates",
+    "name": "Plates",
+    "steps": [
+      {"op": "noise", "size_m": 2, "octaves": 2, "seed": 7},
+      {"op": "bend", "by": 0, "amount_m": 0.2},
+      {"op": "bricks", "w_m": 1, "h_m": 0.5, "stagger": 0.5, "mortar_m": 0.02, "out": "edge"},
+      {"op": "bricks", "w_m": 1, "h_m": 0.5, "stagger": 0.5, "mortar_m": 0.02, "out": "id"},
+      {"op": "multiply", "a": 2, "b": 3},
+      {"op": "mix", "a": 2, "b": 4, "amount": 0.3, "lo": 0.1, "hi": 0.9}
+    ],
+    "why": "a maker's plates"
+  },
+  "cases": [
+    {"name": "the base recipe reads", "set": {}, "ok": true},
+    {"name": "one step is enough", "set": {"steps": [{"op": "stripes", "period_m": 1}]}, "ok": true},
+    {"name": "no steps is refused", "set": {"steps": []}, "error": "steps must be"},
+    {"name": "seventeen steps are refused", "set": {"steps": [{"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}, {"op": "stripes", "period_m": 1}]}, "error": "steps must be"},
+    {"name": "shader code is not a step", "set": {"steps": [{"op": "glsl", "code": "gl_FragColor = vec4(1);"}]}, "error": "op must be one of"},
+    {"name": "an unknown field is refused", "set": {"shader": "x"}, "error": "unknown field"},
+    {"name": "a step's unknown field is refused", "set": {"steps": [{"op": "stripes", "period_m": 1, "colour": "red"}]}, "error": "unknown field"},
+    {"name": "a join may only read earlier steps", "set": {"steps": [{"op": "stripes", "period_m": 1}, {"op": "mix", "a": 0, "b": 1}]}, "error": "earlier step"},
+    {"name": "a piece needs its size", "set": {"steps": [{"op": "cells"}]}, "error": "needs size_m"},
+    {"name": "a size under a millimetre is refused", "set": {"steps": [{"op": "dots", "period_m": 0.0001}]}, "error": "period_m must be from"},
+    {"name": "kilometre plates read", "set": {"steps": [{"op": "bricks", "w_m": 1000, "h_m": 500}]}, "ok": true},
+    {"name": "five layers of noise are refused", "set": {"steps": [{"op": "noise", "size_m": 1, "octaves": 5}]}, "error": "octaves must be"},
+    {"name": "a seed past the hash's period is refused", "set": {"steps": [{"op": "noise", "size_m": 1, "seed": 300}]}, "error": "seed must be"},
+    {"name": "a remap upside down is refused", "set": {"steps": [{"op": "noise", "size_m": 1, "lo": 0.8, "hi": 0.2}]}, "error": "lo must be below hi"},
+    {"name": "a ring that spills out of its period is refused", "set": {"steps": [{"op": "rings", "period_m": 1, "radius": 0.45, "width": 0.2}]}, "error": "fit inside"},
+    {"name": "a ramp of stripes reads", "set": {"steps": [{"op": "stripes", "period_m": 1, "out": "ramp"}]}, "ok": true},
+    {"name": "a repeat turned and scaled reads", "set": {"steps": [{"op": "repeat", "scale": 4, "angle_deg": 45, "offset_m": [0.5, 0]}, {"op": "hexes", "size_m": 1}]}, "ok": true},
+    {"name": "a repeat past 100 times is refused", "set": {"steps": [{"op": "repeat", "scale": 1000}, {"op": "hexes", "size_m": 1}]}, "error": "scale must be"}
+  ]
+}

@@ -33,11 +33,26 @@ fn good() -> J {
             }}
         ],
         "mixtures": [{"id": "fizz", "recipe": {"h2o": {"v": 0.95, "src": "ciaaw-2021"}, "co2": {"v": 0.05, "src": "ciaaw-2021"}}}],
-        "reactions": [
-            {"id": "burn-hydrogen", "terms": [["h2", -2], ["o2", -1], ["h2o", 2]]},
-            {"id": "water-splits", "terms": [["h2o", -1], ["h+", 1], ["oh-", 1]]}
+        "mixes": [
+            mx("burn-hydrogen", "chemical", &[("h2", -2.0), ("o2", -1.0), ("h2o", 2.0)]),
+            mx("water-splits", "chemical", &[("h2o", -1.0), ("h+", 1.0), ("oh-", 1.0)])
         ]
     })
+}
+
+/// A reactant mix row from signed terms (reactants negative), its energy
+/// stated so only the balance is checked.
+fn mx(id: &str, kind: &str, terms: &[(&str, f64)]) -> J {
+    let side = |sign: f64| {
+        terms
+            .iter()
+            .filter(|(_, n)| n * sign > 0.0)
+            .map(|(of, n)| json!({"of": of, "n": n.abs()}))
+            .collect::<Vec<_>>()
+    };
+    json!({"id": id, "kind": kind, "reactants": side(-1.0), "products": side(1.0),
+           "stored": "apart", "available": "common", "src": "ciaaw-2021",
+           "energy": {"v": 1.0e7, "unit": "J kg-1", "src": "ciaaw-2021"}})
 }
 
 #[test]
@@ -100,10 +115,13 @@ fn an_override_must_say_what_it_replaces() {
 #[test]
 fn charge_is_conserved_and_unknown_names_are_caught() {
     let mut g = good();
-    g["reactions"] = json!([
-        {"id": "lost-charge", "terms": [["h2o", -1], ["h+", 1], ["oh-", 1], ["h+", 0]]},
-        {"id": "half", "terms": [["h2o", -1], ["h2", 1], ["o2", 0.5]]},
-        {"id": "ghost", "terms": [["unobtainium", -1]]}
+    g["mixes"] = json!([
+        mx(
+            "half",
+            "chemical",
+            &[("h2o", -1.0), ("h2", 1.0), ("o2", 0.5)]
+        ),
+        mx("ghost", "chemical", &[("unobtainium", -1.0)])
     ]);
     g["substances"]
         .as_array_mut()
@@ -116,7 +134,7 @@ fn charge_is_conserved_and_unknown_names_are_caught() {
 
     let mut g = good();
     // Elements balance, charge does not: two protons become a hydrogen molecule.
-    g["reactions"] = json!([{"id": "charged", "terms": [["h+", -2], ["h2", 1]]}]);
+    g["mixes"] = json!([mx("charged", "chemical", &[("h+", -2.0), ("h2", 1.0)])]);
     let e = Reference::from_json(&[("base".into(), g)]).unwrap_err();
     assert_eq!(e.len(), 1, "{e:#?}");
     assert!(e[0].contains("does not conserve charge"), "{}", e[0]);
@@ -595,16 +613,10 @@ fn constants_with_a_history_read_by_date() {
 
 /// Hull tanks (renderer thread, V3 gap 14): each fuel's liquid density at its
 /// boiling point is on the sheet, an isotope named in a formula counts at its
-/// own mass, and every base-nav fuel but antimatter has a "fuel-" mixture.
+/// own mass, and every base-nav fuel id is a reactant mix (YD17a).
 #[test]
 fn ship_fuels_have_densities_and_isotope_masses() {
-    let p = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packs/base-reference/pack.json"
-    );
-    let m: sse_pack::PackManifest =
-        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
-    let r = Reference::from_packs(&[m]).unwrap();
+    let r = Reference::base();
     let rho = |id: &str| {
         r.row("substances", id).unwrap()["phases"]["density_liquid"]["v"]
             .as_f64()
@@ -618,18 +630,49 @@ fn ship_fuels_have_densities_and_isotope_masses() {
     assert!((d2 - 2.0 * 2.01410177812e-3).abs() < 1e-15, "{d2}");
     let he3 = r.molar_mass_kg_mol("he3").unwrap();
     assert!((he3 - 3.01602932197e-3).abs() < 1e-15, "{he3}");
-    for fuel in ["hydrogen", "hydrogen-oxygen", "deuterium", "helium-3"] {
-        let row = r.row("mixtures", &format!("fuel-{fuel}")).unwrap();
-        assert_eq!(row["by"], "mass");
-        let shares: f64 = row["recipe"]
-            .as_object()
-            .unwrap()
-            .values()
-            .filter_map(J::as_f64)
-            .sum();
-        assert!((shares - 1.0).abs() < 1e-12, "{fuel}: {shares}");
+    for fuel in [
+        "hydrogen",
+        "hydrogen-oxygen",
+        "deuterium",
+        "helium-3",
+        "water",
+        "antimatter",
+    ] {
+        assert!(r.mix(fuel).is_some(), "{fuel} is not a mix");
     }
-    assert!(r.row("mixtures", "fuel-antimatter").is_none());
+    // In a nuclear mix h2 is deuterium; elsewhere it is the hydrogen molecule.
+    let d = r.term_molar_mass("h2", true).unwrap();
+    let h = r.term_molar_mass("h2", false).unwrap();
+    assert!((d - 2.01410177812e-3).abs() < 1e-15, "{d}");
+    assert!((h - 2.0 * 1.00794e-3).abs() < 1e-5, "{h}");
+}
+
+/// Every SSE3 fuel (static/rulepacks/starter-sf/fuel-definitions.json, 13
+/// rows) has a mix, and every mix loads (YD17a; design 19.2 point 9).
+#[test]
+fn every_sse3_fuel_is_a_mix() {
+    let r = Reference::base();
+    for (sse3, mix) in [
+        ("fuel-hydrazine", "hydrazine"),
+        ("fuel-methalox", "methane-oxygen"),
+        ("fuel-hydrogen", "hydrogen"),
+        ("fuel-water", "water"),
+        ("fuel-xenon", "xenon"),
+        ("fuel-argon", "argon"),
+        ("fuel-uranium", "uranium-235"),
+        ("fuel-pulse-units", "pulse-units"),
+        ("fuel-fusion-dt", "deuterium-tritium"),
+        ("fuel-helium3", "helium-3"),
+        ("fuel-metallic-hydrogen", "metallic-hydrogen"),
+        ("fuel-antimatter", "antimatter"),
+        ("fuel-exotic-matter", "exotic-matter"),
+    ] {
+        assert!(r.mix(mix).is_some(), "SSE3's {sse3} has no mix {mix}");
+    }
+    assert_eq!(r.mix_ids().len(), 58);
+    for id in r.mix_ids() {
+        assert!(r.mix(&id).is_some(), "{id} does not read as a mix");
+    }
 }
 
 /// The compiled molar masses and atomic weights are the reader's, bit for bit.
@@ -667,11 +710,19 @@ fn nuclear_reactions_conserve_nucleons_and_charge() {
         {"id": "h3", "element": "h", "a": 3},
         {"id": "he4", "element": "he", "a": 4}
     ]);
-    g["reactions"] = json!([{"id": "d-t", "kind": "nuclear", "terms": [["h2", -1], ["h3", -1], ["he4", 1], ["neutron", 1]]}]);
+    g["mixes"] = json!([mx(
+        "d-t",
+        "fusion",
+        &[("h2", -1.0), ("h3", -1.0), ("he4", 1.0), ("neutron", 1.0)]
+    )]);
     assert!(Reference::from_json(&[("base".into(), g.clone())]).is_ok());
-    g["reactions"] = json!([
-        {"id": "lost-neutron", "kind": "nuclear", "terms": [["h2", -1], ["h3", -1], ["he4", 1]]},
-        {"id": "ghost", "kind": "nuclear", "terms": [["li99", -1]]}
+    g["mixes"] = json!([
+        mx(
+            "lost-neutron",
+            "fusion",
+            &[("h2", -1.0), ("h3", -1.0), ("he4", 1.0)]
+        ),
+        mx("ghost", "fusion", &[("li99", -1.0), ("li99", 1.0)])
     ]);
     let e = Reference::from_json(&[("base".into(), g)]).unwrap_err();
     assert!(

@@ -41,7 +41,7 @@ pub(super) fn sol_with(packs: Vec<serde_json::Value>) -> (crate::Kernel, String)
         serde_json::json!({"op": "open_universe", "id": "sol", "seed": "sol"}),
     );
     let sys = "u:sol/sys:0".to_string();
-    let sheet = pack("packs/base-sol/pack.json")["provides"]["other"]["sol"].clone();
+    let sheet = pack("packs/base-sol/pack.json")["provides"]["other"]["systems"]["sol"].clone();
     let mut at: std::collections::BTreeMap<String, String> = Default::default();
     let mut n: std::collections::BTreeMap<String, u32> = Default::default();
     for b in sheet["bodies"].as_array().unwrap() {
@@ -198,6 +198,7 @@ fn each_universe_pack_stacks_over_the_traveller_pack() {
                 pack("packs/base-physics/pack.json"),
                 pack("packs/base-time/pack.json"),
                 pack("packs/base-reference/pack.json"),
+                pack("packs/base-manifest/pack.json"),
                 pack("packs/traveller/pack.json"),
                 pack(u),
             ],
@@ -220,6 +221,7 @@ fn each_universe_pack_stacks_over_the_traveller_pack() {
     let r = load(
         &mut k,
         vec![
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"),
             pack(UNIVERSE[0]),
             pack(UNIVERSE[1]),
@@ -260,6 +262,7 @@ fn traveller_ports_and_bases_are_dressing_candidates_from_the_codes() {
             pack("packs/base-physics/pack.json"),
             pack("packs/base-atlas/pack.json"),
             pack("packs/base-time/pack.json"),
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"),
         ],
     );
@@ -323,6 +326,7 @@ fn sector_routes_become_links_known_to_the_gm() {
             pack("packs/base-physics/pack.json"),
             pack("packs/base-atlas/pack.json"),
             pack("packs/base-time/pack.json"),
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"),
         ],
     );
@@ -410,6 +414,7 @@ fn traveller_social_codes_roll_from_the_seed() {
             pack("packs/base-physics/pack.json"),
             pack("packs/base-atlas/pack.json"),
             pack("packs/base-time/pack.json"),
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"),
         ],
     );

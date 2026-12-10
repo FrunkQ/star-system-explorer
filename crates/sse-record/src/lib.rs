@@ -37,6 +37,11 @@ pub mod kinds {
     pub const LINK: &str = "record.link";
     /// An entry of a construct's flight log: see [`crate::flights`].
     pub const FLIGHT: &str = "record.flight";
+    /// A light someone placed (track LT): see [`crate::lights`].
+    pub const LIGHT: &str = "record.light";
+    /// A ship design the campaign keeps: see [`crate::designs`]. Written to
+    /// the universe chronicle, not the record, so it is published.
+    pub const DESIGN: &str = "ship.design";
 }
 
 /// Fields an actor carries from `add_actor`.
@@ -46,6 +51,9 @@ pub const ACTOR_KIND: &str = "actor.kind";
 pub const MISC_PREFIX: &str = "misc.";
 /// The writer that is always allowed for `misc.*` and listed by default.
 pub const GM_WRITER: &str = "gm";
+/// The default ladder's lowest rung (`sse_observe::view::Ladder`): what a
+/// holding or link read with no data view to hand is shown at.
+pub const LOWEST_TIER: &str = "obvious";
 /// Longest note text, bytes.
 pub const MAX_NOTE_BYTES: usize = 16_384;
 
@@ -129,15 +137,18 @@ impl Audience {
             }
         })
     }
-    /// Does `audience` (a seat's audience id) get to see it? The GM always does.
-    pub fn includes(&self, audience: &str) -> bool {
-        if audience == GM_WRITER {
-            return true;
-        }
+    /// The audience as names (`["everyone"]`, `["gm"]` or a list), as
+    /// `sse_core::access::sees` reads it.
+    pub fn names(&self) -> Vec<String> {
         match self {
-            Audience::Named(n) => n == "everyone",
-            Audience::Only(v) => v.iter().any(|a| a == audience),
+            Audience::Named(n) => vec![n.clone()],
+            Audience::Only(v) => v.clone(),
         }
+    }
+    /// Does `audience` (a seat's audience id) get to see it? The GM always
+    /// does (`sse_core::access::sees`, untiered).
+    pub fn includes(&self, audience: &str) -> bool {
+        sse_core::access::sees(audience, &self.names(), None, None)
     }
     fn to_value(&self) -> Value {
         match self {
@@ -208,14 +219,12 @@ impl Note {
     /// May `audience` see it, given the tiers its data view shows at the
     /// note's address (`None`: no view applies, so only untiered notes)?
     pub fn visible_to(&self, audience: &str, shown_tiers: Option<&[String]>) -> bool {
-        if audience == GM_WRITER {
-            return true;
-        }
-        self.audience.includes(audience)
-            && match &self.tier {
-                None => true,
-                Some(t) => shown_tiers.is_some_and(|s| s.iter().any(|x| x == t)),
-            }
+        sse_core::access::sees(
+            audience,
+            &self.audience.names(),
+            self.tier.as_deref(),
+            shown_tiers,
+        )
     }
 }
 
@@ -388,6 +397,18 @@ pub enum Shape {
     List,
 }
 
+/// Whether a kind's declared writer admits `writer`: the same name, or a
+/// family ending in `.*` (`template.*` admits every template, so a kind
+/// shared by many packs' templates is declared once, RO1).
+pub fn writer_matches(declared: &str, writer: &str) -> bool {
+    match declared.strip_suffix(".*") {
+        Some(family) => writer
+            .strip_prefix(family)
+            .is_some_and(|rest| rest.len() > 1 && rest.starts_with('.')),
+        None => declared == writer,
+    }
+}
+
 /// A pack's declaration of a stored quantity (record design 2.1).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct KeptKind {
@@ -548,7 +569,7 @@ impl Registry {
         let k = self
             .get(kind)
             .ok_or_else(|| RecordError::UnknownKind(kind.into()))?;
-        if !k.writers.iter().any(|w| w == writer) {
+        if !k.writers.iter().any(|w| writer_matches(w, writer)) {
             return Err(RecordError::WriterRefused {
                 kind: kind.into(),
                 writer: writer.into(),
@@ -823,13 +844,19 @@ pub fn actors(ch: &Chronicle, scope: &Address, at: UniverseTime) -> Vec<(Address
         .collect()
 }
 
+pub mod designs;
 pub mod flights;
 pub mod holdings;
+pub mod lights;
 pub mod links;
 pub mod tech;
 
 #[cfg(test)]
+mod designs_tests;
+#[cfg(test)]
 mod holdings_tests;
+#[cfg(test)]
+mod lights_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]

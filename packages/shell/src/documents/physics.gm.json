@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "The physics flows are for making the world, not showing it.", "instead": "sse.workspace.gm"},
   "items": [
     {
       "view": "sse.view.flow-editor",
@@ -16,7 +17,7 @@
       }
     },
     {
-      "view": "sse.view.change-requests",
+      "view": "sse.view.physics-draft",
       "area": "card"
     },
     {
@@ -46,7 +47,7 @@
       "group": "workshop",
       "label": "Physics flows",
       "order": 1,
-      "hint": "Edit flows, review change requests"
+      "hint": "Edit flows and blocks, adopt your changes"
     }
   ]
 }

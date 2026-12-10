@@ -6,7 +6,7 @@
   redirect. Look and sensors come with looks (PB10) and bands on players' screens; the card says so.
 -->
 <script lang="ts">
-  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SHIPPED_PALETTES, STARTER_KITS, resolveKit, type Palette, EVERYONE, LIVE_OVERRIDES, checkBrand, embedOrigins, redirect, withEmbed, type Board, type SeatBrand, type SeatPort, type TablePort } from "../../../ui-contract/src/index.ts";
 
   let { table, seats, role, onclose }: { table: TablePort; seats: SeatPort; role: string | null; onclose: (made?: string) => void } = $props();
   // The interface a role wears (AT14): a kit, and one of its palettes as swatches; the first is the kit's default.
@@ -196,7 +196,7 @@
           <span class="k">Links</span>
           {#each table.links(seat.id) as l (l.href)}
             <a href={l.href} target="_blank" rel="noopener" data-seat-link={seat.id}>join link</a>
-            {#if seat.embed_origins?.length}<a href={`${l.href}&embed=1`} target="_blank" rel="noopener" data-seat-embed={seat.id} title="Paste this into the tabletop's web or iframe tool">tabletop link</a>{/if}
+            {#if seat.embed_origins?.length}<a href={withEmbed(l.href)} target="_blank" rel="noopener" data-seat-embed={seat.id} title="Paste this into the tabletop's web or iframe tool">tabletop link</a>{/if}
           {/each}
         </p>
       {/if}
@@ -250,6 +250,9 @@
 </section>
 
 {#snippet moreFields()}
+  {#if seat && seat.id !== "table" && !seat.sealed}
+    <label class="check" title="Its screens see and do everything the GM can: another GM screen. Its link is then as powerful as yours; share it only with a co-GM."><input type="checkbox" checked={seat.authority === "gm"} data-role-full-control onchange={(e) => seats.update(seat.id, { fullControl: e.currentTarget.checked })} /> Full control (another GM screen)</label>
+  {/if}
   <label class="check"><input type="checkbox" bind:checked={names} data-role-names onchange={() => seat && seats.update(seat.id, { names })} /> May suggest names</label>
   <label class="check"><input type="checkbox" bind:checked={autoNames} disabled={!names} onchange={() => { const sc = table.live(); if (seat) seats.update(seat.id, { autoNames: autoNames && "scope" in sc ? [sc.scope] : [] }); }} /> Its names apply without asking</label>
   <label>Brand on its screens <input bind:value={brandName} maxlength="40" placeholder="A faction or ship name (optional)" data-role-brand onchange={saveBrand} /></label>
