@@ -36,7 +36,7 @@
       "eddies_day_1000_span_5": 471,
       "eddy_power_w_kg": 1.0192945752e-6,
       "field": "327158fecbdcc720b922c453172906887bb9d1193ed909ad7a59f9f55c1364e4",
-      "flow": "b2fdb0b48a3a5957ac194be2cd4b5619c641a83f14536b946e7fb0c48d685a73",
+      "flow": "959ee5658779b4749ad7a0a208bd42a410b33e80bf341ff2bd701ad9cb6452f0",
       "jets": 12,
       "layout": "e6a6862825ca25d9e40eea2dc3ea68e3edc62a462432027b4384d5f0776fd609",
       "polar_jet_lat_deg": 78.60638781653509,
@@ -55,9 +55,9 @@
         }
       ],
       "polygon_waves": 5.999922657465071,
-      "systems": "059d7b9bd8feb884248b82572acc506519e5c461c9815c522ee16449d76a6532",
-      "systems_day_1000": 12,
-      "systems_day_9000": 8,
+      "systems": "4fb26225d11fd320d452c22a8500d3de929b7e6cc2d18ab1ceedfa36aadd6da2",
+      "systems_day_1000": 11,
+      "systems_day_9000": 7,
       "world": "Saturn"
     },
     {

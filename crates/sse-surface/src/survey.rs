@@ -143,10 +143,26 @@ pub fn ground(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Survey, String> {
+    ground_measured(s, level, body, seed, epoch_gyr, opts, None)
+}
+
+/// L7: [`ground`] of a real world with measured heights: the atlas reads them from the first stage that reads
+/// ground (the climate's land by latitude, the cover, the floods), so the coasts, ice and snow sit on the real
+/// map; generated features are kept only below the size the map resolves. The register adopts the world's IAU
+/// names ([`register_of`]).
+pub fn ground_measured(
+    s: &SurfaceSettings,
+    level: Level,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Survey, String> {
     match level {
         Level::Orbit => {
             let o = crate::detail::orbit_settings(s);
-            let mut sv = chain(&o, body, seed, epoch_gyr, opts, level)?;
+            let mut sv = chain(&o, body, seed, epoch_gyr, opts, level, measured)?;
             if sv.atlas.has_plates() {
                 sv.atlas.address = sv
                     .envelope
@@ -156,7 +172,7 @@ pub fn ground(
             }
             Ok(sv)
         }
-        Level::Survey => chain(s, body, seed, epoch_gyr, opts, level),
+        Level::Survey => chain(s, body, seed, epoch_gyr, opts, level, measured),
         Level::Glance | Level::Site => Err(format!(
             "no ground atlas at the {level:?} level: Orbit or Survey"
         )),
@@ -196,14 +212,27 @@ pub fn register_of(
     if sv.envelope.kind == "cloud-deck" {
         return None;
     }
-    Some(register(
+    let reg = register(
         &sv.settings.features,
         &sv.envelope,
         &sv.seed,
         &sv.atlas,
         names,
         renames.to_vec(),
-    ))
+    );
+    // L7: on a real world the features the measured map holds take their IAU names; only generated features
+    // smaller than the map resolves keep invented ones. The kernel loads the names before it asks.
+    let reg = match (reg, sv.atlas.measured(), sv.atlas.resolved_km()) {
+        (Ok(mut reg), Some(mw), Some(resolved)) => match crate::measured::names(&mw.world) {
+            Ok(real) => {
+                reg.adopt_real_names(&sv.envelope.address, &real, |f| f.extent_km < resolved);
+                Ok(reg)
+            }
+            Err(n) => Err(n.to_string()),
+        },
+        (r, _, _) => r,
+    };
+    Some(reg)
 }
 
 fn chain(
@@ -213,6 +242,7 @@ fn chain(
     epoch_gyr: f64,
     opts: &SurveyOptions,
     level: Level,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
 ) -> Result<Survey, String> {
     let e = envelope(s, body);
     let rotation = day_hours(&e, body, opts.rotation_hours);
@@ -259,6 +289,7 @@ fn chain(
         water.oceans,
         &opts.extra(opts.rotation_hours),
         orbit_level.then_some(h),
+        measured.as_deref(),
     );
     let climate = wet_climate(
         s,
@@ -281,7 +312,7 @@ fn chain(
         ));
     }
     let w = wear_world(s, &e, seed, h, &water, &climate, body.magma_end_myr);
-    let atlas = Atlas::from_worn(s, &e, seed, h, &w, vec![]);
+    let atlas = Atlas::from_worn(s, &e, seed, h, &w, vec![]).with_measured(measured);
     let hist = ImpactHistory::lunar();
     let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {
@@ -336,7 +367,11 @@ fn chain(
         .with_ice_ground(
             ice.as_ref(),
             body.pressure_bar < crate::weathering::AIR_STOPS_BAR,
-        );
+        )
+        .with_plains_iron(crate::ice_ground::plains_iron_share(
+            &s.ground,
+            crate::stains::rust_iron(body.core_mass_fraction).0,
+        ));
     let inp = CoverInputs {
         air,
         water: oceans || body.water_fraction > 0.0,

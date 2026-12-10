@@ -328,7 +328,10 @@ pub fn resolve_pinned(
     };
 
     // 2. Temperature and what survives on the surface.
-    let temperature_k = 278.6 * m::pow(host.luminosity_lsun.max(1e-6), 0.25) / m::sqrt(r_star_au);
+    // BE6: a bare grey ball in the star's light, through the block in force.
+    let star_l_w = host.luminosity_lsun.max(1e-6) * sse_physics::warmth::l_sun_w();
+    let bare_k = |d_au: f64| sse_physics::warmth::bare_at_k(star_l_w, d_au * AU_M, 0.0);
+    let temperature_k = bare_k(r_star_au);
     let ice_keeps = 1.0 / (1.0 + m::exp((temperature_k - s.ice.survives_below_k) / 10.0));
     let surface_ice = makeup.ice * ice_keeps;
 
@@ -676,8 +679,7 @@ pub fn resolve_pinned(
     } else {
         body.a_au * (1.0 - body.e)
     };
-    let t_peri =
-        278.6 * m::pow(host.luminosity_lsun.max(1e-6), 0.25) / m::sqrt(q_peri_au.max(1e-3));
+    let t_peri = bare_k(q_peri_au.max(1e-3));
     let (label, why) = if ring {
         (
             "ring",

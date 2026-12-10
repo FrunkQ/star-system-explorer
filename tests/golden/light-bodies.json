@@ -176,32 +176,32 @@
       },
       {
         "band": "mid-ir",
-        "power_w": 9.41296027254029e+16
+        "power_w": 9.412960272540285e+16
       },
       {
         "band": "far-ir",
-        "power_w": 2.8523166052565092e+16
+        "power_w": 2.852316605256509e+16
       },
       {
         "band": "mm",
-        "power_w": 24813573948203.02
+        "power_w": 24813573948203.016
       },
       {
         "band": "radio",
-        "power_w": 1218864291.7772732
+        "power_w": 1218864291.777273
       }
     ],
     "facts": {
       "auroral_radio_w": 90474816.707828,
-      "effective_temperature_k": 255.1535010001276,
+      "effective_temperature_k": 255.15350100012756,
       "insolation_w_m2": 1361.1641124526816,
       "internal_flux_w_m2": 0.09,
       "magnetopause_radius_m": 59475431.698496714,
       "radio_max_frequency_hz": 1713140.3801867815
     },
-    "hash": "94d303d2e579e41ed0f62671c0fdde059f0efbc4422be24ae18ab2da8f4a1b61",
+    "hash": "0cdbfb516b4d0afc244d4bcd8d3e1b978c3b76bd4da4b0b7a2c857bd93b84723",
     "name": "Earth",
-    "total_w": 1.7400546704920746e+17
+    "total_w": 1.740054670492074e+17
   },
   {
     "bands": [
