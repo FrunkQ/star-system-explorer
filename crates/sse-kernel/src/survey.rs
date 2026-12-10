@@ -13,6 +13,7 @@ use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
 use sse_surface::survey::{Survey, SurveyOptions};
 use sse_surface::{Body, SurveyState};
+use std::collections::BTreeMap;
 
 /// The seed fixture worlds are surveyed under (no universe needed).
 pub const FIXTURE_SEED: &str = "sse.survey-fixture";
@@ -32,7 +33,7 @@ pub(crate) enum From<'a> {
 
 pub(crate) struct Request<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub tiles: &'a [SurfaceTile],
     pub quick: bool,
     /// Most features and deposits listed (0: all).
@@ -54,7 +55,41 @@ pub(crate) type Surveyed = (
     Option<i64>,
     Kept,
     Vec<sse_climate::forcing::MoonPull>,
+    Record,
 );
+
+/// What the record says about a world's features, read at the date and
+/// applied when a read is answered (never part of the survey, so a rename
+/// costs no new survey): how finely its pack says it is charted, and the
+/// names typed over its features with `rename` (the one path for every
+/// named thing, a feature's address being the body's child `feature:<id>`).
+#[derive(Clone, Debug, Default, serde::Serialize)]
+pub(crate) struct Record {
+    /// `surface.charted_m`: features this size or larger start known.
+    pub charted_m: Option<f64>,
+    /// Typed common names by feature id.
+    pub typed: BTreeMap<String, String>,
+}
+
+impl Record {
+    fn of(facts: &crate::adopt::Facts, body: &Address) -> Self {
+        let charted_m = facts
+            .get(body)
+            .and_then(|r| r.get("surface.charted_m"))
+            .and_then(crate::adopt::as_f64);
+        let typed = facts
+            .iter()
+            .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
+            .filter_map(|(a, r)| Some((a.last().key().to_string(), crate::names::typed_common(r)?)))
+            .collect();
+        Record { charted_m, typed }
+    }
+
+    /// The name shown for a feature: a typed one wins over every other.
+    pub fn name(&self, id: &str, shown: String) -> String {
+        self.typed.get(id).cloned().unwrap_or(shown)
+    }
+}
 
 /// A world's kept ground atlas, the season of the date it was asked for, and
 /// the GM's names and renames its register is read with. The atlas is
@@ -117,13 +152,21 @@ impl Kept {
 
 pub(crate) fn surveyed(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
     let moons = w.opts.moons.clone();
-    let survey =
-        crate::adopt::ground_of(&w.settings, w.level, &w.body, &w.seed, w.epoch_gyr, &w.opts);
+    let survey = crate::adopt::ground_of(
+        &w.settings,
+        w.level,
+        &w.body,
+        &w.seed,
+        w.epoch_gyr,
+        &w.opts,
+        // L7: a real world's measured heights (by id, loaded by `resolve`, with its IAU names).
+        w.measured.as_ref().map(|m| m.world.as_str()),
+    );
     if let Err(e) = survey.as_ref() {
         return Err(err("survey_refused", e.clone()));
     }
@@ -134,7 +177,7 @@ pub(crate) fn surveyed(
         names: w.opts.names,
         renames: w.opts.renames,
     };
-    Ok((w.source, w.body, w.at_s, sv, moons))
+    Ok((w.source, w.body, w.at_s, sv, moons, w.record))
 }
 
 /// A world to read: where it came from, the body, its seed and epoch, the
@@ -155,18 +198,17 @@ pub(crate) struct Resolved {
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read, radians (none without a date).
     pub year_mean_anomaly: Option<f64>,
+    pub record: Record,
+    /// L7: the world's measured heights, if its record names them.
+    pub measured: Option<std::sync::Arc<sse_surface::measured::Measured>>,
 }
 
 pub(crate) fn resolve(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Resolved, Response> {
-    let mut opts: SurveyOptions = match options {
-        Some(v) => serde_json::from_value(v.clone())
-            .map_err(|e| err("bad_request", format!("options: {e}")))?,
-        None => SurveyOptions::default(),
-    };
+    let mut opts: SurveyOptions = options.cloned().unwrap_or_default();
     let s = (*sse_surface::settings()).clone();
     // Quick is the Orbit level (S16): the world's one ground atlas, the same
     // one its globe is drawn from (track GA). Without it, the refined run.
@@ -177,6 +219,8 @@ pub(crate) fn resolve(
     };
     let mut track_before = None;
     let mut year_mean_anomaly = None;
+    let mut record = Record::default();
+    let mut measured = None;
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
         From::Fixture(name) => {
             let all = sse_surface::scenario::fixtures();
@@ -221,6 +265,14 @@ pub(crate) fn resolve(
                     )
                 })?;
             let age = (b.age_gyr + w.shift_gyr).max(0.0);
+            record = Record::of(&w.facts, &b.address);
+            measured = crate::adopt::measured_of(w.facts.get(&b.address))
+                .map_err(|e| err("needs_files", e))?;
+            // L7: and its IAU names, before the survey that adopts them is asked for.
+            if let Some(mw) = &measured {
+                sse_surface::measured::names(&mw.world)
+                    .map_err(|n| err("needs_files", n.to_string()))?;
+            }
             // The options the world's system gives (its measured air, its
             // distance from the star, fresh ice, belt, plasma, orbit track
             // and moons), unless the caller gave them: the same function the
@@ -262,9 +314,11 @@ pub(crate) fn resolve(
         at_s,
         opts,
         settings: s,
+        measured,
         level,
         track_before,
         year_mean_anomaly,
+        record,
     })
 }
 
@@ -279,7 +333,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         From::System { run, .. } => *run,
         From::Fixture(_) => None,
     };
-    let (source, body, at_s, sv, moons) = surveyed(r.from, r.options, r.quick)?;
+    let (source, body, at_s, sv, moons, record) = surveyed(r.from, r.options, r.quick)?;
     // The register is a reading of the atlas (stage `surface.register`); a
     // refused one refuses the survey, as it always did.
     let register = if r.register {
@@ -412,6 +466,8 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                         "window_yr": m.spin.last().map(|x| x.t_yr).unwrap_or(0.0),
                     })
                 }),
+                // OC1: the gyres' warm and cold current lines (empty without gyres).
+                "currents": l.currents,
                 // Tides and wind waves, from the formula blocks.
                 "sea": crate::sea::summary(r.reference, cs, &body, k, &moons),
                 // W8: the main gas's ice moving between ground and air.
@@ -477,6 +533,20 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         let kept = keep(&order, r.limit);
         let mut reg_json = v(reg);
         reg_json["features"] = v(&kept.iter().map(|&i| &f[i]).collect::<Vec<_>>());
+        // Names typed over features (`rename` on the feature's address) win:
+        // listed last among the renames, at the register's date.
+        if let Some(list) = reg_json["renames"].as_array_mut() {
+            for (id, name) in &record.typed {
+                list.push(v(&sse_surface::named::Rename {
+                    feature: id.clone(),
+                    name: name.clone(),
+                    at_myr: reg.epoch_myr,
+                    audience: None,
+                    by: "typed".into(),
+                    restore: false,
+                }));
+            }
+        }
         reg_json["features_total"] = f.len().into();
         o.insert("register".into(), reg_json);
     }

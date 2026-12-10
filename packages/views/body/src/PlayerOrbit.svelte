@@ -61,7 +61,7 @@
   // The air the GM's kernel read for this world, sent with the orbit; kept as text so a new send of the same air does not stir the globe.
   const airText = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.air ? JSON.stringify(sh.air) : "";
+    return sh && "scope" in sh && sh.selected === address && sh.air ? JSON.stringify(sh.air) : "";
   });
   const air = $derived(airText ? (JSON.parse(airText) as AirFacts) : null);
   let w = $state(0);
@@ -109,7 +109,7 @@
   const TILT = 0.28;
   const ship = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.ship ? sh.ship : "";
+    return sh && "scope" in sh && sh.selected === address && sh.ship ? sh.ship : "";
   });
   let phase = $state(0);
   $effect(() => {

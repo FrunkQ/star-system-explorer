@@ -1,0 +1,257 @@
+//! L7 real ground: the catalogued Solar System's worlds read their measured heights (packs/base-sol/ground) in
+//! every tile, generated worlds do not, and finer than the map the tiles say the ground is generated fill.
+
+use crate::sol_tests::open_sol;
+use sse_core::math as m;
+
+fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
+}
+
+const SOL: &str = "u:home/sys:sol";
+
+fn address_of(k: &mut crate::Kernel, name: &str) -> String {
+    let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+    r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == name)
+        .map(|(a, _)| a.clone())
+        .unwrap_or_else(|| panic!("no {name}"))
+}
+
+/// The tile key holding a place at a level, and the sample index in it.
+fn key_at(lat_deg: f64, lon_deg: f64, level: u8, samples: u32) -> (u8, u32, u32, usize) {
+    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
+    let d = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
+    let (f, u, v) = sse_surface::atlas::face_of(d);
+    let n = (samples << level) as f64;
+    let (ci, cj) = (((u + 1.0) * 0.5 * n) as u32, ((v + 1.0) * 0.5 * n) as u32);
+    let (x, y) = (ci / samples, cj / samples);
+    let idx = ((cj % samples) * samples + ci % samples) as usize;
+    (f, x, y, idx)
+}
+
+fn tile(k: &mut crate::Kernel, body: &str, key: (u8, u32, u32), level: u8) -> serde_json::Value {
+    let r = send(
+        k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,
+            "tiles":[{"body":body,"face":key.0,"level":level,"x":key.1,"y":key.2}]}),
+    );
+    assert_eq!(r["type"], "system_resolved", "{r}");
+    assert!(
+        r["refused"].as_array().unwrap().is_empty(),
+        "{}",
+        r["refused"]
+    );
+    r["tiles"][0].clone()
+}
+
+fn tags(t: &serde_json::Value) -> Vec<String> {
+    t["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
+}
+
+/// Root mean square of a tile's heights minus the mean of their 3 x 3 neighbours, m: how rough the ground is at
+/// the tile's own spacing.
+fn roughness_m(t: &serde_json::Value, samples: usize) -> f64 {
+    let h: Vec<f64> = t["elevation_dm"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap() / 10.0)
+        .collect();
+    let (mut sum, mut n) = (0.0, 0.0);
+    for j in 1..samples - 1 {
+        for i in 1..samples - 1 {
+            let mut mean = 0.0;
+            for dj in 0..3 {
+                for di in 0..3 {
+                    mean += h[(j + dj - 1) * samples + i + di - 1];
+                }
+            }
+            let r = h[j * samples + i] - mean / 9.0;
+            sum += r * r;
+            n += 1.0;
+        }
+    }
+    m::sqrt(sum / n)
+}
+
+/// Finer than Earth's map (19.5 km), the generated fill is as rough as the measured ground is steep: at 76 m the
+/// Himalaya by Everest come out rough and central Kansas smooth, absolute in metres (real ground at 76 m from SRTM:
+/// 7.9 m and 0.4 m on this measure, the kernel 9.1 m and 0.1 m; the fill was fitted to what the map misses, fudge
+/// L7-fill). Went red with the fill gain at 0 (Everest 0.03 m).
+#[test]
+fn fill_is_as_rough_as_the_map_is_steep() {
+    let mut k = open_sol(&[]);
+    let earth = address_of(&mut k, "Earth");
+    let rough = |k: &mut crate::Kernel, lat: f64, lon: f64| {
+        let (f, x, y, _) = key_at(lat, lon, 9, 256);
+        roughness_m(&tile(k, &earth, (f, x, y), 9), 256)
+    };
+    let everest = rough(&mut k, 27.988, 86.925);
+    let kansas = rough(&mut k, 38.5, -98.5);
+    eprintln!("roughness at 76 m: Everest {everest:.2} m, Kansas {kansas:.2} m");
+    assert!(everest > 3.0, "Everest's ground is too smooth: {everest} m");
+    assert!(kansas < 1.0, "Kansas's ground is too rough: {kansas} m");
+}
+
+/// Utopia Planitia is smooth enough to land on, as Viking 2 and Zhurong did: the median roughness over 2 km
+/// (heights less their best plane, as a landing site is judged) in the level-8 tile there is under 5 m, absolute (MOLA
+/// at 463 m gives 2.8 m). Generated craters everywhere and an Earth-fitted fill made it 73 m (fudges L7-craters,
+/// L7-fill); went red with the crater share and Mars's own fill gain removed.
+#[test]
+fn utopia_planitia_is_smooth_enough_to_land_on() {
+    let mut k = open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let (f, x, y, _) = key_at(46.7, 117.5, 8, 256);
+    let t = tile(&mut k, &mars, (f, x, y), 8);
+    let h: Vec<f64> = t["elevation_dm"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap() / 10.0)
+        .collect();
+    let r = 24usize; // 2 km at about 81 m
+    let mut rough = vec![];
+    let mut cy = r;
+    while cy + r < 256 {
+        let mut cx = r;
+        while cx + r < 256 {
+            let (mut n, mut sum, mut sx, mut sy, mut sxx, mut syy) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+            for j in cy - r..=cy + r {
+                for i in cx - r..=cx + r {
+                    let (dx, dy, v) = (i as f64 - cx as f64, j as f64 - cy as f64, h[j * 256 + i]);
+                    n += 1.0;
+                    sum += v;
+                    sx += dx * v;
+                    sy += dy * v;
+                    sxx += dx * dx;
+                    syy += dy * dy;
+                }
+            }
+            let (mean, bx, by) = (sum / n, sx / sxx, sy / syy);
+            let mut e2 = 0.0;
+            for j in cy - r..=cy + r {
+                for i in cx - r..=cx + r {
+                    let (dx, dy) = (i as f64 - cx as f64, j as f64 - cy as f64);
+                    let e = h[j * 256 + i] - (mean + bx * dx + by * dy);
+                    e2 += e * e;
+                }
+            }
+            rough.push(m::sqrt(e2 / n));
+            cx += r;
+        }
+        cy += r;
+    }
+    rough.sort_by(f64::total_cmp);
+    let median = rough[rough.len() / 2];
+    eprintln!("Utopia Planitia: median roughness over 2 km {median:.1} m");
+    assert!(
+        median < 5.0,
+        "Utopia Planitia is too rough to land on: {median} m"
+    );
+}
+
+/// Olympus Mons stands where MOLA put it, in the globe tile the System view draws, absolute in metres; and the
+/// Moon's South Pole-Aitken basin is a basin. Without the measured heights both are the generated ground's
+/// (which has no idea where Olympus Mons is), so these fail.
+#[test]
+fn sol_worlds_draw_their_measured_heights() {
+    let mut k = open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let (f, x, y, i) = key_at(18.65, 226.2 - 360.0, 1, 256);
+    let t = tile(&mut k, &mars, (f, x, y), 1);
+    assert!(
+        tags(&t).iter().any(|s| s == "measured:mars-mola-463m"),
+        "{:?}",
+        tags(&t)
+    );
+    let top = t["elevation_dm"].as_array().unwrap()[i].as_i64().unwrap();
+    assert!(top > 150_000, "Olympus Mons tile sample reads {top} dm");
+    let moon = address_of(&mut k, "Moon");
+    let (f, x, y, i) = key_at(-53.0, 191.0 - 360.0, 1, 256);
+    let t = tile(&mut k, &moon, (f, x, y), 1);
+    let floor = t["elevation_dm"].as_array().unwrap()[i].as_i64().unwrap();
+    assert!(floor < -40_000, "South Pole-Aitken reads {floor} dm");
+}
+
+/// Finer than the map the ground is generated fill, and the tile says so; at the map's own levels it does not.
+#[test]
+fn finer_than_the_map_is_labelled_fill() {
+    let mut k = open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let (f, x, y, _) = key_at(-4.6, 137.4, 1, 256);
+    assert!(!tags(&tile(&mut k, &mars, (f, x, y), 1))
+        .iter()
+        .any(|s| s.starts_with("fill:")));
+    let (f, x, y, _) = key_at(-4.6, 137.4, 4, 256);
+    let fine = tags(&tile(&mut k, &mars, (f, x, y), 4));
+    assert!(
+        fine.iter().any(|s| s.starts_with("fill:generated-below-")),
+        "{fine:?}"
+    );
+}
+
+/// Real places carry their IAU names through the one register and rename path: Olympus Mons is in Mars's
+/// register under its Gazetteer id, a typed rename wins over it, and no generated feature the map holds (wider than
+/// it resolves) keeps an invented name.
+#[test]
+fn real_places_carry_their_iau_names() {
+    let mut k = open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let read = |k: &mut crate::Kernel| {
+        let r = send(
+            k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"limit":0}),
+        );
+        assert_eq!(r["type"], "surface_surveyed", "{r}");
+        r["survey"]["register"].clone()
+    };
+    let reg = read(&mut k);
+    let feats = reg["features"].as_array().unwrap();
+    let olympus = feats
+        .iter()
+        .find(|f| f["original_name"] == "Olympus Mons")
+        .unwrap_or_else(|| panic!("no Olympus Mons in {} features", feats.len()));
+    assert_eq!(olympus["kind"], "peak");
+    let id = olympus["id"].as_str().unwrap().to_string();
+    assert!(id.starts_with("iau@"), "{id}");
+    assert!(
+        (olympus["lat_deg"].as_f64().unwrap() - 18.65).abs() < 0.5,
+        "{olympus}"
+    );
+    assert!(
+        feats.len() >= 2000,
+        "every adopted Mars name: {}",
+        feats.len()
+    );
+    for f in feats {
+        if !f["id"].as_str().unwrap().starts_with("iau@") {
+            assert!(
+                f["extent_km"].as_f64().unwrap() < 42.0,
+                "invented name kept for a mapped feature: {f}"
+            );
+        }
+    }
+    // The one rename path: a typed name on the feature's address wins at the next read.
+    let addr = olympus["address"].as_str().unwrap().to_string();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"rename","address":addr,"text":"Nix Olympica","at_s":0}),
+    );
+    assert!(r["type"] != "error", "{r}");
+    let reg = read(&mut k);
+    let typed = reg["renames"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x["feature"] == id.as_str() && x["name"] == "Nix Olympica");
+    assert!(typed, "{}", reg["renames"]);
+}

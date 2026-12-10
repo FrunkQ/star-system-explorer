@@ -1,0 +1,1 @@
+{"key": "marshall2003", "citation": "Marshall and Radko 2003", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ocean.rs"], "claims": ["//!   overturning is cancelled by the sea's eddies (Marshall and Radko 2003)"], "tier": 3}

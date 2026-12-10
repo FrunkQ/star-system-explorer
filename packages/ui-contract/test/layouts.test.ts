@@ -81,7 +81,7 @@ test("a kit's layout by situation (AT14): a send's own screen, then the role's c
   const { situationOf, screenFor } = await import("../src/layouts.ts");
   assert.equal(situationOf({ off: true }), "holding");
   assert.equal(situationOf({ scope: "u:k/sys:1", landing: {} }), "landing");
-  assert.equal(situationOf({ scope: "u:k/sys:1", focus: "u:k/sys:1/body:2" }), "world");
+  assert.equal(situationOf({ scope: "u:k/sys:1", selected: "u:k/sys:1/body:2" }), "world");
   assert.equal(situationOf({ scope: "u:k/sys:1" }), "system");
   assert.equal(situationOf({ scope: "u:k/sys:1/body:2" }), "world");
   assert.equal(situationOf({ scope: "u:k/cell:3" }), "sector");

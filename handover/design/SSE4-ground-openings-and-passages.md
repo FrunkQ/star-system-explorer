@@ -1,0 +1,48 @@
+# SSE4: openings and passages in the ground (GU10, 6 Dec 2026)
+
+Addendum to the ground up close design (`SSE4-ground-up-close-design.md`, section 4.1 "Caves"). Alex, 6 Dec 2026:
+caves become physical now, "topology NOW features Later": the shape of every cave is a kernel fact, the ground has
+real openings, walking in works in principle; drawing interiors well and things to find wait. "Ensure anything is
+extensible": new cave kinds and new 3D pieces come as data, not code.
+
+## The rule for every ground package
+
+The drawn ground is a height map (GU2's clipmap). It cannot hold a hole, an overhang or anything under it, and no
+ground package may try to make it (no bending heights down to fake a hole). Where the ground must be truly 3D, it
+hands over to a **solid** through one slot (`packages/renderer/src/ground-solids.ts`):
+
+1. **Holes.** A solid lists where the height-map ground is removed: strips along a line, or discs, in site metres.
+   The ground's fragment stage discards exactly there (`gpu-ground.ts`, the nearest 48 to the eye). Any later
+   ground layer (materials GU4, rocks GU5, living cover, landing marks) is drawn by the same ground and so is cut
+   by the same holes for free: never scatter onto, or stamp across, a hole.
+2. **Its own surfaces.** A solid brings a mesh in the site's frame that meets the ground at the edge of its holes.
+   Its walls reach a little above the ground they meet and face inward, so they never show from outside.
+3. **Standing inside.** A solid lists straight pieces with a floor at each end, a height, and whether each is open
+   to the sky. `standAt` is the one place the walk asks where feet come to rest: on a floor inside when already
+   under its roof, through an opening when over one, on the ground otherwise. A wall higher than a step stops the
+   walk; out onto the ground only where it is a step away (a mouth, a ramp).
+
+Caves are the first producer. An arch, a sea stack's undercut, ground inside a megastructure, or later floating
+rock (Alex: "a good future thought", not now) would be other producers of the same record.
+
+## Caves as one passage mechanism (kernel)
+
+- A passage (`crates/sse-surface/src/caves.rs`) is a fact: path, width, height and floor at every node, the rock it
+  runs through, and its **openings** in three forms, the only ways a passage meets the ground: **trench** (a run of
+  fallen roof), **shaft** (down from the ground at one node), **portal** (a sideways mouth under an overhang).
+- Two sources feed one tracer: lava fields' tube envelopes (S14a, unchanged in where and how many) and the landform
+  table's **passage rows** (`"shape": "passage"` with a `passage` rule: widths at Earth's gravity scaled by 1/g,
+  height over width, roof over the start, floor grade, start shaft, end mouth, shafts per km, rock). A new cave
+  kind is a row. First rows: `solution-cave` (soluble wet ground, GU3's soluble lookup) and `ice-cave` (ice whose
+  summer melts). Each runs downhill while its row's `where` holds; its floor reaches daylight at a mouth where the
+  land falls below where it began, else it ends blind.
+- Placement is the landform table's keyed draw on cube-face cells (`row_cell_km`, 2 km), passage rows only, so a
+  cave is a pure function of place. Ids follow the one feature identity scheme (thread "Label generated landforms
+  for maps"): `<row>@<face>.<level>.<i>.<j>`, and `lava-tube@<field>.<i>.<j>.<t>`.
+- Op `survey_caves` returns both; caves version `surface-caves-v2`.
+
+## What is not here yet
+
+Interiors drawn well (cross-sections per kind, wet rock, formations, lamps, light bounced in), things to find, a
+cave's own label from the shared labeller (waits on that thread's function), sublimation caves and other ices,
+caves that branch or connect. Fudge rows GU10-*.

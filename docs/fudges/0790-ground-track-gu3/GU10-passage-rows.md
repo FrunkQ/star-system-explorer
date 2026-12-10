@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU10-passage-rows | `landforms.json` rows `solution-cave`, `ice-cave` (`per_km2`, `passage` widths, roofs, grade, shafts per km) | How many caves start per km², how deep their roofs, how steeply their floors fall and how often a shaft opens are set numbers per row, not worked out from the rock | No rock columns, joint spacing or water table yet: the row stands in for where a soluble or melting layer drains through; widths and roofs are from cave surveys (Palmer 1991; Gulley et al. 2009) | Passage density and depth from rock columns (S9), joint spacing and the water table worked from recharge; roofs from rock strength | Open |

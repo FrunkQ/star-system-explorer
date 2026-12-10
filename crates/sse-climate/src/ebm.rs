@@ -60,10 +60,23 @@ pub struct Season {
     pub t_land_k: Vec<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub t_sea_k: Vec<f64>,
+    /// OC1: northward heat the sea's currents carry across each band
+    /// interface, W (empty without currents).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ocean_w: Vec<f64>,
+    /// OC1: each interface's boundary current less its basin's interior,
+    /// surface temperature, K (positive: a warm boundary current).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub current_k: Vec<f64>,
 }
 
 pub(crate) fn rad(x: f64) -> f64 {
     x * m::PI / 180.0
+}
+
+/// The world's year, s (at least one second).
+pub(crate) fn year_s(c: &Conditions) -> f64 {
+    (c.year_days * sse_core::sheet::DAY).max(1.0)
 }
 
 /// Daily-mean sunlight at a latitude for a declination, W/m².
@@ -333,7 +346,7 @@ pub(crate) fn steady(cs: &ClimateSettings, c: &Conditions, q: &[f64]) -> (Vec<f6
 /// (thermal inertia × sqrt(year / π)) and the air column above.
 pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let h = &cs.heat_capacity;
-    let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
+    let year_s = year_s(c);
     let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     if !c.solid_surface {
@@ -362,7 +375,7 @@ pub fn band_land(cs: &ClimateSettings, c: &Conditions) -> Vec<f64> {
 /// Equal strips of latitude, south to north, averaged onto `n` bands by
 /// their overlap in latitude, each value held to 0 ..= `top`. None when
 /// there are no strips.
-fn resample(strips: &[f64], n: usize, top: f64) -> Option<Vec<f64>> {
+pub(crate) fn resample(strips: &[f64], n: usize, top: f64) -> Option<Vec<f64>> {
     let k = strips.len();
     if k == 0 {
         return None;
@@ -423,7 +436,7 @@ pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
 
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let h = &cs.heat_capacity;
-    let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
+    let year_s = year_s(c);
     let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
@@ -445,7 +458,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions, wind: &[f64]) -> 
     let coasts = resample(&c.coasts_by_lat, n, f64::INFINITY)
         .unwrap_or_else(|| vec![cs.land_sea.coasts_per_band; n]);
     let (cap_l, cap_s) = column_capacities(cs, c);
-    let omega = 2.0 * m::PI / (c.year_days * sse_core::sheet::DAY).max(1.0);
+    let omega = 2.0 * m::PI / year_s(c);
     let reach = |cap: f64| {
         let damp = m::sqrt(b * b + omega * cap * omega * cap);
         c.radius_m * m::sqrt(d / damp.max(1e-12))
@@ -498,9 +511,13 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let (t0, a0) = steady(cs, c, &q_year);
     let nu = land_sea_coupling(cs, c, &diagnose(cs, c, &q_year, &t0, &a0).wind_m_s);
     let (mut tl, mut ts) = (t0.clone(), t0.clone());
+    // OC1: the sea's own currents, stepped explicitly from the last step's
+    // sea (their time scale is months against a step of days).
+    let gyres = crate::ocean::layout(cs, c);
+    let ne = n.saturating_sub(1);
     let t_bar = c.t_surface_k;
     let (cap_l, cap_s) = column_capacities(cs, c);
-    let dt = (c.year_days * sse_core::sheet::DAY).max(1.0) / steps as f64;
+    let dt = year_s(c) / steps as f64;
     let (kl, ks) = (cap_l / dt, cap_s / dt);
     let b = g.b;
     // The block rows, fixed over the year: [land; sea] × [T_land, T_sea].
@@ -544,15 +561,44 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
         .map(|j| q_year[j] * (1.0 - (f[j] * al0[j] + (1.0 - f[j]) * as0[j])))
         .collect();
     let mut a_olr = weighted_mean(&g.w, &abs0) + c.internal_flux_w_m2 - b * t_bar;
-    type Acc = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+    type Acc = (
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+    );
     let mut out: Vec<Acc> = vec![];
     let years = hc.spin_up_years.max(1);
     for y in 0..years {
         let mut year_abs = 0.0;
         let last = y + 1 == years;
         let z = vec![0.0; n];
-        let mut acc: Vec<Acc> = vec![(z.clone(), z.clone(), z.clone(), z.clone(), z); ns];
+        let ze = if gyres.is_some() {
+            vec![0.0; ne]
+        } else {
+            vec![]
+        };
+        let mut acc: Vec<Acc> = vec![
+            (
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z.clone(),
+                z,
+                ze.clone(),
+                ze
+            );
+            ns
+        ];
         for (st, q) in qs.iter().enumerate() {
+            let heat = gyres.as_ref().map(|g| g.heat_w(&ts));
+            let src = match (&gyres, &heat) {
+                (Some(g), Some(h)) => g.sources(h),
+                _ => vec![0.0; n],
+            };
             let (al, asea) = albedo_two(cs, c, &g, q, &tl, &ts, &f);
             let abl: Vec<f64> = q.iter().zip(&al).map(|(a, x)| a * (1.0 - x)).collect();
             let abs: Vec<f64> = q.iter().zip(&asea).map(|(a, x)| a * (1.0 - x)).collect();
@@ -561,7 +607,7 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             let r: Vec<[f64; 2]> = (0..n)
                 .map(|j| {
                     let rl = kl * tl[j] + abl[j] + c.internal_flux_w_m2 - a_olr;
-                    let rs = ks * ts[j] + abs[j] + c.internal_flux_w_m2 - a_olr;
+                    let rs = ks * ts[j] + abs[j] + c.internal_flux_w_m2 - a_olr + src[j];
                     if f[j] <= 0.0 {
                         [0.0, rs]
                     } else if f[j] >= 1.0 {
@@ -588,6 +634,13 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
                     e.3[j] += tl[j] * k;
                     e.4[j] += ts[j] * k;
                 }
+                if let (Some(g), Some(h)) = (&gyres, &heat) {
+                    let cont = g.contrast_k(&ts);
+                    for i in 0..ne {
+                        e.5[i] += h[i] * k;
+                        e.6[i] += cont[i] * k;
+                    }
+                }
             }
         }
         a_olr = year_abs / steps as f64 + c.internal_flux_w_m2 - b * t_bar;
@@ -596,10 +649,12 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
         }
     }
     out.into_iter()
-        .map(|(t, alb, q, l, sea)| {
+        .map(|(t, alb, q, l, sea, heat, cont)| {
             let mut s = diagnose_two(cs, c, &q, &t, &alb, Some(&sea));
             s.t_land_k = l;
             s.t_sea_k = sea;
+            s.ocean_w = heat;
+            s.current_k = cont;
             s
         })
         .collect()
@@ -723,7 +778,7 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let (mut t, _) = steady(cs, c, &q_year);
     let t_bar = c.t_surface_k;
     let cap = heat_capacity(cs, c);
-    let dt = (c.year_days * sse_core::sheet::DAY).max(1.0) / steps as f64;
+    let dt = year_s(c) / steps as f64;
     let k = cap / dt;
     // The level from the steady start, then from each year's own mean
     // absorbed light and temperature pattern.
@@ -852,6 +907,8 @@ pub fn diagnose_two(
         b_w_m2_k: b,
         t_land_k: vec![],
         t_sea_k: vec![],
+        ocean_w: vec![],
+        current_k: vec![],
     }
 }
 
@@ -1145,6 +1202,8 @@ pub fn mean(seasons: &[Season]) -> Season {
         add(&mut a.wind_m_s, &s.wind_m_s);
         add(&mut a.t_land_k, &s.t_land_k);
         add(&mut a.t_sea_k, &s.t_sea_k);
+        add(&mut a.ocean_w, &s.ocean_w);
+        add(&mut a.current_k, &s.current_k);
         if a.condensate.is_empty() {
             a.condensate = s.condensate.clone();
         }
@@ -1161,6 +1220,8 @@ pub fn mean(seasons: &[Season]) -> Season {
         &mut a.wind_m_s,
         &mut a.t_land_k,
         &mut a.t_sea_k,
+        &mut a.ocean_w,
+        &mut a.current_k,
     ] {
         for x in v.iter_mut() {
             *x *= k;

@@ -144,6 +144,8 @@ export interface Part {
   holds?: PartHolds;
   /** What it draws as it runs (YD18). */
   runs_on?: PartRunsOn[];
+  /** How it moves and its named poses (YD19): a hinge (degrees), slide or reel (metres). */
+  motion?: { kind: "hinge" | "slide" | "reel"; axis: [number, number, number]; at?: [number, number, number]; poses: Record<string, number> };
   rules?: ShapeRule[];
   /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
    * from `effect_at_range` and never from a typed range. */

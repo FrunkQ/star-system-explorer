@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-rocks.ts` `CELL_LO`, `CELL_HI`, `ROCK_MIN_M` (GU5, "Rocks: one a cell, sizes even within a class") | Rocks are drawn in classes of cell size, at most one a cell, each from a sixth to a third of a cell across with sizes even within the class (the count is worked for that draw, so the covered share follows the law); where the law asks for more than one rock a cell the excess is dropped; rocks under 5 cm are the material's grain | one keyed draw a cell needs no neighbour search and is the same on every device and repeatable by the kernel | the continuous size law sampled exactly (more than one rock a cell where the share is high) | Picture choice |
