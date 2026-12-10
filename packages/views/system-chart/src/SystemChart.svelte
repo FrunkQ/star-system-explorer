@@ -693,7 +693,9 @@
         for (let i = 1; i < left.length; i++) if (drawnSize(left[i]!.address) > drawnSize(left[at]!.address)) at = i;
         const next = left[at]!;
         const had = trueSurfaces.has(`${sys}|${next.address}`);
-        const inView = next.address === ctx.workspace.selection || drawnSize(next.address) >= FIRST_FACE_PX;
+        // The world the camera stands over is in view whatever is chosen: from the Moon looking at Earth, Earth is the
+        // choice, but the Moon's ground fills the picture. Its size is noted only once it has a face, so it is asked here.
+        const inView = next.address === ctx.workspace.selection || next.address === untrack(() => groundView)?.body || drawnSize(next.address) >= FIRST_FACE_PX;
         // The rest (off screen, or a speck a few pixels wide) wait for a quiet page with nothing in view still reading
         // (finer-tiles.ts `mayReadAhead`), or until the camera brings them near. Before the first frame has noted any
         // sizes, a moment's wait for it.
@@ -979,9 +981,11 @@
   $effect(() => {
     const below = groundView;
     const sys = scene.system;
-    const sel = ctx.workspace.selection;
+    // Again when a world's ground arrives: a camera standing still over it (Stand over) sends no new view to wake this.
+    void surfaces;
     untrack(() => {
-      const on = looksTrue && ctx.session.seat.authority === "gm" && below && below.body === sel;
+      // The world under the camera, chosen or not (looking at Earth from over the Moon, the Moon's ground is the picture).
+      const on = looksTrue && ctx.session.seat.authority === "gm" && below;
       if (!on || !below) return stacker?.r.aim(null);
       const radius_m = bodies3d.find((b) => b.id === below.body)?.radius_m;
       // Only a world whose ground True already wears (faces read from its tiles), as for the finer tiles: a world the
@@ -1309,7 +1313,7 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-floor={stackFloor ?? undefined} data-stack-capped={stackCapped ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
+<div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-body={stackBody ?? undefined} data-stack-floor={stackFloor ?? undefined} data-stack-capped={stackCapped ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}
