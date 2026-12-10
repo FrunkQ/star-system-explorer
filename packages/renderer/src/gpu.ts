@@ -21,7 +21,7 @@ import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
-import { makeDeckMaterial, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
+import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
 import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
@@ -346,8 +346,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     map.needsUpdate = true;
     textures.set(c.key, map);
     const m = new MeshStandardNodeMaterial({ color: 0xffffff, map, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
-    // Clouds lie in the same shadows as the ground under them.
+    // Clouds lie in the same shadows as the ground under them, and never lose to that ground in the depth test.
     shadeOf(id).wear(m);
+    overGround(m);
     // The texture is premultiplied already: add its light, dim what is behind by its alpha.
     m.blending = CustomBlending;
     m.blendSrc = OneFactor;
@@ -364,7 +365,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
       e = { m: makeDeckMaterial(d), n: d.layers.length };
-      shadeOf(id).wear(e.m.material);
+      // Render-mining item 1: the tops' own light (relief, lit past the ground's terminator, thin cloud's forward glow).
+      shadeOf(id).wear(e.m.material, undefined, e.m.cloud);
       deckMats.set(key, e);
     }
     // Uploads only a picture that changed (the material keeps which it holds).
@@ -386,6 +388,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     textures.set(key, map);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     m.colorNode = textureNode(map);
+    overGround(m);
     m.blending = CustomBlending;
     m.blendSrc = ZeroFactor;
     m.blendDst = SrcColorFactor;

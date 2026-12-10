@@ -80,9 +80,9 @@ EXCEPTIONS = [
         "asks whether the block is in force at all, before any light is worked out",
     ),
     (
-        "crates/sse-surface/src/starlight.rs",
-        'block("sse.climate.insolation", &[l_w, d_m])',
-        "the law in force handed to the door",
+        "crates/sse-physics/src/warmth.rs",
+        'first(crate::run("sse.climate.insolation", &[l_w, d_m]))',
+        "the law in force handed to the door (sse-surface's law_in_force asks this one)",
     ),
     (
         "crates/sse-hazard/src/lib.rs",

@@ -540,6 +540,23 @@ export function trueGiant(tiles: readonly WeatherTile[], colourOf: ColourOf, wid
   return flow ? { tex, said, flow, decks: true } : { tex, said, decks: true };
 }
 
+/**
+ * Render-mining item 1: each deck's base and top, cover-weighted over the cells that hold cloud in it (the weather
+ * contract's heights; the decks' own relief and the height their tops catch the light at). Absent with none read.
+ */
+export function deckHeights(cells: readonly WeatherCell[], n: number): { heights?: { base_m: number; top_m: number }[] } {
+  const sum = Array.from({ length: n }, () => [0, 0, 0]);
+  for (const c of cells)
+    c.layers.slice(0, n).forEach((l, k) => {
+      const w = l.cloud_cover > 0 && l.optical_depth > 0 && (l.top_m ?? 0) > 0 ? l.cloud_cover : 0;
+      sum[k]![0]! += w;
+      sum[k]![1]! += w * (l.base_m ?? 0);
+      sum[k]![2]! += w * (l.top_m ?? 0);
+    });
+  if (!sum.some((s) => s[0]! > 0)) return {};
+  return { heights: sum.map(([w, b, t]) => (w! > 0 ? { base_m: b! / w!, top_m: t! / w! } : { base_m: 0, top_m: 0 })) };
+}
+
 /** A world's True surface with its clouds and haze laid over it, at the surface's own size. */
 export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = ""): AirLook {
   const cells = tiles.flatMap((t) => t.cells);
@@ -551,7 +568,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const n = st.cover ? st.slots - 1 : 0;
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
-  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: new Float32Array(ground.height * 4) } : undefined;
+  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
 }
 
