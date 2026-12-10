@@ -165,3 +165,58 @@ balance (frost latent heat and thermal inertia), which belongs to the climate tr
 is right.
 
 Io's vents and Mercury's plains are built in part two above.
+
+## Part four: Io's vents as kept facts and their plume rings (10 Dec 2026)
+
+**Vents from the heat erupted, any world.** New `sse-surface/src/vents.rs`. A world's active vents are drawn from the
+heat its interior loses through erupted lava at the date (`CoreStep::heat_erupted` over the whole surface; Io's
+1.77 W/m² is about 7.4e13 W). A world that conducts its heat (the Moon now, Mars) has none. Vents sit in cells of a
+256-a-side cube-face grid (the key `[face, i, j]`), each with a power from one truncated power law (1e10 to 1e13 W,
+N(>P) ∝ P^-0.5), taken while they bring the sum nearer the budget (it closes within 1% on Io). Everything a vent
+is comes from its own place hash (salt `VENT`), so it does not depend on what was looked at first.
+
+**What its gas does.** On a sulphurous world (dry rock, the sulphur stain's test) a vent degasses at the vent like
+Pele with chance P / (P + 2e13 W): about 1.0 km/s, plume about 330 km, ring about 660 km out on Io. One in 25 of the
+others boils SO2 frost like Prometheus where the ground is under 130 K: about 0.5 km/s, about 70 km, ring about
+145 km out (McEwen and Soderblom 1983 for both types). The rest are quiet. Height is R v² / (v_esc² − v²) and the ring
+lies at the longest range on a sphere, 2R asin(ν / (2 − ν)), ν = v²R/GM. A thick air stifles a plume: the gas flies
+only where its ram pressure, spreading over a hemisphere, beats the air's pressure at every height (worst at two
+scale heights); a bar of air stops every plume, Io's nanobar stops none.
+
+**Floors.** An active patera floor radiates its power at 300 W/m² (Loki), radius √(P/πF): new lava, uncoated, in the
+tiles (material `lava`, age 0, so PR 1092's fresh-rock and no-mantle rules apply).
+
+**Kept facts (level `vent`).** Row in `packs/base-surface/levels.json` as agreed 9 Dec with "Build the one collapse
+engine": parent `body`, child `feature:vent@<face>.<i>.<j>`, place32 salt `VENT`, stock expected `heat` (claims in
+MW, tolerance 0.05), one plug-in `surface.vents.heat` (registered in kernel `levels.rs`), facts `vent.power`,
+`vent.plume_height`, `vent.ring_radius`, `vent.patera_radius` (SI, no units in names), `vent.kind` (`pele`,
+`prometheus`, `quiet`) and `feature.kind` `vent`. `keep_thing` on a vent address draws the world's Orbit atlas, finds
+the vent at that key and writes one record (a look never keeps one; name, visit, scan, edit do). The kernel reads
+kept vents back from the record (`adopt::kept_vents` into `SurveyOptions.kept_vents`) and the atlas draws them in
+place of the draw at their key, or where the draw no longer makes one. `survey_surface` answers `vents` (budget,
+drawn, each vent, why).
+
+**Rings.** Two new tile byte channels, `plume_s` (red short-chain sulphur under Pele-type rings) and `plume_so2`
+(SO2 frost under Prometheus-type rings), each 1 − Π(1 − deposit) over the vents that reach the sample, on bare
+ground that is not new lava. The deposit is a ring at the fall-back radius (Gaussian, 0.12 of the radius wide) over a
+fill of 0.3 inside. Listed in `PACKED_CHANNELS` (kernel adopt.rs, ui-contract globe.ts) and the ground-up-close
+design. Two new stains, `plume-sulphur` (sheet row `sulfur-short-chain`) and `plume-frost` (`so2-frost`), carry
+`channel`, so the renderer lays each by the sample's own channel value and after the world's coat (they are the
+newest layer). The note reads "plume sulphur N% in rings round its vents".
+
+Gates: `vents_tests` (Io-like budget closes within 1%, plume heights and rings in the published ranges, no vents
+without erupted heat, a bar of air stifles every plume, a wet world lays no rings, warm ground no Prometheus types,
+kept records read back); `sol_tests::ios_vents_are_kept_facts_and_lay_plume_rings` (Sol's Io has vents of both
+kinds, both rings on its tiles, none on the Moon, `keep_thing` by name writes one `vent` record and a look is
+refused, the harness's closure and order of looking on the real path, the kept record is read back by the next
+survey); renderer `stains.test.ts` "Io's plume rings" (red without the channel read: 10 pass, 1 fail).
+
+Fudges: `l5-vent-powers`, `l5-vent-kinds`, `l5-vent-life`, `l5-plume-ring-shape`, `l5-vent-floor`.
+
+Open, said plainly: a kept vent is drawn whatever the date (the atlas is filed on a thousand-year grain and a vent's
+life is years), so a vent kept long ago still shows its ring until the atlas reads lives against the date; a record's
+life line is written only when the keep has a date. The ring shows at full strength from the day the vent starts and
+does not fade (red sulphur relaxes to yellow over months to years, Carlson et al. 2007). Vents are placed uniformly
+over the sphere, where Io's persistent hot spots favour low latitudes and its outbursts 40 to 65 degrees (de Kleer and
+de Pater 2016): the tidal heating pattern would place them. The vent facts are new names for the fact registry.
+Not seen in True or on a real GPU.

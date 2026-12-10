@@ -1932,6 +1932,10 @@ pub(crate) fn ground_opts(
             opts.plasma = belt.as_ref().map(|x| x.plasma());
         }
     }
+    // L5: its kept vents, read back from their records.
+    if opts.kept_vents.is_empty() {
+        opts.kept_vents = kept_vents(facts, &b.address);
+    }
     // W9 part 2: the orbit's wobble from its siblings (T1).
     if opts.orbit_track.is_none() {
         let (track, moons) = crate::ice_ages::orbit_inputs(&s.climate, seed, bodies, b);
@@ -1940,6 +1944,29 @@ pub(crate) fn ground_opts(
             opts.moons = moons;
         }
     }
+}
+
+/// L5: a world's kept vents (level `vent`, `<body>/feature:vent@f.i.j`),
+/// from their records' `vent.*` facts.
+pub(crate) fn kept_vents(facts: &Facts, body: &Address) -> Vec<sse_surface::vents::KeptVent> {
+    let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
+    facts
+        .iter()
+        .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
+        .filter_map(|(a, r)| {
+            Some(sse_surface::vents::KeptVent {
+                key: sse_surface::vents::key_of(a.last().key())?,
+                power_w: num(r, "vent.power")?,
+                kind: match r.get("vent.kind")? {
+                    Value::Text(t) => t.clone(),
+                    _ => return None,
+                },
+                plume_height_m: num(r, "vent.plume_height").unwrap_or(0.0),
+                ring_radius_m: num(r, "vent.ring_radius").unwrap_or(0.0),
+                patera_radius_m: num(r, "vent.patera_radius").unwrap_or(0.0),
+            })
+        })
+        .collect()
 }
 
 /// A world's one ground atlas at `level` (track GA), from the kernel's store
@@ -2166,6 +2193,8 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("snow", 1, false),
     ("dust", 1, false),
     ("sand", 1, false),
+    ("plume_s", 1, false),
+    ("plume_so2", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2180,7 +2209,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 16] = [
+    let chans: [(&str, Vec<u8>); 18] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2211,6 +2240,8 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
         ("sand", take(&mut t.sand)),
+        ("plume_s", take(&mut t.plume_s)),
+        ("plume_so2", take(&mut t.plume_so2)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
