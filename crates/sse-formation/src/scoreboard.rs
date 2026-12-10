@@ -68,6 +68,8 @@ struct Sample {
     giant: bool,
     hot: bool,
     giant_cores: Vec<f64>,
+    /// Eccentricities of RV-like giants (over 50 Earth masses, 0.1 to 5 AU).
+    giant_e: Vec<f64>,
     close: Vec<Close>,
     ratios: Vec<f64>,
     hill: Vec<f64>,
@@ -126,6 +128,9 @@ fn sun_like(n: u64) -> Sample {
         let period = period_days(w.a_au, 1.0);
         if w.is_giant() {
             s.giant_cores.push(w.solid_earth());
+        }
+        if w.is_giant() && w.mass_earth() > 50.0 && w.a_au > 0.1 && w.a_au < 5.0 {
+            s.giant_e.push(w.e);
         }
         if period < 5.0 && (10.0..100.0).contains(&w.mass_earth()) {
             s.hot_neptunes += 1;
@@ -379,6 +384,18 @@ pub fn board(n: u64) -> Vec<Row> {
         25.0,
         "median heavy-element mass of a giant, Earth masses",
         "about 10 to 20 (Jupiter and Saturn interiors; Bitsch et al. 2019, A&A 623, A88)",
+    );
+    let ge: Vec<f64> = samples
+        .iter()
+        .flat_map(|s| s.giant_e.iter().copied())
+        .collect();
+    row(
+        "giant_mean_eccentricity",
+        ge.iter().sum::<f64>() / (ge.len().max(1) as f64),
+        0.12,
+        0.35,
+        "mean eccentricity of giants over 50 Earth masses at 0.1 to 5 AU, after the violent phase",
+        "Beta(0.867, 3.03), mean 0.22 (Kipping 2013, MNRAS 434, L51)",
     );
     let g0 = count(&|s| s.giant_growth) / nf;
     let gu = giant_share(2, 1.0, 0.3, n);

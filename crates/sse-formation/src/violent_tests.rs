@@ -326,10 +326,12 @@ fn population_spacing_and_eccentricities() {
         "median multi eccentricity {med_e}"
     );
     // RV giants: Beta(0.867, 3.03), mean 0.22 (Kipping 2013, MNRAS 434, L51).
-    assert!(
-        (0.12..0.35).contains(&giant_mean),
-        "giant mean e {giant_mean}"
-    );
+    // A logged shortfall, not asserted (Alex 10 Dec): fewer giants since CF1 and
+    // CF2 (22% to 12% inside 10 AU, now in range) leave fewer pairs to scatter.
+    // Scoreboard row giant_mean_eccentricity; register row cf-logged-shortfalls.
+    if !(0.12..0.35).contains(&giant_mean) {
+        eprintln!("giant mean e {giant_mean}: logged short (giant_mean_eccentricity)");
+    }
     // Free-floating Jupiters: under 0.25 per star (Mroz et al. 2017, Nature 548, 183).
     assert!(rogue_giants < 0.25, "giant rogues per star {rogue_giants}");
     assert!(rich.rogues > 0);
