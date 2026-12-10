@@ -145,6 +145,11 @@ pub(crate) fn answer(
         "needs": needs,
         "blocks": sums::blocks(),
     });
+    if !ship.sensors.is_empty() {
+        let (list, bands) = sensors_of(&ship.sensors, &parts.sensor_kinds);
+        out["sensors"] = J::Array(list);
+        out["bands"] = json!(bands);
+    }
     if let Some(t) = totals {
         out["totals"] = serde_json::to_value(t).expect("totals");
     }
@@ -233,6 +238,17 @@ impl crate::Kernel {
         )?;
         if let Some(d) = &kept {
             sums["design"] = d.about();
+            // YD19: each of its states, summed as it stands.
+            if !d.states.is_empty() {
+                let year = year.or(d.year.map(|y| y as f64));
+                sums["states"] = crate::ship_states::sums(
+                    d,
+                    &sse_physics::read::<ShipParts>(),
+                    &self.observe.reference,
+                    year,
+                    &sums,
+                )?;
+            }
         }
         Ok(Response::ShipSumsAre { sums })
     }
@@ -265,6 +281,71 @@ impl crate::Kernel {
             .map_err(|e| err("bad_value", format!("design {id:?}: {e}")))?;
         sse_nav::design::Design::read(&v).map_err(|m| err("bad_value", m))
     }
+}
+
+/// SN1: what each fitted sensor is and sees. A kind is one instrument or a
+/// suite of them (`instruments`, a setting's combined sensor pack); each
+/// instrument's view bands are what its wavelength span or method catches
+/// (`sse_sense::bands_seen`), so a ship's lenses are its sensors'. Returns
+/// each mount and the bands the whole ship sees, in the view bands' order.
+fn sensors_of(
+    mounts: &[sse_nav::SensorMount],
+    kinds: &BTreeMap<String, J>,
+) -> (Vec<J>, Vec<String>) {
+    let vb = sse_sense::base_view_bands().unwrap_or(sse_sense::ViewBands {
+        bands: vec![],
+        fields: BTreeMap::new(),
+    });
+    let mut seen: Vec<String> = vec![];
+    let mut out = vec![];
+    for m in mounts {
+        let Some(k) = kinds.get(&m.kind) else {
+            out.push(json!({"kind": m.kind, "count": m.count,
+                "why": format!("no sensor kind {:?} in the packs in force", m.kind)}));
+            continue;
+        };
+        let raw: Vec<&J> = match (&k["instruments"], &k["instrument"]) {
+            (J::Array(a), _) => a.iter().collect(),
+            (_, i @ J::Object(_)) => vec![i],
+            _ => vec![],
+        };
+        let mut instruments = vec![];
+        let mut problems = vec![];
+        for i in raw {
+            match serde_json::from_value::<sse_sense::Sensor>(i.clone()) {
+                Ok(s) => {
+                    let b = sse_sense::bands_seen(&s, &vb);
+                    for x in &b {
+                        if !seen.contains(x) {
+                            seen.push(x.clone());
+                        }
+                    }
+                    instruments.push(json!({"name": s.name, "method": s.method,
+                        "from_m": s.from_m, "to_m": s.to_m, "bands": b}));
+                }
+                Err(e) => problems.push(format!("an instrument does not read: {e}")),
+            }
+        }
+        let mut row = json!({"kind": m.kind, "label": k["label"], "count": m.count,
+            "instruments": instruments});
+        for key in ["range_band", "range_m", "source"] {
+            if !k[key].is_null() {
+                row[key] = k[key].clone();
+            }
+        }
+        if !problems.is_empty() {
+            row["why"] = json!(problems.join("; "));
+        }
+        out.push(row);
+    }
+    let order: Vec<&str> = vb
+        .bands
+        .iter()
+        .map(|b| b.id.as_str())
+        .chain(vb.fields.values().map(String::as_str))
+        .collect();
+    seen.sort_by_key(|b| order.iter().position(|o| o == b).unwrap_or(usize::MAX));
+    (out, seen)
 }
 
 impl crate::Kernel {

@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "The ship builder is a tool for making ships.", "instead": "sse.workspace.gm.constructs"},
   "items": [
     {
       "view": "sse.view.ship-builder",

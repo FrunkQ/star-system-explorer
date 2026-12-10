@@ -289,7 +289,6 @@ test("a place nobody listens for any more reads no further step and no dome (a c
   assert.deepEqual(asks, ["stars 4 behind:true"], "the first step, asked behind clicks; nothing after the view left");
   // A view that asks again picks up from what is kept.
   const k = await store.untilDome(reader, "sys");
-  // The first step comes with the world pictures; the rest of the sky is the backdrop's (behind the pictures too).
-  assert.deepEqual(asks, ["stars 4 behind:true", "stars 6.5 behind:backdrop", "glow", "galaxies 10 behind:backdrop"]);
+  assert.deepEqual(asks, ["stars 4 behind:true", "stars 6.5 behind:true", "glow", "galaxies 10 behind:true"]);
   assert.ok(k.galaxies);
 });

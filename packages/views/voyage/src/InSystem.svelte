@@ -372,6 +372,8 @@
     aim = p.default_aim;
   }
   let flyNote = $state<string | null>(null);
+  // The course the flight computer shows (recommended, or opened in full), drawn on the map (FL3).
+  let shownCourse = $state.raw<Course | null>(null);
   let committing = $state(false);
   /** Fly this (TV15): the chosen course committed through the one door (`flyParty`, kernel `commit_flight`). */
   async function flyCourse(row: CourseRow, cand: Course | undefined, _rp: RoutePlan) {
@@ -579,6 +581,7 @@
       worldName={nameOf((purpose === "move" ? moveWorld : to) ?? "")}
       placesAsk={purpose === "move" ? moveAsk : !live && computerOn ? placesAsk : null}
       picked={purpose === "move" ? null : placeKey}
+      course={purpose !== "move" && computerOn && !live ? (shownCourse?.track ?? null) : null}
       {gm}
       moving={moveName}
       onworld={(a) => (purpose === "move" ? fromScene.bodies.some((b) => b.address === a) && (moveWorld = a) : pickOnMap(a))}
@@ -635,7 +638,7 @@
     {#if !live && computerOn}
       <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
       {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}
-      <FlightComputer {ctx} ask={computerAsk} nav={fromScene.nav} {nameOf} starName={scene.subjects.find((x) => x.kind === "star" && !x.orbit)?.label} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} />
+      <FlightComputer {ctx} ask={computerAsk} nav={fromScene.nav} {nameOf} starName={scene.subjects.find((x) => x.kind === "star" && !x.orbit)?.label} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} oncourse={(c) => (shownCourse = c)} />
       <h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>
     {/if}
     {#if !live}

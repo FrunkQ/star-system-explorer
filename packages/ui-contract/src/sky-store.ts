@@ -413,7 +413,7 @@ export class SkyStore {
     const bands = [SKY_BLUE, SKY_EYE];
     let kept = have;
     if (!kept.glow) {
-      const g = await r.skyGlow({ behind: "backdrop", ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
+      const g = await r.skyGlow({ behind: true, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
       if (!g.ok) throw new Error(g.message);
       const raw = g.glow as { nside: number; bands: { band: string; mag_arcsec2: number[] }[] };
       const glow: KeptGlow = { nside: raw.nside, mag_arcsec2: Object.fromEntries(raw.bands.map((b) => [b.band, Float32Array.from(b.mag_arcsec2)])), at_ms: now() };
@@ -423,7 +423,7 @@ export class SkyStore {
     }
     if (!this.#heard(key)) return;
     if (!kept.galaxies) {
-      const s = await r.skyFromHere({ behind: "backdrop", ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
+      const s = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
       if (!s.ok) throw new Error(s.message);
       const list = ((s.sky as { galaxies?: RawGalaxy[] }).galaxies ?? []).filter((g) => Array.isArray(g.dir));
       kept = { ...(this.#kept.get(key) ?? kept), galaxies: readGalaxies(list, bands, now()) };
@@ -433,7 +433,7 @@ export class SkyStore {
     // Y5n2: the glowing regions last, on their own read (about as long as the naked-eye stars'), so the band and
     // galaxies are not held back for them; the dome is baked again when they come.
     if (!this.#heard(key)) return;
-    const n = await r.skyFromHere({ behind: "backdrop", ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true });
+    const n = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true });
     if (!n.ok) throw new Error(n.message);
     const nebulae = ((n.sky as { nebulae?: RawNebula[] }).nebulae ?? []).filter((x) => Array.isArray(x.dir));
     kept = { ...(this.#kept.get(key) ?? kept), nebulae: readNebulae(nebulae, now()) };
@@ -451,8 +451,7 @@ export class SkyStore {
       if (reached >= limit) continue;
       if (reached > -Infinity && !this.#heard(key)) break;
       reached = limit;
-      // The first step comes with the world pictures, so there is a sky at once; the fainter steps are the backdrop's.
-      const ask = { behind: limit === SKY_STEPS[0] ? true : ("backdrop" as const), limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
+      const ask = { behind: true, limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
       const t0 = now();
       const prev = this.#kept.get(key);
       let kept: KeptSky;

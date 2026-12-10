@@ -2371,7 +2371,8 @@ pub enum Request {
     },
     /// The Window (V8): what a `sensor` (`eye`, `binoculars`, `telescope` in
     /// base-nav) picks up at `at_s` from beside body `from`, or from the point
-    /// `at_au` around the star, in a NAV `fixture` or inline `nav` system:
+    /// `at_au` around the star, or `offset_au` from body `from` (a moon's
+    /// place), in a NAV `fixture` or inline `nav` system:
     /// each object's sky position, size, brightness, phase, whether it is
     /// seen and whether its disc shows. Read only.
     #[op(
@@ -2396,6 +2397,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         at_au: Option<[f64; 3]>,
+        /// With `from`: stand this far from the body's centre (au, the
+        /// ecliptic frame) instead of just beside it, so the body is seen:
+        /// a moon's place round its planet (NAV carries no moons).
+        #[serde(default)]
+        #[ts(optional)]
+        offset_au: Option<[f64; 3]>,
         #[serde(default)]
         #[ts(optional)]
         sensor: Option<String>,
@@ -3706,6 +3713,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         depart_s: Option<f64>,
+        /// The longest each stop may wait for its window, days (default: the
+        /// pack's in-system window). A shorter wait is a narrower, quicker search.
+        #[serde(default)]
+        #[ts(optional)]
+        window_days: Option<f64>,
+        /// Judge each stop as one leg straight there, with no refuelling
+        /// stops between (as `fly` commits them); a much smaller search.
+        #[serde(default)]
+        #[ts(optional)]
+        direct: Option<bool>,
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
@@ -3793,6 +3810,70 @@ pub enum Request {
         construct: String,
         #[ts(type = "unknown[]")]
         legs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// RO1 (ship roles design 4.2): fly a construct through `stops` in
+    /// one step. Each leg is planned as `plan_route` plans it (the drive's
+    /// course from the planner's candidates), the whole itinerary is judged
+    /// by `can_fly`, and the legs are written by the same code as
+    /// `commit_flight`, back to back: a stop's hold is its `hold_days`
+    /// stretched by the ship's slack (1 less `ship.discipline`, from the
+    /// ship, else its `ship.owner`, else 0.5) times a keyed draw on the
+    /// universe seed, the ship's address and its stop count. Only stopped
+    /// time stretches. A no from `can_fly`, or a leg longer than
+    /// `max_leg_days`, flies nothing and says why. The answer is
+    /// `commit_flight`'s flight, the verdict and each stop's hold.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        gm,
+        touches = "flights system record",
+        answers = "flown",
+        edge = "one route plan and one can_fly search per stop, then commit_flight's solves and events"
+    )]
+    Fly {
+        construct: String,
+        /// A ship template id or a ship record, as `can_fly` takes it (the
+        /// GM's own numbers). Absent: the construct's own ship, from its
+        /// `construct.design` (summed as `ship_sums` sums it) or its
+        /// `construct.nav_ship` template.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<serde_json::Value>,
+        /// Where it starts (a body address or name).
+        from: String,
+        /// The stops in order: `{to, aim?, hold_days?}` (aim hold, dock, land or fly_past; a fly-past never holds).
+        #[ts(
+            type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\", hold_days?: number }>"
+        )]
+        stops: Vec<serde_json::Value>,
+        /// `fastest`, `balanced` (the default) or `thrifty`: the planner's course for each leg.
+        #[serde(default)]
+        #[ts(optional)]
+        drive: Option<String>,
+        /// The longest leg it takes, waiting included, days.
+        #[serde(default)]
+        #[ts(optional)]
+        max_leg_days: Option<f64>,
+        /// When it is free to leave the first place (universe seconds).
+        depart_s: i64,
+        /// The thrust for torch legs, g (as `commit_flight`).
         #[serde(default)]
         #[ts(optional)]
         accel_g: Option<f64>,
@@ -3994,14 +4075,18 @@ pub enum Request {
         at_s: Option<i64>,
     },
     /// Set the campaign's now (`campaign.now_s` on the universe root, a
-    /// `time.campaign_now` event). It moves forwards or back.
+    /// `time.campaign_now` event). It moves forwards or back. Moving it
+    /// forwards runs every program due by the new now (RO2: a `wake_s` at
+    /// or before it), in order of time then address, each at its own wake
+    /// second; a tick may wake again inside the span and is taken in turn.
+    /// At most the stack's tick budget per move; `left` says what remains.
     #[op(
-        trivial,
+        light,
         writes,
         door = "shared",
-        touches = "clock record",
+        touches = "clock record flights",
         answers = "campaign_now_is",
-        edge = "one universe event"
+        edge = "one universe event, then one tick per due program (each a fly's plans and solves), at most the tick budget"
     )]
     SetCampaignNow { at_s: i64 },
     /// The campaign's now (absent if never set).
@@ -5050,6 +5135,21 @@ pub enum Request {
         edge = "draws the star once and stores its whole description in the record"
     )]
     PromoteStar { address: String },
+    /// Keep a stub through the one collapse engine (R0): it is written to the
+    /// record once, as one record shape at every level, and read back from
+    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
+    /// again for a reason already held writes nothing. Stars only so far.
+    #[op(
+        medium,
+        writes,
+        door = "shared",
+        touches = "sky system record",
+        gm,
+        answers = "thing_kept",
+        edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
+    )]
+    KeepThing { address: String, reason: String },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     #[op(
@@ -5573,6 +5673,12 @@ pub struct TileRequest {
     pub level: u8,
     pub x: u32,
     pub y: u32,
+    /// A coarse tile: this many samples a side, fewer than the atlas's own
+    /// (a quick first picture of the same ground, drawn while the full tile
+    /// is read). None: the atlas's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub samples: Option<u32>,
 }
 
 /// Every op with its cost class and edge behaviour, from the op table.
@@ -6711,6 +6817,20 @@ pub enum Response {
         flight: serde_json::Value,
         record_hash: String,
     },
+    /// `fly`: `commit_flight`'s flight, `can_fly`'s verdict, each stop's
+    /// hold (`{to, arrive_s, hold_s, slack_s, leave_s}`), the slack used and
+    /// where it came from, and the record's hash after.
+    Flown {
+        #[ts(type = "unknown")]
+        flight: serde_json::Value,
+        #[ts(type = "unknown")]
+        verdict: serde_json::Value,
+        #[ts(type = "unknown")]
+        holds: serde_json::Value,
+        slack: f64,
+        slack_from: String,
+        record_hash: String,
+    },
     /// `change_flight`: `{change, withdrawn, written, does?, risk?,
     /// flight_id?}`, and the record's hash after.
     FlightChanged {
@@ -6776,6 +6896,18 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         state_hash: Option<String>,
+        /// RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        ran: Option<Vec<serde_json::Value>>,
+        /// RO2: ticks still due when the move's budget ran out (run them with another move to the same now).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        left: Option<u32>,
+        /// RO2: the record after the programs ran.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        record_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
     CalendarIs {
@@ -7261,6 +7393,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_thing`: the kept record's level, how it came to be and every reason
+    /// it is kept; `new` is false when nothing was written.
+    ThingKept {
+        address: String,
+        level: String,
+        how: String,
+        kept_by: Vec<String>,
+        new: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `atmosphere_advice`: `{body, says, redox_iw, redox_from (formation,
