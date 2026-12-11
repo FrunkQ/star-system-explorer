@@ -20,7 +20,7 @@ import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
-import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
+import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
@@ -697,7 +697,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       groundMap = c;
       groundLast = null;
       if (!c) return;
-      ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march);
+      ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march, backend === "webgpu" ? KIT_ANISOTROPY : 1);
       scene.add(ground.group);
       castShadows(ground.casters);
     },
