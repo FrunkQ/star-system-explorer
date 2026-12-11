@@ -43,7 +43,18 @@ try {
 
   // An edit on the Edit desk, then Undo from More.
   await desk(gm, "Edit");
-  await gm.locator(MARS).first().tap();
+  // Tapped where a finger would, at Mars's own centre: the chart picks the world whose centre is nearest (checked below
+  // with crowded pins). Not Playwright's tap() on the button: that refuses whenever another pin's button lies over
+  // Mars's centre, and where Ceres stands is a draw, not a measurement (base-sol has no dated phase for it), so it moves
+  // whenever the universe's present is re-based (11 Dec 2026, PR 1027 put its button over Mars on this phone).
+  {
+    await gm.waitForTimeout(1500);
+    const host = await gm.locator("[aria-roledescription='3D chart']").boundingBox();
+    const [x, y] = await gm.locator(`.pin${MARS}`).evaluate((e) => [Number(e.dataset.x), Number(e.dataset.y)]);
+    await gm.touchscreen.tap(host.x + x, host.y + y);
+    await gm.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await gm.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), "Mars", "a tap at Mars's centre picks Mars");
+  }
   const value = () => gm.locator('[data-handle="orbit"] .value').textContent();
   await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   await gm.locator('[data-handle="orbit"]').click();
