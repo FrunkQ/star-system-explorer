@@ -40,6 +40,15 @@
   // The chip says what the fold holds now: the HUD, the field when it is drawn, and in True the lens and the camera.
   const skyOffered = $derived(o.skies.some((x) => !x.unavailable));
   const summary = $derived([`HUD ${o.shown.hud ? "on" : "off"}`, skyOffered && !o.shown.sky ? "Sky off" : null, o.fieldOn ? "Field on" : null, o.lensOn && !o.fieldOn ? lensSaid : null, o.lensOn && o.shown.camera.mode === "manual" ? `Manual ${shutterWords(o.shown.camera.shutter_s)}` : o.lensOn && o.shown.camera.mode === "eye" ? CAMERA_MODE_WORDS.eye : o.lensOn && o.shown.camera.comp_ev !== 0 ? compWords(o.shown.camera.comp_ev) : null].filter(Boolean).join(" · "));
+  // Auto's iris mark (Alex, 9 Dec 2026: "some sort of indication to show on the display that the iris is opening up
+  // in auto mode"): how many stops brighter than a human eye Auto draws the scene, shown once it passes two (a night
+  // side, a cave, deep in a cloud deck). Pressed, it shows the scene as the eye would see it.
+  const overEye = $derived(o.lensOn && o.shown.camera.mode === "auto" && metered?.eye_scale && metered.eye_scale > 0 ? o.shown.camera.comp_ev + Math.log2(1 / metered.eye_scale) : null);
+  const irisShown = $derived(overEye !== null && overEye > 2);
+  const toEye = () => {
+    const { camera: _c, shutter_s: _s, ...rest } = choice;
+    onchange({ ...rest, camera: "eye" });
+  };
   // A choice closes it, as a menu does; so does a press off it, or Escape, which gives the keyboard back to the chip.
   $effect(() => {
     if (!open) return;
@@ -131,6 +140,12 @@
       </div>
     {/if}
   </div>
+  {#if irisShown && overEye !== null}
+    <button type="button" class="iris" data-iris-mark data-over-eye={Math.round(overEye)} title="Auto is opening the camera up to make this readable. Press to see it as a human eye would." onclick={toEye}>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" /><circle cx="10" cy="10" r={Math.min(7.5, 2 + overEye / 3)} fill="currentColor" opacity="0.35" /></svg>
+      Auto · {Math.round(overEye)} stops brighter than your eye
+    </button>
+  {/if}
   {#if legend}<p class="legend" data-composite-legend data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
   {#if o.shown.seen === "free" && o.turnable}<p class="hint" data-free-hint>{FREE_HINT}</p>{/if}
 </div>
@@ -284,5 +299,17 @@
   }
   .ticks.dim label {
     opacity: 0.6;
+  }
+  .iris {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: var(--sse-line) solid var(--sse-ink-muted);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    font-size: 12px;
+    cursor: pointer;
   }
 </style>
