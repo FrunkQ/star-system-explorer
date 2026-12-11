@@ -12,7 +12,7 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import { APP_VERSION } from "./share.svelte.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
@@ -798,7 +798,7 @@
     saveTimer = setTimeout(async () => {
       const save = await currentSave();
       if (!save) return;
-      const bad = writeStored(await slimSave(save));
+      const bad = await keepSave(save);
       saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
@@ -1003,7 +1003,7 @@
     const opened = { ...rest, campaign: got.save.campaign ?? { id: newCampaignId() } };
     const taken = await takeAssetsSection(assets, opened.campaign.id);
     if (taken.refused.length) return void (offered = { ...offered, problems: [`${taken.refused.length} of its pictures do not match their fingerprints (damaged): ${taken.refused.join(", ")}`], save: null });
-    const bad = writeStored(await slimSave(opened));
+    const bad = await keepForReload(opened);
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
