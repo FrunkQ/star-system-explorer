@@ -42,7 +42,7 @@ const earth: Reading = {
   segments: [
     { id: "size", symbol: "3", value: 3, why: { kind: "authored", field: "traveller.code.size", physics: "8" } },
     { id: "starport", symbol: "A", value: 10, why: { kind: "authored", field: "traveller.code.starport", physics: null } },
-    { id: "atmosphere", symbol: "6", value: 6, why: { kind: "classified", label: label("traveller.atmosphere/06"), defaulted: ["atmosphere.pp.so2"] } },
+    { id: "atmosphere", symbol: "6", value: 6, why: { kind: "classified", label: label("traveller.atmosphere/06"), defaulted: ["atmosphere.partial_pressure.so2"] } },
     { id: "hydrographics", symbol: "7", value: 7, why: { kind: "classified", label: { ...label("traveller.hydrographics/07", 0.62), kept_by_stickiness: true } } },
     { id: "population", symbol: "9", value: 9, why: { kind: "classified", label: label("traveller.population/09") } },
     { id: "tech", symbol: "?", value: null, why: { kind: "unclassified", label: { ...label("traveller.tech/09"), base: null, fit: 0, nearest: [{ class: "traveller.tech/09", fit: 0.4, depth: 1, limiting: { axis: "traveller.tech", fit: 0.4, value: 8.5, change_to_core: 0.5 }, axes: [] }] } } },
@@ -119,8 +119,8 @@ test("a Traveller sheet: lines in layout order, every digit with its why", () =>
   assert.equal(by.size!.why, "Set by hand (traveller.code.size); physics says 8, size 8 (about 12,800 km across). The hand-set code and the physics disagree.");
   assert.equal(by.starport!.disagrees, false);
   assert.equal(by.starport!.why, "Set by hand (traveller.code.starport); the physics gives no reading here.");
-  assert.match(by.atmosphere!.why, /^Classified as atmosphere 6 \(.+\), full fit\. Defaulted \(absent, read at the axis's stated value\): atmosphere\.pp\.so2\.$/);
-  assert.deepEqual(by.atmosphere!.defaulted, ["atmosphere.pp.so2"]);
+  assert.match(by.atmosphere!.why, /^Classified as atmosphere 6 \(.+\), full fit\. Defaulted \(absent, read at the axis's stated value\): atmosphere\.partial_pressure\.so2\.$/);
+  assert.deepEqual(by.atmosphere!.defaulted, ["atmosphere.partial_pressure.so2"]);
   assert.match(by.hydrographics!.why, /, fit 0\.62; kept from before although another class now fits better\.$/);
   assert.equal(by.tech!.why, "Unclassified (?): no class fits. Nearest is tech level 9, fit 0.40; traveller.tech is 8.5 and needs +0.5 to reach it.");
   assert.equal(by.pop_mult!.why, "Leading digit of settlements.population, 8.1 × 10^9, at the power of ten the sheet settled.");
@@ -174,6 +174,6 @@ test("the Traveller pack gives two sheets, and a value segment says it was read 
   assert.match(whySentence(g, ext), /body\.surface_gravity is 9\.807, over g0 from the data sheet\. Never rolled\./);
   const d = { id: "diameter_km", symbol: "12740", value: 12742, why: { kind: "value" as const, field: "body.radius", value: 6371000 } };
   assert.match(whySentence(d, ext), /times 0\.002/);
-  const none = { id: "oxygen", symbol: "?", value: null, why: { kind: "value" as const, field: "atmosphere.pp.o2" } };
+  const none = { id: "oxygen", symbol: "?", value: null, why: { kind: "value" as const, field: "atmosphere.partial_pressure.o2" } };
   assert.match(whySentence(none, ext), /does not have yet/);
 });

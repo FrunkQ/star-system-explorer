@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
 use sse_core::math as m;
-use sse_core::quantity::consts::{AU, G, GM_EARTH, GM_SUN, L_SUN, R_EARTH};
+use sse_core::quantity::consts::{AU, G, GM_EARTH, GM_SUN, JULIAN_YEAR, L_SUN, R_EARTH};
 use sse_core::{Dimension as D, Quantity};
 use sse_flow::{Context, Flow, InputValue, SourceLabel};
 use sse_pack::PackManifest;
@@ -265,7 +265,7 @@ impl Model {
         put(&mut f, "orbit.eccentricity", c.ecc);
         put(&mut f, "planet.insolation", flux_e * I_EARTH);
         put(&mut f, "planet.equilibrium_temperature", teq);
-        put(&mut f, "planet.bond_albedo", c.albedo);
+        put(&mut f, "body.albedo", c.albedo);
         put(&mut f, "system.age", sys.age_gyr * GYR_S);
         for (k, v) in [
             ("metal", c.metal),
@@ -292,8 +292,16 @@ impl Model {
         put(&mut f, "planet.surface_temperature", tsurf);
         put(&mut f, "atmosphere.surface_pressure", p_pa);
         put(&mut f, "atmosphere.infrared_optical_depth", tau);
-        put(&mut f, "atmosphere.pp.o2", frac(c.pp_o2_bar) * p_bar);
-        put(&mut f, "atmosphere.pp.co2", frac(c.pp_co2_bar) * p_bar);
+        put(
+            &mut f,
+            "atmosphere.partial_pressure.o2",
+            frac(c.pp_o2_bar) * p_pa,
+        );
+        put(
+            &mut f,
+            "atmosphere.partial_pressure.co2",
+            frac(c.pp_co2_bar) * p_pa,
+        );
         f.insert(
             "atmosphere.main".into(),
             Value::Text(if has_air {
@@ -306,9 +314,12 @@ impl Model {
         let column_g_cm2 = if g > 0.0 { p_pa / g / 10.0 } else { 0.0 };
         put(
             &mut f,
-            "surface.radiation_dose",
-            s.dose_free_msv_yr * m::exp(-column_g_cm2 / s.dose_attenuation_g_cm2)
-                + s.dose_ground_msv_yr,
+            "surface.radiation_dose_rate",
+            // mSv/yr to the fact table's Sv/s.
+            (s.dose_free_msv_yr * m::exp(-column_g_cm2 / s.dose_attenuation_g_cm2)
+                + s.dose_ground_msv_yr)
+                * 1e-3
+                / JULIAN_YEAR,
         );
         // Where the surface liquid is liquid.
         let (liquid, ice) = if c.liquid_kind == "methane" {

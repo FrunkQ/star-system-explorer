@@ -553,8 +553,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         f(spec.age_myr * 1.0e6 * JULIAN_YEAR),
     );
     row.insert(
-        "system.birth_year".to_string(),
-        Value::Int(i128::from(spec.birth_year)),
+        BIRTH_FIELD.to_string(),
+        Value::Int(i128::from(spec.birth_s)),
     );
     row.insert("star.metallicity_z".to_string(), f(h.inheritance.z));
     row.insert("system.pipeline".to_string(), t(&run.pipeline));
@@ -789,31 +789,35 @@ fn adopted_v3(ch: &Chronicle, system: &Address) -> bool {
         .any(|e| e.body.kind == ADOPT_V3 && e.body.subject.contains(system))
 }
 
-/// A Julian year in whole seconds (the sheet's, exact).
-use sse_core::time::YEAR_S;
-
-/// The real-sky anchor on a star's row (`time.j2000_s`, RW17), whole seconds.
-fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
-    match row.get(crate::motion::ANCHOR_FIELD)? {
-        Value::Int(i) => i64::try_from(*i).ok(),
-        _ => None,
-    }
+/// The real-sky anchor on a star's row (RW17): its J2000.0 as a universe
+/// second, whole.
+pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
+    crate::motion::anchor_from(row.get(crate::motion::ANCHOR_FIELD)?)
 }
 
+/// The written fact of a system's birth: whole seconds from the origin
+/// (time design section 4).
+pub const BIRTH_FIELD: &str = "system.birth";
+
 /// The universe second a system was born (time design section 4,
-/// `system.birth_s`; TP2's first slice, reported, not yet a written fact):
-/// its spec's birth year in whole seconds. A screen that counts a system's
-/// time from its star's birth draws universe second `birth_s + age`.
+/// `system.birth`). A screen reads a star's age at a date as the date
+/// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
-    spec.birth_year.checked_mul(YEAR_S)
+    Some(spec.birth_s)
+}
+
+/// A system's own present: the universe second its facts describe (its
+/// birth plus its age then).
+pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
+    sse_time::branch::universe_time(spec, spec.age_myr).s
 }
 
 /// A `SystemSpec` from facts: the star is the body with a temperature and a
 /// mass and no host; planets are the bodies whose `orbit.host` is that star.
-/// Universe time "now" is `system.now_year`, else the year of the real-sky
-/// anchor its star carries (`time.j2000_s`: a measured system's `system.age`
-/// is its age at that date), else the origin; birth is now minus
-/// `system.age` unless `system.birth_year` is set.
+/// Its present (the date its facts describe) is the real-sky anchor its
+/// star carries (the anchor fact: a measured system's `system.age` is its age
+/// at that date), else the universe's present (`present_s`); birth is that
+/// minus `system.age` in whole years unless `system.birth` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
@@ -824,17 +828,12 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
             && r.contains_key("body.mass")
             && !r.contains_key("orbit.host")
     })?;
-    let now_year = row
-        .get("system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .or_else(|| anchor_s(star_row).map(|s| s.div_euclid(YEAR_S)))
-        .unwrap_or(0);
-    let birth_year = row
-        .get("system.birth_year")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .unwrap_or(now_year - m::round(age_myr * 1.0e6) as i64);
+    let present = anchor_s(star_row).unwrap_or_else(crate::clock::present_s);
+    let birth_s = match row.get(BIRTH_FIELD) {
+        Some(Value::Int(i)) => i64::try_from(*i).ok(),
+        _ => None,
+    }
+    .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
     let star_mass = as_f64(&star_row["body.mass"])? / M_SUN_KG;
     let z = row
         .get("star.metallicity_z")
@@ -873,7 +872,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
                 // and the catalogue (base-sol's Earth) write how much surface
                 // water in Earth oceans. Either one means seas the star can boil.
                 oceans: r.get("body.oceans") == Some(&Value::Bool(true))
-                    || r.get("body.surface_water_oceans")
+                    || r.get("hydrosphere.water_mass")
                         .and_then(as_f64)
                         .is_some_and(|x| x > 0.0),
             })
@@ -887,7 +886,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         star_mass,
         z,
         age_myr,
-        birth_year,
+        birth_s,
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
@@ -990,11 +989,7 @@ fn shade_of(
                     label: format!("{}'s shadow", name(host, hr)),
                     radius_m: rp,
                     orbit_m: d,
-                    equator_tilt_deg: Some(
-                        deg(hr, "body.obliquity")
-                            .or_else(|| deg(hr, "body.axial_tilt"))
-                            .unwrap_or(0.0),
-                    ),
+                    equator_tilt_deg: Some(deg(hr, "body.obliquity").unwrap_or(0.0)),
                     inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
                 });
             }
@@ -1185,8 +1180,13 @@ fn bodies_from_facts(
         let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
         // Imports carry surface water in Earth oceans; formation adoption
         // carries only whether there are oceans (one Earth ocean then).
-        let oceans = match r.get("body.surface_water_oceans").and_then(as_f64) {
-            Some(x) => x.max(0.0),
+        // The fact holds kg; the spec counts Earth oceans.
+        let oceans = match r.get("hydrosphere.water_mass").and_then(as_f64) {
+            Some(x) => {
+                x.max(0.0)
+                    / sse_physics::constant_or_base("M_ocean_earth")
+                        .expect("sheet row M_ocean_earth")
+            }
             None if r.get("body.oceans") == Some(&Value::Bool(true)) => 1.0,
             None => 0.0,
         };
@@ -1199,7 +1199,7 @@ fn bodies_from_facts(
             .filter(|x| (0.0..1.0).contains(x));
         let albedo = measured_albedo.unwrap_or(s.albedo_default);
         let greenhouse = if oceans > 0.0 { s.greenhouse_k } else { 0.0 };
-        let t_eq = teff * m::sqrt(r_star / (2.0 * a_star)) * m::pow(1.0 - albedo, 0.25);
+        let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
         // air's warming as a ratio to equilibrium (the grey factor
@@ -1228,7 +1228,6 @@ fn bodies_from_facts(
         };
         let pressure_pa = r
             .get("atmosphere.surface_pressure")
-            .or_else(|| r.get("body.surface_pressure"))
             .and_then(as_f64)
             .unwrap_or(0.0)
             .max(0.0);
@@ -1273,7 +1272,7 @@ fn bodies_from_facts(
             star_z: Some(spec.z),
             // GH1: a giant's measured own heat; else its cooling's.
             own_heat_w_m2: r
-                .get("interior.internal_heat_flux")
+                .get("interior.heat_flow")
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
@@ -1332,16 +1331,11 @@ fn bodies_from_facts(
                 .map(|t| t / 3600.0),
             obliquity_deg: r
                 .get("body.obliquity")
-                .or_else(|| r.get("body.axial_tilt"))
                 .and_then(as_f64)
                 .map(|x| x * 180.0 / m::PI),
             spin_source: r
                 .keys()
-                .any(|k| {
-                    k.starts_with("body.rotation_period")
-                        || k.starts_with("body.obliquity")
-                        || k.starts_with("body.axial_tilt")
-                })
+                .any(|k| k.starts_with("body.rotation_period") || k.starts_with("body.obliquity"))
                 .then(|| {
                     if r.keys()
                         .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
@@ -1457,7 +1451,23 @@ fn equilibrium_of(
         .and_then(as_f64)
         .filter(|x| (0.0..1.0).contains(x))
         .unwrap_or(s.albedo_default);
-    (a > 0.0).then(|| teff * m::sqrt(r_star / (2.0 * a)) * m::pow(1.0 - albedo, 0.25))
+    (a > 0.0).then(|| bare_temperature_k(teff, r_star, a, albedo))
+}
+
+/// How warm a bare world `a_m` from a star of radius `r_star_m` and
+/// effective temperature `teff_k` is, K, with Bond albedo `albedo` (BE6):
+/// the star's light from `sse.star.luminosity`, spread through the light door
+/// by the law in force, and the bare temperature from the block in force
+/// (`sse_physics::warmth::bare_k`). No light known is no warmth.
+fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
+        return 0.0;
+    };
+    let s = sse_light_door::Door::open().whole_w_m2(
+        &[sse_light_door::Source::new(l_w, a_m)],
+        &sse_surface::starlight::law_in_force,
+    );
+    sse_physics::warmth::bare_k(s, albedo)
 }
 
 /// The facts as their catalogued events left them: only events with
@@ -1579,22 +1589,18 @@ pub(crate) fn worlds_at(
     s: &sse_surface::SurfaceSettings,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
-    let now_s = all
-        .get(system, "system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64 * YEAR_S);
     // Once the one clock has moved this system (its own age shift, or campaign
     // time elapsed), "now" is its present on its own dates, not the latest
     // event: a kept look-ahead's future must not read as the present.
     let moved =
         crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
-    let present_s = match (at_s, now_s) {
-        (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
+    let present_s = match at_s {
+        None if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
             .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
-    let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);
+    let at_s = at_s.or(present_s).unwrap_or(i64::MAX);
     let mut st = ch.state_at(UniverseTime::seconds(at_s));
     // Paste support: a withdrawn body (or system) is not there.
     crate::withdraw::drop_withdrawn(&mut st.facts);
@@ -1640,8 +1646,7 @@ pub(crate) fn worlds_at(
     };
     let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
-            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
-            (a as f64 / sse_core::sheet::YR_JULIAN - now_year) / 1.0e9
+            a.saturating_sub(present_of(sp)) as f64 / sse_core::sheet::YR_JULIAN / 1.0e9
         }
         _ => 0.0,
     };
@@ -1676,7 +1681,7 @@ pub(crate) fn worlds_at(
     }
     let spec = spec.map(|mut sp| {
         sp.age_myr += age_shift + elapsed;
-        sp.birth_year -= m::round(age_shift * 1.0e6) as i64;
+        sp.birth_s = sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
         if run.is_some() {
             if let Some(z) = all.get(system, "star.metallicity_z").and_then(as_f64) {
                 sp.z = z;
@@ -1715,9 +1720,11 @@ pub(crate) fn atlas_date(
     let yr = sse_core::time::YEAR_S as f64;
     match spec {
         Some(sp) => {
-            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
+            // The system's present in whole seconds, moved by the span to the
+            // snapped age (a difference, so the double holds only that).
             let snapped = sse_surface::detail::orbit_epoch_gyr((age_gyr + shift_gyr).max(0.0));
-            m::round((now_year + (snapped - age_gyr - fixed_gyr) * 1.0e9) * yr) as i64
+            present_of(sp)
+                .saturating_add(m::round((snapped - age_gyr - fixed_gyr) * 1.0e9 * yr) as i64)
         }
         None => {
             // In whole seconds: a date is never held as a double (TP1).
@@ -1734,9 +1741,7 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
     if at_s != i64::MAX {
         return Some(at_s);
     }
-    spec.map(|sp| {
-        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
-    })
+    spec.map(present_of)
 }
 
 /// TP11 (time scales design section 6, march rule point 1): a system whose
@@ -2150,6 +2155,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("sand", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2164,7 +2170,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 15] = [
+    let chans: [(&str, Vec<u8>); 16] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2194,6 +2200,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("maturity", take(&mut t.maturity)),
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
+        ("sand", take(&mut t.sand)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
@@ -2685,6 +2692,22 @@ pub(crate) fn resolved_system(
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
+                        }
+                        // The liquid lying on its ground and that liquid's own
+                        // optics from the data sheet (sea.rs `optics`: its
+                        // absorption, molecular backscatter, deep colour and
+                        // index), so every picture of the ground colours a sea
+                        // by what it is (Alex 6 Dec, "Liquid may not be
+                        // blue!"); what the sheet lacks is named there, and the
+                        // picture draws that liquid clear.
+                        if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
+                            if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
+                            {
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
+                                sea["liquid"] = serde_json::json!(name);
+                                v["sea"] = sea;
+                            }
                         }
                     }
                 }

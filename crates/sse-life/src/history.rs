@@ -1040,18 +1040,18 @@ pub fn history_model(
 }
 
 /// Write a history's events to the chronicle as derived `life.<kind>`
-/// events, causes linked, dated from the world's birth year.
+/// events, causes linked, dated from the world's birth second.
 pub fn record(
     ch: &mut sse_chronicle::Chronicle,
     h: &LifeHistory,
-    birth_year: i64,
+    birth_s: i64,
 ) -> Result<Vec<ContentHash>, String> {
     use sse_chronicle::{Event, EventBody, Evidence, Payload, Publisher};
     use sse_core::cbor::Value;
     let mut ids: BTreeMap<String, ContentHash> = BTreeMap::new();
     let mut out = vec![];
     for e in &h.events {
-        let at = UniverseTime::years(birth_year + m::round(e.at_myr * 1.0e6) as i64);
+        let at = UniverseTime::at_age_myr(birth_s, e.at_myr);
         let mut data = BTreeMap::new();
         data.insert("why".into(), Value::Text(e.why.clone()));
         data.insert("subject".into(), Value::Text(e.subject.clone()));

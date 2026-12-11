@@ -174,16 +174,18 @@ impl Kernel {
             ));
         }
         let st = u.chronicle.state_at(UniverseTime::seconds(at_s));
-        let rate = match st.get(&s_a, MINING_RATE) {
-            Some(Value::Float(f)) if f.is_finite() && *f > 0.0 => *f,
-            Some(Value::Int(i)) if *i > 0 => *i as f64,
-            _ => {
-                return Err(err(
-                    "no_mining_rate",
-                    format!("{s_a} has no {MINING_RATE} fact (kg an hour): it cannot mine"),
-                ))
-            }
-        };
+        // The fact holds kg/s (the fact table's SI); `mine` counts hours.
+        let rate = 3600.0
+            * match st.get(&s_a, MINING_RATE) {
+                Some(Value::Float(f)) if f.is_finite() && *f > 0.0 => *f,
+                Some(Value::Int(i)) if *i > 0 => *i as f64,
+                _ => {
+                    return Err(err(
+                        "no_mining_rate",
+                        format!("{s_a} has no {MINING_RATE} fact (kg/s): it cannot mine"),
+                    ))
+                }
+            };
         let state = u.record.state_at(UniverseTime::seconds(at_s));
         let natural = natural_kg(u, &b_a, &kind, at_s, &sheet, &kinds, &state)?;
         let held = inventory::Held::at(&state, &b_a, &kind, natural).held_kg();
@@ -1164,14 +1166,37 @@ impl Kernel {
             intent,
             at_s,
             check_only,
+            for_seat,
         }: args::SendIntent,
     ) -> Result<Response, Response> {
         use sse_trigger::intents as si;
         let reg = self.observe.intents.clone();
+        let own = self.own_seat(&reg);
         let u = self.universe()?;
-        let s = si::seats(&reg, &u.record)
-            .into_iter()
-            .find(|x| x.id == seat)
+        // Who is asking, by the one rule: the seat the GM's machine names (it bound that screen to it), else this
+        // kernel's own caller (opened with its rules), else the seat plan's, else the GM's.
+        let named = match for_seat {
+            Some(v) => {
+                let s: si::Seat = serde_json::from_value(v)
+                    .map_err(|e| err("bad_request", format!("for_seat: {e}")))?;
+                if s.id != seat {
+                    return Err(err(
+                        "bad_request",
+                        format!("for_seat is seat {}, not {seat}", s.id),
+                    ));
+                }
+                Some(s)
+            }
+            None => None,
+        };
+        let s = named
+            .or_else(|| (own.id == seat).then(|| own.clone()))
+            .or_else(|| {
+                si::seats(&reg, &u.record)
+                    .into_iter()
+                    .find(|x| x.id == seat)
+            })
+            .or_else(|| (seat == "gm").then(|| si::Seat::gm(&reg)))
             .ok_or_else(|| err("unknown_seat", format!("no seat {seat}")))?;
         let valid = si::validity(&reg, &intent, &u.chronicle, &u.record, &u.root, at_s);
         let decision = si::decide(&reg, &s, &intent, valid);
@@ -1202,7 +1227,13 @@ impl Kernel {
                 }
             }
             si::Decision::Apply => {
-                let (by, applied) = self.apply_intent(&s.id, &intent, at_s, vec![])?;
+                // A program's command is logged as the program's (`program:<seat>`, agreed with the ship roles design
+                // 4.12): replay applies it as recorded and never ticks the program again.
+                let who = match &s.program {
+                    Some(_) => format!("program:{}", s.id),
+                    None => s.id.clone(),
+                };
+                let (by, applied) = self.apply_intent(&who, &intent, at_s, vec![])?;
                 Response::IntentSent {
                     decision: serde_json::to_value(&decision).expect("plain"),
                     applied_by: Some(by),
@@ -1543,6 +1574,7 @@ impl Kernel {
                     intent,
                     at_s,
                     check_only: None,
+                    for_seat: None,
                 })?;
                 if let Response::IntentSent {
                     decision,

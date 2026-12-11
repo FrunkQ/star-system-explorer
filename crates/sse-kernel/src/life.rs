@@ -154,7 +154,7 @@ impl crate::Kernel {
                 .and_then(adopt::as_f64)
         })
         .unwrap_or(sse_core::sheet::T_SUN);
-        let birth_year = w.spec.as_ref().map(|sp| sp.birth_year).unwrap_or_default();
+        let birth_s = w.spec.as_ref().map(|sp| sp.birth_s).unwrap_or_default();
         let has_water = b.oceans > 0.0
             || b.water_fraction > 0.0
             || ice.as_ref().is_some_and(|i| i.ice_share > 0.0)
@@ -175,7 +175,7 @@ impl crate::Kernel {
             ice_water_m: ice.filter(|i| i.ice).map(|i| i.shell_km * 1000.0),
             core_radius_m: env.core.as_ref().map(|h| h.core_radius_km * 1000.0),
             has_water,
-            birth_year,
+            birth_s,
             heat_history,
         };
         let seed = format!("{}/life/{body}", u.seed.0.hex());

@@ -14,7 +14,7 @@ MESSENGER -236, MRO -74); find others with `lookup` (matches by name only, not b
 Vesta or Ceres ("Required masses not defined"): take vectors there and turn them into elements with
 `elements_from_state` below, with GM from the master data sheet.
 
-Everything is ecliptic J2000, km and km/s, times TDB. Universe seconds are J2000 = 63115200000 plus
+Everything is ecliptic J2000, km and km/s, times TDB. Pack seconds are J2000.0 = 0 plus
 (JD - 2451545.0) * 86400. The API is https://ssd.jpl.nasa.gov/api/horizons.api (free; credit "JPL Horizons").
 
 Burn delta-v from Horizons: take osculating elements a little before and after the burn and compare the velocities

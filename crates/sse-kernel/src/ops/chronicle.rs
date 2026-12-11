@@ -9,8 +9,9 @@ impl Kernel {
         args::SetAuthored { edit }: args::SetAuthored,
     ) -> Result<Response, Response> {
         let stack_tags = self.observe.tags.clone();
+        let facts = self.facts();
         let u = self.universe()?;
-        let e = Self::edit_event(u, &edit, u.chronicle.next_stamp())?;
+        let e = Self::edit_event(u, &facts, &edit, u.chronicle.next_stamp())?;
         // TG1: a tag set on: exclusive groups hold, and a name no pack
         // declares joins the campaign's own tags.
         let mut declare = None;
@@ -138,6 +139,7 @@ impl Kernel {
         &mut self,
         args::BranchSet { branch, edit }: args::BranchSet,
     ) -> Result<Response, Response> {
+        let facts = self.facts();
         let u = self.universe()?;
         let b = *u
             .branches
@@ -149,7 +151,7 @@ impl Kernel {
             .last()
             .map(|e| e.body.recognised_at.0 + 1)
             .unwrap_or(u.chronicle.next_stamp().0);
-        let e = Self::edit_event(u, &edit, sse_chronicle::SessionStamp(stamp))?;
+        let e = Self::edit_event(u, &facts, &edit, sse_chronicle::SessionStamp(stamp))?;
         let affected = e.body.subject.iter().map(|a| a.to_string()).collect();
         let id = u
             .chronicle
@@ -395,7 +397,7 @@ impl Kernel {
             .map_err(|e| err("look_ahead", e))?
             .ok_or_else(|| err("look_ahead", "cancelled"))?;
         let sp = &look.request.system;
-        let year = |age: f64| sp.birth_year + sse_core::math::round(age * 1.0e6) as i64;
+        let date = |age: f64| tb::universe_time(sp, age).s;
         let events = look
             .run
             .events
@@ -403,7 +405,7 @@ impl Kernel {
             .map(|e| FateEvent {
                 kind: e.kind.clone(),
                 age_myr: e.age_myr,
-                year: year(e.age_myr),
+                at_s: date(e.age_myr),
                 subjects: e.subjects.clone(),
                 why: e.why.clone(),
                 level: e.level.clone(),
@@ -417,7 +419,7 @@ impl Kernel {
             .iter()
             .map(|s| FateSnapshot {
                 age_myr: s.age_myr,
-                year: year(s.age_myr),
+                at_s: date(s.age_myr),
                 star: FateStar {
                     phase: s.star.phase.clone(),
                     luminosity: s.star.luminosity,
@@ -452,7 +454,7 @@ impl Kernel {
             system: sp.system.clone(),
             now_myr: sp.age_myr,
             target_myr,
-            birth_year: sp.birth_year,
+            birth_s: sp.birth_s,
             horizon_myr: horizon,
             events,
             snapshots,
@@ -510,7 +512,7 @@ impl Kernel {
                 .discard(&look.branch)
                 .map_err(|e| err("chronicle", format!("{e}")))?;
             let mut sp2 = sp.clone();
-            sp2.birth_year -= sse_core::math::round(delta * 1.0e6) as i64;
+            sp2.birth_s = sse_time::branch::universe_time(&sp2, -delta).s;
             let req = sse_time::branch::Request::new(
                 sp2,
                 look.request.settings.clone(),
@@ -520,8 +522,8 @@ impl Kernel {
                 .map_err(|e| err("look_ahead", e))?
                 .ok_or_else(|| err("look_ahead", "cancelled"))?;
         }
-        let id = sse_time::branch::commit(&mut u.chronicle, &look, None)
-            .map_err(|e| err("chronicle", e))?;
+        let id =
+            sse_time::branch::commit(&mut u.chronicle, &look).map_err(|e| err("chronicle", e))?;
         let mut aged = None;
         if write_back.unwrap_or(false) {
             if let Some((e, age)) =
@@ -539,21 +541,14 @@ impl Kernel {
         match mode.as_deref() {
             Some("campaign_now") => {
                 let root = u.root.clone();
-                let last = match clock::campaign_span_s(&u.chronicle) {
-                    Some((_, last)) => last,
-                    None => {
-                        // The clock starts here: its first reading is the epoch.
-                        let e = orbits::campaign_now_event(&u.chronicle, &root, 0)?;
-                        u.chronicle
-                            .append(e)
-                            .map_err(|e| err("chronicle", format!("{e}")))?;
-                        0
-                    }
-                };
-                // Whole years, as look-ahead dates are.
-                let at = last
-                    + sse_core::math::round(delta * 1.0e6) as i64
-                        * sse_core::sheet::YR_JULIAN as i64;
+                let last = clock::campaign_now_s(&u.chronicle);
+                // Whole years, as look-ahead dates are; refused, not
+                // wrapped, past the axis's end.
+                let at = sse_core::math::round(delta * 1.0e6) as i64;
+                let at = sse_core::time::Instant::from_years(at)
+                    .and_then(|d| sse_core::time::Instant::seconds(last).checked_add_seconds(d.s))
+                    .map_err(|e| err("out_of_range", e.0))?
+                    .s;
                 let e = orbits::campaign_now_event(&u.chronicle, &root, at)?;
                 u.chronicle
                     .append(e)
@@ -625,6 +620,7 @@ impl Kernel {
         let u = self.universe()?;
         Ok(Response::CampaignNowIs {
             at_s: Some(at_s),
+            set: Some(true),
             event_id: Some(id.hex()),
             state_hash: Some(
                 u.chronicle
@@ -690,9 +686,11 @@ impl Kernel {
 
     pub(crate) fn campaign_now(&mut self) -> Result<Response, Response> {
         let u = self.universe()?;
-        let (at_s, event_id) = orbits::campaign_now(&u.chronicle, &u.root);
+        let (set, event_id) = orbits::campaign_now(&u.chronicle, &u.root);
+        // One axis: an unset clock reads the universe's present.
         Ok(Response::CampaignNowIs {
-            at_s,
+            at_s: Some(set.unwrap_or_else(clock::present_s)),
+            set: Some(set.is_some()),
             event_id,
             state_hash: None,
             ran: None,
@@ -702,13 +700,63 @@ impl Kernel {
     }
 
     pub(crate) fn calendar(&mut self) -> Result<Response, Response> {
-        Ok(Response::CalendarIs {
-            calendar: self
-                .observe
-                .calendar
-                .as_ref()
-                .map(|c| serde_json::to_value(c).expect("plain data")),
+        let own = self
+            .universe
+            .as_ref()
+            .and_then(|u| orbits::campaign_calendars(&u.chronicle, &u.root));
+        Ok(match own {
+            Some(c) => calendars_are(&c, None),
+            None => Response::CalendarIs {
+                calendar: self
+                    .observe
+                    .calendar
+                    .as_ref()
+                    .map(|c| serde_json::to_value(c).expect("plain data")),
+                source: None,
+                calendars: None,
+                shown: None,
+                event_id: None,
+            },
         })
+    }
+
+    pub(crate) fn set_calendars(
+        &mut self,
+        args::SetCalendars { calendars, shown }: args::SetCalendars,
+    ) -> Result<Response, Response> {
+        let calendars = calendars
+            .into_iter()
+            .map(|v| {
+                serde_json::from_value::<orbits::Calendar>(v)
+                    .map_err(|e| err("bad_request", format!("calendar: {e}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let cals = orbits::CampaignCalendars { calendars, shown };
+        let u = self.universe()?;
+        let e = orbits::campaign_calendars_event(&u.chronicle, &u.root, &cals)?;
+        let id = u
+            .chronicle
+            .append(e)
+            .map_err(|e| err("chronicle", format!("{e}")))?;
+        if cals.calendars.is_empty() {
+            return self.calendar().map(|r| match r {
+                Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    ..
+                } => Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    event_id: Some(id.hex()),
+                },
+                r => r,
+            });
+        }
+        Ok(calendars_are(&cals, Some(id.hex())))
     }
 
     pub(crate) fn import_v3(
@@ -984,6 +1032,7 @@ impl Kernel {
             ));
         }
         let stack_tags = self.observe.tags.clone();
+        let facts = self.facts();
         let u = self.universe()?;
         let set_now = campaign_tags(u, &stack_tags)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(occurred_at_s));
@@ -994,6 +1043,7 @@ impl Kernel {
             cosmos::check_inked(&u.seed, &u.root, &a, &e.field, &e.value)?;
             let v = json_to_value(&e.value)
                 .map_err(|m| err("bad_value", format!("{a} {}: {m}", e.field)))?;
+            check_fact(&facts, &e.field, &v)?;
             if let (Some(tag), Value::Bool(true)) = (e.field.strip_prefix("tag."), &v) {
                 let have: Vec<String> = state
                     .facts
@@ -1045,5 +1095,18 @@ impl Kernel {
             state_hash: latest_hash(&u.chronicle),
             declared_tag: (!declare.is_empty()).then(|| declare.join(", ")),
         })
+    }
+}
+
+/// The campaign's own calendars as `calendar` answers them.
+fn calendars_are(c: &orbits::CampaignCalendars, event_id: Option<String>) -> Response {
+    let v = |c: &orbits::Calendar| serde_json::to_value(c).expect("plain data");
+    let shown = c.shown();
+    Response::CalendarIs {
+        calendar: shown.map(v),
+        source: Some("campaign".into()),
+        calendars: Some(c.calendars.iter().map(v).collect()),
+        shown: shown.map(|s| s.name.clone()),
+        event_id,
     }
 }

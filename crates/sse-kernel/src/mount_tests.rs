@@ -68,22 +68,22 @@ fn apollo() -> (crate::Kernel, String, String, String) {
     let csm = make(
         &mut k,
         "Columbia",
-        json!({"construct.mass_kg": 28800.0,
-        "port.nose.place": "front", "port.nose.size_m": 0.8, "port.nose.lines": ["people","power","air"]}),
+        json!({"construct.mass": 28800.0,
+        "port.nose.place": "front", "port.nose.size": 0.8, "port.nose.lines": ["people","power","air"]}),
     );
     let sivb = make(
         &mut k,
         "S-IVB",
-        json!({"construct.mass_kg": 119900.0,
-        "part.sla.bay_length_m": 8.5, "part.sla.bay_radius_m": 3.3,
-        "part.sla.bay_door_m": 6.6, "part.sla.bay_holds_kg": 16000.0}),
+        json!({"construct.mass": 119900.0,
+        "part.sla.bay_length": 8.5, "part.sla.bay_radius": 3.3,
+        "part.sla.bay_door": 6.6, "part.sla.bay_holds": 16000.0}),
     );
     let eagle = make(
         &mut k,
         "Eagle",
-        json!({"construct.mass_kg": 15100.0,
-        "construct.length_m": 7.0, "construct.radius_m": 2.1,
-        "port.top.size_m": 0.8}),
+        json!({"construct.mass": 15100.0,
+        "construct.length": 7.0, "construct.radius": 2.1,
+        "port.top.size": 0.8}),
     );
     let r = mount(&mut k, &sivb, &csm, "behind", json!({"push_m_s": 0.3}), 200);
     assert_eq!(r["type"], "construct_mounted", "{r}");
@@ -132,7 +132,7 @@ fn a_compound_is_the_tree_of_mounts_with_the_mission_at_its_root() {
     assert_eq!(r["compound"]["root"], csm.as_str());
     assert_eq!(r["compound"]["mass_kg"], 28800.0 + 15100.0);
     // A second construct cannot take an occupied port.
-    let probe = make(&mut k, "Probe", json!({"construct.mass_kg": 10.0}));
+    let probe = make(&mut k, "Probe", json!({"construct.mass": 10.0}));
     let r = mount(&mut k, &probe, &csm, "front", json!({"port":"nose"}), 2100);
     assert!(
         r["message"].as_str().unwrap().contains("already holds"),
@@ -152,7 +152,7 @@ fn release_and_capture_move_nothing() {
             .iter()
             .map(|a| {
                 let a: sse_core::Address = a.parse().unwrap();
-                match st.facts[&a].get("construct.mass_kg") {
+                match st.facts[&a].get("construct.mass") {
                     Some(sse_core::cbor::Value::Float(x)) => *x,
                     Some(sse_core::cbor::Value::Int(x)) => *x as f64,
                     other => panic!("{other:?}"),
@@ -178,14 +178,14 @@ fn bays_ports_and_places_are_checked_by_name() {
     let big = make(
         &mut k,
         "Big",
-        json!({"construct.mass_kg": 2000.0, "construct.radius_m": 3.4}),
+        json!({"construct.mass": 2000.0, "construct.radius": 3.4}),
     );
-    let heavy = make(&mut k, "Heavy", json!({"construct.mass_kg": 2000.0}));
+    let heavy = make(&mut k, "Heavy", json!({"construct.mass": 2000.0}));
     let bare = make(&mut k, "Bare", json!({}));
     let roomy = make(
         &mut k,
         "Roomy",
-        json!({"part.a.bay_length_m": 5.0, "part.b.bay_length_m": 5.0}),
+        json!({"part.a.bay_length": 5.0, "part.b.bay_length": 5.0}),
     );
     for (a, on, place, more, says) in [
         (&big, &sivb, "inside", json!({}), "wide (radius)"),
@@ -260,7 +260,7 @@ fn bays_ports_and_places_are_checked_by_name() {
     );
     assert_eq!(r["code"], "bad_request", "{r}");
     // Port sizes must agree.
-    let wide = make(&mut k, "Wide", json!({"port.p.size_m": 1.3}));
+    let wide = make(&mut k, "Wide", json!({"port.p.size": 1.3}));
     let r = mount(
         &mut k,
         &wide,
@@ -275,7 +275,7 @@ fn bays_ports_and_places_are_checked_by_name() {
         let b = make(
             &mut k,
             &format!("Booster {i}"),
-            json!({"construct.mass_kg": 100.0}),
+            json!({"construct.mass": 100.0}),
         );
         let r = mount(
             &mut k,
@@ -311,8 +311,8 @@ fn bays_ports_and_places_are_checked_by_name() {
 #[test]
 fn a_dock_reads_as_a_latch_on_the_hull() {
     let mut k = kernel();
-    let station = make(&mut k, "Station", json!({"construct.mass_kg": 400000.0}));
-    let soyuz = make(&mut k, "Soyuz", json!({"construct.mass_kg": 7200.0}));
+    let station = make(&mut k, "Station", json!({"construct.mass": 400000.0}));
+    let soyuz = make(&mut k, "Soyuz", json!({"construct.mass": 7200.0}));
     let r = send(
         &mut k,
         json!({"op":"join_constructs","address":station,"with":soyuz,"how":"dock","at_s":200}),
@@ -389,14 +389,14 @@ fn mounts_work_on_the_ground() {
     let base = make(
         &mut k,
         "Tranquility Base",
-        json!({"construct.mass_kg": 50000.0,
-        "part.garage.bay_length_m": 6.0, "part.garage.bay_radius_m": 2.0}),
+        json!({"construct.mass": 50000.0,
+        "part.garage.bay_length": 6.0, "part.garage.bay_radius": 2.0}),
     );
     let rover = make(
         &mut k,
         "Rover",
-        json!({"construct.mass_kg": 210.0,
-        "construct.length_m": 3.1, "construct.radius_m": 1.1}),
+        json!({"construct.mass": 210.0,
+        "construct.length": 3.1, "construct.radius": 1.1}),
     );
     let r = mount(&mut k, &rover, &base, "inside", json!({}), 200);
     assert_eq!(r["type"], "construct_mounted", "{r}");
@@ -428,10 +428,10 @@ fn a_port_says_where_it_is_and_which_way_it_faces() {
     let station = make(
         &mut k,
         "Station",
-        json!({"construct.mass_kg": 400000.0,
-        "port.ida3.place": "hull", "port.ida3.size_m": 1.2, "port.ida3.lines": ["air","people","power"],
-        "port.ida3.at_m": [45.16, 0.0, 5.16], "port.ida3.facing": [0.0, 0.0, 2.0], "port.ida3.part": "ida3",
-        "port.aft.place": "behind", "port.aft.size_m": 0.8, "port.aft.at_m": [0.0, 0.0]}),
+        json!({"construct.mass": 400000.0,
+        "port.ida3.place": "hull", "port.ida3.size": 1.2, "port.ida3.lines": ["air","people","power"],
+        "port.ida3.at": [45.16, 0.0, 5.16], "port.ida3.facing": [0.0, 0.0, 2.0], "port.ida3.part": "ida3",
+        "port.aft.place": "behind", "port.aft.size": 0.8, "port.aft.at": [0.0, 0.0]}),
     );
     let row = {
         let u = k.universe().ok().unwrap();
@@ -451,7 +451,7 @@ fn a_port_says_where_it_is_and_which_way_it_faces() {
     let ship = make(
         &mut k,
         "Visitor",
-        json!({"construct.mass_kg": 12000.0, "port.nose.size_m": 1.2}),
+        json!({"construct.mass": 12000.0, "port.nose.size": 1.2}),
     );
     let r = mount(
         &mut k,
@@ -463,7 +463,7 @@ fn a_port_says_where_it_is_and_which_way_it_faces() {
     );
     assert_eq!(r["type"], "construct_mounted", "{r}");
     assert_eq!(r["notes"], json!([]), "{r}");
-    let probe = make(&mut k, "Probe", json!({"construct.mass_kg": 7000.0}));
+    let probe = make(&mut k, "Probe", json!({"construct.mass": 7000.0}));
     let r = mount(
         &mut k,
         &probe,
@@ -474,10 +474,10 @@ fn a_port_says_where_it_is_and_which_way_it_faces() {
     );
     assert_eq!(r["type"], "construct_mounted", "{r}");
     let notes = r["notes"].to_string();
-    assert!(notes.contains("at_m is not three numbers"), "{r}");
+    assert!(notes.contains("at is not three numbers"), "{r}");
     // A build kept again without a port clears it: facts set to nothing are no port.
     let set = |v: [Value; 2]| -> Vec<Value> {
-        ["place", "size_m"]
+        ["place", "size"]
             .iter()
             .zip(v)
             .map(
@@ -495,7 +495,7 @@ fn a_port_says_where_it_is_and_which_way_it_faces() {
         json!({"op":"set_authored_batch","occurred_at_s":250,"edits":set([Value::Null, Value::Null])}),
     );
     assert_eq!(r["type"], "authored", "{r}");
-    let other = make(&mut k, "Other", json!({"construct.mass_kg": 5000.0}));
+    let other = make(&mut k, "Other", json!({"construct.mass": 5000.0}));
     let r2 = mount(
         &mut k,
         &other,

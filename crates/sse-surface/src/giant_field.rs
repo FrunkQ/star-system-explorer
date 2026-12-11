@@ -73,15 +73,13 @@ pub fn own_heat_w_m2(b: &Body, t_gyr: f64) -> f64 {
 }
 
 /// GH1: the temperature `b` glows at `t_gyr` after it formed
-/// (`sse.light.effective_temperature`): its starlight through the light
-/// door, with its own heat when `heat`. None when it does not glow.
+/// (`sse_physics::warmth`): its starlight through the light door, its bare
+/// temperature from the block in force, with its own heat when `heat`. None
+/// when it does not glow.
 pub fn glow_k(b: &Body, albedo: f64, t_gyr: f64, heat: bool) -> Option<f64> {
     let s = crate::starlight::starlight_w_m2(b, t_gyr).unwrap_or(0.0);
     let f = if heat { own_heat_w_m2(b, t_gyr) } else { 0.0 };
-    sse_physics::run("sse.light.effective_temperature", &[s, albedo, f])
-        .ok()
-        .map(|v| v[0])
-        .filter(|t| t.is_finite() && *t > 0.0)
+    Some(sse_physics::warmth::glow_k(s, albedo, f)).filter(|t| t.is_finite() && *t > 0.0)
 }
 
 /// GH1: a temperature worked out from starlight alone (`t_k`), warmed by

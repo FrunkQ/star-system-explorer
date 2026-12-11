@@ -109,12 +109,12 @@ test("number spellings give one hash through the worker (281, 281.0, 2.81e2)", a
     for (const [i, text] of ["281", "281.0", "2.81e2", "1.2e27", "1.2e+27"].entries()) {
       await client.callRaw(`{"op":"open_universe","id":"n","seed":"numbers"}`);
       const r = JSON.parse(await client.callRaw(
-        `{"op":"set_authored","edit":{"address":"u:n/sys:0","field":"x","value":${text},"occurred_at_s":0}}`));
+        `{"op":"set_authored","edit":{"address":"u:n/sys:0","field":"misc.x","value":${text},"occurred_at_s":0}}`));
       assert.equal(r.type, "authored", `${text} (${i})`);
       hashes.push(r.state_hash);
     }
     // The native kernel's hash for 281 (crates/sse-kernel number_spellings_hash_identically).
-    assert.equal(hashes[0], "c0b8445be888aeca4bbf63634feec6907958eafb1b4155030629cc71442d3dee");
+    assert.equal(hashes[0], "c465866c52055f2d20631d8129b20eca528fd970817b16e5e6788cabb3bd1329");
     assert.equal(hashes[1], hashes[0]);
     assert.equal(hashes[2], hashes[0]);
     assert.equal(hashes[4], hashes[3]);

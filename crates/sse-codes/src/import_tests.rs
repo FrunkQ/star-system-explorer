@@ -61,21 +61,17 @@ fn a_reference_subsector_imports_with_every_impossible_value_marked() {
         }
         assert!(w.system.starts_with("u:kestrel/sys:"), "{}", w.system);
         assert!(w.system_edits.iter().any(|e| e.field == "map.hex"));
-        let z = w
-            .system_edits
-            .iter()
-            .find(|e| e.field == "map.z_pc")
-            .unwrap();
-        assert!(matches!(z.value, Value::Float(v) if v.abs() <= 0.25));
+        let z = w.system_edits.iter().find(|e| e.field == "map.z").unwrap();
+        assert!(matches!(z.value, Value::Float(v) if v.abs() <= 0.25 * sse_core::sheet::PC));
     }
     // Neighbouring hexes sit about a parsec apart.
     let pos = |name: &str| {
         let w = i.worlds.iter().find(|w| w.name == name).unwrap();
         let f = |k: &str| match w.system_edits.iter().find(|e| e.field == k).unwrap().value {
-            Value::Float(v) => v,
+            Value::Float(v) => v / sse_core::sheet::PC,
             _ => panic!(),
         };
-        (f("map.x_pc"), f("map.y_pc"))
+        (f("map.x"), f("map.y"))
     };
     // Ashgrove 0912 and Jessamy's Rest 1011: one hex apart.
     let (a, b) = (pos("Ashgrove"), pos("Jessamy's Rest"));

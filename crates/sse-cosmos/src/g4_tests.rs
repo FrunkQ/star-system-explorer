@@ -238,7 +238,7 @@ fn a_galaxy_feeds_the_patch_machinery() {
     let (c, w) = world();
     let (g, d) = milky_way_like(&c, &w);
     let e = env(&g, &d);
-    let base = crate::PatchModel::milky_way_like();
+    let base = crate::PatchModel::milky_way_like(crate::scenario::shipped_now_gyr());
     let pm = e.patch_model(&base);
     pm.validate().unwrap();
     // The fitted clock reproduces the Sun's ring at its birth and now.

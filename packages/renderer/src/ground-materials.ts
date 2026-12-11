@@ -1,6 +1,6 @@
 // Ground materials (GU4, ground design 3.4): structure from the process, colour from the sheet.
 //
-// A material's STRUCTURE (its small heights, their slopes, how deep its hollows are) is one of sixteen small tiling
+// A material's STRUCTURE (its small heights, their slopes, how deep its hollows are) is one of nineteen small tiling
 // pictures, the structure kit, made here at start from a recipe (clast size and shape, layering, cracks), never
 // downloaded. Its COLOUR is never in the picture: it is the kernel's ground reflectance at that place (the data sheet's
 // measured rows, stains, weathering, dust, snow; ground-optics.ts and the tiles' albedo), lit by this star through this
@@ -40,34 +40,79 @@ export interface Structure {
   surge_width: number;
   dusty: number;
   gloss: number;
+  /**
+   * Hapke's mean slope angle of the roughness finer than the picture draws, degrees (Hapke 1984 macroscopic roughness):
+   * the facets turned from the sun and in each other's shadow that darken rough ground under a low sun.
+   */
+  rough_deg: number;
 }
 
 /**
- * The sixteen structures (design 3.4's list). Surge numbers from fits to the Moon and Mars (Hapke 2012 ch. 9; lunar
+ * The structures (design 3.4's sixteen, and three rock faces for steep ground). Surge numbers from fits to the Moon and Mars (Hapke 2012 ch. 9; lunar
  * soils B0 about 1 to 2.5, h about 0.05); the rest stand-ins (fudge register "Ground reflectance model numbers").
  */
 export const STRUCTURES: readonly Structure[] = [
-  { name: "dust", tile: { per: "fixed", m: 0.6 }, relief: 0.01, surge: 1.5, surge_width: 0.05, dusty: 0.9, gloss: 0 },
-  { name: "rippled sand", tile: { per: "ripple", count: 5, fallback_m: 0.5 }, relief: 0.08, surge: 0.8, surge_width: 0.06, dusty: 0.6, gloss: 0 },
-  { name: "gravel lag", tile: { per: "grain", count: 14, fallback_m: 0.3, from_m: 2e-3 }, relief: 0.06, surge: 0.6, surge_width: 0.08, dusty: 0.4, gloss: 0.02 },
-  { name: "angular rubble", tile: { per: "grain", count: 9, fallback_m: 0.4, from_m: 2e-3 }, relief: 0.12, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0.02 },
-  { name: "blocky lava", tile: { per: "fixed", m: 1.6 }, relief: 0.2, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.04 },
-  { name: "ropy lava", tile: { per: "fixed", m: 1.2 }, relief: 0.08, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.08 },
-  { name: "jointed bedrock", tile: { per: "crack", count: 3, fallback_m: 3 }, relief: 0.05, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.03 },
-  { name: "layered sediment", tile: { per: "fixed", m: 2 }, relief: 0.06, surge: 0.6, surge_width: 0.07, dusty: 0.4, gloss: 0 },
-  { name: "cracked mud", tile: { per: "crack", count: 4, fallback_m: 1 }, relief: 0.04, surge: 0.6, surge_width: 0.07, dusty: 0.4, gloss: 0.02 },
-  { name: "hard ice", tile: { per: "crack", count: 3, fallback_m: 2 }, relief: 0.02, surge: 0.3, surge_width: 0.05, dusty: 0.1, gloss: 0.5 },
-  { name: "firn and snow", tile: { per: "ripple", count: 3, fallback_m: 1.5 }, relief: 0.05, surge: 0.4, surge_width: 0.04, dusty: 0.3, gloss: 0.15 },
-  { name: "salt crust", tile: { per: "fixed", m: 0.8 }, relief: 0.04, surge: 0.5, surge_width: 0.06, dusty: 0.3, gloss: 0.1 },
-  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.05, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0 },
-  { name: "crust", tile: { per: "fixed", m: 0.5 }, relief: 0.06, surge: 0.6, surge_width: 0.06, dusty: 0.4, gloss: 0.2 },
-  { name: "soil and litter", tile: { per: "fixed", m: 0.6 }, relief: 0.05, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0 },
-  { name: "living mat", tile: { per: "fixed", m: 0.5 }, relief: 0.05, surge: 0.3, surge_width: 0.1, dusty: 0.1, gloss: 0.05 },
+  { name: "dust", tile: { per: "fixed", m: 0.6 }, relief: 0.01, surge: 1.5, surge_width: 0.05, dusty: 0.9, gloss: 0, rough_deg: 10 },
+  { name: "rippled sand", tile: { per: "ripple", count: 5, fallback_m: 0.5 }, relief: 0.08, surge: 0.8, surge_width: 0.06, dusty: 0.6, gloss: 0, rough_deg: 15 },
+  { name: "gravel lag", tile: { per: "grain", count: 14, fallback_m: 0.3, from_m: 2e-3 }, relief: 0.06, surge: 0.6, surge_width: 0.08, dusty: 0.4, gloss: 0.02, rough_deg: 20 },
+  { name: "angular rubble", tile: { per: "grain", count: 9, fallback_m: 0.4, from_m: 2e-3 }, relief: 0.12, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0.02, rough_deg: 25 },
+  { name: "blocky lava", tile: { per: "fixed", m: 1.6 }, relief: 0.2, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.04, rough_deg: 30 },
+  { name: "ropy lava", tile: { per: "fixed", m: 1.2 }, relief: 0.08, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.08, rough_deg: 20 },
+  { name: "jointed bedrock", tile: { per: "crack", count: 3, fallback_m: 3 }, relief: 0.05, surge: 0.4, surge_width: 0.1, dusty: 0.2, gloss: 0.03, rough_deg: 15 },
+  { name: "layered sediment", tile: { per: "fixed", m: 2 }, relief: 0.06, surge: 0.6, surge_width: 0.07, dusty: 0.4, gloss: 0, rough_deg: 15 },
+  { name: "cracked mud", tile: { per: "crack", count: 4, fallback_m: 1 }, relief: 0.04, surge: 0.6, surge_width: 0.07, dusty: 0.4, gloss: 0.02, rough_deg: 10 },
+  { name: "hard ice", tile: { per: "crack", count: 3, fallback_m: 2 }, relief: 0.02, surge: 0.3, surge_width: 0.05, dusty: 0.1, gloss: 0.5, rough_deg: 5 },
+  { name: "firn and snow", tile: { per: "ripple", count: 3, fallback_m: 1.5 }, relief: 0.05, surge: 0.4, surge_width: 0.04, dusty: 0.3, gloss: 0.15, rough_deg: 10 },
+  { name: "salt crust", tile: { per: "fixed", m: 0.8 }, relief: 0.04, surge: 0.5, surge_width: 0.06, dusty: 0.3, gloss: 0.1, rough_deg: 15 },
+  { name: "pitted regolith", tile: { per: "fixed", m: 0.7 }, relief: 0.05, surge: 1.8, surge_width: 0.05, dusty: 1, gloss: 0, rough_deg: 20 },
+  { name: "crust", tile: { per: "fixed", m: 0.5 }, relief: 0.06, surge: 0.6, surge_width: 0.06, dusty: 0.4, gloss: 0.2, rough_deg: 15 },
+  { name: "soil and litter", tile: { per: "fixed", m: 0.6 }, relief: 0.05, surge: 0.5, surge_width: 0.08, dusty: 0.3, gloss: 0, rough_deg: 15 },
+  { name: "living mat", tile: { per: "fixed", m: 0.5 }, relief: 0.05, surge: 0.3, surge_width: 0.1, dusty: 0.1, gloss: 0.05, rough_deg: 10 },
+  // Rock faces, taken on steep ground along the wall and up it (y is up the face): beds with ledges and recesses,
+  // columns from a cooling flow with their cross joints, and a face broken along joint sets (Alex 9 Dec: cliffs).
+  { name: "bedded cliff", tile: { per: "fixed", m: 6 }, relief: 0.12, surge: 0.4, surge_width: 0.08, dusty: 0.3, gloss: 0, rough_deg: 25 },
+  { name: "columnar joints", tile: { per: "fixed", m: 4 }, relief: 0.15, surge: 0.3, surge_width: 0.1, dusty: 0.2, gloss: 0.03, rough_deg: 20 },
+  { name: "fractured face", tile: { per: "fixed", m: 5 }, relief: 0.18, surge: 0.3, surge_width: 0.1, dusty: 0.2, gloss: 0.02, rough_deg: 30 },
 ];
+
+/**
+ * The rock face each ground structure shows where its ground stands steep (gpu-ground.ts WALL_NZ): sediments and crusts
+ * in beds, young flows in columns, bedrock, rubble and regolith over rock as a fractured face; ice and snow keep their own.
+ */
+export const CLIFF_OF: Readonly<Record<string, string>> = {
+  dust: "fractured face",
+  "rippled sand": "bedded cliff",
+  "gravel lag": "fractured face",
+  "angular rubble": "fractured face",
+  "blocky lava": "columnar joints",
+  "ropy lava": "columnar joints",
+  "jointed bedrock": "fractured face",
+  "layered sediment": "bedded cliff",
+  "cracked mud": "bedded cliff",
+  "hard ice": "hard ice",
+  "firn and snow": "firn and snow",
+  "salt crust": "bedded cliff",
+  "pitted regolith": "fractured face",
+  crust: "bedded cliff",
+  "soil and litter": "bedded cliff",
+  "living mat": "bedded cliff",
+  "bedded cliff": "bedded cliff",
+  "columnar joints": "columnar joints",
+  "fractured face": "fractured face",
+};
 export const STRUCTURE = Object.fromEntries(STRUCTURES.map((s, i) => [s.name, i])) as Record<string, number>;
 
+/** The rock face structure `i` shows where steep (`CLIFF_OF`), as a structure number. */
+export function cliffOf(i: number): number {
+  const name = STRUCTURES[i]?.name ?? "";
+  return STRUCTURE[CLIFF_OF[name] ?? name] ?? i;
+}
+
+/** The structure a talus slope shows below a face (angular rubble, broken from it). */
+export const TALUS = "angular rubble";
+
 /** Texels a side of each picture in the kit. */
-export const KIT_SIZE = 128;
+export const KIT_SIZE = 256;
 
 // ---- Periodic noise on the unit square (whole-number lattice, keyed hashes; presentation only). ----
 
@@ -205,6 +250,36 @@ export function structureHeight(kind: number, x: number, y: number): number {
       const c = cells(s, x, y, 20);
       return 0.6 * fbm(s, x, y, 6, 4) + 0.4 * (unit24(c.id) < 0.3 ? Math.sqrt(clamp01(1 - c.f1 * 2)) : 0);
     }
+    case "bedded cliff": {
+      // Beds across the face (y up it), each a different hardness: hard beds stand out as ledges, soft ones weather
+      // back into recesses; the bed lines waver a little and are cut by a few vertical joints.
+      const q = 7 * y + 0.25 * fbm(s, x, y, 2, 3);
+      const bed = Math.floor(q);
+      const hard = unit24(mix32((s ^ (bed * 2654435761)) >>> 0));
+      const f = q - bed;
+      const ledge = hard * (1 - 0.6 * smooth(0.7, 1, f)) - 0.25 * smooth(0, 0.12, 0.12 - f);
+      const joint = cells(s + 11, x * 0.5, y * 2, 3);
+      return ledge - 0.35 * (1 - smooth(0, 0.03, joint.f2 - joint.f1)) + 0.12 * fbm(s + 3, x, y, 24, 3);
+    }
+    case "columnar joints": {
+      // Columns standing up the face: cells across x stretched along y, each a slightly different face, with cross
+      // joints breaking each column at its own spacing.
+      const c = cells(s, x, y * 0.2, 4);
+      const tilt = 2 * unit24(mix32(c.id ^ 5)) - 1;
+      const face = 0.6 + 0.25 * unit24(c.id) + 0.2 * tilt * c.dx;
+      const step = 6 + Math.floor(4 * unit24(mix32(c.id ^ 9)));
+      const g = (y * step + unit24(mix32(c.id ^ 7))) % 1;
+      return face * smooth(0, 0.06, c.f2 - c.f1) - 0.3 * (1 - smooth(0, 0.05, Math.min(g, 1 - g))) + 0.06 * fbm(s + 2, x, y, 32, 2);
+    }
+    case "fractured face": {
+      // Blocks broken along joint sets: big tilted planes with deep cracks between, smaller breaks inside them.
+      const big = cells(s, x, y, 3);
+      const gx = 2 * unit24(mix32(big.id ^ 1)) - 1;
+      const gy = 2 * unit24(mix32(big.id ^ 2)) - 1;
+      const plane = 0.55 + 0.3 * unit24(big.id) + 0.4 * (gx * big.dx + gy * big.dy);
+      const small = cells(s + 4, x, y, 9);
+      return plane * smooth(0, 0.05, big.f2 - big.f1) - 0.15 * (1 - smooth(0, 0.03, small.f2 - small.f1)) + 0.1 * fbm(s + 6, x, y, 32, 3);
+    }
     default: {
       // living mat: soft wrinkles
       return Math.abs(Math.sin(2 * Math.PI * 4 * fbm(s, x, y, 3, 3)));
@@ -223,31 +298,37 @@ function rawRows(kind: number, size: number, raw: Float64Array, j0: number, j1: 
  * x and y (−1 to 1 as 0 to 255; slope = relief × the raw height's gradient), A how open the point is to the sky (its
  * height against its neighbourhood's: hollows darker).
  */
-function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Array {
-  const n = size * size;
+interface FinishPrep {
+  sorted: Float64Array;
+  lo: number;
+  span: number;
+}
+/** The raw heights' order and range, once per picture (the ranks and slopes below read them). */
+function prepFinish(raw: Float64Array): FinishPrep {
   let lo = Infinity;
   let hi = -Infinity;
   for (const v of raw) ((lo = Math.min(lo, v)), (hi = Math.max(hi, v)));
-  const span = hi - lo || 1;
+  return { sorted: Float64Array.from(raw).sort(), lo, span: hi - lo || 1 };
+}
+/** Rows j0 to j1 (exclusive) of a picture from its raw heights into `out` (see finishPicture). */
+function finishRows(kind: number, size: number, raw: Float64Array, prep: FinishPrep, out: Uint8Array, j0: number, j1: number): void {
+  const n = size * size;
+  const { sorted, lo, span } = prep;
   const rel = STRUCTURES[kind]!.relief;
-  // Ranks: the order of the heights (a native sort of the values, then each value's place in it).
-  const sorted = Float64Array.from(raw).sort();
-  const out = new Uint8Array(n * 4);
-  for (let q = 0; q < n; q++) {
-    let l = 0;
-    let h = n;
-    const v = raw[q]!;
-    while (l < h) {
-      const m = (l + h) >>> 1;
-      if (sorted[m]! < v) l = m + 1;
-      else h = m;
-    }
-    out[q * 4] = Math.min(255, Math.floor((l / n) * 256));
-  }
   const at = (i: number, j: number) => (raw[wrap(j, size) * size + wrap(i, size)]! - lo) / span;
-  for (let j = 0; j < size; j++)
+  for (let j = j0; j < j1; j++)
     for (let i = 0; i < size; i++) {
       const q = j * size + i;
+      // Rank: the value's place in the sorted heights.
+      let l = 0;
+      let h = n;
+      const v = raw[q]!;
+      while (l < h) {
+        const m = (l + h) >>> 1;
+        if (sorted[m]! < v) l = m + 1;
+        else h = m;
+      }
+      out[q * 4] = Math.min(255, Math.floor((l / n) * 256));
       const sx = ((at(i + 1, j) - at(i - 1, j)) / 2) * size * rel;
       const sy = ((at(i, j + 1) - at(i, j - 1)) / 2) * size * rel;
       let mean = 0;
@@ -258,8 +339,59 @@ function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Arra
       out[q * 4 + 2] = Math.round(127.5 + 127.5 * Math.max(-1, Math.min(1, sy)));
       out[q * 4 + 3] = Math.round(255 * open);
     }
+}
+function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Array {
+  const out = new Uint8Array(size * size * 4);
+  finishRows(kind, size, raw, prepFinish(raw), out, 0, size);
   return out;
 }
+
+/** Directions a horizon is kept in (east, then every 45 degrees counter-clockwise), and how far it looks, texels. */
+export const HORIZON_DIRS = 8;
+/** The distances looked at, texels (closer near, sparser far: a horizon's angle changes slowly with distance). */
+const HORIZON_STEPS = [1, 2, 3, 4, 6, 8, 11, 16];
+/** Horizon pictures are kept at half the kit's texels a side (shadows are softer than the relief that casts them). */
+export const HORIZON_SIZE = KIT_SIZE / 2;
+
+/**
+ * Each texel's horizon in eight directions (research item 4: texel-scale shadow at low sun, beside Hapke's average):
+ * the steepest rise of the structure's own heights seen from the texel, up to 16 texels away, as an angle over the
+ * picture's plane (0 to 90 degrees as 0 to 255). Two RGBA layers: directions 0 to 3, then 4 to 7. Heights in the
+ * picture's own width (relief × the raw height), so the angle is the real one at any repeat width.
+ */
+function horizonRows(kind: number, size: number, raw: Float64Array, out: Uint8Array, j0: number, j1: number): void {
+  // Read from the full picture at every other texel (`size` is the horizon picture's side, half the raw's).
+  const full = size * 2;
+  const n = size * size;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of raw) ((lo = Math.min(lo, v)), (hi = Math.max(hi, v)));
+  const scale = (STRUCTURES[kind]!.relief / (hi - lo || 1)) * size;
+  // Each direction's offsets at each distance, whole texels, and the distance itself.
+  const offs = Array.from({ length: HORIZON_DIRS }, (_, d) => HORIZON_STEPS.map((r) => [Math.round(Math.cos((d * Math.PI) / 4) * r), Math.round(Math.sin((d * Math.PI) / 4) * r), Math.hypot(Math.round(Math.cos((d * Math.PI) / 4) * r), Math.round(Math.sin((d * Math.PI) / 4) * r))] as const));
+  const m = size - 1;
+  for (let j = j0; j < j1; j++)
+    for (let i = 0; i < size; i++) {
+      const h0 = raw[2 * j * full + 2 * i]!;
+      for (let d = 0; d < HORIZON_DIRS; d++) {
+        let best = 0;
+        for (const [dx, dy, r] of offs[d]!) {
+          const t = ((raw[2 * ((j + dy) & m) * full + 2 * ((i + dx) & m)]! - h0) * scale) / r;
+          if (t > best) best = t;
+        }
+        out[(d >> 2) * n * 4 + (j * size + i) * 4 + (d & 3)] = Math.round((Math.atan(best) / (Math.PI / 2)) * 255);
+      }
+    }
+}
+function horizonOf(kind: number, size: number, raw: Float64Array): Uint8Array {
+  const out = new Uint8Array(size * size * 8);
+  horizonRows(kind, size, raw, out, 0, size);
+  return out;
+}
+
+const horizons: (Uint8Array | undefined)[] = [];
+/** A structure's horizon picture (two RGBA layers, `horizonOf`), made with its picture; undefined until then. */
+export const kitHorizon = (kind: number): Uint8Array | undefined => horizons[kind];
 
 /** One picture of the kit, made in one go (tests and tools; the ground makes them a few rows a frame, `KitMaker`). */
 export function structurePicture(kind: number, size = KIT_SIZE): Uint8Array {
@@ -271,7 +403,13 @@ export function structurePicture(kind: number, size = KIT_SIZE): Uint8Array {
 const kit: (Uint8Array | undefined)[] = [];
 /** The kit's picture for a structure, made once and kept for the session (shared by every ground drawn). */
 export function kitPicture(kind: number): Uint8Array {
-  return (kit[kind] ??= structurePicture(kind));
+  if (!kit[kind]) {
+    const raw = new Float64Array(KIT_SIZE * KIT_SIZE);
+    rawRows(kind, KIT_SIZE, raw, 0, KIT_SIZE);
+    kit[kind] = finishPicture(kind, KIT_SIZE, raw);
+    horizons[kind] = horizonOf(kind, HORIZON_SIZE, raw);
+  }
+  return kit[kind]!;
 }
 /** Whether a structure's picture is made yet. */
 export const kitHas = (kind: number): boolean => kit[kind] !== undefined;
@@ -285,6 +423,9 @@ export class KitMaker {
   private kind = -1;
   private row = 0;
   private raw = new Float64Array(KIT_SIZE * KIT_SIZE);
+  private hz = new Uint8Array(HORIZON_SIZE * HORIZON_SIZE * 8);
+  private prep: FinishPrep | undefined;
+  private out: Uint8Array | undefined;
   /** Ask for structures (those already made or queued are skipped). */
   want(kinds: Iterable<number>): void {
     for (const k of kinds) if (!kitHas(k) && k !== this.kind && !this.queue.includes(k)) this.queue.push(k);
@@ -304,11 +445,28 @@ export class KitMaker {
         this.row = 0;
       }
       if (this.row < KIT_SIZE) {
-        const to = Math.min(KIT_SIZE, this.row + 16);
+        const to = Math.min(KIT_SIZE, this.row + 4);
         rawRows(this.kind, KIT_SIZE, this.raw, this.row, to);
         this.row = to;
+      } else if (this.row < KIT_SIZE + HORIZON_SIZE) {
+        // Then the horizons, a few rows at a time too.
+        const from = this.row - KIT_SIZE;
+        const to = Math.min(HORIZON_SIZE, from + 4);
+        horizonRows(this.kind, HORIZON_SIZE, this.raw, this.hz, from, to);
+        this.row = KIT_SIZE + to;
+      } else if (this.row === KIT_SIZE + HORIZON_SIZE) {
+        this.prep = prepFinish(this.raw);
+        this.out = new Uint8Array(KIT_SIZE * KIT_SIZE * 4);
+        this.row++;
+      } else if (this.row < 2 * KIT_SIZE + HORIZON_SIZE + 1) {
+        // Then the picture itself (ranks, slopes, openness), a few rows at a time.
+        const from = this.row - (KIT_SIZE + HORIZON_SIZE + 1);
+        const to = Math.min(KIT_SIZE, from + 8);
+        finishRows(this.kind, KIT_SIZE, this.raw, this.prep!, this.out!, from, to);
+        this.row = KIT_SIZE + HORIZON_SIZE + 1 + to;
       } else {
-        kit[this.kind] = finishPicture(this.kind, KIT_SIZE, this.raw);
+        kit[this.kind] = this.out!;
+        horizons[this.kind] = this.hz.slice();
         done.push(this.kind);
         this.kind = -1;
       }
@@ -328,6 +486,8 @@ export interface RecipeIn {
   /** Share under lying snow or frost, and under a dust mantle (0 to 1). */
   snow: number;
   dust: number;
+  /** Share of bare ground under loose sand (the kernel's `sand` channel; its darkness is already in the albedo). */
+  sand?: number;
   /** Whether the world has air (a dust mantle and wind-laid grains need one). */
   air: boolean;
   /** The ground character's numbers (absent: not read). */
@@ -415,8 +575,11 @@ export function recipeOf(r: RecipeIn): Recipe {
       a = S["dust"]!;
   }
   const rs = r.rock_share ?? 0;
-  const b = (r.roundness ?? 0.5) > 0.5 ? S["gravel lag"]! : S["angular rubble"]!;
-  const wb = a === b ? 0 : Math.max(0, Math.min(0.5, rs * 1.2));
+  const sand = clamp01(r.sand ?? 0);
+  // Sand caught on the ground takes the second place where it lies more than rock does (its share, hollows first).
+  const sandy = sand > 0.02 && sand >= rs && a !== S["rippled sand"];
+  const b = sandy ? S["rippled sand"]! : (r.roundness ?? 0.5) > 0.5 ? S["gravel lag"]! : S["angular rubble"]!;
+  const wb = a === b ? 0 : sandy ? Math.min(0.9, sand) : Math.max(0, Math.min(0.5, rs * 1.2));
   const snow = clamp01(r.snow);
   const dust = r.air ? clamp01(r.dust) : 0;
   const over = snow > 0.02 ? S["firn and snow"]! : S["dust"]!;
@@ -458,25 +621,95 @@ export function overlayCover(kind: number, share: number, edge = 0.04): number {
   return sum / n;
 }
 
-/** The reflectance numbers of every structure, eight floats each: surge B0, its half-width h, dusty share, gloss; the surge at the reference phase; three spare. */
+/**
+ * The reflectance numbers of every structure, twelve floats (three texels) each: surge B0, its half-width h, dusty
+ * share, gloss; the surge at the reference phase, tan of its roughness angle, its roughness factor at the reference
+ * geometry, one spare; the rock face it shows where steep (`CLIFF_OF`) and that face's repeat width, m; two spare.
+ */
 export function reflectanceTable(): Float32Array {
-  const t = new Float32Array(STRUCTURES.length * 8);
-  STRUCTURES.forEach((s, i) => t.set([s.surge, s.surge_width, s.dusty, s.gloss, surgeAtReference(i), 0, 0, 0], i * 8));
+  const t = new Float32Array(STRUCTURES.length * 12);
+  STRUCTURES.forEach((s, i) => {
+    const cliff = cliffOf(i);
+    const ct = STRUCTURES[cliff]!.tile;
+    const width = ct.per === "fixed" ? ct.m : ct.fallback_m;
+    t.set([s.surge, s.surge_width, s.dusty, s.gloss, surgeAtReference(i), Math.tan((s.rough_deg * Math.PI) / 180), roughAtReference(i), 0, cliff, width, 0, 0], i * 12);
+  });
   return t;
 }
+
+/**
+ * Hapke's macroscopic roughness (Hapke 1984, Icarus 59, 41; Hapke 2012 eqs. 12.46 to 12.55): ground rough at scales
+ * finer than drawn, its facets tilted at mean angle θ̄ (`tan_theta` = tan θ̄), seen at incidence cos μ0 and emergence
+ * cos μ with the sun's and the eye's planes `cos_psi` apart in azimuth. Returns the effective cosines the facets see
+ * (μ0e, μe) and the shadowing factor S: under a low sun the facets turned away and those in each other's shadow make
+ * rough ground darker than smooth ground of the same reflectance. θ̄ 0: μ0e = μ0, μe = μ, S = 1. The shader works the
+ * same sums (gpu-ground.ts).
+ */
+export function hapkeRoughness(mu0: number, mu: number, cos_psi: number, tan_theta: number): { mu0e: number; mue: number; s: number } {
+  if (!(tan_theta > 1e-6)) return { mu0e: mu0, mue: mu, s: 1 };
+  const c0 = Math.min(1, Math.max(1e-4, mu0));
+  const c = Math.min(1, Math.max(1e-4, mu));
+  const si = Math.sqrt(1 - c0 * c0);
+  const se = Math.sqrt(1 - c * c);
+  const cot = 1 / tan_theta;
+  const chi = 1 / Math.sqrt(1 + Math.PI * tan_theta * tan_theta);
+  // cot x for x the incidence or emergence angle (large where the angle is small).
+  const cotI = c0 / Math.max(si, 1e-6);
+  const cotE = c / Math.max(se, 1e-6);
+  const E1 = (cx: number) => Math.exp((-2 / Math.PI) * cot * cx);
+  const E2 = (cx: number) => Math.exp((-1 / Math.PI) * cot * cot * cx * cx);
+  const eta = (cs: number, sn: number, cx: number) => chi * (cs + sn * tan_theta * (E2(cx) / (2 - E1(cx))));
+  const cp = Math.min(1, Math.max(-1, cos_psi));
+  const psi = Math.acos(cp);
+  const sin2 = (1 - cp) / 2;
+  const f = Math.exp(-2 * Math.tan(Math.min(psi, Math.PI - 1e-6) / 2));
+  const etaI = eta(c0, si, cotI);
+  const etaE = eta(c, se, cotE);
+  let mu0e: number;
+  let mue: number;
+  let s: number;
+  if (c0 >= c) {
+    // i <= e: the sun higher than the eye's line.
+    const d = 2 - E1(cotE) - (psi / Math.PI) * E1(cotI);
+    mu0e = chi * (c0 + si * tan_theta * ((cp * E2(cotE) + sin2 * E2(cotI)) / d));
+    mue = chi * (c + se * tan_theta * ((E2(cotE) - sin2 * E2(cotI)) / d));
+    s = ((mue / etaE) * (c0 / etaI) * chi) / (1 - f + f * chi * (c0 / etaI));
+  } else {
+    const d = 2 - E1(cotI) - (psi / Math.PI) * E1(cotE);
+    mu0e = chi * (c0 + si * tan_theta * ((E2(cotI) - sin2 * E2(cotE)) / d));
+    mue = chi * (c + se * tan_theta * ((cp * E2(cotI) + sin2 * E2(cotE)) / d));
+    s = ((mue / etaE) * (c0 / etaI) * chi) / (1 - f + f * chi * (c / etaE));
+  }
+  return { mu0e: Math.max(0, mu0e), mue: Math.max(1e-4, mue), s: Math.max(0, Math.min(1, s)) };
+}
+
+/**
+ * How much brighter or darker than a matt (Lambert) surface the roughness and the Lommel-Seeliger share together make
+ * a structure (Lambert's μ0 already counted): the facets' own cosines in the dusty sum, the shadowing S over all, and
+ * the light that reaches the facets (μ0e S) over the smooth ground's μ0.
+ */
+function roughLight(kind: number, mu0: number, mu: number, cos_psi: number): number {
+  const st = STRUCTURES[kind]!;
+  const r = hapkeRoughness(mu0, mu, cos_psi, Math.tan((st.rough_deg * Math.PI) / 180));
+  const ls = LS_REFERENCE / Math.max(1e-4, r.mu0e + r.mue);
+  return ((1 - st.dusty + st.dusty * ls) * r.s * r.mu0e) / Math.max(1e-3, mu0);
+}
+
+/** A structure's roughness and dusty sum at the reference geometry (the sun 45 degrees up, seen from straight above): divided out, so the ground there is the kernel's reflectance. */
+export const roughAtReference = (kind: number): number => roughLight(kind, Math.SQRT1_2, 1, 1);
 
 /**
  * The sun's light reflected by the ground at incidence cos μ0, emergence cos μ and phase angle g (cos g given), as a
  * multiple of a matt (Lambert) surface's at the same reflectance (Lambert's radiance already carries μ0): the dusty
  * share scatters by Lommel-Seeliger, whose radiance goes as μ0 / (μ0 + μ), so 1 / (μ0 + μ) of Lambert's (no dark limb,
  * and no extra dimming under a low sun), scaled to match Lambert at the reference geometry; the opposition surge adds
- * B0 / (1 + tan(g/2) / h) near zero phase (Hapke 2012 eq. 9.22's form). The shader works the same sum (gpu-ground.ts),
- * for the ground and for the rocks standing on it.
+ * B0 / (1 + tan(g/2) / h) near zero phase (Hapke 2012 eq. 9.22's form); roughness finer than drawn shadows and tilts
+ * the facets (`hapkeRoughness`, the sun's and eye's planes `cos_psi` apart). The shader works the same sum
+ * (gpu-ground.ts), for the ground and for the rocks standing on it.
  */
-export function sunRatio(kind: number, mu0: number, mu: number, cosg: number): number {
+export function sunRatio(kind: number, mu0: number, mu: number, cosg: number, cos_psi = 1): number {
   const s = STRUCTURES[kind]!;
-  const ls = LS_REFERENCE / Math.max(1e-4, mu0 + mu);
-  const base = 1 - s.dusty + s.dusty * ls;
+  const base = roughLight(kind, mu0, mu, cos_psi) / roughAtReference(kind);
   const tanHalf = Math.sqrt(Math.max(0, 1 - cosg) / Math.max(1e-6, 1 + cosg));
   return (base * (1 + s.surge / (1 + tanHalf / s.surge_width))) / surgeAtReference(kind);
 }

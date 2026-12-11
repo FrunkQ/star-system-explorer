@@ -369,7 +369,7 @@ fn pick(d: &Draws, i: u64, opts: &[&str]) -> String {
 
 /// Resolve a living world at an epoch. `caps` are the capabilities held
 /// (from the history); `since` the first age of each (Myr since the world's
-/// birth), `birth_year` dates them.
+/// birth), `birth_s` dates them.
 #[allow(clippy::too_many_arguments)]
 pub fn resolve(
     g: &HabitatGraph,
@@ -380,7 +380,7 @@ pub fn resolve(
     since_catastrophe_myr: Option<f64>,
     physics: &WorldPhysics,
     seed: Seed,
-    birth_year: i64,
+    birth_s: i64,
 ) -> Result<Biosphere, String> {
     let mut caps: Vec<String> = caps.to_vec();
     caps.sort();
@@ -395,11 +395,7 @@ pub fn resolve(
         g.body.clone(),
         Stream::new("life.traits.v1").map_err(|e| e.to_string())?,
     );
-    let when = |c: &str| {
-        first
-            .get(c)
-            .map(|t| UniverseTime::years(birth_year + m::round(t * 1.0e6) as i64))
-    };
+    let when = |c: &str| first.get(c).map(|t| UniverseTime::at_age_myr(birth_s, *t));
 
     // Producers: per metabolism and habitat kind, each habitat's production
     // shared as box B counts it (`budget::production_by_metabolism`).

@@ -1,0 +1,20 @@
+{
+  "format": "sse.levels/1",
+  "about": "The one collapse engine's level rows for a world's surface (R0b, handover/design/SSE4-one-engine-interface.md). Generated features (rocks, landforms, caves) join here as their builders move onto the engine.",
+  "levels": [
+    {
+      "id": "place",
+      "about": "A place a GM makes by hand on a world: a city, site, station, anomaly or landing spot, anchored at a latitude and longitude. Nothing is drawn; it exists once it is made, at <body>/feature:@<slug>.",
+      "parent": "body",
+      "child_kind": "feature",
+      "key": { "family": "authored", "version": 1 },
+      "stock": { "type": "none", "why": "Made by hand: a place claims nothing from its world." },
+      "flows": [],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": false,
+      "facts": "place",
+      "also_facts": ["feature"],
+      "below": null
+    }
+  ]
+}

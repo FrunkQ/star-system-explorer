@@ -120,7 +120,16 @@ pub fn orbit_days(b: &Body) -> Option<(f64, bool)> {
 /// The spreading law in force: the block `sse.climate.insolation`, handed
 /// to the light door.
 pub fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {
-    block("sse.climate.insolation", &[l_w, d_m])
+    sse_physics::warmth::law_in_force(l_w, d_m)
+}
+
+/// Starlight arriving from stars of luminosity `l_lsun` (solar units) at
+/// `d_au`, W/m², through the light door with the law in force: the Sun's
+/// luminosity in force, the shipped sheet's outside a call.
+pub fn stars_w_m2(stars: &[(f64, f64)]) -> f64 {
+    let l_sun = sse_physics::warmth::l_sun_w();
+    let stars: Vec<_> = stars.iter().map(|&(l, d)| (l * l_sun, d * AU)).collect();
+    sse_physics::warmth::starlight_w_m2(&stars)
 }
 
 /// Starlight arriving at `b`, W/m² facing the star, at `t_gyr` after the

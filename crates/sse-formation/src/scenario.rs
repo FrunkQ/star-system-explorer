@@ -47,7 +47,7 @@ pub fn golden() -> serde_json::Value {
 /// `Err` with their reasons.
 pub fn solar_patch() -> Vec<Result<FormationHistory, crate::FormationError>> {
     use sse_cosmos::{form_patch, PatchModel, Site, SystemBirth};
-    let model = PatchModel::milky_way_like();
+    let model = PatchModel::milky_way_like(sse_cosmos::scenario::shipped_now_gyr());
     let site = Site::solar(&model);
     let mut c = sse_chronicle::Chronicle::new();
     let formed = form_patch(

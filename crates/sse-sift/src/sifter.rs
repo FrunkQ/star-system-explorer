@@ -46,7 +46,7 @@ pub enum Persistence {
     },
     /// A fact holding a duration in seconds.
     Field { field: String },
-    /// Until the subject's life line ends (`life.ends_s` - now).
+    /// Until the subject's life line ends (`life.ends` - now).
     LifeRemaining,
 }
 
@@ -194,7 +194,7 @@ fn significance(spec: &SignificanceSpec, w: &World, subj: &Subject, a: &Address)
         Persistence::Fixed { s, yr } => *s + *yr * sse_core::sheet::YR_JULIAN,
         Persistence::Field { field } => subj.num(field).unwrap_or(0.0),
         Persistence::LifeRemaining => subj
-            .num("life.ends_s")
+            .num("life.ends")
             .map_or(0.0, |e| (e - w.now.s as f64).max(0.0)),
     };
     let reach = match spec.reach {

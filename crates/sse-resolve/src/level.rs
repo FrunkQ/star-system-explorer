@@ -40,6 +40,9 @@ pub enum Family {
     /// The 32-bit place hash (`sse-surface/place_hash.rs`), bit for bit the
     /// same on the graphics card.
     Place32,
+    /// Nothing is drawn: the key is written by hand in the authored
+    /// namespace (`@<slug>`), and a thing exists only once it is made.
+    Authored,
 }
 
 /// What a child's address and draws are made of.
@@ -94,7 +97,10 @@ pub struct Level {
     pub child_kind: String,
     pub key: Key,
     pub stock: Stock,
-    pub count: Rule<CountSpec>,
+    /// How many children a parent makes; absent on an authored level,
+    /// whose things are made one at a time by hand.
+    #[serde(default)]
+    pub count: Option<Rule<CountSpec>>,
     #[serde(default)]
     pub share: Option<Rule<PartitionSpec>>,
     #[serde(default)]
@@ -109,6 +115,10 @@ pub struct Level {
     pub look_keeps: bool,
     /// The fact prefix the level's own numbers go under.
     pub facts: String,
+    /// Other prefixes a thing of this level may carry, shared with other
+    /// levels (`feature` for a feature's kind, label and name).
+    #[serde(default)]
+    pub also_facts: Vec<String>,
     #[serde(default)]
     pub below: Option<String>,
     /// The stable id pattern, where the level has one (`rock@{face}...`).
@@ -120,10 +130,22 @@ pub struct Level {
 }
 
 impl Level {
+    /// Whether this level's things may carry the fact `name`: under its own
+    /// prefix or one of `also_facts`.
+    pub fn owns_fact(&self, name: &str) -> bool {
+        std::iter::once(&self.facts)
+            .chain(&self.also_facts)
+            .any(|p| {
+                name.len() > p.len() + 1
+                    && name.starts_with(p.as_str())
+                    && name.as_bytes()[p.len()] == b'.'
+            })
+    }
+
     /// Every plug-in the row names.
     pub fn plugins(&self) -> Vec<&str> {
         let mut v = vec![];
-        v.extend(self.count.plugin());
+        v.extend(self.count.as_ref().and_then(|r| r.plugin()));
         v.extend(self.share.as_ref().and_then(|r| r.plugin()));
         v.extend(self.place.as_ref().and_then(|r| r.plugin()));
         v.extend(self.life.as_ref().and_then(|r| r.plugin()));
@@ -162,6 +184,33 @@ impl Level {
                 }
             }
             Family::Keyed64 => {}
+            Family::Authored => {
+                if self.key.salt.is_some() || !self.key.parts.is_empty() {
+                    return Err(format!(
+                        "level {id}: an authored key draws nothing (no salt or parts)"
+                    ));
+                }
+                if self.count.is_some()
+                    || self.share.is_some()
+                    || self.place.is_some()
+                    || self.life.is_some()
+                {
+                    return Err(format!(
+                        "level {id}: an authored level has no count, share, place or life rules"
+                    ));
+                }
+                if !matches!(self.stock, Stock::None { .. }) {
+                    return Err(format!("level {id}: an authored level claims no stock"));
+                }
+                if self.look_keeps || !self.keep_on.contains(&Keep::Edit) {
+                    return Err(format!(
+                        "level {id}: an authored thing is kept by the edit that makes it, never by a look"
+                    ));
+                }
+            }
+        }
+        if self.key.family != Family::Authored && self.count.is_none() {
+            return Err(format!("level {id}: a drawn level needs a count rule"));
         }
         if self.key.version == 0 {
             return Err(format!("level {id}: key version starts at 1"));
@@ -189,6 +238,13 @@ impl Level {
         }
         if self.facts.is_empty() || self.facts.contains('.') {
             return Err(format!("level {id}: facts is one prefix word"));
+        }
+        for p in &self.also_facts {
+            if p.is_empty() || p.contains('.') || *p == self.facts || p == "thing" {
+                return Err(format!(
+                    "level {id}: also_facts {p:?} is one other prefix word"
+                ));
+            }
         }
         for p in self.plugins() {
             if !known(p) {

@@ -252,8 +252,48 @@ pub struct GroundSettings {
     /// lookup on broad geology, design 4.0 and 4.1).
     pub soluble: BTreeMap<String, Vec<String>>,
     pub rivers: RiverSettings,
+    /// Rock layers as a fact (research item 3): bedding per material.
+    #[serde(default)]
+    pub layers: LayerSettings,
     #[serde(default)]
     pub references: Vec<String>,
+}
+
+/// How one material is bedded (a stand-in until rock columns, S9, say which
+/// rock lies where; fudge GU3e-layers).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Layering {
+    /// Typical bed thickness at standard gravity (the sheet's g0), m.
+    pub bed_m: f64,
+    /// Thickness grows as (g0 / g)^power: 1 for lava, whose flows stop
+    /// where the yield strength holds them (Hulme 1974, h = τ_y / ρ g sin θ).
+    #[serde(default)]
+    pub gravity_power: f64,
+    /// How much softer the soft beds are than the hard ones, 0 to 1.
+    pub contrast: f64,
+    /// Share of the column in hard beds.
+    pub hard_share: f64,
+    /// Share of beds the world's surface liquid dissolves, where the
+    /// material is soluble in it (the `soluble` lookup).
+    #[serde(default)]
+    pub soluble_share: f64,
+    /// Dip of young beds, and of old ones on a world whose plates moved, degrees.
+    pub dip_young_deg: f64,
+    pub dip_old_deg: f64,
+}
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct LayerSettings {
+    /// e-folding age of the tilt from young to old dip, Myr.
+    #[serde(default)]
+    pub dip_myr: f64,
+    /// Lattice points per unit of direction for the dip-direction field
+    /// (about the world's radius over this, between points).
+    #[serde(default)]
+    pub dir_lattice: f64,
+    /// By material name; a material not listed is unbedded.
+    #[serde(default)]
+    pub materials: BTreeMap<String, Layering>,
 }
 
 impl GroundSettings {
@@ -326,6 +366,18 @@ pub struct Character {
     pub soluble: bool,
     /// Share of the time the wind moves sand here.
     pub transport: f64,
+    /// Rock layers: typical bed thickness, m (NaN: unbedded).
+    pub layer_m: f64,
+    /// How much softer soft beds are than hard ones, 0 to 1.
+    pub layer_contrast: f64,
+    /// Share of the column in hard beds.
+    pub hard_share: f64,
+    /// Share of beds the surface liquid dissolves.
+    pub bed_soluble: f64,
+    /// Dip of the beds, degrees, and the heading they dip toward, radians
+    /// from east, counter-clockwise (NaN until a place is known).
+    pub dip_deg: f64,
+    pub dip_dir_rad: f64,
 }
 
 impl Character {
@@ -349,6 +401,12 @@ impl Character {
             rill_per_km: f64::NAN,
             soluble: false,
             transport: 0.0,
+            layer_m: f64::NAN,
+            layer_contrast: f64::NAN,
+            hard_share: f64::NAN,
+            bed_soluble: f64::NAN,
+            dip_deg: f64::NAN,
+            dip_dir_rad: f64::NAN,
         }
     }
 }
@@ -539,6 +597,22 @@ impl<'a> GroundWorld<'a> {
         b
     }
 
+    /// The ground character of one sample at direction `d`: [`Self::character`], and on a real world never
+    /// smoother at the floor than the measured ground's own fill there (L7): a Himalayan face drawn finer than the
+    /// kernel's floor stays as rough as the fill rule makes its heights, not a material's bumps.
+    pub fn character_at(&self, s: &Sample, b: &Band, d: [f64; 3]) -> Character {
+        let mut c = self.character(s, b);
+        if c.roughness_m.is_finite() {
+            if let Some((rms, hurst)) = self.atlas.fill_rms_at(d, self.floor_m.max(1.0)) {
+                if rms > c.roughness_m {
+                    c.roughness_m = rms;
+                    c.hurst = hurst.clamp(0.3, 0.95);
+                }
+            }
+        }
+        c
+    }
+
     /// The ground character of one sample.
     pub fn character(&self, s: &Sample, b: &Band) -> Character {
         let gs = self.gs;
@@ -714,6 +788,29 @@ impl<'a> GroundWorld<'a> {
             .as_ref()
             .and_then(|l| gs.soluble.get(l))
             .is_some_and(|ms| ms.iter().any(|x| x == mat_name));
+
+        // Rock layers (fudge GU3e-layers): the material's bedding, thicker
+        // at low gravity where it is set by a yield strength (lava), tilting
+        // with age where the plates moved.
+        let ls = &gs.layers;
+        if let Some(l) = ls.materials.get(mat_name).filter(|l| l.bed_m > 0.0) {
+            let g0 = sse_physics::constant_or_shipped("g0").expect("the data sheet's g0");
+            let g = if self.gravity > 0.0 { self.gravity } else { g0 };
+            c.layer_m = l.bed_m * m::pow(g0 / g, l.gravity_power);
+            c.layer_contrast = l.contrast.clamp(0.0, 1.0);
+            c.hard_share = l.hard_share.clamp(0.0, 1.0);
+            c.bed_soluble = if c.soluble {
+                l.soluble_share.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let tilt = if self.atlas.plates_moved() {
+                1.0 - m::exp(-age / ls.dip_myr.max(1e-9))
+            } else {
+                0.0
+            };
+            c.dip_deg = l.dip_young_deg + (l.dip_old_deg - l.dip_young_deg) * tilt;
+        }
         c
     }
 
@@ -741,8 +838,20 @@ impl<'a> GroundWorld<'a> {
         let (lat, _) = tile_centre(t);
         let band = self.band(lat);
         let mut out = GroundTile::new(t, n, self.gs.crater_d_m);
+        let measured = self.atlas.measured().is_some();
+        let seed = crate::place_hash::fnv1a32(&self.atlas.address.to_string());
+        let lattice = self.gs.layers.dir_lattice;
         for k in 0..n {
-            out.push(&self.character(&Sample::of(t, k), &band));
+            let s = Sample::of(t, k);
+            let mut c = if measured {
+                self.character_at(&s, &band, sample_dir(t, k))
+            } else {
+                self.character(&s, &band)
+            };
+            if c.layer_m.is_finite() {
+                c.dip_dir_rad = dip_dir_at(seed, sample_dir(t, k), lattice);
+            }
+            out.push(&c);
         }
         out.hash = sse_core::ContentHash::of(&out.digest_text())
             .expect("hash")
@@ -795,6 +904,19 @@ fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) 
 }
 
 /// A tile's centre as latitude and longitude, degrees.
+/// Direction of sample `k` (row by row, no border) of a tile, as the atlas
+/// lays it.
+pub fn sample_dir(t: &Tile, k: usize) -> [f64; 3] {
+    let s = t.samples as u64;
+    let total = (s * (1u64 << t.key.level)) as f64;
+    let (i, j) = (k as u64 % s, k as u64 / s);
+    direction(
+        t.key.face,
+        -1.0 + 2.0 * ((t.key.x as u64 * s + i) as f64 + 0.5) / total,
+        -1.0 + 2.0 * ((t.key.y as u64 * s + j) as f64 + 0.5) / total,
+    )
+}
+
 pub fn tile_centre(t: &Tile) -> (f64, f64) {
     let n = (1u64 << t.key.level) as f64;
     let d = direction(
@@ -848,6 +970,12 @@ pub struct GroundTile {
     pub rill_dkm: Vec<u16>,
     /// 1 where the top dissolves in the surface liquid.
     pub soluble: Vec<u8>,
+    pub layer_dm: Vec<u16>,
+    pub layer_contrast_pct: Vec<u8>,
+    pub hard_share_pct: Vec<u8>,
+    pub bed_soluble_pct: Vec<u8>,
+    pub dip_deg: Vec<u8>,
+    pub dip_dir: Vec<u8>,
     pub crater_d_m: f64,
     pub hash: String,
 }
@@ -857,6 +985,15 @@ fn q16(x: f64, scale: f64) -> u16 {
         m::round(x * scale).clamp(0.0, (NONE16 - 1) as f64) as u16
     } else {
         NONE16
+    }
+}
+
+/// A heading in radians from east as 256ths of a turn (NONE8: none).
+fn heading8(rad: f64) -> u8 {
+    if rad.is_finite() {
+        (m::round(rad.rem_euclid(m::TAU) / m::TAU * 256.0) as u32 % 256) as u8
+    } else {
+        NONE8
     }
 }
 
@@ -887,6 +1024,12 @@ pub const CHANNELS: &[(&str, usize)] = &[
     ("swing_dk", 2),
     ("rill_dkm", 2),
     ("soluble", 1),
+    ("layer_dm", 2),
+    ("layer_contrast_pct", 1),
+    ("hard_share_pct", 1),
+    ("bed_soluble_pct", 1),
+    ("dip_deg", 1),
+    ("dip_dir", 1),
 ];
 
 impl GroundTile {
@@ -913,6 +1056,12 @@ impl GroundTile {
             swing_dk: Vec::with_capacity(n),
             rill_dkm: Vec::with_capacity(n),
             soluble: Vec::with_capacity(n),
+            layer_dm: Vec::with_capacity(n),
+            layer_contrast_pct: Vec::with_capacity(n),
+            hard_share_pct: Vec::with_capacity(n),
+            bed_soluble_pct: Vec::with_capacity(n),
+            dip_deg: Vec::with_capacity(n),
+            dip_dir: Vec::with_capacity(n),
             crater_d_m,
             hash: String::new(),
         }
@@ -928,12 +1077,7 @@ impl GroundTile {
         self.crater_slope_d.push(q8(c.crater_slope, 10.0));
         self.bedform.push(c.bedform);
         self.bedform_cm.push(q16(c.bedform_wavelength_m, 100.0));
-        let dir = if c.bedform_dir_rad.is_finite() {
-            m::round(c.bedform_dir_rad.rem_euclid(m::TAU) / m::TAU * 256.0) as u32 % 256
-        } else {
-            NONE8 as u32
-        };
-        self.bedform_dir.push(dir as u8);
+        self.bedform_dir.push(heading8(c.bedform_dir_rad));
         self.bedform_steady.push(q8(c.bedform_steadiness, 254.0));
         self.crack.push(c.crack);
         self.crack_cm.push(q16(c.crack_m, 100.0));
@@ -941,6 +1085,12 @@ impl GroundTile {
         self.swing_dk.push(q16(c.swing_k, 10.0));
         self.rill_dkm.push(q16(c.rill_per_km, 10.0));
         self.soluble.push(c.soluble as u8);
+        self.layer_dm.push(q16(c.layer_m, 10.0));
+        self.layer_contrast_pct.push(q8(c.layer_contrast, 100.0));
+        self.hard_share_pct.push(q8(c.hard_share, 100.0));
+        self.bed_soluble_pct.push(q8(c.bed_soluble, 100.0));
+        self.dip_deg.push(q8(c.dip_deg, 1.0));
+        self.dip_dir.push(heading8(c.dip_dir_rad));
     }
 
     /// The text the hash is taken of: every channel's numbers in order.
@@ -977,6 +1127,12 @@ impl GroundTile {
         w16(&mut s, &self.swing_dk);
         w16(&mut s, &self.rill_dkm);
         w8(&mut s, &self.soluble);
+        w16(&mut s, &self.layer_dm);
+        w8(&mut s, &self.layer_contrast_pct);
+        w8(&mut s, &self.hard_share_pct);
+        w8(&mut s, &self.bed_soluble_pct);
+        w8(&mut s, &self.dip_deg);
+        w8(&mut s, &self.dip_dir);
         s
     }
 
@@ -1001,6 +1157,12 @@ impl GroundTile {
             "swing_dk" => le16(&self.swing_dk),
             "rill_dkm" => le16(&self.rill_dkm),
             "soluble" => self.soluble.clone(),
+            "layer_dm" => le16(&self.layer_dm),
+            "layer_contrast_pct" => self.layer_contrast_pct.clone(),
+            "hard_share_pct" => self.hard_share_pct.clone(),
+            "bed_soluble_pct" => self.bed_soluble_pct.clone(),
+            "dip_deg" => self.dip_deg.clone(),
+            "dip_dir" => self.dip_dir.clone(),
             _ => return None,
         })
     }
@@ -1042,5 +1204,120 @@ pub fn character_json(c: &Character) -> serde_json::Value {
         o.insert("crack_kind".into(), CRACKS[c.crack as usize].into());
     }
     o.insert("soluble".into(), c.soluble.into());
+    if c.layer_m.is_finite() {
+        o.insert(
+            "layers".into(),
+            serde_json::json!({
+                "bed_m": c.layer_m,
+                "contrast": c.layer_contrast,
+                "hard_share": c.hard_share,
+                "soluble_share": c.bed_soluble,
+                "dip_deg": c.dip_deg,
+                "dip_dir_rad": if c.dip_dir_rad.is_finite() { serde_json::json!(c.dip_dir_rad) } else { serde_json::Value::Null },
+            }),
+        );
+    }
     serde_json::Value::Object(o)
+}
+
+/// One bed of a place's rock layers.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+pub struct Bed {
+    /// Which bed, counted up from the datum's (negative below it).
+    pub index: i64,
+    /// Its base and top along the bedding, m (see [`bed_at`]).
+    pub base_m: f64,
+    pub top_m: f64,
+    /// 1 for a hard bed, 1 − contrast for a soft one.
+    pub hardness: f64,
+    /// The world's surface liquid dissolves it.
+    pub soluble: bool,
+}
+
+/// The bed at stratigraphic height `s_m` of a world seeded `seed` (FNV-1a of
+/// the body address, as every place hash): a pure function, mirrored by the
+/// renderer, so the bake's ledges, the wall's bands and the caves' undercuts
+/// agree on which bed is hard at a height. `s_m` is the height measured
+/// along the bedding: a point `z` m up and `a` m along the dip heading has
+/// `s = z + a tan(dip)` (beds sink toward the heading). Bed boundaries sit on
+/// a grid of `bed_m`, each moved by up to ±17.5% of a bed by its own hash
+/// (so beds differ in thickness and never cross); each bed is hard with
+/// chance `hard_share` and soluble with chance `soluble_share`, by its index.
+pub fn bed_at(
+    seed: u32,
+    s_m: f64,
+    bed_m: f64,
+    contrast: f64,
+    hard_share: f64,
+    soluble_share: f64,
+) -> Bed {
+    use crate::place_hash::{fold, unit};
+    let key = |i: i64, salt: u32| fold(seed, &[i as u64 as u32, ((i as u64) >> 32) as u32, salt]);
+    let edge = |i: i64| (i as f64 + 0.35 * (unit(key(i, 1)) - 0.5)) * bed_m;
+    let mut i = m::floor(s_m / bed_m) as i64;
+    if s_m < edge(i) {
+        i -= 1;
+    } else if s_m >= edge(i + 1) {
+        i += 1;
+    }
+    let hard = unit(key(i, 2)) < hard_share;
+    Bed {
+        index: i,
+        base_m: edge(i),
+        top_m: edge(i + 1),
+        hardness: if hard { 1.0 } else { 1.0 - contrast },
+        soluble: unit(key(i, 3)) < soluble_share,
+    }
+}
+
+/// The heading beds dip toward at a unit direction, radians from east,
+/// counter-clockwise: a smooth keyed field, a random tangent vector at each
+/// point of a lattice `lattice` points to the unit (3D, so it has no seam at
+/// cube-face edges) blended trilinearly and laid on the ground's plane
+/// (fudge GU3e-layers: stands in for the regional tilt rock columns, S9,
+/// will give).
+pub fn dip_dir_at(seed: u32, d: [f64; 3], lattice: f64) -> f64 {
+    use crate::place_hash::{fold, unit};
+    let q = [d[0] * lattice, d[1] * lattice, d[2] * lattice];
+    let b = [m::floor(q[0]), m::floor(q[1]), m::floor(q[2])];
+    let f = [q[0] - b[0], q[1] - b[1], q[2] - b[2]];
+    let mut v = [0.0f64; 3];
+    for c in 0..8u32 {
+        let o = [(c & 1) as f64, ((c >> 1) & 1) as f64, ((c >> 2) & 1) as f64];
+        let w = (0..3).fold(1.0, |w, k| w * if o[k] > 0.0 { f[k] } else { 1.0 - f[k] });
+        let n = [b[0] + o[0], b[1] + o[1], b[2] + o[2]];
+        let h = |salt: u32| {
+            unit(fold(
+                seed,
+                &[
+                    n[0] as i64 as u32,
+                    n[1] as i64 as u32,
+                    n[2] as i64 as u32,
+                    salt,
+                ],
+            )) * 2.0
+                - 1.0
+        };
+        for (k, x) in v.iter_mut().enumerate() {
+            *x += w * h(10 + k as u32);
+        }
+    }
+    // East and north at d.
+    let east = {
+        let e = [-d[1], d[0], 0.0];
+        let l = m::sqrt(e[0] * e[0] + e[1] * e[1]);
+        if l > 1e-12 {
+            [e[0] / l, e[1] / l, 0.0]
+        } else {
+            [1.0, 0.0, 0.0]
+        }
+    };
+    let north = [
+        d[1] * east[2] - d[2] * east[1],
+        d[2] * east[0] - d[0] * east[2],
+        d[0] * east[1] - d[1] * east[0],
+    ];
+    let ve = v[0] * east[0] + v[1] * east[1] + v[2] * east[2];
+    let vn = v[0] * north[0] + v[1] * north[1] + v[2] * north[2];
+    m::atan2(vn, ve).rem_euclid(m::TAU)
 }

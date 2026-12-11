@@ -54,8 +54,6 @@ cp packs/base-tech/pack.json packages/shell/public/packs/base-tech.json
 cp packs/base-manifest/pack.json packages/shell/public/packs/base-manifest.json
 # The holding cards a held screen shows (PB5), read by the share; not on the stack, so no state hash changes.
 cp packs/base-presentation/pack.json packages/shell/public/packs/base-presentation.json
-# The universe's present to the second (present_s), read by the shell when it first tells the kernel the campaign's now (TP3b); not on the stack.
-cp packs/base-cosmology/pack.json packages/shell/public/packs/base-cosmology.json
 # The base postcard set (PC6): one recorded world per card, kept beside the pack.
 cp packs/base-presentation/postcards.json packages/shell/public/packs/base-postcards.json
 # The class gallery's pre-drawn globes (V14i part 2), fetched when the Classes page first shows a page.

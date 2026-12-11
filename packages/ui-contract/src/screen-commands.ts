@@ -47,6 +47,8 @@ export interface SeatState {
   clipArmed: boolean;
   /** The Publish to Explorers sheet is open. */
   publishing: boolean;
+  /** The view in front has a zoom the camera bar's lens dial can turn. */
+  zoomable?: boolean;
   /** What the object menu needs to know about an object (sharing, a Minerva key, cuttable, a what-if open). */
   action: (address: string) => ActionState;
   /** The object an object command names, as the menu would show it; null when it is not on the chart. */
@@ -75,6 +77,10 @@ export interface ScreenSeat {
   select(address: string | null): void;
   cycle(by: number): void;
   frame(address: string, step?: FrameStep): void;
+  /** Turn the lens of the view in front to a focal length, mm (the camera bar's lens dial). */
+  zoom(mm: number): void;
+  /** Open the Workshop's Sensors maker on a new blend started from a lens, or on a blend of the viewer's own to edit. */
+  blend(from?: string, edit?: boolean): void;
   camera(address: string, move: CameraMove): Promise<void>;
   togglePhysics(): void;
   focus(what: "ruler" | "chart"): void;
@@ -121,7 +127,8 @@ export interface ScreenSeat {
   /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
   go(to: ViewRecord): Ran;
   openBookmarks(): void;
-  takePostcard(): void;
+  /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
+  takePostcard(then?: "stay" | "wall"): void;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
@@ -189,6 +196,8 @@ export interface ScreenCommand {
 
 const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "address", words, ...more });
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
+/** What follows taking a postcard (take_postcard's `then`). */
+export const TAKE_THEN = ["wall", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
@@ -204,7 +213,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "place", words: "Go to a place, as a link names it: the system, the scale, the world or region, the screen, a landing site.", args: [{ name: "place", kind: "place", words: "The place (place.ts)." }], run: (s, a) => s.place(a.place as Place) },
   {
     id: "go",
-    words: "Go to a record of where and how (a bookmark, a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
+    words: "Go to a record of where and how (a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
     args: [{ name: "to", kind: "record", words: "The record (bookmark.ts ViewRecord): scope is the system's address; the rest may be left out." }],
     run: (s, a) => s.go(a.to as ViewRecord),
   },
@@ -221,6 +230,19 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     args: [{ name: "by", kind: "number", words: "+1 for the next, -1 for the previous." }],
     keys: [{ key: "]", args: { by: 1 } }, { key: "[", args: { by: -1 } }],
     run: (s, a) => s.cycle(a.by as number),
+  },
+  {
+    id: "zoom",
+    words: "Turn the lens of the view in front to a focal length in mm (35 mm terms), as the camera bar's lens dial does.",
+    args: [{ name: "mm", kind: "number", words: "The focal length, mm: 14 (wide) to 2000 (a telescope)." }],
+    why: (st) => (st.zoomable ? null : "The view in front has no zoom"),
+    run: (s, a) => s.zoom(a.mm as number),
+  },
+  {
+    id: "blend",
+    words: "Open the Workshop's Sensors maker on a new blend started from a sensor (a lens id), or on a blend of your own to edit, as the sensor panel's Make a new blend and Edit do.",
+    args: [text("from", "The lens to start from, or your blend to edit; left out: the sensor in use.", { optional: true }), { name: "edit", kind: "boolean", words: "Edit that blend of your own rather than start a new one.", optional: true }],
+    run: (s, a) => s.blend(opt(a, "from"), a.edit === true),
   },
   {
     id: "frame",
@@ -358,9 +380,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
-  { id: "bookmarks", words: "Open the Bookmarks list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
-  { id: "take_postcard", words: "Take a postcard: this view, its camera, lens and date, kept on a card.", args: [], run: (s) => s.takePostcard() },
-  { id: "postcard", words: "Make a bookmark a postcard (its date fixed) and open the wall on it.", args: [text("id", "The bookmark's id.")], run: (s, a) => s.postcard(str(a, "id")) },
+  { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
+  {
+    id: "take_postcard",
+    words: "Take a postcard: this view, its camera, lens and date, kept on a card. The camera bar's shutter stays on the view; the rest open the wall on the new card.",
+    args: [pick("then", TAKE_THEN, "After taking it: open the wall on the card, or stay on the view (the shutter); left out: the wall.", { optional: true })],
+    run: (s, a) => s.takePostcard(a.then === "stay" ? "stay" : "wall"),
+  },
+  { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];
 
 /** Keys that run an object action on the selection: "." is the menu's Frame, flat chart to 3D first and all (DR3b). */

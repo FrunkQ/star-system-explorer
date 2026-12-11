@@ -69,7 +69,8 @@ pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
         star_mass: h.stars[0].mass,
         z: h.inheritance.z,
         age_myr: h.inheritance.age_gyr * 1000.0,
-        birth_year: (h.inheritance.born_gyr * 1e9) as i64,
+        // Whole years from the origin, then whole seconds on the one axis.
+        birth_s: ((h.inheritance.born_gyr * 1e9) as i64).saturating_mul(sse_core::time::YEAR_S),
         planets,
         debris,
         sources: format!(

@@ -22,7 +22,7 @@ test("a kept design is listed, flies with its craft's crew and propellant, and i
     assert.ok(listed.ok && listed.designs.length === 1 && listed.designs[0]!.design.name === "Far trader");
     const facts = [
       { field: "construct.crew", value: 6 },
-      { field: "fuel.propellant_t", value: 50 },
+      { field: "fuel.propellant", value: 50 },
       { field: "construct.design", value: { design: "far-trader" } },
     ];
     const ref = designRefOf(facts[2]!.value);
