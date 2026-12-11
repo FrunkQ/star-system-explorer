@@ -91,7 +91,7 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
@@ -486,6 +486,19 @@
     ws.screen = "postcards";
     return true;
   }
+  // A picture saved from a card carries its postcard (PC9; Alex 11 Dec 2026): dropped back on the app it reopens the
+  // view. One taken in this campaign goes straight there (its place, camera, zoom, lens and date); one from anywhere
+  // else, or one whose place cannot be reached here, opens on the wall as a visit, drawn live from the same record.
+  async function reopenPostcard(p: Postcard) {
+    const w = p.world;
+    const ours = !!session && (w.how === "here" || (w.how === "clip" && w.origin?.universe.id === session.universe.id));
+    if (ours) {
+      const r = await drive("go", { to: p.bookmark });
+      if (r.status === "done") return void (clipNote = `Back at the view of the postcard "${p.name}".`);
+    }
+    visit(p);
+    ws.screen = "postcards";
+  }
   // A postcard link (`#postcard=…`) opens as a visit once the session is up; the address bar then drops it.
   const linkedPostcard = typeof location === "undefined" || !/[#&]postcard=/.test(location.hash) ? null : location.hash;
   let postcardTaken = false;
@@ -737,7 +750,7 @@
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     // A bookmark from another version says which way it differs, in words (launch review 3.11).
     const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
-    if (markWhy) keptNote += ` A bookmark there is ${markWhy}.`;
+    if (markWhy) keptNote += ` A postcard there is ${markWhy}.`;
     return save.export;
   }
   let keptSeats: SeatPlan | null = null;
@@ -846,7 +859,7 @@
     holds: async () => {
       const d = session ? await session.designs() : null;
       const marks = ws.bookmarks ?? [];
-      return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.filter((b) => isPostcard(b)).length, bookmarks: marks.filter((b) => !isPostcard(b)).length });
+      return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.length });
     },
     sketch: () => campaignSketch(scene.subjects),
     pictures: async () => (await listAssets()).filter((a) => a.kind === "photo" || a.kind === "art"),
@@ -941,6 +954,8 @@
     if (k === "v4-campaign") return reopenOffered();
     if (k === "v4-postcard") {
       campaignDialog?.close();
+      // A postcard picture's record was read and checked from inside the PNG (PC9); a postcard file is read here.
+      if (isPng(o.bytes) && o.sniffed.doc) return void reopenPostcard($state.snapshot(o.sniffed.doc) as Postcard);
       return void openPostcard(o.text);
     }
     if (k === "v4-clip") {
@@ -971,6 +986,8 @@
     if (!f) return;
     e.preventDefault();
     await offerFile(f.name, new Uint8Array(await f.arrayBuffer()));
+    // A postcard picture changes nothing here, so it reopens its view at once, with no dialog in between (PC9).
+    if (given?.sniffed.kind === "v4-postcard" && isPng(given.bytes)) return void openOpened();
     openCampaign();
   }
   // ?explorers=<an Explorers /api/v4/<slug> URL>: the item page's Open in SSE4 button. The bytes are checked against
@@ -2596,7 +2613,7 @@
     },
     postcard: (id) => {
       const b = ws.bookmarks?.find((x) => x.id === id);
-      return b ? makePostcard(b) : "There is no such bookmark";
+      return b ? makePostcard(b) : "There is no such postcard";
     },
     copyLink,
     sendToPlayers,
