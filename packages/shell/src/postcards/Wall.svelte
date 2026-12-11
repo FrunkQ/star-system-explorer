@@ -2,7 +2,7 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addBookmark, chosenLens, envelope, isPostcard, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, chosenLens, envelope, fixDate, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Card from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
@@ -12,7 +12,10 @@
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
 
-  const own = $derived((ws.bookmarks ?? []).filter(isPostcard) as (Bookmark & { at_yr: number })[]);
+  // Every kept view is a postcard (Alex 11 Dec 2026: "Everything is just a postcard"): one kept without a camera, or on a
+  // screen that draws no picture yet, is on the wall too, and its card says why it has no picture. One that follows the
+  // campaign's now is shown at now.
+  const own = $derived((ws.bookmarks ?? []).map((b) => fixDate(b, ws.now_yr)));
   const ownCards = $derived(own.map((b) => envelope(b, { how: "here" }, { id: b.id, name: b.name })));
   let openId = $state<string | null>(null);
   $effect(() => {
@@ -119,7 +122,7 @@
     </div>
   {:else}
     <h2>Postcards</h2>
-    <p class="lede">A postcard is a bookmark that travels: the place, the date and the exact camera. Every screen draws its own picture from it, and the back says why it looks that way.</p>
+    <p class="lede">A postcard is where you were and how you were looking: the place, the date and the exact camera. It takes you back there, frames what players see, and travels to anyone. Every screen draws its own picture from it, and the back says why it looks that way.</p>
     <h3>This campaign</h3>
     {#if ownCards.length}
       <ul class="row" data-postcard-row="campaign">
@@ -129,7 +132,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="quiet" data-postcard-none>None yet. On a world's globe, press Take a postcard; or open a bookmark with a camera and make it one.</p>
+      <p class="quiet" data-postcard-none>None yet. Press Take a postcard on any view, or Keep a postcard (B).</p>
     {/if}
     {#if visits.list.length}
       <h3>Opened here</h3>
@@ -147,7 +150,7 @@
         {/each}
       </ul>
     {/each}
-    <p class="quiet">Paste a postcard, open a postcard link or a .ssepostcard.json file, and it opens here as a visit: read-only, never changing this campaign.</p>
+    <p class="quiet">Paste a postcard, open a postcard link or a .ssepostcard.json file, or drop a picture saved from a card, and it opens here as a visit: read-only, never changing this campaign. A picture taken in this campaign goes straight back to its view.</p>
   {/if}
 </section>
 
