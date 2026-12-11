@@ -38,6 +38,8 @@ export const WALL_NZ = 0.6;
 /** Below this |n.z| (and above WALL_NZ) ground is a talus slope: rubble from the face shows through. */
 export const TALUS_NZ = 0.85;
 const TALUS_KIND = STRUCTURE[TALUS]!;
+/** Anisotropic filtering of the kit's pictures on a real GPU (WebGPU; the device's own cap applies). Software WebGL2 (CI, headless) draws with none: there it slowed frames past the tests' waits. */
+export const KIT_ANISOTROPY = 8;
 /** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
 const MID_VARY = 0.25;
 /** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
@@ -94,7 +96,7 @@ export interface GroundGpu {
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra): GroundGpu {
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra, anisotropy = 1): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -157,6 +159,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   kitTex.magFilter = LinearFilter;
   kitTex.minFilter = LinearMipmapLinearFilter;
   kitTex.generateMipmaps = true;
+  // Anisotropic: a wall or ground seen at a slant keeps its sharpness along the slant instead of taking the blurrier
+  // mip of its long axis (a steep face's beds and cracks went soft and faintly patterned with mipmaps alone).
+  kitTex.anisotropy = anisotropy;
   kitTex.wrapS = kitTex.wrapT = RepeatWrapping;
   kitTex.needsUpdate = true;
   // Each structure's horizons (ground-materials.ts horizonOf: eight directions in two layers); until made, none (0).
@@ -167,6 +172,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   hzTex.magFilter = LinearFilter;
   hzTex.minFilter = LinearMipmapLinearFilter;
   hzTex.generateMipmaps = true;
+  hzTex.anisotropy = anisotropy;
   hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
   hzTex.needsUpdate = true;
   const kitIn = new Set<number>();
