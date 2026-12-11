@@ -204,7 +204,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "place", words: "Go to a place, as a link names it: the system, the scale, the world or region, the screen, a landing site.", args: [{ name: "place", kind: "place", words: "The place (place.ts)." }], run: (s, a) => s.place(a.place as Place) },
   {
     id: "go",
-    words: "Go to a record of where and how (a bookmark, a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
+    words: "Go to a record of where and how (a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
     args: [{ name: "to", kind: "record", words: "The record (bookmark.ts ViewRecord): scope is the system's address; the rest may be left out." }],
     run: (s, a) => s.go(a.to as ViewRecord),
   },
@@ -358,9 +358,9 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
-  { id: "bookmarks", words: "Open the Bookmarks list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
+  { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
   { id: "take_postcard", words: "Take a postcard: this view, its camera, lens and date, kept on a card.", args: [], run: (s) => s.takePostcard() },
-  { id: "postcard", words: "Make a bookmark a postcard (its date fixed) and open the wall on it.", args: [text("id", "The bookmark's id.")], run: (s, a) => s.postcard(str(a, "id")) },
+  { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];
 
 /** Keys that run an object action on the selection: "." is the menu's Frame, flat chart to 3D first and all (DR3b). */

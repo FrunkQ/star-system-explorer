@@ -4,7 +4,7 @@
 // toward zero phase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KIT_SIZE, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
+import { KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -177,4 +177,19 @@ test("sand caught on the ground shows as rippled sand at its share; none, and th
   assert.equal(withSand.b, STRUCTURE["rippled sand"]);
   assert.ok(Math.abs(withSand.wb - 0.4) < 1e-9);
   assert.deepEqual(recipeOf({ ...base, sand: 0 }), without);
+});
+
+test("each picture keeps its texels' horizons in eight directions: low on smooth dust, high on blocky lava", () => {
+  const mean = (k: number) => {
+    kitPicture(k);
+    const h = kitHorizon(k)!;
+    assert.equal(h.length, KIT_SIZE * KIT_SIZE * 8);
+    let s = 0;
+    for (const v of h) s += v;
+    return ((s / h.length) / 255) * 90;
+  };
+  const dust = mean(STRUCTURE["dust"]!);
+  const lava = mean(STRUCTURE["blocky lava"]!);
+  assert.ok(dust < 15, `dust ${dust}`);
+  assert.ok(lava > dust + 10, `lava ${lava} vs dust ${dust}`);
 });

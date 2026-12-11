@@ -33,6 +33,12 @@ export const CHARACTER_CHANNELS: readonly (readonly [string, 1 | 2])[] = [
   ["swing_dk", 2],
   ["rill_dkm", 2],
   ["soluble", 1],
+  ["layer_dm", 2],
+  ["layer_contrast_pct", 1],
+  ["hard_share_pct", 1],
+  ["bed_soluble_pct", 1],
+  ["dip_deg", 1],
+  ["dip_dir", 1],
 ];
 
 /** One kernel tile's ground character, a value per sample in each channel (whole numbers; NONE16 or NONE8 is none). */
@@ -94,6 +100,10 @@ export interface Landform {
   height_m: number;
   /** Radians from east, counter-clockwise (in the site's frame). */
   facing_rad: number;
+  /** Its cell: face, level, i, j (with the row, its id). */
+  cell?: number[];
+  /** Rock with true faces, where its sides are too steep for a height map (ground-standing.ts draws it). */
+  solid?: import("./ground-standing.ts").LandformSolid | null;
 }
 
 /** The shared shape library (landforms.rs SHAPES, same order). */

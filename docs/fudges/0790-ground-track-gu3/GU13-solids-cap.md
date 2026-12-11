@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU13-solids-cap | `landforms.json` rows' `solid` rules (`cap`, `soft`, `wear`, `thick`) | The hard bed's thickness, the band of softer rock under it and how far that band has worn are keyed shares of the feature's height and of what the cap holds, not read from the rock at the place | Rock layers are not yet a kernel fact (GU3e is on its branch); the shares stand in for a caprock over softer beds | Cap and soft band from the layer channels at the place (thickness, hardness contrast); the wear from the erodibility contrast over the feature's age | Open |

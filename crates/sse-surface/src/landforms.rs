@@ -151,6 +151,11 @@ pub struct Row {
     /// Shape `passage` only: how the passage is sized and where it opens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passage: Option<PassageRule>,
+    /// How the feature stands as rock with true faces where its sides are
+    /// too steep for a height map (overhangs, arches, cliff faces;
+    /// [`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solid: Option<crate::solids::SolidRule>,
 }
 
 /// How a passage row's cave is sized and opens (caves.rs traces it). Every
@@ -221,6 +226,10 @@ pub struct LandformTable {
     /// with a "default" entry. Data, so a pack adds a kind without code.
     #[serde(default)]
     pub labels: BTreeMap<String, LabelRule>,
+    /// What makes a feature stand as rock with true faces, and the rock's
+    /// numbers on the sheet ([`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solids: Option<crate::solids::SolidSettings>,
     #[serde(default)]
     pub references: Vec<String>,
 }
@@ -288,6 +297,8 @@ impl LandformTable {
                 }
             } else if r.passage.is_some() {
                 return bad("only a passage row has a passage rule");
+            } else if r.solid.is_some() && self.solids.is_none() {
+                return bad("a solid rule needs the table's solids settings");
             } else if !SHAPES.contains(&r.shape.as_str()) {
                 return bad(&format!("shape {:?} is not in the library", r.shape));
             }
@@ -324,6 +335,9 @@ impl LandformTable {
                 if !CRACKS.contains(&x.as_str()) {
                     return bad(&format!("crack {x:?}"));
                 }
+            }
+            if let Some(sr) = &r.solid {
+                crate::solids::check(&r.id, sr)?;
             }
             for t in &r.then {
                 if !ids.contains(t.row.as_str()) {
@@ -434,6 +448,10 @@ pub struct Placed {
     pub class: u32,
     /// The land's own bumps at the feature's size, m ([`relief_at`]).
     pub relief_m: f64,
+    /// Rock with true faces, where its sides are too steep for a height map
+    /// ([`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solid: Option<crate::solids::Solid>,
 }
 
 /// The land's own relief at a size: the ground character's bumps at the
@@ -1019,6 +1037,20 @@ pub fn place(
                 m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
                 m::atan2(d[1], d[0]).to_degrees(),
             );
+            let height_m = r.aspect * dc.size_m * dc.softness;
+            let solid = match (&r.solid, &t.solids) {
+                (Some(rule), Some(ss)) => crate::solids::form(
+                    rule,
+                    ss,
+                    &r.shape,
+                    MATERIALS.get(s.material as usize).copied().unwrap_or(""),
+                    dc.size_m,
+                    height_m,
+                    world.gravity,
+                    [unit(key(6)), unit(key(7)), unit(key(8))],
+                ),
+                _ => None,
+            };
             placed.push(Placed {
                 row: r.id.clone(),
                 shape: r.shape.clone(),
@@ -1027,12 +1059,13 @@ pub fn place(
                 lat_deg: lat,
                 lon_deg: lon,
                 size_m: dc.size_m,
-                height_m: r.aspect * dc.size_m * dc.softness,
+                height_m,
                 facing_rad: dc.facing_rad,
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
                 relief_m: relief_at(&c, world.floor_m, dc.size_m),
+                solid,
             });
         }
     }

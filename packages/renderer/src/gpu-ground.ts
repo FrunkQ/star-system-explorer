@@ -17,7 +17,7 @@ import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, Clam
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { KIT_SIZE, KitMaker, kitHas, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { holesNear } from "./ground-solids.ts";
@@ -152,9 +152,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   kitTex.minFilter = kitTex.magFilter = LinearFilter;
   kitTex.wrapS = kitTex.wrapT = RepeatWrapping;
   kitTex.needsUpdate = true;
+  // Each structure's horizons (ground-materials.ts horizonOf: eight directions in two layers); until made, none (0).
+  const hzData = new Uint8Array(KIT_SIZE * KIT_SIZE * kinds * 8);
+  const hzTex = new DataArrayTexture(hzData, KIT_SIZE, KIT_SIZE, kinds * 2);
+  hzTex.format = RGBAFormat;
+  hzTex.type = UnsignedByteType;
+  hzTex.minFilter = hzTex.magFilter = LinearFilter;
+  hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
+  hzTex.needsUpdate = true;
   const kitIn = new Set<number>();
   const putKit = (k: number) => {
     kitData.set(kitPicture(k), k * KIT_SIZE * KIT_SIZE * 4);
+    const hz = kitHorizon(k);
+    if (hz) {
+      hzData.set(hz, k * KIT_SIZE * KIT_SIZE * 8);
+      hzTex.addLayerUpdate(2 * k);
+      hzTex.addLayerUpdate(2 * k + 1);
+      hzTex.needsUpdate = true;
+    }
     kitTex.addLayerUpdate(k);
     kitTex.needsUpdate = true;
     kitIn.add(k);
@@ -442,7 +457,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
       // place, and the three blended by closeness sharpened by their heights, so no repeat shows as a lattice. The
       // gradients are the unshifted ones, so the shifts never jump the mip level at a corner's edge.
-      const hexKit = (uv: N, layer: N): N => {
+      // `az` (optional): the sun's heading in the picture's frame in eighths of a turn; then the texel's horizon toward
+      // it is blended with the same weights (radians, in `.h`).
+      const hexKitH = (uv: N, layer: N, az?: N): { t: N; h: N } => {
         const g = uv.mul(HEX_SCALE);
         const sk = vec2(g.x.sub(g.y.mul(0.57735027)), g.y.mul(1.15470054));
         const base = floor(sk);
@@ -470,8 +487,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         const a2 = sharp(w.y, t2);
         const a3 = sharp(w.z, t3);
         const sum = max(a1.add(a2).add(a3), float(1e-6));
-        return t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
+        const t = t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
+        if (!az) return { t, h: float(0) };
+        // The horizon toward the sun: the two kept directions either side of its heading, blended.
+        const d0 = floor(az);
+        const fr = az.sub(d0);
+        const one = (k: N): N => vec4(float(1).sub(min(abs(k), float(1))), float(1).sub(min(abs(k.sub(1)), float(1))), float(1).sub(min(abs(k.sub(2)), float(1))), float(1).sub(min(abs(k.sub(3)), float(1))));
+        const pick = (A: N, B: N, k: N): N => dot(A, one(k)).add(dot(B, one(k.sub(4))));
+        const hzAt = (v: N): N => {
+          const A = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2)).grad(dx, dy);
+          const B = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2).add(1)).grad(dx, dy);
+          const k1 = d0.sub(floor(d0.div(8)).mul(8));
+          const k2 = k1.add(1).sub(floor(k1.add(1).div(8)).mul(8));
+          return mix(pick(A, B, k1), pick(A, B, k2), fr);
+        };
+        const h = hzAt(v1).mul(a1).add(hzAt(v2).mul(a2)).add(hzAt(v3).mul(a3)).div(sum).mul(Math.PI / 2);
+        return { t, h };
       };
+      const hexKit = (uv: N, layer: N): N => hexKitH(uv, layer).t;
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
       const ruv = vUv.add(jitter.div(uN));
@@ -509,7 +542,17 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const wFar = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
       // The middle distance: the same structure 53 times larger again, so ground past the far read never goes plain.
       const wMid = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
-      const aN = hexKit(uA, ka);
+      // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
+      const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
+      const axY = select(wall, normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z))), vec3(0, 1, 0));
+      const spx = dot(uSun, axX);
+      const spy = dot(uSun, axY);
+      const sAz = atan(sd.negate().mul(spx).add(cd.mul(spy)), cd.mul(spx).add(sd.mul(spy))).div(Math.PI * 2).mul(8);
+      const nearH = hexKitH(uA, ka, sAz.sub(floor(sAz.div(8)).mul(8)));
+      const aN = nearH.t;
+      // Lit only where the sun stands over the texel's own horizon (its edge as wide as the sun), near the eye only.
+      const sunEl = asin(clamp(dot(uSun, nMesh), float(-1), float(1)));
+      const texelLit = mix(float(1), smoothstep(nearH.h.sub(0.02), nearH.h.add(0.02), sunEl), wNear);
       const aF = kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
       const aM = kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
@@ -546,7 +589,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
-      const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)), float(0));
+      const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
       const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();
@@ -675,6 +718,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       rec0.dispose();
       rec1.dispose();
       kitTex.dispose();
+      hzTex.dispose();
       reflTex.dispose();
       geom.dispose();
       heights.dispose();
