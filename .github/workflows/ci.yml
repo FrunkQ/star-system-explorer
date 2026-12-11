@@ -180,6 +180,7 @@ jobs:
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/blends.e2e.mjs --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/agents.e2e.mjs chromium firefox --screens ui-screens

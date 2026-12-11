@@ -1,16 +1,19 @@
 // Composite (exotic objects design 6A, package XO17; Alex 24 Nov 2026: "the composite view should be everywhere!").
 // The last entry of the band switch on every view: several bands laid into one picture, as observatory press images
 // are. One mechanism for every view that declares bands; nothing here knows what is being drawn. Presentation only:
-// the viewer's mix is kept on their device, never in the campaign.
+// a blend never reaches the session.
 //
 // - A layer is a band and the colour it is laid in. Visible keeps its natural colours ("natural").
 // - Each band is scaled to its own brightest before the layers are added, so a faint radio jet is not drowned by a
 //   bright disc (the drawing side: packages/renderer/src/composite.ts).
 // - The legend lists every layer and its colour and says "mapped" as soon as any band but Visible is in.
-// - A seat ticks only the bands its sensors carry; a phone stops at two layers and says why on the third.
+// - A seat draws only the bands its sensors carry; a phone lays at most two layers (the Sensors maker says why on the
+//   third, CB3).
+// - The blends themselves (built in, and the viewer's own named ones) are lenses of the one list (view-lens.ts); the
+//   Sensors maker (blend.ts, CB3) makes and keeps the viewer's own. Before CB3 a tick list here made one unnamed mix
+//   per view that could not be kept or shared; it is gone.
 import doc from "./view-lenses.json" with { type: "json" };
 import type { ViewBand } from "./view-controls.ts";
-import { viewLenses, withViewLenses, type ViewLens } from "./view-lens.ts";
 
 /** The colour a layer is laid in: a CSS hex colour, or "natural" (Visible's own colours). */
 export type LayerColour = string;
@@ -18,51 +21,13 @@ export interface CompositeLayer {
   band: ViewBand;
   colour: LayerColour;
 }
-/** The viewer's mix: its layers in drawing order (first at the bottom) and the preset it started from, if any. */
+/** The layers a view lays into one picture, first at the bottom (the drawing side's input). */
 export interface CompositeMix {
   layers: CompositeLayer[];
-  preset?: string;
-}
-export interface CompositePreset {
-  id: string;
-  name: string;
-  layers: ViewBand[];
-  why: string;
 }
 
 /** The starting colour of each band (observatory habit). Visible is natural. */
 export const LAYER_COLOURS: Record<ViewBand, LayerColour> = { visible: "natural", ...(doc.colours as Record<Exclude<ViewBand, "visible">, string>) };
-
-// The presets are the composite lenses of the one list (view-lenses.json, LN1) whose layers are whole view bands.
-const isPreset = (l: ViewLens) => l.mode === "composite" && l.layers.length > 1 && l.layers.every((x) => "view" in x.source);
-/** The presets on offer: the base ones, then any a pack or Orac added. */
-export function compositePresets(): readonly CompositePreset[] {
-  return viewLenses()
-    .filter(isPreset)
-    .map((l) => ({ id: l.id, name: l.name, layers: l.layers.map((x) => (x.source as { view: ViewBand }).view), why: l.why }));
-}
-/** Add presets (a pack's or Orac's); one with a known id replaces it. They join the one list of lenses. */
-export function withCompositePresets(more: CompositePreset[]): void {
-  withViewLenses(
-    more.map((p) => ({
-      id: p.id,
-      name: p.name,
-      mode: "composite" as const,
-      layers: p.layers.map((band) => ({ source: { view: band }, colour: LAYER_COLOURS[band], label: band })),
-      legend: `${p.why}. Each band scaled to its own brightest.`,
-      why: p.why,
-      origin: "pack" as const,
-    })),
-  );
-}
-
-/** A preset as a mix, in the starting colours. */
-export function presetMix(id: string): CompositeMix | undefined {
-  const p = compositePresets().find((x) => x.id === id);
-  return p ? { preset: p.id, layers: p.layers.map((band) => ({ band, colour: LAYER_COLOURS[band] })) } : undefined;
-}
-/** What Composite shows the first time it is pressed: the Observatory preset. */
-export const DEFAULT_MIX: CompositeMix = presetMix("observatory") ?? { layers: [{ band: "visible", colour: "natural" }] };
 
 /** Most layers a phone draws at once (design 6A; open point 14). */
 export const PHONE_LAYERS = 2;
@@ -97,38 +62,11 @@ export function fitMix(mix: CompositeMix, limits: CompositeLimits): CompositeMix
     seen.add(l.band);
     layers.push({ band: l.band, colour: l.band === "visible" ? "natural" : validColour(l.colour) ?? LAYER_COLOURS[l.band] });
   }
-  return { ...(mix.preset ? { preset: mix.preset } : {}), layers };
-}
-
-/** Tick or untick a band in a mix. Ticking one past the limit gives the reason instead. */
-export function toggleLayer(mix: CompositeMix, band: ViewBand, limits: CompositeLimits): CompositeMix | { refused: string } {
-  const has = mix.layers.some((l) => l.band === band);
-  if (has) return { layers: mix.layers.filter((l) => l.band !== band) };
-  if (!limits.can.includes(band)) return { refused: "This band is not drawn here" };
-  if (limits.max !== undefined && mix.layers.length >= limits.max) return { refused: limits.max === PHONE_LAYERS ? WHY_PHONE_LAYERS : `At most ${limits.max} bands at once here` };
-  return { layers: [...mix.layers, { band, colour: LAYER_COLOURS[band] }] };
-}
-
-/** Change one layer's colour (Visible stays natural). */
-export function recolour(mix: CompositeMix, band: ViewBand, colour: string): CompositeMix {
-  const c = validColour(colour);
-  if (!c || band === "visible") return mix;
-  return { layers: mix.layers.map((l) => (l.band === band ? { band, colour: c } : l)) };
+  return { layers };
 }
 
 function validColour(c: string | undefined): string | undefined {
   return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : undefined;
-}
-
-/** A kept mix, read back (anything odd is dropped; an empty result is undefined). */
-export function readMix(v: unknown, bands: readonly string[]): CompositeMix | undefined {
-  const o = v as { layers?: unknown; preset?: unknown } | null;
-  if (!o || !Array.isArray(o.layers)) return undefined;
-  const layers = o.layers
-    .map((l) => l as { band?: unknown; colour?: unknown })
-    .filter((l) => typeof l.band === "string" && bands.includes(l.band))
-    .map((l) => ({ band: l.band as ViewBand, colour: l.band === "visible" ? "natural" : (validColour(l.colour as string) ?? LAYER_COLOURS[l.band as ViewBand]) }));
-  return layers.length ? { ...(typeof o.preset === "string" ? { preset: o.preset } : {}), layers } : undefined;
 }
 
 /** The colour names said in the legend, close to the starting colours; anything else is said as its hex. */
