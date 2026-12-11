@@ -1,0 +1,315 @@
+//! OC1 at the ground: where a sea lies in its basin, and the sea's own
+//! temperature there, so the ice edge follows the currents, the coasts and
+//! the seabed instead of a circle of latitude.
+//!
+//! The climate (`sse_climate::ocean`) gives each latitude's gyres: the
+//! boundary current's surface temperature less the basin interior's, and
+//! how wide the boundary current runs. Here each sea cell of the layers'
+//! grid finds its basin along its latitude circle (the run of sea between
+//! two coasts) and its distance from the coast the boundary current hugs
+//! (the spin's west), and stores the share of that contrast it takes
+//! ([`sse_climate::ocean::boundary_weight`]): warm off Florida and Japan,
+//! cold off Labrador, the far side of each basin the other way. A sample
+//! reads the share off the grid and the depth of the sea beneath it off
+//! its own height, so a shallow shelf freezes before the deep water beside
+//! it (`sse_climate::ocean::shelf_gain`).
+
+use crate::cover::Layers;
+use sse_core::math as m;
+
+/// The boundary-weight grid (rows from the south, `nlon` per row, 128 is
+/// none): empty on a world whose climate has no gyres.
+pub fn current_grid(
+    kc: &sse_climate::Climate,
+    liq: &[bool],
+    nlat: usize,
+    nlon: usize,
+    step_deg: f64,
+    rk_km: f64,
+) -> Vec<u8> {
+    let Some(g) = &kc.ocean else {
+        return vec![];
+    };
+    if liq.len() != nlat * nlon || nlon == 0 {
+        return vec![];
+    }
+    let mut out = vec![128u8; nlat * nlon];
+    for i in 0..nlat {
+        let la = -90.0 + (i as f64 + 0.5) * step_deg;
+        let width = g.at(&g.boundary_m, la);
+        let row = &liq[i * nlon..(i + 1) * nlon];
+        let Some(first_land) = row.iter().position(|w| !*w) else {
+            continue;
+        };
+        if width <= 0.0 {
+            continue;
+        }
+        let cell_m = (step_deg.to_radians() * rk_km * 1000.0 * m::cos(la.to_radians())).max(1.0);
+        // Walk the circle from just east of a coast: each run of sea is a basin.
+        let mut q = 1;
+        while q <= nlon {
+            let j = (first_land + q) % nlon;
+            if !row[j] {
+                q += 1;
+                continue;
+            }
+            let start = q;
+            while q <= nlon && row[(first_land + q) % nlon] {
+                q += 1;
+            }
+            let len = q - start;
+            let basin = len as f64 * cell_m;
+            for p in 0..len {
+                let west = (p as f64 + 0.5) * cell_m;
+                let east = basin - west;
+                let x = if g.west_side > 0.0 { west } else { east };
+                let w = sse_climate::ocean::boundary_weight(x, basin, width).clamp(-1.0, 1.0);
+                let c = (first_land + start + p) % nlon;
+                out[i * nlon + c] = (128.0 + m::round(127.0 * w)) as u8;
+            }
+        }
+    }
+    out
+}
+
+impl Layers {
+    /// The share of the gyres' contrast at a direction, −1 to 1 (0 off the grid).
+    fn current_weight_at(&self, v: [f64; 3]) -> f64 {
+        if self.current.is_empty() {
+            return 0.0;
+        }
+        (self.grid_at(&self.current, v) * 255.0 - 128.0) / 127.0
+    }
+
+    /// OC1: the temperature that decides whether open sea at direction `v`
+    /// and height `h` (negative: the seabed's depth) is frozen at a phase of
+    /// the year: the place's own sea, mixed with the land column by the
+    /// share of its air that came over land (PQ15). A world without gyres
+    /// reads the climate as before.
+    pub(crate) fn sea_freeze_t(
+        &self,
+        v: [f64; 3],
+        h: f64,
+        land: Option<f64>,
+        phase: Option<f64>,
+    ) -> f64 {
+        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        let kc = &self.climate.world.climate;
+        if kc.ocean.is_some() {
+            if let (Some(share), Some(p)) = (
+                land,
+                kc.sea_place(lat.to_degrees(), self.current_weight_at(v), -h, phase),
+            ) {
+                return p.sea_k + share.clamp(0.0, 1.0) * (p.land_k - p.sea_k);
+            }
+        }
+        self.climate.t_local(lat, h, land, phase)
+    }
+}
+
+/// One drawn line of a gyre for maps and diagrams: a boundary current
+/// hugging its coast, or the broad interior drift that returns it, with
+/// its points in the direction the water flows.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CurrentLine {
+    /// `gyre-<n>-<basin>`: the gyre (south to north) and the basin along
+    /// its middle latitude (west to east from longitude −180°).
+    pub gyre: String,
+    /// `boundary` or `interior`.
+    pub part: String,
+    /// The line's surface water against its basin's mean over the year, K
+    /// (positive: warm, negative: cold).
+    pub warm_k: f64,
+    /// The same by season (the climate's seasons, from northern spring).
+    pub season_k: Vec<f64>,
+    /// The gyre's interior transport through this basin, m³/s (north positive).
+    pub transport_m3_s: f64,
+    /// (lat, lon) degrees, in the direction of flow.
+    pub points: Vec<[f64; 2]>,
+}
+
+/// The sea runs of one grid row: (first cell, length) with the first cell
+/// just east of a coast; none when the row is all sea or all land.
+fn runs(row: &[bool]) -> Vec<(usize, usize)> {
+    let n = row.len();
+    let Some(first_land) = row.iter().position(|w| !*w) else {
+        return vec![];
+    };
+    let mut out = vec![];
+    let mut q = 1;
+    while q <= n {
+        if !row[(first_land + q) % n] {
+            q += 1;
+            continue;
+        }
+        let start = q;
+        while q <= n && row[(first_land + q) % n] {
+            q += 1;
+        }
+        out.push(((first_land + start) % n, q - start));
+    }
+    out
+}
+
+/// OC1: each gyre's loop in each basin, as a boundary line and an interior
+/// line (Alex, 6 Dec: "warm and cold current flows... worked out from
+/// topology", recomputed only with the climate and the map). The boundary
+/// line follows the boundary coast row by row, a half boundary width out
+/// to sea; the interior line runs back two thirds of the way across.
+pub fn current_lines(
+    kc: &sse_climate::Climate,
+    liq: &[bool],
+    nlat: usize,
+    nlon: usize,
+    step_deg: f64,
+    rk_km: f64,
+    min_basin_cells: usize,
+) -> Vec<CurrentLine> {
+    let Some(g) = &kc.ocean else {
+        return vec![];
+    };
+    if liq.len() != nlat * nlon || nlon == 0 {
+        return vec![];
+    }
+    let ne = g.lat_deg.len();
+    let row_of =
+        |lat: f64| (((lat + 90.0) / step_deg - 0.5).round().max(0.0) as usize).min(nlat - 1);
+    let lon_of = |j: f64| -180.0 + (j + 0.5) * step_deg;
+    let lat_of = |i: usize| -90.0 + (i as f64 + 0.5) * step_deg;
+    let contrast = |lat: f64, f: &dyn Fn(&sse_climate::ebm::Season) -> &Vec<f64>| -> Vec<f64> {
+        kc.seasons
+            .iter()
+            .map(|s| {
+                if f(s).len() == ne {
+                    g.at(f(s), lat)
+                } else {
+                    0.0
+                }
+            })
+            .collect()
+    };
+    let mut out = vec![];
+    let mut k = 0;
+    let mut gyre_no = 0;
+    while k < ne {
+        let p = g.gyre_m3_s[k];
+        if p == 0.0 {
+            k += 1;
+            continue;
+        }
+        let a = k;
+        while k + 1 < ne && g.gyre_m3_s[k + 1] != 0.0 && (g.gyre_m3_s[k + 1] > 0.0) == (p > 0.0) {
+            k += 1;
+        }
+        let b = k;
+        k += 1;
+        if b == a {
+            continue;
+        }
+        gyre_no += 1;
+        let (lo, hi) = (g.lat_deg[a], g.lat_deg[b]);
+        let mid = 0.5 * (lo + hi);
+        let (r_lo, r_hi, r_mid) = (row_of(lo), row_of(hi), row_of(mid));
+        let season: Vec<f64> = contrast(mid, &|s| &s.current_k);
+        let year = season.iter().sum::<f64>() / season.len().max(1) as f64;
+        let interior_north = p > 0.0;
+        let west = g.west_side > 0.0;
+        let width_m = g.at(&g.boundary_m, mid);
+        let mid_runs = runs(&liq[r_mid * nlon..(r_mid + 1) * nlon]);
+        for (bi, (s0, len0)) in mid_runs.iter().enumerate() {
+            if *len0 < min_basin_cells {
+                continue;
+            }
+            // Follow the basin row by row from the middle out, keeping the
+            // run that holds the last row's centre.
+            let mut rows: Vec<(usize, usize, usize)> = vec![(r_mid, *s0, *len0)];
+            for dir in [-1i64, 1] {
+                let (mut s, mut l) = (*s0, *len0);
+                let mut i = r_mid as i64 + dir;
+                while i >= r_lo as i64 && i <= r_hi as i64 {
+                    let centre = (s + l / 2) % nlon;
+                    let row = &liq[i as usize * nlon..(i as usize + 1) * nlon];
+                    let Some((ns, nl)) = runs(row)
+                        .into_iter()
+                        .find(|(rs, rl)| (centre + nlon - rs) % nlon < *rl)
+                    else {
+                        break;
+                    };
+                    if nl < min_basin_cells {
+                        break;
+                    }
+                    (s, l) = (ns, nl);
+                    rows.push((i as usize, s, l));
+                    i += dir;
+                }
+            }
+            rows.sort_by_key(|r| r.0);
+            if rows.len() < 2 {
+                continue;
+            }
+            let mut boundary = vec![];
+            let mut interior = vec![];
+            for (i, s, l) in &rows {
+                let la = lat_of(*i);
+                let cell_m =
+                    (step_deg.to_radians() * rk_km * 1000.0 * m::cos(la.to_radians())).max(1.0);
+                let inset = (0.5 * width_m / cell_m).min(0.25 * *l as f64);
+                let (bj, ij) = if west {
+                    (*s as f64 + inset, *s as f64 + 2.0 / 3.0 * *l as f64)
+                } else {
+                    (
+                        *s as f64 + *l as f64 - inset,
+                        *s as f64 + 1.0 / 3.0 * *l as f64,
+                    )
+                };
+                let wrap = |j: f64| lon_of(j % nlon as f64);
+                boundary.push([la, wrap(bj)]);
+                interior.push([la, wrap(ij)]);
+            }
+            // Flow order: the interior one way, the boundary the other, each
+            // closing on the next across the gyre's ends.
+            if interior_north {
+                boundary.reverse();
+            } else {
+                interior.reverse();
+            }
+            if let (Some(bl), Some(i0)) = (boundary.last().copied(), interior.first().copied()) {
+                if bl[0] == i0[0] {
+                    boundary.push(i0);
+                }
+            }
+            if let (Some(il), Some(b0)) = (interior.last().copied(), boundary.first().copied()) {
+                if il[0] == b0[0] {
+                    interior.push(b0);
+                }
+            }
+            let basin_m =
+                *len0 as f64 * (step_deg.to_radians() * rk_km * 1000.0 * m::cos(mid.to_radians()));
+            let share = if basin_m > 0.0 && width_m > 0.0 {
+                width_m / basin_m * (1.0 - m::exp(-basin_m / width_m))
+            } else {
+                0.0
+            };
+            let sea = g.at(&g.sea_m, mid).max(1.0);
+            let transport = p * (basin_m / sea).min(1.0);
+            let id = format!("gyre-{gyre_no}-{}", bi + 1);
+            out.push(CurrentLine {
+                gyre: id.clone(),
+                part: "boundary".into(),
+                warm_k: year * (1.0 - share),
+                season_k: season.iter().map(|x| x * (1.0 - share)).collect(),
+                transport_m3_s: transport,
+                points: boundary,
+            });
+            out.push(CurrentLine {
+                gyre: id,
+                part: "interior".into(),
+                warm_k: -year * share,
+                season_k: season.iter().map(|x| -x * share).collect(),
+                transport_m3_s: transport,
+                points: interior,
+            });
+        }
+    }
+    out
+}

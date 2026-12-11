@@ -19,12 +19,12 @@ pub const AIRLESS_ENTRY_M: f64 = 15_000.0;
 
 pub(crate) struct Ask<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub quick: bool,
     pub lander: &'a serde_json::Value,
     pub lat_deg: f64,
     pub lon_deg: f64,
-    pub entry: Option<&'a serde_json::Value>,
+    pub entry: Option<&'a EntryState>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -32,7 +32,7 @@ fn bad(e: impl std::fmt::Display) -> Response {
 }
 
 pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
-    let nav = sse_nav::scenario::settings();
+    let nav = sse_nav::settings();
     let d = &nav.descent;
     let lander: Lander = match a.lander {
         serde_json::Value::String(id) => d.landers.get(id).cloned().ok_or_else(|| {
@@ -46,14 +46,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         })?,
         // The party's own ship (`{ship: <id or nav ship>}`): landed on its own numbers.
         serde_json::Value::Object(o) if o.contains_key("ship") => {
-            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship(&nav, &o["ship"])?)
+            sse_nav::entry::ship_as_lander(&nav.entry, &crate::nav::ship_value(&nav, &o["ship"])?)
         }
         other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("lander: {e}")))?,
     };
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
+    let (source, body, at_s, sv, _, _) = surveyed(a.from, a.options, a.quick)?;
     let layers = sv.atlas.layers().ok_or_else(|| {
         err(
             "no_ground",
@@ -66,7 +66,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         site_radius_m: d.site_radius_m,
     };
     let rep = site(&sv.atlas, a.lat_deg, a.lon_deg, &limits);
-    let cover = sse_surface::scenario::settings().cover;
+    let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
@@ -107,7 +107,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         surface_wind_m_s: 0.0,
     };
     let entry = match a.entry {
-        Some(e) => serde_json::from_value(e.clone()).map_err(|e| bad(format!("entry: {e}")))?,
+        Some(e) => e.clone(),
         None => {
             // The top of the air, else a low orbit over the site.
             let mut z = rep.height_m.max(0.0);

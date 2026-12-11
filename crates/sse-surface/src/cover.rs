@@ -637,6 +637,14 @@ pub struct Layers {
     /// 255 (rows from the south); empty on a world without land and sea.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub air_land: Vec<u8>,
+    /// OC1: each sea cell's share of its latitude's gyre contrast (128 is
+    /// none, 1 and 255 the coldest and warmest), rows from the south;
+    /// empty on a world without gyres (`ocean_cover`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub current: Vec<u8>,
+    /// OC1: the gyres' warm and cold current lines for maps and diagrams.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub currents: Vec<crate::ocean_cover::CurrentLine>,
     /// PQ15: the rules lying snow follows, on a world with a surface liquid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snow: Option<sse_climate::water::SnowRules>,
@@ -657,6 +665,11 @@ pub struct Layers {
     /// on a world with no air or no ground.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// L5: each cell's dust lifting over the land's mean (the mantle's `r`,
+    /// block `sse.surface.dust_mantle`), so a place whose wind a crater
+    /// shelters or scours (`streaks.rs`) works its own mantle out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dust_lift: Vec<f32>,
     /// PQ6b: bare rock's 550 nm reflectance under air, by material index
     /// (`ice_ground::under_air_optics`, from base-surface `ground`): what
     /// the wind sweeps bare of its dust mantle is unweathered rock.
@@ -819,11 +832,11 @@ fn dust_mantle_grid(
     radius_m: f64,
     epoch_myr: f64,
     solid: bool,
-) -> Vec<u8> {
+) -> (Vec<u8>, Vec<f32>) {
     use sse_climate::saltation as salt;
     let c = &kc.conditions;
     if !solid || !c.solid_surface || c.pressure_bar <= 0.0 || c.mean_molar_kg <= 0.0 {
-        return vec![];
+        return (vec![], vec![]);
     }
     let ss = &s.climate.saltation;
     let step = 180.0 / nlat as f64;
@@ -957,18 +970,20 @@ fn dust_mantle_grid(
     // falls into a sea is taken as made good by new dust from the land.)
     let mean = if area > 0.0 { sum / area } else { 0.0 };
     let mut out = vec![255u8; nlat * nlon];
+    let mut ratio = vec![0f32; nlat * nlon];
     for k in 0..nlat * nlon {
         if liq[k] {
             continue;
         }
         let r = if mean > 0.0 { lift[k] / mean } else { 0.0 };
+        ratio[k] = r as f32;
         let cover = sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
             .map(|o| o[1])
             .unwrap_or(1.0);
         let cover = cover * (1.0 - wet[k] as f64 / 255.0);
         out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
     }
-    out
+    (out, ratio)
 }
 
 /// Build S7's layers for an atlas. The atlas supplies heights, liquid and
@@ -1085,7 +1100,7 @@ pub fn layers(
     }
     // PQ19: the dust mantle on each cell's bare ground, from the climate's own
     // winds (block `sse.surface.dust_mantle`).
-    let dust = dust_mantle_grid(
+    let (dust, dust_lift) = dust_mantle_grid(
         s,
         kc,
         &cl,
@@ -1238,12 +1253,15 @@ pub fn layers(
         solid,
         impact_settings: s.impacts.clone(),
         gravity: g,
+        current: crate::ocean_cover::current_grid(kc, &liq, nlat, nlon, step, rk),
+        currents: crate::ocean_cover::current_lines(kc, &liq, nlat, nlon, step, rk, 3),
         air_land,
         snow,
         frost_m,
         cover_share,
         cover_top_m,
         dust,
+        dust_lift,
         rock: crate::ice_ground::under_air_optics(&s.ground),
     };
     // Built layer by rule.
@@ -1604,6 +1622,33 @@ pub(crate) struct TileLayer {
     flood_caps: Vec<Cap>,
     deposit_caps: Vec<Cap>,
     built_caps: Vec<Cap>,
+    /// GA2: the sheet's colour of each material (bare ground) and each
+    /// cover, looked up once a tile instead of by name at every sample.
+    material_rgb: [[u8; 3]; MATERIALS.len()],
+    cover_rgb: [[u8; 3]; COVERS.len()],
+}
+
+/// GA2: per block of a tile's samples, which of the tile's floods, deposits
+/// and built places can hold any of its samples (a block is left out only
+/// where every sample lies outside the place's cap, so no answer changes).
+pub(crate) struct TileLayerBlocks {
+    floods: crate::atlas::NearBlocks,
+    deposits: crate::atlas::NearBlocks,
+    built: crate::atlas::NearBlocks,
+}
+
+impl TileLayer {
+    /// The blocks of the tile `key` with `s` samples a side.
+    pub(crate) fn blocks(&self, key: crate::atlas::TileKey, s: i64) -> TileLayerBlocks {
+        let of = |caps: &[Cap]| {
+            crate::atlas::near_blocks(key, s, caps.len(), |k| (caps[k].dir, caps[k].out_below))
+        };
+        TileLayerBlocks {
+            floods: of(&self.flood_caps),
+            deposits: of(&self.deposit_caps),
+            built: of(&self.built_caps),
+        }
+    }
 }
 
 /// KR5: whether a direction lies within `r_km` of a centre, answered as
@@ -1672,6 +1717,9 @@ pub(crate) struct SampleLayer {
     /// PQ19: share of bare ground under a dust mantle, 0 to 255 (255 where
     /// none is worked out, or the ground is not bare).
     pub dust: u8,
+    /// L5: share of bare ground under sand caught on a crater floor, 0 to
+    /// 255.
+    pub sand: u8,
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
@@ -1728,6 +1776,37 @@ impl Layers {
     /// 1, or None where no mantle is worked out (no air or no ground).
     pub fn dust_at(&self, v: [f64; 3]) -> Option<f64> {
         (!self.dust.is_empty()).then(|| self.grid_at(&self.dust, v))
+    }
+
+    /// L5: the air's dust lifting at a direction over the land's mean, or
+    /// None where it is not worked out.
+    pub fn dust_lift_at(&self, v: [f64; 3]) -> Option<f64> {
+        (self.dust_lift.len() == self.dust.len() && !self.dust.is_empty())
+            .then(|| self.grid_lerp(v, |k| self.dust_lift[k] as f64))
+    }
+
+    /// L5: the dust mantle at a direction under the wind `marks` the craters
+    /// round it make: the grid's mantle moved by what the changed wind's
+    /// lifting (as its cube, the saltation flux's power of the wind; White
+    /// 1979) does to the mantle block's answer, so with no marks it is the
+    /// grid's own.
+    pub fn dust_marked(&self, v: [f64; 3], marks: crate::streaks::WindMarks) -> Option<f64> {
+        let d = self.dust_at(v)?;
+        if marks.wind == 1.0 {
+            return Some(d);
+        }
+        let Some(r) = self.dust_lift_at(v) else {
+            return Some(d);
+        };
+        let open_s = self.epoch_myr.max(0.0) * crate::creep::MYR_S;
+        let cover = |r: f64| {
+            sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
+                .map(|o| o[1])
+                .unwrap_or(1.0)
+        };
+        let w = marks.wind.max(0.0);
+        let shift = cover(r * w * w * w) - cover(r);
+        Some((d + shift * (1.0 - self.wetness(v))).clamp(0.0, 1.0))
     }
 
     /// PQ15: share of the air at a direction that has come over land, 0 to
@@ -1813,10 +1892,23 @@ impl Layers {
     }
 
     /// A 0-255 grid value at a direction, 0 to 1 (bilinear, wrapping in longitude).
-    fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
+    pub(crate) fn grid_at(&self, grid: &[u8], v: [f64; 3]) -> f64 {
+        self.grid_at_deg(grid, lat_lon(v))
+    }
+
+    /// Any grid's value at a direction, `at` reading a cell by its index.
+    fn grid_lerp(&self, v: [f64; 3], at: impl Fn(usize) -> f64) -> f64 {
+        self.lerp_deg(lat_lon(v), at)
+    }
+
+    /// [`Self::grid_at`] at a latitude and longitude, degrees.
+    fn grid_at_deg(&self, grid: &[u8], ll: (f64, f64)) -> f64 {
+        self.lerp_deg(ll, |k| grid[k] as f64 / 255.0)
+    }
+
+    fn lerp_deg(&self, (la, lo): (f64, f64), at: impl Fn(usize) -> f64) -> f64 {
         let nlat = m::round(180.0 / self.grid_deg) as usize;
         let nlon = 2 * nlat;
-        let (la, lo) = lat_lon(v);
         let fi = ((la + 90.0) / self.grid_deg - 0.5).clamp(0.0, (nlat - 1) as f64);
         let fj = (lo + 180.0) / self.grid_deg - 0.5;
         let i0 = m::floor(fi) as usize;
@@ -1827,7 +1919,7 @@ impl Layers {
             (tj as i64 + 1).rem_euclid(nlon as i64) as usize,
         );
         let (a, b) = (fi - i0 as f64, fj - tj);
-        let w = |i: usize, j: usize| grid[i * nlon + j] as f64 / 255.0;
+        let w = |i: usize, j: usize| at(i * nlon + j);
         let r0 = w(i0, j0) + (w(i0, j1) - w(i0, j0)) * b;
         let r1 = w(i1, j0) + (w(i1, j1) - w(i1, j0)) * b;
         r0 + (r1 - r0) * a
@@ -1852,6 +1944,13 @@ impl Layers {
     ) -> TileLayer {
         let near = |d: [f64; 3], r_km: f64| angle(d, centre) <= half + r_km / rk;
         let mut t = TileLayer::default();
+        let rgb = |name: &str| self.colours.get(name).copied().unwrap_or([128, 128, 128]);
+        for (c, name) in t.material_rgb.iter_mut().zip(MATERIALS) {
+            *c = rgb(name);
+        }
+        for (c, name) in t.cover_rgb.iter_mut().zip(COVERS) {
+            *c = rgb(name);
+        }
         for f in &self.floods {
             if near(f.dir, f.radius_km) {
                 tags.push(f.id.clone());
@@ -1907,6 +2006,7 @@ impl Layers {
     pub(crate) fn sample(
         &self,
         t: &TileLayer,
+        near: (&TileLayerBlocks, usize, usize),
         v: [f64; 3],
         h: f64,
         material: u8,
@@ -1914,20 +2014,24 @@ impl Layers {
         albedo: f64,
         rk: f64,
         year_phase: Option<f64>,
+        marks: crate::streaks::WindMarks,
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
-        let wet = self.wetness(v);
-        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        // GA2: the place's latitude and longitude once, for every grid read.
+        let (lat, ll) = {
+            let lat = m::asin(v[2].clamp(-1.0, 1.0));
+            (lat, (lat.to_degrees(), m::atan2(v[1], v[0]).to_degrees()))
+        };
+        let grid = |g: &[u8]| (!g.is_empty()).then(|| self.grid_at_deg(g, ll));
+        let wet = grid(&self.wet).unwrap_or(0.0);
         if self.solid && MATERIALS[material as usize] != "ice" && self.climate.water {
             // PQ15: the air's share of land sets the place's own temperature
             // between the climate's land and sea columns.
-            let land = self.air_land_at(v);
+            let land = grid(&self.air_land);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
-                "water" if self.climate.t_local(lat, h, land, year_phase) < self.sea_ice_k => {
-                    cov = 4
-                }
+                "water" if self.sea_freeze_t(v, h, land, year_phase) < self.sea_ice_k => cov = 4,
                 "none" => {
                     let water = self.climate.liquid.as_deref() == Some("water");
                     let white = if water && self.snow.is_some() && year_phase.is_some() {
@@ -1965,13 +2069,19 @@ impl Layers {
             }
         }
         debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
-        for (f, cap) in t.floods.iter().zip(&t.flood_caps) {
+        // GA2: only the places that can hold a sample of this block, in the
+        // tile's order (the last flood that holds wins, the first deposit or
+        // built place that holds wins, as before).
+        let (blocks, gi, gj) = near;
+        for &k in blocks.floods.at(gi, gj) {
+            let (f, cap) = (&t.floods[k as usize], &t.flood_caps[k as usize]);
             if h < f.level_m && cap.holds(v) {
                 cov = f.cover;
             }
         }
         let mut deposit = 0u8;
-        for (dp, cap) in t.deposits.iter().zip(&t.deposit_caps) {
+        for &k in blocks.deposits.at(gi, gj) {
+            let (dp, cap) = (&t.deposits[k as usize], &t.deposit_caps[k as usize]);
             if cap.holds(v) {
                 deposit = DEPOSITS.iter().position(|k| *k == dp.kind).unwrap_or(0) as u8;
                 break;
@@ -1981,7 +2091,8 @@ impl Layers {
             deposit = self.cell_code(v);
         }
         let mut structure = 0u8;
-        for (b, cap) in t.built.iter().zip(&t.built_caps) {
+        for &k in blocks.built.at(gi, gj) {
+            let (b, cap) = (&t.built[k as usize], &t.built_caps[k as usize]);
             if cap.holds(v) {
                 structure = 1 + self
                     .built_kinds
@@ -1999,9 +2110,16 @@ impl Layers {
         // The ground under lying snow or frost is the same ground, so its
         // mix holds there too and the frost's edge (PQ15d) mixes from it.
         let mut dust = 1.0;
+        let mut sand_share = 0.0;
         let mut albedo = albedo;
         if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
-            if let Some(d) = self.dust_at(v) {
+            if let Some(d) = grid(&self.dust) {
+                // L5: a crater's lee or flank moves the mantle (streaks.rs).
+                let d = if marks.wind == 1.0 {
+                    d
+                } else {
+                    self.dust_marked(v, marks).unwrap_or(d)
+                };
                 dust = d;
                 let go = crate::ice_ground::ground_optics();
                 let rock = self
@@ -2016,6 +2134,21 @@ impl Layers {
                     });
                 if let Some(r) = rock {
                     albedo = d * albedo + (1.0 - d) * r;
+                }
+                // L5: sand the wind moves is caught on crater floors
+                // (`streaks.rs`), as much as the air moves sand here; the
+                // grains are the ground's own rock, kept clean of dust by
+                // their own hopping, so they lie dark over the mantle.
+                if marks.floor > 0.0 {
+                    let lift = self.dust_lift_at(v).unwrap_or(0.0);
+                    let sand =
+                        marks.floor * (1.0 - m::exp(-lift.max(0.0) / crate::streaks::SAND_LIFT));
+                    if sand > 0.0 {
+                        let r = rock.unwrap_or(go.basalt);
+                        albedo = sand * r + (1.0 - sand) * albedo;
+                        dust *= 1.0 - sand;
+                        sand_share = sand;
+                    }
                 }
             }
         }
@@ -2034,12 +2167,11 @@ impl Layers {
             self.ice_albedo,
             COVERS[cov as usize] == "ice",
         );
-        let name = if COVERS[cov as usize] == "none" {
-            MATERIALS[material as usize]
+        let base = if COVERS[cov as usize] == "none" {
+            t.material_rgb[material as usize]
         } else {
-            COVERS[cov as usize]
+            t.cover_rgb[cov as usize]
         };
-        let base = self.colours.get(name).copied().unwrap_or([128, 128, 128]);
         let k = if COVERS[cov as usize] == "none" {
             1.0 - self.wet_darkening * wet
         } else {
@@ -2051,6 +2183,7 @@ impl Layers {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
             dust: m::round(dust.clamp(0.0, 1.0) * 255.0) as u8,
+            sand: m::round(sand_share.clamp(0.0, 1.0) * 255.0) as u8,
             wet: m::round(wet.clamp(0.0, 1.0) * 255.0) as u8,
             deposit,
             structure,
@@ -2311,7 +2444,8 @@ mod slope_wind_tests {
             e.reference_radius_m,
             4000.0,
             true,
-        );
+        )
+        .0;
         assert_eq!(dust.len(), nlat * nlon);
         // Flanks (the cone's middle third by distance) against the plain in
         // the same rows.

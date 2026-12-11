@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { clips, flownBy, paletteByUse, partWarnings, shapeVolume, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
+import { clips, flownBy, lineParts, type Line, paletteByUse, partWarnings, shapeVolume, stackPalette, stretchPart, type PartsPalette, type Part } from "../src/parts.ts";
 
 const PACK = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const PAL = PACK.provides.other.palette as PartsPalette;
@@ -89,6 +89,15 @@ test("points clip by place and size, never by pack, and pass the lines both carr
   assert.equal(clips(front, front).ok, false, "two fronts do not meet");
 });
 
+test("a named propellant line meets a bare one or the same name, and the joint carries the name (YD18)", () => {
+  const front = { ...part("tank-4m").points.find((c) => c.place === "front")!, lines: ["propellant:hydrogen", "power"] as Line[] };
+  const behind = part("tank-4m").points.find((c) => c.place === "behind")!;
+  assert.deepEqual(clips(front, behind).lines, ["propellant:hydrogen"], "a bare propellant line carries whatever flows");
+  const oxy = { ...behind, lines: ["propellant:oxygen"] as Line[] };
+  assert.deepEqual(clips(front, oxy).lines, [], "hydrogen and oxygen lines do not join");
+  assert.deepEqual(lineParts("propellant:antimatter"), { kind: "propellant", flows: "antimatter" });
+});
+
 test("stretch and widen follow the part's own law; a fixed part says why it will not", () => {
   const tank = part("tank-4m");
   const { part: long } = stretchPart(tank, { length_m: 2 * tank.shape.length_m });
@@ -117,13 +126,31 @@ test("the era reading keeps what had flown by then, and every generic part", () 
 
 test("the parts list groups the palette by what parts are for, every part once, shapes first then by first flight", () => {
   const groups = paletteByUse(PAL);
-  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes", "Weapons"]);
+  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes", "Weapons", "Lights"]);
+  // Every part once, except a walker's own (a hand lamp), which the ship builder does not offer.
   const all = groups.flatMap((g) => g.parts.map((p) => p.id));
-  assert.equal(all.length, PAL.parts.length);
-  assert.equal(new Set(all).size, PAL.parts.length);
+  const offered = PAL.parts.filter((p) => !p.carried);
+  assert.ok(offered.length < PAL.parts.length, "the palette carries a walker's own lamp");
+  assert.equal(all.length, offered.length);
+  assert.equal(new Set(all).size, offered.length);
+  assert.ok(!all.includes("hand-lamp"));
+  // Light parts carry the one light system's numbers.
+  for (const p of groups.find((g) => g.label === "Lights")!.parts) assert.ok(p.light && p.light.flux_lm > 0 && p.light.beam_deg > 0 && p.light.beam_deg <= 180, p.id);
   const drives = groups.find((g) => g.label === "Drives")!.parts;
   assert.ok(drives.every((p) => p.kind === "engine"));
   const years = drives.filter((p) => p.year !== undefined).map((p) => p.year!);
   assert.deepEqual(years, [...years].sort((a, b) => a - b));
   assert.equal(groups[0]!.parts[0]!.year, undefined, "a shape with no year leads its group");
+});
+
+test("the palette in force is every stacked pack's parts by id over the base: a pack adds parts and a later pack wins", () => {
+  const engine = PAL.parts.find((p) => p.kind === "engine")!;
+  const added = { ...engine, id: "acme.torch", name: "Acme torch" } as Part;
+  const first = { provides: { other: { palette: { parts: [added, { ...engine, name: "First" }] } } } };
+  const later = { provides: { other: { palette: { parts: [{ ...engine, name: "Later" }] } } } };
+  const pal = stackPalette(PAL, [first, { provides: {} }, later]);
+  assert.equal(pal.parts.length, PAL.parts.length + 1, "one part added, the rest replaced in place");
+  assert.equal(pal.parts.find((p) => p.id === "acme.torch")?.name, "Acme torch");
+  assert.equal(pal.parts.find((p) => p.id === engine.id)?.name, "Later", "the later pack wins by id");
+  assert.equal(stackPalette(PAL, []).parts.length, PAL.parts.length, "no packs, the base as it is");
 });

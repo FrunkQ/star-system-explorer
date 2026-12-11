@@ -1,6 +1,6 @@
 {
  "format": "sse.landforms/1",
- "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows. Labels (`labels`): Labels for generated features (maps, discovery, naming): by kind (a row id, river, a cave kind), then by group (a row's shape), then default. pattern: {} is the generated word (a kind with no pattern is named '<word> <row name>'); notable: any condition holding marks it on a map unasked. Kinds are rows here, so a pack adds one without code.",
+ "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows. Labels (`labels`): Labels for generated features (maps, discovery, naming): by kind (a row id, river, a cave kind), then by group (a row's shape), then default. pattern: {} is the generated word (a kind with no pattern is named '<word> <row name>'); notable: any condition holding marks it on a map unasked; prominence is the feature's height over the land's own bumps at its size (the ground character's roughness grown by its Hurst exponent), so what stands out is judged against its surroundings on every world; charted_by: the field compared with a catalogued world's surface.charted_m (its pack's fact) to say the feature starts known (empty: never seen from orbit). Kinds are rows here, so a pack adds one without code.",
  "classes": {
   "cell_sizes": 4.0,
   "min_size_m": 1.0,
@@ -502,7 +502,29 @@
    "size_slope": 2.0,
    "aspect": 1.5,
    "relief_cap": 0.01,
-   "shape": "tower"
+   "shape": "tower",
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.6,
+     1.0
+    ],
+    "cap": [
+     0.3,
+     0.6
+    ],
+    "soft": [
+     0.0,
+     0.2
+    ],
+    "wear": [
+     0.2,
+     1.0
+    ]
+   },
+   "references": [
+    "Trenhaile, A. S. 1987, The Geomorphology of Rock Coasts, Oxford University Press: waves cut a notch into a rock coast near the still-water level, leaving the rock above overhanging until it falls"
+   ]
   },
   {
    "id": "thermokarst-pit",
@@ -723,7 +745,130 @@
    "size_slope": 2.0,
    "aspect": 1.0,
    "relief_cap": 0.02,
-   "shape": "tower"
+   "shape": "tower",
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.5,
+     1.0
+    ],
+    "cap": [
+     0.2,
+     0.5
+    ],
+    "soft": [
+     0.0,
+     0.15
+    ],
+    "wear": [
+     0.1,
+     0.8
+    ]
+   },
+   "references": [
+    "Ford, D. and Williams, P. 2007, Karst Hydrogeology and Geomorphology, Wiley: tower karst foot caves and swamp notches undercut the towers where water stands at their feet. doi:10.1002/9781118684986"
+   ]
+  },
+  {
+   "id": "solution-cave",
+   "name": "Solution cave",
+   "why": "Water seeping down through soluble rock dissolved a passage along the way it drained, toward a spring lower down",
+   "shaper": "dissolving",
+   "where": {
+    "soluble": true,
+    "ranges": {
+     "wetness": [
+      0.2,
+      1
+     ]
+    }
+   },
+   "per_km2": 0.05,
+   "scale": [
+    {
+     "field": "precip_m_yr",
+     "ref": 1.0,
+     "power": 1.0
+    }
+   ],
+   "size_m": [
+    200,
+    20000
+   ],
+   "size_slope": 1.0,
+   "aspect": 0.0,
+   "shape": "passage",
+   "facing": "downslope",
+   "references": [
+    "Palmer, A. N. 1991, GSA Bulletin 103, 1: origin and morphology of limestone caves; passages follow the hydraulic gradient from sinking points to springs, most a few to about 20 m across. doi:10.1130/0016-7606(1991)103<0001:OAMOLC>2.3.CO;2",
+    "Ford, D. and Williams, P. 2007, Karst Hydrogeology and Geomorphology, Wiley. doi:10.1002/9781118684986"
+   ],
+   "passage": {
+    "width_m": [
+     3,
+     20
+    ],
+    "height_over_width": 1.0,
+    "roof_m": [
+     10,
+     120
+    ],
+    "grade": 0.005,
+    "start": "sinkhole",
+    "end": "spring",
+    "shafts_per_km": 0.5,
+    "shaft": "collapse doline"
+   }
+  },
+  {
+   "id": "ice-cave",
+   "name": "Ice cave",
+   "why": "Summer meltwater ran down through the ice and along its bed, melting a passage that opens at the ice's edge",
+   "shaper": "ice",
+   "where": {
+    "material": [
+     "ice"
+    ],
+    "ranges": {
+     "t_k": [
+      245,
+      280
+     ],
+     "year_swing_k": [
+      5,
+      1000
+     ]
+    }
+   },
+   "per_km2": 0.05,
+   "size_m": [
+    100,
+    5000
+   ],
+   "size_slope": 1.2,
+   "aspect": 0.0,
+   "shape": "passage",
+   "facing": "downslope",
+   "references": [
+    "Gulley, J. D., Benn, D. I., Screaton, E. and Martin, J. 2009, Quaternary Science Reviews 28, 1984: mechanisms of englacial conduit formation and their implications for subglacial recharge; meltwater cuts and enlarges passages through glacier ice to its bed. doi:10.1016/j.quascirev.2009.04.002"
+   ],
+   "passage": {
+    "width_m": [
+     2,
+     10
+    ],
+    "height_over_width": 0.6,
+    "roof_m": [
+     5,
+     60
+    ],
+    "grade": 0.01,
+    "start": "moulin",
+    "end": "ice cave mouth",
+    "shafts_per_km": 1.0,
+    "shaft": "moulin",
+    "rock": "ice"
+   }
   },
   {
    "id": "fault-scarp",
@@ -816,7 +961,202 @@
      "within": 0.7,
      "boost": 10.0
     }
-   ]
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.5,
+     1.0
+    ],
+    "cap": [
+     0.1,
+     0.3
+    ],
+    "soft": [
+     0.3,
+     0.85
+    ],
+    "wear": [
+     0.0,
+     0.5
+    ]
+   }
+  },
+  {
+   "id": "hoodoo",
+   "name": "Hoodoo",
+   "why": "A thin spire of soft rock under a harder cap, left as frost and rain wore the slope round it away; the cap keeps the rain off the spire below",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      5,
+      45
+     ],
+     "wetness": [
+      0,
+      0.3
+     ],
+     "t_k": [
+      250,
+      290
+     ],
+     "year_swing_k": [
+      15,
+      1000000000.0
+     ]
+    }
+   },
+   "per_km2": 5.0,
+   "size_m": [
+    2,
+    30
+   ],
+   "size_slope": 2.0,
+   "aspect": 3.0,
+   "relief_cap": 0.005,
+   "shape": "tower",
+   "references": [
+    "DeCourten, F. 1994, Shadows of Time: The Geology of Bryce Canyon National Park, Bryce Canyon Natural History Association: hoodoos of the Claron Formation, frost wedging on about 200 freeze-thaw days a year, resistant caps over weaker beds",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.7,
+     1.0
+    ],
+    "cap": [
+     0.05,
+     0.15
+    ],
+    "soft": [
+     0.1,
+     1.0
+    ],
+    "wear": [
+     0.4,
+     1.0
+    ]
+   }
+  },
+  {
+   "id": "rock-fin",
+   "name": "Rock fin",
+   "why": "A narrow wall of layered rock left between joints the weather widened; where the soft bed under its cap wears through from both faces, an arch opens",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      2,
+      30
+     ],
+     "wetness": [
+      0,
+      0.25
+     ]
+    }
+   },
+   "per_km2": 1.0,
+   "size_m": [
+    10,
+    250
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.25,
+   "relief_cap": 0.005,
+   "shape": "ridge",
+   "references": [
+    "Bruthans, J. et al. 2014, Nature Geoscience 7, 597: sandstone fins, arches and pillars shaped by negative feedback between stress and erosion; rock under load wears slowest. doi:10.1038/ngeo2209",
+    "Cruikshank, K. M. and Aydin, A. 1994, Journal of Structural Geology 16, 949: joints in the Entrada Sandstone and the fins and arches of Arches National Park. doi:10.1016/0191-8141(94)90078-7",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.12,
+     0.3
+    ],
+    "cap": [
+     0.15,
+     0.4
+    ],
+    "soft": [
+     0.1,
+     0.6
+    ],
+    "wear": [
+     0.1,
+     1.0
+    ]
+   }
+  },
+  {
+   "id": "cliff-band",
+   "name": "Cliff band",
+   "why": "A short cliff where a hard bed caps softer rock: the soft slope below wears back and the hard bed breaks off in blocks, keeping its face steep",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment",
+     "basalt",
+     "granite"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      3,
+      30
+     ]
+    }
+   },
+   "per_km2": 0.5,
+   "size_m": [
+    10,
+    200
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.2,
+   "relief_cap": 0.005,
+   "shape": "step",
+   "facing": "downslope",
+   "then": [
+    {
+     "row": "scree-apron",
+     "within": 0.6,
+     "boost": 5.0
+    }
+   ],
+   "references": [
+    "Schumm, S. A. and Chorley, R. J. 1966, Talus weathering and scarp recession in the Colorado Plateaus, Zeitschrift fur Geomorphologie 10, 11: caprock scarps retreat as the softer beds below wear back and undermine the cap",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "face",
+    "cap": [
+     0.15,
+     0.4
+    ],
+    "soft": [
+     0.0,
+     0.5
+    ],
+    "wear": [
+     0.1,
+     0.8
+    ]
+   }
   },
   {
    "id": "scree-apron",
@@ -877,14 +1217,11 @@
   "default": {
    "notable": [
     {
-     "field": "size_m",
-     "at_least": 1000.0
-    },
-    {
-     "field": "height_m",
-     "at_least": 100.0
+     "field": "prominence",
+     "at_least": 3.0
     }
-   ]
+   ],
+   "charted_by": "size_m"
   },
   "river": {
    "pattern": "{} River",
@@ -893,7 +1230,8 @@
      "field": "channel_width_m",
      "at_least": 20.0
     }
-   ]
+   ],
+   "charted_by": "channel_width_m"
   },
   "lava-tube": {
    "pattern": "{} Tube",
@@ -902,7 +1240,8 @@
      "field": "length_m",
      "at_least": 1000.0
     }
-   ]
+   ],
+   "charted_by": ""
   },
   "passage": {
    "pattern": "{} Caves",
@@ -911,20 +1250,12 @@
      "field": "length_m",
      "at_least": 1000.0
     }
-   ]
+   ],
+   "charted_by": ""
   },
   "cinder-cone": {
    "pattern": "{} Cone",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    },
-    {
-     "field": "size_m",
-     "at_least": 500.0
-    }
-   ]
+   "notable": []
   },
   "small-shield": {
    "pattern": "{} Tholus",
@@ -932,34 +1263,15 @@
   },
   "sea-stack": {
    "pattern": "{} Stack",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 20.0
-    }
-   ]
+   "notable": []
   },
   "karst-tower": {
    "pattern": "{} Tower",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    }
-   ]
+   "notable": []
   },
   "butte": {
    "pattern": "{} Butte",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 50.0
-    },
-    {
-     "field": "size_m",
-     "at_least": 1000.0
-    }
-   ]
+   "notable": []
   },
   "playa": {
    "pattern": "{} Playa",
@@ -967,30 +1279,15 @@
   },
   "sinkhole": {
    "pattern": "{} Sink",
-   "notable": [
-    {
-     "field": "size_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
   },
   "collapse-pit": {
    "pattern": "{} Pit",
-   "notable": [
-    {
-     "field": "size_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
   },
   "pingo": {
    "pattern": "{} Pingo",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 20.0
-    }
-   ]
+   "notable": []
   },
   "alluvial-fan": {
    "pattern": "{} Fan",
@@ -1014,12 +1311,49 @@
   },
   "star-dune": {
    "pattern": "{} Dune",
-   "notable": [
-    {
-     "field": "height_m",
-     "at_least": 100.0
-    }
-   ]
+   "notable": []
+  },
+  "hoodoo": {
+   "pattern": "{} Hoodoo",
+   "notable": []
+  },
+  "rock-fin": {
+   "pattern": "{} Fin",
+   "notable": []
+  },
+  "cliff-band": {
+   "pattern": "{} Cliffs",
+   "notable": []
+  }
+ },
+ "solids": {
+  "about": "Standing rock and cliff faces as true 3D (crates/sse-surface/src/solids.rs). A landform whose steepest side passes cliff_from_deg is drawn as rock with real faces, which may overhang (a cantilever of its hard bed) or be worn through (an arch spanning a gap). rock names, per ground material, the sheet mixtures its density and its tensile strength at the scale of a landform are read from; a material not named is not rock that stands. Fudge rows GU13-*.",
+  "cliff_from_deg": 55.0,
+  "rock": {
+   "basalt": {
+    "density": "basalt",
+    "tensile": "formation-rock"
+   },
+   "lava": {
+    "density": "basalt",
+    "tensile": "formation-rock"
+   },
+   "granite": {
+    "density": "surface-rock",
+    "tensile": "formation-rock"
+   },
+   "sediment": {
+    "density": "sediment",
+    "tensile": "formation-rock"
+   },
+   "organic-sediment": {
+    "density": "sediment",
+    "tensile": "formation-rock"
+   },
+   "ice": {
+    "density": "surface-ice",
+    "tensile": "formation-water"
+   }
   }
  },
  "references": []

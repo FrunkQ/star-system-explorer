@@ -24,29 +24,29 @@
       "features": {
         "continent": 7,
         "deep": 1,
-        "ice-cap": 16,
-        "island": 20,
+        "ice-cap": 15,
+        "island": 18,
+        "lake": 2,
         "mine": 20,
         "ocean": 1,
         "peak": 17,
         "port": 12,
         "range": 18,
-        "sea": 4,
         "settlement": 40
       },
       "first_names": [
         "Nahal Ocean",
-        "Sea of Vencoul",
-        "Sea of Hallodor",
-        "Sea of Zenorna",
-        "Sea of Isis"
+        "Lake Isbe",
+        "Lake Drinymar",
+        "Cosara",
+        "Rina"
       ],
-      "layers": "3e30af5f914fc66dbaafa2bcc5ff31ffd5d392a63dc64e6c134003580a1c7ec7",
-      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
+      "layers": "5394d3a33454c6ffa082995816232fd4b6de2a07bc76e9675804e3b383010b2f",
+      "register": "2efe6fb4306c0b512f3af54a49fe73a6dd229fe8d8c7eeccfd8b0269aaa2edf4",
       "tiles": [
-        "e61d0d95d489298dc87b494dd8afd3a0e1e5d39cce73bfda5c7fd59a9ec83a41",
-        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
-        "2c715d86b131b56102035565ced58f49afb3bee7d6ed8914a3149b7661d1da8a"
+        "b2e2d3baf57736f398a428218ffbb371c0b64f055eb2e5e16a1cf813a061e5c7",
+        "0822a1dd4de55782172575c0adc65297528cdc880e7ee8fc5ae47bccbf01f7f8",
+        "906a4b52dbc0a6b23363a35d178f9449ad50d52f2d39550a23410b786ce29c81"
       ]
     },
     {
@@ -60,9 +60,9 @@
         "base": 2,
         "crater": 1243,
         "deep": 1,
-        "peak": 5,
+        "peak": 6,
         "plains": 42,
-        "range": 5
+        "range": 6
       },
       "first_names": [
         "Orri Range",
@@ -71,12 +71,12 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "482497bef98c8dea9341a6ce2e88521cdd8d7eba89cc8baff895cb053f3695dd",
-      "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
+      "layers": "a9c628c547975b1a3f7509d1fe2013ad16fe113b9b4c54a34700da7b263f4e66",
+      "register": "6fb8c9c054f523bc136b6939f96c9b141550a2d444a487a05a4425068b52c6f8",
       "tiles": [
-        "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",
-        "2a6b8928ea0000cacef4451630b8171e93ea74b04e89c9d68f52f3bd890bf4b5",
-        "736bafbdfcecc70fb540143ac4aad5e63d81869b9c71788deca22ec4ac6abd1e"
+        "c28e9e0121bb9da3680728f807d749685a35f818c0bd1f337172e87ae21aff79",
+        "e59aa1affdfb9067367c73ce42fdabfded21634aacd9417cc2ab130e20f434f7",
+        "7a09c3861abc41284c742b4657fe624675ce0cfd5661ef3fdfcd119feec616f2"
       ]
     }
   ]

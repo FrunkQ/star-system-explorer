@@ -213,7 +213,7 @@ export function stainNote(name: string, facts: readonly StainFact[], drawn: read
   if (!facts.length) return "";
   const parts = facts.map((f) => {
     const h = drawn.find((x) => x.material_id === f.material_id);
-    const swept = typeof f.bare_share === "number" ? ` on its dust, ${Math.round(f.bare_share * 100)}% on rock the wind sweeps bare` : "";
+    const swept = typeof f.bare_share === "number" ? ` where a mantle lies, ${Math.round(f.bare_share * 100)}% on bare rock` : "";
     return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${swept}${h ? (h.from === "reflectance" ? " (its measured reflectance)" : h.from === "powder" ? " (its measured powder's reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
   });
   return `${name ? `${name}'s` : "Its"} ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;

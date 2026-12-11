@@ -31,15 +31,20 @@ fn addresses_and_counts() {
     assert_eq!(im.report.bundle_format, Some(1));
     assert_eq!(im.report.v3_app_version.as_deref(), Some("3.1.0"));
     assert_eq!(
-        fact(&im, "u:v3-synthetic-sol/sys:@1/body:@2", "parent").value,
-        "u:v3-synthetic-sol/sys:@1/body:@1"
+        fact(&im, "u:v3-synthetic-sol/sys:@sn-sol/body:@earth", "parent").value,
+        "u:v3-synthetic-sol/sys:@sn-sol/star:@sun"
     );
     assert_eq!(
-        fact(&im, "u:v3-synthetic-sol/sys:@1/body:@3", "orbit.host").value,
-        "u:v3-synthetic-sol/sys:@1/body:@2"
+        fact(
+            &im,
+            "u:v3-synthetic-sol/sys:@sn-sol/body:@moon",
+            "orbit.host"
+        )
+        .value,
+        "u:v3-synthetic-sol/sys:@sn-sol/body:@earth"
     );
     assert_eq!(
-        fact(&im, "u:v3-synthetic-sol/sys:@1/craft:@1", "v3.name").value,
+        fact(&im, "u:v3-synthetic-sol/sys:@sn-sol/craft:@iss", "name").value,
         "Station"
     );
 }
@@ -47,7 +52,7 @@ fn addresses_and_counts() {
 #[test]
 fn authored_quantities_arrive_in_si() {
     let im = imported();
-    let e = "u:v3-synthetic-sol/sys:@1/body:@2";
+    let e = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth";
     assert_eq!(fact(&im, e, "body.mass").value.as_f64(), Some(5.9722e24));
     assert_eq!(fact(&im, e, "body.radius").value.as_f64(), Some(6.371e6));
     assert_eq!(
@@ -63,14 +68,14 @@ fn authored_quantities_arrive_in_si() {
     assert_eq!(
         fact(
             &im,
-            "u:v3-synthetic-sol/sys:@1/body:@1",
+            "u:v3-synthetic-sol/sys:@sn-sol/star:@sun",
             "star.effective_temperature"
         )
         .value
         .as_f64(),
         Some(5772.0)
     );
-    let age = fact(&im, "u:v3-synthetic-sol/sys:@1", "system.age")
+    let age = fact(&im, "u:v3-synthetic-sol/sys:@sn-sol", "system.age")
         .value
         .as_f64()
         .unwrap();
@@ -80,7 +85,9 @@ fn authored_quantities_arrive_in_si() {
 #[test]
 fn derived_values_are_recomputed_not_imported() {
     let im = imported();
-    let e: Address = "u:v3-synthetic-sol/sys:@1/body:@2".parse().unwrap();
+    let e: Address = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth"
+        .parse()
+        .unwrap();
     assert!(!im.facts[&e].contains_key("v3.densityGcm3"));
     let d = |field: &str, name: &str| {
         im.report
@@ -108,24 +115,63 @@ fn derived_values_are_recomputed_not_imported() {
 }
 
 #[test]
-fn honesty_marks_tags_and_gm_notes() {
+fn pins_tags_and_gm_notes_become_live_content() {
     let im = imported();
-    let moon = "u:v3-synthetic-sol/sys:@1/body:@3";
+    let moon = "u:v3-synthetic-sol/sys:@sn-sol/body:@moon";
+    // V3's pinned density is a held fact in SI, with the honesty mark.
     assert_eq!(
-        fact(&im, moon, "v3.overrides").evidence,
-        Evidence::AuthoredImpossible
+        fact(&im, moon, "held.body.bulk_density").value.as_f64(),
+        Some(3000.0)
     );
+    assert_eq!(fact(&im, moon, "held.body.bulk_density.by").value, "import");
     assert_eq!(im.report.honesty_marks, vec![moon.to_string()]);
-    let e = "u:v3-synthetic-sol/sys:@1/body:@2";
-    let tags = fact(&im, e, "v3.tags").value.as_array().unwrap().clone();
-    let keys: Vec<&str> = tags.iter().map(|t| t["key"].as_str().unwrap()).collect();
-    assert_eq!(
-        keys,
-        vec!["capital", "ocean"],
-        "physics tags dropped, manual and overriding kept"
+    let e = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth";
+    // The manual tag is a label; its secret makes that one field GM only.
+    assert_eq!(fact(&im, e, "tag.capital").value, true);
+    assert!(im
+        .record
+        .hidden_fields
+        .contains(&(e.to_string(), "tag.capital".to_string())));
+    // Physics tags are not imported; the hand-forced physics one is a GM note.
+    let f = &im.facts[&e.parse::<Address>().unwrap()];
+    assert!(!f.contains_key("tag.habitable") && !f.contains_key("tag.ocean"));
+    assert!(!f.keys().any(|k| k.starts_with("v3.tags")));
+    let notes: Vec<(&str, Audience)> = im
+        .record
+        .notes
+        .iter()
+        .filter(|n| n.address == e)
+        .map(|n| (n.text.as_str(), n.audience))
+        .collect();
+    assert!(
+        notes.contains(&("the cult hides here", Audience::Gm)),
+        "{notes:?}"
     );
-    assert_eq!(tags[0]["secret"], true);
-    assert_eq!(fact(&im, e, "v3.gmNotes").value, "the cult hides here");
+    // What players may read is a fact, outside the GM-only record.
+    assert_eq!(fact(&im, e, crate::DESCRIPTION).value, "Blue and green.");
+    assert!(
+        !notes.iter().any(|(_, a)| *a == Audience::Everyone),
+        "{notes:?}"
+    );
+    assert!(
+        notes.contains(&("V3 override: ocean", Audience::Gm)),
+        "{notes:?}"
+    );
+    assert!(!f.contains_key("v3.gmNotes") && !f.contains_key("v3.description"));
+    assert_eq!(
+        im.report.tags.get("kept as a label"),
+        Some(&2),
+        "Earth's capital and the system's home"
+    );
+    assert_eq!(
+        fact(&im, "u:v3-synthetic-sol/sys:@sn-sol", "tag.home").value,
+        true
+    );
+    assert_eq!(im.report.tags.get("became a GM note"), Some(&1));
+    // Names are typed names now, not parked.
+    assert_eq!(fact(&im, e, "name").value, "Earth");
+    assert!(!f.contains_key("v3.name"));
+    assert_eq!(fact(&im, e, "body.kind").value, "planet");
 }
 
 #[test]
@@ -204,7 +250,9 @@ fn colours_true_colour_is_derived_and_tag_categories_are_kept() {
     assert_eq!(cats.value[0]["textColor"], "#ffffff");
     assert!(!r.unclassified.contains_key("coiCategories"));
     // V3's true colour is derived: V4 recomputes it, so it is not a fact and not presentation.
-    let e: Address = "u:v3-synthetic-sol/sys:@1/body:@2".parse().unwrap();
+    let e: Address = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth"
+        .parse()
+        .unwrap();
     assert!(!im.facts[&e].contains_key("v3.apparentColorHex"));
     assert!(!r.presentation.contains_key("apparentColorHex"));
     assert_eq!(r.derived_not_compared.get("apparentColorHex"), Some(&1));
@@ -285,8 +333,8 @@ fn imported_system_gains_a_reconstructed_history() {
 #[test]
 fn hydrosphere_and_pressure_become_facts() {
     let im = imported();
-    let e = "u:v3-synthetic-sol/sys:@1/body:@2";
-    let oceans = fact(&im, e, "hydrosphere.water_mass")
+    let e = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth";
+    let oceans = fact(&im, e, "body.surface_water_oceans")
         .value
         .as_f64()
         .unwrap();
@@ -314,7 +362,7 @@ fn hydrosphere_and_pressure_become_facts() {
     // The raw V3 object stays too.
     assert!(fact(&im, e, "v3.hydrosphere").value.is_object());
     // A dry Moon gets no water facts.
-    let moon: Address = "u:v3-synthetic-sol/sys:@1/body:@3".parse().unwrap();
+    let moon: Address = "u:v3-synthetic-sol/sys:@sn-sol/body:@moon".parse().unwrap();
     assert!(im
         .facts
         .get(&moon)

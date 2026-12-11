@@ -6,22 +6,16 @@
 // including reduced motion and the effects switch.
 // Usage: node tests/ui/themes.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { PLAYER_THEMES, ALL_THEMES } from "../../packages/skins/player/src/index.ts";
 import { resolveTheme } from "../../packages/skins/chart-room/src/index.ts";
+import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8600 + Math.floor(Math.random() * 300);
+const { screens, engines } = cli();
+const server = await serve();
+const port = server.port;
 const url = `http://localhost:${port}/players.html`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 const hex = (rgb) => "#" + rgb.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("").toUpperCase();
 
 try {
@@ -34,7 +28,7 @@ try {
       const tokens = resolveTheme(theme.id, ALL_THEMES);
       for (const [form, viewport] of [["desktop", { width: 1440, height: 1000 }], ["phone", { width: 390, height: 844 }]]) {
         const page = await browser.newPage({ viewport });
-        page.on("pageerror", (e) => errors.push(`${theme.id}: ${e.message}`));
+        collectErrors(page, errors, theme.id);
         await page.goto(url);
         await page.locator("[data-view='sse.view.card'] article").waitFor();
         await page.getByLabel("Theme").selectOption(theme.id);

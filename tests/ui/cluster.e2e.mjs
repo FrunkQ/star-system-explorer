@@ -6,37 +6,27 @@
 // floor redraw; "Chart this galaxy" opens that very halo in the galaxy chart.
 // Night chart and phone (no sideways scroll) too.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n, full = false) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: full }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 try {
   for (const name of engines) {
     const browser = await { chromium, firefox, webkit }[name].launch();
     const errors = [];
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(gm, errors);
     // The place line hears where the view is (sse:place).
     await gm.addInitScript(() => {
       window.__places = [];
       document.addEventListener("sse:place", (e) => window.__places.push(e.detail));
     });
-    await gm.goto(base + "#chart");
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "cluster");
     await gm.waitForSelector(".clu [data-halo-dot]", { timeout: 30000 });
@@ -171,7 +161,10 @@ try {
     // GZ6 part 3: the web's threads under HUD, on our disc's plane, from a web slice through home.
     await clu.locator("[data-web-threads]").waitFor({ timeout: 60000 });
     await shot(gm, "gz5-nearby-neighbourhood");
-    await clu.locator("[data-galaxy]").last().click({ force: true });
+    // The last galaxy a person could press: one under the camera bar cannot be (CB1).
+    const clear = await clu.locator("[data-galaxy]").evaluateAll((gs) => gs.map((g, i) => { const r = g.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-camera-bar]") ? -1 : i; }).filter((i) => i >= 0));
+    assert.ok(clear.length > 0, "some galaxy is clear of the camera bar");
+    await clu.locator("[data-galaxy]").nth(clear.at(-1)).click({ force: true });
     await gm.waitForFunction(() => !!document.querySelector(".clu [data-galaxy-card]")?.getAttribute("data-galaxy-card"), null, { timeout: 10000 });
     assert.match(await clu.locator("[data-galaxy-card]").innerText(), /light takes .* to reach us/);
     await vgroup("Seen from", "Edge-on").click();
@@ -233,8 +226,8 @@ try {
     await shot(gm, "v9-cluster-night");
 
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-    phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-    await phone.goto(base + "#chart");
+    collectErrors(phone, errors, "phone");
+    await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "cluster");
     await phone.waitForSelector(".clu [data-halo-dot]", { timeout: 30000 });

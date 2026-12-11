@@ -3,22 +3,21 @@
 // into a temporary folder, serves it, and compares each sampled pixel's cloud with the band the processor's fold says
 // it came from. Absolute bounds: none of the still picture's pixels and at most 1% of the carried picture's may
 // disagree, and the low must have moved at least a tenth of them (so a fold left out shows).
+// Then the same decks at disc size against a drawing eight times finer, averaged down (deck-folds/detail.ts): clouds
+// are never drawn finer than a pixel and keep the kernel's cover (render-mining item 2).
 // Usage: node tests/ui/deck-folds.e2e.mjs [--screens <dir>]
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRequire } from "node:module";
 import { build } from "vite";
+import { chromium, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const screens = process.argv.includes("--screens") ? process.argv[process.argv.indexOf("--screens") + 1] : null;
 const dir = mkdtempSync(join(tmpdir(), "deck-folds-"));
 await build({ root: "tests/ui/deck-folds", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
-const port = 9600 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", dir, String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const server = await serve(dir);
+const port = server.port;
 let failed = false;
 try {
   for (const [q, label, args, required] of [
@@ -45,7 +44,28 @@ try {
     if (screens && out.show) {
       mkdirSync(screens, { recursive: true });
       out.show.forEach((u, i) => writeFileSync(join(screens, `deck-folds-${label}-${i ? "half-day" : "still"}.png`), Buffer.from(u.split(",")[1], "base64")));
+      if (out.far?.show) writeFileSync(join(screens, `cloud-far-${label}.png`), Buffer.from(out.far.show.split(",")[1], "base64"));
+      (out.light?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-light-${label}-${["terminator", "terminator-close", "crescent"][i]}.png`), Buffer.from(u.split(",")[1], "base64")));
+      (out.detail?.show ?? []).forEach((u, i) => writeFileSync(join(screens, `cloud-detail-${label}-${i ? "eight-times-averaged" : "disc-size"}.png`), Buffer.from(u.split(",")[1], "base64")));
     }
+    const d = out.detail;
+    // Clouds never finer than a pixel (detail.ts): absolute bounds. With every octave point-sampled (before the fix)
+    // the disc-size drawing was a grey veil with salt in it: rms 0.136, correlation with the truth well under these.
+    const dok = d.corr >= 0.9 && d.contrast >= 0.8 && d.rms <= 0.13 && Math.abs(d.bias) <= 0.03;
+    console.log(`${dok ? "ok" : "FAIL"} ${label} detail at disc size: correlation ${d.corr.toFixed(3)}, contrast ${d.contrast.toFixed(3)}, rms ${d.rms.toFixed(3)}, bias ${d.bias.toFixed(3)}, cover ${d.cover.toFixed(3)} over ${d.pixels} pixels`);
+    if (!dok) failed = true;
+    // Cloud tops' own light (detail.ts lightCheck): lit just past the ground's terminator, dark beyond the tops' dip.
+    // Before the tops had their own light, the night side was exactly black past the ground's terminator (0.0000).
+    const li = out.light;
+    // With no radius given (the clock stopped), the tops must not be taken as thousands of radii high: on the PC's GPU
+    // that lit the whole night side white (RM1 first cut).
+    const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005 && li.deepNightNoRadius <= 0.0005;
+    console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it, ${li.deepNightNoRadius.toFixed(4)} with no radius given`);
+    if (!lok) failed = true;
+    // A far world through a long lens (detail.ts farCheck): the deck never loses to its own ground in the depth buffer.
+    const fok = out.far.holes <= 0.005;
+    console.log(`${fok ? "ok" : "FAIL"} ${label} far world through a long lens: ${(100 * out.far.holes).toFixed(2)}% of the disc shows holes in full cloud`);
+    if (!fok) failed = true;
     const ok = out.still === 0 && out.wrong <= 0.01 * out.checked && out.moved >= 0.1 * out.checked;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.checked} pixels, still picture ${out.still} wrong, carried half a day ${out.wrong} wrong, ${out.moved} moved into another band`);
     if (!ok) failed = true;

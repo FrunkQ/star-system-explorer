@@ -4,27 +4,20 @@
 // over the blueprint room; a tank made longer grows the delta-v; a part armed from the list shows glowing points, and
 // pressing one clips it on; the shopping list for a plan shows its bars; Chart draws the plans; "What can it do?" asks
 // the kernel; Example ships opens a blank build that a part starts. Phone width fits. Nothing is written.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk as chooseDesk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = await chromium.launch();
     const gm = await (await browser.newContext({ viewport, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
+    const errors = collectErrors(gm);
     const shot = async (n, sel = "[data-builder-screen]") => {
       if (!screens) return;
       mkdirSync(screens, { recursive: true });
@@ -33,9 +26,7 @@ try {
       await gm.screenshot({ path: `${screens}/${n}-${vp}.png`, ...(box ? { clip: box } : {}) });
     };
     const phone = vp === "phone";
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    await startAt(gm, base, "sol");
     // The door is through once the chart shows the Solar System (the place line names it when it finishes); going to the
     // Workshop before then is undone when it does.
     await gm.waitForFunction(() => document.querySelector(".place")?.textContent?.includes("The Solar System"), null, { timeout: 60000 });
@@ -236,6 +227,37 @@ try {
       assert.ok(!wide, "no sideways scroll on a phone");
     }
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "nothing written");
+
+    // A postcard of a kept design (push to the store: a ship pack's picture comes from the one camera). Keep the build,
+    // take a postcard from the build camera, and the wall draws its front live: the ship builder off screen.
+    if (!phone) {
+      await b.locator("[data-keep-build]").click();
+      await gm.locator("[data-builder-screen] .note", { hasText: "is kept as a design" }).waitFor({ timeout: 30000 });
+      await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) >= 1, null, { timeout: 60000 });
+      await gm.waitForTimeout(1500);
+      await b.locator("[data-take-postcard]:not([disabled])").click();
+      const drawn = gm.locator("[data-postcard-drawn]");
+      await Promise.race([drawn.waitFor({ timeout: 90000 }), gm.locator("[data-postcard-why]").waitFor({ timeout: 90000 })]);
+      if (!(await drawn.count())) throw new Error(`the ship's postcard was not drawn: ${await gm.locator("[data-postcard-why]").innerText()}`);
+      await shot("postcard", "[data-postcard-drawn]");
+      // Something of the ship is on it: not one flat colour.
+      const spread = await drawn.evaluate((c) => {
+        const s = document.createElement("canvas");
+        s.width = 32;
+        s.height = 32;
+        const x = s.getContext("2d");
+        x.drawImage(c, 0, 0, 32, 32);
+        const d = x.getImageData(0, 0, 32, 32).data;
+        let lo = 765, hi = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = d[i] + d[i + 1] + d[i + 2];
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        }
+        return hi - lo;
+      });
+      assert.ok(spread > 60, `the postcard shows the ship, not a flat colour (spread ${spread})`);
+    }
     assert.deepEqual(errors, []);
     await browser.close();
     console.log(`ship builder ok (${vp})`);

@@ -6,24 +6,14 @@
 // with the card's words over it, and nothing of the place it was showing; a quote stands alone (no waiting line);
 // ground None takes the picture away again.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(
-  process.execPath,
-  ["scripts/serve.mjs", "packages/shell/dist", String(port)],
-  { stdio: "ignore" },
-);
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 const shot = async (page, n) => {
   await page.waitForTimeout(400);
   if (screens)
@@ -38,8 +28,8 @@ try {
   });
   const errors = [];
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", {
     timeout: 20000,
   });
@@ -56,10 +46,10 @@ try {
   await earth.locator(".hit").click();
 
   // A plain bookmark of the chart, then a postcard kept from the globe.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await gm.locator("[data-bookmark-add]").click();
   await gm.keyboard.press("Enter");
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await go(gm, "body");
   await gm.waitForSelector(
     "[data-body] [data-tier]:not([data-tier='']):not([data-frames='0'])",
@@ -70,7 +60,7 @@ try {
   await gm.locator("[data-kept-postcard]").waitFor();
 
   // The Bookmarks list: the postcard has its stamp; the plain bookmark cannot be one yet and says why.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   const rows = gm.locator("[data-bookmarks-list] li[data-bookmark]");
   assert.equal(await rows.count(), 2, "two bookmarks");
   const plainId = await rows.nth(0).getAttribute("data-bookmark");
@@ -107,7 +97,7 @@ try {
     .getAttribute("data-players-link");
   const tv = await context.newPage();
   await tv.setViewportSize({ width: 1280, height: 720 });
-  tv.on("pageerror", (e) => errors.push(`tv: ${e.message}`));
+  collectErrors(tv, errors, "tv");
   await tv.goto(`${link}&name=${encodeURIComponent("Wall TV")}`);
   await tv.waitForSelector(
     "footer[data-link='live'][data-state-hash]:not([data-state-hash=''])",
@@ -118,6 +108,30 @@ try {
   const tvId = await box.getAttribute("data-screen");
   await gm.locator("[data-send-live]").click();
   await tv.locator("main.grid .area").first().waitFor({ timeout: 30000 });
+
+  // An imported world arrives with its name shown to the table (the name tier is "obvious"), so the GM
+  // first hides Earth from the table: the hold below must start from a world the table does not know.
+  await go(gm, "system");
+  await gm
+    .locator('.area-chart .body[aria-label^="Earth"]')
+    .first()
+    .locator(".hit")
+    .click();
+  const hide = gm
+    .locator("span.known[data-known]:not([data-known-field])")
+    .first();
+  await hide.locator("[data-known-open]").waitFor({ timeout: 20000 });
+  await hide.locator("[data-known-open]").click();
+  await gm
+    .locator(
+      '[data-known-pop] [data-known-audience] [data-known-step="gm_only"]',
+    )
+    .first()
+    .click();
+  await gm.keyboard.press("Escape");
+  await gm.waitForTimeout(2600);
+  await go(gm, "switchboard");
+  await gm.locator("[data-switchboard]").waitFor();
 
   // A campaign postcard goes only to a role that knows its place: held now, the table is shown no picture.
   await gm.locator(`[data-hold="screen:${tvId}"]`).click();

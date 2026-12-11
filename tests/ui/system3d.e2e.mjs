@@ -6,24 +6,14 @@
 // A players' 3D screen draws too. With WebGL turned off, the same views fall
 // back to Canvas 2D. (The pixel-stability proof is packages/renderer/test.)
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9300 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, args, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const VAULT = "u:kestrel/sys:1/body:4";
 
 try {
@@ -38,8 +28,8 @@ try {
       }
       const errors = [];
       const gm = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-      await gm.goto(base + "#chart");
+      collectErrors(gm, errors, "gm");
+      await startAt(gm, base);
       await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
       await gm.getByRole("button", { name: "3D", exact: true }).click();
       const view = gm.locator("[aria-roledescription='3D chart']");
@@ -47,7 +37,20 @@ try {
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });
       const tier = await view.getAttribute("data-tier");
       if (mode === "canvas") assert.equal(tier, "canvas", "no GPU: Canvas 2D");
+      // The picture's notes (how it is drawn) fold behind one "About this picture" press on every width (7 Dec 2026:
+      // laid over the picture they buried System True on a desk); the press opens them as a panel and closes them.
+      assert.equal(await view.locator(".note").evaluate((n) => getComputedStyle(n).display), "none", "desk: the notes start folded");
+      const about = view.locator("[data-chart-notes-open]");
+      await about.click();
+      await view.locator(".note.open").waitFor();
       const note = await view.locator(".note").innerText();
+      assert.match(note, /Drawn with/);
+      // "Keep open on every picture" is this device's choice, kept with the other conveniences.
+      await view.locator("[data-picture-notes-keep]").check();
+      assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.picture.notes")), "always");
+      await view.locator("[data-picture-notes-keep]").uncheck();
+      await about.click();
+      assert.equal(await view.locator(".note.open").count(), 0, "desk: About this picture closes them again");
       // Every planet of the star's frame has a pin; moons do not.
       const pins = () => view.locator("[data-body]").evaluateAll((b) => b.map((x) => x.getAttribute("data-body")));
       assert.ok(!(await pins()).some((a) => a.split("/").length > 3), "no moons in the star's frame");
@@ -95,6 +98,9 @@ try {
       // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
       // needs a GPU.
       await gm.getByRole("button", { name: "True", exact: true }).click();
+      // True's notes (the star, the clock, the bands) are read where they live: behind About this picture.
+      await about.click();
+      await view.locator(".note.open").waitFor();
       await gm.waitForFunction(() => /no surface|needs a GPU/.test(document.querySelector("[aria-roledescription='3D chart'] [data-true-note]")?.textContent ?? ""), null, { timeout: 60000 });
       assert.equal(await view.getAttribute("data-look"), tier === "gpu" ? "true" : "plain", "True draws on the GPU tier; a device without one keeps the plain look");
       // The living star (V10c): on the GPU tier the star is the kernel's, turning on its own clock.
@@ -112,6 +118,22 @@ try {
         await gm.locator('button[aria-label="Play"]').click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
         assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+        // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
+        // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
+        const turnAt = () => live.getAttribute("data-star-turn");
+        await gm.evaluate(() => globalThis.ssePictureTime.hold());
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        const held0 = await turnAt();
+        await gm.waitForTimeout(600);
+        assert.equal(await turnAt(), held0, "held, a playing picture stands still");
+        await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
+        const held1 = await turnAt();
+        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+        await gm.waitForTimeout(300);
+        assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
+        await gm.evaluate(() => globalThis.ssePictureTime.release());
+        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
         await gm.getByRole("button", { name: "Pause", exact: true }).click();
         // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
@@ -126,10 +148,21 @@ try {
         assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
         await shot(gm, `ln2-gm-true-radio-${mode}`);
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
-        // The exposure amount (LN3): a stop up and back, True's alone like the Lens.
-        await pick(gm, "Stops", "+1");
+        // The camera (9 Dec 2026): compensation a stop up and back, True's alone like the Lens; auto's shutter from the meter.
+        // The camera bar's click-stop dials (CB1): turned a stop at a time with the arrow keys, as a hand would.
+        const dial = async (hook, i) => {
+          const bar = gm.locator("[data-camera-bar]").first();
+          if (!(await bar.locator(`[data-dial="${hook}"]`).count())) await bar.locator("[data-bar-more]").click();
+          const d = bar.locator(`[data-dial="${hook}"]`);
+          const at = Number(await d.getAttribute("data-dial-at"));
+          await d.locator("[role=slider]").focus();
+          for (let k = 0; k < Math.abs(i - at); k++) await gm.keyboard.press(i > at ? "ArrowRight" : "ArrowLeft");
+        };
+        await dial("comp", 21);
         await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
-        await pick(gm, "Stops", "0");
+        assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-camera"), "auto");
+        await dial("comp", 18);
+        await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "0");
         await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
       }
@@ -140,6 +173,8 @@ try {
       await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-scale") === "real");
       assert.match(await view.locator(".note").innerText(), /Real scale/);
+      await about.click();
+      assert.equal(await view.locator(".note.open").count(), 0);
       await pick(gm, "HUD", "On");
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-hud") === "on");
       await shot(gm, `v10b-gm-real-hud-${mode}`);
@@ -159,7 +194,7 @@ try {
         return ++w.__distSame >= 6;
       }, null, { timeout: 20000, polling: 100 });
       await settled();
-      const pinsNow = () => view.locator(".pin").evaluateAll((ps) => ps.map((e) => { const r = e.getBoundingClientRect(); return { id: e.dataset.body, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+      const pinsNow = () => view.locator(".pin").evaluateAll((ps) => ps.flatMap((e) => { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return document.elementFromPoint(x, y)?.closest("[data-camera-bar]") ? [] : [{ id: e.dataset.body, x, y }]; /* a pin under the camera bar cannot be pressed by anyone */ }));
       const ids = (await pinsNow()).map((q) => q.id);
       let clicked = 0;
       for (const id of ids) {
@@ -200,7 +235,7 @@ try {
         await shot(gm, `close-up-graze-${mode}`);
         // PC2: the close-up's camera goes on a bookmark, and the bookmark brings the same camera back.
         const keptAt = Number(await view.getAttribute("data-dist"));
-        await gm.getByRole("button", { name: "Bookmarks" }).click();
+        await gm.getByRole("button", { name: "Keep a postcard" }).click();
         const marks = gm.locator("[data-bookmarks-list]");
         await marks.locator("[data-bookmark-add]").click();
         await marks.locator("[data-bookmark-name]").press("Enter");
@@ -209,7 +244,7 @@ try {
         await view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first().click();
         await settled();
         assert.ok(Number(await view.getAttribute("data-dist")) > 1, "out of the close-up");
-        await gm.getByRole("button", { name: "Bookmarks" }).click();
+        await gm.getByRole("button", { name: "Keep a postcard" }).click();
         await marks.locator("[data-bookmark-go]").last().click();
         await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptAt, { timeout: 15000 });
         await shot(gm, `pc2-bookmark-camera-${mode}`);
@@ -239,8 +274,8 @@ try {
       // world's pin takes its own tap.
       if (mode === "gpu") {
         const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
-        ph.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
-        await ph.goto(base + "#chart");
+        collectErrors(ph, errors, "phone");
+        await startAt(ph, base);
         await ph.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
         await ph.getByRole("button", { name: "3D", exact: true }).click();
         const pv3 = ph.locator("[aria-roledescription='3D chart']");
@@ -267,12 +302,14 @@ try {
 
       // A players' 3D screen.
       const pl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));
+      collectErrors(pl, errors, "players");
       await pl.goto(`${base}players.html?screen=players.bridge-3d.screen.json`);
       const pv = pl.locator("[aria-roledescription='3D chart']");
       await pv.waitFor({ timeout: 20000 });
       await pl.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });
       const ptier = await pv.getAttribute("data-tier");
+      await pv.locator("[data-chart-notes-open]").click();
+      await pv.locator(".note.open").waitFor();
       const pnote = await pv.locator(".note").innerText();
       assert.match(pnote, /spread for display/);
       await shot(pl, `v6-players-3d-${mode}`);
@@ -280,12 +317,12 @@ try {
       // same view), and says how it was made on its back.
       if (mode === "gpu" && name === "chromium") {
         const card = { schema: "sse.postcard/1", id: "pc-vault", name: "Vault up close",
-          bookmark: { schema: "sse.bookmark/1", id: "b-vault", name: "Vault up close", scope: "u:kestrel/sys:1", at_yr: 4.6e9, instrument: "system", view: { style: "true", seen: "free" }, selected: VAULT,
+          bookmark: { schema: "sse.bookmark/2", id: "b-vault", name: "Vault up close", scope: "u:kestrel/sys:1", at_yr: 4.6e9, instrument: "sse.workspace.gm", view: { style: "true", seen: "free" }, selected: VAULT,
             pose: { about: VAULT, eye_dir: [0.6, -0.5, 0.62], eye_m: 2.4e8, up: [0, 0, 1], fov_deg: 45, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
           world: { how: "address", root: "u:kestrel", packs: [], made_with: "0.1.0" }, credit: ["Test"] };
         const b64 = Buffer.from(JSON.stringify(card)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
         const pc = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-        pc.on("pageerror", (e) => errors.push(`postcard: ${e.message}`));
+        collectErrors(pc, errors, "postcard");
         await pc.goto(`${base}#postcard=${b64}`);
         await pc.locator("[data-postcard-drawn]").waitFor({ timeout: 90000 });
         const lit = await pc.locator("[data-postcard-drawn]").evaluate((c) => {

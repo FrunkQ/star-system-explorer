@@ -7,26 +7,16 @@
 // its colours mean; stubbed spectra are marked as stubbed. Choosing a lens never changes the state hash. The lens is
 // kept for the device and comes back with True. The players' chart has no Lens.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import { view } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { lensBand, lensRecipe, viewLenses } from "../../packages/ui-contract/src/view-lens.ts";
 import { VIEW_BAND_WORDS } from "../../packages/ui-contract/src/view-controls.ts";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens, engines } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 // The lenses that paint a mark: every one of the one list with light of its own (not a composite of whole bands).
 const lenses = viewLenses().filter((l) => lensRecipe(l) && !l.layers.some((x) => "view" in x.source));
 const recipes = lenses.map((l) => ({ ...lensRecipe(l), band: lensBand(l) }));
@@ -38,22 +28,21 @@ try {
     const errors = [];
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const gm = await ctx.newPage();
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base + "#chart");
+    collectErrors(gm, errors);
+    await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await gm.waitForTimeout(1200);
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const control = gm.locator(".ruler-side .light");
     const vc = gm.locator("[data-view-controls]").first();
     const starMark = () => gm.locator(`.area-chart .body[data-address="${STAR}"] [data-mark]`).first().getAttribute("data-mark");
-    const lensGroup = () => vc.getByRole("group", { name: "Lens", exact: true });
+    const lensGroup = () => gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens", exact: true });
     // The chart: its own colours, no Lens in the Show fold, no legend chip.
     assert.equal(await vc.getAttribute("data-view-lens"), "symbols", "opens on the chart's own colours");
     assert.equal(await control.count(), 0, "the chart's own colours need no legend chip");
     assert.equal(await gm.locator(".ruler-side").getByRole("button", { name: /^Light:/ }).count(), 0, "no second chooser: the Light control is gone");
-    await vc.locator("[data-view-more]").click();
+    assert.equal(await gm.locator("[data-sensor-open]").count(), 0, "the chart has no sensor: the Lens is True's alone");
     assert.equal(await lensGroup().count(), 0, "the chart has no Lens: it is True's alone");
-    await vc.locator("[data-view-more]").click();
     const before = await starMark();
     const h0 = await hash();
     // True: the Lens is there.
@@ -124,7 +113,7 @@ try {
 
     // Players: their chart is illustrative, so no Lens and no legend chip.
     const pl = await ctx.newPage();
-    pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));
+    collectErrors(pl, errors, "players");
     await pl.goto(`${base}players.html`);
     await pl.locator(".soundbar").waitFor({ timeout: 20000 });
     assert.equal(await pl.locator("[data-players-lens]").count(), 0, "the players' chart has no Lens");

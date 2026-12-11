@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.space-opera",
  "version": "0.1.0",
  "kind": [
@@ -267,7 +267,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "so.label.throne-world.v1",
      "tag": "so.label.throne-world",

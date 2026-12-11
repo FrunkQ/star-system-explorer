@@ -100,3 +100,30 @@ test("the curls' share is the eddy speed over the eddy speed and the band's shea
   const f = curlFacts({ lat_deg: [-10, 10], jet_speed_m_s: [100, 100], jet_shear_m_s: [51, -17], eddy_speed_m_s: [17, 17], rhines_scale_m: [1e7, 1e7], deformation_radius_m: [2e6, 2e6] });
   assert.deepEqual(f.curl_share, [0.25, 0.5]);
 });
+
+test("the worker's colours are the page's: a giant's face made from the table of its patches' condensates is the same, byte for byte", async () => {
+  const { colourTable } = await import("../src/giant-detail-runner.ts");
+  const tinted = sheetColours([
+    { id: "nh3", names: { physics: "ammonia ice" }, optical: { condensed_colour_rgb: { v: [0.9, 0.6, 0.3] } } },
+    { id: "nh4sh", names: { physics: "ammonium hydrosulfide" }, optical: { condensed_colour_rgb: { v: [0.5, 0.3, 0.2] } } },
+  ]);
+  const n = 16;
+  const cells = Array.from({ length: n * n }, (_, k) => {
+    // Thin cloud over a dark face, so no pixel is driven to white and every colour shows.
+    const c = cell(((k * 7) % 10) / 20, [((k % 5) - 2) * 10, ((k % 3) - 1) * 10]);
+    c.layers[0]!.optical_depth = 0.6;
+    if (k % 2) c.layers.push({ ...c.layers[0]!, condensate: "ammonium hydrosulfide", cloud_cover: 0.3 });
+    return c;
+  });
+  const g = facts([sys({ lat_deg: 20, lon_deg: 0, size_km: 6000 })], [{ lat_deg: 20, lon_deg: 0, half_km: 9000, n, cells }]);
+  const table = new Map(colourTable(g, tinted));
+  assert.deepEqual([...table.keys()].sort(), ["ammonia ice", "ammonium hydrosulfide"]);
+  const dark = (): TrueTexture => ({ ...grey(), data: new Uint8Array(128 * 64 * 4).fill(40), mean: [40, 40, 40] });
+  const o = { deep: [0.03, 0.03, 0.03] as [number, number, number] };
+  const page = detailGiant(dark(), undefined, g, tinted, o);
+  const worker = detailGiant(dark(), undefined, g, (name) => table.get(name) ?? null, o);
+  const white = detailGiant(dark(), undefined, g, () => null, o);
+  assert.notDeepEqual(page.tex.data, white.tex.data, "the colours change the face, so the table is tested");
+  assert.deepEqual(worker.tex.data, page.tex.data);
+  assert.deepEqual(worker.said, page.said);
+});

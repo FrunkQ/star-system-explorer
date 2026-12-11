@@ -117,12 +117,12 @@ INTRIGUE = [
 
 def pack(id_, kind, label, about, group, tags, rules):
     return {
-        "format": "sse.pack/1", "id": id_, "version": "0.1.0", "kind": [kind], "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "format": "sse.pack/2", "id": id_, "version": "0.1.0", "kind": [kind], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "about": {"label": label, "text": about},
             "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",
                      "groups": [group], "tags": tags},
-            "rules": rules,
+            "tag_rules": rules,
         }},
     }
 
@@ -240,7 +240,7 @@ RESOURCES = [
      "resource.helium-3", "helium-3", "helium-3 in a giant's envelope, at the birth cloud's isotope share (at least a million tonnes)"),
 ]
 resource_doc = {
-    "format": "sse.pack/1", "id": "sse.base-resources", "version": "0.1.0", "kind": ["universe"], "kernel_range": "^0.1",
+    "format": "sse.pack/2", "id": "sse.base-resources", "version": "0.1.0", "kind": ["universe"], "kernel_range": "^0.1",
     "licence": "Apache-2.0",
     "provides": {"other": {
         "about": {"label": "Resources", "text": "What a world holds that a ship could take: kinds counted off its composition, kept on the books (mined out, stocked), and a label while enough is left."},

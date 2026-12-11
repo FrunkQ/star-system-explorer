@@ -11,13 +11,15 @@
   no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
   const climates = new Map<string, ClimateSummary>();
 </script>
 
 <script lang="ts">
-  import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, meteredAt } from "../../../ui-contract/src/index.ts";
+  import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
+  import { addBookmark, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
@@ -33,12 +35,12 @@
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
   import BodyRing from "./BodyRing.svelte";
-  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, followDecks, isDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
   import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
-  let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
+  let { ctx, scene, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
@@ -120,10 +122,12 @@
     const isTrue = shownView.style === "true";
     aurora = null;
     if (!sub || sub.kind === "star" || !got || !isTrue) return;
-    const key = `${sys}|${sub.address}`;
-    if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
     let live = true;
     void (async () => {
+      // KR2c: kept by the kernel's key of what the world is drawn from (its air and field are in it).
+      const key = `${sys}|${sub.address}|${(await ctx.session.pictureKey?.(sys, sub.address)) ?? ""}`;
+      if (!live) return;
+      if (auroraCache.has(key)) return void (aurora = auroraCache.get(key) ?? null);
       const v = await loadAurora(ctx.session, sys, sub, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition });
       if (!live) return;
       auroraCache.set(key, v);
@@ -221,7 +225,7 @@
       void ctx.session
         .campaignNow()
         .then((now) => {
-          const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+          const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
           return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: at_s / DAY_S } : { day: 0 }) });
         })
         .then((r) => {
@@ -247,24 +251,57 @@
     const rs = f("radius_sun");
     return typeof re === "number" && re > 0 ? re * R_EARTH_M : typeof rs === "number" && rs > 0 ? rs * R_SUN_M : null;
   });
+  // The globe's port (step E): the camera as a pose about the world (turning with it), a pose taken as a turn. The
+  // globe keeps its own turn and drag (a turning world, not an orbit camera), so the port is the view's own state.
+  const port = statePort({
+    pose: () => {
+      const addr = subject?.address;
+      const r = radiusM;
+      return addr && r ? poseOfGlobe(addr, lon, lat, r) : null;
+    },
+    take: (p) => {
+      const addr = subject?.address;
+      if (!addr) return "this globe shows no world yet";
+      if (p.about !== addr) return `this globe is ${addr}, not ${p.about}`;
+      const g = globeOfPose(p);
+      lon = ((g.lon % 360) + 360) % 360;
+      lat = g.lat;
+      return null;
+    },
+    settled: (level) => {
+      const st = gs;
+      const rough = !!st && st.frames > 0;
+      if (level === "rough" || !rough) return rough;
+      const proper = has && !facing;
+      if (level === "proper" || !proper) return proper;
+      return st!.rest === "sharp" || (st!.backend === "canvas2d" && st!.rest !== "moving");
+    },
+  });
+  $effect(() => {
+    const cb = onport;
+    untrack(() => cb?.(port));
+    return () => untrack(() => cb?.(null));
+  });
+  // A bookmark's camera (the workspace's `aim`) through the port, cleared once taken; the camera kept current for a
+  // bookmark or postcard made here.
   $effect(() => {
     const a = ws.aim;
     const addr = subject?.address;
     if (!a || !addr || a.about !== addr) return;
-    untrack(() => {
-      const g = globeOfPose(a);
-      lon = ((g.lon % 360) + 360) % 360;
-      lat = g.lat;
-      ws.aim = null;
-    });
+    untrack(() => void port.aim(a).then((r) => r.ok && ws.aim === a && (ws.aim = null)));
   });
   $effect(() => {
-    const addr = subject?.address;
-    const lo = lon;
-    const la = lat;
-    const r = radiusM;
-    untrack(() => (ws.camera = addr && r ? poseOfGlobe(addr, lo, la, r) : null));
+    void [subject?.address, lon, lat, radiusM];
+    untrack(() => {
+      port.changed();
+      ws.camera = port.pose();
+    });
     return () => untrack(() => (ws.camera = null));
+  });
+  // The globe read or a storm faced: a wait on "proper" may be over (changed() checks the waits too).
+  $effect(() => {
+    void [has, facing];
+    untrack(() => port.changed());
   });
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;
@@ -317,6 +354,29 @@
     );
   });
   const lump = $derived(lumpOf && lumpOf.address === subject?.address ? lumpOf.shape : null);
+  // The camera (camera.ts): an incident meter's reading, a grey card face-on in the star's light at this world, sets
+  // auto's shutter time; compensation and Manual scale the globe's exposure from it. Read once per world.
+  let starLux = $state<{ address: string; lux: number } | null>(null);
+  $effect(() => {
+    const sub = subject;
+    const sys = scene.system;
+    if (!sub || starLux?.address === sub.address) return;
+    untrack(() =>
+      void ctx.session.resolvedSystem(sys).then((rs) => {
+        if (subject?.address !== sub.address) return;
+        const star = rs.ok ? starFluxAt((rs as { result: { facts: Record<string, Record<string, unknown>> } }).result.facts, sub.address) : null;
+        starLux = { address: sub.address, lux: star ? luxOfStar(star) : 0 };
+      }),
+    );
+  });
+  // The camera's meter: an incident reading in the star's light at the world (auto's shutter and the eye's picture).
+  const metered = $derived(starLux && starLux.address === subject?.address && starLux.lux > 0 ? meteredAt((0.18 * starLux.lux) / Math.PI) : null);
+  const exposureNow = $derived(shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1);
+  $effect(() => {
+    const m = shownView.style === "true" ? metered : null;
+    untrack(() => (ctx.workspace.metered = m));
+    return () => untrack(() => (ctx.workspace.metered = null));
+  });
   const runOpts = $derived({
     registry: draft?.ok ? [...registry.filter((r) => r.id !== draft.doc.id), draft.doc] : registry,
     library: LIBRARY,
@@ -330,7 +390,8 @@
     size_px: size,
     label: subject?.label ?? "",
     air: got?.air ?? null,
-    aurora,
+    aurora: aurora ? { ...aurora, exposure: shownView.exposure } : null,
+    exposure_scale: exposureNow,
     shape: lump,
     wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
   });
@@ -440,7 +501,7 @@
       weather.loading = true;
       weather.error = null;
       const now = await ctx.session.campaignNow();
-      const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+      const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
       const day = at_s !== undefined ? at_s / DAY_S : 0;
       const where = { system: scene.system, body: sub.address, ...(at_s !== undefined ? { at_s } : {}), day };
       const tiles: WeatherTile[] = [];
@@ -488,9 +549,7 @@
     const s = got;
     decks = null;
     if (!sub || !s || !isDecks(s)) return;
-    const kept = decksKept(sys, sub.address);
-    if (kept !== undefined) return void (decks = kept);
-    void loadDecks(ctx, sys, sub.address).then((v) => {
+    return followDecks(untrack(() => ctx), sys, sub.address, untrack(() => sub.label ?? sub.address), (v) => {
       if (subject?.address === sub.address && scene.system === sys) decks = v;
     });
   });
@@ -547,6 +606,7 @@
     if (!h) return;
     const r = mountGlobe(h, untrack(() => runOpts), (st) => {
       gs = st;
+      port.drew();
       // Only a turn the runtime made itself (its spin) comes back: a late echo of any turn this view sent must not undo
       // a newer one (two quick key presses lost the second). The runtime can repeat its last status after a newer turn
       // is sent but before it is drawn, so every sent turn not yet seen back is remembered, not only the last.
@@ -570,7 +630,11 @@
     });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
-    if (decks) r.setFace(faceOf(decks));
+    // Read untracked: a giant's better face (its coloured decks first, then its storms and stirring) goes to this
+    // runtime by the decks effect above; read here tracked, each one tore the globe down and built it again, a blank
+    // frame each time (9 Dec 2026).
+    const d0 = untrack(() => decks);
+    if (d0) r.setFace(faceOf(d0));
     return () => {
       r.dispose();
       run = null;
@@ -648,7 +712,7 @@
     live?.hold(true);
     try {
       const o = runOpts;
-      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
+      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
       const png = await new Promise<Blob>((res, rej) => shot.canvas.toBlob((b) => (b ? res(b) : rej(new Error("the browser would not encode the picture"))), "image/png"));
       const now = new Date();
       const caption = `${s.label}, centred on ${lat.toFixed(0)}° ${lon.toFixed(0)}°. ${shot.note} Made in ${(shot.ms / 1000).toFixed(1)} s.`;

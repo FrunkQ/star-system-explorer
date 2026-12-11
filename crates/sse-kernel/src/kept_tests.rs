@@ -40,6 +40,16 @@ fn tile_of(k: &mut crate::Kernel, body: &str) -> serde_json::Value {
 #[test]
 fn an_edited_world_draws_new_ground() {
     let mut k = crate::sol_tests::open_sol(&[]);
+    // A plain read carries no keys: its answer is the one the goldens hold.
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    assert!(plain["surfaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|s| s.get("kept").is_none()));
     let mars = address_of(&mut k, "Mars");
     let before = tile_of(&mut k, &mars);
     let mass = 6.4171e23 * 4.0;
@@ -238,4 +248,233 @@ fn a_quick_survey_and_a_full_one_share_the_envelope() {
     }
     // The full survey also reuses the quick one's ice ages (same climate).
     assert!(hits(&k, "climate.ice_ages") > 0);
+}
+
+/// GA2: the climate and heat panels ask a quick survey for its climate and
+/// envelope only; a world's first register reads its six whole faces at the
+/// year's mean (about 1 s), so `register: false` reads none.
+#[test]
+fn a_survey_without_its_register_reads_none() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.register")
+            .map_or(0, |x| x.misses)
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,
+            "limit":1,"register":false}),
+    );
+    assert_eq!(r["type"], "surface_surveyed", "{r}");
+    assert!(r["survey"]["climate"].is_object(), "{r}");
+    assert!(
+        r["survey"].get("register").is_none(),
+        "{}",
+        r["survey"]["register"]
+    );
+    assert_eq!(misses(&k), 0, "{:?}", k.kept().counts());
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":mars,"quick":true,"limit":1}),
+    );
+    assert!(r["survey"]["register"]["features_total"].as_u64().unwrap() > 0);
+    assert_eq!(misses(&k), 1, "{:?}", k.kept().counts());
+}
+
+/// KR2c: each world's surface record carries the key of what its picture is
+/// drawn from, so a screen redraws a world only when that key moves. An edit
+/// to Mars moves Mars's key and leaves worlds it cannot touch alone.
+#[test]
+fn an_edit_moves_only_the_edited_worlds_picture_key() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let keys = |k: &mut crate::Kernel| -> std::collections::BTreeMap<String, String> {
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"picture_keys":true}),
+        );
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                (
+                    s["address"].as_str().unwrap().to_string(),
+                    s["kept"]["picture"]
+                        .as_str()
+                        .expect("a picture key")
+                        .to_string(),
+                )
+            })
+            .collect()
+    };
+    let mars = address_of(&mut k, "Mars");
+    let earth = address_of(&mut k, "Earth");
+    let venus = address_of(&mut k, "Venus");
+    let before = keys(&mut k);
+    assert_eq!(keys(&mut k), before, "the same state gives the same keys");
+    // A day on the campaign's clock moves no world's picture (its season is
+    // the screen's to add until the grain rows). The first step only sets
+    // where the campaign starts; a second really ages the system a day, and
+    // aged facts move at their last digit, so the key no longer hashes them
+    // (the time pipeline thread, 8 Dec 2026), and the atlas's perihelion is
+    // read at its own grain (GA3's atlas date).
+    for _ in 0..2 {
+        let now = send(&mut k, serde_json::json!({"op":"campaign_now"}));
+        let at = now["at_s"].as_i64().unwrap_or(0) + 86_400;
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_campaign_now","at_s":at}),
+        );
+        assert!(r["type"] != "error", "{r}");
+        assert_eq!(keys(&mut k), before, "a clock step keeps every picture");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+            "edits":[{"address":mars,"field":"body.radius","value":3_389_500.0 * 1.2}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    // A radius, not a mass: Mars's mass is in its siblings' orbit wobble
+    // (their ice ages), so a mass edit rightly moves their pictures too.
+    let after = keys(&mut k);
+    assert_ne!(
+        before[&mars], after[&mars],
+        "the edited world's picture moves"
+    );
+    for w in [&earth, &venus] {
+        assert_eq!(before[w], after[w], "{w}'s picture does not move");
+    }
+    // The key is the world's, not the kernel's history: a fresh kernel with
+    // the same edit gives the same keys.
+    let mut fresh = crate::sol_tests::open_sol(&[]);
+    send(
+        &mut fresh,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+            "edits":[{"address":mars,"field":"body.radius","value":3_389_500.0 * 1.2}]}),
+    );
+    assert_eq!(keys(&mut fresh), after);
+}
+
+/// What a site holds and the caves round a landing are asked again on every
+/// return to a place (on-planet navigation, 7 Dec 2026): the second ask is
+/// the kept answer, the same answer.
+#[test]
+fn sites_and_caves_are_kept() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let site = serde_json::json!({"op":"read_ground_character","fixture":"Moon","quick":true,
+        "points":[[0,0]],"site":{"lat_deg":20,"lon_deg":60,"radius_m":1500.0,"min_size_m":10.0}});
+    let caves = serde_json::json!({"op":"survey_caves","fixture":"Moon","quick":true,
+        "lat_deg":-5.862,"lon_deg":-171.954,"radius_km":25.0});
+    for ask in [&site, &caves] {
+        let a = k.handle_json(&ask.to_string());
+        assert!(!a.contains("\"type\":\"error\""), "{a}");
+        assert_eq!(
+            k.handle_json(&ask.to_string()),
+            a,
+            "the kept answer is the answer"
+        );
+    }
+    let c = k.kept().counts();
+    for stage in ["ground.site", "surface.caves"] {
+        assert!(
+            c.get(stage).is_some_and(|x| x.hits > 0),
+            "{stage} reused: {c:?}"
+        );
+    }
+}
+
+/// GA3: a read of Mars's and Earth's globes at a date 120 days on works no
+/// ground atlas out again: the atlas's record reads where each world's
+/// perihelion falls in its seasons at the date the atlas is filed under (its
+/// thousand-year grain), not at the raw date, where the measured orbits'
+/// elements wobble from day to day. Ten thousand years on works them out anew.
+#[test]
+fn a_step_inside_the_grain_keeps_every_worlds_atlas() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    k.kept().set_mode(Mode::On);
+    let worlds = [address_of(&mut k, "Mars"), address_of(&mut k, "Earth")];
+    let misses = |k: &crate::Kernel| {
+        k.kept()
+            .counts()
+            .get("surface.atlas")
+            .map_or(0, |x| x.misses)
+    };
+    let globes = |k: &mut crate::Kernel, at: i64| {
+        let tiles: Vec<_> = worlds
+            .iter()
+            .map(|b| serde_json::json!({"body":b,"face":2,"level":0,"x":0,"y":0}))
+            .collect();
+        let r = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,
+                "tiles":tiles,"at_s":at}),
+        );
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        misses(k)
+    };
+    let yr = sse_core::sheet::YR_JULIAN;
+    // 2026.4 on the real Sol's clock: the universe's present is J2000.0 (TP2).
+    let now = crate::clock::present_s() + sse_core::math::round(26.4 * yr) as i64;
+    let first = globes(&mut k, now);
+    assert!(first >= 2, "both atlases worked out once: {first}");
+    assert_eq!(globes(&mut k, now + 120 * 86_400), first, "120 days on");
+    assert_eq!(globes(&mut k, now + 240 * 86_400), first, "240 days on");
+    let far = globes(&mut k, now + sse_core::math::round(1.0e4 * yr) as i64);
+    assert!(
+        far >= first + 2,
+        "ten thousand years on: {far} after {first}"
+    );
+}
+
+/// GA4: a world's quick first picture. A tile asked for with fewer samples is
+/// the same ground read coarsely (its spacing widened to match), the full tile
+/// asked after it is the very one asked without it, and more samples than the
+/// atlas keeps is refused.
+#[test]
+fn a_coarse_tile_is_the_same_ground_read_coarsely() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let ask = |k: &mut crate::Kernel, samples: Option<u32>| {
+        let mut t = serde_json::json!({"body":mars,"face":2,"level":0,"x":0,"y":0});
+        if let Some(n) = samples {
+            t["samples"] = n.into();
+        }
+        send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles_only":true,"tiles":[t]}),
+        )
+    };
+    let full_first = tile_of(&mut k, &mars);
+    let mut k2 = crate::sol_tests::open_sol(&[]);
+    k2.kept().set_mode(Mode::On);
+    let coarse = ask(&mut k2, Some(32));
+    assert_eq!(coarse["type"], "system_resolved", "{coarse}");
+    let c = &coarse["tiles"][0];
+    let full_n = full_first["samples"].as_u64().unwrap();
+    assert_eq!(c["samples"], 32, "{}", c["samples"]);
+    assert!(full_n > 32, "the atlas keeps more: {full_n}");
+    assert_eq!(c["elevation_dm"].as_array().unwrap().len(), 32 * 32);
+    let ratio = c["spacing_m"].as_f64().unwrap() / full_first["spacing_m"].as_f64().unwrap();
+    assert!(
+        (ratio - full_n as f64 / 32.0).abs() < 1e-9,
+        "spacing widened by {ratio}"
+    );
+    let full_after = ask(&mut k2, None);
+    assert_eq!(
+        full_after["tiles"][0], full_first,
+        "full tile unmoved by a coarse ask first"
+    );
+    for n in [full_n as u32 * 2, 0] {
+        let r = ask(&mut k2, Some(n));
+        assert_eq!(
+            r["tiles"].as_array().map(Vec::len),
+            Some(0),
+            "{n}: {}",
+            r["tiles"]
+        );
+        assert_eq!(r["refused"][0]["why"], "BadKey", "{n}: {}", r["refused"]);
+    }
 }

@@ -90,7 +90,7 @@ export function checkSetup(s: ObserveSetup): string | null {
 /** The campaign's player-data pack carrying `setup`. */
 export function playerDataPack(setup: ObserveSetup, version = "0.1.0"): PackDoc {
   return {
-    format: "sse.pack/1",
+    format: "sse.pack/2",
     id: PLAYER_DATA_PACK,
     version,
     kind: ["game-system"],

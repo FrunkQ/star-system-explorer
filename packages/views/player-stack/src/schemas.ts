@@ -50,13 +50,13 @@ export const READOUT_PARAMS: ParamSpec[] = [
 ];
 
 // The parts' own controls (AT13): what a layout can switch on or off. Text and readouts have none: they are pictures.
-export const CHART_CONTROLS: PartControl[] = [{ id: "select", words: "Pick a world on the chart (the screen's other parts follow it)", kind: "button", default: true }];
+export const CHART_CONTROLS: PartControl[] = [{ id: "select", words: "Pick a world on the chart (the screen's other parts follow it)", kind: "button", default: true, rung: "look" }];
 
-export const CARD_CONTROLS: PartControl[] = [{ id: "open", words: "Open a moon from its link on the card", kind: "link", default: true }];
+export const CARD_CONTROLS: PartControl[] = [{ id: "open", words: "Open a moon from its link on the card", kind: "link", default: true, rung: "look" }];
 
 export const TABLE_CONTROLS: PartControl[] = [
   { id: "sort", words: "Sort by a column, pressing its heading", kind: "button", default: true },
-  { id: "select", words: "Pick a world by its name in the table", kind: "link", default: true },
+  { id: "select", words: "Pick a world by its name in the table", kind: "link", default: true, rung: "look" },
 ];
 
 // A picture or a web page on a layout (PB13 part 2b): what a box holds when it is not a place. Neither reads the scene.

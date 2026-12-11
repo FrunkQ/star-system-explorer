@@ -5,24 +5,14 @@
 // drawn once per band and laid into one picture. Unticking a band takes its layer away; a preset sets the mix. The
 // flat chart lists Composite quiet with its reason. On a phone at most two bands are laid. Choosing writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import { go } from "./nav.mjs";
+import { cameraBox, go } from "./nav.mjs";
+import { chromium, devices, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium, devices } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(600);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 600 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
 
 try {
@@ -30,18 +20,19 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const vc = gm.locator(".viewbar [data-view-controls]");
-  const openFold = async () => {
-    if ((await vc.locator("[data-view-more]").getAttribute("aria-expanded")) !== "true") await vc.locator("[data-view-more]").click();
-  };
-  const band = vc.getByRole("group", { name: "Lens", exact: true });
+  // The Lens is in the camera bar's sensor panel (CB1).
+  const box = gm.locator("[data-sensor-box]");
+  const openFold = () => cameraBox(gm, "sensor");
+  const band = box.getByRole("group", { name: "Lens", exact: true });
 
-  // The flat chart: no Lens, so no Composite (the Lens is True's alone, Alex 1 Dec 2026).
-  await openFold();
+  // The flat chart: no sensor, so no Composite (the Lens is True's alone, Alex 1 Dec 2026; a chart's bar is its shutter).
+  await gm.locator("[data-camera-bar]").first().waitFor();
+  assert.equal(await gm.locator("[data-sensor-open]").count(), 0, "the chart has no sensor");
   assert.equal(await band.count(), 0, "the chart has no Lens");
 
   // True: Composite is the Lens's last entry; one press shows the Observatory mix and its tick list.
@@ -58,11 +49,11 @@ try {
   await shot(gm, "composite-1-system-true-observatory");
 
   // Untick radio: its layer goes.
-  await vc.locator('[data-tick="radio"]').click();
+  await box.locator('[data-tick="radio"]').click();
   await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "visible xray infrared");
   // A preset sets the mix.
   await openFold();
-  await vc.locator('[data-preset="hot-and-cold"]').click();
+  await box.locator('[data-preset="hot-and-cold"]').click();
   await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "xray infrared");
   // True draws it dark, as a picture.
   await gm.waitForSelector("[data-composite-stack].dark");
@@ -86,22 +77,33 @@ try {
   await ready(gm);
   await openFold();
   await band.getByRole("button", { name: "Visible", exact: true }).click();
-  await gm.locator("[data-composite-stack]").waitFor({ state: "detached" });
+  await gm.locator("[data-composite-stack]").waitFor({ state: "detached" }).catch(async (e) => {
+    // Said if it fails (red twice on CI, 9 Dec 2026, never here): what the switch says, what the device keeps, where the
+    // page is, so the next red tells whether the press was lost or the lens was put back after it.
+    const said = await gm.evaluate(() => ({
+      hash: location.hash,
+      band: document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-band"),
+      pressed: [...document.querySelectorAll("[data-sensor-box] [role=group][aria-label=Lens] [aria-pressed=true]")].map((b) => b.textContent?.trim()),
+      kept: Object.fromEntries(Object.keys(localStorage).filter((k) => /lens|view/.test(k)).map((k) => [k, localStorage.getItem(k)?.slice(0, 160)])),
+      galaxy: !!document.querySelector("[data-galaxy-3d]"),
+    }));
+    throw new Error(`${e.message}\n${JSON.stringify(said)}`);
+  });
 
   // A phone lays at most two bands, and says why on the third.
   const phone = await browser.newContext({ ...devices["Pixel 7"] });
   const p = await phone.newPage();
-  p.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(p, errors);
   await p.goto(root + "#chart");
   await ready(p);
   const pvc = p.locator(".viewbar [data-view-controls]");
   await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-  await pvc.locator("[data-view-more]").click();
-  await pvc.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
+  const pbox = await cameraBox(p, "sensor");
+  await pbox.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
   assert.equal((await p.locator("[data-composite-stack]").getAttribute("data-layers")).split(" ").length, 2);
-  await pvc.locator('[data-tick="ultraviolet"]').click();
-  assert.match(await pvc.locator("[data-composite-refused]").innerText(), /phone draws 2 bands/);
+  await pbox.locator('[data-tick="ultraviolet"]').click();
+  assert.match(await pbox.locator("[data-composite-refused]").innerText(), /phone draws 2 bands/);
   await shot(p, "composite-4-phone");
   await phone.close();
 

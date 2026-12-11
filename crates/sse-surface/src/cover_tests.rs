@@ -171,6 +171,36 @@ fn tile_hashes_stream_as_tuples() {
     assert_eq!(shapes.len(), 4, "shapes seen {shapes:?}");
 }
 
+/// GA3: a tile laid over its kept ground (worked out for another season, or
+/// for the year's mean as the register reads it) is the tile built cold, at
+/// every season and on every face.
+#[test]
+fn a_season_laid_over_a_kept_ground_is_the_tile_built_cold() {
+    let s = quick();
+    let (_, layered) = earth_layered(&s, |_| {});
+    let seasons = [None, Some(0.0), Some(1.6), Some(3.1), Some(4.7)];
+    for face in 0..6 {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let warm = layered.clone().without_kept_grounds();
+        for (n, ma) in seasons.iter().enumerate() {
+            let kept = warm.build_in(k, *ma);
+            let cold = layered.clone().without_kept_grounds().build_in(k, *ma);
+            assert_eq!(kept.hash, cold.hash, "face {face}, season {ma:?} after {n}");
+            assert_eq!(kept.tags, cold.tags, "face {face}, season {ma:?}");
+        }
+    }
+    // The seasons differ on some face, so the kept ground is not a kept tile.
+    let moved = (0..6).any(|face| {
+        let k = TileKey::new(face, 0, 0, 0).unwrap();
+        let hashes: std::collections::BTreeSet<_> = seasons
+            .iter()
+            .map(|ma| layered.build_in(k, *ma).hash)
+            .collect();
+        hashes.len() > 1
+    });
+    assert!(moved, "no face changes with the season");
+}
+
 /// KR5: a cap answers "within r of the centre" exactly as the angle does,
 /// even for directions a hair either side of its edge.
 #[test]
@@ -290,6 +320,43 @@ fn climate_follows_air_rotation_and_height() {
     assert!(!venus.easterly(10f64.to_radians()));
 }
 
+/// OC1: the gyres reach the ground as a grid of warm and cold sea and as
+/// lines for maps, in the direction the water flows.
+#[test]
+fn the_gyres_draw_warm_and_cold_currents_on_earth() {
+    let s = quick();
+    let (_, a) = earth_layered(&s, |_| {});
+    let ly = a.layers().unwrap();
+    assert!(!ly.current.is_empty(), "Earth's sea has gyres");
+    assert!(ly.current.iter().any(|x| *x > 160) && ly.current.iter().any(|x| *x < 100));
+    let lines = &ly.currents;
+    assert!(!lines.is_empty());
+    let mut warm = false;
+    let mut cold = false;
+    for l in lines {
+        assert!(l.points.len() >= 2, "{}", l.gyre);
+        assert_eq!(l.season_k.len(), ly.climate.world.climate.seasons.len());
+        let (first, last) = (l.points[0][0], l.points[l.points.len() - 1][0]);
+        if l.part == "boundary" {
+            // A boundary current flows against its gyre's interior.
+            let north = last > first;
+            assert_eq!(
+                north,
+                l.transport_m3_s < 0.0,
+                "{} runs the wrong way",
+                l.gyre
+            );
+            warm |= l.warm_k > 2.0 && north && first > 0.0;
+            cold |= l.warm_k < -2.0 && !north && first > 0.0;
+        }
+    }
+    assert!(
+        warm,
+        "a warm boundary current runs north in the northern hemisphere"
+    );
+    assert!(cold, "a cold one runs south");
+}
+
 #[test]
 fn ice_where_it_is_cold_enough() {
     let s = quick();
@@ -319,7 +386,13 @@ fn ice_where_it_is_cold_enough() {
                 }
                 if ice {
                     let wet = t.wetness[j * n + i] as f64 / 255.0;
-                    let temp = ly.climate.t_at(m::asin(d[2]), h);
+                    // OC1: the sea freezes at its own temperature (the
+                    // currents and the seabed), the land at the band's.
+                    let temp = if h < 0.0 {
+                        ly.sea_freeze_t(d, h, ly.air_land_at(d), None)
+                    } else {
+                        ly.climate.t_at(m::asin(d[2]), h)
+                    };
                     let limit = if h < 0.0 { ly.sea_ice_k } else { ly.land_ice_k };
                     assert!(
                         temp < limit + 0.5 * ly.ice_dry_k * (1.0 - wet) + 1.0,

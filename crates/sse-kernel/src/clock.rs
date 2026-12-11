@@ -1,22 +1,25 @@
 //! One clock for the universe (top-level design 12.2 and 17.1).
 //!
-//! There is one campaign now (`time.campaign_now`, see `orbits`). Every
-//! system's age is its own base age plus two things:
-//! - the campaign time elapsed since the clock was first set (the latest
-//!   `campaign.now` minus the first): "make this the campaign's now" moves
-//!   the clock, so every system is that much older;
-//! - its own `system.age_shift` (authored): "make this system this old,
+//! There is one campaign now (`time.campaign_now`, see `orbits`): whole
+//! seconds from the origin on the one axis (time design section 4), the
+//! universe's present (`present_s`, base-cosmology) until a GM moves it.
+//! Every system's age is its own base age (its age at its own present,
+//! which is `present_s` unless its facts were measured at another date)
+//! plus two things:
+//! - the campaign time elapsed since the universe's present (the campaign's
+//!   now minus `present_s`): "make this the campaign's now" moves the clock,
+//!   so every system is that much older;
+//! - its own `system.age_shift_myr` (authored): "make this system this old,
 //!   today" leaves the clock alone and moves this star's birth earlier (or
 //!   later) instead, with a reconstructed origin (`system.origin`) so the
 //!   universe corrects itself around the tweak.
 //!
-//! This replaces T2's per-system `system.now_year`, which is still read on
-//! old saves but never written.
+//! T2's per-system `system.now_year` and "the clock's first setting is the
+//! present" are gone (TP2): the campaign's now is a date, not a span.
 
+use crate::author::author_event;
 use crate::orbits::{CAMPAIGN_NOW, CAMPAIGN_NOW_FIELD};
-use sse_chronicle::{
-    kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, State, UniverseTime,
-};
+use sse_chronicle::{kinds, Chronicle, Event, EventBody, Evidence, Publisher, State, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::Address;
 use std::collections::BTreeMap;
@@ -35,10 +38,10 @@ fn int(v: &Value) -> Option<i64> {
     }
 }
 
-/// The first and the latest campaign now, seconds.
-pub fn campaign_span_s(ch: &Chronicle) -> Option<(i64, i64)> {
-    let mut it = ch
-        .events()
+/// The latest campaign now written, seconds from the origin; none if no GM
+/// has set it.
+pub fn campaign_set_s(ch: &Chronicle) -> Option<i64> {
+    ch.events()
         .iter()
         .filter(|e| e.body.kind == CAMPAIGN_NOW)
         .filter_map(|e| {
@@ -49,15 +52,45 @@ pub fn campaign_span_s(ch: &Chronicle) -> Option<(i64, i64)> {
                 .get(root)
                 .and_then(|r| r.get(CAMPAIGN_NOW_FIELD))
                 .and_then(int)
-        });
-    let first = it.next()?;
-    let last = it.next_back().unwrap_or(first);
-    Some((first, last))
+        })
+        .next_back()
 }
 
-/// Campaign time elapsed since the clock was first set, Myr.
+/// The universe's present, whole seconds from the origin (base-cosmology
+/// `present_s`, time design ruling 12A.1): the one zero point.
+pub fn present_s() -> i64 {
+    crate::cosmos::present_s()
+}
+
+/// The campaign's now, seconds from the origin: the universe's present
+/// until a GM moves it.
+pub fn campaign_now_s(ch: &Chronicle) -> i64 {
+    campaign_set_s(ch).unwrap_or_else(present_s)
+}
+
+/// Campaign time elapsed since the universe's present, seconds (negative
+/// for a campaign set in the past). Subtracted in integers.
+pub fn elapsed_s(ch: &Chronicle) -> i64 {
+    campaign_now_s(ch).saturating_sub(present_s())
+}
+
+/// Campaign time elapsed since the universe's present, Myr: a span, so a
+/// double is fine.
 pub fn elapsed_myr(ch: &Chronicle) -> f64 {
-    campaign_span_s(ch).map_or(0.0, |(a, b)| (b - a) as f64 / JULIAN_YEAR_S / 1.0e6)
+    elapsed_s(ch) as f64 / JULIAN_YEAR_S / 1.0e6
+}
+
+/// A galaxy line's time at a date, Myr after the origin. The galaxy's kept
+/// history is a line anchored at the universe's present (its own `now_myr`
+/// is read there), so a date reads it `at - present_s` later. A span, so the
+/// double is fine at galaxy scale.
+pub fn galaxy_myr(now_myr: f64, at_s: i64) -> f64 {
+    now_myr + at_s.saturating_sub(present_s()) as f64 / JULIAN_YEAR_S / 1.0e6
+}
+
+/// A galaxy line's time at the campaign's now, Myr after the origin.
+pub fn galaxy_myr_now(ch: &Chronicle, now_myr: f64) -> f64 {
+    galaxy_myr(now_myr, campaign_now_s(ch))
 }
 
 pub fn as_f64(v: &Value) -> Option<f64> {
@@ -88,25 +121,16 @@ pub fn timeless_set(
     kind: &str,
     publisher: Publisher,
 ) -> Result<Event, String> {
-    let mut set = BTreeMap::new();
-    set.insert(a.clone(), f);
-    Event::new(EventBody {
-        kind: if kind.is_empty() {
-            kinds::AUTHORED_SET.into()
-        } else {
-            kind.into()
-        },
-        subject: vec![a.clone()],
-        occurred_at: UniverseTime::ORIGIN,
-        activated_at: UniverseTime::ORIGIN,
-        recognised_at: ch.next_stamp(),
+    let kind = if kind.is_empty() {
+        kinds::AUTHORED_SET
+    } else {
+        kind
+    };
+    let set = BTreeMap::from([(a.clone(), f)]);
+    let body = EventBody {
         causes,
-        payload: Payload {
-            set,
-            ..Default::default()
-        },
         evidence,
-        publisher,
-    })
-    .map_err(|e| format!("{e}"))
+        ..author_event(kind, UniverseTime::ORIGIN, ch.next_stamp(), set, publisher)
+    };
+    Event::new(body).map_err(|e| format!("{e}"))
 }

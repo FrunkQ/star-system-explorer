@@ -1,7 +1,7 @@
 {
-  "format": "sse.pack/1",
+  "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": [
     "universe"
   ],
@@ -15,7 +15,11 @@
         "fictional": false,
         "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; the onboarding tour uses it to teach loading a pack."
       },
-      "credit": [
+      "dates": {
+        "count_from": "present",
+        "about": "Every date in this pack (flight logs, crews, memorials, the calendar's start) is whole seconds from J2000.0 TT (2000 January 1, 12:00 TT), negative before it. In a universe whose home is the real Sol, the universe's present is defined as J2000.0 TT (SSE4 time design ruling 12A.1), so these are seconds from the present: SSE4 adds its present_s to read them on its one time axis, and the pack never types a universe date."
+      },
+      "credits": [
         "Catalogue data from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged and filtered; values unchanged.",
         "Trajectories from JPL Horizons, NASA/JPL-Caltech, https://ssd.jpl.nasa.gov/horizons/ .",
         "Craft figures from the NASA NSSDCA Master Catalog, https://nssdc.gsfc.nasa.gov/nmc/ (US government work).",
@@ -39,7 +43,7 @@
       },
       "calendar": {
         "name": "Gregorian (UTC days, read on TT)",
-        "epoch_s": 63115156800,
+        "epoch_s": -43200,
         "epoch_year": 2000,
         "day_s": 86400,
         "year_days": 365,
@@ -100,7 +104,7 @@
         ],
         "leap_month": 1,
         "format": "{mday} {month} {year}",
-        "about": "Days start at midnight UTC on J2000's day, counted on the universe clock (TT); TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
+        "about": "Days start at midnight UTC on J2000's day, counted in seconds from J2000.0 on TT; TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
       },
       "builds": {
         "parts": [

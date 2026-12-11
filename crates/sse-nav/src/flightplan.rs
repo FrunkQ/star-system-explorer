@@ -21,7 +21,7 @@ use serde::Serialize;
 use sse_core::math as m;
 use sse_core::time::Instant;
 
-const DAY_S: f64 = sse_core::sheet::DAY;
+pub(crate) const DAY_S: f64 = sse_core::sheet::DAY;
 const PC_M: f64 = sse_core::sheet::PC;
 
 /// How close the ends of a solved leg must meet the worlds they join, in
@@ -65,6 +65,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             None => format!("{how} on its way"),
         },
         progress: None,
+        at_pc: None,
     };
     match c {
         Course::Coast {
@@ -439,8 +440,7 @@ pub fn solve_leg(
         .ok_or("the leg names no place it goes to")?;
     let end = p.to_s.ok_or("a planned leg needs its end date")?;
     let kind = leg["course"].as_str().unwrap_or("lambert");
-    let wait = leg["wait_days"].as_f64().unwrap_or(0.0).max(0.0);
-    let depart = (p.from_s + m::round(wait * DAY_S) as i64).min(end);
+    let depart = crate::flightlog::planned_departure(p, leg);
     let (t0, t1) = (Instant::seconds(depart), Instant::seconds(end));
     let (r1, v1b, _) = eph
         .body(from, t0)
@@ -829,7 +829,7 @@ pub fn solve_leg(
             },
             Some(format!(
                 "waiting {} days for the window, parked {} radii out, {:.0} km up (the planner's parking rule)",
-                m::round(wait),
+                m::round((depart - p.from_s) as f64 / DAY_S),
                 e.r_park / e.radius,
                 (e.r_park - e.radius) / 1000.0
             )),

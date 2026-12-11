@@ -45,8 +45,8 @@ test("programs: the kernel's load refusals go back; accept stacks the campaign's
     const stack0 = s.stack().hash;
 
     assert.deepEqual((await t.check({ ...hauler("go"), id: "miner" }, made)).problems, ["there is already a program miner"]);
-    const undeclared = await t.check(hauler("fly"), made);
-    assert.ok(undeclared.problems.some((p) => /fly.*not declared/.test(p)), undeclared.problems.join("; "));
+    const undeclared = await t.check(hauler("teleport"), made);
+    assert.ok(undeclared.problems.some((p) => /teleport.*not declared/.test(p)), undeclared.problems.join("; "));
     const nowhere = await t.check(hauler("go", "dock"), made);
     assert.ok(nowhere.problems.some((p) => /dock/.test(p)), nowhere.problems.join("; "));
     const good = await t.check(hauler("go"), made);
@@ -72,7 +72,7 @@ test("programs: the kernel's load refusals go back; accept stacks the campaign's
 
 test("Orac drafts a program: an undeclared intent goes back, the fix is offered", async () => {
   const k = nodeKernel();
-  const p = await mockProvider({ replies: (m: { content: string }[]) => fence({ note: "A hauler.", make: [{ kind: "program", title: "Ore hauler", doc: hauler(/not declared/.test(m.at(-1)!.content) ? "go" : "fly") }] }) });
+  const p = await mockProvider({ replies: (m: { content: string }[]) => fence({ note: "A hauler.", make: [{ kind: "program", title: "Ore hauler", doc: hauler(/not declared/.test(m.at(-1)!.content) ? "go" : "teleport") }] }) });
   try {
     const s = await Session.open(k.client, gmSeat(), scene.universe, [base, rpg], k.scratch);
     const st: AgentsState = { ...emptyAgents(), providers: [{ id: "x", kind: "other", label: "X", base: p.base }], links: { building: { provider: "x", model: "m" } } };

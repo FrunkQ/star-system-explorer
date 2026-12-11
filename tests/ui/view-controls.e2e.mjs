@@ -7,24 +7,14 @@
 // from above with the rest disabled.
 // On a phone the controls sit over the chart with nothing off the side. Choosing writes nothing.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(400);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: false }));
-};
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
+const shot = shooter(screens, { settle: 400 });
 const ready = (page) => page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 20000 });
 
 try {
@@ -32,7 +22,7 @@ try {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const gm = await ctx.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
@@ -64,19 +54,41 @@ try {
   await style.getByRole("button", { name: "Chart" }).click();
   await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
   assert.equal(await wf.innerText(), "Wireframe");
-  // HUD and Band, changed far less, fold into one chip that says what they are; it opens both switches beside it.
-  const chip = vc.locator("[data-view-more]");
-  assert.equal(await vc.getByRole("group", { name: "Lens" }).count(), 0, "Lens is folded away until asked for");
-  assert.match(await chip.innerText(), /^HUD on · Visible/);
-  await chip.click();
-  const band = vc.getByRole("group", { name: "Lens" });
-  assert.deepEqual(await band.locator("button").allInnerTexts(), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio", "Mag", "Composite"]);
-  assert.equal(await vc.getAttribute("data-band"), "visible");
-  assert.equal(await vc.getByRole("group", { name: "HUD" }).count(), 1);
-  await shot(gm, "rule12-show-open");
+  // The camera bar (CB1; Alex 11 Dec 2026): on a chart it is the shutter, a postcard of the chart being the way back
+  // to it, and the HUD list for what the chart draws over itself; the sensor and the dials are True's.
+  const bar = gm.locator("[data-camera-bar]").first();
+  assert.equal(await bar.getAttribute("data-camera-bar"), "chart");
+  assert.equal(await bar.locator("[data-shutter-button]").count(), 1, "a chart keeps the shutter");
+  assert.equal(await bar.locator("[data-sensor-open], [data-dial], [data-bar-more]").count(), 0, "and no camera");
+  assert.equal(await vc.getByRole("group", { name: "Lens" }).count(), 0, "no Lens on the view controls");
+  // True: Auto opens small, the shutter and a line of what it would take; More opens the dials and the sensor.
+  await style.getByRole("button", { name: "True" }).click();
+  await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera-bar") === "camera");
+  assert.equal(await bar.getAttribute("data-bar-size"), "small");
+  await bar.locator("[data-bar-more]").click();
+  assert.equal(await bar.locator('[data-dial="shutter"]').count(), 1, "the shutter dial");
+  assert.equal(await bar.locator('[data-dial="comp"]').count(), 1, "the compensation dial");
+  assert.equal(await bar.locator("[data-sensor-open]").innerText().then((t) => /Visible/.test(t)), true, "the sensor reads Visible");
+  await bar.locator("[data-sensor-open]").click();
+  const band = gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens" });
+  assert.deepEqual((await band.locator("button").allInnerTexts()).slice(0, 5), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio"]);
+  assert.equal(await gm.locator("[data-spectrum] [data-spectrum-take]").count(), 1, "Visible's light laid on the spectrum");
+  await shot(gm, "cb1-sensor-panel");
   await gm.keyboard.press("Escape");
   await band.waitFor({ state: "detached" });
-  assert.equal(await chip.evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the chip");
+  assert.equal(await bar.locator("[data-sensor-open]").evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the sensor");
+  await bar.locator("[data-bar-hud]").click();
+  assert.equal(await gm.locator("[data-hud-fields]").getByRole("group", { name: "HUD", exact: true }).count(), 1);
+  assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 2), ["names", "orbits"]);
+  await shot(gm, "cb1-hud-box");
+  await gm.keyboard.press("Escape");
+  // The shutter keeps a postcard and the view stays in front (it no longer jumps to the wall).
+  await bar.locator("[data-shutter-button]").click();
+  assert.match(await gm.locator("[data-postcard-taken]").innerText(), /Postcard kept/);
+  assert.equal(await gm.locator("main.stage").getAttribute("data-screen"), "system", "the shutter stays on the view");
+  assert.notEqual(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), "", "the campaign is still open");
+  await style.getByRole("button", { name: "Chart" }).click();
+  await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
   // The bar is one row on a wide screen.
   const rows = new Set(await vc.locator(":scope > .field").evaluateAll((fs) => fs.map((f) => Math.round(f.getBoundingClientRect().bottom / 8))));
   assert.equal(rows.size, 1, "one row on a desktop");
@@ -102,7 +114,7 @@ try {
 
   // Kept on this device: a fresh page opens in 3D, edge-on.
   const again = await ctx.newPage();
-  again.on("pageerror", (e) => errors.push(`again: ${e.message}`));
+  collectErrors(again, errors, "again");
   await again.goto(root + "#chart");
   await ready(again);
   await again.locator(".s3d").waitFor();
@@ -137,7 +149,7 @@ try {
 
   // Phone: over the chart, one row each, nothing off the side.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
-  phone.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
+  collectErrors(phone, errors, "phone");
   await phone.goto(root + "#chart");
   await ready(phone);
   const pvc = phone.locator(".viewbar [data-view-controls]");

@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "test.reference-five-errors",
  "version": "0.1.0",
  "kind": [
@@ -118,40 +118,62 @@
      }
     }
    ],
-   "reactions": [
+   "mixes": [
     {
      "id": "burn-hydrogen",
-     "terms": [
-      [
-       "h2",
-       -1
-      ],
-      [
-       "o2",
-       -1
-      ],
-      [
-       "h2o",
-       2
-      ]
-     ]
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "h2",
+       "n": 1
+      },
+      {
+       "of": "o2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "h2o",
+       "n": 2
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "ciaaw-2021",
+     "energy": {
+      "v": 10000000.0,
+      "unit": "J kg-1",
+      "src": "ciaaw-2021"
+     }
     },
     {
      "id": "ghost-burn",
-     "terms": [
-      [
-       "unobtainium",
-       -1
-      ],
-      [
-       "o2",
-       -1
-      ],
-      [
-       "co2",
-       1
-      ]
-     ]
+     "kind": "chemical",
+     "reactants": [
+      {
+       "of": "unobtainium",
+       "n": 1
+      },
+      {
+       "of": "o2",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "co2",
+       "n": 1
+      }
+     ],
+     "stored": "apart",
+     "available": "common",
+     "src": "ciaaw-2021",
+     "energy": {
+      "v": 10000000.0,
+      "unit": "J kg-1",
+      "src": "ciaaw-2021"
+     }
     }
    ]
   }

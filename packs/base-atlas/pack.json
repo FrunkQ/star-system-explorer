@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-atlas",
  "version": "0.1.0",
  "kind": [
@@ -5992,11 +5992,11 @@
       {
        "axis": "tsurf",
        "core": [
-        0,
+        220,
         273
        ],
        "fringe": [
-        0,
+        200,
         280
        ]
       },

@@ -1,14 +1,17 @@
-// One epoch (RW17 part 2): the screen's years count from the viewed system's birth second, a real-sky system's days
-// and the date its door opens on come from its anchor, and the device's UTC clock lands on the universe's TT second.
+// One axis (RW17 part 2, TP2): every screen date is a universe second, a star's age is read from its birth second, a
+// real-sky system's days and the date its door opens on come from its anchor (J2000.0 as an offset from the universe's
+// present), and the device's UTC clock lands on the universe's TT second.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anchorOf, drawnSecond, motionWord, screenYears, skyCalendar, taiMinusUtc, universeSecondOf } from "../src/sky-clock.ts";
+import { anchorOf, epochSecond, lookAtSecond, motionWord, seenSecond, skyCalendar, taiMinusUtc, universeSecondOf } from "../src/sky-clock.ts";
+import { PRESENT_S } from "../src/present.ts";
+import { clockStarting, lookAt, type SessionClock } from "../src/clock.ts";
 import { birthDigits } from "../src/session.ts";
 import { fromPackCalendar } from "../../chart-grammar/src/calendar.ts";
 import { yearsToSeconds } from "../src/intent.ts";
 import type { OrbitPlaced } from "../src/orbits.ts";
 
-const J2000 = 63_115_200_000n;
+const J2000 = PRESENT_S;
 const TT = (y: number, mo: number, d: number, h: number, mi: number, s: number) => BigInt((Date.UTC(y, mo - 1, d, h, mi, s) - Date.UTC(2000, 0, 1, 12, 0, 0)) / 1000);
 
 test("the device's clock reads onto TT: J2000.0 is 11:58:55.816 UTC, and 2024's eclipse lands on its TD second", () => {
@@ -25,33 +28,37 @@ test("the device's clock reads onto TT: J2000.0 is 11:58:55.816 UTC, and 2024's 
   assert.equal(universeSecondOf(Date.UTC(2000, 0, 1, 11, 58, 55, 316), J2000), J2000 - 1n);
 });
 
-test("the screen's years and the drawn second are one mapping, exact at a star's age", () => {
-  const birth = -144_131_731_200_000_000n; // a star born 4.567 Gyr before second 0, as Sol's spec gives it
-  assert.equal(drawnSecond(birth, 4.5673e9), birth + yearsToSeconds(4.5673e9));
-  // Without a birth second (the campaign's own scene) nothing moves.
-  assert.equal(drawnSecond(null, 12.5), yearsToSeconds(12.5));
-  // Back again, to the double's resolution at that age (about 30 s in years).
-  const at = J2000 + 840_000_000n;
-  const yr = screenYears(birth, at);
-  assert.ok(Math.abs(Number(drawnSecond(birth, yr) - at)) <= 64, `${drawnSecond(birth, yr) - at}`);
+test("the date in view is the clock's own second; a workspace with no clock reads the present", () => {
+  const birth = PRESENT_S - yearsToSeconds(4.567e9);
+  const time = lookAt(clockStarting(PRESENT_S), PRESENT_S + 840_000_000n);
+  assert.equal(seenSecond({ time }), PRESENT_S + 840_000_000n);
+  assert.equal(epochSecond({ time }), PRESENT_S);
+  assert.equal(seenSecond({}), PRESENT_S);
+  // Looking at a second moves the clock there exactly, and leaves the campaign's now.
+  let put: SessionClock | null = null;
+  lookAtSecond({ time, birth_s: birth, setClock: (c) => (put = c), setTime: () => assert.fail("years not used") }, PRESENT_S + 5n);
+  assert.equal(put!.view_s, PRESENT_S + 5n);
+  assert.equal(put!.now_s, PRESENT_S);
 });
 
-test("a real-sky system's calendar starts at midnight of J2000's day, read from its anchor, on the screen's axis", () => {
+test("a real-sky system's calendar starts at midnight of J2000's day, read from its anchor, counted from the present", () => {
   const cal = skyCalendar(J2000);
-  assert.equal(cal.epoch_s, 63_115_156_800);
+  assert.equal(cal.epoch_s, -43_200);
   assert.equal(cal.epoch_year, 2000);
-  // On a viewed system's axis the epoch is taken from its birth second; without one it is the universe second.
-  const birth = -144_000_000_000_000_000n;
+  // As the ruler reads it: the epoch a universe second, exact, and in years the star's age there.
+  const birth = PRESENT_S - 144_000_000_000_000_000n;
   const yr = 31_557_600;
-  assert.equal(fromPackCalendar(cal).epoch_yr, 63_115_156_800 / yr);
-  assert.equal(fromPackCalendar(cal, birth).epoch_yr, Number(63_115_156_800n - birth) / yr);
+  assert.equal(fromPackCalendar(cal, birth).epoch_s, PRESENT_S - 43_200n);
+  assert.ok(Math.abs(fromPackCalendar(cal, birth).epoch_yr - (144_000_000_000_000_000 - 43_200) / yr) < 1e-6);
+  assert.equal(fromPackCalendar(cal).epoch_yr, -43_200 / yr);
 });
 
 test("the anchor and the birth second are read exactly", () => {
-  assert.equal(anchorOf({ "u:x/sys:sol": { "system.age": 1 }, "u:x/sys:sol/sun": { "time.j2000": 63_115_200_000 } }), J2000);
+  assert.equal(anchorOf({ "u:x/sys:sol": { "system.age": 1 }, "u:x/sys:sol/sun": { "time.j2000_from_present_s": 0 } }), J2000);
+  assert.equal(anchorOf({ "u:x/sys:sol/sun": { "time.j2000_from_present_s": -3_600 } }), J2000 - 3_600n);
   assert.equal(anchorOf({ "u:x/sys:a": { "system.age": 1 } }), null);
   // Past 2^53 a double cannot hold it: the reply's own digits are read.
-  const text = `{"type":"system_resolved","spec":{"birth_year":9200000000},"birth_s":290330000000000123,"surfaces":[]}`;
+  const text = `{"type":"system_resolved","spec":{"age_myr":4567},"birth_s":290330000000000123,"surfaces":[]}`;
   assert.equal(birthDigits(text), 290_330_000_000_000_123n);
   assert.equal(birthDigits(`{"facts":{"a":{"system.birth":5}},"birth_s":-7}`), -7n);
   assert.equal(birthDigits(`{"type":"system_resolved"}`), undefined);
@@ -71,14 +78,15 @@ test("the chart says where the bodies came from only when one names a motion mod
 test("the ruler's dates count leap days: J2000's calendar reads 8 April 2024 at the 2024 eclipse, and far dates stay right", async () => {
   const { dateParts, dateWords } = await import("../../chart-grammar/src/calendar.ts");
   const yr = 31_557_600;
-  const birth = -144_131_731_200_000_000n;
+  const birth = PRESENT_S - 144_131_731_200_000_000n;
   const cal = fromPackCalendar(skyCalendar(J2000), birth);
   const at = (s: bigint) => Number(s - birth) / yr;
-  // Greatest eclipse, 18:18:29 TT (dates count on TT). The screen's years carry about 30 s at the Sun's age (TP3 makes
-  // them whole seconds), so the minute is good to one.
-  const p = dateParts(at(J2000 + TT(2024, 4, 8, 18, 18, 29)), cal);
-  assert.equal(`${p.mday} ${p.month} ${p.year}`, "8 April 2024");
-  assert.ok(Math.abs(p.hh * 60 + p.mm - (18 * 60 + 18)) <= 1, `${p.hh}:${p.mm}`);
+  // Greatest eclipse, 18:18:29 TT (dates count on TT), read from the universe second: exact to the minute.
+  const p = dateParts(J2000 + TT(2024, 4, 8, 18, 18, 29), cal);
+  assert.equal(`${p.mday} ${p.month} ${p.year} ${p.hh}:${p.mm}`, "8 April 2024 18:18");
+  // From the screen's years (the star's age) it carries about 30 s, so the minute is good to one.
+  const q = dateParts(at(J2000 + TT(2024, 4, 8, 18, 18, 29)), cal);
+  assert.ok(Math.abs(q.hh * 60 + q.mm - (18 * 60 + 18)) <= 1, `${q.hh}:${q.mm}`);
   assert.equal(dateWords(at(J2000 + TT(2000, 1, 1, 12, 0, 0)), cal), "1 January 2000");
   assert.equal(dateWords(at(J2000 + TT(2024, 2, 29, 6, 0, 0)), cal), "29 February 2024");
   assert.equal(dateWords(at(J2000 + TT(2100, 3, 1, 0, 0, 30)), cal), "1 March 2100");
@@ -86,11 +94,12 @@ test("the ruler's dates count leap days: J2000's calendar reads 8 April 2024 at 
 });
 
 test("the campaign's now travels to players as a record write, exact past 2^53", async () => {
-  const { checkIntent, intentToRequest } = await import("../src/intent.ts");
+  // The kernel turns it into set_campaign_now at that exact second (crates/sse-trigger/src/intent_tests.rs).
+  const { checkIntent, intentSeconds } = await import("../src/intent.ts");
   const at = "435494880000000123";
   const i = { kind: "write" as const, op: "set_campaign_now" as const, ask: { at_s: at } };
   assert.equal(checkIntent(i), null);
-  assert.deepEqual(intentToRequest(i), { op: "set_campaign_now", at_s: 435_494_880_000_000_123n });
+  assert.equal(intentSeconds(i), 435_494_880_000_000_123n, "dated at that exact second");
   assert.ok(checkIntent({ ...i, ask: { at_s: 4.35e17 } }));
 });
 

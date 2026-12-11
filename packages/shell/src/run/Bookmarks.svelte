@@ -1,5 +1,6 @@
-<!-- Bookmarks (PB2b, design section 4A): the one thing made out in the app. A button beside Undo and Redo on every desk
-     opens a short list: "+ Bookmark where I am" at the top, then the campaign's bookmarks. Choosing one goes back there
+<!-- Keep a postcard (PB2b, design section 4A; Alex 11 Dec 2026: "Everything is just a postcard"): the one thing made out in
+     the app. A button beside Undo and Redo on every desk opens a short list: "+ Postcard of where I am" at the top, then the
+     campaign's postcards. Choosing one goes back there
      exactly as it was left. Rename, update to where you are now, remove, and drag to reorder. Nothing about players. -->
 <script lang="ts">
   import { ToolButton, opensFrom } from "../../../chart-grammar/src/index.ts";
@@ -15,16 +16,16 @@
     postcard,
   }: {
     list: readonly Bookmark[];
-    /** The place in view: another campaign's bookmarks cannot be opened from here. */
+    /** The place in view: another campaign's postcards cannot be opened from here. */
     scope: string;
-    /** A new bookmark of where the GM is now. */
+    /** A new postcard of where the GM is now. */
     mark: () => Bookmark;
     /** Where the GM is now (for "Update to here"). */
     where: () => Whereabouts;
     go: (b: Bookmark) => void;
     onchange: (next: Bookmark[]) => void;
     /** "Make a postcard" (PC5, postcards design 6): opens it on the wall; returns why it cannot be one yet, or null. */
-    postcard?: (b: Bookmark) => string | null;
+    postcard?: (b: Bookmark) => string | null | Promise<string | null>;
   } = $props();
 
   let open = $state(false);
@@ -79,10 +80,10 @@
 </script>
 
 <span class="bm" bind:this={anchor} data-bookmarks={list.length}>
-  <ToolButton label="Bookmarks" icon="M7 3h10v18l-5-4-5 4z" pressed={open} keyhint="B" onclick={toggle} />
+  <ToolButton label="Keep a postcard" icon="M3 5h18v14H3z M15 8h3v3h-3z M6 10h6 M6 13h6 M6 16h4" pressed={open} keyhint="B" onclick={toggle} />
   {#if open}
-    <div class="pop" role="dialog" aria-label="Bookmarks" bind:this={pop} use:opensFrom={() => anchor} data-bookmarks-list>
-      <button type="button" class="add" onclick={add} data-bookmark-add>+ Bookmark where I am</button>
+    <div class="pop" role="dialog" aria-label="Postcards" bind:this={pop} use:opensFrom={() => anchor} data-bookmarks-list>
+      <button type="button" class="add" onclick={add} data-bookmark-add>+ Postcard of where I am</button>
       {#if list.length}
         <ol>
           {#each list as b, i (b.id)}
@@ -113,9 +114,9 @@
               {:else}
                 <button type="button" class="go" onclick={() => choose(b)} ondblclick={() => (renaming = b.id)} data-bookmark-go={b.id} title={bookmarkReachable(b, scope) ? "Go back there" : "In another campaign"}>{b.name}</button>
               {/if}
-              {#if isPostcard(b)}<span class="stamp" data-bookmark-stamp={b.id} title="A postcard" aria-label="A postcard"></span>{/if}
+              {#if isPostcard(b)}<span class="stamp" data-bookmark-stamp={b.id} title="Draws a picture" aria-label="Draws a picture"></span>{/if}
               <span class="acts">
-                {#if postcard && bookmarkReachable(b, scope)}<button type="button" class="act" aria-label="Make a postcard of {b.name}" title={isPostcard(b) ? "Open its postcard" : "Make a postcard"} data-bookmark-postcard={b.id} onclick={() => { const why = postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
+                {#if postcard && bookmarkReachable(b, scope)}<button type="button" class="act" aria-label="Open {b.name} on the wall" title="Open on the postcard wall" data-bookmark-postcard={b.id} onclick={async () => { const why = await postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
                 <button type="button" class="act" aria-label="Rename {b.name}" title="Rename" onclick={() => (renaming = b.id)}>✎</button>
                 <button type="button" class="act" aria-label="Update {b.name} to where I am" title="Update to where I am" data-bookmark-update={b.id} onclick={() => ((note = `${b.name} now keeps where you are.`), onchange(updateBookmark(list, b.id, where())))}>↻</button>
                 <button type="button" class="act" aria-label="Remove {b.name}" title="Remove" data-bookmark-remove={b.id} onclick={() => onchange(removeBookmark(list, b.id))}>×</button>
@@ -124,7 +125,7 @@
           {/each}
         </ol>
       {:else}
-        <p class="hint">A bookmark keeps where you are and how you are looking. Choose it to come back here; on the Switchboard it becomes something to send.</p>
+        <p class="hint">A postcard keeps where you are and how you are looking: the place, the date and the camera. Choose it to come back here; on the Switchboard it frames what players see, and anyone can be sent it.</p>
       {/if}
       {#if note}<p class="hint" role="status">{note}</p>{/if}
     </div>

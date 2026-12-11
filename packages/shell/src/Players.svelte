@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import FillScreen from "./FillScreen.svelte";
-  import { controlSetOf, kitScreen, resolveKit, screenFor, situationOf } from "../../ui-contract/src/index.ts";
+  import { controlSetOf, kitScreen, resolveKit, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
@@ -40,7 +40,7 @@
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
   import { groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
-  import { DEFAULT_JOIN, joinLine, joinWordsOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
+  import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
   // A theme names its vocabulary layer (H8.4); the screen's is the fallback.
   const VOCABS: Record<string, Vocab> = { plain: vocabDoc as unknown as Vocab, guide: guideVocabDoc as unknown as Vocab };
@@ -60,6 +60,13 @@
     // seat's chosen layout, else its kit's layout for the situation, else the Bridge.
     const sent = shown && "scope" in shown ? shown.screen : undefined;
     const picked = screenFor({ sent, chosen: new URLSearchParams(location.search).get("screen") ?? seatScreen, kit: seatKit, shown, kitScreen });
+    // A send that names no screen of its own puts its instrument's part, or its photograph, in the box that takes what is sent (PV1, PV2).
+    const part = sent ? null : sentPart(shown);
+    return part && PLAYER_STACK.some((v) => v.id === part) ? withSentPart(await pickedDoc(picked), part, fillsBox, declaredIds) : pickedDoc(picked);
+  }
+  const fillsBox = (view: string) => PLAYER_STACK.find((v) => v.id === view)?.box === "fill";
+  const declaredIds = (view: string) => (PLAYER_STACK.find((v) => v.id === view)?.switchable ?? []).map((c) => c.id);
+  async function pickedDoc(picked: ReturnType<typeof screenFor>): Promise<ScreenDoc> {
     // A kit layout whose parts this screen cannot draw yet falls back to the Bridge, rather than a screen of errors.
     if (picked && typeof picked === "object" && picked.items.every((i) => PLAYER_STACK.some((v) => v.id === i.view))) return structuredClone(picked);
     const asked = typeof picked === "string" ? picked : null;
@@ -209,6 +216,8 @@
     if (r.ok) ask = "";
   }
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
+  // The seat's join key from its link: without it the game master's machine joins this screen as the table.
+  const seatKey = seatKeyOf(location.hash);
   // This screen (Switchboard, PB1): an id kept in this tab, so a reload comes back as the same screen, and a name the
   // GM sees on the board (`?name=`, else a short one from the id).
   const screenId = (() => {
@@ -272,7 +281,9 @@
       const replica = new PlayerReplica(
         hub,
         (m) => {
-          const seat = m.seats.find((x) => x.id === seatId) ?? (seatId === "table" ? sharedTableSeat() : null);
+          // The seat the game master's machine joined this screen as (its link's, when the link's key held).
+          const as = m.you ?? seatId;
+          const seat = m.seats.find((x) => x.id === as) ?? (as === "table" ? sharedTableSeat() : null);
           if (!seat) {
             sceneErrors = [`This link's seat (${seatId}) is not in the game master's session any more. Ask for a new link.`];
             return Promise.reject(new Error(sceneErrors[0]));
@@ -315,7 +326,7 @@
         const asked = (shown && "scope" in shown ? shown.screen : undefined) ?? seatScreen;
         // A kit's layout changes with the situation (AT14): a send from a system to a world swaps the screen.
         const kitWay = seatKit ? `${seatKit}:${asked ? "" : situationOf(shown)}` : "";
-        return `${asked ?? ""}|${kitWay}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
+        return `${asked ?? ""}|${kitWay}|${sentPart(shown) ?? ""}|${asked?.startsWith("mine.") ? JSON.stringify(replica.layouts.find((d) => (d as unknown as ScreenDoc).id === asked) ?? null) : ""}`;
       };
       replica.onUpdate = () => {
         const mine = replica.seats().find((x) => x.id === seatId);
@@ -340,9 +351,9 @@
         }
         if (session && screenDoc) void refresh();
       };
-      replica.join(hello);
+      replica.join(hello, seatKey);
       // Ask again until the GM answers (the GM's page may open after this one).
-      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello) : clearInterval(ask)), 1500);
+      const ask = setInterval(() => (link.state === "joining" ? replica.join(hello, seatKey) : clearInterval(ask)), 1500);
       setInterval(() => replica.tick(), 1000);
     });
   } else {
@@ -361,7 +372,6 @@
   }
 
   let selection = $state<string | null>(null);
-  // Read only (PB3b): the GM steers this screen; it watches and takes no input but sound.
   // The held screen's ground (PC5): the postcard sent with the card. Postcards in turn change by a slow fade; under
   // reduced motion the screen keeps the first one for as long as the same card is held.
   let heldGround = $state<HeldGround | null>(null);
@@ -379,11 +389,15 @@
   // Words sent with what is shown (PB6): a card over the picture until the GM takes them back or the player puts it away.
   const sayWords = $derived(shown && "scope" in shown && shown.say ? shown.say : "");
   let sayHidden = $state("");
-  const readOnly = $derived(!!shown && "scope" in shown && shown.steer === "read");
+  // The dial (PV1): how much of this screen is the player's. Watch takes no input but sound.
+  const freedom = $derived(shown && "scope" in shown ? (shown.freedom ?? DEFAULT_FREEDOM) : DEFAULT_FREEDOM);
+  const readOnly = $derived(freedom === "watch");
+  // A photograph that went to other screens and not this one (PV2): the nearest live part instead, said plainly.
+  const withheld = $derived(shown && "scope" in shown ? (shown.photo_withheld ?? "") : "");
   // A send that names a thing (a bookmark's selection, PB3) selects it here, once per send, if this screen's scene has it.
   let focusSent = "";
   $effect(() => {
-    const f = shown && "scope" in shown ? (shown.focus ?? "") : "";
+    const f = shown && "scope" in shown ? (shown.selected ?? "") : "";
     const key = f ? `${f}|${shown && "scope" in shown ? shown.title : ""}` : "";
     if (key === focusSent) return;
     if (f && !scene?.subjects.some((x) => x.address === f)) return;
@@ -566,8 +580,9 @@
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} inert={readOnly}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {places} bind:selection /></main>
-      {#if readOnly && !clean}<p class="steered" data-steered>The game master is steering this screen</p>{/if}
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom} inert={readOnly}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} bind:selection /></main>
+      {#if readOnly && !clean}<p class="steered" data-steered data-freedom-said={freedom}>{FREEDOM_WORDS.watch}: the game master has this screen</p>{/if}
+      {#if withheld && !clean}<p class="steered" data-photo-withheld>A photograph of the {withheld} went to other screens; this one shows what it can draw for you.</p>{/if}
     {/key}
     {#if sayWords && sayHidden !== sayWords}
       <!-- A Read aloud sent to screens (PB6, design 4.3): plain words on a card over the picture. The player may put it away; new words bring it back. -->

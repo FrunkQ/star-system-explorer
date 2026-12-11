@@ -25,7 +25,7 @@
     pairOf,
     handleValue,
     trueAnomalyFrom,
-    drawnSecond,
+    seenSecond,
     type Depth,
     type Handle,
     type Json,
@@ -48,6 +48,7 @@
     handle,
     facts,
     surfaces,
+    fresh = true,
     cls,
     depth,
     editable,
@@ -65,6 +66,8 @@
     /** The kernel's facts for every body of the system. */
     facts: Record<string, Record<string, Json>>;
     surfaces: unknown;
+    /** The results were read at the workspace's revision (false between an Undo and the read after it). */
+    fresh?: boolean;
     cls: string;
     depth: Depth;
     editable: boolean;
@@ -86,12 +89,11 @@
   const isOrbit = $derived(handle.part.field === "orbit.semi_major_axis");
 
   // The kernel's orbits now (orbits_at at the campaign's now) and, for the Orbit box, its stability checks.
-  const now_s = $derived(Number(drawnSecond(ws.birth_s, ws.now_yr)));
   let placed = $state.raw<OrbitPlaced[]>([]);
   let checks = $state.raw<StabilityCheck[] | null>(null);
   $effect(() => {
     const sys = scene.system;
-    const at = drawnSecond(ws.birth_s, ws.now_yr);
+    const at = seenSecond(ws);
     const orbit = isOrbit;
     void ws.revision;
     if (!sys) return;
@@ -118,7 +120,9 @@
   function ringCommit(h: Handle, rad: number, how: How): Promise<string | null> {
     if (h.part.as === "true_anomaly_now") {
       if (year === null) return Promise.resolve("Its year is not known yet, so where it is now cannot be set.");
-      return commit(h, epochMeanFor(rad, e, year, now_s, epoch_s), how, `${said(rad, "angle")} from its closest point`);
+      // Seconds from the orbit's epoch (a universe second, orbit.epoch_s) to the date in view, subtracted whole.
+      const since_s = Number(seenSecond(ws) - BigInt(Math.round(epoch_s)));
+      return commit(h, epochMeanFor(rad, e, year, since_s, 0), how, `${said(rad, "angle")} from its closest point`);
     }
     return commit(h, rad, how);
   }
@@ -273,7 +277,7 @@
     {#if chipProblem || chipSaid}<p class="chip-said" class:problem={!!chipProblem} aria-live="polite" data-chip-said>{chipProblem ?? chipSaid}</p>{/if}
   {/if}
   {#if handle.reach?.length && !ws.branch && editable && !!ws.desk && deskKeeps(ws.desk) && scene.system && num(handle.part.field) !== null}
-    <Reach {ctx} system={scene.system} address={subject.address} {handle} value={handleValue(handle, mine)!} results={kernelSays} {cls} {depth} {commit} />
+    <Reach {ctx} system={scene.system} address={subject.address} {handle} value={handleValue(handle, mine)!} results={kernelSays} {fresh} {cls} {depth} {commit} />
   {/if}
   {#if ws.branch && box.results.length}<p class="chip-said" data-box-branch>The year and the verdict follow once it is kept.</p>{/if}
   {#if results.length}

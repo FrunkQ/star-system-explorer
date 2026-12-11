@@ -32,7 +32,7 @@ import { postcardSetsOn, setPack } from "../src/postcard-sets.ts";
 import { readFileSync } from "node:fs";
 
 const pose: Pose = poseOfGlobe("u:sol/mars", 30, 20, 3.39e6);
-const at: Whereabouts = { scope: "u:sol", now_yr: 4.6e9, instrument: "body", scale: "world", view: { style: "true", seen: "free", band: "visible" }, selected: "u:sol/mars", pose };
+const at: Whereabouts = { scope: "u:sol", now_yr: 4.6e9, instrument: "sse.workspace.gm.body", scale: "world", view: { style: "true", seen: "free", band: "visible" }, selected: "u:sol/mars", pose };
 const address = { how: "address" as const, root: "u:sol", packs: [{ id: "base-physics", version: "4.0.0" }], made_with: "4.0.0" };
 
 test("a pose reads leniently and comes back square", () => {
@@ -73,7 +73,7 @@ test("inside a campaign a bookmark with a camera and a fixed date is a postcard"
   assert.ok(isPostcard(b));
   assert.ok(!isPostcard({ ...b, at_yr: null }));
   assert.ok(!isPostcard({ ...b, pose: undefined }));
-  assert.match(postcardBlocker({ ...b, instrument: "packs" })!, /cannot draw a picture/);
+  assert.match(postcardBlocker({ ...b, instrument: "sse.workspace.gm.packs" })!, /cannot draw a picture/);
   assert.match(postcardBlocker({ ...b, pose: undefined })!, /No camera/);
   assert.equal(fixDate({ ...b, at_yr: null }, 7).at_yr, 7);
 });
@@ -103,7 +103,7 @@ test("refused with a plain reason, never guessed at", () => {
   const cases: [unknown, RegExp][] = [
     [{ ...p, schema: "sse.postcard/2" }, /newer/],
     [{ ...p, bookmark: { ...p.bookmark, at_yr: null } }, /fixed date/],
-    [{ ...p, bookmark: { ...p.bookmark, instrument: "packs" } }, /cannot draw/],
+    [{ ...p, bookmark: { ...p.bookmark, instrument: "sse.workspace.gm.packs" } }, /cannot draw/],
     [{ ...p, bookmark: { ...p.bookmark, pose: { about: "x" } } }, /camera/],
     [{ ...p, world: { how: "fax" } }, /world/],
     [{ ...p, world: { how: "address", packs: [] } }, /universe/],
@@ -265,10 +265,17 @@ test("the base set beside the base presentation pack reads, every card with its 
 test("a campaign stamp rides on the envelope, never in its bookmark, and never in a link (FC1b)", async () => {
   const { envelope, postcardLink } = await import("../src/postcard.ts");
   const stamp = "data:image/webp;base64,UklGRhIAAABXRUJQVlA4";
-  const b = { schema: "sse.bookmark/1" as const, id: "b1", name: "Tarn", scope: "u:sol", at_yr: 1, instrument: "globe", selected: null, stamp };
+  const b = { schema: "sse.bookmark/2" as const, id: "b1", name: "Tarn", scope: "u:sol", at_yr: 1, instrument: "sse.workspace.gm.body", selected: null, stamp };
   const p = envelope(b, { how: "seed", seed: "x" } as never);
   assert.equal("stamp" in p.bookmark, false);
   assert.equal(p.stamp, stamp);
   const l = postcardLink(p);
   if (l.ok) assert.ok(!l.url.includes("UklGR"));
+});
+
+test("the Shipyard's ship builder takes postcards: a kept design from its build camera", () => {
+  const ship = makeBookmark([], { ...at, instrument: "sse.workspace.gm.ship-builder", scale: "workshop", view: { style: "wireframe", seen: "free" }, selected: null, pose: { ...pose, about: "design:chemical-transfer-ship" } }, "Chemical transfer ship", "Ship builder");
+  assert.equal(postcardBlocker(ship), null);
+  assert.ok(isPostcard({ ...ship, at_yr: 2026 }));
+  assert.match(postcardBlocker({ ...ship, pose: undefined }) ?? "", /No camera/);
 });

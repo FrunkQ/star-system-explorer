@@ -23,13 +23,35 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
    ```
 
    - one cost class: `trivial`, `light`, `medium` or `heavy`;
+   - the doc comment is required (a missing one is a compile error): its first paragraph is
+     the op's line in `hello` and in `packages/contracts/src/generated/commands.md`. Each
+     field's own `///` comment becomes that argument's description;
    - `reads` if it changes nothing a later call can see (the stack, the chronicle, the record,
      branches, look-aheads, jobs), else `writes`. An op whose write depends on an argument
-     (`apply: true`) is `writes`;
-   - `gm` if only the GM's machine may send it (players send intents);
+     (`apply: true`) is `writes`, with `writes_when = "apply"` naming that field (without it
+     the op is a preview the session may send raw);
+   - a write names its door: `door = "shared"` (travels to every player as a logged write
+     intent: anything that changes the universe), `door = "local"` (this machine only:
+     branches, jobs, held drawings) or `door = "opening"` (starts a universe: a stack, an
+     open, an import). The UI's write lists (`packages/ui-contract/src/writes.ts`) are made
+     from this; a read must not have one;
+   - `needs = "gm" | "seat" | "<role>"`: who may ask it (the one permission check, `sse_core::access`
+     and ui-contract `access.ts`). Left out: `gm` for a write, `seat` for a read. (The old `gm`
+     flag is gone: a reading op only the GM may ask says `needs = "gm"`);
    - `answers = "type"` or `answers("a", "b")`: the response `type`s it gives besides `error`;
    - `edge = "..."`: what a device below the cost class gets, or a note on the cost. Left out:
-     "runs on every device". With `gm` the text reads "GM machine only; <edge>".
+     "runs on every device".
+
+   - `stability = "settled" | "settling" | "internal"` (left out: settling): whether outside
+     callers may rely on it. An op with a `serde_json::Value` argument cannot be settled;
+   - `dates = "**.epoch_s"`: names that are universe dates anywhere inside its arguments.
+
+   Give each argument a real type, not `serde_json::Value`: the door then parses it and refuses a
+   bad one with the argument's name (`ship: missing field ...`). On a field, `#[arg(...)]` may say
+   `code = "bad_pair"` (the refusal code, default `bad_request`), `date = "universe" |
+   "from_parent" | "none"` (a top-level `at_s`, `from_s`, `to_s`, `when_s`, `depart_s` is a
+   universe date by default), `dates = "from_s to_s"` (paths inside it that are dates) and
+   `api = "address"` (the type as callers read it, where the Rust type and unit suffix do not say it).
 
    The wire name is the variant in snake case (`TideAt` is `tide_at`). A missing `#[op]`, cost,
    `reads`/`writes` or `answers` is a compile error.
@@ -60,7 +82,8 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
 
 5. **Run `cargo test -p sse-kernel` once and commit what it writes** under
    `packages/contracts/src/generated/`: `Request.ts` and `Response.ts` (ts-rs) and `ops.ts`
-   (the op table). CI fails if they are stale.
+   (the op table), and `commands.md` (the commands reference: every op's doc, cost, access,
+   answers and arguments). CI fails if they are stale.
 
 ## What the tests check for you
 
@@ -82,6 +105,31 @@ and hold every row to the contract. Nobody edits a list of ops by hand any more.
   hand-made result type for a new op; use `Answer<"op">` (or `Extract<Answer<"op">, {type: ...}>`).
 - Whether an op writes is `readsOnly(op)` (from `OPS`); the session's kept reads follow it.
   There is no hand list to update.
+- Which door a write goes through (`doorFor`, `SHARED_WRITE_OPS`, `LOCAL_WRITE_OPS`,
+  `OPENING_OPS`) is read from the op's `door` and `writesWhen` in `OPS`. A shared write the
+  session sends raw fails `tests/ui/writes.test.ts`; send it through the intent path.
+- `hello` lists each op's `doc`, `door`, `writes_when` and `args` (name, Rust type, optional,
+  doc), so a driver (an agent, a script) can read what to send from the kernel itself.
+
+## Errors
+
+`err(code, message)` fills `kind` from `error_kind(code)`. A new code should follow a naming rule
+(`bad_...`, `unknown_...`, `no_...`, `..._refused`, `..._failed`) or be given its kind in
+`error_kind`; `every_error_code_has_a_kind` fails otherwise. Screens branch on `kind`, not `code`.
+
+## Shared helpers for a handler
+
+Use these rather than writing the steps again (each was copied five to twenty times before):
+
+- `u.ensure_run(&system, &a)?`: the formation run of an adopted system, made once and cached.
+- `self.world_ask(fixture, system, body, at_s)?` then `self.world_from(&w)`: a ground op's
+  subject (a fixture, or a body of a system in the open universe), as a `survey::From`.
+- `NavAsk::need(self.universe.as_mut(), fixture, nav, system, at_s)?` then
+  `w.source(self.universe.as_ref(), ports, air)`: a NAV op's system (fixture, inline or
+  universe). `NavAsk::resolve` when no source is allowed.
+- `pick_sheet(&self.codes, sheet, sector)` (ops/maps.rs): the code sheet a codes op uses.
+- `author::seal(author_event(kind, at, stamp, set, publisher))`: an authored event; change
+  the body (evidence, causes, data, unset) before sealing when you need more.
 
 ## Changing an op
 

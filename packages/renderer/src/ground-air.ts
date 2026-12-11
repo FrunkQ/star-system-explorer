@@ -19,7 +19,9 @@ import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type 
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
-import { constant } from "../../ui-contract/src/index.ts";
+import { adaptedKey, constant } from "../../ui-contract/src/index.ts";
+import { starLuxAtTop } from "./lights.ts";
+import { AUTO_DIM_FLOOR, AUTO_RANGE, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 
 type Rgb = [number, number, number];
 
@@ -148,7 +150,7 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
   const h = shape.haze;
   const phase = h?.phase ?? greyPhase(h?.g ?? HAZE_G);
   const ga: GroundAir = { key: "", shape, radius_m, luts, irradiance: new Float32Array(IRR_MU * IRR_H * 4), phase };
-  ga.key = [radius_m, ...shape.beta, shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
+  ga.key = [radius_m, ...shape.beta, ...(shape.absorb ?? []), shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
   // The sky's light on level ground: radiance over the upper hemisphere, cosine-weighted (64 directions, equal solid
   // angle), each by the march below.
   const dirs = 64;
@@ -238,6 +240,7 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
+  const absorb = (ga.shape.absorb ?? [0, 0, 0]).map((x) => x / R);
   const hz = ga.shape.haze;
   const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
   const w = hz?.albedo ?? [1, 1, 1];
@@ -264,7 +267,7 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
-      const ext = sR + eH;
+      const ext = sR + absorb[c]! * rho + eH;
       const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
       sum[c]! += tv * (T[c]! * (sR * ray + sH * ph[c]!) + (sR + sH) * M[c]!) * ds;
       tau[c]! += ext * ds;
@@ -352,6 +355,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
+  const absorb = (ga.shape.absorb ?? [0, 0, 0]).map((x) => x / R);
   const hz = ga.shape.haze;
   const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
   const w = hz?.albedo ?? [1, 1, 1];
@@ -378,7 +382,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
-      const ext = sR + eH;
+      const ext = sR + absorb[c]! * rho + eH;
       const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
       gas[c]! += tv * T[c]! * sR * ds;
       grain[c]! += tv * T[c]! * sH * ds;
@@ -502,38 +506,33 @@ export interface ViewSample {
   d: readonly number[];
   /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in). */
   hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean } | null;
-}
-
-/** The luminous solar constant, lux at 1 AU (Darula, Kittler and Gueymard 2005, Solar Energy 79, 559). */
-const LUMINOUS_SOLAR_LX = 133800;
-/**
- * Sunlight's luminous efficacy, lm/W: the luminous solar constant over the sheet's solar constant. White light from any
- * star (a stand-in, fudge register).
- */
-export const sunLmPerW = (): number => LUMINOUS_SOLAR_LX / constant("S_sun");
-
-/** Illuminance from the star at the top of the air, lux (white light at the Sun's efficacy). */
-export function sunLux(host_lsun: number, orbit_m: number): number {
-  return orbit_m > 0 ? (sunLmPerW() * host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m) : 0;
+  /** How much the meter counts this look (camera.ts `centreWeight`); absent: 1. */
+  w?: number;
 }
 
 /**
- * The middle grey an eye adapted to luminance La (cd/m²) maps the scene's average to (Krawczyk et al. 2005,
- * after Reinhard et al. 2002): about 0.7 by day, falling as the light falls, so dusk reads dimmer than
- * noon and night dark however open the eye is.
+ * Illuminance from the star at the top of the air, lux: its flux there times the luminous efficacy of its own
+ * temperature (lights.ts `luminousEfficacy`, the one sum lamps use too; the Sun's 5772 K gives about 93 lm/W).
  */
-export const adaptedKey = (La: number): number => Math.max(0.01, 1.03 - 2 / (2 + Math.log10(Math.max(0, La) + 1)));
+export function sunLux(host_lsun: number, orbit_m: number, star_k: number): number {
+  return orbit_m > 0 ? starLuxAtTop((host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m), star_k) : 0;
+}
+
+// The adapted key is the camera's (ui-contract camera.ts, where the eye's numbers live).
+export { adaptedKey };
 
 /**
  * The eye's adaptation to what is in view (GU1 follow-up). The old rule (`adaptedExposureIn`) opened the eye by how
  * much darker level ground of albedo 0.1 had become than at a 45° sun; but at dusk the dusty sky by the sun and slopes
- * facing it stay bright while level ground dims, so the picture came out brighter than noon. Here the eye takes the
- * log-average luminance (Reinhard et al. 2002) of the looks in view (sky by the shared tables; ground lit by the sun
- * through the air, by the sky table, and seen through the air) and maps it to the adapted key above, against grey
+ * facing it stay bright while level ground dims, so the picture came out brighter than noon. Here the camera's meter
+ * (camera.ts `meterLuminance`: centre-weighted linear light, with each lamp's pool by its share; before 9 Dec 2026 the
+ * log-average of Reinhard et al. 2002, which a black airless sky opened a thousandfold) reads the looks in view (sky
+ * by the shared tables; ground lit by the sun through the air, by the sky table, by any lamp (`lampAt`, lux per unit
+ * sunlight), and seen through the air) and maps it to the adapted key above, against grey
  * level ground (0.18) under a 45° sun mapped to `day`. Without the star's illuminance (`lux`, per unit sunlight) the
- * key stays at day. Capped at ADAPT_RANGE as before.
+ * key stays at day. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = []): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -542,8 +541,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   skyOnGround(ga, Math.SQRT1_2, 0, E);
   const ref = (0.18 * (Math.SQRT1_2 * T[1]! + E[1]!)) / Math.PI;
   if (!looks.length) return adaptedExposureIn(ga, day, sun[2]!, z0);
-  const floor = ref * 1e-7;
-  let sum = 0;
+  const read: MeterLook[] = [];
   for (const l of looks) {
     let L: number;
     if (!l.hit) {
@@ -555,7 +553,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       sunThrough(ga, Math.max(0, h.z_m), muS, T);
       skyOnGround(ga, muS, Math.max(0, h.z_m), E);
       const cosI = Math.max(0, h.n[0]! * sun[0]! + h.n[1]! * sun[1]! + h.n[2]! * sun[2]!);
-      const lit = (h.albedo * (cosI * T[1]! + E[1]! * (1 + h.n[2]!) * 0.5)) / Math.PI;
+      const lit = (h.albedo * (cosI * T[1]! + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
       if (h.wet) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
@@ -564,13 +562,21 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
         mirror = (0.02 + 0.98 * (1 - Math.min(1, Math.abs(dn))) ** 5) * S[1]!;
       }
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
-      L = (lit + mirror) * tr[1]! + S[1]!;
+      // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
+      const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
+      L = (lit + mirror + lamp) * tr[1]! + S[1]!;
     }
-    sum += Math.log(Math.max(L, floor));
+    read.push({ L, w: l.w ?? 1 });
   }
-  const La = Math.exp(sum / looks.length);
-  const open = Math.min(ADAPT_RANGE, ref / Math.max(La, ref / ADAPT_RANGE));
-  const key = lux > 0 ? adaptedKey(La * lux) / adaptedKey(ref * lux) : 1;
+  // Lamps' pools (lights.ts `lampPoolLooks`), each by its share of the frame: the grid is too coarse to find them.
+  const W = read.reduce((x, l) => x + l.w, 0);
+  for (const p of pools) read.push({ L: p.L, w: p.share * W });
+  // The camera's meter (camera.ts): centre-weighted linear light.
+  const La = meterLuminance(read);
+  // Opened as far as a camera can go (camera.ts AUTO_RANGE), so a moonless night's starlit ground still shows; the
+  // adapted key keeps it reading as night.
+  const open = Math.min(AUTO_RANGE, ref / Math.max(La, ref / AUTO_RANGE));
+  const key = lux > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(La * lux) / adaptedKey(ref * lux)) : 1;
   return day * open * key;
 }
 
@@ -621,7 +627,7 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
         }
         lo = t;
       }
-      out.push({ d, hit });
+      out.push({ d, hit, w: centreWeight(((i + 0.5) / 6) * 2 - 1, ((j + 0.5) / 4) * 2 - 1) });
     }
   }
   return out;

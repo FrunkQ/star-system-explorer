@@ -8,7 +8,7 @@ use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
 use sse_core::cbor::Value;
-use sse_core::quantity::consts::{JULIAN_YEAR, L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
+use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 pub(crate) enum Source<'a> {
     Fixture(&'a str),
-    Inline(&'a serde_json::Value),
+    Inline(&'a NavSystem),
     System {
         ch: &'a Chronicle,
         system: &'a Address,
@@ -33,9 +33,30 @@ fn bad(e: impl std::fmt::Display) -> Response {
 }
 
 /// A ship given as a template id or in full.
-pub(crate) fn ship(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Response> {
+/// A ship as a request names it: a template id from the pack (`"far-trader"`)
+/// or a whole sse-nav `Ship`.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(untagged)]
+pub enum ShipArg {
+    Template(String),
+    Built(Box<Ship>),
+}
+
+impl<'de> serde::Deserialize<'de> for ShipArg {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match <serde_json::Value as serde::Deserialize>::deserialize(d)? {
+            serde_json::Value::String(id) => Ok(ShipArg::Template(id)),
+            other => serde_json::from_value(other)
+                .map(|s| ShipArg::Built(Box::new(s)))
+                .map_err(serde::de::Error::custom),
+        }
+    }
+}
+
+/// The ship a request names: its template from the settings, or as given.
+pub(crate) fn ship(s: &NavSettings, v: &ShipArg) -> Result<Ship, Response> {
     match v {
-        serde_json::Value::String(id) => s.ships.get(id).cloned().ok_or_else(|| {
+        ShipArg::Template(id) => s.ships.get(id).cloned().ok_or_else(|| {
             err(
                 "unknown_ship",
                 format!(
@@ -44,8 +65,28 @@ pub(crate) fn ship(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Respo
                 ),
             )
         }),
-        other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("ship: {e}"))),
+        ShipArg::Built(b) => Ok((**b).clone()),
     }
+}
+
+/// As `ship`, for a ship inside a larger untyped value.
+pub(crate) fn ship_value(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Response> {
+    let a: ShipArg = serde_json::from_value(v.clone()).map_err(|e| bad(format!("ship: {e}")))?;
+    ship(s, &a)
+}
+
+/// A ship given inside an untyped value, as a request would give it.
+pub(crate) fn ship_arg(v: serde_json::Value) -> Result<ShipArg, Response> {
+    serde_json::from_value(v).map_err(|e| bad(format!("ship: {e}")))
+}
+
+/// A kept design's ship or build, as a request would give them: a pack ship by
+/// id, a ship record, or a build recipe.
+pub(crate) fn made(
+    d: &sse_nav::design::Design,
+) -> Result<(Option<ShipArg>, Option<serde_json::Value>), Response> {
+    let (ship, build) = d.ship_or_build();
+    Ok((ship.map(ship_arg).transpose()?, build))
 }
 
 fn num(v: Option<&Value>) -> Option<f64> {
@@ -65,7 +106,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
@@ -127,7 +168,7 @@ fn from_system(
             }
         })
         .collect();
-    let now_s = (spec.birth_year as f64 + spec.age_myr * 1.0e6) * JULIAN_YEAR;
+    let now_s = crate::adopt::present_of(&spec) as f64;
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
     Ok((
         NavSystem {
@@ -184,7 +225,7 @@ fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<ss
 /// the next body in.
 pub(crate) fn ship_at_world(
     source: Source,
-    ship_v: &serde_json::Value,
+    ship_v: &ShipArg,
     worlds: &[String],
     v_inf_m_s: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
@@ -432,16 +473,16 @@ pub(crate) const RADIATOR_BLOCK: &str = "sse.ship.radiator_area";
 
 pub(crate) struct Ask<'a> {
     pub source: Source<'a>,
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a serde_json::Value,
     pub to: Option<&'a serde_json::Value>,
     pub depart_s: Option<f64>,
     pub window_days: Option<f64>,
     pub prefer: Option<&'a str>,
-    pub rescue: Option<&'a serde_json::Value>,
+    pub rescue: Option<&'a ShipArg>,
     /// The flight computer (TV15): the aim on arrival and the dials.
     pub aim: Option<&'a str>,
-    pub dials: Option<&'a serde_json::Value>,
+    pub dials: Option<&'a sse_nav::computer::Dials>,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -458,10 +499,7 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
             })?,
             None,
         ),
-        Source::Inline(v) => (
-            serde_json::from_value(v.clone()).map_err(|e| bad(format!("nav: {e}")))?,
-            None,
-        ),
+        Source::Inline(v) => (v.clone(), None),
         Source::System {
             ch,
             system,
@@ -502,10 +540,7 @@ pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
     let plan = if a.aim.is_some() || a.dials.is_some() {
         let aim: sse_nav::canfly::Aim = serde_json::from_value(a.aim.unwrap_or("hold").into())
             .map_err(|_| bad("aim is one of hold, dock, land, fly_past"))?;
-        let dials: sse_nav::computer::Dials = match a.dials {
-            Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
-            None => Default::default(),
-        };
+        let dials = a.dials.cloned().unwrap_or_default();
         if let Some(r) = dials.risk.as_deref() {
             if !matches!(r, "safe" | "some" | "any") {
                 return Err(bad("dials.risk is one of safe, some, any"));
@@ -534,10 +569,11 @@ pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
 /// `window_view`: what a sensor sees from beside a body or a point, in a fixture or inline system.
 pub(crate) fn window_view(
     fixture: Option<&str>,
-    nav: Option<&serde_json::Value>,
+    nav: Option<&NavSystem>,
     at_s: Option<f64>,
     from: Option<&str>,
     at_au: Option<[f64; 3]>,
+    offset_au: Option<[f64; 3]>,
     sensor: Option<&str>,
 ) -> Result<serde_json::Value, Response> {
     let s = nav_settings();
@@ -548,18 +584,15 @@ pub(crate) fn window_view(
                 format!("no NAV fixture {name}; fixtures: sol"),
             )
         })?,
-        (None, Some(v)) => {
-            serde_json::from_value(v.clone()).map_err(|e| bad(format!("nav: {e}")))?
-        }
+        (None, Some(v)) => v.clone(),
         _ => return Err(bad("give a fixture or a nav system")),
     };
-    let vp = match (from, at_au) {
-        (Some(b), None) => sse_nav::sky::Viewpoint::Body(b.into()),
-        (None, Some(p)) => sse_nav::sky::Viewpoint::Point([
-            p[0] * sse_core::quantity::consts::AU,
-            p[1] * sse_core::quantity::consts::AU,
-            p[2] * sse_core::quantity::consts::AU,
-        ]),
+    let au = |p: [f64; 3]| p.map(|x| x * sse_core::quantity::consts::AU);
+    let vp = match (from, at_au, offset_au) {
+        (Some(b), None, None) => sse_nav::sky::Viewpoint::Body(b.into()),
+        (Some(b), None, Some(o)) => sse_nav::sky::Viewpoint::Near(b.into(), au(o)),
+        (None, Some(p), None) => sse_nav::sky::Viewpoint::Point(au(p)),
+        (None, None, Some(_)) => return Err(bad("offset_au is from a body: give from too")),
         _ => return Err(bad("give a body to look from or a point at_au, not both")),
     };
     let v = sse_nav::sky::window(
@@ -576,7 +609,7 @@ pub(crate) fn window_view(
 /// `plan_voyage` inside one system (V8 part 3b): the voyage finder over the
 /// system's bodies and belts, legs priced by NAV's courses.
 pub(crate) struct VoyageAsk<'a> {
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a str,
     pub to: Option<&'a str>,
     pub depart_s: Option<f64>,
@@ -660,11 +693,16 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
 /// (`sse_nav::canfly`). `cargo_t` replaces the cargo aboard (it is inside the
 /// ship's dry mass), so the same ship emptied gets its own honest answer.
 pub(crate) struct FlyAsk<'a> {
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a str,
     pub stops: &'a [sse_nav::canfly::Stop],
     pub cargo_t: Option<f64>,
     pub depart_s: Option<f64>,
+    /// How long a stop may wait for its window, days (`can_fly`), when
+    /// shorter than the pack's.
+    pub window_days: Option<f64>,
+    /// One leg per stop, no stops between (`can_fly`).
+    pub direct: bool,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -675,7 +713,15 @@ fn fly_prep(
     a: &FlyAsk,
     to: Option<&str>,
 ) -> Result<(sse_nav::NavSettings, NavSystem, sse_nav::Ship, f64), Response> {
-    let s = nav_settings();
+    let mut s = nav_settings();
+    if let Some(w) = a.window_days {
+        if !(w.is_finite() && w >= 0.0) {
+            return Err(bad("window_days: days, 0 or more"));
+        }
+        let own = &mut s.voyage.in_system.window_days;
+        *own = own.min(w);
+    }
+    s.voyage.in_system.direct = a.direct;
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
@@ -712,14 +758,11 @@ pub(crate) fn places_for(
     a: FlyAsk,
     body: &str,
     known: &[sse_nav::places::Known],
-    dials: Option<&serde_json::Value>,
+    dials: Option<&sse_nav::computer::Dials>,
     window_days: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
     let (s, sys, ship, t0) = fly_prep(source, &a, Some(body))?;
-    let dials: sse_nav::computer::Dials = match dials {
-        Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
-        None => Default::default(),
-    };
+    let dials = dials.cloned().unwrap_or_default();
     let ask = sse_nav::places::PlaceAsk {
         known,
         t0_s: t0,
@@ -734,15 +777,9 @@ pub(crate) fn places_for(
     Ok(out)
 }
 
-/// The nav settings in force (the stack's `nav`, base-nav at the bottom),
-/// or the shipped ones where no stack is in force or it gives none: the one
-/// place this file reads them, so an edit to the stack reaches every NAV op.
+/// The nav settings in force (the settings door: the stack's `nav`,
+/// base-nav as the floor): the one place this file reads them, so an edit to
+/// the stack reaches every NAV op.
 pub(crate) fn nav_settings() -> sse_nav::NavSettings {
-    let in_force = sse_physics::settings("nav")
-        .and_then(|v| serde_json::to_value(v).ok())
-        .and_then(|v| serde_json::from_value(v).ok());
-    match in_force {
-        Some(s) => s,
-        None => sse_nav::scenario::settings(),
-    }
+    (*sse_nav::settings()).clone()
 }

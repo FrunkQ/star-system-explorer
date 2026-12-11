@@ -15,7 +15,7 @@ pub(crate) struct Ask<'a> {
     pub from: &'a str,
     pub to: Option<&'a str>,
     pub home: Option<&'a str>,
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a crate::nav::ShipArg,
     pub minimise: Option<&'a str>,
     pub visited: &'a [String],
     pub known_fuel: &'a BTreeMap<String, Vec<String>>,
@@ -149,19 +149,8 @@ pub(crate) fn plan_voyage(
     pins: &[sse_cosmos::stars::StarSystem],
     a: Ask,
 ) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
-    let ship: sse_nav::Ship = match a.ship {
-        serde_json::Value::String(id) => s.ships.get(id).cloned().ok_or_else(|| {
-            err(
-                "unknown_ship",
-                format!(
-                    "no ship template {id}; templates: {}",
-                    s.ships.keys().cloned().collect::<Vec<_>>().join(", ")
-                ),
-            )
-        })?,
-        other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("ship: {e}")))?,
-    };
+    let s = sse_nav::settings();
+    let ship = crate::nav::ship(&s, a.ship)?;
     // RK9: fitted engines set the drive. Between the stars no world's
     // starlight is read, so sunlight power counts as none (cautious).
     let t_s = t_myr * 1.0e6 * sse_core::sheet::YR_JULIAN;

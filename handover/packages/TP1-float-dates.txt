@@ -14,13 +14,44 @@
 # on main. This is the ledger catching up, not a licence to raise a line.
 # 26 Nov: App.svelte 67 -> 57: App reads the campaign's now in one place
 # (three desks thread, with TM3b).
+# 6 Dec (TP2): the counter widened to see dates kept as doubles in fields and arguments
+# (`depart_s: f64` and kin), years worked out from the origin (`since(Instant::ORIGIN)`),
+# and the old anchors `birth_year` and `now_year`. The new Rust lines are existing debt the
+# old counter could not see, checked against main with the widened counter; TP2 itself only lowered counts.
+11 crates/sse-activity/src/lib.rs
+5 crates/sse-activity/src/prominence.rs
+2 crates/sse-activity/src/pulse.rs
+4 crates/sse-activity/src/regions.rs
+1 crates/sse-atoms/src/weathering.rs
+2 crates/sse-core/src/time.rs
 1 crates/sse-cosmos/src/patch.rs
 1 crates/sse-formation/src/leftovers.rs
-2 crates/sse-kernel/src/lib.rs
-1 crates/sse-kernel/src/nav.rs
+1 crates/sse-kernel/src/clock.rs
+1 crates/sse-kernel/src/lib.rs
+7 crates/sse-kernel/src/nav.rs
+1 crates/sse-kernel/src/ops/fly.rs
+9 crates/sse-kernel/src/protocol.rs
+3 crates/sse-kernel/src/systems.rs
 1 crates/sse-logic/src/blocks.rs
+1 crates/sse-nav/src/canfly.rs
+5 crates/sse-nav/src/computer.rs
+1 crates/sse-nav/src/courses.rs
+2 crates/sse-nav/src/descent.rs
+3 crates/sse-nav/src/drift.rs
+1 crates/sse-nav/src/entry.rs
+3 crates/sse-nav/src/ftl.rs
+3 crates/sse-nav/src/insystem.rs
+7 crates/sse-nav/src/lib.rs
+1 crates/sse-nav/src/places.rs
+2 crates/sse-nav/src/sky.rs
+1 crates/sse-nav/src/voyage.rs
+5 crates/sse-nebula/src/lib.rs
+2 crates/sse-nebula/src/outflow.rs
+3 crates/sse-nebula/src/sky.rs
 2 crates/sse-sense/src/fog.rs
 1 crates/sse-sift/src/sifter.rs
+3 crates/sse-surface/src/top_layer.rs
+2 crates/sse-time/src/neutron_star.rs
 1 packages/agents/src/orac-atlas.ts
 2 packages/agents/src/orac-known.ts
 1 packages/agents/test/orac-atlas.test.ts
@@ -30,13 +61,11 @@
 3 packages/agents/test/orac-sheet.test.ts
 3 packages/agents/test/orac-triggers.test.ts
 2 packages/agents/test/orac.test.ts
-37 packages/shell/src/App.svelte
+28 packages/shell/src/App.svelte
 1 packages/shell/src/LookAhead.svelte
 1 packages/shell/src/MakeSystem.svelte
 1 packages/shell/src/Players.svelte
 3 packages/shell/src/postcards/Card.svelte
-2 packages/shell/src/rollcall/RollCall.svelte
-1 packages/shell/src/rollcall/feed.ts
 4 packages/shell/src/run/ArrivalSlip.svelte
 4 packages/shell/src/run/Switchboard.svelte
 3 packages/shell/src/run/TableStatus.svelte
@@ -50,7 +79,6 @@
 7 packages/ui-contract/src/make.ts
 23 packages/ui-contract/src/p2p.ts
 4 packages/ui-contract/src/postcard.ts
-1 packages/ui-contract/src/route.ts
 1 packages/ui-contract/src/scene.ts
 3 packages/ui-contract/src/view.ts
 3 packages/ui-contract/test/adopt.test.ts
@@ -61,7 +89,7 @@
 1 packages/ui-contract/test/make.test.ts
 7 packages/ui-contract/test/p2p.test.ts
 1 packages/ui-contract/test/packs.test.ts
-2 packages/ui-contract/test/physics.test.ts
+1 packages/ui-contract/test/physics.test.ts
 1 packages/ui-contract/test/playbook.test.ts
 1 packages/ui-contract/test/postcard.test.ts
 4 packages/ui-contract/test/seats.test.ts
@@ -72,7 +100,6 @@
 2 packages/views/body-card/src/NameCard.svelte
 1 packages/views/body/src/Body.svelte
 9 packages/views/constructs/src/Constructs.svelte
-2 packages/views/editing/src/Box.svelte
 1 packages/views/editing/src/CouldBe.svelte
 5 packages/views/editing/src/Handles.svelte
 2 packages/views/editing/src/Reach.svelte
@@ -83,4 +110,3 @@
 1 packages/views/reference/src/NamesHere.svelte
 5 packages/views/surface/src/Surface.svelte
 6 packages/views/time-ruler/src/RulerView.svelte
-2 packages/views/window/src/Window.svelte

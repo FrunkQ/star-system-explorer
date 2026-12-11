@@ -41,6 +41,12 @@ export interface Air {
   mean_molar_mass: number;
   /** Optical depth straight up, per wavelength. */
   zenith_depth: [number, number, number];
+  /**
+   * LT3: what the gas absorbs at the surface (or a giant's reference level), per metre, red, green, blue: each
+   * absorbing gas's band cross-sections from `light_through_gas`, at its mole fraction, times the air's density
+   * (true-air.ts `readGasAbsorb`). Extinction only: absorbed light is not scattered on. Absent: none read.
+   */
+  absorb_m?: [number, number, number];
   /** Gases in the mix the kernel's table lacks (left out, and said). */
   unknown_gases: string[];
   /** The share of the mix left out because it is unknown. */

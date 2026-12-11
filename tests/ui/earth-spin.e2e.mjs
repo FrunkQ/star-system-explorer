@@ -7,30 +7,21 @@
 // 2. The same on 24 December 1968 (Earthrise): the door opens (before the fix, a click guard timed on the device's
 //    date swallowed every click when that date was before 1970) and the worlds are turned.
 // Nothing is written.
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { view, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9800 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 
 /** Open the Solar System at `at` (Unix ms), show True, and return the turned worlds as name -> degrees of longitude 0. */
 async function turnedAt(at, shot) {
   const browser = pinClock(await chromium.launch(), at);
   const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-  const errors = [];
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-  await gm.locator('[data-door="sol"]').click();
+  const errors = collectErrors(gm);
+  await startAt(gm, base, "sol");
   // The door finishes when the chart says where the bodies came from (the system may open in any view style).
   await gm.waitForSelector("[data-motion]", { timeout: 60000 });
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");

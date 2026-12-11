@@ -29,16 +29,21 @@ pub mod ice_ground;
 pub mod impacts;
 pub mod kept;
 pub mod landforms;
+pub mod measured;
 pub mod named;
+pub mod ocean_cover;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;
+pub mod rays;
 pub mod regimes;
 pub mod scenario;
 pub mod site;
 pub mod sketch;
+pub mod solids;
 pub mod stains;
 pub mod starlight;
+pub mod streaks;
 pub mod survey;
 pub mod top_layer;
 pub mod tubes;
@@ -221,6 +226,23 @@ impl SurfaceSettings {
         }
         Ok(s)
     }
+}
+
+/// SD3: surface settings through the settings door (key `surface`, floor
+/// base-surface; the climate inside from `climate`, floor base-climate).
+impl sse_physics::Settings for SurfaceSettings {
+    const KEY: &'static str = "surface";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        SurfaceSettings::from_packs(stack)
+    }
+}
+
+/// The surface settings in force (the settings door): the stack's
+/// `surface` block, base-surface's where it carries none; the built-in
+/// settings outside a call. Parsed once per physics. Compiled code reads
+/// these; `scenario::settings()` is the built-in pack's, for tests and goldens.
+pub fn settings() -> std::sync::Arc<SurfaceSettings> {
+    sse_physics::read::<SurfaceSettings>()
 }
 
 /// The quantities a rule may test, all evaluated at one date.
@@ -709,7 +731,23 @@ impl Ctx<'_> {
                 let glow = |t| crate::giant_field::glow_k(self.b, albedo, t, true);
                 match (heat, glow(t_gyr), glow(self.b.age_gyr)) {
                     (true, Some(then), Some(now)) => t_surface_k * then / now,
-                    _ if l_now > 0.0 => t_surface_k * m::pow((l / l_now).max(0.0), 0.25),
+                    // The bare temperature then over now, from the block in
+                    // force (BE6), so an edited working moves the ratio too.
+                    _ if l_now > 0.0 => {
+                        let d = crate::starlight::star_place(self.b).map_or(1.0, |p| p.d_au);
+                        let bare = |l| {
+                            sse_physics::warmth::bare_k(
+                                crate::starlight::stars_w_m2(&[(l, d)]),
+                                albedo,
+                            )
+                        };
+                        let now = bare(l_now);
+                        if now > 0.0 {
+                            t_surface_k * bare(l) / now
+                        } else {
+                            *t_surface_k
+                        }
+                    }
                     _ => *t_surface_k,
                 }
             }
@@ -724,13 +762,13 @@ impl Ctx<'_> {
             } => {
                 let fits = self.fits.as_ref().expect("fits for a star climate");
                 let age = formed_myr + t_gyr * 1000.0;
-                let l = life.state_at(fits, age).luminosity;
-                let mut flux = l / (a_au * a_au);
+                let mut stars = vec![(life.state_at(fits, age).luminosity, *a_au)];
                 for o in others {
-                    flux += o.life.state_at(fits, age).luminosity / (o.d_au * o.d_au);
+                    stars.push((o.life.state_at(fits, age).luminosity, o.d_au));
                 }
+                // BE6: the bare temperature from the block in force.
                 let t_eq =
-                    278.6 * m::pow(flux.max(0.0), 0.25) * m::pow((1.0 - albedo).max(0.0), 0.25);
+                    sse_physics::warmth::bare_k(crate::starlight::stars_w_m2(&stars), *albedo);
                 // GH1: a giant's own heat warms it as well as its star.
                 crate::giant_field::warmed_k(self.b, *albedo, t_gyr, t_eq) + greenhouse_k
             }
@@ -1075,13 +1113,17 @@ fn classify(
     (timeline, events, s.rules[cur].regime.clone())
 }
 
-pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
-    let mut cx = ctx_of(s, b);
+/// A world's envelope before its heat history is worked out: what
+/// [`envelope_fresh`] builds first and then refines with the history. Its
+/// [`BEFORE_HISTORY`] fields are final here (the history never changes
+/// them); the rest are the first pass's.
+fn before_history<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> (SurfaceEnvelope, Ctx<'a>) {
+    let cx = ctx_of(s, b);
     let age = b.age_gyr.max(0.0);
     let (timeline, events, regime) = classify(s, b, &cx);
     let def = &s.regimes[&regime];
     let r = b.radius_earth * R_EARTH_M;
-    let mut env = SurfaceEnvelope {
+    let env = SurfaceEnvelope {
         address: b.address.clone(),
         label: b.label.clone(),
         kind: def.kind.clone(),
@@ -1104,6 +1146,54 @@ pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
         core: None,
         tide_orbit: b.tide_orbit.clone(),
     };
+    (env, cx)
+}
+
+/// The envelope fields its heat history never changes: [`envelope_before`]
+/// gives them exactly as [`envelope`] does, without the history (the costly
+/// part of a world's envelope).
+pub const BEFORE_HISTORY: [&str; 6] = [
+    "address",
+    "label",
+    "reference_radius_m",
+    "gravity_m_s2",
+    "locked",
+    "t_surface_now_k",
+];
+
+/// Every field of a world's envelope as it is written out (`core` and
+/// `tide_orbit` only where it has them): a key under one of these is the
+/// envelope's; any other key of a surface record is added beside it.
+pub const ENVELOPE_FIELDS: [&str; 17] = [
+    "address",
+    "label",
+    "kind",
+    "reference_radius_m",
+    "gravity_m_s2",
+    "regime_now",
+    "regime_label",
+    "dial",
+    "speculative",
+    "source",
+    "locked",
+    "tidal_w_m2",
+    "t_surface_now_k",
+    "timeline",
+    "events",
+    "core",
+    "tide_orbit",
+];
+
+/// A world's envelope with no heat history worked out: only its
+/// [`BEFORE_HISTORY`] fields are the envelope's own (a narrow read such as
+/// Reach it's "locked" test needs no more).
+pub fn envelope_before(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    before_history(s.envelope_settings(), b).0
+}
+
+pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
+    let (mut env, mut cx) = before_history(s, b);
+    let r = env.reference_radius_m;
     // HF4c.1: the history heats the world by its own tidal response at each
     // step's state; a measured heat, where given, heats it instead, and past
     // spans add to either.
@@ -1361,6 +1451,8 @@ pub fn envelopes_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<SurfaceEnvelope
 #[cfg(test)]
 mod atlas_tests;
 #[cfg(test)]
+mod cave_rows_tests;
+#[cfg(test)]
 mod caves_tests;
 #[cfg(test)]
 mod core_tests;
@@ -1377,9 +1469,13 @@ mod impacts_tests;
 #[cfg(test)]
 mod land_tests;
 #[cfg(test)]
+mod measured_tests;
+#[cfg(test)]
 mod plates_tests;
 #[cfg(test)]
 mod regimes_tests;
+#[cfg(test)]
+mod solids_tests;
 #[cfg(test)]
 mod starlight_tests;
 #[cfg(test)]

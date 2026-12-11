@@ -77,6 +77,20 @@ test("Io's sulphur comes from its measured reflectance (MP36): bright and yellow
   assert.match(stainNote("Io", [{ kind: "sulphur", material_id: "sulfur", share: 1, why: "…" }], [h]), /sulphur 100% \(its measured reflectance\)/);
 });
 
+test("Io's plume colours from the sheet (L5): SO2 frost is white, short-chain sulphur is red", () => {
+  const rows = sheet.provides.reference.mixtures as { id: string }[];
+  const frost = indexTableOf(rows.find((m) => m.id === "so2-frost"))!;
+  const red = indexTableOf(rows.find((m) => m.id === "sulfur-short-chain"))!;
+  assert.ok(frost && red, "both rows carry a refractive index");
+  // SO2 ice is clear in the visible (its edge is at 330 nm): a frost of it is near white.
+  const f = seenColour(frost, 100);
+  assert.ok(f.albedo > 0.85, `${f.albedo}`);
+  assert.ok(Math.max(...f.rgb) - Math.min(...f.rgb) < 0.05, `${f.rgb}`);
+  // S3 and S4 absorb from 380 to 590 nm and pass the red: red well over green and blue, not yellow.
+  const r = seenColour(red, 10);
+  assert.ok(r.rgb[0] > 2 * r.rgb[1] && r.rgb[0] > 2 * r.rgb[2], `${r.rgb}`);
+});
+
 test("tiles for the Body globe and the Land screen carry the stain in ground_rgb; covered samples keep theirs", async () => {
   const k = { readMatter: async ({ id }: { id?: string }) => (id === "sulfur" ? { ok: true as const, value: { row: sulfurRow } } : { ok: false as const, message: "no row" }) };
   const stains = await readStains(k, { stains: [{ kind: "sulphur", material_id: "sulfur", share: 0.7, why: "…" }, { kind: "tholin", material_id: "nothing", share: 0.2, why: "…" }] });
@@ -156,5 +170,5 @@ test("PQ19: the air's rust lies on the dust mantle; rock the wind sweeps bare ke
   const [whole] = stainTiles([plain], [h]);
   assert.deepEqual(sampleColour(whole!, 0, 1), b, "no dust channel reads as fully mantled");
   // The note says where the rust lies.
-  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% on its dust, 0% on rock the wind sweeps bare/);
+  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% where a mantle lies, 0% on bare rock/);
 });

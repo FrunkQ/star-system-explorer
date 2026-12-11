@@ -62,13 +62,14 @@ fn built_ins_decide_as_the_chart_room_does() {
             .contains("value is required")
     );
     assert!(bad(json!({"kind": "grant", "address": "u:t/a:1", "audience": "v", "view": null, "default": true, "at_yr": 0})).contains("cannot be taken back"));
-    assert!(bad(json!({"kind": "stack_packs", "packs": [{"id": "x"}]})).contains("sse.pack/1"));
+    assert!(bad(json!({"kind": "stack_packs", "packs": [{"id": "x"}]})).contains("sse.pack/2"));
     assert!(bad(json!({"kind": "scan_toggle", "address": "u:t/a:1", "audience": "v", "at_yr": 0, "extra": 1})).contains("unknown field"));
-    // The translation is the chart room's intentToRequest.
+    // The translation the chart room used (intentToRequest) keeps a year's fraction to the second: 2.5 years is two
+    // and a half, not three (the kernel's copy rounded to whole years until the one intent system).
     let r = to_request(&json!({"kind": "set_value", "address": "u:t/a:1", "field": "name", "value": "Tarn", "at_yr": 2.5}), "gm", 0).unwrap();
     assert_eq!(
         r,
-        json!({"op": "set_authored", "edit": {"address": "u:t/a:1", "field": "name", "value": "Tarn", "occurred_at_s": 3 * YEAR_S, "impossible": false}})
+        json!({"op": "set_authored", "edit": {"address": "u:t/a:1", "field": "name", "value": "Tarn", "occurred_at_s": 2 * YEAR_S + YEAR_S / 2, "impossible": false}})
     );
     let r = to_request(
         &json!({"kind": "grant", "address": "u:t/a:1", "audience": "v", "view": null, "at_yr": 1}),
@@ -94,6 +95,27 @@ fn built_ins_decide_as_the_chart_room_does() {
         decide(&reg, &vesh, &note(json!("everyone")), None),
         Decision::AskGm
     );
+}
+
+/// The gates are declared once, here in the kernel, and judged only here (the one intent system: the screens ask
+/// `send_intent`, they keep no copy). Every built-in kernel kind has a row.
+#[test]
+fn every_built_in_kind_has_a_gate() {
+    let reg = IntentRegistry::default();
+    for k in &reg.kinds {
+        assert!(
+            GATES.iter().any(|(n, _, _)| *n == k.doc.kind),
+            "{} has no gate",
+            k.doc.kind
+        );
+    }
+    for (n, g, why) in GATES {
+        assert_eq!(
+            *g == IntentGate::Gm,
+            !why.is_empty(),
+            "{n}: a gm gate says why"
+        );
+    }
 }
 
 #[test]
@@ -192,7 +214,9 @@ fn pack_kinds_validity_and_program_seats() {
     // A program never holds GM authority, nor sends session kinds.
     let mut boss = drone.clone();
     boss.authority = Authority::Gm;
-    assert!(check_seats(&reg, &[boss])[0].contains("never has GM authority"));
+    assert!(check_seats(&reg, &[boss])
+        .iter()
+        .any(|l| l.contains("never has GM authority")));
     let mut packer = drone.clone();
     packer.may_send.push("stack_packs".into());
     let r = decide(
@@ -279,4 +303,102 @@ fn seats_queue_and_answers_fold_from_the_record() {
         r2.head()
     };
     assert_eq!(again, record.head());
+}
+
+/// The one intent system translates every built-in kind the screens send (they keep no copy of their own): the SV
+/// fixture's changes become its requests exactly, names and writes become their ops, and an exact `at_s` written out
+/// wins over `at_yr`.
+#[test]
+fn every_screen_kind_becomes_its_kernel_request() {
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/sv/known-to.json"
+    );
+    let fx: J = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let reg = IntentRegistry::default();
+    let gm = Seat::gm(&reg);
+    let mut table = Seat::table();
+    table.may_send = vec!["set_known".into()];
+    for c in fx["changes"].as_array().unwrap() {
+        assert_eq!(to_request(&c["intent"], "gm", 0).unwrap(), c["request"]);
+        assert_eq!(decide(&reg, &gm, &c["intent"], None), Decision::Apply);
+        assert!(matches!(
+            decide(&reg, &table, &c["intent"], None),
+            Decision::Refuse { .. }
+        ));
+    }
+    let r = |i: J| to_request(&i, "gm", 0).unwrap();
+    let rename = json!({"kind": "rename", "address": "u:k/sys:1/body:3", "layer": "local_vesh", "text": " Zakqu ", "at_yr": 4.6e9});
+    assert_eq!(reg.check(&rename).map(|_| ()), Ok(()));
+    assert_eq!(r(rename.clone())["text"], "Zakqu");
+    let mut gone = rename.clone();
+    gone["text"] = J::Null;
+    assert!(
+        r(gone).get("text").is_none(),
+        "null takes the typed name away"
+    );
+    let mut bad = rename.clone();
+    bad["layer"] = "Local Vesh".into();
+    assert!(reg.check(&bad).unwrap_err().contains("layer"));
+    let naming = json!({"kind": "set_naming", "address": "u:k/sys:1", "layer": "common", "scheme": "vesh", "of_kind": "moon", "at_yr": 4.6e9});
+    let n = r(naming);
+    assert_eq!(n["op"], "set_naming");
+    assert_eq!(n["kind"], "moon");
+    assert_eq!(n["at_s"], years_to_seconds(4.6e9));
+    // The campaign's now at a cosmic date travels as exact digits and arrives exact.
+    let w =
+        json!({"kind": "write", "op": "set_campaign_now", "ask": {"at_s": "435494880000000123"}});
+    assert_eq!(reg.check(&w).map(|_| ()), Ok(()));
+    assert_eq!(
+        r(w),
+        json!({"op": "set_campaign_now", "at_s": 435_494_880_000_000_123i64})
+    );
+    // A paste and a cut.
+    let e = json!({"address": "u:k/sys:1/body:3", "field": "name", "value": "Tarn"});
+    let paste = json!({"kind": "set_values", "edits": [e], "at_yr": 1.5, "evidence": "catalogued", "source": "doi:10.1/x"});
+    assert_eq!(reg.check(&paste).map(|_| ()), Ok(()));
+    assert_eq!(
+        r(paste),
+        json!({"op": "set_authored_batch", "edits": [e], "occurred_at_s": YEAR_S + YEAR_S / 2, "evidence": "catalogued", "source": "doi:10.1/x"})
+    );
+    let mut uncited =
+        json!({"kind": "set_values", "edits": [e], "at_yr": 0, "evidence": "catalogued"});
+    assert!(reg.check(&uncited).unwrap_err().contains("source"));
+    uncited["edits"] = json!([]);
+    assert!(reg.check(&uncited).unwrap_err().contains("at least one"));
+    assert_eq!(
+        r(json!({"kind": "withdraw", "address": "u:k/sys:1/body:3", "at_yr": 0})),
+        json!({"op": "withdraw", "address": "u:k/sys:1/body:3", "at_s": 0, "others": "take"})
+    );
+    // An exact second, written out, wins over the year.
+    let mut sk = fx["changes"][0]["intent"].clone();
+    sk["at_s"] = "435494880000000123".into();
+    assert_eq!(r(sk)["at_s"], 435_494_880_000_000_123i64);
+    // A sealed or shared table never pastes; the GM always may.
+    let mut shared = Seat::table();
+    shared.may_send = vec!["set_value".into()];
+    let one = json!({"kind": "set_values", "edits": [e], "at_yr": 0});
+    assert!(matches!(
+        decide(&reg, &shared, &one, None),
+        Decision::Refuse { .. }
+    ));
+    assert_eq!(decide(&reg, &gm, &one, None), Decision::Apply);
+}
+
+#[test]
+fn an_optional_field_left_out_is_not_a_panic() {
+    // `rename`'s layer is optional: leaving it out must be judged, not crash.
+    let b = IntentRegistry::default();
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0,"text":"Hope Mesa"});
+    assert!(b.check(&i).is_ok(), "{:?}", b.check(&i).err());
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0});
+    assert!(b.check(&i).is_ok(), "{:?}", b.check(&i).err());
+}
+
+#[test]
+fn an_optional_field_left_out_still_becomes_a_request() {
+    let i = serde_json::json!({"kind":"rename","address":"u:t/sys:0/body:2","at_yr":0});
+    let r = to_request(&i, "gm", 0).unwrap();
+    assert_eq!(r["op"], "rename");
+    assert!(r.get("text").is_none() && r.get("layer").is_none(), "{r}");
 }

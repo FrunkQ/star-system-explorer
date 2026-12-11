@@ -258,8 +258,16 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
     let body: sse_core::Address = "u:test/sys:0/body:1".parse().expect("address");
     let seed = Seed::from_text("labels");
     let lab = Labeller::new(&s.features, &seed, &body, &t);
-    let size = |v: f64| move |f: &str| (f == "size_m").then_some(v);
-    let a = lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0));
+    // A feature's numbers: size, and prominence (height over the land's own
+    // bumps at its size).
+    let at = |size: f64, prom: f64| {
+        move |f: &str| match f {
+            "size_m" => Some(size),
+            "prominence" => Some(prom),
+            _ => None,
+        }
+    };
+    let a = lab.label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0));
     assert_eq!(a.id, "butte@2.18.5.7");
     assert!(
         a.address.ends_with("feature:butte@2.18.5.7"),
@@ -267,17 +275,41 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
         a.address
     );
     assert!(a.name.ends_with(" Butte") && a.notable, "{a:?}");
+    // Nothing is known without a charted world.
+    assert!(!a.known, "{a:?}");
     // The same feature from any read: the same label.
     assert_eq!(
         a,
-        lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0))
+        lab.label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0))
     );
+    // Prominence, not size, makes it notable: a big feature that barely
+    // stands out from its land is not marked.
+    let flat = lab.label("butte", Some("flat-top"), "2.18.5.8", at(5000.0, 1.0));
+    assert!(!flat.notable, "{flat:?}");
     // A row with no labels entry: "<word> <row name>", the default rule.
-    let y = lab.label("yardang", Some("ridge"), "2.18.1.1", size(500.0));
+    let y = lab.label("yardang", Some("ridge"), "2.18.1.1", at(500.0, 0.5));
     assert!(y.name.ends_with(" Yardang") && !y.notable, "{y:?}");
     // A kind nobody listed still gets a label (a pack's new kind).
-    let g = lab.label("geyser-field", None, "0.12.3.4", size(1500.0));
+    let g = lab.label("geyser-field", None, "0.12.3.4", at(1500.0, 3.5));
     assert!(g.notable && !g.name.is_empty(), "{g:?}");
+    // A charted world (a catalogued world's pack fact): from that size up a
+    // feature starts known; caves never (empty charted_by).
+    let charted = Labeller::new(&s.features, &seed, &body, &t).charted(Some(1000.0));
+    assert!(
+        charted
+            .label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0))
+            .known
+    );
+    assert!(
+        !charted
+            .label("yardang", Some("ridge"), "2.18.1.1", at(500.0, 0.5))
+            .known
+    );
+    let tube = charted.label("lava-tube", None, "3.1.2.0", |f| match f {
+        "size_m" | "length_m" => Some(5000.0),
+        _ => None,
+    });
+    assert!(!tube.known && tube.notable, "{tube:?}");
     assert!(is_label_id(&a.id) && !is_label_id("crater-3") && !is_label_id("@x"));
     let mut reg = Register {
         address: body.to_string(),
@@ -298,4 +330,101 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
     assert!(reg.rename(rn("nothing-here")).is_err());
     assert_eq!(reg.name_over(&a.id, None, 4500.0, &a.name), "Hope Mesa");
     assert_eq!(reg.name_over(&y.id, None, 4500.0, &y.name), y.name);
+}
+
+/// Rock layers (research item 3): lava beds thicken as 1/g (yield-strength
+/// flows), regolith is unbedded, and old beds tilt only where plates moved.
+#[test]
+fn rock_layers_follow_each_worlds_own_rock_and_gravity() {
+    let gs = ground::settings();
+    let moon = surveyed("Moon");
+    let wm = GroundWorld::of(&moon, &gs).expect("ground");
+    let lava = wm.character(&sample("lava", 3500.0, 2.0, 0.0), &wm.band(0.0));
+    let l = &gs.layers.materials["lava"];
+    let want = l.bed_m * sse_physics::constant_or_shipped("g0").unwrap() / wm.gravity;
+    assert!(
+        (lava.layer_m - want).abs() < 1e-9 * want,
+        "{} m, want {want}",
+        lava.layer_m
+    );
+    assert!(
+        lava.layer_m > 5.0 * l.bed_m,
+        "the Moon's flows are thicker than Earth's"
+    );
+    assert!(wm
+        .character(&sample("regolith", 3500.0, 2.0, 0.0), &wm.band(0.0))
+        .layer_m
+        .is_nan());
+    // A stagnant lid keeps old beds at their young dip.
+    assert!(!moon.atlas.plates_moved());
+    assert_eq!(lava.dip_deg, l.dip_young_deg);
+    // The packed tiles carry the channels, and a bedded sample has a heading.
+    let k = crate::atlas::TileKey::new(0, 3, 4, 4).unwrap();
+    let t = moon.atlas.build(k);
+    let g = wm.tile(&t);
+    for (name, _) in ground::CHANNELS {
+        assert!(g.channel_bytes(name).is_some(), "{name}");
+    }
+    let bedded = g
+        .layer_dm
+        .iter()
+        .zip(&g.dip_dir)
+        .filter(|(l, _)| **l != ground::NONE16);
+    assert!(bedded.clone().all(|(_, d)| *d != ground::NONE8));
+}
+
+/// `bed_at` is the one answer the bake, the wall bands and the caves read:
+/// these vectors hold the renderer's mirror to the same beds.
+#[test]
+fn beds_match_their_vectors_and_tile_the_column() {
+    let seed = fnv1a32("sse4");
+    let b = ground::bed_at(seed, 0.0, 10.0, 0.6, 0.7, 0.3);
+    let c = ground::bed_at(seed, 123.4, 10.0, 0.6, 0.7, 0.3);
+    let d = ground::bed_at(seed, -55.5, 2.0, 0.5, 0.4, 0.0);
+    assert_eq!(
+        (b.index, b.base_m, b.top_m, b.hardness, b.soluble),
+        (-1, -10.53180518746376, 1.3399693369865417, 1.0, true)
+    );
+    assert_eq!(
+        (c.index, c.base_m, c.top_m, c.hardness, c.soluble),
+        (12, 121.36538672447205, 128.75006860494614, 1.0, true)
+    );
+    assert_eq!(
+        (d.index, d.base_m, d.top_m, d.hardness, d.soluble),
+        (-28, -56.30818161964417, -53.80323840379715, 1.0, false)
+    );
+    // Every height lies in exactly one bed, beds meet edge to edge and
+    // thicknesses stay within ±35% of the bed.
+    let mut last = ground::bed_at(seed, -100.0, 10.0, 0.6, 0.7, 0.3);
+    let mut hard = 0;
+    let mut n = 0;
+    let mut s = -100.0;
+    while s < 2000.0 {
+        let x = ground::bed_at(seed, s, 10.0, 0.6, 0.7, 0.3);
+        assert!(x.base_m <= s && s < x.top_m, "{s} outside {x:?}");
+        let t = x.top_m - x.base_m;
+        assert!((6.5..13.5).contains(&t), "{x:?}");
+        if x.index != last.index {
+            assert_eq!(x.index, last.index + 1);
+            assert_eq!(x.base_m, last.top_m);
+            n += 1;
+            hard += (x.hardness == 1.0) as u32;
+            assert!(x.hardness == 1.0 || (x.hardness - 0.4).abs() < 1e-12);
+        }
+        last = x;
+        s += 0.37;
+    }
+    let share = hard as f64 / n as f64;
+    assert!((0.6..0.8).contains(&share), "hard share {share} of {n}");
+    // The dip heading is smooth: two points 1 km apart on a 3390 km world
+    // differ little; it is a heading in [0, 2π).
+    let p = [0.6f64, 0.0, 0.8];
+    let q = [0.6f64, 1000.0 / 3_390_000.0, 0.8];
+    let (a, e) = (
+        ground::dip_dir_at(seed, p, 8.0),
+        ground::dip_dir_at(seed, q, 8.0),
+    );
+    assert!((0.0..std::f64::consts::TAU).contains(&a));
+    let diff = (a - e).abs().min(std::f64::consts::TAU - (a - e).abs());
+    assert!(diff < 0.05, "{a} vs {e}");
 }

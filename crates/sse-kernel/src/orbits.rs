@@ -18,7 +18,7 @@
 use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
-use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Event, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
@@ -30,7 +30,11 @@ const G: f64 = sse_core::sheet::G;
 pub const MAX_TIMES: usize = 64;
 /// Event kind and root field of the campaign clock.
 pub const CAMPAIGN_NOW: &str = "time.campaign_now";
-pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
+pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now_s";
+/// The campaign's own calendars (a GM's, or a V3 import's), written on the
+/// universe root as one JSON text: `{calendars: [Calendar], shown}`.
+pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
+pub const CAMPAIGN_CALENDARS_FIELD: &str = "campaign.calendars";
 
 type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 type Points = BTreeMap<Address, [f64; 3]>;
@@ -779,8 +783,8 @@ type Read = (
     BTreeMap<Address, MotionNote>,
 );
 
-/// The universe second of J2000.0 for `a`'s system: `time.j2000` on the
-/// top of its host chain (the root star).
+/// The universe second of J2000.0 for `a`'s system, from the anchor fact on
+/// the top of its host chain (the root star).
 fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
     let mut at = a.clone();
     for _ in 0..64 {
@@ -788,10 +792,7 @@ fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
             .get(&at)
             .and_then(|r| r.get(crate::motion::ANCHOR_FIELD))
         {
-            return match v {
-                Value::Int(i) => i64::try_from(*i).ok(),
-                v => num(v).map(|x| m::round(x) as i64),
-            };
+            return crate::motion::anchor_from(v);
         }
         let row = facts.get(&at);
         let up = row
@@ -1220,21 +1221,13 @@ pub fn campaign_now_event(ch: &Chronicle, root: &Address, at_s: i64) -> Result<E
         root.clone(),
         [(CAMPAIGN_NOW_FIELD.to_string(), Value::Int(at_s.into()))].into(),
     );
-    Event::new(EventBody {
-        kind: CAMPAIGN_NOW.into(),
-        subject: vec![root.clone()],
-        occurred_at: UniverseTime::ORIGIN,
-        activated_at: UniverseTime::ORIGIN,
-        recognised_at: ch.next_stamp(),
-        causes: vec![],
-        payload: Payload {
-            set,
-            ..Default::default()
-        },
-        evidence: Evidence::Authored,
-        publisher: Publisher::new("gm", "campaign-clock", "1"),
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    crate::author::seal(crate::author::author_event(
+        CAMPAIGN_NOW,
+        UniverseTime::ORIGIN,
+        ch.next_stamp(),
+        set,
+        Publisher::new("gm", "campaign-clock", "1"),
+    ))
 }
 
 /// The campaign's now, and the event that set it.
@@ -1254,13 +1247,113 @@ pub fn campaign_now(ch: &Chronicle, root: &Address) -> (Option<i64>, Option<Stri
     (at, e.map(|e| e.id.hex()))
 }
 
-/// A pack calendar (`provides.other.calendar`): the kernel checks and
-/// carries it; the UI formats dates with it.
+/// The campaign's own calendars (`set_calendars`): the GM's list and the
+/// one shown. Checked when written.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampaignCalendars {
+    pub calendars: Vec<Calendar>,
+    /// The name of the one the screens show; the first when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+}
+
+impl CampaignCalendars {
+    pub fn check(&self) -> Result<(), String> {
+        let mut names: Vec<&str> = vec![];
+        for c in &self.calendars {
+            c.check().map_err(|e| format!("{}: {e}", c.name))?;
+            if c.name.trim().is_empty() {
+                return Err("a calendar needs a name".into());
+            }
+            if names.contains(&c.name.as_str()) {
+                return Err(format!("two calendars are named {}", c.name));
+            }
+            names.push(&c.name);
+        }
+        if let Some(s) = &self.shown {
+            if !names.contains(&s.as_str()) {
+                return Err(format!("shown names no calendar: {s}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The one shown: `shown`, else the first.
+    pub fn shown(&self) -> Option<&Calendar> {
+        match &self.shown {
+            Some(n) => self.calendars.iter().find(|c| &c.name == n),
+            None => self.calendars.first(),
+        }
+    }
+}
+
+/// The event that writes the campaign's calendars (an empty list clears them).
+pub fn campaign_calendars_event(
+    ch: &Chronicle,
+    root: &Address,
+    cals: &CampaignCalendars,
+) -> Result<Event, Response> {
+    cals.check().map_err(|e| err("bad_request", e))?;
+    let text = serde_json::to_string(cals).map_err(|e| err("bad_request", e.to_string()))?;
+    let mut set = BTreeMap::new();
+    set.insert(
+        root.clone(),
+        [(CAMPAIGN_CALENDARS_FIELD.to_string(), Value::Text(text))].into(),
+    );
+    crate::author::seal(crate::author::author_event(
+        CAMPAIGN_CALENDARS,
+        UniverseTime::ORIGIN,
+        ch.next_stamp(),
+        set,
+        Publisher::new("gm", "campaign-calendars", "1"),
+    ))
+}
+
+/// The campaign's calendars as last written (None when never written or
+/// cleared to an empty list).
+pub fn campaign_calendars(ch: &Chronicle, root: &Address) -> Option<CampaignCalendars> {
+    let e = ch
+        .events()
+        .iter()
+        .rev()
+        .find(|e| e.body.kind == CAMPAIGN_CALENDARS && e.body.subject.first() == Some(root))?;
+    let Value::Text(t) = e
+        .body
+        .payload
+        .set
+        .get(root)?
+        .get(CAMPAIGN_CALENDARS_FIELD)?
+    else {
+        return None;
+    };
+    let c: CampaignCalendars = serde_json::from_str(t).ok()?;
+    (!c.calendars.is_empty()).then_some(c)
+}
+
+/// A calendar that counts a number, not days (V3's RATIO_LINEAR, a
+/// stardate): `units_per_year` units in each year of `year_days` days of
+/// `day_s`, from `epoch_year` at `epoch_s`; written to `digits` places by
+/// the `{value}` token.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ratio {
+    pub units_per_year: f64,
+    #[serde(default)]
+    pub digits: u32,
+}
+
+/// A pack calendar (`provides.other.calendar`), or one the campaign holds
+/// (`set_calendars`): the kernel checks and carries it; the UI formats
+/// dates with it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Calendar {
     pub name: String,
-    /// Universe time of day 1 of year `epoch_year`.
+    /// Day 1 of year `epoch_year`, whole seconds from the universe's present
+    /// (`present_s`, time design section 4): a calendar is a line anchored
+    /// at the present, so a pack never types a universe date (they are past
+    /// 2^53 s, beyond what a web page's numbers hold).
     pub epoch_s: i64,
     #[serde(default)]
     pub epoch_year: i64,
@@ -1283,6 +1376,9 @@ pub struct Calendar {
     /// The month (0-based) that gains the leap day; needed when months and leap are both set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leap_month: Option<usize>,
+    /// Counts a number rather than days (a stardate); see `Ratio`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<Ratio>,
     /// A line for people on how the calendar reads (e.g. Sol today's note
     /// on UTC days counted on TT); carried, never read by the kernel.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1339,6 +1435,11 @@ impl Calendar {
         }
         if self.format.trim().is_empty() {
             return Err("a calendar needs a format".into());
+        }
+        if let Some(r) = &self.ratio {
+            if !(r.units_per_year.is_finite() && r.units_per_year > 0.0) || r.digits > 12 {
+                return Err("ratio: units_per_year positive, digits at most 12".into());
+            }
         }
         if !self.months.is_empty() {
             let sum: u32 = self.months.iter().map(|x| x.days).sum();

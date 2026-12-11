@@ -6,13 +6,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
-import { gmSeat, decide } from "../src/seat.ts";
+import { gmSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../src/p2p.ts";
-import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, type SeatPlan } from "../src/seats.ts";
+import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, seatKeyOf, withEmbed, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
 import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
+
+// Seat ids are minted with random letters (mintSeatId); these tests name theirs.
+const same = (b: string) => b;
 
 const root = new URL("../../../", import.meta.url);
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
@@ -39,11 +42,12 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   const p = defaultPlan();
   assert.ok(isDefaultPlan(p));
   assert.deepEqual(checkSeats(p, { views: VIEWS }), []);
-  const three = addSeat(addSeat(addSeat(p, { label: "Empire: Vesh", fog }), { label: "Empire: Orun", fog }), { label: "Empire: Kel", fog });
+  const three = addSeat(addSeat(addSeat(p, { label: "Empire: Vesh", fog }, same), { label: "Empire: Orun", fog }, same), { label: "Empire: Kel", fog }, same);
   assert.ok(!isDefaultPlan(three));
   assert.deepEqual(three.seats.map((s) => s.id), ["table", "empire-vesh", "empire-orun", "empire-kel"]);
   assert.deepEqual(checkSeats(three, { views: VIEWS }), []);
-  assert.equal(addSeat(three, { label: "Empire: Vesh" }).seats.at(-1)!.id, "empire-vesh-2", "ids stay unique");
+  assert.equal(addSeat(three, { label: "Empire: Vesh" }, same).seats.at(-1)!.id, "empire-vesh-2", "ids stay unique");
+  assert.match(addSeat(three, { label: "Empire: Vesh" }).seats.at(-1)!.id, /^empire-vesh-[0-9a-f]{6}$/, "a new role's id is its slug and six random letters, never the bare slug");
   const bad: SeatPlan = { ...three, seats: [...three.seats, { ...three.seats[1]!, id: "x", audience: "nobody", lens: "nope", sealed: true }] };
   const errs = checkSeats(bad, { views: VIEWS });
   assert.ok(errs.some((e) => /no audience nobody/.test(e)) && errs.some((e) => /no data view nope/.test(e)) && errs.some((e) => /no audience nobody/.test(e)), errs.join("; "));
@@ -52,6 +56,32 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   assert.equal(fogViews({ views: [], campaign: { default_view: "a", before: "a", after: "b" } }), null);
   assert.equal(joinLink("https://v4.example/", "abcd1234"), "https://v4.example/players.html?join=abcd1234");
   assert.equal(joinLink("https://v4.example/", "abcd1234", "empire-vesh", "players.survey.screen.json"), "https://v4.example/players.html?join=abcd1234&seat=empire-vesh&screen=players.survey.screen.json");
+  // The seat key rides in the fragment, never the query, so it stays out of server logs and referrers.
+  const keyed = joinLink("https://v4.example/", "abcd1234", "empire-vesh", undefined, "k".repeat(24));
+  assert.equal(keyed, `https://v4.example/players.html?join=abcd1234&seat=empire-vesh#key=${"k".repeat(24)}`);
+  assert.equal(new URL(keyed).searchParams.get("key"), null);
+  assert.equal(seatKeyOf(new URL(keyed).hash), "k".repeat(24));
+  assert.equal(seatKeyOf(""), undefined);
+  assert.equal(withEmbed(keyed), `https://v4.example/players.html?join=abcd1234&seat=empire-vesh&embed=1#key=${"k".repeat(24)}`);
+  assert.equal(joinLink("https://v4.example/", "abcd1234", "table", undefined, "k".repeat(24)), "https://v4.example/players.html?join=abcd1234", "the table has no key");
+});
+
+test("full control: a role can become another GM screen and back, never the table or a sealed role", () => {
+  let p = addSeat(defaultPlan(), { label: "Second GM" }, (b) => b);
+  p = updateSeat(p, "second-gm", { fullControl: true });
+  const s = p.seats.find((x) => x.id === "second-gm")!;
+  assert.equal(s.authority, "gm");
+  assert.equal(s.audience, "gm");
+  assert.deepEqual(checkSeats(p), [], "a full-control role is a well-formed plan");
+  assert.ok(s.may_send.includes("set_known"), "it may send what the GM sends (the kernel judges it as the GM: intent-parity.test.ts)");
+  p = updateSeat(p, "second-gm", { fullControl: false });
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.authority, "player");
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.audience, "second-gm", "back to its own audience");
+  assert.equal(updateSeat(p, "table", { fullControl: true }).seats.find((x) => x.id === "table")!.authority, "player", "never the table");
+  const sealed = addSeat(defaultPlan(), { label: "Spy", sealed: true }, (b) => b);
+  assert.equal(updateSeat(sealed, "spy", { fullControl: true }).seats.find((x) => x.id === "spy")!.authority, "player", "never a sealed role");
+  const bad = { ...p, seats: p.seats.map((x) => (x.id === "second-gm" ? { ...x, authority: "gm" as const } : x)) };
+  assert.ok(checkSeats(bad).some((e) => /full control sees as gm/.test(e)), "full control with a player's audience is refused");
 });
 
 test("three empires: each seat sees only its own discoveries (state inspection, GM and player side)", async () => {
@@ -72,7 +102,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     assert.ok(everyoneBefore.ok);
 
     let plan = defaultPlan();
-    for (const label of ["Empire: Vesh", "Empire: Orun", "Empire: Kel"]) plan = addSeat(plan, { label, fog, names: true });
+    for (const label of ["Empire: Vesh", "Empire: Orun", "Empire: Kel"]) plan = addSeat(plan, { label, fog, names: true }, same);
     host.setState({ seats: plan.seats });
     for (const i of startIntents(plan, "u:kestrel", 0)) assert.equal((await gm.send(i)).status, "applied");
     const aud = (id: string) => plan.audiences.find((a) => a.id === id)!;
@@ -100,15 +130,16 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     // A Vesh player's own kernel, replaying the GM's events, builds the same Vesh scene and nothing more.
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === "empire-vesh")!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("vesh-1"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    // A seat's link carries its key: the GM's machine joins the screen as that seat only with it.
+    p.join({ id: "scr-vesh-1", name: "Vesh 1", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => p.status.state === "live", "Vesh live");
     assert.equal(p.session!.seat.audience, "empire-vesh");
     assert.deepEqual(await sees(p.session!, "empire-vesh"), [TARN, TARN_A]);
     const two = new PlayerReplica(room.hub("vesh-2"), open, { kernel: version, app: "a", now: () => 0 });
-    two.join();
+    two.join({ id: "scr-vesh-2", name: "Vesh 2", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => two.status.state === "live", "second Vesh window live");
 
     // Taking a discovery back is another event; both Vesh windows follow it in step.
@@ -127,7 +158,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     forger.send({ t: "request", run: "r10", from: "forger", seat: "empire-vesh", id: "x", intent: { kind: "set_value", address: SYS, field: "observe.view.empire-vesh", value: "survey", at_yr: 0 } });
     await until(() => forged !== null, "forged answered");
     assert.equal(forged!.status, "declined");
-    assert.match(forged!.reason!, /game master/);
+    assert.match(forged!.reason!, /not joined/, "a screen that never joined is no seat at all");
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
   }
@@ -145,20 +176,21 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
     const version = await gm.kernelVersion();
     const room = memoryRoom();
-    const plan = addSeat(defaultPlan(), { label: "Survey ship", names: true, autoNames: [TARN] });
+    const plan = addSeat(defaultPlan(), { label: "Survey ship", names: true, autoNames: [TARN] }, same);
     const seat = plan.seats.at(-1)!;
-    assert.deepEqual(decide(seat, { kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }), { action: "apply" }, "inside the scope (moons included)");
-    assert.equal(decide(seat, { kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }).action, "ask_gm");
-    assert.equal(decide(seat, { kind: "set_value", address: TARN, field: "body.mass", value: 1, at_yr: 0 }).action, "ask_gm", "only the named fields");
-    assert.equal(decide({ ...seat, auto_approve: [{ intent: "set_value", scope: [SYS] }] }, { kind: "set_value", address: TARN, field: "observe.view", value: "survey", at_yr: 0 }).action, "refuse");
+    // The one intent rule, in the GM's kernel, for this seat.
+    assert.deepEqual(await gm.judge({ kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }, seat), { action: "apply" }, "inside the scope (moons included)");
+    assert.equal((await gm.judge({ kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }, seat)).action, "ask_gm");
+    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "body.mass", value: 1, at_yr: 0 }, seat)).action, "ask_gm", "only the named fields");
+    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "observe.view", value: "survey", at_yr: 0 }, { ...seat, auto_approve: [{ intent: "set_value", scope: [SYS] }] })).action, "refuse");
 
     const host = new GmHost(gm, room.hub("gm"), { run: "ra", kernel: version, app: "a", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: 0, seats: plan.seats });
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === seat.id)!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("ship"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    p.join({ id: "scr-ship", name: "Ship", role: seat.id }, host.seatKey(seat.id));
     await until(() => p.status.state === "live", "live");
     assert.ok((await p.request({ kind: "set_value", address: TARN, field: "name", value: "Haven", at_yr: 0 })).ok);
     await until(() => p.requests()[0]!.status === "approved" && host.state().seq === 1, "applied without the GM");
@@ -179,7 +211,7 @@ test("a sealed seat's device receives no seed and no unfiltered fact", async () 
     const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
     const version = await gm.kernelVersion();
     const shared = memoryRoom();
-    const plan = addSeat(defaultPlan(), { label: "Empire: Vesh", fog, names: true, sealed: true });
+    const plan = addSeat(defaultPlan(), { label: "Empire: Vesh", fog, names: true, sealed: true }, same);
     const seat = plan.seats.at(-1)!;
     assert.equal(seat.sealed, true);
     assert.deepEqual(checkSeats(plan, { views: VIEWS }), []);
@@ -243,8 +275,8 @@ test("a sealed seat's device receives no seed and no unfiltered fact", async () 
 
 test("the role card (PB7): a role may share another's knowledge; changes keep the seat's id; one layout per role", async () => {
   const { addSeat, defaultPlan, oneLayoutPerRole, updateSeat } = await import("../src/seats.ts");
-  let p = addSeat(defaultPlan(), { label: "Bridge" });
-  p = addSeat(p, { label: "Telescope", audience: "bridge" });
+  let p = addSeat(defaultPlan(), { label: "Bridge" }, same);
+  p = addSeat(p, { label: "Telescope", audience: "bridge" }, same);
   assert.deepEqual(
     p.audiences.map((a) => a.id),
     ["everyone", "bridge"],
@@ -278,7 +310,7 @@ test("the role card (PB7): a role may share another's knowledge; changes keep th
   assert.deepEqual(checkBrand({ name: "Hauler Co", accent: "#c0392b", motto: "Moving cargo since 2240" }), []);
   assert.equal(checkBrand({ name: "Hauler Co", accent: "red", motto: "x".repeat(61) }).length, 2);
   // A seat with two screens becomes two roles sharing its audience.
-  const two = addSeat(defaultPlan(), { label: "Vesh", screens: ["players.screen.json", "players.survey.screen.json"] });
+  const two = addSeat(defaultPlan(), { label: "Vesh", screens: ["players.screen.json", "players.survey.screen.json"] }, same);
   const one = oneLayoutPerRole(two);
   assert.deepEqual(
     one.seats.map((s) => [s.id, s.label, s.audience, s.screens]),

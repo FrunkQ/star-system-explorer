@@ -17,6 +17,7 @@ import { aimAhead, levelSpacing, speedCap, stackPlan, stackSignature, STACK_HALF
 import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
+import { liquidOf, withLiquid } from "../../../renderer/src/liquid-optics.ts";
 
 /** Tiles per request: about a second of kernel time on the sample Sol in the browser, so a click waits at most that. */
 export const FINER_BATCH = 4;
@@ -36,6 +37,8 @@ export const tileBytes = (samples: number) => samples * samples * 48;
 
 /** Keyed `${system}|${body}`: every finer tile read so far (level 0 stays with each screen's own read). */
 const kept = new Map<string, Map<string, SurfaceTile>>();
+/** The kernel's picture key each world's finer tiles were read under (KR2c). */
+const pictures = new Map<string, string | undefined>();
 /** Tiles the kernel refused (no surface there): not asked again this session. */
 const refused = new Set<string>();
 const tileKey = (k: TileKey) => `${k.face}/${k.level}/${k.x}/${k.y}`;
@@ -84,12 +87,16 @@ export function keepSystem(system: string): void {
 
 export interface FinerReader extends Partial<MatterReader> {
   surfaceTilesAt(system: string, body: string, keys: readonly TileKey[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused?: readonly { why: string }[] } | { ok: false; code: string; message: string }>;
+  /** KR2c: the key of what the world's picture is drawn from (`ViewSession.pictureKey`). */
+  pictureKey?(system: string, body: string): Promise<string | undefined>;
 }
 
 /** Tiles as read, with bare ground's measured colour laid on when the session can read the sheet (ground-optics.ts). */
 async function grounded(session: FinerReader, tiles: SurfaceTile[]): Promise<SurfaceTile[]> {
-  if (!session.readMatter) return tiles;
-  return withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address)));
+  // A sea coloured by its own liquid's optics (renderer liquid-optics.ts), as the world's record said when its globe was read.
+  const wet = liquidOf(undefined, tiles[0]?.address);
+  if (!session.readMatter) return withLiquid(tiles, wet);
+  return withLiquid(withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address))), wet);
 }
 
 // ------------------------------------------------------------------ how deep, on this device
@@ -253,6 +260,16 @@ async function pump(): Promise<void> {
       return;
     }
     const key = `${j.system}|${j.body}`;
+    // KR2c: the finer tiles kept are the world's as the kernel's picture key names it; an edit to the world gives a
+    // new key, and its old tiles go (read again for the world as it is now). An edit elsewhere keeps them.
+    const pk = await j.session.pictureKey?.(j.system, j.body);
+    if (pictures.has(key) && pictures.get(key) !== pk) {
+      cache.forget(key);
+      deep.delete(key);
+      for (const r of [...refused]) if (r.startsWith(`${key}|`)) refused.delete(r);
+      if (kept.delete(key)) for (const f of dropListeners) f(key);
+    }
+    pictures.set(key, pk);
     const todo = nextTiles(key, j.level, j.toward, j.px === 0);
     if (!todo.length) {
       jobs.delete(key);
@@ -299,6 +316,7 @@ export const finerSettled = async (): Promise<void> => {
 /** Forget everything (tests). */
 export function resetFiner(): void {
   kept.clear();
+  pictures.clear();
   refused.clear();
   jobs.clear();
   keptSystem = "";

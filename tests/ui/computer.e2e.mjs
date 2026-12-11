@@ -5,20 +5,14 @@
 // real names, one line, the path and burns picture and the three dials; Fly this commits the chosen course through
 // the kernel (commit_flight), Cancel shows the kernel's risk, and the GM's Move puts the ship on Mars, not flown.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 // The shell scrolls inside its own panes, so the console is shot whole as well as the screen.
 const shot = async (page, n) => {
   if (!screens) return;
@@ -36,10 +30,8 @@ try {
   const errors = [];
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base);
-  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-  await gm.locator('[data-door="sol"]').click();
+  collectErrors(gm, errors);
+  await startAt(gm, base, "sol");
   const earthDot = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
   await earthDot.waitFor({ timeout: 20000 });
   await go(gm, "packs");

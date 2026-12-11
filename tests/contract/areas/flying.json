@@ -2,25 +2,7 @@
  {
   "op": "load_stack",
   "packs": [
-   "$pack:base-physics",
-   {
-    "format": "sse.pack/1",
-    "id": "test.flying-parking",
-    "version": "0.1.0",
-    "kind": [
-     "base-physics"
-    ],
-    "kernel_range": "^0.1",
-    "licence": "Apache-2.0",
-    "provides": {
-     "other": {
-      "about": "Area case only: the one nav setting a planned leg's solve reads (base-nav's parking_radii), so this area runs without the whole nav pack.",
-      "nav": {
-       "parking_radii": 1.1
-      }
-     }
-    }
-   }
+   "$pack:base-physics"
   ]
  },
  {
@@ -506,5 +488,20 @@
   "to": "Mercury",
   "window_days": 4000,
   "aim": "hold"
+ },
+ {
+  "op": "fly",
+  "construct": "u:fly/sys:1/ship:roci",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "stops": [
+   {
+    "to": "Mars",
+    "hold_days": 2
+   }
+  ],
+  "depart_s": 63116064000,
+  "at_s": 63115200000,
+  "fixture": "sol"
  }
 ]

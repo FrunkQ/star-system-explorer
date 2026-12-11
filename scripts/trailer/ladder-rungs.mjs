@@ -43,6 +43,59 @@ async function onTheGround(page) {
   await page.waitForSelector("[data-surface][data-phase='down']", { timeout: 300000 });
 }
 
+/** DN5 (PR 1060): from System True, the GM's zoom on down onto a world's ground. Picks True, presses the world, then
+ * keeps pressing Zoom in, waiting at each press while the fact stack lays the levels it has asked for (the tracks
+ * catching up), until the chart hands over to Land over the same spot; then waits for Land's arrival. Puts on `row`
+ * how long the zoom took, how long it waited on the ground being built, and when it handed over and arrived;
+ * `ctx.mark("handover")`, where the caller gives one, marks the hand-over on its timeline. */
+async function comeDown(page, ctx, row = {}, body = "body:2") {
+  const t0 = Date.now();
+  const group = page.locator("[data-view-controls]").getByRole("group", { name: "View style" }).first();
+  const tb = group.getByRole("button", { name: /^True(\b|$)/ }).first();
+  if (await tb.count().catch(() => 0)) await tb.click({ timeout: 5000 }).catch(() => {});
+  const v = page.locator("[aria-roledescription='3D chart']").first();
+  await v.waitFor({ timeout: 60000 });
+  // The world's pin, by its address (its name shows only with labels on).
+  // The camera may be left close in by an earlier zoom: pull back until the world's pin is on screen.
+  const b = v.locator(`[data-body$="/${body}"]`).first();
+  for (let i = 0; i < 40 && !(await b.count()); i++) {
+    await v.getByRole("button", { name: "Zoom out" }).click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  await b.click({ timeout: 30000, force: true });
+  await page.waitForTimeout(1500);
+  const chart = page.locator(".chart").first();
+  let waited = 0;
+  let presses = 0;
+  for (let i = 0; i < 400 && !page.url().includes("~surface"); i++) {
+    const tw = Date.now();
+    for (let k = 0; k < 40; k++) {
+      const live = await chart.getAttribute("data-stack-live", { timeout: 1000 }).catch(() => null);
+      const laid = await chart.getAttribute("data-stack-laid", { timeout: 1000 }).catch(() => null);
+      if (!live || laid === live) break;
+      await page.waitForTimeout(250);
+    }
+    waited += Date.now() - tw;
+    if (page.url().includes("~surface")) break;
+    await v.getByRole("button", { name: "Zoom in" }).click({ timeout: 2000 }).catch(() => {});
+    presses++;
+    await page.waitForTimeout(350);
+  }
+  row.down_presses = presses;
+  row.down_ground_wait_s = Math.round(waited / 100) / 10;
+  if (!page.url().includes("~surface")) {
+    row.note = `no hand-over to Land after ${presses} presses (ground-down ${await v.getAttribute("data-ground-down").catch(() => "-")})`;
+    return;
+  }
+  row.down_handover_s = Math.round((Date.now() - t0) / 100) / 10;
+  ctx.mark?.("handover");
+  const land = page.locator("[data-surface]").last();
+  await land.locator("xpath=self::*[@data-arrived='yes']").waitFor({ timeout: 180000 }).catch(() => (row.note = "Land did not say it had arrived"));
+  row.down_arrived_s = Math.round((Date.now() - t0) / 100) / 10;
+  row.down_over_m = await land.getAttribute("data-hover-m").catch(() => null);
+  row.down_site = await land.getAttribute("data-site").catch(() => null);
+}
+
 /** The first cave opening the kernel's cave survey finds round the cave sites: {lat, lon, what}. Openings are a
  * passage node with an `entrance` (surface-caves-v1) or a passage's `openings` (v2, GU10); both carry lat_deg, lon_deg. */
 async function findOpening(ctx) {
@@ -108,9 +161,9 @@ export const RUNGS = [
   { n: 8, id: "saturn", title: "Saturn and its rings", hash: (c) => world(c, "body:5") },
   { n: 9, id: "phobos", title: "Phobos, a small body", hash: (c) => world(c, "body:3/body:0") },
   { n: 9, id: "sizes", title: "Sizes (Earth beside others)", hash: (c) => world(c, "body:2", "compare") },
-  { n: 10, id: "descent", title: "Coming down, 500 km to 2 km", missing: "you cut from orbit to the site; design thread \"Design the descent from orbit to ground\"" },
+  { n: 10, id: "descent", title: "Coming down onto Earth (zoom from System True)", hash: (c) => `#chart/system/${enc(c.sys)}~system`, prepare: comeDown, waitMs: 300000 },
   { n: 11, id: "ground-mars", title: "Ground at human height, Mars", hash: (c) => world(c, "body:3", "surface", "site=-5.4,137.8&time=midday"), prepare: onTheGround, settleMs: 8000 },
-  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:2", "surface", "site=46.5,8&time=midday"), prepare: onTheGround, settleMs: 8000 },
+  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:2", "surface", "site=27.85,86.925&time=midday"), prepare: onTheGround, settleMs: 8000 },
   { n: 12, id: "cave-mouth", title: "Cave mouth, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: toCaveMouth, settleMs: 8000 },
   { n: 12, id: "cave-inside", title: "Inside a cave, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: intoTheCave, settleMs: 8000 },
   { n: 13, id: "inside-jupiter", title: "Inside a giant, Jupiter", hash: (c) => world(c, "body:4", "surface"), settleMs: 8000 },
@@ -121,7 +174,6 @@ export const RUNGS = [
 // `read_ground_character` with a site and `min_size_m`) round each centre list every labelled feature there; the
 // shoot picks up to `per` of them (`radius_m` only places the stand-off point), notable first and one per kind, and stands south of each looking north (Land faces
 // north on arrival), on the ground and from the drone. Centres are just places to look, not real landmarks.
-export const POI_SCAN = { radius_m: 60000, min_size_m: 400 };
 export const POI_WORLDS = [
   { id: "mars", name: "Mars", body: "body:3", radius_m: 3389.5e3, per: 4, centres: [[18, -133], [-5, -75], [-14, 175]] },
   { id: "moon", name: "The Moon", body: "body:2/body:0", radius_m: 1737.4e3, per: 3, centres: [[8.5, 31.4], [-43, -11], [14.1, -56.8]] },

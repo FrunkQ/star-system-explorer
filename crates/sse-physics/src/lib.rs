@@ -32,39 +32,37 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 mod blocks;
-pub use blocks::{Blocks, SettingEdit, SHIPPED_BY};
+pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
 pub mod table;
+pub mod warmth;
 
-/// `provides.other` keys that can change no worked-out number: words,
-/// credits, how screens look. They are left out of the physics hash, so
-/// adding a name scheme throws away no physics. Anything not listed here
-/// counts as physics: a key wrongly counted costs only a cache refill, a
-/// key wrongly left out would keep a wrong answer.
-pub const NOT_PHYSICS: &[&str] = &[
-    "about",
-    "credits",
-    "holding_cards",
-    "lenses",
-    "names",
-    "notice",
-    "overlays",
-    "views",
-    "vocabulary",
-];
-
-/// Whether a `provides.other` key is part of the physics.
+/// Whether a `provides.other` key is part of the physics: the key table's
+/// `physics` column (settings door SD1, `crates/sse-pack/pack-contents.json`).
+/// Words, credits and how screens look are left out of the physics hash, so
+/// adding a name scheme throws away no physics. A key the table does not
+/// know counts as physics: a key wrongly counted costs only a cache refill,
+/// a key wrongly left out would keep a wrong answer.
 pub fn is_physics_key(key: &str) -> bool {
-    !NOT_PHYSICS.contains(&key)
+    sse_pack::keys::is_physics(key)
 }
+
+mod door;
+pub use door::{floor, read, try_read, with_floor, Settings};
 
 /// The physics in force: built once when a stack loads, never changed.
 pub struct Physics {
     sheet: Arc<Reference>,
     flows: Arc<BTreeMap<String, Flow>>,
-    /// Every `provides.other` block by key: (pack id, value), bottom first.
+    /// Every `provides.other` block by key: (pack id, value), bottom first,
+    /// the declared floor ([`floor`]) under the loaded packs.
     settings: BTreeMap<String, Vec<(String, Value)>>,
+    /// The settings stack in force: the floor's blocks, then the loaded
+    /// packs, bottom first (SD1). What a typed read ([`read`]) parses.
+    stack: Arc<Vec<PackManifest>>,
+    /// Typed settings parsed once from `stack` ([`read`]), by type name.
+    typed: Mutex<BTreeMap<&'static str, Arc<dyn Any + Send + Sync>>>,
     blocks: Arc<Blocks>,
     /// Values worked out once from this physics ([`memo`]); they die with it.
     memo: Mutex<BTreeMap<&'static str, Arc<dyn Any + Send + Sync>>>,
@@ -88,7 +86,8 @@ struct HashInput<'a> {
     sheet: &'a BTreeMap<String, BTreeMap<String, serde_json::Map<String, serde_json::Value>>>,
     units: Vec<&'a sse_core::quantity::Unit>,
     kinds: Vec<&'a sse_core::QuantityKind>,
-    blocks: &'a str,
+    /// The library in force ([`Blocks::hash`], ER3a).
+    blocks: String,
     flows: BTreeMap<&'a str, &'a sse_flow::FlowDoc>,
     boxes: &'a BTreeMap<String, sse_flow::BoxDoc>,
     settings: BTreeMap<&'a str, Vec<&'a Value>>,
@@ -98,26 +97,9 @@ struct HashInput<'a> {
     block_edits: Vec<(&'a str, &'a sse_pack::BlockEdit)>,
 }
 
-/// The hash of the shipped block library: every formula file's text and
-/// every block's id. It is the same on every device (no physics edit can
-/// reach it until ER3 loads blocks from the stack).
-pub fn blocks_hash() -> &'static str {
-    static H: OnceLock<String> = OnceLock::new();
-    H.get_or_init(|| {
-        let ids: Vec<String> = sse_atoms::atoms()
-            .iter()
-            .map(|a| format!("{}@{}", a.decl().id, a.decl().version))
-            .collect();
-        let files: Vec<(&str, &str)> = sse_atoms::formulas::files();
-        ContentHash::of(&(files, ids))
-            .expect("the block library hashes")
-            .hex()
-    })
-}
-
 impl Physics {
     /// The physics before any stack has loaded: the given sheet (usually
-    /// empty), the shipped blocks, no flows and no settings.
+    /// empty), the shipped blocks, no flows, and the settings of the floor.
     pub fn bare(sheet: Arc<Reference>) -> Self {
         Self::build_with(
             &[],
@@ -152,8 +134,11 @@ impl Physics {
         flows: Arc<BTreeMap<String, Flow>>,
         blocks: Arc<Blocks>,
     ) -> Self {
+        // SD1: the declared floor sits under every stack, so a key no loaded
+        // pack carries reads the built-in block, as every op did by hand.
+        let stack: Arc<Vec<PackManifest>> = Arc::new(door::with_floor(packs));
         let mut settings: BTreeMap<String, Vec<(String, Value)>> = BTreeMap::new();
-        for p in packs {
+        for p in stack.iter() {
             for (k, v) in &p.provides.other {
                 settings
                     .entry(k.clone())
@@ -170,7 +155,7 @@ impl Physics {
                 .iter()
                 .flat_map(|p| &p.provides.quantity_kinds)
                 .collect(),
-            blocks: blocks_hash(),
+            blocks: blocks.hash().hex(),
             flows: resolved
                 .map(|r| r.flows.iter().map(|(k, f)| (k.as_str(), &f.doc)).collect())
                 .unwrap_or_default(),
@@ -190,6 +175,8 @@ impl Physics {
             sheet,
             flows,
             settings,
+            stack,
+            typed: Mutex::new(BTreeMap::new()),
             blocks,
             memo: Mutex::new(BTreeMap::new()),
             hash,
@@ -198,7 +185,8 @@ impl Physics {
 
     /// The physics hash: covers only what can change a worked-out number
     /// (the sheet's tables, units and kinds, the blocks, flows and boxes,
-    /// and every settings block not in [`NOT_PHYSICS`]).
+    /// and every settings block the key table counts as physics, the
+    /// floor's included, so a change to a built-in block changes it).
     pub fn hash(&self) -> ContentHash {
         self.hash
     }
@@ -242,7 +230,7 @@ impl Physics {
     }
 
     /// A settings block as this stack has it: the topmost pack's
-    /// `provides.other.<key>`.
+    /// `provides.other.<key>`, the floor's when no loaded pack carries it.
     pub fn settings(&self, key: &str) -> Option<&Value> {
         self.settings
             .get(key)
@@ -255,7 +243,13 @@ impl Physics {
         self.settings.get(key).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    /// The settings keys this stack provides.
+    /// The settings stack in force: the floor's blocks, then the loaded
+    /// packs, bottom first. A crate's `from_packs(stack)` loader reads this.
+    pub fn stack(&self) -> &[PackManifest] {
+        &self.stack
+    }
+
+    /// The settings keys this stack provides (the floor's included).
     pub fn settings_keys(&self) -> impl Iterator<Item = &str> {
         self.settings.keys().map(String::as_str)
     }
@@ -276,8 +270,8 @@ fn shipped_blocks() -> Arc<Blocks> {
     B.get_or_init(|| Arc::new(Blocks::shipped())).clone()
 }
 
-/// The physics outside any call: no sheet, no flows, no settings, the
-/// shipped blocks. What [`run`], [`registry`] and [`memo`] use in a test or
+/// The physics outside any call: no sheet, no flows, the floor's settings,
+/// the shipped blocks. What [`run`], [`registry`] and [`memo`] use in a test or
 /// a tool that runs no kernel call.
 fn shipped() -> Arc<Physics> {
     static P: OnceLock<Arc<Physics>> = OnceLock::new();
@@ -391,11 +385,12 @@ pub fn row_number(row: &serde_json::Map<String, serde_json::Value>, path: &[&str
         .or_else(|| x.as_f64())
 }
 
-/// A settings block in force (the topmost pack's `provides.other.<key>`);
-/// none outside a call or when the stack has none. The door for a new
-/// settings read: parse it as the crate's own `from_packs` does.
+/// A settings block in force as raw data (the topmost pack's
+/// `provides.other.<key>`, the floor's when no loaded pack carries it; the
+/// floor's outside a call). A compiled reader wants [`read`] instead, which
+/// parses once per physics.
 pub fn settings(key: &str) -> Option<Value> {
-    now().and_then(|p| p.settings(key).cloned())
+    in_force().settings(key).cloned()
 }
 
 /// A guard that puts `p` in force (only this object, not the two older
@@ -433,6 +428,9 @@ pub fn with<R>(p: &Arc<Physics>, c: Constants, f: impl FnOnce() -> R) -> R {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod door_tests;
 
 #[cfg(test)]
 mod block_tests;

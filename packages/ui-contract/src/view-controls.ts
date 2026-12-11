@@ -8,6 +8,7 @@ import { DEFAULT_MIX, deviceMaxLayers, fitMix, readMix, type CompositeLayer, typ
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
+import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraSetting } from "./camera.ts";
 import { DEFAULT_LENS, EYE_LENS, MAG_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
@@ -28,15 +29,19 @@ export const HUD_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
  * off leaves black space, for a clean subject. A presentation choice beside the HUD, kept on a postcard with it. */
 export const SKY_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
 export const WHY_NO_SKY = "The sky behind is drawn in True only, where the view draws it";
-/** How True is exposed (visual polish design 16.7, Alex 24 Nov: "long exposure on by default"): a long exposure that
- * lifts faint light (the sky's stars, aurorae) by one stated ratio beside the sunlit worlds, a composite that says so,
- * or the eye's single exposure, where beside a sunlit world the stars fade as they really do. */
+/** How True's faint light is drawn (visual polish design 16.7): at its true brightness ("eye"), where beside a sunlit
+ * world the stars fade as they really do, or lifted by one stated ratio ("long", a composite that says so). The views
+ * now draw "eye" always (Alex 9 Dec 2026 chose it over 24 Nov's "long exposure on by default"); the lift folded into
+ * the camera (camera.ts), whose long shutter brings faint light out for real, so True offers one camera control, not
+ * two. "long" stays a look recipe's setting (passes.ts) and the words for a picture that was made at one. */
 export type ViewExposure = "long" | "eye";
 export const VIEW_EXPOSURES: readonly ViewExposure[] = ["long", "eye"];
 export const EXPOSURE_WORDS: Record<ViewExposure, string> = { long: "Long exposure", eye: "Eye" };
 /** The exposure amount in True (design 3.7): stops either side of what the exposure gives, each doubling or halving the light. */
-export const EV_STOPS: readonly number[] = [-2, -1, 0, 1, 2];
-export const evWords = (ev: number): string => (ev === 0 ? "As exposed" : `${ev > 0 ? "+" : "\u2212"}${Math.abs(ev)} stop${Math.abs(ev) === 1 ? "" : "s"}`);
+/** Compensation steps (camera.ts COMP_STEPS: thirds of a stop from −6 to +6). */
+export const EV_STOPS: readonly number[] = COMP_STEPS;
+const onStep = (steps: readonly number[], v: unknown): number | undefined => (typeof v === "number" ? steps.find((x) => Math.abs(x - v) < 1e-3 * Math.max(1e-3, Math.abs(x))) : undefined);
+export const evWords = (ev: number): string => (ev === 0 ? "As exposed" : compWords(ev));
 /** Raised relief (design 3.0; world pictures design WP4): how many times slopes are steepened for shading only; heights
  * never change. 1 is true slopes, the default everywhere. */
 export const RELIEF_TIMES: readonly number[] = [1, 2, 5, 10];
@@ -154,13 +159,16 @@ export interface ViewChoice {
   /** Counts the times a fixed "Seen from" was picked (re-picking the one shown counts too): each pick puts the camera
    * back at that framing, undoing free look, zoom and slide (Alex, 24 Nov). A view watches the number, not its value. */
   framed?: number;
-  /** How True is exposed; a long exposure when left out (where the view draws one). */
-  exposure?: ViewExposure;
   /** The magnetic field drawn round each world, in any style (Mag): a diagram, not a light, so not a lens. Left out:
    * on when the lens kept is Mag (choices from before 1 Dec 2026), else off. */
   field?: boolean;
-  /** True only: stops either side of the exposure (EV_STOPS); 0 when left out. */
+  /** True only: the camera's compensation in auto, stops (EV_STOPS, thirds from −6 to +6); 0 when left out. */
   ev?: number;
+  /** True only: the camera's setting (camera.ts); Auto when left out (Alex, 9 Dec 2026: auto is built in, views open
+   * in it). */
+  camera?: "eye" | "manual";
+  /** True only: Manual's shutter time, seconds (camera.ts SHUTTER_STEPS). */
+  shutter_s?: number;
   /** True only: raised relief, times slopes are steepened for shading (RELIEF_TIMES); true slopes when left out. */
   relief?: number;
   /** Wireframe's look (WF1, wire-look.ts): Lines when left out. One device preference, laid over every recalled view
@@ -196,7 +204,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook };
+export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -223,7 +231,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
@@ -275,7 +283,10 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const chosen = chosenLens(choice);
   const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && lensDrawn(l, style, drawable, compositeWhy);
   const plain = viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!;
-  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
+  // Human eye sees visible light as a person does, whatever sensor was chosen (camera bar, Desk A: the eye holds the
+  // sensor at Visible); the chosen one is kept for when the camera leaves the eye.
+  const asEye = lensOn && choice.camera === "eye";
+  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : asEye ? viewLensById(EYE_LENS)! : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
   let layers: CompositeLayer[] = [];
   let composite = false;
   if (lensBand(lens) === COMPOSITE) {
@@ -292,24 +303,23 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const honest = lensHonesty(lens);
   const stepped = composite ? [...new Set(layers.map((l) => stepOf(l.band)).filter((s): s is LensStep => !!s && s !== "full"))] : step && step !== "full" ? [step] : [];
   const line = !lensOn || fieldOn || lens.mode === "symbols" ? "" : [lens.name, honest ? HONESTY_WORDS[honest] : null, ...stepped.map((s) => STEP_WORDS[s])].filter(Boolean).join(" · ");
-  // A long exposure is a True picture's choice; the diagrams draw their own stars or none.
-  const longWhy = style !== "true" ? "A long exposure is for True" : spec.long === true ? undefined : (spec.long ?? "True here does not draw the sky's stars yet");
-  const exposures: ViewOption<ViewExposure>[] = VIEW_EXPOSURES.map((e) => ({ value: e, label: EXPOSURE_WORDS[e], ...(e === "long" && longWhy ? { unavailable: longWhy } : {}) }));
-  const shownExposure: ViewExposure = choice.exposure !== "eye" && !longWhy ? "long" : "eye";
+  // Faint light at its true brightness: the lift folded into the camera (ViewExposure).
+  const shownExposure: ViewExposure = "eye";
   // The Sky switch is offered where True draws the sky behind and can leave it out (`spec.sky`); elsewhere it is
   // listed quiet. Off only by choice: where it is not offered it reads on, so nothing is hidden by a switch not shown.
   const skyWhy = style !== "true" ? WHY_NO_SKY : spec.sky === true ? undefined : (spec.sky ?? WHY_NO_SKY);
   const skies: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: SKY_WORDS[v], ...(skyWhy ? { unavailable: skyWhy } : {}) }));
   const shownSky = skyWhy ? true : choice.sky !== false;
   // The amount and the relief are True's, with the lens (design 3.0, 3.7). Relief shows only where the view shades by it.
-  const ev = lensOn && typeof choice.ev === "number" && EV_STOPS.includes(choice.ev) ? choice.ev : 0;
+  const ev = lensOn ? (onStep(EV_STOPS, choice.ev) ?? 0) : 0;
+  const manual = lensOn && choice.camera === "manual" && onStep(SHUTTER_STEPS, choice.shutter_s) !== undefined;
+  const camera: CameraSetting = { mode: manual ? "manual" : lensOn && choice.camera === "eye" ? "eye" : "auto", comp_ev: ev, shutter_s: manual ? onStep(SHUTTER_STEPS, choice.shutter_s)! : 1 / 125 };
   const reliefOn = lensOn && spec.relief === true;
   const relief = reliefOn && typeof choice.relief === "number" && RELIEF_TIMES.includes(choice.relief) ? choice.relief : 1;
-  const evs: ViewOption<string>[] = EV_STOPS.map((e) => ({ value: String(e), label: e === 0 ? "0" : `${e > 0 ? "+" : "\u2212"}${Math.abs(e)}` }));
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
-  const extras = [ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
+  const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" ? CAMERA_MODE_WORDS.eye : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief, wire }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief, wire, camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -413,9 +423,10 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(typeof v?.lens === "string" && (v.lens === MINE_LENS || viewLenses().some((l) => l.id === v.lens)) ? { lens: v.lens } : (BAND_PICKS as readonly string[]).includes(String(v?.band)) ? { band: v!.band as BandPick } : {}),
       ...(readLenses(v?.lenses) ? { lenses: readLenses(v?.lenses)! } : {}),
       ...(readMix(v?.composite, VIEW_BANDS) ? { composite: readMix(v?.composite, VIEW_BANDS)! } : {}),
-      ...(v?.exposure === "eye" || v?.exposure === "long" ? { exposure: v.exposure as ViewExposure } : {}),
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
-      ...(typeof v?.ev === "number" && EV_STOPS.includes(v.ev) ? { ev: v.ev } : {}),
+      ...(onStep(EV_STOPS, v?.ev) !== undefined ? { ev: onStep(EV_STOPS, v?.ev)! } : {}),
+      ...(v?.camera === "eye" ? { camera: "eye" as const } : {}),
+      ...(v?.camera === "manual" && onStep(SHUTTER_STEPS, v?.shutter_s) !== undefined ? { camera: "manual" as const, shutter_s: onStep(SHUTTER_STEPS, v?.shutter_s)! } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
       ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),
     };
@@ -469,6 +480,16 @@ export const FLIGHT_HUD_ELEMENTS: readonly HudElement[] = [
   { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", can: WHY_FILM_HUD_LATER },
   { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", can: WHY_FILM_HUD_LATER },
   { id: "why", label: "Why?", says: "Under each flight figure, the block that worked it out and what it was given", startsOff: true },
+];
+
+/**
+ * The picture's own HUD elements (camera bar, CB1; Alex 11 Dec 2026: the HUD pick-list chooses which go on the
+ * postcard): the names of worlds and moons and their orbit lines, each ticked by default. A view that draws them lists
+ * them first in its `hudElements`; the magnetic field is the Field switch beside them (a field, not light).
+ */
+export const PICTURE_HUD_ELEMENTS: readonly HudElement[] = [
+  { id: "names", label: "Names", says: "The names of the worlds and moons, beside each" },
+  { id: "orbits", label: "Orbit lines", says: "Each world's orbit, drawn as a line" },
 ];
 
 /** The lens layers a diagram hides when HUD is off: the overlay of scale, survey, distances, orbit lines and names. */

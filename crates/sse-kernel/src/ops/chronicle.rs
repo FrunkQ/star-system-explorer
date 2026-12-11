@@ -392,7 +392,7 @@ impl Kernel {
             .map_err(|e| err("look_ahead", e))?
             .ok_or_else(|| err("look_ahead", "cancelled"))?;
         let sp = &look.request.system;
-        let year = |age: f64| sp.birth_year + sse_core::math::round(age * 1.0e6) as i64;
+        let date = |age: f64| tb::universe_time(sp, age).s;
         let events = look
             .run
             .events
@@ -400,7 +400,7 @@ impl Kernel {
             .map(|e| FateEvent {
                 kind: e.kind.clone(),
                 age_myr: e.age_myr,
-                year: year(e.age_myr),
+                at_s: date(e.age_myr),
                 subjects: e.subjects.clone(),
                 why: e.why.clone(),
                 level: e.level.clone(),
@@ -414,7 +414,7 @@ impl Kernel {
             .iter()
             .map(|s| FateSnapshot {
                 age_myr: s.age_myr,
-                year: year(s.age_myr),
+                at_s: date(s.age_myr),
                 star: FateStar {
                     phase: s.star.phase.clone(),
                     luminosity: s.star.luminosity,
@@ -449,7 +449,7 @@ impl Kernel {
             system: sp.system.clone(),
             now_myr: sp.age_myr,
             target_myr,
-            birth_year: sp.birth_year,
+            birth_s: sp.birth_s,
             horizon_myr: horizon,
             events,
             snapshots,
@@ -507,7 +507,7 @@ impl Kernel {
                 .discard(&look.branch)
                 .map_err(|e| err("chronicle", format!("{e}")))?;
             let mut sp2 = sp.clone();
-            sp2.birth_year -= sse_core::math::round(delta * 1.0e6) as i64;
+            sp2.birth_s = sse_time::branch::universe_time(&sp2, -delta).s;
             let req = sse_time::branch::Request::new(
                 sp2,
                 look.request.settings.clone(),
@@ -517,8 +517,8 @@ impl Kernel {
                 .map_err(|e| err("look_ahead", e))?
                 .ok_or_else(|| err("look_ahead", "cancelled"))?;
         }
-        let id = sse_time::branch::commit(&mut u.chronicle, &look, None)
-            .map_err(|e| err("chronicle", e))?;
+        let id =
+            sse_time::branch::commit(&mut u.chronicle, &look).map_err(|e| err("chronicle", e))?;
         let mut aged = None;
         if write_back.unwrap_or(false) {
             if let Some((e, age)) =
@@ -536,21 +536,14 @@ impl Kernel {
         match mode.as_deref() {
             Some("campaign_now") => {
                 let root = u.root.clone();
-                let last = match clock::campaign_span_s(&u.chronicle) {
-                    Some((_, last)) => last,
-                    None => {
-                        // The clock starts here: its first reading is the epoch.
-                        let e = orbits::campaign_now_event(&u.chronicle, &root, 0)?;
-                        u.chronicle
-                            .append(e)
-                            .map_err(|e| err("chronicle", format!("{e}")))?;
-                        0
-                    }
-                };
-                // Whole years, as look-ahead dates are.
-                let at = last
-                    + sse_core::math::round(delta * 1.0e6) as i64
-                        * sse_core::sheet::YR_JULIAN as i64;
+                let last = clock::campaign_now_s(&u.chronicle);
+                // Whole years, as look-ahead dates are; refused, not
+                // wrapped, past the axis's end.
+                let at = sse_core::math::round(delta * 1.0e6) as i64;
+                let at = sse_core::time::Instant::from_years(at)
+                    .and_then(|d| sse_core::time::Instant::seconds(last).checked_add_seconds(d.s))
+                    .map_err(|e| err("out_of_range", e.0))?
+                    .s;
                 let e = orbits::campaign_now_event(&u.chronicle, &root, at)?;
                 u.chronicle
                     .append(e)
@@ -607,13 +600,22 @@ impl Kernel {
         args::SetCampaignNow { at_s }: args::SetCampaignNow,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
+        let before = orbits::campaign_now(&u.chronicle, &u.root).0;
         let e = orbits::campaign_now_event(&u.chronicle, &u.root, at_s)?;
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
+        // Forwards (or the first now): what is due runs (RO2). Back: nothing.
+        let (ran, left) = if before.is_none_or(|b| at_s >= b) {
+            self.run_due(at_s)?
+        } else {
+            (vec![], 0)
+        };
+        let u = self.universe()?;
         Ok(Response::CampaignNowIs {
             at_s: Some(at_s),
+            set: Some(true),
             event_id: Some(id.hex()),
             state_hash: Some(
                 u.chronicle
@@ -621,27 +623,135 @@ impl Kernel {
                     .hash()
                     .hex(),
             ),
+            record_hash: (!ran.is_empty()).then(|| record_hash(u)),
+            ran: (!ran.is_empty()).then_some(ran),
+            left: (left > 0).then_some(left),
         })
+    }
+
+    /// Run every program due by `now` (RO2, design 4.4): the earliest wake
+    /// first, ties by address, each ticked at its own wake second. Nothing
+    /// else wakes a program, so the record is the same however the clock
+    /// got here. At most the stack's tick budget; the count still due.
+    pub(crate) fn run_due(&mut self, now: i64) -> Result<(Vec<serde_json::Value>, u32), Response> {
+        use sse_trigger::programs as sp;
+        let budget = self.observe.programs.tick_budget;
+        // One fold of the record per move: the queue of what is due, by
+        // (wake, address). A tick changes only its own program, so its line
+        // says where it goes next and nothing is folded again.
+        let mut queue: std::collections::BTreeMap<(i64, String), sp::Running> =
+            sp::running(&self.universe()?.record, now)
+                .into_values()
+                .filter_map(|r| {
+                    let w = r.wake_s.filter(|w| *w <= now)?;
+                    Some(((w, r.address.clone()), r))
+                })
+                .collect();
+        let mut ran = vec![];
+        while let Some(((at, address), r)) = queue.pop_first() {
+            if ran.len() >= budget {
+                return Ok((ran, queue.len() as u32 + 1));
+            }
+            let mut line = self.tick_program(&r, at)?;
+            line["at_s"] = at.into();
+            let next = line["wake_s"].as_i64();
+            if line.get("wake_s").is_none() {
+                // A tick that did not fly (an intent or a skip) leaves no
+                // new wake: it sleeps rather than run again at this second.
+                let u = self.universe()?;
+                sp::write_wake(
+                    &mut u.record,
+                    &address.parse().expect("record addresses parse"),
+                    at,
+                    None,
+                    &r.program,
+                )
+                .map_err(|e| err("chronicle", e))?;
+            }
+            if let Some(w) = next.filter(|w| *w <= now) {
+                let mut r = r;
+                r.state = line["to"].as_str().unwrap_or(&r.state).to_string();
+                r.wake_s = Some(w);
+                queue.insert((w, address), r);
+            }
+            ran.push(line);
+        }
+        Ok((ran, 0))
     }
 
     pub(crate) fn campaign_now(&mut self) -> Result<Response, Response> {
         let u = self.universe()?;
-        let (at_s, event_id) = orbits::campaign_now(&u.chronicle, &u.root);
+        let (set, event_id) = orbits::campaign_now(&u.chronicle, &u.root);
+        // One axis: an unset clock reads the universe's present.
         Ok(Response::CampaignNowIs {
-            at_s,
+            at_s: Some(set.unwrap_or_else(clock::present_s)),
+            set: Some(set.is_some()),
             event_id,
             state_hash: None,
+            ran: None,
+            left: None,
+            record_hash: None,
         })
     }
 
     pub(crate) fn calendar(&mut self) -> Result<Response, Response> {
-        Ok(Response::CalendarIs {
-            calendar: self
-                .observe
-                .calendar
-                .as_ref()
-                .map(|c| serde_json::to_value(c).expect("plain data")),
+        let own = self
+            .universe
+            .as_ref()
+            .and_then(|u| orbits::campaign_calendars(&u.chronicle, &u.root));
+        Ok(match own {
+            Some(c) => calendars_are(&c, None),
+            None => Response::CalendarIs {
+                calendar: self
+                    .observe
+                    .calendar
+                    .as_ref()
+                    .map(|c| serde_json::to_value(c).expect("plain data")),
+                source: None,
+                calendars: None,
+                shown: None,
+                event_id: None,
+            },
         })
+    }
+
+    pub(crate) fn set_calendars(
+        &mut self,
+        args::SetCalendars { calendars, shown }: args::SetCalendars,
+    ) -> Result<Response, Response> {
+        let calendars = calendars
+            .into_iter()
+            .map(|v| {
+                serde_json::from_value::<orbits::Calendar>(v)
+                    .map_err(|e| err("bad_request", format!("calendar: {e}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let cals = orbits::CampaignCalendars { calendars, shown };
+        let u = self.universe()?;
+        let e = orbits::campaign_calendars_event(&u.chronicle, &u.root, &cals)?;
+        let id = u
+            .chronicle
+            .append(e)
+            .map_err(|e| err("chronicle", format!("{e}")))?;
+        if cals.calendars.is_empty() {
+            return self.calendar().map(|r| match r {
+                Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    ..
+                } => Response::CalendarIs {
+                    calendar,
+                    source,
+                    calendars,
+                    shown,
+                    event_id: Some(id.hex()),
+                },
+                r => r,
+            });
+        }
+        Ok(calendars_are(&cals, Some(id.hex())))
     }
 
     pub(crate) fn import_v3(
@@ -717,18 +827,156 @@ impl Kernel {
         if let Some((sys, run)) = a.run {
             u.runs.insert(sys, run);
         }
+        let record = match a.record {
+            Some(r) if !events.is_empty() => {
+                Some(self.adopt_v3_record(&r, occurred_at_s.unwrap_or(0))?)
+            }
+            _ => None,
+        };
         let u = self.universe()?;
         Ok(Response::Adopted {
             events,
             systems: a.systems,
             facts: a.facts,
             places,
+            record,
             state_hash: u
                 .chronicle
                 .state_at(UniverseTime::seconds(i64::MAX))
                 .hash()
                 .hex(),
         })
+    }
+
+    /// A V3 save's record items, after its facts: GM notes and descriptions
+    /// as notes with their audience, routes as links, its tags declared in
+    /// the campaign under V3's labels, and what players must not see set
+    /// GM only. In order, so a replay writes the same record.
+    fn adopt_v3_record(
+        &mut self,
+        r: &sse_import_v3::Record,
+        at_s: i64,
+    ) -> Result<serde_json::Value, Response> {
+        let at = UniverseTime::seconds(at_s);
+        let stack_tags = self.observe.tags.clone();
+        let setup = self.observe.setup.clone();
+        let u = self.universe()?;
+        let mut skipped: Vec<String> = vec![];
+        let mut notes = 0u32;
+        for n in &r.notes {
+            let Ok(a) = in_universe(&u.root, &n.address) else {
+                skipped.push(format!("note on {}: not an address here", n.address));
+                continue;
+            };
+            let d = sse_record::NoteDraft {
+                subjects: vec![a],
+                text: n.text.clone(),
+                tags: n.tags.clone(),
+                by: "import".into(),
+                audience: match n.audience {
+                    sse_import_v3::Audience::Gm => sse_record::Audience::gm(),
+                    sse_import_v3::Audience::Everyone => sse_record::Audience::everyone(),
+                },
+                tier: None,
+                supersedes: None,
+                narrative: false,
+                arrives: None,
+            };
+            sse_record::add_note(
+                &mut u.record,
+                &d,
+                at,
+                &Publisher::new("sse.import-v3", "note", sse_import_v3::IMPORTER_VERSION),
+            )
+            .map_err(record_err)?;
+            notes += 1;
+        }
+        let mut links = 0u32;
+        for l in &r.routes {
+            let (Ok(a), Ok(b)) = (in_universe(&u.root, &l.a), in_universe(&u.root, &l.b)) else {
+                skipped.push(format!("route {}: an end is not in this campaign", l.key));
+                continue;
+            };
+            let d = sse_record::links::LinkDraft {
+                root: u.root.clone(),
+                id: l.key.clone(),
+                a,
+                b,
+                name: l.name.clone(),
+                kind: "route".into(),
+                one_way: false,
+                nav: None,
+                tier: None,
+                audience: sse_record::Audience::everyone(),
+                writer: "import".into(),
+                reason: l.style.as_ref().map(|s| format!("V3 line style {s}")),
+                source: Some("v3".into()),
+                withdraw: false,
+            };
+            sse_record::links::set_link(
+                &mut u.record,
+                &d,
+                at,
+                &Publisher::new("sse.import-v3", "set_link", sse_import_v3::IMPORTER_VERSION),
+            )
+            .map_err(record_err)?;
+            links += 1;
+        }
+        let set = campaign_tags(u, &stack_tags)?;
+        let mut tags = 0u32;
+        for (id, label) in &r.tags_declared {
+            if !set.declared(id) {
+                declare_campaign_tag_as(u, id, label)?;
+                tags += 1;
+            }
+        }
+        let mut changes: Vec<sse_observe::KnownChange> = vec![];
+        for h in &r.hidden {
+            if let Ok(a) = in_universe(&u.root, h) {
+                changes.push(sse_observe::KnownChange {
+                    address: a,
+                    field: None,
+                    to: Some(sse_observe::Landmark::GmOnly),
+                });
+            }
+        }
+        for (h, f) in &r.hidden_fields {
+            if let Ok(a) = in_universe(&u.root, h) {
+                changes.push(sse_observe::KnownChange {
+                    address: a,
+                    field: Some(f.clone()),
+                    to: Some(sse_observe::Landmark::GmOnly),
+                });
+            }
+        }
+        let hidden = changes.len() as u32;
+        match (&setup, changes.is_empty()) {
+            (_, true) => {}
+            (None, false) => skipped.push(format!(
+                "{hidden} hidden from players: the pack stack defines no data views, so set them by hand"
+            )),
+            (Some(setup), false) => {
+                sse_observe::set_known(
+                    &mut u.chronicle,
+                    &changes,
+                    sse_observe::view::EVERYONE,
+                    &setup.landmarks(),
+                    &setup.views_by_id(),
+                    &setup.campaign,
+                    at,
+                    at,
+                    &Publisher::new("sse.import-v3", "set_known", sse_import_v3::IMPORTER_VERSION),
+                )
+                .map_err(|e| err("chronicle", format!("{e}")))?;
+            }
+        }
+        Ok(serde_json::json!({
+            "notes": notes,
+            "links": links,
+            "tags_declared": tags,
+            "hidden": hidden,
+            "skipped": skipped,
+        }))
     }
 
     /// `set_authored_batch`: every edit in one `authored.set` event. Tag
@@ -814,29 +1062,21 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(occurred_at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: subject.clone(),
-            occurred_at: t,
-            activated_at: t,
-            recognised_at: u.chronicle.next_stamp(),
-            causes: vec![],
-            payload: Payload {
-                set,
-                data: source
-                    .map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))]))),
-                ..Default::default()
-            },
-            evidence: if impossible {
-                Evidence::AuthoredImpossible
-            } else if catalogued {
-                Evidence::Catalogued
-            } else {
-                Evidence::Authored
-            },
-            publisher: Publisher::new("gm", "edit", "1"),
-        })
-        .map_err(|e| err("bad_event", format!("{e}")))?;
+        let mut body = author_event(
+            kinds::AUTHORED_SET,
+            t,
+            u.chronicle.next_stamp(),
+            set,
+            Publisher::new("gm", "edit", "1"),
+        );
+        body.payload.data =
+            source.map(|t| Value::Map(BTreeMap::from([("source".to_string(), Value::Text(t))])));
+        body.evidence = if catalogued && !impossible {
+            Evidence::Catalogued
+        } else {
+            author::evidence(impossible)
+        };
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)
@@ -850,5 +1090,18 @@ impl Kernel {
             state_hash: latest_hash(&u.chronicle),
             declared_tag: (!declare.is_empty()).then(|| declare.join(", ")),
         })
+    }
+}
+
+/// The campaign's own calendars as `calendar` answers them.
+fn calendars_are(c: &orbits::CampaignCalendars, event_id: Option<String>) -> Response {
+    let v = |c: &orbits::Calendar| serde_json::to_value(c).expect("plain data");
+    let shown = c.shown();
+    Response::CalendarIs {
+        calendar: shown.map(v),
+        source: Some("campaign".into()),
+        calendars: Some(c.calendars.iter().map(v).collect()),
+        shown: shown.map(|s| s.name.clone()),
+        event_id,
     }
 }

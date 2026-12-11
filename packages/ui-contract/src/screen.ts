@@ -1,5 +1,6 @@
 // Screen documents (H8.3). The GM workspace is one of these: a fixed,
 // curated layout (H8.8) whose areas hold view modules.
+import { checkReach, type PlayersReach } from "./players-reach.ts";
 import type { Json } from "./json.ts";
 import { resolveParams, type TopicQuery, type ViewModule } from "./view.ts";
 import { checkStyle, COSTS, settingsCost, TIER_RUNS_UP_TO, type StyleDoc } from "./style.ts";
@@ -25,6 +26,8 @@ export interface ScreenItem {
    * whatever is sent; `focus` is the thing in it the box is about. Absent: the box shows whatever is sent.
    */
   place?: BoxPlace;
+  /** This box takes whatever is sent (PV1, players-reach.ts `sentBox`): the instrument's part replaces its view. Absent: the first box that fills its area with a picture of the place. */
+  sent?: boolean;
 }
 
 /** The place a layout's box holds: a bookmark's scope, the thing selected there, and its name. */
@@ -53,6 +56,8 @@ export interface ScreenDoc {
    * built from these, so adding a screen adds its entry, and packs, Orac and player screens can read the same list.
    */
   rail?: RailEntry[];
+  /** How this instrument reaches a player (PV2, players-reach.ts): live, still or a GM tool. GM screens only. */
+  players?: PlayersReach;
 }
 
 /** Scales the rail serves (the place line's steps), plus the Workshop: everything that changes the tool, not the universe. */
@@ -170,6 +175,7 @@ export function checkScreen(doc: ScreenDoc, registry: readonly AnyView[], dataVi
   if (!Array.isArray(doc.items)) return { ok: false, errors: [...errors, "a screen needs a list of items"] };
   if (doc.data_view !== undefined && dataViews && !dataViews.includes(doc.data_view)) errors.push(`no data view ${doc.data_view} in this campaign (${dataViews.join(", ")})`);
   errors.push(...checkRail(doc.rail));
+  errors.push(...checkReach(doc.players));
   const areas = LAYOUT_AREAS[doc.layout];
   if (!areas) errors.push(`unknown layout ${doc.layout}`);
   const used = new Set<string>();
@@ -202,6 +208,7 @@ export function checkScreen(doc: ScreenDoc, registry: readonly AnyView[], dataVi
     if (bad) errors.push(`${item.view}: bind ${bad}`);
     errors.push(...checkItemControls(module.switchable, item.controls).map((e) => `${item.view}: ${e}`));
     const controls = resolveControls(module.switchable, item.controls);
+    if (item.sent !== undefined && typeof item.sent !== "boolean") errors.push(`item ${item.view} in ${item.area}: sent must be true or false`);
     if (item.place !== undefined && !(item.place && typeof item.place.scope === "string" && item.place.scope.startsWith("u:") && (item.place.focus === undefined || (typeof item.place.focus === "string" && item.place.focus.startsWith("u:")))))
       errors.push(`${item.view}: a box's place is a scope (and a focus) starting u:`);
     mounts.push({ module, area: item.area, params: r.params, ...(item.bind ? { bind: item.bind } : {}), controls, picture: isPicture(module.switchable, item.controls), ...(item.place ? { place: item.place } : {}) });

@@ -4,8 +4,10 @@
 //! its orbit. Inside the model's span the body is where the model says;
 //! outside it the body hands over to a plain orbit fitted to the model at
 //! the span's edge, and every time it is placed says which ("measured" or
-//! "plausible"). A model reads universe time through its system's anchor,
-//! `time.j2000` on the root star: the universe second of J2000.0 TT.
+//! "plausible"). A model reads universe time through its system's anchor:
+//! J2000.0 TT as a universe second, stated on the root star as an offset
+//! from the universe's present (`time.j2000_from_present_s`; for the real
+//! Sol it is 0, since the present is defined as J2000.0, time design 12A.1).
 //! Generated systems never name a model.
 //!
 //! The models are the published series as cited pack tables
@@ -22,8 +24,20 @@ use std::sync::OnceLock;
 /// The fact that names a body's motion model.
 pub const MOTION_FIELD: &str = "orbit.motion";
 /// The fact on a system's root star that anchors its motion models in
-/// universe time.
-pub const ANCHOR_FIELD: &str = "time.j2000";
+/// universe time: J2000.0 TT, whole seconds after the universe's present
+/// (`present_s`). A pack never types the present itself (time design 4).
+pub const ANCHOR_FIELD: &str = "time.j2000_from_present_s";
+
+/// A system's J2000.0 TT as a universe second, from its anchor fact: the
+/// universe's present plus the stated offset. Whole seconds only.
+pub fn anchor_from(v: &sse_core::cbor::Value) -> Option<i64> {
+    let off = match v {
+        sse_core::cbor::Value::Int(i) => i64::try_from(*i).ok()?,
+        sse_core::cbor::Value::Float(x) if x.fract() == 0.0 && x.abs() < 9.0e15 => *x as i64,
+        _ => return None,
+    };
+    crate::clock::present_s().checked_add(off)
+}
 
 /// The fact that names a body's spin model: which way it faces at a date
 /// (RW17 part 3). The kernel holds `earth-orientation` and every entry of

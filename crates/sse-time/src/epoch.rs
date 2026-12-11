@@ -118,8 +118,11 @@ pub struct SystemSpec {
     pub z: f64,
     /// The star's age now, Myr.
     pub age_myr: f64,
-    /// Universe time of the star's birth, years.
-    pub birth_year: i64,
+    /// The universe second the star was born: whole seconds from the
+    /// origin on the one axis (time design section 4, `system.birth_s`).
+    /// Read from digits too, so a web page can hand it back exact.
+    #[serde(deserialize_with = "sse_core::time::whole_seconds")]
+    pub birth_s: i64,
     pub planets: Vec<PlanetSpec>,
     #[serde(default)]
     pub debris: Option<DebrisSpec>,
@@ -237,6 +240,17 @@ impl TimeSettings {
         serde_json::to_value(v)
             .and_then(serde_json::from_value)
             .map_err(|e| format!("time settings: {e}"))
+    }
+}
+
+/// SD1: time settings through the settings door (key `time`, no floor: a
+/// stack without them has none). The kernel parses them when the stack loads
+/// and refuses a pack whose block does not read, where it once dropped the
+/// error.
+impl sse_physics::Settings for TimeSettings {
+    const KEY: &'static str = "time";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        TimeSettings::from_packs(stack)
     }
 }
 

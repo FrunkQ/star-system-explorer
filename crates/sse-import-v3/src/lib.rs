@@ -10,8 +10,10 @@
 #![forbid(unsafe_code)]
 
 mod classify;
+pub mod keys;
 #[cfg(feature = "reconstruct")]
 pub mod reconstruct;
+pub mod tags;
 
 use classify::{body_class, starmap_class, system_class, Class};
 use serde::Serialize;
@@ -22,11 +24,11 @@ use sse_chronicle::{
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G};
 use sse_core::{Address, ContentHash};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-pub const IMPORTER_VERSION: &str = "0.1.0";
-pub const REPORT_FORMAT: &str = "sse.v3-import-report/1";
+pub const IMPORTER_VERSION: &str = "0.2.0";
+pub const REPORT_FORMAT: &str = "sse.v3-import-report/2";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportError(pub String);
@@ -96,6 +98,21 @@ pub struct Report {
     pub barycentres_mapped: Vec<String>,
     /// Hash of the chronicle state the import produces.
     pub state_hash: String,
+    /// The file's fingerprint (content hash of its text), kept on every system
+    /// as `import.v3.source` so the same file is not imported twice.
+    pub source: String,
+    /// The starmap's own title and about, for a new campaign.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<Campaign>,
+    /// Each V3 system id and the address it was given.
+    pub systems_keyed: Vec<(String, String)>,
+    /// What arrived as live, editable content, by kind, with how many.
+    pub carried: BTreeMap<String, u32>,
+    /// What SSE4 has no home for yet, by kind, with how many: kept parked as
+    /// `v3.*` so a later import can move it, never dropped silently.
+    pub not_carried: BTreeMap<String, u32>,
+    /// What became of each V3 tag, by outcome.
+    pub tags: BTreeMap<String, u32>,
 }
 
 impl Report {
@@ -107,9 +124,115 @@ impl Report {
     }
 }
 
+/// Who may read an imported note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Audience {
+    /// The GM only (V3 `gmNotes`, a player-hidden description, anything on a
+    /// hidden object).
+    Gm,
+    /// Every seat (V3 sent it to players).
+    Everyone,
+}
+
+/// A V3 gas name in the fact name grammar (lower case letters, digits,
+/// `_` and `-`): "Noble gases" is `noble_gases`.
+fn gas_key(g: &str) -> String {
+    let mut out = String::new();
+    for c in g.trim().chars() {
+        match c.to_ascii_lowercase() {
+            c @ ('a'..='z' | '0'..='9' | '-') => out.push(c),
+            _ if !out.ends_with('_') => out.push('_'),
+            _ => {}
+        }
+    }
+    out.trim_matches('_').to_string()
+}
+
+/// A place's description every reader may see (V3 `description`).
+pub const DESCRIPTION: &str = "description";
+/// The notes on a place every reader may see (V3 `notes`, not hidden).
+pub const PUBLIC_NOTES: &str = "description.notes";
+
+/// A GM-only note for the campaign record (sse-record), written on adopt.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Note {
+    pub address: String,
+    pub text: String,
+    pub audience: Audience,
+    /// `description`, `notes`, `gm-notes`, `v3-override`, `ai-prompt`, ...
+    pub tags: Vec<String>,
+}
+
+/// A V3 starmap route, for the record as a link between two systems.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Route {
+    /// The link's stable key (from the V3 route id).
+    pub key: String,
+    pub a: String,
+    pub b: String,
+    pub name: String,
+    /// V3 line style (`solid`, `dashed`): presentation, kept on the link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+}
+
+/// A credit for the campaign file (`workspace.credits`): a system's author,
+/// or whose pasted work came into the map.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Credit {
+    /// `system` or `content`.
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub added: Option<String>,
+    pub subjects: Vec<String>,
+    #[serde(skip_serializing_if = "Json::is_null")]
+    pub chain: Json,
+}
+
+/// What the import puts in the campaign record and file, beside the facts.
+#[derive(Clone, Debug, PartialEq, Serialize, Default)]
+pub struct Record {
+    pub notes: Vec<Note>,
+    pub routes: Vec<Route>,
+    /// Things players must not see at all (V3 `object_playerhidden`).
+    pub hidden: Vec<String>,
+    /// One field of a thing players must not see: (address, field), such as
+    /// a secret tag `tag.owner.syndicate`.
+    pub hidden_fields: Vec<(String, String)>,
+    /// Tags the import puts on things, for the campaign's own declarations:
+    /// id to label.
+    pub tags_declared: BTreeMap<String, String>,
+    pub credits: Vec<Credit>,
+}
+
+/// The V3 campaign a starmap was: shown as the campaign's title and about
+/// when it is the first file into a new campaign.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Campaign {
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+}
+
 pub struct Import {
     pub universe: Address,
     pub facts: BTreeMap<Address, BTreeMap<String, Fact>>,
+    pub record: Record,
     pub report: Report,
 }
 
@@ -127,6 +250,7 @@ impl Import {
         serde_json::json!({
             "universe": self.universe.to_string(),
             "facts": Json::Object(facts),
+            "record": serde_json::to_value(&self.record).expect("plain data"),
             "report": serde_json::to_value(&self.report).expect("plain data"),
         })
     }
@@ -197,6 +321,17 @@ fn to_value(j: &Json) -> sse_core::cbor::Value {
 /// Import a V3 `starmap.json` or `system.json` (the plain JSON save, or the
 /// file of that name inside a `.sse.zip`). `universe_id` names the V4 universe.
 pub fn import_json(text: &str, universe_id: &str) -> Result<Import, ImportError> {
+    import_into(text, universe_id, &BTreeSet::new())
+}
+
+/// [`import_json`] into a campaign that already holds the system keys in
+/// `taken` (the key after `sys:@`): a clash takes `-2`, `-3`, ... so several
+/// V3 files share one campaign.
+pub fn import_into(
+    text: &str,
+    universe_id: &str,
+    taken: &BTreeSet<String>,
+) -> Result<Import, ImportError> {
     let root: Json =
         serde_json::from_str(text).map_err(|e| ImportError(format!("not JSON: {e}")))?;
     let obj = root
@@ -205,6 +340,8 @@ pub fn import_json(text: &str, universe_id: &str) -> Result<Import, ImportError>
     let universe = Address::universe(universe_id)
         .map_err(|e| ImportError(format!("universe id {universe_id:?}: {e}")))?;
     let mut im = Importer::new(universe.clone());
+    im.taken = taken.clone();
+    im.report.source = ContentHash::of_bytes(text.as_bytes()).hex();
     let source_kind = if obj.contains_key("systems") {
         im.starmap(obj)?;
         "starmap"
@@ -230,10 +367,20 @@ pub fn import_json(text: &str, universe_id: &str) -> Result<Import, ImportError>
         .get("appVersion")
         .and_then(Json::as_str)
         .map(str::to_owned);
+    for c in &mut im.record.credits {
+        for s in &mut c.subjects {
+            if let Some(id) = s.strip_prefix("v3:") {
+                if let Some(a) = im.node_ids.get(id) {
+                    *s = a.to_string();
+                }
+            }
+        }
+    }
     report.counts.facts = im.facts.values().map(|f| f.len() as u32).sum();
     let mut out = Import {
         universe,
         facts: im.facts,
+        record: im.record,
         report,
     };
     out.report.state_hash = out.state_hash().hex();
@@ -243,7 +390,20 @@ pub fn import_json(text: &str, universe_id: &str) -> Result<Import, ImportError>
 struct Importer {
     universe: Address,
     facts: BTreeMap<Address, BTreeMap<String, Fact>>,
+    record: Record,
     report: Report,
+    /// System keys already used in the campaign, and by this file.
+    taken: BTreeSet<String>,
+    /// The GM's tag categories: id to declared provenance.
+    categories: BTreeMap<String, String>,
+    /// Tag labels the GM's categories give: key to label.
+    tag_labels: BTreeMap<String, String>,
+    /// V3 starmap system ids (and inner system ids) to their addresses.
+    system_ids: BTreeMap<String, Address>,
+    /// Traveller subsectors: id to sector name.
+    subsectors: BTreeMap<String, String>,
+    /// V3 node ids to their addresses (first wins), for credits.
+    node_ids: BTreeMap<String, Address>,
 }
 
 fn bump(m: &mut BTreeMap<String, u32>, k: &str) {
@@ -259,6 +419,13 @@ impl Importer {
         Importer {
             universe,
             facts: BTreeMap::new(),
+            record: Record::default(),
+            taken: BTreeSet::new(),
+            categories: BTreeMap::new(),
+            tag_labels: BTreeMap::new(),
+            system_ids: BTreeMap::new(),
+            subsectors: BTreeMap::new(),
+            node_ids: BTreeMap::new(),
             report: Report {
                 format: REPORT_FORMAT.into(),
                 importer_version: IMPORTER_VERSION.into(),
@@ -275,6 +442,12 @@ impl Importer {
                 warnings: vec![],
                 barycentres_mapped: vec![],
                 state_hash: String::new(),
+                source: String::new(),
+                campaign: None,
+                systems_keyed: vec![],
+                carried: BTreeMap::new(),
+                not_carried: BTreeMap::new(),
+                tags: BTreeMap::new(),
             },
         }
     }
@@ -286,9 +459,136 @@ impl Importer {
             .insert(field.to_owned(), Fact { value, evidence });
     }
 
+    fn carried(&mut self, kind: &str, n: u32) {
+        if n > 0 {
+            *self.report.carried.entry(kind.to_owned()).or_insert(0) += n;
+        }
+    }
+
+    fn not_carried(&mut self, kind: &str, n: u32) {
+        if n > 0 {
+            *self.report.not_carried.entry(kind.to_owned()).or_insert(0) += n;
+        }
+    }
+
+    fn note(&mut self, a: &Address, text: &str, audience: Audience, tag: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        // What every reader may see is a fact about the place, in the
+        // universe's own chronicle: the record is the GM-only side and is
+        // left out of every published or downloaded campaign.
+        let public = match (audience, tag) {
+            (Audience::Everyone, "description") => Some(DESCRIPTION),
+            (Audience::Everyone, "notes") => Some(PUBLIC_NOTES),
+            _ => None,
+        };
+        if let Some(field) = public {
+            self.set(a, field, Json::from(text), Evidence::Authored);
+            self.carried(&format!("text every reader sees ({tag})"), 1);
+            return;
+        }
+        self.record.notes.push(Note {
+            address: a.to_string(),
+            text: text.to_owned(),
+            audience,
+            tags: vec![tag.to_owned()],
+        });
+        self.carried(&format!("notes ({tag})"), 1);
+    }
+
+    /// The GM's tag categories (`coiCategories`): which namespaces they claim
+    /// and with what provenance, and the label of each tag they list.
+    fn categories(&mut self, v: &Json) {
+        let mut groups = 0;
+        for c in v
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_object)
+        {
+            let Some(id) = c.get("id").and_then(Json::as_str) else {
+                continue;
+            };
+            groups += 1;
+            if let Some(p) = c.get("provenance").and_then(Json::as_str) {
+                self.categories.insert(id.to_owned(), p.to_owned());
+            }
+            for t in c.get("tags").and_then(Json::as_array).into_iter().flatten() {
+                if let (Some(k), Some(l)) = (
+                    t.get("key").and_then(Json::as_str),
+                    t.get("label").and_then(Json::as_str),
+                ) {
+                    self.tag_labels.insert(k.to_owned(), l.to_owned());
+                }
+            }
+        }
+        // Labels go with each tag the import declares; a category's colour and
+        // single-choice rule have no campaign home yet.
+        self.not_carried("tag categories (group colour and single choice)", groups);
+    }
+
     fn starmap(&mut self, o: &Map<String, Json>) -> Result<(), ImportError> {
         let u = self.universe.clone();
+        let text = |k: &str| o.get(k).and_then(Json::as_str).map(str::to_owned);
+        if let Some(c) = o.get("coiCategories") {
+            self.categories(c);
+        }
+        if let Some(subs) = o
+            .get("travellerMetadata")
+            .and_then(|t| t.get("importedSubsectors"))
+            .and_then(Json::as_array)
+        {
+            for s in subs.iter().filter_map(Json::as_object) {
+                if let (Some(id), Some(sec)) = (
+                    s.get("id").and_then(Json::as_str),
+                    s.get("sectorName").and_then(Json::as_str),
+                ) {
+                    self.subsectors.insert(id.to_owned(), sec.to_owned());
+                }
+            }
+        }
+        self.report.campaign = Some(Campaign {
+            id: text("id"),
+            name: text("name"),
+            description: text("description"),
+        });
         for (k, v) in o {
+            let n = v.as_array().map_or(1, |a| a.len() as u32);
+            match k.as_str() {
+                "systems" | "routes" => continue,
+                // The campaign's title and about go to the campaign file
+                // through the report (a second file never replaces them).
+                "id" | "name" | "description" => {
+                    self.carried("campaign title and about", u32::from(k == "name"));
+                    continue;
+                }
+                "gmNotes" => {
+                    if let Some(t) = v.as_str() {
+                        self.note(&u, t, Audience::Gm, "gm-notes");
+                    }
+                    continue;
+                }
+                "contentCredits" => {
+                    self.content_credits(v);
+                    continue;
+                }
+                "temporal" => self.not_carried("campaign clock and calendars", 1),
+                "rulePackOverrides" => {
+                    self.not_carried("the GM's own pack (rule-pack overrides)", 1)
+                }
+                "activeJourneys" => self.not_carried("journeys between systems", n),
+                "adriftConstructs" => self.not_carried("ships adrift between systems", n),
+                "poiPacks" => self.not_carried("GM points of interest", n),
+                "reasonsConfig" => self.not_carried("reasons to visit settings", 1),
+                "playerPresets" => self.not_carried("player screens (presets)", n),
+                "playerAssets" => self.not_carried("uploaded pictures (player graphics)", n),
+                "mapBackground" | "coverAssetId" => {
+                    self.not_carried("map background and cover picture", 1)
+                }
+                _ => {}
+            }
             match starmap_class(k) {
                 Class::Structural => {}
                 Class::Authored => self.set(&u, &format!("v3.{k}"), v.clone(), Evidence::Authored),
@@ -320,7 +620,108 @@ impl Importer {
                 .ok_or_else(|| ImportError(format!("systems[{i}] has no \"system\" object")))?;
             self.system(&u, i, inner, Some(s))?;
         }
+        if let Some(r) = o.get("routes") {
+            self.routes(r);
+        }
         Ok(())
+    }
+
+    /// V3 routes as links between the systems this file brought.
+    fn routes(&mut self, v: &Json) {
+        let mut keys = BTreeSet::new();
+        for r in v
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_object)
+        {
+            let end = |k: &str| {
+                r.get(k)
+                    .and_then(Json::as_str)
+                    .and_then(|id| self.system_ids.get(id))
+                    .map(Address::to_string)
+            };
+            let (Some(a), Some(b)) = (end("sourceSystemId"), end("targetSystemId")) else {
+                self.report.warnings.push(format!(
+                    "route {:?}: an end is not in this file",
+                    r.get("id")
+                ));
+                continue;
+            };
+            let id = r.get("id").and_then(Json::as_str).unwrap_or("route");
+            self.record.routes.push(Route {
+                key: keys::unique(&keys::slug(id), &mut keys),
+                a,
+                b,
+                name: r
+                    .get("name")
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .to_owned(),
+                style: r.get("lineStyle").and_then(Json::as_str).map(str::to_owned),
+            });
+            self.carried("routes", 1);
+        }
+    }
+
+    /// `contentCredits`: whose pasted work is in the map, kept even when the
+    /// bodies it came with are gone.
+    fn content_credits(&mut self, v: &Json) {
+        for c in v
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_object)
+        {
+            let t = |k: &str| c.get(k).and_then(Json::as_str).map(str::to_owned);
+            self.record.credits.push(Credit {
+                kind: "content".into(),
+                title: t("title"),
+                creator: t("creator"),
+                url: t("url"),
+                site: t("site"),
+                contact: None,
+                version: None,
+                created: None,
+                added: t("pastedAt"),
+                // V3 node ids, turned into addresses once every system is in.
+                subjects: c
+                    .get("nodeIds")
+                    .and_then(Json::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Json::as_str)
+                    .map(|id| format!("v3:{id}"))
+                    .collect(),
+                chain: c.get("chain").cloned().unwrap_or(Json::Null),
+            });
+            self.carried("credits", 1);
+        }
+    }
+
+    /// The key a system takes: its V3 id as a slug (a Traveller system: its
+    /// sector and hex), unique in the campaign.
+    fn system_key(&mut self, o: &Map<String, Json>, node: Option<&Map<String, Json>>) -> String {
+        let id = node
+            .and_then(|n| n.get("id"))
+            .or_else(|| o.get("id"))
+            .and_then(Json::as_str)
+            .unwrap_or("system");
+        let sector = node
+            .and_then(|n| n.get("subsectorId"))
+            .and_then(Json::as_str)
+            .and_then(|s| self.subsectors.get(s));
+        let hex = o
+            .get("nodes")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .find_map(|n| n.get("traveller")?.get("hex")?.as_str());
+        let base = match (sector, hex) {
+            (Some(sec), Some(h)) => keys::slug(&format!("{sec} {h}")),
+            _ => keys::slug(id),
+        };
+        keys::unique(&base, &mut self.taken)
     }
 
     /// One V3 system. `node` is the StarSystemNode wrapper when inside a starmap.
@@ -331,18 +732,64 @@ impl Importer {
         o: &Map<String, Json>,
         node: Option<&Map<String, Json>>,
     ) -> Result<(), ImportError> {
+        let key = self.system_key(o, node);
         let sa = u
-            .authored_child("sys", index as u64 + 1)
+            .child_key("sys", &format!("@{key}"))
             .map_err(|e| ImportError(e.to_string()))?;
         self.report.counts.systems += 1;
+        let v3_id = node
+            .and_then(|n| n.get("id"))
+            .or_else(|| o.get("id"))
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_owned();
+        for id in [node.and_then(|n| n.get("id")), o.get("id")]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(id) = id.as_str() {
+                self.system_ids
+                    .entry(id.to_owned())
+                    .or_insert_with(|| sa.clone());
+            }
+        }
+        self.report
+            .systems_keyed
+            .push((v3_id.clone(), sa.to_string()));
+        self.set(&sa, "import.v3.id", Json::from(v3_id), Evidence::Authored);
+        let source = self.report.source.clone();
+        self.set(
+            &sa,
+            "import.v3.source",
+            Json::from(source),
+            Evidence::Authored,
+        );
+        // The name the GM saw on the map: the starmap's label, else the system's.
+        let name = node
+            .and_then(|n| n.get("name"))
+            .or_else(|| o.get("name"))
+            .and_then(Json::as_str)
+            .filter(|n| !n.trim().is_empty());
+        if let Some(n) = name {
+            self.set(&sa, "name", Json::from(n.trim()), Evidence::Authored);
+            self.carried("names", 1);
+        }
         if let Some(n) = node {
             for (k, v) in n {
                 match k.as_str() {
-                    "system" => {}
-                    "id" | "name" | "isNameUserDefined" | "subsectorId" => {
+                    "system" | "id" | "name" | "isNameUserDefined" => {}
+                    "subsectorId" => {
                         self.set(&sa, &format!("v3.node.{k}"), v.clone(), Evidence::Authored)
                     }
-                    "position" => self.set(&sa, "map.position", v.clone(), Evidence::Authored),
+                    "position" => {
+                        self.set(
+                            &sa,
+                            "system.position_map_units",
+                            v.clone(),
+                            Evidence::Authored,
+                        );
+                        self.carried("map positions", 1);
+                    }
                     "viewport" | "time" => {
                         bump(&mut self.report.presentation, &format!("system.{k}"))
                     }
@@ -354,6 +801,31 @@ impl Importer {
             }
         }
         for (k, v) in o {
+            match k.as_str() {
+                "id" | "name" | "isManuallyEdited" | "age_Gyr" | "ageBandGyr" => continue,
+                "ageEstimated" => continue,
+                "notes" => {
+                    if let Some(t) = v.as_str() {
+                        self.note(&sa, t, Audience::Everyone, "notes");
+                    }
+                    continue;
+                }
+                "gmNotes" => {
+                    if let Some(t) = v.as_str() {
+                        self.note(&sa, t, Audience::Gm, "gm-notes");
+                    }
+                    continue;
+                }
+                "tags" => {
+                    self.tags(&sa, v, false, false);
+                    continue;
+                }
+                "credits" => {
+                    self.system_credit(&sa, v);
+                    continue;
+                }
+                _ => {}
+            }
             match system_class(k) {
                 Class::Structural => {}
                 Class::Authored => self.set(&sa, &format!("v3.{k}"), v.clone(), Evidence::Authored),
@@ -375,13 +847,19 @@ impl Importer {
                 }
             }
         }
+        // An age V3 guessed from the star's type is left for SSE4 to fill in
+        // (pin causes, leave outcomes free); a stated age is held.
         if let Some(age) = num(o, "age_Gyr") {
-            self.set(
-                &sa,
-                "system.age",
-                Json::from(age * 1e9 * 365.25 * sse_core::sheet::DAY),
-                Evidence::Authored,
-            );
+            if o.get("ageEstimated").and_then(Json::as_bool) == Some(true) {
+                self.carried("estimated figures left free", 1);
+            } else {
+                self.set(
+                    &sa,
+                    "system.age",
+                    Json::from(age * 1e9 * 365.25 * sse_core::sheet::DAY),
+                    Evidence::Authored,
+                );
+            }
         }
         let nodes = o
             .get("nodes")
@@ -390,33 +868,41 @@ impl Importer {
         // Address every node first, so parents and hosts resolve in any order.
         let mut ids: BTreeMap<String, Address> = BTreeMap::new();
         let mut addrs = Vec::new();
-        let (mut nb, mut nbar, mut nc) = (0u64, 0u64, 0u64);
+        // Keys are unique per segment kind inside the system.
+        let mut used: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
         for (j, n) in nodes.iter().enumerate() {
             let n = n
                 .as_object()
                 .ok_or_else(|| ImportError(format!("system {index} node {j} is not an object")))?;
             let kind = n.get("kind").and_then(Json::as_str).unwrap_or("body");
-            let (seg, k) = match kind {
-                "barycenter" => {
-                    nbar += 1;
+            let role = n.get("roleHint").and_then(Json::as_str).unwrap_or("");
+            let seg = match (kind, role) {
+                ("barycenter", _) => {
                     self.report.counts.barycentres += 1;
-                    ("bary", nbar)
+                    "bary"
                 }
-                "construct" => {
-                    nc += 1;
+                ("construct", _) => {
                     self.report.counts.constructs += 1;
-                    ("craft", nc)
+                    "craft"
+                }
+                (_, "star") => {
+                    self.report.counts.bodies += 1;
+                    "star"
                 }
                 _ => {
-                    nb += 1;
                     self.report.counts.bodies += 1;
-                    ("body", nb)
+                    "body"
                 }
             };
+            let base = keys::slug(n.get("id").and_then(Json::as_str).unwrap_or(seg));
+            let k = keys::unique(&base, used.entry(seg).or_default());
             let a = sa
-                .authored_child(seg, k)
+                .child_key(seg, &format!("@{k}"))
                 .map_err(|e| ImportError(e.to_string()))?;
             if let Some(id) = n.get("id").and_then(Json::as_str) {
+                self.node_ids
+                    .entry(id.to_owned())
+                    .or_insert_with(|| a.clone());
                 if ids.insert(id.to_owned(), a.clone()).is_some() {
                     self.report
                         .warnings
@@ -448,8 +934,152 @@ impl Importer {
     ) {
         let role = n.get("roleHint").and_then(Json::as_str).unwrap_or("");
         let is_star = role == "star";
+        let is_craft = n.get("kind").and_then(Json::as_str) == Some("construct");
+        let flag = |k: &str| n.get(k).and_then(Json::as_bool) == Some(true);
+        let hidden = flag("object_playerhidden");
+        let mut design_counted = false;
+        if hidden {
+            self.record.hidden.push(a.to_string());
+            self.carried("hidden from players", 1);
+        }
+        // Figures V3 filled in from the class band, not measured: left free.
+        let typical = |field: &str| {
+            n.get("figureSources")
+                .and_then(|f| f.get(field))
+                .and_then(Json::as_str)
+                == Some("typical")
+                || flag("typicalForClass")
+        };
+        if matches!(role, "star" | "planet" | "moon" | "belt" | "ring") {
+            self.set(a, "body.kind", Json::from(role), Evidence::Authored);
+        }
         for (k, v) in n {
             match k.as_str() {
+                "name" => {
+                    if let Some(t) = v.as_str().map(str::trim).filter(|t| !t.is_empty()) {
+                        self.set(a, "name", Json::from(t), Evidence::Authored);
+                        self.carried("names", 1);
+                    }
+                }
+                "id" => self.set(a, "import.v3.id", v.clone(), Evidence::Authored),
+                "description" => {
+                    if let Some(t) = v.as_str() {
+                        let audience = if hidden || flag("description_playerhidden") {
+                            Audience::Gm
+                        } else {
+                            Audience::Everyone
+                        };
+                        self.note(a, t, audience, "description");
+                    }
+                }
+                "notes" => {
+                    if let Some(t) = v.as_str() {
+                        let audience = if hidden {
+                            Audience::Gm
+                        } else {
+                            Audience::Everyone
+                        };
+                        self.note(a, t, audience, "notes");
+                    }
+                }
+                "gmNotes" => {
+                    if let Some(t) = v.as_str() {
+                        self.note(a, t, Audience::Gm, "gm-notes");
+                    }
+                }
+                "object_playerhidden"
+                | "description_playerhidden"
+                | "isNameUserDefined"
+                | "figureSources"
+                | "typicalForClass" => {}
+                "massKg" if typical("massKg") => self.carried("estimated figures left free", 1),
+                "radiusKm" if typical("radiusKm") => self.carried("estimated figures left free", 1),
+                "temperatureK" if is_star && typical("temperatureK") => {
+                    self.carried("estimated figures left free", 1)
+                }
+                "image" => {
+                    let custom = v.get("custom").and_then(Json::as_bool) == Some(true);
+                    let what = if custom {
+                        "uploaded pictures (on objects)"
+                    } else {
+                        "V3's own pictures (SSE4 draws its own)"
+                    };
+                    self.not_carried(what, 1);
+                    bump(&mut self.report.presentation, k);
+                }
+                "model" => {
+                    let custom = v.get("hash").is_some()
+                        || v.get("custom").and_then(Json::as_bool) == Some(true);
+                    let what = if custom {
+                        "uploaded 3D models"
+                    } else {
+                        "V3's bundled 3D models"
+                    };
+                    self.not_carried(what, 1);
+                    self.set(a, "v3.model", v.clone(), Evidence::Authored);
+                }
+                "overrides" => self.held(a, v),
+                "areas" => {
+                    let n = v.as_array().map_or(0, |x| x.len() as u32);
+                    self.not_carried("places on a world (areas)", n);
+                    self.set(a, "v3.areas", v.clone(), Evidence::Authored);
+                }
+                "surface_anchor" | "attachedTo" => {
+                    self.not_carried("craft on a surface or docked", 1);
+                    self.set(a, &format!("v3.{k}"), v.clone(), Evidence::Authored);
+                }
+                "physical_parameters"
+                | "systems"
+                | "engines"
+                | "fuel_tanks"
+                | "sensors"
+                | "crew"
+                | "current_cargo_tonnes"
+                | "cargoDescription"
+                | "current_crew_count"
+                    if is_craft =>
+                {
+                    if !design_counted {
+                        design_counted = true;
+                        self.not_carried("ship design and state", 1);
+                    }
+                    self.set(a, &format!("v3.{k}"), v.clone(), Evidence::Authored);
+                }
+                "IsTemplate" if is_craft && v.as_bool() == Some(true) => {
+                    self.not_carried("ship designs not placed (templates)", 1);
+                    self.set(a, "v3.IsTemplate", v.clone(), Evidence::Authored);
+                }
+                "autopilot" | "scheduled_journeys" | "flight_log" | "draft_transit_plan" => {
+                    self.not_carried(&format!("ship flights ({k})"), 1);
+                    self.set(a, &format!("v3.{k}"), v.clone(), Evidence::Authored);
+                }
+                "classes" => {
+                    if n.get("autoClassify").and_then(Json::as_bool) == Some(false) {
+                        self.not_carried("class labels the GM pinned", 1);
+                    }
+                    self.set(a, "v3.classes", v.clone(), Evidence::Authored);
+                }
+                "traveller" => {
+                    self.not_carried("Traveller world codes", 1);
+                    self.set(a, "v3.traveller", v.clone(), Evidence::Authored);
+                }
+                "biosphere" => {
+                    self.not_carried("life (biosphere)", 1);
+                    self.set(a, "v3.biosphere", v.clone(), Evidence::Authored);
+                }
+                "makeup" => {
+                    for (part, x) in v.as_object().into_iter().flatten() {
+                        if let Some(x) = x.as_f64() {
+                            self.set(
+                                a,
+                                &format!("makeup.{part}"),
+                                Json::from(x),
+                                Evidence::Authored,
+                            );
+                        }
+                    }
+                    self.set(a, "v3.makeup", v.clone(), Evidence::Authored);
+                }
                 "massKg" => self.quantity(a, "body.mass", v, 1.0),
                 "radiusKm" => self.quantity(a, "body.radius", v, 1e3),
                 "radiusInnerKm" => self.quantity(a, "body.radius_inner", v, 1e3),
@@ -495,7 +1125,7 @@ impl Importer {
                         .collect();
                     self.set(a, "v3.memberIds", Json::from(xs), Evidence::Authored);
                 }
-                "tags" => self.tags(a, v),
+                "tags" => self.tags(a, v, is_craft, hidden),
                 _ => match body_class(k) {
                     Class::Structural => {}
                     Class::Authored => {
@@ -570,8 +1200,9 @@ impl Importer {
         {
             let shares: Vec<(String, f64)> = c
                 .iter()
-                .filter_map(|(g, v)| v.as_f64().map(|x| (g.to_ascii_lowercase(), x)))
-                .filter(|(g, x)| *x > 0.0 && !g.is_empty())
+                .filter_map(|(g, v)| v.as_f64().map(|x| (gas_key(g), x)))
+                // V3's editor could write a "none" row: no gas at all.
+                .filter(|(g, x)| *x > 0.0 && !g.is_empty() && g != "none")
                 .collect();
             let sum: f64 = shares.iter().map(|(_, x)| x).sum();
             let scale = if sum > 1.5 { 0.01 } else { 1.0 };
@@ -660,32 +1291,166 @@ impl Importer {
         }
     }
 
-    fn tags(&mut self, a: &Address, v: &Json) {
+    /// TG6: each tag by V3's own rule (see `tags`): kept as a label, turned
+    /// into a GM note, or dropped and counted.
+    fn tags(&mut self, a: &Address, v: &Json, on_construct: bool, object_hidden: bool) {
         let Some(list) = v.as_array() else {
             self.report
                 .warnings
                 .push(format!("{a}: tags is not a list"));
             return;
         };
-        let mut kept = Vec::new();
         for t in list {
-            match t.get("origin").and_then(Json::as_str) {
-                Some("physics") | Some("rule") | Some("derived") => {
-                    if t.get("override").and_then(Json::as_bool) == Some(true) {
-                        kept.push(t.clone());
-                    } else {
+            let Some(t) = t.as_object() else { continue };
+            match tags::fate(t, on_construct, &self.categories) {
+                tags::Fate::Tag {
+                    id,
+                    hidden,
+                    anonymous,
+                    value_dropped,
+                } => {
+                    let label = t
+                        .get("key")
+                        .and_then(Json::as_str)
+                        .and_then(|k| self.tag_labels.get(k))
+                        .cloned()
+                        .unwrap_or_else(|| id.clone());
+                    self.set(
+                        a,
+                        &format!("tag.{id}"),
+                        Json::from(true),
+                        Evidence::Authored,
+                    );
+                    self.record.tags_declared.entry(id.clone()).or_insert(label);
+                    if hidden && !object_hidden {
+                        self.record
+                            .hidden_fields
+                            .push((a.to_string(), format!("tag.{id}")));
+                    }
+                    bump(&mut self.report.tags, "kept as a label");
+                    self.carried("tags", 1);
+                    if anonymous {
+                        self.not_carried("anonymous tags (imported as GM only)", 1);
+                    }
+                    if value_dropped {
                         bump(
-                            &mut self.report.derived_not_compared,
-                            "tags (physics, rule or derived origin)",
+                            &mut self.report.tags,
+                            "value not carried (SSE4 tags have none)",
                         );
                     }
                 }
-                _ => kept.push(t.clone()),
+                tags::Fate::Note(text) => {
+                    bump(&mut self.report.tags, "became a GM note");
+                    self.note(a, &text, Audience::Gm, "v3-tag");
+                }
+                tags::Fate::Dropped(why) => bump(&mut self.report.tags, why),
             }
         }
-        if !kept.is_empty() {
-            self.set(a, "v3.tags", Json::from(kept), Evidence::Authored);
+    }
+
+    /// V3 `overrides`: values the GM pinned against the physics, with their
+    /// stated reasons, as held facts (`held.<fact>`, the collapse engine's pin
+    /// shape, 7 Dec 2026) in SI. Every flow honours a held value; the computed
+    /// one stays for the honesty mark.
+    fn held(&mut self, a: &Address, v: &Json) {
+        let Some(o) = v.as_object() else { return };
+        let reasons = o.get("anomalies").and_then(Json::as_object);
+        let mut any = false;
+        for (k, x) in o {
+            let to = match k.as_str() {
+                "albedo" => Some(("body.albedo", 1.0)),
+                "surfaceTempK" => Some(("planet.surface_temperature", 1.0)),
+                "pressureBar" => Some(("atmosphere.surface_pressure", 1e5)),
+                "densityGcm3" => Some(("body.bulk_density", 1e3)),
+                "magneticFieldGauss" => Some(("body.surface_field", 1e-4)),
+                "flareActivity" => Some(("star.flare_activity", 1.0)),
+                "gasThermalInflation" => Some(("body.thermal_inflation", 1.0)),
+                "radiogenicHeatK" => Some(("interior.radiogenic_warming", 1.0)),
+                "effectiveTempK" => Some(("star.effective_temperature", 1.0)),
+                _ => None,
+            };
+            if k == "anomalies" {
+                continue;
+            }
+            if k == "densityHold" {
+                if let Some(h) = x.as_str() {
+                    self.set(
+                        a,
+                        "held.body.bulk_density.hold",
+                        Json::from(h),
+                        Evidence::Authored,
+                    );
+                }
+                continue;
+            }
+            let (Some((fact, scale)), Some(val)) = (to, x.as_f64()) else {
+                bump(&mut self.report.unclassified, &format!("overrides.{k}"));
+                self.set(
+                    a,
+                    &format!("v3.overrides.{k}"),
+                    x.clone(),
+                    Evidence::AuthoredImpossible,
+                );
+                continue;
+            };
+            any = true;
+            let h = format!("held.{fact}");
+            self.set(a, &h, Json::from(val * scale), Evidence::Authored);
+            self.set(
+                a,
+                &format!("{h}.by"),
+                Json::from("import"),
+                Evidence::Authored,
+            );
+            if let Some(r) = reasons.and_then(|r| r.get(k)) {
+                if let Some(tag) = r.get("tag").and_then(Json::as_str) {
+                    self.set(
+                        a,
+                        &format!("{h}.reason"),
+                        Json::from(tag),
+                        Evidence::Authored,
+                    );
+                }
+                if r.get("secret").and_then(Json::as_bool) == Some(true) {
+                    self.set(
+                        a,
+                        &format!("{h}.secret"),
+                        Json::from(true),
+                        Evidence::Authored,
+                    );
+                }
+            }
+            self.carried("held values (GM pins)", 1);
         }
+        if any {
+            let s = a.to_string();
+            if !self.report.honesty_marks.contains(&s) {
+                self.report.honesty_marks.push(s);
+            }
+        }
+    }
+
+    /// A system's `credits` (author, contact, created, version).
+    fn system_credit(&mut self, sa: &Address, v: &Json) {
+        let Some(c) = v.as_object() else { return };
+        let t = |k: &str| c.get(k).and_then(Json::as_str).map(str::to_owned);
+        if c.values().all(|x| x.as_str().is_none_or(str::is_empty)) {
+            return;
+        }
+        self.record.credits.push(Credit {
+            kind: "system".into(),
+            title: None,
+            creator: t("author"),
+            url: None,
+            site: None,
+            contact: t("contact"),
+            version: t("version"),
+            created: t("created"),
+            added: None,
+            subjects: vec![sa.to_string()],
+            chain: Json::Null,
+        });
+        self.carried("credits", 1);
     }
 
     fn orbit(

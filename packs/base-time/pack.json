@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.base-time",
  "version": "0.1.0",
  "kind": ["base-physics"],
@@ -301,6 +301,11 @@
        "holdings_in",
        "set_link",
        "links_in",
+       "set_light",
+       "lights_in",
+       "keep_design",
+       "designs",
+       "ship_sums",
        "set_tech",
        "tech_of",
        "tech_reading",
@@ -360,6 +365,7 @@
        "flight_now",
        "flight_figures",
        "commit_flight",
+       "fly",
        "change_flight",
        "can_fly",
        "places_for"

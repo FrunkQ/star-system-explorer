@@ -4,25 +4,19 @@
 // stretch, shows the galaxy's own stars round the centre system (the kernel's local_stars), draws True and Wireframe,
 // links the two systems and takes the link away, sets a depth, and lists them.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { desk, go, view } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const port = server.port;
 
 try {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   const shot = async (n) => {
     if (!screens) return;
     mkdirSync(screens, { recursive: true });
@@ -73,6 +67,37 @@ try {
   const n = Number(await ys.locator("[data-local-said]").getAttribute("data-local-said"));
   assert.equal(await ys.locator("[data-field-star]").count(), n, "every star read is drawn");
 
+  // Every overlay from the one choice (SSE3's list): subsector borders without numbers, the compass with and without
+  // distances, then Traveller hexes numbered once zoomed in far enough to read.
+  const overlay = async (g) => {
+    await ys.locator("[data-map-grid-choice]").selectOption(g);
+    await page.waitForFunction((g) => document.querySelector(".ys svg")?.getAttribute("data-map-grid") === g, g);
+  };
+  await overlay("subsector");
+  assert.ok((await ys.locator("[data-grid] line.thick").count()) > 0, "subsector borders");
+  assert.equal(await ys.locator('[data-grid-word="hex"]').count(), 0, "no numbers on plain subsector hexes");
+  await overlay("compass");
+  assert.equal(await ys.locator('[data-grid-word="bearing"]').count(), 8, "eight bearings round the compass");
+  assert.equal(await ys.locator('[data-grid-word="ring"]').count(), 0);
+  await overlay("compass-scaled");
+  assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "rings say their distance");
+  assert.match(await ys.locator('[data-grid-word="ring"]').first().textContent(), /parsec|light year|pc|ly/);
+  await shot("1b-chart-compass");
+  await overlay("squares");
+  assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "even", "the Chart's overlay is even");
+  assert.ok((await ys.locator('[data-grid-word="edge"]').count()) > 4, "the Chart numbers its lines");
+  await shot("1d-chart-squares");
+  await overlay("traveller");
+  const mb = await map.boundingBox();
+  for (let i = 0; i < 8; i++) {
+    await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
+    await page.mouse.wheel(0, -200);
+  }
+  await page.waitForFunction(() => document.querySelectorAll('.ys [data-grid-word="hex"]').length > 10, null, { timeout: 15000 });
+  assert.match(await ys.locator('[data-grid-word="hex"]').first().textContent(), /^\d{4}$/);
+  await shot("1c-traveller-numbered");
+  await map.dispatchEvent("dblclick");
+
   // 3D, tilted, heights stretched; then a drag turns it.
   await view(page, "View style", "3D");
   await view(page, "Seen from", "Tilted");
@@ -98,9 +123,21 @@ try {
   await view(page, "View style", "True");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "true");
   await shot("4-true");
+  await view(page, "HUD", "On");
+  await overlay("compass-scaled");
+  assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "the compass in True");
+  assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
+  await shot("4b-true-compass");
+  await overlay("traveller");
   await view(page, "View style", "Wireframe");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "wireframe");
   await shot("5-wireframe");
+  // Vector: the overlay glows like a beam and fades as a HUD does.
+  const wfb = page.getByRole("group", { name: "View style" }).first().locator("button").nth(3);
+  for (let i = 0; i < 4 && !/Vector/.test(await wfb.innerText()); i++) await wfb.click();
+  await page.waitForFunction(() => document.querySelector(".ys [data-grid]")?.classList.contains("vector-glow"), null, { timeout: 10000 });
+  assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft");
+  await shot("5b-vector");
   await view(page, "View style", "Chart");
 
   // Link the two, then take the link away.

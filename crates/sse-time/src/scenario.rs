@@ -30,7 +30,7 @@ pub struct Aged {
 }
 
 /// "Age the Solar System" end to end: look ahead to a cold white dwarf on a
-/// branch, commit it, and move now to 1 Gyr after the planetary nebula.
+/// branch and commit it; the tests read it 1 Gyr after the planetary nebula.
 pub fn age_the_solar_system() -> Aged {
     let settings = settings();
     let sys = solar_system();
@@ -43,7 +43,7 @@ pub fn age_the_solar_system() -> Aged {
         .expect("look-ahead")
         .expect("not cancelled");
     let la = look.clone();
-    branch::commit(&mut ch, &la, Some(t_end + NOW_AFTER_NEBULA_MYR)).expect("commit");
+    branch::commit(&mut ch, &la).expect("commit");
     let p = base_time_pack();
     let manifest = RunManifest::new(
         Seed::from_text("sol"),

@@ -8,31 +8,30 @@
 // state hash); ruler keyboard steps; mode and theme keys; phone layout has no
 // sideways scroll; screenshots at desktop and phone widths in both modes.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
-import { createRequire } from "node:module";
 import { Session } from "../../packages/ui-contract/src/session.ts";
-import { decide, gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
+import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 import { enterFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { readFileSync } from "node:fs";
+import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
+/** Wait until the Draft card's Adopt can be pressed; if it never can, fail with what the card says. */
+const adoptable = (page) =>
+  page.waitForFunction(() => { const b = [...document.querySelectorAll(".area-card button")].find((x) => x.textContent.trim() === "Adopt"); return b && !b.disabled; }, null, { timeout: 15000 }).catch(async (e) => {
+    throw new Error(`Adopt never opened: ${(await page.locator(".area-card").innerText()).replace(/\s+/g, " ").slice(0, 1500)}`, { cause: e });
+  });
 const doc = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
 
 // Playwright is installed outside the lockfile (CI: npm install --no-save), as for the harness.
-const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const engines = args.length ? args : ["chromium"];
-const port = 8090 + Math.floor(Math.random() * 500);
+const { screens, engines } = cli();
+const server = await serve();
+const port = server.port;
 const url = `http://localhost:${port}/`;
 const TARN = "u:kestrel/sys:1/body:3";
 const NOW = 4_610_000_000;
 
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
 
 async function playerEvent() {
   const k = nodeKernel();
@@ -43,7 +42,7 @@ async function playerEvent() {
   assert.equal(await enterFacts(s, doc("packages/shell/src/documents/kestrel.player-facts.json")), null);
   // The helm's intent is inside its auto-approve scope, so the GM's session applies it without asking (V10: the GM is the single writer).
   const intent = { kind: "set_value", address: TARN, field: "mass_earth", value: 0.9, at_yr: NOW };
-  assert.deepEqual(decide(seat, intent), { action: "apply" });
+  assert.deepEqual(await s.judge(intent, seat), { action: "apply" });
   const r = await s.send(intent);
   await k.close();
   assert.equal(r.status, "applied");
@@ -71,7 +70,7 @@ try {
 
     // Desktop, keyboard only.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    page.on("pageerror", (e) => errors.push(e.message));
+    collectErrors(page, errors);
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await desk(page, "Edit");
@@ -117,7 +116,7 @@ try {
     await page.mouse.down();
     for (let k = 1; k <= 10; k++) await page.mouse.move(tx + ((tx - sx) * 0.35 * k) / 10, ty + ((ty - sy) * 0.35 * k) / 10);
     await page.mouse.up();
-    await page.waitForFunction(() => (n) => document.querySelectorAll("[data-event-id]").length >= n + 2, opening, { timeout: 5000 });
+    await page.waitForFunction((n) => document.querySelectorAll("[data-event-id]").length >= n + 2, opening, { timeout: 5000 });
     await page.waitForFunction((s0) => {
       const f = [...document.querySelectorAll("section[aria-label='Tarn'] .field")].find((x) => /^surface/i.test(x.textContent.trim()));
       const t = (f?.querySelector("input, output")?.value ?? f?.querySelector("output")?.textContent ?? "").replace(/−/g, "-").replace(/,/g, "");
@@ -131,6 +130,9 @@ try {
     await orbitIs("0.52 AU");
     await page.keyboard.press("Control+Shift+z");
     await orbitIs(`${orbitDragged} AU`);
+    // The card shows the redone value at once; the ruler inks it when its history read lands, after the screens'
+    // revision moves (at most a quarter second after a write since KR2c), so wait for the ink rather than count at once.
+    await page.waitForFunction((n) => document.querySelectorAll("[data-event-id]").length >= n + 4, opening, { timeout: 5000 }).catch(() => {});
     const events = await page.locator("[data-event-id]").count();
     assert.equal(events - opening, 4, "mass edit, drag, undo and redo are four inked events");
     await card.locator(".field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i }).click();
@@ -157,19 +159,32 @@ try {
     const engineLens = await editor.locator("[aria-label^='Explain node'] [role=tabpanel]").innerText();
     assert.match(engineLens, /redistribution=2\.5e-1/, "engine lens names the parameter in force");
     const param = editor.locator("#p-teq-redistribution");
+    // The change is an item of the one draft set (track BE): the Draft card says what stops it, and Adopt waits.
+    const draftCard = page.locator(".area-card");
+    const adoptBtn = draftCard.getByRole("button", { name: "Adopt", exact: true });
     await param.fill("7");
     await param.press("Enter");
-    const request = page.locator(".area-card [role=region][aria-label^='Request']");
-    await request.getByText("Rejected").waitFor();
-    assert.ok(await request.getByRole("button", { name: "Adopt" }).isDisabled(), "an invalid change never reaches Adopt");
+    await draftCard.locator("[role=alert]").first().waitFor();
+    assert.ok(await adoptBtn.isDisabled(), "an invalid change never reaches Adopt");
     await param.fill("0.5");
     await param.press("Enter");
-    await request.getByText("Validated").waitFor();
-    const diff = (await request.locator("table.diff tbody").innerText()).replace(/\s+/g, " ").trim();
-    assert.equal(diff, "teq.redistribution 0.25 0.5");
-    const effect = (await request.locator("table.effect tr.moved").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    const lines = draftCard.locator("section[aria-label='What you have changed'] li");
+    await page.waitForFunction(() => /redistribution to 0\.5/.test(document.querySelector(".area-card section[aria-label='What you have changed']")?.textContent ?? ""));
+    const diff = (await lines.first().innerText()).replace(/\s+/g, " ").replace(/×$/, "").trim();
+    const effect = (await draftCard.locator("section[aria-label='Before and with it'] li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     assert.ok(effect.some((t) => t.startsWith("surface temperature")), `effect rows: ${effect}`);
-    await request.getByRole("button", { name: "Adopt" }).click();
+    // The flow's own checks against the real references move: shown, never re-based; each confirmed by the GM.
+    const moved = draftCard.locator("section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)");
+    await moved.first().waitFor();
+    assert.ok((await moved.count()) > 0, "the climate flow's reference checks move");
+    assert.ok(await adoptBtn.isDisabled(), "a moved check is never adopted unconfirmed");
+    while ((await moved.count()) > 0) {
+      const n = await moved.count();
+      await moved.first().click();
+      await page.waitForFunction((k) => document.querySelectorAll(".area-card section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)").length < k, n);
+    }
+    await adoptable(page);
+    await adoptBtn.click();
     await page.waitForFunction(() => document.querySelector("[data-stack-hash]")?.getAttribute("data-physics") === "campaign");
     await page.waitForFunction((b) => (document.querySelector("[data-kind='planet.surface_temperature'] .val")?.textContent ?? "").trim() !== b, chipBefore);
     const chipAfter = (await surfChip.innerText()).trim();
@@ -183,6 +198,51 @@ try {
     const surfaceLabel = await tarnCard.locator(".field").filter({ hasText: /^surface/i }).locator("label").innerText();
     assert.match(surfaceLabel, /changed physics/i);
     u3 = { chipBefore, chipAfter, diff, effect, badge: surfaceLabel.replace(/\s+/g, " ") };
+
+    // BE2: change a block by hand. "Change this" on the surface's why? opens the block its value comes from; a factor is
+    // added (a Number made on its own, multiplied in), the draft shows it in words with its effect, its moved checks are
+    // confirmed, and it is adopted as a second set; withdrawn, the first set stays.
+    await tarnCard.locator(".field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i }).click();
+    await why.getByRole("button", { name: "Change this" }).click();
+    const blockPage = page.locator("section[aria-label^='Block ']");
+    await blockPage.getByRole("heading", { level: 2 }).waitFor({ timeout: 15000 });
+    const blockName = await blockPage.getByRole("heading", { level: 2 }).innerText();
+    await blockPage.locator(".src").first().waitFor();
+    assert.ok((await blockPage.locator(".src").count()) >= 2, `a card for each letter's line: ${await blockPage.innerText()}`);
+    await blockPage.getByRole("button", { name: "Add a factor" }).click();
+    const sheet = page.locator("[role=dialog][aria-label='Add a factor']");
+    await sheet.getByLabel("What it is").fill("Extra warmth scale");
+    await sheet.getByLabel("Value").fill("1.05");
+    await sheet.getByRole("button", { name: "Put in the draft" }).click();
+    await blockPage.locator(".src.yours", { hasText: "Extra warmth scale" }).waitFor();
+    assert.match(await blockPage.locator(".src.yours", { hasText: "Extra warmth scale" }).innerText(), /No source given\. Listed as assumed\./);
+    await page.waitForFunction(() => /c = 1\.05|warmth/i.test(document.querySelector(".area-card section[aria-label='What you have changed']")?.textContent ?? ""), null, { timeout: 15000 }).catch(async (e) => {
+      throw new Error(`the draft does not say the factor: ${(await draftCard.innerText()).replace(/\s+/g, " ").slice(0, 1500)}`, { cause: e });
+    });
+    const blockLines = (await lines.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").replace(/×$/, "").trim());
+    await draftCard.locator("section[aria-label='Before and with it'] .badge").first().waitFor();
+    const badges = await draftCard.locator("section[aria-label='Before and with it'] .badge").allInnerTexts();
+    while ((await moved.count()) > 0) {
+      const n = await moved.count();
+      await moved.first().click();
+      await page.waitForFunction((k) => document.querySelectorAll(".area-card section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)").length < k, n);
+    }
+    await adoptable(page);
+    await adoptBtn.click();
+    const inForce = draftCard.getByRole("list", { name: "Adopted changes" }).locator("li");
+    await page.waitForFunction(() => document.querySelectorAll(".area-card [aria-label='Adopted changes'] > li").length === 2, null, { timeout: 15000 }).catch(async (e) => {
+      throw new Error(`the block's set was not adopted: ${(await draftCard.innerText()).replace(/\s+/g, " ").slice(-700)}`, { cause: e });
+    });
+    await blockPage.locator(".k", { hasText: /as shipped|yours/ }).first().waitFor();
+    await inForce.nth(1).getByRole("button", { name: "Withdraw" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".area-card [aria-label='Adopted changes'] > li").length === 1, null, { timeout: 15000 }).catch(async (e) => {
+      throw new Error(`the block's set was not withdrawn: ${(await draftCard.innerText()).replace(/\s+/g, " ").slice(-700)}`, { cause: e });
+    });
+    assert.equal(await page.getAttribute("[data-stack-hash]", "data-physics"), "campaign", "the first set stays in force");
+    u3.block = { blockName, blockLines, badges };
+    await blockPage.getByRole("button", { name: "← The flow" }).click();
+    await editor.waitFor();
+    await page.keyboard.press("p");
 
     // Planet frame: a planet's moons orbit it, not the star (handover/rendering-rules.md).
     const chartSvg = page.locator(".area-chart svg");
@@ -278,7 +338,7 @@ try {
         const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
         await ctx.addInitScript((t) => localStorage.setItem("sse4.theme", t), theme);
         const p = await ctx.newPage();
-        p.on("pageerror", (e) => errors.push(e.message));
+        collectErrors(p, errors);
         await p.goto(url + "#chart");
         await p.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
         await desk(p, "Edit");
@@ -316,7 +376,7 @@ try {
         await ed.getByRole("button", { name: /^Node teq/ }).click();
         await ed.locator("#p-teq-redistribution").fill("0.5");
         await ed.locator("#p-teq-redistribution").press("Enter");
-        await p.locator(".area-card").getByText("Validated").waitFor();
+        await p.locator(".area-card section[aria-label='Checks it moves']").waitFor();
         if (form === "phone") {
           const w = await p.evaluate(() => document.scrollingElement.scrollWidth);
           assert.ok(w <= 390, `physics screen scrolls sideways on a phone (${w}px)`);

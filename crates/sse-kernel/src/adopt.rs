@@ -10,7 +10,7 @@
 use crate::err;
 use crate::protocol::{FormationRequest, Response, TileRequest};
 use crate::systems;
-use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
+use sse_chronicle::{Chronicle, Event, Evidence, Publisher, UniverseTime};
 use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
@@ -40,7 +40,7 @@ pub const DEFAULT_Z: f64 = sse_formation::hurley::Z_SUN;
 /// Most tiles one `resolved_system` builds.
 pub const MAX_TILES: usize = 24;
 
-type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 
 fn f(x: f64) -> Value {
     Value::Float(x)
@@ -77,22 +77,12 @@ fn event(
     evidence: Evidence,
     publisher: Publisher,
 ) -> Result<Event, Response> {
-    Event::new(EventBody {
-        kind: kind.into(),
-        subject,
-        occurred_at: at,
-        activated_at: at,
-        recognised_at: ch.next_stamp(),
-        causes,
-        payload: Payload {
-            set,
-            data,
-            ..Default::default()
-        },
-        evidence,
-        publisher,
-    })
-    .map_err(|e| err("bad_event", format!("{e}")))
+    let mut body = crate::author::author_event(kind, at, ch.next_stamp(), set, publisher);
+    body.subject = subject;
+    body.payload.data = data;
+    body.causes = causes;
+    body.evidence = evidence;
+    crate::author::seal(body)
 }
 
 fn json_value(j: &serde_json::Value) -> Result<Value, Response> {
@@ -108,6 +98,9 @@ pub(crate) struct Adoption {
     pub facts: u32,
     /// Formation adoptions: the run, cached for `resolved_system`.
     pub run: Option<(String, SystemRun)>,
+    /// V3 adoptions: the notes, routes, tags and hidden things the save
+    /// carried, for the campaign record once the facts are in.
+    pub record: Option<sse_import_v3::Record>,
 }
 
 fn universe_key(root: &Address) -> Result<String, Response> {
@@ -176,8 +169,35 @@ fn adopt_v3(
     save: &str,
     at: UniverseTime,
 ) -> Result<Adoption, Response> {
-    let mut im = sse_import_v3::import_json(save, &universe_key(root)?)
+    let st = ch.state_at(UniverseTime::seconds(i64::MAX));
+    // Several V3 files share one campaign: the systems already here keep
+    // their keys and a clash takes `-2`, `-3`, ...
+    let taken: std::collections::BTreeSet<String> = st
+        .facts
+        .keys()
+        .filter(|a| a.segments().len() == 2 && a.last().kind() == "sys")
+        .map(|a| a.last().key().trim_start_matches('@').to_string())
+        .collect();
+    let mut im = sse_import_v3::import_into(save, &universe_key(root)?, &taken)
         .map_err(|e| err("import_failed", e.0))?;
+    let source = Value::Text(im.report.source.clone());
+    if st
+        .facts
+        .values()
+        .any(|f| f.get("import.v3.source") == Some(&source))
+    {
+        return Err(err(
+            "already_imported",
+            "this V3 file is already in this campaign",
+        ));
+    }
+    // The campaign's own facts from an earlier file stay as they are.
+    if let Some(row) = im.facts.get_mut(root) {
+        if let Some(have) = st.facts.get(root) {
+            row.retain(|k, _| !have.contains_key(k));
+        }
+    }
+    drop(st);
     let said = rehome_barycentres(&mut im.facts);
     im.report.barycentres_mapped = said;
     let systems: Vec<Address> = im
@@ -243,6 +263,7 @@ fn adopt_v3(
         systems: subject.iter().map(|a| a.to_string()).collect(),
         facts: count,
         run: None,
+        record: Some(im.record),
     })
 }
 
@@ -506,7 +527,10 @@ pub(crate) fn rehome_barycentres(facts: &mut V3Facts) -> Vec<String> {
         let kept: Vec<(String, Fact)> = row
             .into_iter()
             .filter_map(|(k, f)| {
-                let rest = k.strip_prefix("v3.")?;
+                let rest = match k.as_str() {
+                    "name" | "import.v3.id" => k.as_str(),
+                    _ => k.strip_prefix("v3.")?,
+                };
                 Some((format!("v3.pair.{seg}.{rest}"), f))
             })
             .collect();
@@ -529,8 +553,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         f(spec.age_myr * 1.0e6 * JULIAN_YEAR),
     );
     row.insert(
-        "system.birth".to_string(),
-        Value::Int(i128::from(spec.birth_year)),
+        BIRTH_FIELD.to_string(),
+        Value::Int(i128::from(spec.birth_s)),
     );
     row.insert("star.metallicity_z".to_string(), f(h.inheritance.z));
     row.insert("system.pipeline".to_string(), t(&run.pipeline));
@@ -679,6 +703,7 @@ fn adopt_formation(
         systems: vec![system.to_string()],
         facts: count,
         run: Some((system.to_string(), run)),
+        record: None,
     })
 }
 
@@ -764,31 +789,35 @@ fn adopted_v3(ch: &Chronicle, system: &Address) -> bool {
         .any(|e| e.body.kind == ADOPT_V3 && e.body.subject.contains(system))
 }
 
-/// A Julian year in whole seconds (the sheet's, exact).
-use sse_core::time::YEAR_S;
-
-/// The real-sky anchor on a star's row (`time.j2000`, RW17), whole seconds.
-fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
-    match row.get(crate::motion::ANCHOR_FIELD)? {
-        Value::Int(i) => i64::try_from(*i).ok(),
-        _ => None,
-    }
+/// The real-sky anchor on a star's row (RW17): its J2000.0 as a universe
+/// second, whole.
+pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
+    crate::motion::anchor_from(row.get(crate::motion::ANCHOR_FIELD)?)
 }
 
+/// The written fact of a system's birth: whole seconds from the origin
+/// (time design section 4).
+pub const BIRTH_FIELD: &str = "system.birth_s";
+
 /// The universe second a system was born (time design section 4,
-/// `system.birth`; TP2's first slice, reported, not yet a written fact):
-/// its spec's birth year in whole seconds. A screen that counts a system's
-/// time from its star's birth draws universe second `birth_s + age`.
+/// `system.birth_s`). A screen reads a star's age at a date as the date
+/// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
-    spec.birth_year.checked_mul(YEAR_S)
+    Some(spec.birth_s)
+}
+
+/// A system's own present: the universe second its facts describe (its
+/// birth plus its age then).
+pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
+    sse_time::branch::universe_time(spec, spec.age_myr).s
 }
 
 /// A `SystemSpec` from facts: the star is the body with a temperature and a
 /// mass and no host; planets are the bodies whose `orbit.host` is that star.
-/// Universe time "now" is `system.now_year`, else the year of the real-sky
-/// anchor its star carries (`time.j2000`: a measured system's `system.age`
-/// is its age at that date), else the origin; birth is now minus
-/// `system.age` unless `system.birth` is set.
+/// Its present (the date its facts describe) is the real-sky anchor its
+/// star carries (the anchor fact: a measured system's `system.age` is its age
+/// at that date), else the universe's present (`present_s`); birth is that
+/// minus `system.age` in whole years unless `system.birth_s` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
@@ -799,17 +828,12 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
             && r.contains_key("body.mass")
             && !r.contains_key("orbit.host")
     })?;
-    let now_year = row
-        .get("system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .or_else(|| anchor_s(star_row).map(|s| s.div_euclid(YEAR_S)))
-        .unwrap_or(0);
-    let birth_year = row
-        .get("system.birth")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .unwrap_or(now_year - m::round(age_myr * 1.0e6) as i64);
+    let present = anchor_s(star_row).unwrap_or_else(crate::clock::present_s);
+    let birth_s = match row.get(BIRTH_FIELD) {
+        Some(Value::Int(i)) => i64::try_from(*i).ok(),
+        _ => None,
+    }
+    .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
     let star_mass = as_f64(&star_row["body.mass"])? / M_SUN_KG;
     let z = row
         .get("star.metallicity_z")
@@ -862,7 +886,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         star_mass,
         z,
         age_myr,
-        birth_year,
+        birth_s,
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
@@ -1175,7 +1199,7 @@ fn bodies_from_facts(
             .filter(|x| (0.0..1.0).contains(x));
         let albedo = measured_albedo.unwrap_or(s.albedo_default);
         let greenhouse = if oceans > 0.0 { s.greenhouse_k } else { 0.0 };
-        let t_eq = teff * m::sqrt(r_star / (2.0 * a_star)) * m::pow(1.0 - albedo, 0.25);
+        let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
         // air's warming as a ratio to equilibrium (the grey factor
@@ -1214,7 +1238,8 @@ fn bodies_from_facts(
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: r
-                .get("v3.name")
+                .get("name")
+                .or_else(|| r.get("v3.name"))
                 .and_then(as_text)
                 .map(str::to_string)
                 .unwrap_or_else(|| a.to_string()),
@@ -1311,7 +1336,9 @@ fn bodies_from_facts(
                 .keys()
                 .any(|k| k.starts_with("body.rotation_period") || k.starts_with("body.obliquity"))
                 .then(|| {
-                    if r.keys().any(|k| k.starts_with("v3.")) {
+                    if r.keys()
+                        .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
+                    {
                         "authored (V3)".to_string()
                     } else {
                         "authored".to_string()
@@ -1423,7 +1450,23 @@ fn equilibrium_of(
         .and_then(as_f64)
         .filter(|x| (0.0..1.0).contains(x))
         .unwrap_or(s.albedo_default);
-    (a > 0.0).then(|| teff * m::sqrt(r_star / (2.0 * a)) * m::pow(1.0 - albedo, 0.25))
+    (a > 0.0).then(|| bare_temperature_k(teff, r_star, a, albedo))
+}
+
+/// How warm a bare world `a_m` from a star of radius `r_star_m` and
+/// effective temperature `teff_k` is, K, with Bond albedo `albedo` (BE6):
+/// the star's light from `sse.star.luminosity`, spread through the light door
+/// by the law in force, and the bare temperature from the block in force
+/// (`sse_physics::warmth::bare_k`). No light known is no warmth.
+fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
+        return 0.0;
+    };
+    let s = sse_light_door::Door::open().whole_w_m2(
+        &[sse_light_door::Source::new(l_w, a_m)],
+        &sse_surface::starlight::law_in_force,
+    );
+    sse_physics::warmth::bare_k(s, albedo)
 }
 
 /// The facts as their catalogued events left them: only events with
@@ -1545,22 +1588,18 @@ pub(crate) fn worlds_at(
     s: &sse_surface::SurfaceSettings,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
-    let now_s = all
-        .get(system, "system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64 * YEAR_S);
     // Once the one clock has moved this system (its own age shift, or campaign
     // time elapsed), "now" is its present on its own dates, not the latest
     // event: a kept look-ahead's future must not read as the present.
     let moved =
         crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
-    let present_s = match (at_s, now_s) {
-        (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
+    let present_s = match at_s {
+        None if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
             .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
-    let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);
+    let at_s = at_s.or(present_s).unwrap_or(i64::MAX);
     let mut st = ch.state_at(UniverseTime::seconds(at_s));
     // Paste support: a withdrawn body (or system) is not there.
     crate::withdraw::drop_withdrawn(&mut st.facts);
@@ -1604,22 +1643,13 @@ pub(crate) fn worlds_at(
             (source, spec, bodies)
         }
     };
-    // IC2: where each world's perihelion falls in its seasons, from the
-    // orbits and spin axes the kernel places at this date.
-    let mut bodies = bodies;
-    if let Some(t) = season_date(at_s, spec.as_ref()) {
-        let ls = crate::orbits::perihelion_seasons(&facts, system, t);
-        for b in &mut bodies {
-            b.perihelion_ls_deg = ls.get(&b.address).copied();
-        }
-    }
-    let mut shift_gyr = match (&spec, at_s) {
+    let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
-            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
-            (a as f64 / sse_core::sheet::YR_JULIAN - now_year) / 1.0e9
+            a.saturating_sub(present_of(sp)) as f64 / sse_core::sheet::YR_JULIAN / 1.0e9
         }
         _ => 0.0,
     };
+    let mut shift_gyr = date_shift_gyr;
     // One clock (top-level design 12.2): the system's own age shift makes it
     // older at every date; campaign time elapsed makes "now" later.
     let age_shift = crate::clock::age_shift_myr(&all, system);
@@ -1629,9 +1659,28 @@ pub(crate) fn worlds_at(
     if at_s == i64::MAX {
         shift_gyr += elapsed / 1000.0;
     }
+    // IC2: where each world's perihelion falls in its seasons, from the
+    // orbits and spin axes the kernel places at the date its ground atlas is
+    // filed under (its thousand-year grain), so a clock step inside the grain
+    // keeps the atlas's record, and so its key (GA3: the measured orbits'
+    // elements wobble from day to day).
+    let mut bodies = bodies;
+    if let Some(t) = season_date(at_s, spec.as_ref()) {
+        // The shift that does not follow the date: the system's own age
+        // shift, and on no asked date the campaign's elapsed time.
+        let fixed_gyr = shift_gyr - date_shift_gyr;
+        let mut by_date: BTreeMap<i64, BTreeMap<Address, f64>> = BTreeMap::new();
+        for b in &mut bodies {
+            let at = atlas_date(spec.as_ref(), t, b.age_gyr, shift_gyr, fixed_gyr);
+            let ls = by_date
+                .entry(at)
+                .or_insert_with(|| crate::orbits::perihelion_seasons(&facts, system, at));
+            b.perihelion_ls_deg = ls.get(&b.address).copied();
+        }
+    }
     let spec = spec.map(|mut sp| {
         sp.age_myr += age_shift + elapsed;
-        sp.birth_year -= m::round(age_shift * 1.0e6) as i64;
+        sp.birth_s = sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
         if run.is_some() {
             if let Some(z) = all.get(system, "star.metallicity_z").and_then(as_f64) {
                 sp.z = z;
@@ -1650,6 +1699,40 @@ pub(crate) fn worlds_at(
     })
 }
 
+/// The calendar second a world's ground atlas is filed under: the date at
+/// which the world's epoch is its atlas's snapped epoch
+/// ([`sse_surface::detail::orbit_epoch_gyr`], the rule [`ground_of`]'s record
+/// snaps with), so what the record reads at a date and the date it is filed
+/// under cannot drift apart. Worked from the snapped epoch alone, never by
+/// moving `t`, so every date inside one grain gives the same second to the
+/// bit. `shift_gyr` is the world's whole shift at `t`, `fixed_gyr` the part
+/// of it that does not follow the date. A system with no spec ties no epoch
+/// to the date: `t` is snapped to the thousand years itself.
+pub(crate) fn atlas_date(
+    spec: Option<&SystemSpec>,
+    t: i64,
+    age_gyr: f64,
+    shift_gyr: f64,
+    fixed_gyr: f64,
+) -> i64 {
+    // The Julian year as a unit (a convention, not physics in force).
+    let yr = sse_core::time::YEAR_S as f64;
+    match spec {
+        Some(sp) => {
+            // The system's present in whole seconds, moved by the span to the
+            // snapped age (a difference, so the double holds only that).
+            let snapped = sse_surface::detail::orbit_epoch_gyr((age_gyr + shift_gyr).max(0.0));
+            present_of(sp)
+                .saturating_add(m::round((snapped - age_gyr - fixed_gyr) * 1.0e9 * yr) as i64)
+        }
+        None => {
+            // In whole seconds: a date is never held as a double (TP1).
+            let grain = 1_000 * sse_core::time::YEAR_S;
+            (t + grain / 2).div_euclid(grain) * grain
+        }
+    }
+}
+
 /// PQ15: the date a picture's season is read at: the asked date, else the
 /// system's own present (its birth year plus its age), so ground is drawn
 /// in a season even when no date is asked.
@@ -1657,9 +1740,7 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
     if at_s != i64::MAX {
         return Some(at_s);
     }
-    spec.map(|sp| {
-        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
-    })
+    spec.map(present_of)
 }
 
 /// TP11 (time scales design section 6, march rule point 1): a system whose
@@ -1729,6 +1810,35 @@ pub(crate) fn catalogued_gases(
         })
         .collect();
     (!gases.is_empty()).then_some(gases)
+}
+
+/// L7: a real world's measured heights, named by its `surface.heights` fact (an id in the pack's measured-heights
+/// table, `packs/base-sol/ground/ground.json`); None for a world without one or with it cleared. Err in words while a file is not
+/// held yet (the browser kernel's shell fetches every file `sse_builtin::wanted` lists and asks again), so no
+/// answer is ever made from part of the data.
+pub(crate) fn measured_of(
+    row: Option<&BTreeMap<String, Value>>,
+) -> Result<Option<std::sync::Arc<sse_surface::measured::Measured>>, String> {
+    let Some(Value::Text(id)) = row.and_then(|r| r.get("surface.heights")) else {
+        return Ok(None);
+    };
+    // A GM clears the fact to draw the world's generated ground instead.
+    if id.is_empty() {
+        return Ok(None);
+    }
+    sse_surface::measured::load(id)
+        .map(Some)
+        .map_err(|n| n.to_string())
+}
+
+/// L7: the id of a world's measured heights (its `surface.heights` fact), as the ground atlas's record carries
+/// it; None without one or with it cleared. The files are loaded by [`measured_of`] before the atlas is asked
+/// for, so the store never keeps a refusal made for want of them.
+pub(crate) fn measured_id(row: Option<&BTreeMap<String, Value>>) -> Option<&str> {
+    match row.and_then(|r| r.get("surface.heights")) {
+        Some(Value::Text(id)) if !id.is_empty() => Some(id.as_str()),
+        _ => None,
+    }
 }
 
 /// TC1: a world's own factors on the colourants its air makes, from its
@@ -1831,9 +1941,10 @@ pub(crate) fn ground_of(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
+    measured: Option<&str>,
 ) -> sse_kept::Keyed<Result<sse_surface::survey::Survey, String>> {
     sse_surface::kept::atlas(&sse_surface::kept::AtlasAsk::new(
-        s, level, body, seed, epoch_gyr, opts,
+        s, level, body, seed, epoch_gyr, opts, measured,
     ))
 }
 
@@ -1857,7 +1968,44 @@ fn orbit_ground(
         seed,
         (b.age_gyr + shift_gyr).max(0.0),
         &opts,
+        measured_id(facts.get(&b.address)),
     )
+}
+
+/// KR2c: the key of what a world's picture is drawn from: its Orbit atlas's
+/// key in the store (the record [`orbit_ground`] asks with: settings, seed,
+/// snapped date and options: every fact the ground reads, at the atlas's
+/// grain) and its surface record `v`. Not the raw facts: those age every
+/// second (a meteoroid flux moves at its last digit in a day), so hashing them
+/// would redraw every world on every clock step. None outside a call or with
+/// keeping off.
+#[allow(clippy::too_many_arguments)]
+fn picture_key(
+    s: &sse_surface::SurfaceSettings,
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+    shift_gyr: f64,
+    v: &serde_json::Value,
+) -> Option<String> {
+    let mut opts = sse_surface::survey::SurveyOptions::default();
+    ground_opts(&mut opts, s, facts, bodies, envelopes, b, seed);
+    let atlas =
+        sse_kept::key::<sse_surface::kept::GroundAtlas>(&sse_surface::kept::AtlasAsk::new(
+            s,
+            sse_surface::detail::Level::Orbit,
+            b,
+            seed,
+            (b.age_gyr + shift_gyr).max(0.0),
+            &opts,
+            measured_id(facts.get(&b.address)),
+        ))?;
+    let mut h = sse_kept::Hashing::new("sse-kernel.picture");
+    h.bytes(&atlas.0);
+    h.value(v).expect("plain data");
+    Some(h.finish().hex())
 }
 
 /// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
@@ -1961,6 +2109,8 @@ pub(crate) struct TileAsk {
     /// draws it (the Energy flow card reads it from `survey_surface`; audit
     /// `slow-work-2026-12-06` item 2).
     pub core_steps: bool,
+    /// KR2c: each surface record's `kept.picture` key.
+    pub picture_keys: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2004,6 +2154,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("sand", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2018,7 +2169,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 15] = [
+    let chans: [(&str, Vec<u8>); 16] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2048,6 +2199,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("maturity", take(&mut t.maturity)),
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
+        ("sand", take(&mut t.sand)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
@@ -2090,6 +2242,8 @@ impl TileAt<'_> {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
             .ok_or_else(|| "bad tile key".to_string())?;
         let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
+        // L7: a real world whose heights are not loaded yet has its tiles refused (needs files).
+        measured_of(self.facts.get(&b.address))?;
         let ground = orbit_ground(
             self.s,
             self.facts,
@@ -2106,7 +2260,8 @@ impl TileAt<'_> {
             key,
             sse_surface::SurveyState::Surveyed,
             season,
-        )?;
+        )?
+        .coarse(tr.samples);
         // The tile is kept as raw numbers; JSON and base64 only for the reply.
         match sse_surface::kept::tile(&ask).as_ref() {
             Ok(tile) if self.packed => Ok(packed_tile(tile.clone())),
@@ -2142,6 +2297,69 @@ fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
     })
 }
 
+/// One world's result from a system read (`body_result`): the value at
+/// `key` (dotted, as `core.dynamo_now`) in the world's surface record, the
+/// same as `resolved_system` gives, working out only what the key needs. A
+/// key the heat history never changes reads the envelope before the history;
+/// another key of the envelope reads the kept envelope; any other key of
+/// the record reads the whole system. Null where the record has no number or
+/// yes or no there.
+pub(crate) fn body_result(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    body: &str,
+    key: &str,
+    run: Option<&SystemRun>,
+) -> Result<serde_json::Value, Response> {
+    let head = key.split('.').next().unwrap_or("");
+    let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
+        let s = sse_surface::settings();
+        let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
+        let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
+            return Ok(serde_json::Value::Null);
+        };
+        let env = if sse_surface::BEFORE_HISTORY.contains(&key) {
+            sse_surface::envelope_before(&s, b)
+        } else {
+            sse_surface::envelope(&s, b)
+        };
+        serde_json::to_value(env).expect("plain data")
+    } else {
+        let all = resolved_system(
+            ch,
+            seed,
+            system,
+            None,
+            &[],
+            TileAsk {
+                core_steps: true,
+                ..TileAsk::default()
+            },
+            run,
+        )?;
+        let Some(v) = all
+            .surfaces
+            .into_iter()
+            .find(|v| v.get("address").and_then(|a| a.as_str()) == Some(body))
+        else {
+            return Ok(serde_json::Value::Null);
+        };
+        v
+    };
+    let mut at = &record;
+    for part in key.split('.') {
+        match at.get(part) {
+            Some(v) => at = v,
+            None => return Ok(serde_json::Value::Null),
+        }
+    }
+    Ok(match at {
+        serde_json::Value::Number(_) | serde_json::Value::Bool(_) => at.clone(),
+        _ => serde_json::Value::Null,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,
@@ -2158,7 +2376,7 @@ pub(crate) fn resolved_system(
             format!("at most {MAX_TILES} tiles per request"),
         ));
     }
-    let s = sse_surface::scenario::settings();
+    let s = sse_surface::settings();
     let Worlds {
         source,
         spec,
@@ -2366,6 +2584,19 @@ pub(crate) fn resolved_system(
                             "its air stops micrometeorites and the star's wind, so its bare ground is unweathered rock"
                         },
                     });
+                    if airless {
+                        // L5: its lava plains are as dark as mare soil only
+                        // as far as its rock holds the mare samples' iron.
+                        let feo = sse_surface::stains::rust_iron(b.core_mass_fraction).0;
+                        let share = sse_surface::ice_ground::plains_iron_share(&s.ground, feo);
+                        v["ground"]["rock_feo"] = serde_json::json!(feo);
+                        v["ground"]["plains_iron"] = serde_json::json!(share);
+                        v["ground"]["plains_why"] = serde_json::json!(format!(
+                            "its rock holds about {:.0}% FeO, so its lava plains reflect {:.0}% of the way from iron-poor highland soil to iron-rich mare soil",
+                            100.0 * feo,
+                            100.0 * share
+                        ));
+                    }
                 }
                 // PQ12: fresh ice settling on it, and from where.
                 let fresh = fresh_ice_of(&bodies, &envelopes, b, seed);
@@ -2408,8 +2639,13 @@ pub(crate) fn resolved_system(
                                 ..x.plasma()
                             }))
                         }) {
-                            let t = (b.age_gyr + shift_gyr).max(0.0)
-                                * 1e9
+                            // At the atlas's thousand-year grain, as the
+                            // ground it lies on: read at the raw date it moved
+                            // at its last digit every clock step, and with it
+                            // the world's picture key (KR2c).
+                            let t = sse_surface::detail::orbit_epoch_gyr(
+                                (b.age_gyr + shift_gyr).max(0.0),
+                            ) * 1e9
                                 * sse_core::quantity::consts::JULIAN_YEAR;
                             let one = |at: &sse_surface::top_layer::LayerAt| {
                                 serde_json::json!({
@@ -2429,12 +2665,25 @@ pub(crate) fn resolved_system(
                         }
                     }
                 }
+                // KR2c: a screen keeps a world's picture until this key moves:
+                // an edit to one world redraws that world alone. The season is
+                // the screen's to add until the grain rows snap it here.
+                if ask.picture_keys {
+                    if let Some(k) =
+                        picture_key(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr, &v)
+                    {
+                        v["kept"] = serde_json::json!({ "picture": k });
+                    }
+                }
                 // What stains its ground (TRUE4), when this read asks for its
                 // tiles: from the atlas's one climate, which those tiles read.
                 // It used to come whenever the atlas happened to be in the
                 // kernel's cache, so the answer hung on what was asked before
                 // (KR2: keeping must never change an answer).
-                if tiles.iter().any(|tr| tr.body == b.address.to_string()) {
+                // L7: a real world whose heights are not loaded yet has its tiles refused, so no stains either.
+                if tiles.iter().any(|tr| tr.body == b.address.to_string())
+                    && measured_of(facts.get(&b.address)).is_ok()
+                {
                     let ground =
                         orbit_ground(&s, &facts, &bodies, &envelopes, b, seed, shift_gyr);
                     if let Ok(g) = ground.as_ref() {
@@ -2442,6 +2691,22 @@ pub(crate) fn resolved_system(
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
+                        }
+                        // The liquid lying on its ground and that liquid's own
+                        // optics from the data sheet (sea.rs `optics`: its
+                        // absorption, molecular backscatter, deep colour and
+                        // index), so every picture of the ground colours a sea
+                        // by what it is (Alex 6 Dec, "Liquid may not be
+                        // blue!"); what the sheet lacks is named there, and the
+                        // picture draws that liquid clear.
+                        if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
+                            if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
+                            {
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
+                                sea["liquid"] = serde_json::json!(name);
+                                v["sea"] = sea;
+                            }
                         }
                     }
                 }

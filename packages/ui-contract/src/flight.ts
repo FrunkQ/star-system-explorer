@@ -7,7 +7,7 @@
 // in this file writes, steps or solves a flight.
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
-import { universeSecond } from "./clock.ts";
+import { sincePresent } from "./present.ts";
 import { FUEL_FIELDS, KG_PER_T, type FuelTank } from "./manifest.ts";
 import { spanWords } from "./span.ts";
 
@@ -18,9 +18,9 @@ const DAY_S = constant("day");
  * clock. The one source of "now" for every flight screen: `flightClock` below is the same second on the flight
  * ops' axis.
  */
-export function campaignSecond(ws: { time?: { now_s?: unknown } | null; birth_s?: bigint | null }): bigint | null {
+export function campaignSecond(ws: { time?: { now_s?: unknown } | null }): bigint | null {
   const t = ws.time?.now_s;
-  return typeof t === "bigint" ? universeSecond(ws.birth_s, t) : null;
+  return typeof t === "bigint" ? t : null;
 }
 
 /**
@@ -28,9 +28,10 @@ export function campaignSecond(ws: { time?: { now_s?: unknown } | null; birth_s?
  * departures), commits at and reads the flight log at (`commit_flight`, `change_flight`, `flight_now`). Null when the
  * campaign keeps no clock (the planner then charts from the system's own date).
  */
-export function flightClock(ws: { time?: { now_s?: unknown } | null; birth_s?: bigint | null }): number | null {
+export function flightClock(ws: { time?: { now_s?: unknown } | null }): number | null {
   const s = campaignSecond(ws);
-  return s === null ? null : Number(s);
+  // Seconds from the universe's present (TP2): the flight door turns them back into universe seconds at the edge.
+  return s === null ? null : sincePresent(s);
 }
 
 /** One leg as committed: where from and to, the second it starts (waiting for its window), leaves and arrives. */
@@ -162,7 +163,8 @@ export function flightNow(f: Flight, now_s: number): FlightNow {
   if (now_s >= f.arrive_s) return { stage: "arrived", at: f.legs[f.legs.length - 1]!.to, leg: f.legs.length - 1, share: 1, next: null };
   const i = legIndex(f, now_s);
   const l = f.legs[i]!;
-  if (now_s < l.leave_s) {
+  // At its leaving second nothing of a leg is flown yet (the kernel's cancel says the same): still waiting there.
+  if (now_s <= l.leave_s) {
     const stage: Stage = i === 0 ? "waiting" : "stopped";
     return { stage, at: l.from, leg: i, share: 0, next: { kind: "leave", at_s: l.leave_s, place: l.to } };
   }
@@ -186,6 +188,9 @@ export function stageWords(f: Flight, now: FlightNow, now_s: number, name: (a: s
   const n = now.next;
   const stop = nextStopLeg(f, now);
   const via = n && n.place !== stop.to ? `, by way of ${name(n.place)}` : "";
+  // At its leaving second the ship is still where it leaves from, but it goes now: say so, with its arrival.
+  if ((now.stage === "waiting" || now.stage === "stopped") && n && n.at_s <= now_s)
+    return `Leaving ${name(now.at)} now for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
   switch (now.stage) {
     case "waiting":
       return `Waiting at ${name(now.at)} for the window: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;

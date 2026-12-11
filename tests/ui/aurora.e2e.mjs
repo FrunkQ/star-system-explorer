@@ -2,24 +2,18 @@
 // first). Usage: node tests/ui/aurora.e2e.mjs [--screens <dir>]
 // Open the Solar System, pick Earth, open its Body screen in True: the aurora pass is in the plan, the kernel's oval
 // is named in the badge's words with oxygen's two lines at their heights, the stand-in line shows under the globe,
-// and the HUD line says the long exposure lifts faint light (Alex, 24 Nov: Long exposure is the default). Seen from
+// and the HUD line says the aurora is at its true brightness (Alex 9 Dec 2026: Eye over Long; a longer shutter brings it out). Seen from
 // above and edge-on, both drawn. Mars (no field facts in the fixture, thin CO2 air) draws none and says why. From the ground on Earth near the oval at night (desk), the Land screen names the same oval and
-// lines and the long exposure. Nothing is written.
+// lines and its true brightness. Nothing is written.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, view, pinClock } from "./nav.mjs";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
 const shot = async (page, n) => {
   await page.waitForTimeout(1200);
   if (screens) (mkdirSync(screens, { recursive: true }), await page.locator(".globe").first().screenshot({ path: `${screens}/${n}.png` }));
@@ -29,11 +23,8 @@ try {
   for (const [vp, viewport] of [["desk", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     const browser = pinClock(await chromium.launch());
     const gm = await (await browser.newContext({ viewport, deviceScaleFactor: screens ? 2 : 1 })).newPage();
-    const errors = [];
-    gm.on("pageerror", (e) => errors.push(e.message));
-    await gm.goto(base);
-    await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
-    await gm.locator('[data-door="sol"]').click();
+    const errors = collectErrors(gm);
+    await startAt(gm, base, "sol");
     const pick = async (name) => {
       const b = gm.locator(`.area-chart .body[aria-label^="${name},"]`).first();
       await b.waitFor({ timeout: 20000 });
@@ -55,7 +46,7 @@ try {
     assert.match(note, /O( I\])? 557\.7 nm at about 1\d\d km/, note);
     assert.match(note, /N2\+? 391\.4 nm/, note);
     assert.match(note, /630\.0 nm at about 2\d\d km/, note);
-    assert.match(note, /Long exposure: faint light is lifted/, note);
+    assert.match(note, /True brightness: .* A longer shutter brings it out/, note);
     await gm.locator("[data-badge]").click();
     await view(gm, "Seen from", "Above");
     await shot(gm, `earth-above-${vp}`);
@@ -110,7 +101,7 @@ try {
       await gm.locator("[data-hour]").fill(String(darkest.at));
       await gm.waitForSelector("[data-aurora-sky]", { timeout: 20000 });
       const sky = await gm.locator("[data-aurora-sky]").innerText();
-      assert.match(sky, /wind-driven oval .* 557\.7 nm .* Long exposure: faint light is lifted/, sky);
+      assert.match(sky, /wind-driven oval .* 557\.7 nm .* True brightness: /, sky);
       // Look about: four headings, a quarter turn apart.
       await gm.locator("[data-ground]").focus();
       for (const k of [0, 1, 2, 3]) {

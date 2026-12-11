@@ -1,0 +1,19 @@
+# Screen code that fetches a built-in pack file by address (settings door SD1, proposal 3.7). It may only shrink.
+# file  count. Checked by packages/ui-contract/test/pack-fetches.test.ts. SD5 replaces each with session.settings(key)
+# and lowers its line; never add one.
+packages/shell/src/AddHere.svelte 1
+packages/shell/src/MakeSystem.svelte 1
+packages/shell/src/postcards/sets.svelte.ts 1
+packages/shell/src/share.svelte.ts 1
+packages/views/compare/src/Compare.svelte 1
+packages/views/editing/src/AirBox.svelte 1
+packages/views/editing/src/Handles.svelte 1
+packages/views/flow/src/Power.svelte 1
+packages/views/manifest/src/Picture.svelte 1
+packages/views/reference/src/class-picture.svelte.ts 1
+packages/views/ship/src/ShipAtWorldView.svelte 1
+packages/views/ship/src/ShipBuilder.svelte 2
+packages/views/ship/src/StationPicture.svelte 1
+packages/views/surface/src/Surface.svelte 2
+packages/views/system-edit/src/NewWorld.svelte 1
+packages/views/system-edit/src/SystemEdit.svelte 1

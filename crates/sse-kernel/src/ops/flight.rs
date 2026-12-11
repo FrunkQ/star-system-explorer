@@ -39,45 +39,14 @@ impl Kernel {
             sheet: &self.observe.reference,
             engines: &self.observe.engines,
         };
-        let plan = match (fixture.as_deref(), nav.as_ref(), system) {
-            (Some(f), None, None) => nav::plan_route(ask(nav::Source::Fixture(f)))?,
-            (None, Some(n), None) => nav::plan_route(ask(nav::Source::Inline(n)))?,
-            (None, None, Some(system)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                nav::plan_route(ask(nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s,
-                    run: u.runs.get(&system),
-                    ports: &ports,
-                    air: computer,
-                }))?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give one of a fixture, a nav system or a universe system",
-                ))
-            }
-        };
+        let w = NavAsk::need(
+            self.universe.as_mut(),
+            fixture.as_deref(),
+            nav.as_ref(),
+            system.as_deref(),
+            at_s,
+        )?;
+        let plan = nav::plan_route(ask(w.source(self.universe.as_ref(), &ports, computer)))?;
         Ok(Response::RoutePlanned { plan })
     }
 
@@ -94,45 +63,14 @@ impl Kernel {
         }: args::ShipAtWorld,
     ) -> Result<Response, Response> {
         let go = |source| nav::ship_at_world(source, &ship, &worlds, v_inf_m_s);
-        let report = match (fixture.as_deref(), nav.as_ref(), system) {
-            (Some(f), None, None) => go(nav::Source::Fixture(f))?,
-            (None, Some(n), None) => go(nav::Source::Inline(n))?,
-            (None, None, Some(system)) => {
-                let a: Address = system
-                    .parse()
-                    .map_err(|e| err("bad_address", format!("{e}")))?;
-                let u = self
-                    .universe
-                    .as_mut()
-                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                if !u.root.contains(&a) {
-                    return Err(err(
-                        "bad_address",
-                        format!("{a} is not in universe {}", u.root),
-                    ));
-                }
-                if !u.runs.contains_key(&system) {
-                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = systems::form(req.into())?;
-                        u.runs.insert(system.clone(), run);
-                    }
-                }
-                go(nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s,
-                    run: u.runs.get(&system),
-                    ports: &[],
-                    air: true,
-                })?
-            }
-            _ => {
-                return Err(err(
-                    "bad_request",
-                    "give one of a fixture, a nav system or a universe system",
-                ))
-            }
-        };
+        let w = NavAsk::need(
+            self.universe.as_mut(),
+            fixture.as_deref(),
+            nav.as_ref(),
+            system.as_deref(),
+            at_s,
+        )?;
+        let report = go(w.source(self.universe.as_ref(), &[], true))?;
         Ok(Response::ShipAtWorldRead { report })
     }
 
@@ -212,38 +150,13 @@ impl Kernel {
         let at = match where_at {
             None => None,
             Some(t) => {
-                let source =
-                    match (fixture.as_deref(), nav.as_ref(), system.as_deref()) {
-                        (Some(f), None, None) => nav::Source::Fixture(f),
-                        (None, Some(n), None) => nav::Source::Inline(n),
-                        (None, None, Some(sys)) => {
-                            let a = in_universe(&u.root, sys)?;
-                            if !u.runs.contains_key(sys) {
-                                if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                                    let (_, run, _) = systems::form(req.into())?;
-                                    u.runs.insert(sys.to_string(), run);
-                                }
-                            }
-                            let (s, _) = nav::nav_system(nav::Source::System {
-                                ch: &u.chronicle,
-                                system: &a,
-                                at_s: None,
-                                run: u.runs.get(sys),
-                                ports: &[],
-                                air: false,
-                            })?;
-                            return Ok(Response::FlightLogIs {
-                                log: serde_json::to_value(&log).expect("plain"),
-                                entries: es.iter().map(flights::entry_json).collect(),
-                                at: Some(flights::where_at(&u.record, &u.root, &log, t, &s)),
-                            });
-                        }
-                        _ => return Err(err(
+                let s = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?
+                    .ok_or_else(|| {
+                        err(
                             "bad_request",
                             "where_at needs one of a fixture, a nav system or a universe system",
-                        )),
-                    };
-                let (s, _) = nav::nav_system(source)?;
+                        )
+                    })?;
                 Some(flights::where_at(&u.record, &u.root, &log, t, &s))
             }
         };
@@ -281,28 +194,38 @@ impl Kernel {
             stops,
             cargo_t,
             depart_s,
+            window_days,
+            direct,
             fixture,
             nav,
             system,
             at_s,
         }: args::CanFly,
     ) -> Result<Response, Response> {
-        let sheet = self.observe.reference.clone();
-        let engines = self.observe.engines.clone();
-        let verdict = self.with_nav_source(fixture, nav, system, at_s, |source| {
-            nav::can_fly(
-                source,
-                nav::FlyAsk {
-                    ship: &ship,
-                    from: &from,
-                    stops: &stops,
-                    cargo_t,
-                    depart_s,
-                    sheet: &sheet,
-                    engines: &engines,
-                },
-            )
-        })?;
+        let sheet = &self.observe.reference;
+        let engines = &self.observe.engines;
+        let w = NavAsk::need(
+            self.universe.as_mut(),
+            fixture.as_deref(),
+            nav.as_ref(),
+            system.as_deref(),
+            at_s,
+        )?;
+        let source = w.source(self.universe.as_ref(), &[], true);
+        let verdict = nav::can_fly(
+            source,
+            nav::FlyAsk {
+                ship: &ship,
+                from: &from,
+                stops: &stops,
+                cargo_t,
+                depart_s,
+                window_days,
+                direct: direct.unwrap_or(false),
+                sheet,
+                engines,
+            },
+        )?;
         Ok(Response::FlyVerdict { verdict })
     }
 
@@ -323,27 +246,35 @@ impl Kernel {
             window_days,
         }: args::PlacesFor,
     ) -> Result<Response, Response> {
-        let sheet = self.observe.reference.clone();
-        let engines = self.observe.engines.clone();
+        let sheet = &self.observe.reference;
+        let engines = &self.observe.engines;
         let known = known.unwrap_or_default();
-        let places = self.with_nav_source(fixture, nav, system, at_s, |source| {
-            nav::places_for(
-                source,
-                nav::FlyAsk {
-                    ship: &ship,
-                    from: &from,
-                    stops: &[],
-                    cargo_t,
-                    depart_s,
-                    sheet: &sheet,
-                    engines: &engines,
-                },
-                &body,
-                &known,
-                dials.as_ref(),
-                window_days,
-            )
-        })?;
+        let w = NavAsk::need(
+            self.universe.as_mut(),
+            fixture.as_deref(),
+            nav.as_ref(),
+            system.as_deref(),
+            at_s,
+        )?;
+        let source = w.source(self.universe.as_ref(), &[], true);
+        let places = nav::places_for(
+            source,
+            nav::FlyAsk {
+                ship: &ship,
+                from: &from,
+                stops: &[],
+                cargo_t,
+                depart_s,
+                window_days: None,
+                direct: false,
+                sheet,
+                engines,
+            },
+            &body,
+            &known,
+            dials.as_ref(),
+            window_days,
+        )?;
         Ok(Response::PlacesFound { places })
     }
 
@@ -559,12 +490,28 @@ impl Kernel {
             system,
             logs,
             public,
+            count_from,
         }: args::HoldFlights,
     ) -> Result<Response, Response> {
+        // A pack's dates are read onto the one axis by its anchor.
+        let moved_s = match count_from.as_deref() {
+            None | Some("origin") => 0,
+            Some("present") => crate::clock::present_s(),
+            Some(x) => {
+                return Err(err(
+                    "bad_request",
+                    format!("count_from {x:?}: use \"present\" or \"origin\""),
+                ))
+            }
+        };
         let u = self.universe()?;
-        let (held, skipped) =
-            u.flights
-                .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+        let (held, skipped) = u.flights.hold(
+            &source,
+            system.as_deref(),
+            &logs,
+            public.unwrap_or(true),
+            moved_s,
+        );
         Ok(Response::FlightsHeld {
             source,
             held,
@@ -606,48 +553,15 @@ impl Kernel {
                     sheet: &self.observe.reference,
                     engines: &self.observe.engines,
                 };
-                let voyage = match (fixture.as_deref(), nav.as_ref(), system) {
-                    (Some(f), None, None) => nav::plan_voyage(nav::Source::Fixture(f), ask)?,
-                    (None, Some(n), None) => nav::plan_voyage(nav::Source::Inline(n), ask)?,
-                    (None, None, Some(system)) => {
-                        let a: Address = system
-                            .parse()
-                            .map_err(|e| err("bad_address", format!("{e}")))?;
-                        let u = self
-                            .universe
-                            .as_mut()
-                            .ok_or_else(|| err("no_universe", "open a universe first"))?;
-                        if !u.root.contains(&a) {
-                            return Err(err(
-                                "bad_address",
-                                format!("{a} is not in universe {}", u.root),
-                            ));
-                        }
-                        if !u.runs.contains_key(&system) {
-                            if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
-                                let (_, run, _) = systems::form(req.into())?;
-                                u.runs.insert(system.clone(), run);
-                            }
-                        }
-                        nav::plan_voyage(
-                            nav::Source::System {
-                                ch: &u.chronicle,
-                                system: &a,
-                                at_s,
-                                run: u.runs.get(&system),
-                                ports: &ports,
-                                air: false,
-                            },
-                            ask,
-                        )?
-                    }
-                    _ => {
-                        return Err(err(
-                            "bad_request",
-                            "give one of a fixture, a nav system or a universe system",
-                        ))
-                    }
-                };
+                let w = NavAsk::need(
+                    self.universe.as_mut(),
+                    fixture.as_deref(),
+                    nav.as_ref(),
+                    system.as_deref(),
+                    at_s,
+                )?;
+                let voyage =
+                    nav::plan_voyage(w.source(self.universe.as_ref(), &ports, false), ask)?;
                 Response::VoyagePlanned { voyage }
             }
             args::PlanVoyage {

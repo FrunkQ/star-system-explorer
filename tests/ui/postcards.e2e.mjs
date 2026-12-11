@@ -5,13 +5,13 @@
 // from the same camera, the back says where, when and how, and Send packs it (as a clip of the bodies in frame), with
 // "Wish you were here!" ready on the back. Going there turns the globe back to the kept camera. A postcard link opens
 // as a visit, read-only, marked as one; a damaged link is refused in plain words. A sent postcard that carries its world,
-// pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits.
+// pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits. A saved picture (PC9) carries
+// its postcard inside the PNG: dropped back on the app it returns to the view, and on someone else's it opens as a visit.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 // A 24 by 24 grey thumbnail of a canvas, 0 to 1, for comparing two drawings of the same picture.
 const thumb = (c) => {
@@ -25,20 +25,35 @@ const thumb = (c) => {
   return out;
 };
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9700 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
+// The postcard a PNG carries in its "sse.postcard" text chunk (PC9), read straight from the bytes; null when none.
+const pngCard = (b) => {
+  for (let at = 8; at + 12 <= b.length; ) {
+    const len = b.readUInt32BE(at);
+    const type = b.toString("latin1", at + 4, at + 8);
+    const data = b.subarray(at + 8, at + 8 + len);
+    if (type === "iTXt" && data.toString("latin1", 0, 13) === "sse.postcard\0") return JSON.parse(data.subarray(17).toString("utf8"));
+    at += 12 + len;
+  }
+  return null;
 };
+// Drop a file on the page as a person dragging it from their desktop would.
+const dropFile = (page, bytes, name) =>
+  page.evaluate(
+    ([b64, n]) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type: "image/png" }));
+      document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    },
+    [Buffer.from(bytes).toString("base64"), name],
+  );
+
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 
 async function openEarth(page) {
-  await page.goto(base + "#chart");
+  await startAt(page, base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
   await more(page, "Make a system");
   const dlg = page.getByRole("dialog", { name: "Make a system" });
@@ -62,7 +77,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const errors = [];
   const gm = await context.newPage();
-  gm.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(gm, errors);
   await openEarth(gm);
 
   // Turn the globe by keyboard to a camera of our own, then photograph it and keep it as a postcard.
@@ -125,6 +140,16 @@ try {
   assert.ok(!world.origin.facts.some((f) => /note|description/i.test(f.field)), "never notes or words for the GM");
   await shot(gm, "desk-4-send");
 
+  // Save picture (PC9): the PNG carries the postcard, packed as for sending, inside a text chunk of a few kilobytes.
+  const [pic] = await Promise.all([gm.waitForEvent("download"), gm.locator("[data-postcard-back] .foot [data-postcard-save]").click()]);
+  assert.match(pic.suggestedFilename(), /\.png$/);
+  const png = readFileSync(await pic.path());
+  const inPng = pngCard(png);
+  assert.ok(inPng, "the saved picture carries its postcard");
+  assert.equal(inPng.world.how, "clip", "packed as for sending, so it reopens anywhere");
+  assert.equal(inPng.stamp, undefined, "the picture is its own stamp");
+  assert.deepEqual(inPng.bookmark.pose, JSON.parse(sent).bookmark.pose, "the exact camera");
+
   // Go there: the globe comes back to the kept camera.
   await gm.locator('[data-postcard-back] .foot').getByRole("button", { name: "Go there" }).click();
   await gm.waitForSelector("[data-body] [data-lon]", { state: "attached", timeout: 20000 });
@@ -133,9 +158,20 @@ try {
     return el && Math.abs(Number(el.getAttribute("data-lon")) - k.lon) <= 1 && Math.abs(Number(el.getAttribute("data-lat")) - k.lat) <= 1;
   }, kept, { timeout: 15000 });
 
+  // Turned away, then the saved picture dropped back on the app: the view it was taken from comes back at once.
+  await g.focus();
+  for (let i = 0; i < 6; i++) await gm.keyboard.press("ArrowLeft");
+  await gm.waitForFunction((k) => Math.abs(Number(document.querySelector("[data-body] [data-lon]")?.getAttribute("data-lon")) - k.lon) > 1, kept, { timeout: 15000 });
+  await dropFile(gm, png, "Earth.png");
+  await gm.waitForFunction((k) => {
+    const el = document.querySelector("[data-body] [data-lon]");
+    return el && Math.abs(Number(el.getAttribute("data-lon")) - k.lon) <= 1 && Math.abs(Number(el.getAttribute("data-lat")) - k.lat) <= 1;
+  }, kept, { timeout: 15000 });
+  assert.equal(await gm.locator("dialog[open]").count(), 0, "no dialog in between");
+
   // Any bookmark made where a camera is kept is a postcard already (a bookmark fixes its date when made): it is on
   // the wall and draws at once.
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const marks = gm.locator("[data-bookmarks-list]");
   await marks.locator("[data-bookmark-add]").click();
   await marks.locator("[data-bookmark-name]").fill("Earth from the bookmark");
@@ -151,14 +187,14 @@ try {
     schema: "sse.postcard/1",
     id: "pc-test",
     name: "A world far away",
-    bookmark: { schema: "sse.bookmark/1", id: "b1", name: "A world far away", scope: "u:elsewhere", at_yr: 4.6e9, instrument: "body", view: { style: "true", seen: "free" }, selected: "u:elsewhere/iv", pose: { about: "u:elsewhere/iv", eye_dir: [1, 0, 0], eye_m: 2.5e7, up: [0, 0, 1], fov_deg: 30, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
+    bookmark: { schema: "sse.bookmark/2", id: "b1", name: "A world far away", scope: "u:elsewhere", at_yr: 4.6e9, instrument: "sse.workspace.gm.body", view: { style: "true", seen: "free" }, selected: "u:elsewhere/iv", pose: { about: "u:elsewhere/iv", eye_dir: [1, 0, 0], eye_m: 2.5e7, up: [0, 0, 1], fov_deg: 30, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },
     world: { how: "address", root: "u:elsewhere", packs: [{ id: "base-physics", version: "0.0.1" }], made_with: "0.0.1" },
     credit: ["Sam"],
     message: { text: "Wish you were here!", from: "Sam" },
   };
   const b64 = Buffer.from(JSON.stringify(card)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const visitor = await context.newPage();
-  visitor.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(visitor, errors);
   await visitor.goto(`${base}#postcard=${b64}`);
   await visitor.waitForSelector("[data-postcard-wall] [data-postcard]", { timeout: 30000 });
   await visitor.locator("[data-postcard-turn]").click();
@@ -175,7 +211,7 @@ try {
   // Someone else's browser: nothing of the sender's campaign is kept there.
   const elsewhere = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const guest = await elsewhere.newPage();
-  guest.on("pageerror", (e) => errors.push(e.message));
+  collectErrors(guest, errors);
   await guest.goto(base);
   await guest.waitForSelector("[data-start] button, [data-chart]", { timeout: 30000 }).catch(() => {});
   await guest.keyboard.press("Escape");
@@ -195,6 +231,12 @@ try {
   assert.ok(diff < 0.03, `the visit draws the sender's picture (mean difference ${diff.toFixed(3)})`);
   await guest.locator("[data-postcard-turn]").click();
   assert.match(await guest.locator("[data-postcard-visiting]").innerText(), /Visiting: a postcard/);
+  // The saved picture dropped on someone else's app opens the same postcard as a visit, drawn live (PC9).
+  await guest.getByRole("button", { name: "All postcards" }).click();
+  await dropFile(guest, png, "Earth.png");
+  await guest.waitForSelector("[data-postcard-wall] [data-postcard]", { timeout: 30000 });
+  await guest.waitForSelector("[data-postcard-drawn], [data-postcard-why]", { state: "attached", timeout: 90000 });
+  assert.deepEqual(await guest.locator("[data-postcard-why]").allInnerTexts(), [], "the dropped picture's postcard draws");
   // The base set (PC6) is on every wall, from the base presentation pack; its postcards draw live like any visit.
   await guest.getByRole("button", { name: "All postcards" }).click();
   const baseSet = guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-tile]');

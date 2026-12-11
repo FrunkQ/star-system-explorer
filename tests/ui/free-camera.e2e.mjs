@@ -5,23 +5,14 @@
 // head, and a slid camera is kept on a bookmark and brought back (before FC2 a slide dropped the camera). The Sky
 // switch sits beside the HUD in the shared view controls, in True only.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { view as pick } from "./nav.mjs";
+import { cameraBox, view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 300);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens);
 const VAULT = "u:kestrel/sys:1/body:4";
 const S3D = "[aria-roledescription='3D chart']";
 
@@ -29,8 +20,8 @@ try {
   const browser = await chromium.launch();
   const errors = [];
   const gm = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  gm.on("pageerror", (e) => errors.push(e.message));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors);
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
   await gm.getByRole("button", { name: "3D", exact: true }).click();
   const view = gm.locator(S3D);
@@ -100,7 +91,7 @@ try {
   await gm.keyboard.up("Shift");
   const keptX = Number(await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x"));
   const keptD = await num("data-dist");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const marks = gm.locator("[data-bookmarks-list]");
   await marks.locator("[data-bookmark-add]").click();
   await marks.locator("[data-bookmark-name]").press("Enter");
@@ -108,7 +99,7 @@ try {
   // Elsewhere: a fixed Seen from puts the camera back at its framing, the slide gone.
   await pick(gm, "Seen from", "Tilted");
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) > 1e-3, keptD).catch(() => {});
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await marks.locator("[data-bookmark-go]").last().click();
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptD, { timeout: 15000 });
   await gm.keyboard.press("Escape");
@@ -158,7 +149,9 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-camera-move]")?.getAttribute("data-camera-move") === "look");
   assert.equal(await num("data-dist"), dBefore, "Look at turns the head only");
   const vb = await view.locator(`[data-body='${VAULT}']`).boundingBox();
-  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + box.width / 2)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + box.height / 2)) < 3, "Vault is in the middle of the picture");
+  // The line of sight: the middle of what the side card leaves clear (PRESS2), said on the view as host pixels.
+  const [sx, sy] = (await view.getAttribute("data-sight")).split(",").map(Number);
+  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + sx)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + sy)) < 3, `Vault is on the line of sight (${sx},${sy})`);
   await view.locator("[data-camera-orbit]").click();
 
   // FC5: roll turns the picture; Level the horizon out among the worlds is no roll. Words say which way.
@@ -209,7 +202,8 @@ try {
   await view.locator("[data-following-chip]").click();
   assert.equal(await cam.getAttribute("data-following"), null);
 
-  // FC6: Fly: W goes forward, E rises (the shell's own E, Edit, is not taken), and the stick moves the camera too.
+  // FC6: Fly: W goes forward, R rises and E rolls (the shell's own R and E are not taken while flying), the HUD shows,
+  // and the stick moves the camera too.
   await view.locator("[data-camera-fly]").click();
   assert.equal(await cam.getAttribute("data-camera-move"), "fly");
   await view.locator("[data-fly-stick]").waitFor();
@@ -222,11 +216,20 @@ try {
   await gm.keyboard.up("w");
   const f1 = await far();
   assert.notEqual(f1, f0, `W flew the camera: ${f0} then ${f1}`);
+  await view.locator("[data-fly-hud]").waitFor();
+  await view.focus();
+  await gm.keyboard.down("r");
+  await gm.waitForTimeout(300);
+  await gm.keyboard.up("r");
+  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "R rose the camera, it did not change desk");
+  const r0 = await cam.getAttribute("data-roll");
   await view.focus();
   await gm.keyboard.down("e");
-  await gm.waitForTimeout(200);
+  await gm.waitForTimeout(300);
   await gm.keyboard.up("e");
-  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "E rose the camera, it did not change desk");
+  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "E rolled the camera, it did not change desk");
+  assert.notEqual(await cam.getAttribute("data-roll"), r0, "E rolled the camera");
+  await view.locator("[data-camera-roll]").fill("0");
   const sb = await view.locator("[data-fly-stick]").boundingBox();
   await gm.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
   await gm.mouse.down();
@@ -246,17 +249,16 @@ try {
   await pick(gm, "Seen from", "Tilted");
   await settled();
 
-  // Sky (Alex, 4 Dec): beside the HUD in the shared view controls, in True; quiet in 3D.
+  // Sky (Alex, 4 Dec): beside the HUD in the camera bar's HUD box (CB1), in True; not offered in 3D.
   const vc = gm.locator("[data-view-controls]").first();
-  await vc.locator("[data-view-more]").click();
-  const skyGroup = vc.getByRole("group", { name: "Sky", exact: true });
+  const hudBox = await cameraBox(gm, "hud");
+  const skyGroup = hudBox.getByRole("group", { name: "Sky", exact: true });
   assert.equal(await skyGroup.count(), 0, "no Sky switch outside True");
   await gm.keyboard.press("Escape");
   await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
   assert.equal(await vc.getAttribute("data-show-sky"), "on");
   await pick(gm, "Sky", "Off");
   await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
-  assert.match(await vc.locator("[data-view-more]").innerText(), /Sky off/);
   await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
   await shot(gm, "fc3-sky-off");
   await pick(gm, "Sky", "On");
@@ -269,9 +271,11 @@ try {
   await card.waitFor({ timeout: 20000 });
   await card.locator("[data-postcard-relook]").click();
   const panel = card.locator("[data-postcard-relook-panel]");
+  await panel.locator("[data-bar-hud]").click();
   await panel.getByRole("group", { name: "Sky", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
   assert.match(await panel.locator("[data-postcard-relook-said]").innerText(), /the card itself is unchanged/);
   await shot(gm, "fc3b-card-relook");
+  await gm.keyboard.press("Escape"); // close the bar's HUD box before Keep
   await panel.locator("[data-postcard-keep-new]").click();
   await gm.waitForFunction(() => /no sky/.test(document.querySelector("[data-postcard]")?.getAttribute("aria-label") ?? ""), null, { timeout: 10000 });
   await gm.locator("[data-postcard-close]").click();

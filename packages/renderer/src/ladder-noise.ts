@@ -59,6 +59,19 @@ export const NUM: Ops<number> = {
   cos: Math.cos,
 };
 
+/**
+ * How much of a noise octave to draw when its features are `px` screen pixels across (render-mining item 2: never
+ * draw noise finer than a pixel): all of it at `min_px` times `fade` pixels or more, none at `min_px` or fewer, a
+ * smooth step between. The ladder's rungs fade by the same rule (ladder.ts RUNG_MIN_PX, RUNG_FADE, sizes in
+ * features); a caller passes its own two numbers for what its `px` counts (cloud-cover.ts CELL_MIN_PX, per lattice cell). What an octave loses is its mean (zero for simplex), so a pattern drawn
+ * with this keeps its average and loses only detail the pixel cannot hold; a caller that thresholds the pattern takes
+ * the lost spread into its edge (cloud-cover.ts `coverDetail`).
+ */
+export function octaveKeep<S>(o: Ops<S>, px: S, min_px: number, fade: number): S {
+  const t = o.min(o.max(o.mul(o.sub(px, o.k(min_px)), o.k(1 / (min_px * (fade - 1)))), o.k(0)), o.k(1));
+  return o.mul(o.mul(t, t), o.sub(o.k(3), o.mul(t, o.k(2))));
+}
+
 /** The hash's period in lattice cells. */
 export const PERIOD = 289;
 /**
@@ -81,6 +94,11 @@ function permute<S>(o: Ops<S>, x: S): S {
 /** A lattice point's hash, 0..288. */
 function hash3<S>(o: Ops<S>, i: S, j: S, k: S): S {
   return permute(o, o.add(permute(o, o.add(permute(o, mod289(o, k)), mod289(o, j))), mod289(o, i)));
+}
+
+/** A 2D lattice point's hash with a seed, 0 to just under 1 (the material library's textures, materials/texture-recipe.ts). */
+export function hash2<S>(o: Ops<S>, i: S, j: S, seed: number): S {
+  return o.mul(hash3(o, i, j, o.k(((seed % PERIOD) + PERIOD) % PERIOD)), o.k(1 / PERIOD));
 }
 
 /**

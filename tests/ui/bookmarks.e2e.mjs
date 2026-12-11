@@ -2,26 +2,16 @@
 // Usage: node tests/ui/bookmarks.e2e.mjs [--screens <dir>]
 // The GM selects Tarn, bookmarks it beside Undo and names it, goes elsewhere, and the bookmark takes them back exactly
 // (the world selected, the instrument in front). The bookmark is kept with the campaign: it is still there after a
-// reload. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
+// reload, and it opens its own system from another one. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-import { desk, go } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9400 + Math.floor(Math.random() * 90);
-const base = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
-const shot = async (page, n) => {
-  await page.waitForTimeout(500);
-  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
-};
+const { screens } = cli();
+const server = await serve();
+const base = server.base;
+const shot = shooter(screens, { settle: 500 });
 
 try {
   const browser = await chromium.launch();
@@ -29,18 +19,18 @@ try {
   const errors = [];
   const gm = await context.newPage();
   await gm.setViewportSize({ width: 1440, height: 900 });
-  gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
-  await gm.goto(base + "#chart");
+  collectErrors(gm, errors, "gm");
+  await startAt(gm, base);
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
 
   // Select Tarn and open the Bookmarks list beside the tools (B does the same).
   await gm.locator("[role=button][aria-label^='Tarn'] circle.hit").first().click();
   await gm.waitForSelector("section[aria-label='Tarn']");
   const screenNow = await gm.locator("main.stage").getAttribute("data-screen");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const list = gm.locator("[data-bookmarks-list]");
   await list.waitFor();
-  assert.match(await list.innerText(), /A bookmark keeps where you are/);
+  assert.match(await list.innerText(), /A postcard keeps where you are/);
   await list.locator("[data-bookmark-add]").click();
   const name = list.locator("[data-bookmark-name]");
   await name.waitFor();
@@ -66,14 +56,30 @@ try {
   await gm.waitForTimeout(2500);
   await gm.reload();
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await list.waitFor();
   assert.equal(await list.locator("[data-bookmark-go]").count(), 1);
   assert.equal(await list.locator("[data-bookmark-go]").first().innerText(), "Tarn, the approach");
 
+  // From another system of the campaign (the Solar System, by the start sheet's door), the bookmark opens its own system
+  // again (DR3b: a bookmark holds its system; before, it said "in another campaign" and stayed put).
+  await gm.keyboard.press("Escape");
+  await list.waitFor({ state: "detached" });
+  await more(gm, "Start sheet");
+  await gm.locator('[data-door="sol"]').click();
+  const bodyNamed = (re) => [...document.querySelectorAll(".area-chart .body")].some((b) => new RegExp(re).test(b.getAttribute("aria-label") ?? ""));
+  await gm.waitForFunction(bodyNamed, "^Earth\\b", { timeout: 30000 });
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
+  await list.waitFor();
+  await list.locator("[data-bookmark-go]").first().click();
+  await list.waitFor({ state: "detached" });
+  await gm.waitForFunction(bodyNamed, "^Tarn\\b", { timeout: 30000 });
+  await gm.waitForSelector("section[aria-label='Tarn']", { timeout: 30000 });
+  assert.equal(await gm.locator("main.stage").getAttribute("data-screen"), screenNow, "back in its own system, on the same instrument");
+
   // A second, then drag it to the top, then remove the first.
   await gm.locator("[role=button][aria-label^='Kestrel'] circle.hit").first().click();
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await list.waitFor();
   await list.locator("[data-bookmark-add]").click();
   await list.locator("[data-bookmark-name]").press("Enter");

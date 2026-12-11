@@ -90,12 +90,12 @@
   const whyNot = (r: IntentResult) => (r.status === "refused" ? r.reason : r.status === "pending" ? "sent to the GM" : r.status === "error" ? r.message : "");
   const setKnownOf = (address: string) => async (c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> => {
     const r = await session.send({ kind: "set_known", address, ...c, at_yr: await knownAt() });
-    if (r.status === "applied") return (ws.revision++, { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) });
+    if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: whyNot(r) };
   };
   async function undoKnown(undo: string): Promise<string | null> {
     const r = await session.send({ kind: "undo_known", undo, at_yr: await knownAt() });
-    return r.status === "applied" ? (ws.revision++, null) : whyNot(r);
+    return r.status === "applied" ? null : whyNot(r);
   }
   let lastShown = $state<string | null>(null);
   const hidden = $derived((part === "crew" ? here.people : here.cargo).filter((e) => landmarkOf(e.address) !== "known").map((e) => e.address));
@@ -115,7 +115,6 @@
 
   async function done(msg: string | null) {
     note = msg;
-    ws.revision++;
   }
 
   let adding = $state(false);

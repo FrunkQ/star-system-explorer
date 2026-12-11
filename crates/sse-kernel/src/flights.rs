@@ -172,7 +172,7 @@ pub(crate) fn write(
                     }
                     also.push(a.clone());
                     match &here {
-                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. })) => {
+                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. } | State::Adrift { .. })) => {
                             seeds.push((a.clone(), seed(s.clone(), format!("split from {construct}"))));
                         }
                         Some(_) => notes.push(format!("{a} split from {construct} on a course or past its end: give it its own first piece")),
@@ -414,7 +414,9 @@ pub(crate) fn on_release(
                 _ => None,
             }
         }
-        (s @ (State::Landed { .. } | State::BetweenStars { .. }), _) => Some(s.clone()),
+        (s @ (State::Landed { .. } | State::BetweenStars { .. } | State::Adrift { .. }), _) => {
+            Some(s.clone())
+        }
         _ => None,
     };
     let Some(state) = state else {
@@ -723,6 +725,7 @@ impl Drawn {
         system: Option<&str>,
         logs: &[serde_json::Value],
         public: bool,
+        moved_s: i64,
     ) -> (usize, Vec<String>) {
         if logs.is_empty() {
             self.held.remove(source);
@@ -735,7 +738,10 @@ impl Drawn {
         };
         let mut skipped = vec![];
         for v in logs {
-            match serde_json::from_value::<FlightLog>(v.clone()) {
+            match serde_json::from_value::<FlightLog>(v.clone())
+                .map_err(|e| e.to_string())
+                .and_then(|mut l| l.moved_by(moved_s).map(|()| l))
+            {
                 Ok(l) => {
                     let i = h.logs.len();
                     h.by_id.insert(l.construct.clone(), i);
@@ -1122,44 +1128,21 @@ impl crate::Kernel {
     pub(crate) fn flight_nav(
         &mut self,
         fixture: Option<&str>,
-        nav: Option<&serde_json::Value>,
+        nav: Option<&sse_nav::NavSystem>,
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         let u = self.universe()?;
-        match (fixture, nav, system) {
-            (Some(f), None, None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Fixture(f))?;
-                Ok((s, Some(format!("fixture:{f}"))))
+        let w = crate::NavAsk::need(Some(&mut *u), fixture, nav, system, None)?;
+        let (s, _) = crate::nav::nav_system(w.source(Some(u), &[], false))?;
+        let key = match &w {
+            crate::NavAsk::Fixture(f) => Some(format!("fixture:{f}")),
+            crate::NavAsk::Inline(_) => None,
+            // The system's facts can change with an edit, so its key carries the chronicle's head.
+            crate::NavAsk::System { system, .. } => {
+                Some(format!("system:{system}@{}", u.chronicle.events().len()))
             }
-            (None, Some(n), None) => {
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::Inline(n))?;
-                Ok((s, None))
-            }
-            (None, None, Some(sys)) => {
-                let a = crate::in_universe(&u.root, sys)?;
-                if !u.runs.contains_key(sys) {
-                    if let Some(req) = crate::adopt::formation_request(&u.chronicle, &a) {
-                        let (_, run, _) = crate::systems::form(req.into())?;
-                        u.runs.insert(sys.to_string(), run);
-                    }
-                }
-                let (s, _) = crate::nav::nav_system(crate::nav::Source::System {
-                    ch: &u.chronicle,
-                    system: &a,
-                    at_s: None,
-                    run: u.runs.get(sys),
-                    ports: &[],
-                    air: false,
-                })?;
-                // The system's facts can change with an edit, so its key carries the chronicle's head.
-                let head = u.chronicle.events().len();
-                Ok((s, Some(format!("system:{sys}@{head}"))))
-            }
-            _ => Err(crate::err(
-                "bad_request",
-                "give one of a fixture, a nav system or a universe system",
-            )),
-        }
+        };
+        Ok((s, key))
     }
 
     /// The system a committed flight is read against (FL1): as `flight_nav`,
@@ -1169,7 +1152,7 @@ impl crate::Kernel {
     pub(crate) fn flight_nav_or_none(
         &mut self,
         fixture: Option<&str>,
-        nav: Option<&serde_json::Value>,
+        nav: Option<&sse_nav::NavSystem>,
         system: Option<&str>,
     ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
         if fixture.is_none() && nav.is_none() && system.is_none() {
@@ -1226,6 +1209,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
         State::Docked { .. } => "docked",
         State::Mounted { .. } => "mounted",
         State::BetweenStars { .. } => "between_stars",
+        State::Adrift { .. } => "adrift",
         State::Track { .. } => "coasting",
         State::Gone { .. } => "gone",
     }
@@ -1479,6 +1463,8 @@ struct LegOut {
     to_s: i64,
     course: String,
     tanks: BTreeMap<String, f64>,
+    /// Left adrift (FL2): no arrive stop.
+    adrift: bool,
 }
 
 /// A leg's pieces, from, to and course: a planned course inside a system is
@@ -1521,8 +1507,18 @@ fn leg_pieces(
             }
             Ok((vec![raw.clone()], vec![], vec![], names(l, "means")))
         }
+        // Left adrift off any system (FL2): a stay, not a trip, open-ended
+        // unless it says when it stops; it reaches no place, so it has no
+        // arrive stop and leaves no tank levels.
+        State::Adrift { from, to, .. } => {
+            if leg.get("tanks").is_some() {
+                return Err(bad("a craft left adrift arrives nowhere, so its leg leaves no tank levels"));
+            }
+            let name = |o: &Option<String>| o.clone().unwrap_or_default();
+            Ok((vec![raw.clone()], vec![], vec![], [name(from), name(to), "adrift".into()]))
+        }
         _ => Err(bad(
-            "a flight's legs are planned courses inside a system (course kind planned) or legs between the stars",
+            "a flight's legs are planned courses inside a system (course kind planned), legs between the stars, or left adrift",
         )),
     }
 }
@@ -1662,6 +1658,7 @@ pub(crate) fn commit(
             .filter_map(|p| p.to_s)
             .max()
             .unwrap_or(leave_s);
+        let adrift = ps.iter().any(|p| matches!(p.state, State::Adrift { .. }));
         legs.push(LegOut {
             from,
             to,
@@ -1670,6 +1667,7 @@ pub(crate) fn commit(
             to_s,
             course,
             tanks,
+            adrift,
         });
         solved.extend(ps);
         marks.extend(ms);
@@ -1720,7 +1718,7 @@ pub(crate) fn commit(
     // A level's reason names the place as people do ("voyage to Mars"); a place the system does not hold keeps its address.
     let names = Lenient { inner: nav };
     let mut kept = vec![];
-    for l in &legs {
+    for l in legs.iter().filter(|l| !l.adrift) {
         let e = put(
             &mut u.record,
             &root,
@@ -1787,13 +1785,38 @@ pub(crate) fn cancel_outcome(
     t_s: i64,
     eph: &dyn Ephemeris,
 ) -> (Option<Piece>, String, &'static str) {
-    let Some((_, p)) = log.piece_at(t_s) else {
+    let Some((i, p)) = log.piece_at(t_s) else {
         return (
             None,
             "nothing to cancel: its log does not cover this time".into(),
             "safe",
         );
     };
+    // At the second a piece begins nothing of it has been flown (the screens'
+    // "now" can sit on a departure second exactly, as when the GM flies at
+    // the campaign's now): a cancel then is a cancel of the log as it stood
+    // before that piece, or, with nothing before it, a cancel before leaving.
+    if p.from_s == t_s {
+        if i > 0 {
+            let mut before = log.clone();
+            before.pieces.truncate(i);
+            before.pieces[i - 1].to_s = None;
+            return cancel_outcome(&before, t_s, eph);
+        }
+        let from = log.events.iter().find_map(|e| match &e.what {
+            sse_nav::flightlog::What::Stop(s)
+                if s.kind == "depart" && e.at_s == t_s && e.src == p.src =>
+            {
+                s.place_id.as_deref()
+            }
+            _ => None,
+        });
+        let does = match from {
+            Some(f) => format!("does not leave: stays at {}", eph.name_of(f)),
+            None => "does not leave: stays where it was before the flight".into(),
+        };
+        return (None, does, "safe");
+    }
     let keep = |why: &str| Piece {
         from_s: t_s,
         to_s: None,

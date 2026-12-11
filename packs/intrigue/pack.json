@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.intrigue",
  "version": "0.1.0",
  "kind": [
@@ -56,7 +56,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "intrigue.anomalous-signal.v1",
      "tag": "intrigue.anomalous-signal",

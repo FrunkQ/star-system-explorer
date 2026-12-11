@@ -10,7 +10,7 @@
   import SkyBeyond from "./SkyBeyond.svelte";
   import { drawSky, readKeptSky, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
-  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, type Json, type Seen, type SystemScene, type ViewContext, type WindowView } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, windowFroms, moonOffset, type Json, type Seen, type SystemScene, type ViewContext, type WindowView, nowFromPresent, seenFromPresent } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // HUD (one set of controls, Alex 23 Nov): off draws the lights alone, without the ecliptic or names.
@@ -18,9 +18,12 @@
   const first = untrack(() => ({ sensor: String(params.sensor ?? "eye"), missed: params.show_missed === true }));
   const YEAR = Number(YEAR_S);
 
-  const fromScene = $derived(navFromScene(scene));
+  const fromScene = $derived(navFromScene(scene, [], seenFromPresent(ctx.workspace)));
   const bodies = $derived(fromScene.bodies);
+  // Where it can look from: the worlds and their moons (a moon stood at its true place round its planet).
+  const froms = $derived(windowFroms(scene, bodies));
   let fromAddr = $state("");
+  const fromNow = $derived(froms.find((f) => f.address === fromAddr));
   let target = $state("star");
   let sensor = $state(SENSORS.some((s) => s.id === first.sensor) ? first.sensor : "eye");
   // Where the camera points, nudged from the target.
@@ -29,12 +32,23 @@
   let zoom = $state(1);
   let showMissed = $state(first.missed);
 
-  // From the first world in the temperate zone, as Route does.
+  // From the world selected when it is one to look from (the world rail's Sky from here is "the sky from beside this
+  // world"; 9 Dec 2026 it opened beside Mercury from the Moon); else from the first world in the temperate zone, as
+  // Route does. From a moon it looks first at its planet: Earth from the Moon.
+  const picked = $derived(ctx.workspace.selection ?? null);
   $effect(() => {
+    const fs = froms;
+    const sel = picked;
     const bs = bodies;
     if (!bs.length) return;
     untrack(() => {
-      if (bs.some((b) => b.address === fromAddr)) return;
+      const at = fs.find((f) => f.address === sel);
+      if (at && at.address !== fromAddr) {
+        fromAddr = at.address;
+        if (at.planet) choose(at.planet);
+        return;
+      }
+      if (fs.some((f) => f.address === fromAddr)) return;
       const zone = scene.subjects.find((s) => s.kind === "zone" && s.band_au);
       const i = zone
         ? bs.findIndex((b) => {
@@ -49,18 +63,18 @@
   let view = $state<WindowView | null>(null);
   let failed = $state<string | null>(null);
   let gen = 0;
-  const now_s = $derived.by(() => {
-    const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    return typeof c === "number" && Number.isFinite(c) ? c * YEAR : (fromScene.nav?.t0_s ?? 0);
-  });
+  // The campaign's now on the flight door's axis: seconds from the universe's present (TP2).
+  const now_s = $derived(nowFromPresent(ctx.workspace));
   $effect(() => {
     const nav = fromScene.nav;
-    const from = fromAddr;
+    const from = fromNow;
     const s = sensor;
     const t = now_s;
     if (!nav || !from) return;
+    const offset_au = from.planet ? moonOffset(scene, from.address, t) : null;
+    if (from.planet && !offset_au) return;
     const g = ++gen;
-    ctx.session.windowView({ nav, from, sensor: s, at_s: t, system: scene.system }).then((r) => {
+    ctx.session.windowView({ nav, from: from.planet ?? from.address, ...(offset_au ? { offset_au } : {}), sensor: s, at_s: t, system: scene.system }).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((failed = r.message), (view = null));
       failed = null;
@@ -110,6 +124,13 @@
     });
   });
 
+  /** A place to look from, picked: from a moon, look first at its planet. */
+  function fromPick(a: string) {
+    fromAddr = a;
+    const p = froms.find((f) => f.address === a)?.planet;
+    if (p) choose(p);
+    else if (target === a) choose("star");
+  }
   function choose(t: string) {
     target = t;
     dLon = 0;
@@ -123,7 +144,9 @@
   const seenNow = $derived(view ? view.seen.filter((s) => s.detected) : []);
   const missedNow = $derived(view ? view.seen.filter((s) => !s.detected) : []);
   const inFrame = $derived(cam ? seenNow.filter((s) => project(cam, s.lon_deg, s.lat_deg)) : []);
-  const nameOf = (addr: string) => bodies.find((b) => b.address === addr)?.label ?? addr;
+  const nameOf = (addr: string) => scene.subjects.find((b) => b.address === addr)?.label ?? addr;
+  // Route's notes, less its word on moons: the Window stands at moons.
+  const notesHere = $derived(fromScene.notes.filter((n) => !/moons? not offered/.test(n)));
 
   // Drawing in the theme's tokens: a star chart, the sky in ground colour and the lights in ink.
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -248,11 +271,11 @@
   const status = (s: Seen) => (!s.detected ? "too faint" : s.resolved ? "a disc" : "a point of light");
 </script>
 
-<div class="win" data-window={view ? `${view.sensor_id}:${view.beside ?? ""}` : ""}>
+<div class="win" data-window={view ? `${view.sensor_id}:${view.beside ?? fromAddr}` : ""}>
   <div class="bar">
     <label>From beside
-      <select bind:value={fromAddr} data-from>
-        {#each bodies as b (b.address)}<option value={b.address}>{b.label}</option>{/each}
+      <select value={fromAddr} onchange={(e) => fromPick(e.currentTarget.value)} data-from>
+        {#each froms as b (b.address)}<option value={b.address}>{b.label}</option>{/each}
       </select>
     </label>
     <label>Look at
@@ -271,7 +294,7 @@
     <span class="stamp">only what the sensor sees</span>
     {#if view && aim}
       <p class="lede" data-lede>
-        From beside {nameOf(fromAddr)}, through {view.sensor.name.toLowerCase()}, looking toward {aim.kind === "star" ? "the star" : aim.name}{dLon || dLat ? " (turned a little)" : ""}: {inFrame.length} {inFrame.length === 1 ? "light" : "lights"} in a {angleWords(field)} field. {aim.detected ? `${aim.kind === "star" ? "The star" : aim.name} is ${status(aim)}, ${magWords(aim.magnitude)}.` : `${aim.name} is too faint for this sensor; it is not drawn.`}
+        From {fromNow?.planet ? "" : "beside "}{nameOf(fromAddr)}, through {view.sensor.name.toLowerCase()}, looking toward {aim.kind === "star" ? "the star" : aim.name}{dLon || dLat ? " (turned a little)" : ""}: {inFrame.length} {inFrame.length === 1 ? "light" : "lights"} in a {angleWords(field)} field. {aim.detected ? `${aim.kind === "star" ? "The star" : aim.name} is ${status(aim)}, ${magWords(aim.magnitude)}.` : `${aim.name} is too faint for this sensor; it is not drawn.`}
       </p>
     {:else if failed}
       <p class="lede" role="alert">{failed}</p>
@@ -335,7 +358,7 @@
           {/if}
         {/if}
         <h4>The model's limits</h4>
-        <ul>{#each [...view.model, ...fromScene.notes] as m (m)}<li>{m}</li>{/each}</ul>
+        <ul>{#each [...view.model, ...notesHere] as m (m)}<li>{m}</li>{/each}</ul>
       {/if}
     </aside>
   </div>

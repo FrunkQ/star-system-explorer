@@ -12,12 +12,12 @@
 //! by how well the air acts as a fluid.
 
 use crate::settings::ClimateSettings;
-use crate::Climate;
+use crate::{Climate, Conditions};
 use sse_core::math as m;
 
 /// Gauss-Hermite nodes and weights for ∫ e^{−t²} f(t) dt, 10 points
 /// (Abramowitz and Stegun 1964, table 25.10).
-const GH: [(f64, f64); 10] = [
+pub(crate) const GH: [(f64, f64); 10] = [
     (-3.436_159_118_837_738, 7.640_432_855_232_62e-6),
     (-2.532_731_674_232_79, 1.343_645_746_781_233e-3),
     (-1.756_683_649_299_882, 3.387_439_445_548_106e-2),
@@ -33,18 +33,34 @@ const GH: [(f64, f64); 10] = [
 /// Per band: the mean eastward wind at 10 m and the transient spread σ of
 /// each component, m/s.
 pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
-    let circ = &cl.circulation;
+    ten_metre_of(
+        cs,
+        &cl.conditions,
+        &cl.circulation,
+        &cl.lat_deg,
+        &cl.t_k,
+        &cl.annual.absorbed_w_m2,
+    )
+}
+
+/// [`ten_metre`] from the parts of a climate it reads: the world, its
+/// circulation, and each band's latitude, temperature and absorbed
+/// sunlight (OC1 reads it from the steady first guess, before the seasonal
+/// cycle that the climate is built from).
+pub fn ten_metre_of(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    circ: &crate::Circulation,
+    lat_deg: &[f64],
+    t_k: &[f64],
+    absorbed: &[f64],
+) -> (Vec<f64>, Vec<f64>) {
     let st = &circ.strengths;
     let mo = &cs.moisture;
     let width = mo.hadley_width_x * m::sin(rad(circ.hadley_edge_deg.clamp(1.0, 90.0)))
         / m::sin(rad(mo.hadley_reference_deg));
-    let mean: Vec<f64> = cl
-        .lat_deg
-        .iter()
-        .map(|l| circ.prevailing_wind(*l))
-        .collect();
-    let gust: Vec<f64> = cl
-        .lat_deg
+    let mean: Vec<f64> = lat_deg.iter().map(|l| circ.prevailing_wind(*l)).collect();
+    let gust: Vec<f64> = lat_deg
         .iter()
         .enumerate()
         .map(|(j, l)| {
@@ -54,7 +70,7 @@ pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
             } else {
                 0.0
             };
-            let rho = crate::saltation::air_density(cl, cl.t_k[j]);
+            let rho = crate::saltation::air_density_of(c, t_k[j]);
             let dense = if rho > 0.0 {
                 m::cbrt(cs.saltation.impact_reference_kg_m3 / rho).min(1.0)
             } else {
@@ -63,7 +79,7 @@ pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
             cs.wind10.gust_share * st.eddy_wind_m_s * (1.0 - hadley) * dense * st.collisional
         })
         .collect();
-    let k = drag_scale(cs, cl, &mean, &gust);
+    let k = drag_scale_of(cs, c, lat_deg, t_k, absorbed, &mean, &gust);
     (
         mean.iter().map(|u| u * k).collect(),
         gust.iter().map(|g| g * k).collect(),
@@ -90,8 +106,28 @@ pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
 /// could drive more than the circulation's own wind (thin air: Mars), the
 /// circulation's wind stands (factor 1); the factor never exceeds 1.
 pub fn drag_scale(cs: &ClimateSettings, cl: &Climate, mean: &[f64], gust: &[f64]) -> f64 {
-    let c = &cl.conditions;
-    let n = cl.lat_deg.len();
+    drag_scale_of(
+        cs,
+        &cl.conditions,
+        &cl.lat_deg,
+        &cl.t_k,
+        &cl.annual.absorbed_w_m2,
+        mean,
+        gust,
+    )
+}
+
+/// [`drag_scale`] from the parts of a climate it reads.
+pub fn drag_scale_of(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    lat_deg: &[f64],
+    t_k: &[f64],
+    absorbed: &[f64],
+    mean: &[f64],
+    gust: &[f64],
+) -> f64 {
+    let n = lat_deg.len();
     if !c.solid_surface || c.pressure_bar <= 0.0 || mean.len() != n || gust.len() != n {
         return 1.0;
     }
@@ -101,24 +137,18 @@ pub fn drag_scale(cs: &ClimateSettings, cl: &Climate, mean: &[f64], gust: &[f64]
         return 1.0;
     }
     let c_d = (cs.saltation.karman / ln_z) * (cs.saltation.karman / ln_z);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let sun = crate::ebm::surface_sun_fraction(cs, c);
     // Area weights, density, the wind's ⟨|V|³⟩ and mean speed, the ground's
     // sunlight and radiative slope, per band.
     let bands: Vec<(f64, f64, f64, f64, f64, f64)> = (0..n)
         .map(|j| {
-            let t = cl.t_k[j].max(1.0);
-            let area = m::cos(rad(cl.lat_deg[j]));
-            let rho = crate::saltation::air_density(cl, t);
+            let t = t_k[j].max(1.0);
+            let area = m::cos(rad(lat_deg[j]));
+            let rho = crate::saltation::air_density_of(c, t);
             let cube = expect(mean[j], gust[j], |v| v * v * v);
             let speed = mean_speed(mean[j], gust[j]);
-            let ground = sun
-                * cl.annual
-                    .absorbed_w_m2
-                    .get(j)
-                    .copied()
-                    .unwrap_or(0.0)
-                    .max(0.0)
+            let ground = sun * absorbed.get(j).copied().unwrap_or(0.0).max(0.0)
                 + c.internal_flux_w_m2.max(0.0);
             let r = 4.0 * crate::exchange::SIGMA_SB * t * t * t;
             (area, rho, cube, speed, ground, r)
@@ -154,6 +184,9 @@ pub fn expect(u: f64, sigma: f64, f: impl Fn(f64) -> f64) -> f64 {
     if sigma <= 0.0 {
         return f(u.abs());
     }
+    // |V| is even in u: summed for |u| so a reversed wind gives exactly the
+    // same answer (the quadrature's order would otherwise differ).
+    let u = u.abs();
     let s = m::sqrt(2.0) * sigma;
     let mut sum = 0.0;
     for (a, wa) in GH {
@@ -178,8 +211,8 @@ pub fn mean_speed(u: f64, sigma: f64) -> f64 {
 /// k = C P^0.6 d^(−0.11 log₁₀(P / K)) (P in torr, d in µm), held to the
 /// pressures they measured, with the ground's grain (`saltation::grain_for`)
 /// and a volumetric heat capacity; I = √(k ρc). Mars's 6 mbar over 250 µm
-/// sand gives about 250, as its thermal maps show. The seasonal skin, metres
-/// down into denser ground, keeps `heat_capacity.ground_inertia_si`.
+/// sand gives about 250, as its thermal maps show. On a dry world the
+/// year's wave reads the same ground (`ebm::seasonal_inertia`, IC3).
 pub fn diurnal_inertia(cs: &ClimateSettings, c: &crate::conditions::Conditions, t_k: f64) -> f64 {
     let r = &cs.wind10.regolith;
     let grain = crate::saltation::grain_for(&cs.saltation, t_k);
@@ -258,7 +291,7 @@ pub fn daytime_for(
     let w = &cs.wind10;
     let kappa = cs.saltation.karman;
     let g = c.gravity_m_s2.max(1e-9);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let n2 = cl.circulation.strengths.brunt_s * cl.circulation.strengths.brunt_s;
     let day_s = if c.star_locked {
         f64::INFINITY

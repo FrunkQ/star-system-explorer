@@ -50,8 +50,12 @@ and wasm-bindgen first if the machine lacks them) and publish `dist/` on any
 static host. Cloudflare Workers Builds: build command `npm run build`, deploy
 command `npx wrangler deploy` (`wrangler.jsonc` serves `dist/` as static assets),
 non-production branch command `npx wrangler versions upload`.
-Live at https://v4.starsystemx.com (Cloudflare Worker `star-system-explorer`, auto-deployed from
-`claude/project-thread-h9y77o` until a `main` exists).
+Live at https://v4.starsystemx.com (Cloudflare Worker `star-system-explorer`, built from every merge to `main`).
+Beta and production split (7 Dec 2026): `main` is the beta channel and a green `v4.x.y` tag moves the `release`
+branch (`.github/workflows/release.yml`), which the production Worker `star-system-explorer-production`
+(`npx wrangler deploy --env production`) builds. At the cutover V3 moves to legacy.starsystemx.com, production
+takes starsystemx.com, beta takes beta.starsystemx.com and v4.starsystemx.com forwards. Each keeps its own
+browser storage and player rooms.
 
 ## Checks
 

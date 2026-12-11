@@ -16,7 +16,8 @@
   import HomeCell from "./HomeCell.svelte";
   import PlaceSystem from "./PlaceSystem.svelte";
   import LocalMap, { type MapStar, type MapSystem } from "./LocalMap.svelte";
-  import { LOCAL_REACHES_PC, MAP_GRIDS, MAP_GRID_WORDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
+  import { assetId, keepAsset, listAssets, removeAsset, reviseAsset } from "../../../ui-contract/src/index.ts";
+  import { LOCAL_REACHES_PC, MAP_FADES, MAP_FADE_WORDS, MAP_GRIDS, MAP_GRID_WORDS, PARSEC_GRIDS, MAP_TURNS, bearingTo, mapDistance, parsecInUnit, readLocalStars, sayNumber, starOnMap, systemShort, type LocalStar, type LocalStars, type MapFade, type MapGrid, type ViewStyle } from "../../../ui-contract/src/index.ts";
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
@@ -123,8 +124,7 @@
   function placedOne(system: string, title: string, note: string, hash: string) {
     form = null;
     placedNote = { text: note, system };
-    if (ctx.adopted) ctx.adopted([{ system, title }], note, hash);
-    else ctx.workspace.revision++;
+    ctx.adopted?.([{ system, title }], note, hash);
   }
   function onkey(e: KeyboardEvent) {
     if (e.key === "Escape" && (placing || linking)) (arm(null), (linking = null));
@@ -197,12 +197,12 @@
 
   // ── LG1: the map's own settings, the galaxy's stars, and SSE3's hand tools ──
 
-  // Kept on this device per universe (the campaign's own picture of its map is a later step).
+  // The map's settings, kept on this device per universe. Its picture is the campaign's own (an asset, below).
   const root = $derived(all[0]?.system.split("/")[0] ?? "");
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
-  type MapPrefs = { grid: MapGrid; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
-  const DEFAULT_PREFS: MapPrefs = { grid: "squares", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
+  type MapPrefs = { grid: MapGrid; fade: MapFade; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", fade: "view", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
   let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
   let prefsFor = "";
   $effect(() => {
@@ -224,8 +224,8 @@
     }
   }
   const hexSize = $derived(parsecInUnit(unit ?? (placed.length ? null : "pc")));
-  const gridChoices = $derived(MAP_GRIDS.filter((g) => g !== "traveller" || hexSize !== null));
-  const shownGrid = $derived<MapGrid>(prefs.grid === "traveller" && hexSize === null ? "hex" : prefs.grid);
+  const gridChoices = $derived(MAP_GRIDS.filter((g) => !PARSEC_GRIDS.includes(g) || hexSize !== null));
+  const shownGrid = $derived<MapGrid>(PARSEC_GRIDS.includes(prefs.grid) && hexSize === null ? "hex" : MAP_GRIDS.includes(prefs.grid) ? prefs.grid : "squares");
 
   // The centre system: the GM's "Centre the map here", else the campaign's own, else the first placed.
   // With nothing placed yet (a Solar System campaign, say), the galaxy's stars still show, round the campaign's own
@@ -287,8 +287,7 @@
     const sys = r.result.systems[0] ?? s.address;
     const note = `${systemShort(s.address)} is now a system in the campaign, grown from its own birth.`;
     growNote = note;
-    if (ctx.adopted) ctx.adopted([{ system: sys, title: systemShort(s.address) }], note, r.result.state_hash);
-    else ctx.workspace.revision++;
+    ctx.adopted?.([{ system: sys, title: systemShort(s.address) }], note, r.result.state_hash);
   }
 
   // Link two systems (SSE3's "Link"): press Link on one, then the other on the map or in the list.
@@ -308,7 +307,6 @@
     const r = await ctx.session.setLink({ id, a: f.a, b: f.b, ...(f.name.trim() ? { name: f.name.trim() } : {}), ...(f.kind.trim() ? { kind: f.kind.trim() } : {}), ...(f.one_way ? { one_way: true } : {}) });
     linkForm = null;
     linkNote = r.ok ? "Linked." : `Could not link them: ${r.message}`;
-    ctx.workspace.revision++;
   }
   async function unlink(r: (typeof routes)[number]) {
     if (!ctx.session.setLink) return;
@@ -317,7 +315,6 @@
       if (l) await ctx.session.setLink({ id: l.id, a: l.a, b: l.b, withdraw: true });
     }
     linkNote = "Link taken away.";
-    ctx.workspace.revision++;
   }
   const titleOf = (sys: string) => all.find((x) => x.system === sys)?.title ?? sys;
   const routeLength = (r: { a: string; b: string }) => {
@@ -338,9 +335,24 @@
   }
 
   // A picture behind the stars (SSE3's map background, parity F2): a scan of a printed map, a sector sheet, a nebula.
-  // Shrunk to at most 1600 pixels and kept on this device with the map's other settings.
+  // Shrunk to at most 1600 pixels and kept as one of the campaign's assets (ui-contract assets.ts, 7 Dec 2026), with
+  // how it sits on the map as the asset's `place`: it travels in the campaign file and is never another campaign's.
   let pictureOpen = $state(false);
   let pictureProblem = $state<string | null>(null);
+  type Placed = Omit<MapPicture, "url">;
+  let mapPicture = $state<(MapPicture & { asset: string }) | null>(null);
+  const mapSubject = $derived(`map:${root}`);
+  let pictureFor = "";
+  $effect(() => {
+    const subject = mapSubject;
+    if (!root || pictureFor === subject) return;
+    pictureFor = subject;
+    void listAssets({ kind: "map-picture", subject }).then((l) => {
+      const a = l[0];
+      if (!a?.blob || pictureFor !== subject) return;
+      mapPicture = { ...(a.place as unknown as Placed), url: URL.createObjectURL(a.blob), asset: a.id };
+    });
+  });
   async function takePicture(file: File) {
     pictureProblem = null;
     try {
@@ -350,17 +362,28 @@
       c.width = Math.max(1, Math.round(bmp.width * k));
       c.height = Math.max(1, Math.round(bmp.height * k));
       c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-      const url = c.toDataURL("image/jpeg", 0.85);
+      const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("the picture could not be drawn"))), "image/jpeg", 0.85));
       const span = Math.max(MIN_SPAN, laid.unitsPerPx * (S - 112));
       const mid = centre?.position ?? { x: laid.centre[0], y: laid.centre[1], z: 0 };
-      setPref("picture", { url, width: round2(span), aspect: c.height / c.width, cx: round2(mid.x), cy: round2(mid.y), rot_deg: 0, opacity: 0.6 });
-      if (!globalThis.localStorage?.getItem(prefKey)?.includes(url.slice(-32))) pictureProblem = "The picture is too big to keep on this device: it shows until the page is reloaded.";
+      const place: Placed = { width: round2(span), aspect: c.height / c.width, cx: round2(mid.x), cy: round2(mid.y), rot_deg: 0, opacity: 0.6 };
+      if (mapPicture) await removeAsset(mapPicture.asset);
+      const id = assetId("map-picture");
+      const where = await keepAsset({ id, kind: "map-picture", subject: mapSubject, title: file.name, mime: "image/jpeg", sha256: "", bytes: blob.size, created: new Date().toISOString(), width: c.width, height: c.height, place: place as unknown as Json, blob });
+      mapPicture = { ...place, url: URL.createObjectURL(blob), asset: id };
+      if (where === "page") pictureProblem = "This browser would not keep the picture: it shows until the page is reloaded.";
     } catch (e) {
       pictureProblem = `That picture could not be read: ${(e as Error).message}`;
     }
   }
-  function setPicture<K extends keyof MapPicture>(k: K, v: MapPicture[K]) {
-    if (prefs.picture) setPref("picture", { ...prefs.picture, [k]: v });
+  function setPicture<K extends keyof Placed>(k: K, v: Placed[K]) {
+    if (!mapPicture) return;
+    mapPicture = { ...mapPicture, [k]: v };
+    const { url: _u, asset, ...place } = mapPicture;
+    void reviseAsset(asset, { place: place as unknown as Json });
+  }
+  async function dropPicture() {
+    if (mapPicture) await removeAsset(mapPicture.asset);
+    mapPicture = null;
   }
 
   // The list view (SSE3's list): every system with its place and its distance from the centre.
@@ -410,11 +433,18 @@
 
   {#if listed && (placed.length || canPlace || loneCentre)}
     <div class="mapbar" data-map-bar>
-      <label>Grid
+      <label>Overlay
         <select value={shownGrid} onchange={(e) => setPref("grid", (e.currentTarget as HTMLSelectElement).value as MapGrid)} data-map-grid-choice>
           {#each gridChoices as g (g)}<option value={g}>{MAP_GRID_WORDS[g]}</option>{/each}
         </select>
       </label>
+      {#if shownGrid !== "none"}
+        <label>Fade
+          <select value={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"} onchange={(e) => setPref("fade", (e.currentTarget as HTMLSelectElement).value as MapFade)} data-map-fade>
+            {#each MAP_FADES as f (f)}<option value={f}>{MAP_FADE_WORDS[f]}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {#if style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0)}
         <label>Heights
           <select value={String(prefs.stretch)} onchange={(e) => setPref("stretch", Number((e.currentTarget as HTMLSelectElement).value))} data-map-stretch>
@@ -436,13 +466,13 @@
       {#if pictureOpen}
         <div class="picturebar" data-picture-bar>
           <label>Picture <input type="file" accept="image/*" onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).files?.[0]; if (f) void takePicture(f); }} data-picture-file /></label>
-          {#if prefs.picture}
-            <label>Across ({unitWords}) <input type="number" step="any" value={prefs.picture.width} onchange={(e) => setPicture("width", Math.max(0.001, Number((e.currentTarget as HTMLInputElement).value) || prefs.picture!.width))} data-picture-width /></label>
-            <label>Centre x <input type="number" step="any" value={prefs.picture.cx} onchange={(e) => setPicture("cx", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>y <input type="number" step="any" value={prefs.picture.cy} onchange={(e) => setPicture("cy", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>Turned (°) <input type="number" step="any" value={prefs.picture.rot_deg} onchange={(e) => setPicture("rot_deg", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
-            <label>Strength <input type="range" min="0.1" max="1" step="0.05" value={prefs.picture.opacity} oninput={(e) => setPicture("opacity", Number((e.currentTarget as HTMLInputElement).value))} /></label>
-            <button type="button" class="door" onclick={() => setPref("picture", null)} data-picture-remove>Take it away</button>
+          {#if mapPicture}
+            <label>Across ({unitWords}) <input type="number" step="any" value={mapPicture.width} onchange={(e) => setPicture("width", Math.max(0.001, Number((e.currentTarget as HTMLInputElement).value) || mapPicture!.width))} data-picture-width /></label>
+            <label>Centre x <input type="number" step="any" value={mapPicture.cx} onchange={(e) => setPicture("cx", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>y <input type="number" step="any" value={mapPicture.cy} onchange={(e) => setPicture("cy", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Turned (°) <input type="number" step="any" value={mapPicture.rot_deg} onchange={(e) => setPicture("rot_deg", Number((e.currentTarget as HTMLInputElement).value) || 0)} /></label>
+            <label>Strength <input type="range" min="0.1" max="1" step="0.05" value={mapPicture.opacity} oninput={(e) => setPicture("opacity", Number((e.currentTarget as HTMLInputElement).value))} /></label>
+            <button type="button" class="door" onclick={() => void dropPicture()} data-picture-remove>Take it away</button>
           {/if}
           {#if pictureProblem}<span class="hint">{pictureProblem}</span>{/if}
         </div>
@@ -473,6 +503,8 @@
         {turn}
         stretch={prefs.stretch}
         grid={shownGrid}
+        compassCentre={centre?.position ?? null}
+        fade={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"}
         {hexSize}
         names={hudShows(hud, "labels")}
         showGrid={hudShows(hud, "grid") && mapSystems.length + fieldStars.length > 1}
@@ -480,7 +512,7 @@
         unitWords={unitWords}
         armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}
         flatDistances={prefs.flatDistances}
-        picture={prefs.picture}
+        picture={mapPicture}
         chosen={star?.address ?? null}
         onpoint={(p) => void drop(p)}
         onsystem={linkTo}
@@ -565,7 +597,7 @@
           {#if growNote}<span class="hint" data-grow-note>{growNote}</span>{/if}
         </div>
       {/if}
-      <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => (ctx.adopted ? ctx.adopted([{ system, title }], note, hash) : ctx.workspace.revision++)} />
+      <HomeCell session={ctx.session} campaign={all.map((x) => x.system)} cangrow={ctx.session.seat.authority === "gm"} ongrown={(system, title, note, hash) => ctx.adopted?.([{ system, title }], note, hash)} />
     </aside>
   </div>
 

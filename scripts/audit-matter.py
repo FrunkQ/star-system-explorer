@@ -79,6 +79,9 @@ FIXTURE_FILES = {
     # Made by scripts/build-postcard-set.mjs. Alex yes 25 Nov 13:22.
     os.path.join("packs", "base-presentation", "postcards.json"),
 }
+# L7 measured ground: heights and IAU gazetteer rows (packs/base-sol/ground). They sit in a sheet home, so any
+# finding there was dropped anyway; reading 13,000 name rows only took the audit past ten minutes.
+MEASURED_DATA = os.path.join("packs", "base-sol", "ground")
 SHEET_HOMES = (HOME, os.path.join("packs", "base-reference"), os.path.join("packs", "base-sol"), os.path.join("crates", "sse-core", "src", "sheet.rs"))
 
 # Quantity catalogue: id, name, canonical value, unit, source, relative
@@ -190,9 +193,11 @@ UNIT_HINTS = {
     "n_h2o": re.compile(r"refract|index|\bn_?(water|liquid|h2o)|ior", re.I),
 }
 
-# Keys (packs) and const-name fragments (Rust) that name a matter property.
+# Keys (packs) and const-name fragments (Rust) that name a matter property. An
+# instrument's `noise_density` (sse-sense: its noise per root hertz, SN1; Alex
+# yes 8 Dec) is a detector figure, not a density of matter.
 PROP_KEY = re.compile(
-    r"(molar|molar_mass|molecular_weight|density|rho\b|triple|critical|latent|"
+    r"(molar|molar_mass|molecular_weight|(?<!noise_)density|rho\b|triple|critical|latent|"
     r"melt|boil|condens|sublim|refractiv|king|heat_capacity|\bcp\b|cp_|"
     r"conductiv|half_life|halflife|decay|heat_w_kg|w_per_kg|abundance|"
     r"atomic_weight|vapou?r|freez|frost|ice_|_ice|viscos|strength|albedo_ice|"
@@ -252,7 +257,7 @@ def _tracked():
 def walk():
     tracked = _tracked()
     for path in _walk_all():
-        if path in FIXTURE_FILES:
+        if path in FIXTURE_FILES or path.startswith(MEASURED_DATA):
             continue
         if path in SHEET_FED:
             yield SHEET_FED[path]
@@ -547,6 +552,9 @@ NAME_ROW = [
 NOT_MATTER = [
     ("packs/", r"/examples/[^/]+/values/(body\.bulk_density|surface\.ice_fraction)$", "a named body's measured fact"),
     ("packs/base-physics/formulas/", r"/equation/examples/", "a formula's worked example (its constants read the sheet)"),
+    # Alex 8 Dec 2026 ("Yes to all recs", cmsg_01GfHXPYo5jriztTyorb19BHR7PfDS4MSuLSRYVMbbT4rP): the same examples,
+    # copied into the pack by base_physics_pack_is_current (BE3), which holds them equal to formulas/.
+    ("packs/base-physics/pack.json", r"^/provides/formulas/\d+/atoms/[^/]+/equation/examples/", "a formula's worked example, copied from formulas/"),
     ("packs/sse3-classic/", r"body\.bulk_density$", "a named body's fact (V3 import)"),
     ("packs/base-light/", r"/lines/[^/]+/strength$", "an absorption line's shape"),
     ("packs/base-cosmos/", r"density_pc3$", "a star density in a galaxy model"),
@@ -561,6 +569,7 @@ NOT_MATTER = [
      r"strength_u|strength_m_s)$", "a weather model setting"),
     ("packs/base-weather/", r"/impact/density_kg_m3$", "an assumed impactor, a model setting"),
     ("packs/base-ships/", r"/scoop/skim_density_kg_m3$", "the air a scoop skims, a designer setting"),
+    ("packs/base-ships/", r"/built_materials/[^/]+/layers/\d+/strength$", "how strongly a texture layer shows in a look (YD9), presentation only"),
 ]
 
 # Pack key -> property on the sheet (the substance or mixture is the key's

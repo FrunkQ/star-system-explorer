@@ -1,5 +1,5 @@
 {
- "format": "sse.pack/1",
+ "format": "sse.pack/2",
  "id": "sse.world-hooks",
  "version": "0.1.0",
  "kind": [
@@ -145,7 +145,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "hook.long-night.v1",
      "tag": "hook.long-night",

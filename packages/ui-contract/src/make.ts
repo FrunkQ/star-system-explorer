@@ -148,6 +148,11 @@ export interface LeftoverCloud {
   i_sigma_deg?: number | null;
 }
 
+/** A system's things with its stars first, each group in address order. */
+function starsFirst(addresses: string[], role: (a: string) => string): string[] {
+  return [...addresses.filter((a) => role(a) === "star"), ...addresses.filter((a) => role(a) !== "star")];
+}
+
 /** A cloud's shape: the kernel's when it gives one, else the Oort cloud is a sphere and the rest are discs. */
 export function cloudShape(c: Pick<LeftoverCloud, "kind" | "shape">): "disc" | "sphere" {
   if (c.shape === "sphere" || c.shape === "shell") return "sphere";
@@ -249,7 +254,7 @@ export function importedSystems(r: V3Imported): ImportedSystem[] {
   const keys = Object.keys(r.facts);
   return keys
     .filter((a) => /\/sys:[^/]+$/.test(a))
-    .map((a) => ({ address: a, name: String(r.facts[a]?.["v3.name"]?.value ?? a), bodies: keys.filter((k) => k.startsWith(a + "/")).length }));
+    .map((a) => ({ address: a, name: String(r.facts[a]?.["name"]?.value ?? r.facts[a]?.["v3.name"]?.value ?? a), bodies: keys.filter((k) => k.startsWith(a + "/")).length }));
 }
 
 const ROLE_KIND: Record<string, string> = { star: "star", planet: "planet", moon: "moon", belt: "belt", ring: "belt", construct: "station", barycenter: "barycentre", barycentre: "barycentre" };
@@ -265,14 +270,15 @@ export function sceneFromImport(r: V3Imported, system: string): SystemScene {
     const v = facts[a]?.[k]?.value;
     return typeof v === "string" ? v : undefined;
   };
-  const inside = Object.keys(facts).filter((a) => a.startsWith(system + "/"));
-  const role = (a: string) => str(a, "v3.roleHint") ?? (a.includes("/craft:") ? "construct" : "planet");
+  const role = (a: string) => str(a, "v3.roleHint") ?? str(a, "body.kind") ?? (a.includes("/craft:") ? "construct" : "planet");
+  // Stars first, the rest in address order (V3 keys sort `body:@` before `star:@`).
+  const inside = starsFirst(Object.keys(facts).filter((a) => a.startsWith(system + "/")), role);
   const stars = inside.filter((a) => role(a) === "star");
   const primary = stars.find((a) => !str(a, "parent")) ?? stars[0];
   let i = 0;
   const subjects: SceneSubject[] = inside.map((a) => {
     const kind = ROLE_KIND[role(a)] ?? "planet";
-    const name = str(a, "v3.name") ?? a.split("/").pop()!;
+    const name = str(a, "name") ?? str(a, "v3.name") ?? a.split("/").pop()!;
     const mass = num(a, "body.mass");
     const radius = num(a, "body.radius");
     const sma = num(a, "orbit.semi_major_axis");
@@ -314,7 +320,7 @@ export function sceneFromImport(r: V3Imported, system: string): SystemScene {
     fixture: false,
     universe: { id: r.universe.replace(/^u:/, ""), seed: str(system, "v3.seed") ?? r.universe },
     system,
-    title: str(system, "v3.name") ?? "Imported system",
+    title: str(system, "name") ?? str(system, "v3.name") ?? "Imported system",
     subtitle: `Imported from a V3 ${r.report.source_kind}${r.report.v3_app_version ? ` (V3 ${r.report.v3_app_version})` : ""} · preview, not yet in the campaign`,
     now_yr,
     span_yr: [0, Math.max(now_yr * 2, 1e10)],
@@ -538,8 +544,8 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   const num = (a: string, k: string) => (typeof val(a, k) === "number" ? (val(a, k) as number) : undefined);
   const str = (a: string, k: string) => (typeof val(a, k) === "string" ? (val(a, k) as string) : undefined);
   const system = r.system;
-  const inside = Object.keys(facts).filter((a) => a.startsWith(system + "/"));
   const role = (a: string) => str(a, "v3.roleHint") ?? (str(a, "body.kind") ? str(a, "body.kind")! : /\/star:/.test(a) ? "star" : a.includes("/craft:") ? "construct" : a.includes("/cloud:") ? "belt" : "planet");
+  const inside = starsFirst(Object.keys(facts).filter((a) => a.startsWith(system + "/")), role);
   const engulfed = (a: string) => val(a, "body.engulfed") === true;
   const bodies = inside.filter((a) => !engulfed(a) && (num(a, "body.mass") !== undefined || role(a) !== "planet"));
   const stars = bodies.filter((a) => role(a) === "star");
@@ -550,7 +556,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   const grown = r.source === "formation";
   const worldOrder = bodies.filter((a) => role(a) !== "star").sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
-  const nameOf = (a: string) => str(a, "v3.name") ?? str(a, "name") ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
+  const nameOf = (a: string) => str(a, "name") ?? str(a, "v3.name") ?? (role(a) === "star" ? (stars.length > 1 ? `Star ${stars.indexOf(a) + 1}` : "Star") : `World ${worldOrder.indexOf(a) + 1}`);
   // Each value is marked by the evidence the kernel holds for it: set in the save (authored, or authored against the
   // physics), from a real catalogue, or the physics' own (resolved by formation, derived by ageing).
   const evOf = (a: string, k: string) => r.evidence?.[a]?.[k];
@@ -562,7 +568,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   const aged = (a: string) => Object.values(r.evidence?.[a] ?? {}).some((e) => e.by === "time.aged");
   // The save's own bookkeeping (v3.name, v3.id and so on) is authored by definition, so only physical values decide the
   // stamps, except V3's overrides and anomalies, which carry the honesty mark (authored-impossible).
-  const classes = (a: string) => new Set(Object.entries(r.evidence?.[a] ?? {}).filter(([k, e]) => !k.startsWith("v3.") || e.evidence === "authored-impossible").map(([, e]) => e.evidence));
+  // Bookkeeping (names, text, provenance, labels, the parked V3 fields) says nothing about where a value came from.
+  const bookkeeping = (k: string) => k === "name" || k === "body.kind" || k === "description" || k.startsWith("description.") || k.startsWith("import.") || k.startsWith("tag.") || k.startsWith("v3.");
+  const classes = (a: string) => new Set(Object.entries(r.evidence?.[a] ?? {}).filter(([k, e]) => !bookkeeping(k) || e.evidence === "authored-impossible").map(([, e]) => e.evidence));
   let i = 0;
   const subjects: SceneSubject[] = bodies
     .filter((a) => a === primary || num(a, "orbit.semi_major_axis") !== undefined || role(a) === "star" || (ROLE_KIND[role(a)] === "belt" && num(a, "body.radius_outer") !== undefined))
@@ -645,7 +653,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
     fixture: false,
     universe: { id: system.split("/")[0]!.replace(/^u:/, ""), seed: str(system, "v3.seed") ?? system },
     system,
-    title: title ?? str(system, "v3.name") ?? system.split("/").pop()!,
+    title: title ?? str(system, "name") ?? str(system, "v3.name") ?? system.split("/").pop()!,
     subtitle: `In the campaign · ${grown ? "grown by the formation pipeline" : r.source === "v3" ? "imported from V3" : "from its facts"} · read back from the universe`,
     now_yr,
     span_yr: [0, Math.max(now_yr * 2, 1e10)],

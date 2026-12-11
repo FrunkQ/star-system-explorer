@@ -132,11 +132,21 @@ test("every shipped pack gives one stack hash as written and as a browser sends 
     const dirs = readdirSync(new URL("packs/", root)).sort();
     const text = (d: string) => read(`packs/${d}/pack.json`);
     const physics = text("base-physics");
+    // A pack that requires another is stacked on it, as the kernel demands.
+    const byId = new Map<string, string>();
+    for (const d of dirs) {
+      try { byId.set(JSON.parse(text(d)).id, text(d)); } catch { /* not a pack folder */ }
+    }
+    const below = (t: string): string[] =>
+      ((JSON.parse(t).requires ?? []) as { id: string }[]).flatMap((r) => {
+        const p = byId.get(r.id);
+        return p && r.id !== "sse.base-physics" ? [...below(p), p] : [];
+      });
     let n = 0;
     for (const d of dirs) {
       let own: string;
       try { own = text(d); } catch { continue; }
-      const stack = d === "base-physics" ? [physics] : [physics, own];
+      const stack = d === "base-physics" ? [physics] : [physics, ...below(own), own];
       const asWritten = JSON.parse(await client.callRaw(`{"op":"load_stack","packs":[${stack.join(",")}]}`));
       const asSent = JSON.parse(await client.callRaw(JSON.stringify({ op: "load_stack", packs: stack.map((t) => JSON.parse(t)) })));
       assert.equal(asWritten.type, "stack_loaded", `${d}: ${asWritten.report ?? ""}`);

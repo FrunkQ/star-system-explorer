@@ -697,8 +697,8 @@ fn look_ahead_through_the_api() {
     assert!(r["work_units"].as_u64().unwrap() > 1000);
     let e0 = &r["events"][0];
     assert_eq!(
-        e0["year"].as_i64().unwrap(),
-        9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64
+        e0["at_s"].as_i64().unwrap(),
+        (9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64) * 31_557_600
     );
     // The main chronicle is untouched until commit.
     let mid = send(
@@ -1942,7 +1942,7 @@ fn boxes_load_with_the_stack() {
     let kinds: Vec<sse_core::QuantityKind> = sse_flow::toy::kinds().into_values().collect();
     let pack = |boxes: serde_json::Value| {
         serde_json::json!({
-            "format": "sse.pack/1", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
+            "format": "sse.pack/2", "id": "sse.boxed-toy", "version": "0.1.0", "kind": ["base-physics"],
             "kernel_range": "^0.1", "licence": "Apache-2.0",
             "provides": {"quantity_kinds": kinds, "flows": [flow], "boxes": boxes}
         })
@@ -2229,9 +2229,11 @@ fn orbits_clock_and_calendar() {
     eprintln!("v3 orbits: {days:?} of {}", v["bodies"]);
     assert!(days.iter().any(|d| (d.1 - 365.25).abs() < 1.0), "{days:?}");
 
-    // The campaign clock: unset, set, moved back, read.
+    // The campaign clock: unset (it reads the universe's present), set,
+    // moved back, read.
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
-    assert!(n.get("at_s").is_none(), "{n}");
+    assert_eq!(n["at_s"], crate::clock::present_s(), "{n}");
+    assert_eq!(n["set"], false, "{n}");
     let s1 = send(
         &mut k,
         serde_json::json!({"op": "set_campaign_now", "at_s": 5000}),
@@ -2243,7 +2245,88 @@ fn orbits_clock_and_calendar() {
     assert_ne!(s1["state_hash"], s2["state_hash"]);
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
     assert_eq!(n["at_s"], 4000);
+    assert_eq!(n["set"], true);
     assert_eq!(n["event_id"], s2["event_id"]);
+}
+
+/// The one intent system at the kernel door: a `write` carries only a shared write (never a read or a door op); a
+/// player's kernel judges its own seat by the rules it was opened with, and only the GM's machine may name the seat a
+/// request comes from.
+#[test]
+fn the_one_intent_door() {
+    let mut k = crate::Kernel::new();
+    send(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"kestrel","seed":"k"}),
+    );
+    let note = serde_json::json!({"kind":"set_value","address":"u:kestrel/sys:1","field":"name","value":"x","at_yr":0});
+    for (op, ask) in [
+        ("state_hash", serde_json::json!({"at_s": 0})),
+        (
+            "set_caller",
+            serde_json::json!({"caller": {"seat":"gm","authority":"gm","audience":"gm"}}),
+        ),
+        (
+            "replay",
+            serde_json::json!({"request": {"op":"state_hash","at_s":0}}),
+        ),
+        (
+            "send_intent",
+            serde_json::json!({"seat":"gm","at_s":0,"intent":note}),
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,"intent":{"kind":"write","op":op,"ask":ask}}),
+        );
+        assert_eq!(r["code"], "bad_intent", "{op}: {r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value"],"auto_approve":[{"intent":"set_value","scope":["u:kestrel/sys:1"]}]}}),
+    );
+    assert_eq!(r["type"], "caller_set", "{r}");
+    let set = |a: &str| {
+        serde_json::json!({"op":"send_intent","seat":"helm","at_s":0,"check_only":true,
+        "intent":{"kind":"set_value","address":a,"field":"name","value":"x","at_yr":0}})
+    };
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:1/body:3"))["decision"]["action"],
+        "apply"
+    );
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:2"))["decision"]["action"],
+        "ask_gm"
+    );
+    let mut forged = set("u:kestrel/sys:2");
+    forged["for_seat"] = serde_json::json!({"id":"helm","audience":"everyone","authority":"gm","may_send":["set_value"]});
+    assert_eq!(send(&mut k, forged)["code"], "not_permitted");
+    let mut other = set("u:kestrel/sys:1/body:3");
+    other["seat"] = "gm".into();
+    assert_eq!(
+        send(&mut k, other)["code"],
+        "not_permitted",
+        "a player sends only as itself"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value","grant"]}}),
+    );
+    assert_eq!(
+        r["code"], "not_permitted",
+        "a player cannot widen its own rules: {r}"
+    );
+    // A change the GM's machine decided and logged replays as the GM's, whatever this seat's own rules say.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"replay","request":{"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":"u:kestrel/sys:1","layer":"common","text":"Kestrel","at_yr":0}}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
 }
 
 /// J5 through the API: the registry, a seat plan, built-ins applied by the
@@ -2293,7 +2376,14 @@ fn intents_through_the_api() {
             "grant",
             "set_known",
             "undo_known",
+            "set_values",
+            "withdraw",
+            "restore",
+            "set_naming",
+            "adopt",
+            "write",
             "add_note",
+            "rename",
             "set_campaign_now",
             "hail"
         ]
@@ -2771,7 +2861,7 @@ fn traveller_pack_reads_codes_through_the_kernel() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     for (f, v) in [
@@ -2836,7 +2926,7 @@ fn traveller_sensors_move_a_world_up_the_ladder() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let world = "u:trav/sys:0/body:3";
@@ -2914,7 +3004,7 @@ fn traveller_stock_ships_are_templates_that_sense() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "trav", "seed": "t"}));
     let t = send(serde_json::json!({"op": "templates"}));
@@ -3014,7 +3104,7 @@ fn a_sector_imports_as_grown_systems() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("traveller")]}));
+        pack("base-physics"), pack("base-atlas"), pack("base-time"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "kestrel", "seed": "k"}));
     let text =
@@ -3051,6 +3141,12 @@ fn a_sector_imports_as_grown_systems() {
     );
     assert_eq!(e["type"], "sector_export", "{e}");
     assert_eq!(e["written"], 12, "{e}");
+    // A named sheet with no sector-file hints is refused, not a stopped kernel.
+    let bad = send(
+        serde_json::json!({"op": "export_sector", "scope": "u:kestrel",
+        "format": "t5_tab", "sheet": "traveller.extended", "at_s": 0}),
+    );
+    assert_eq!(bad["code"], "bad_sheet", "{bad}");
     let out = e["text"].as_str().unwrap();
     for w in worlds {
         let raw = w["raw"].as_str().unwrap();
@@ -3214,8 +3310,8 @@ fn one_clock_and_the_two_ways_to_accept() {
             "{a1}"
         );
         assert_eq!(
-            a1["birth_year"].as_i64().unwrap(),
-            a0["birth_year"].as_i64().unwrap() - 2_000_000_000,
+            a1["birth_s"].as_i64().unwrap(),
+            a0["birth_s"].as_i64().unwrap() - 2_000_000_000 * 31_557_600,
             "born 2 Gyr earlier"
         );
         assert_eq!(
@@ -3257,9 +3353,10 @@ fn one_clock_and_the_two_ways_to_accept() {
             serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
             "accept": "campaign_now", "move_now_myr": ba + 500.0}),
         );
+        // A date on the one axis: the universe's present plus 500 Myr.
         assert_eq!(
             c["campaign_now_s"].as_i64().unwrap(),
-            500_000_000 * 31_557_600,
+            crate::clock::present_s() + 500_000_000 * 31_557_600,
             "{c}"
         );
         let now = send(k, serde_json::json!({"op": "campaign_now"}));
@@ -3274,10 +3371,7 @@ fn one_clock_and_the_two_ways_to_accept() {
             (b2["age_myr"].as_f64().unwrap() - (ba + 500.0)).abs() < 1e-6,
             "{b2}"
         );
-        assert_eq!(
-            b2["birth_year"], b0["birth_year"],
-            "the clock moves, births stay"
-        );
+        assert_eq!(b2["birth_s"], b0["birth_s"], "the clock moves, births stay");
         log.push(c);
 
         // Directly: keep the composition, then an age no galaxy could give.
@@ -3393,7 +3487,7 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     // A drafted table: worlds by mass alone (the shipped atlas also wants
     // makeup facts that formation does not publish yet).
     let table = serde_json::json!({
-        "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
+        "format": "sse.pack/2", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
         "provides": {"other": {
             "axes": [["mass", {"field": "body.mass", "scale": "log", "span": [1.0e20, 1.0e32]}]],
@@ -3661,8 +3755,26 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let sensors = &traveller["provides"]["other"]["sensors"];
-    let kinds = sensors["kinds"].as_array().unwrap();
+    let all = sensors["kinds"].as_array().unwrap();
+    // SN1: the combined suites (Alex 7 Dec) list several instruments, each one
+    // a real instrument `detect` reads; the twelve kinds are tested below and
+    // every suite instrument must compute a range too.
+    let kinds: Vec<serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instrument").is_some())
+        .cloned()
+        .collect();
     assert_eq!(kinds.len(), 12);
+    let suites: Vec<&serde_json::Value> = all
+        .iter()
+        .filter(|s| s.get("instruments").is_some())
+        .collect();
+    assert_eq!(suites.len(), 5);
+    for s in &suites {
+        let list = s["instruments"].as_array().unwrap();
+        assert!(!list.is_empty(), "{s}");
+        assert!(s["range_band"].is_string(), "{s}");
+    }
     // A 200-tonne ship 1 au from a Sun-like star: sunlit hull, warm radiators,
     // a transponder, a radar cross-section and its mass.
     let au = 1.495978707e11;
@@ -3715,6 +3827,32 @@ fn the_traveller_sensors_compute_their_ranges() {
     );
     // The gravimetric grid finds a ship's mass only close by.
     assert!(by("gravimetric")["range_m"].as_f64().unwrap() < 1.0e5);
+    for s in &suites {
+        let list = s["instruments"].clone();
+        let r = send(
+            serde_json::json!({"op": "detect", "targets": [ship(1.0e7)], "sensors": list,
+            "range_bands": sensors["range_bands"]}),
+        );
+        assert_eq!(r["type"], "detected", "{}: {r}", s["id"]);
+        let ds = r["detections"].as_array().unwrap();
+        assert_eq!(
+            ds.len(),
+            s["instruments"].as_array().unwrap().len(),
+            "{}",
+            s["id"]
+        );
+        for d in ds {
+            // A magnetometer finds nothing on a hull with no magnetic moment: 0 m is its honest range here.
+            let range = d["range_m"].as_f64().unwrap();
+            let field = d["method"] == "magnetometer";
+            assert!(
+                range.is_finite() && (range > 0.0 || field && range == 0.0),
+                "{}: {d}",
+                s["id"]
+            );
+            assert_eq!(d["range_source"], "computed", "{}: {d}", s["id"]);
+        }
+    }
 }
 
 /// ND2: light through gas reads each gas's absorption from the data sheet
@@ -3948,7 +4086,7 @@ fn the_traveller_pack_stacks_on_the_apps_opening_packs() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("traveller")]}));
+        pack("base-physics"), pack("base-time"), pack("base-reference"), pack("base-manifest"), pack("traveller")]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "k", "seed": "k"}));
     let m = send(serde_json::json!({"op": "sector_map", "scope": "u:k", "at_s": 0}));
@@ -3974,7 +4112,7 @@ fn ship_readiness_follows_status_tags_through_visible_triggers() {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
     let r = send(serde_json::json!({"op": "load_stack", "packs": [
-        pack("base-physics"), pack("base-time"), traveller.clone()]}));
+        pack("base-physics"), pack("base-time"), pack("base-manifest"), traveller.clone()]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "tg9", "seed": "t"}));
     let make = |send: &mut dyn FnMut(serde_json::Value) -> serde_json::Value, t: &str| {
@@ -4099,6 +4237,8 @@ fn the_traveller_weapons_reach_their_game_bands() {
         &serde_json::json!({"op": "load_stack", "packs": [
             serde_json::from_str::<serde_json::Value>(
                 &std::fs::read_to_string(root().join("packs/base-physics/pack.json")).unwrap()).unwrap(),
+            serde_json::from_str::<serde_json::Value>(
+                &std::fs::read_to_string(root().join("packs/base-manifest/pack.json")).unwrap()).unwrap(),
             pack.clone()]})
         .to_string(),
     );
@@ -4258,4 +4398,95 @@ fn typed_seconds_past_2_53_stay_exact() {
     let r: serde_json::Value =
         serde_json::from_str(&k.handle_json(r#"{"op":"campaign_now"}"#)).unwrap();
     assert_eq!(r["at_s"].as_i64(), Some(exact), "{r}");
+}
+
+/// The campaign's own calendars (TP, for V3 imports and the GM): written on
+/// the record, shown ahead of a pack's, replaced whole, cleared by an empty
+/// list; checked like a pack's; a ratio calendar (a stardate) is a calendar.
+#[test]
+fn a_campaign_holds_its_own_calendars() {
+    let mut k = crate::Kernel::new();
+    let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+    };
+    let pack = |p: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(root().join(p)).unwrap()).unwrap()
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-time/pack.json"), pack("tests/fixtures/packs/imperial-calendar.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "cal", "seed": "cal"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["format"], "{day:03}-{year}",
+        "the pack's, until the campaign has one: {c}"
+    );
+    assert!(c.get("source").is_none(), "{c}");
+
+    let shire = serde_json::json!({"name": "Shire", "epoch_s": -86400, "epoch_year": 1420, "day_s": 86400.0, "year_days": 360.0, "format": "{day} of {year}"});
+    let star = serde_json::json!({"name": "Stardate", "epoch_s": 0, "epoch_year": 41000, "day_s": 86400.0, "year_days": 365.25, "ratio": {"units_per_year": 1000.0, "digits": 1}, "format": "Stardate {value}"});
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star], "shown": "Stardate"}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["source"], "campaign");
+    assert_eq!(r["shown"], "Stardate");
+    assert_eq!(r["calendar"]["ratio"]["units_per_year"], 1000.0);
+    assert!(r["event_id"].is_string(), "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["name"], "Stardate",
+        "the campaign's shown one, ahead of the pack's: {c}"
+    );
+    assert_eq!(c["calendars"].as_array().unwrap().len(), 2);
+
+    // Checked as a pack's is, and names must be one each; a refused write changes nothing.
+    for (bad, says) in [
+        (
+            serde_json::json!([{"name": "Bad", "epoch_s": 0, "day_s": 86400.0, "year_days": 360.0, "months": [{"name": "Only", "days": 30}], "format": "{day}"}]),
+            "months add to 30",
+        ),
+        (serde_json::json!([shire, shire]), "two calendars"),
+        (
+            serde_json::json!([{"name": "Ratio", "epoch_s": 0, "day_s": 86400.0, "year_days": 365.0, "ratio": {"units_per_year": 0.0}, "format": "{value}"}]),
+            "ratio",
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_calendars", "calendars": bad}),
+        );
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(says), "{r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire], "shown": "Nowhere"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(
+        send(&mut k, serde_json::json!({"op": "calendar"}))["calendar"]["name"],
+        "Stardate"
+    );
+
+    // Without `shown`, the first; an empty list gives the pack's back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star]}),
+    );
+    assert_eq!(r["shown"], "Shire", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": []}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["calendar"]["format"], "{day:03}-{year}", "{r}");
+    assert!(r.get("source").is_none(), "{r}");
 }

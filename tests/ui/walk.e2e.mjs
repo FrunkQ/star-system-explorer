@@ -7,20 +7,14 @@
 // from a list; typing a value is not counted) against the most it may take, so a later change that buries a common
 // step fails here. A step that needs more than one press is listed in handover/test-drive.md as a rough edge.
 import "./chart-first.mjs";
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { view, pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { chromium, cli, collectErrors, serve } from "./harness.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
-const args = process.argv.slice(2);
-const si = args.indexOf("--screens");
-const screens = si >= 0 ? args.splice(si, 2)[1] : null;
-const port = 9600 + Math.floor(Math.random() * 90);
-const root = `http://localhost:${port}/`;
-const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 400));
+const { screens } = cli();
+const server = await serve();
+const root = server.base;
 
 // The most presses each step may take. One is the aim for anything common (Alex, 23 Nov 2026: "most common things a
 // click away"); a step allowed more is a known rough edge in handover/test-drive.md.
@@ -32,7 +26,7 @@ const BUDGET = {
   "see what followed": 1,
   "add a world": { desktop: 4, phone: 5 }, // pick the star, Add here (in More on a phone), press where on the chart (the ghost, ED4), then one of what forms there
   "open the globe": 1,
-  "its magnetic field": 2, // Band is folded with HUD into the Show chip (changed far less than style, seen from, scale)
+  "its magnetic field": 2, // the camera bar's HUD box (CB1), then Field On
   "cut it open": 1,
   "run time": 1,
   "out to the cosmic web": { desktop: 1, phone: 2 }, // a phone's line shows one step up: the list beside the name, then the web
@@ -43,8 +37,7 @@ const BUDGET = {
 async function walk(browser, vp) {
   const phone = vp === "phone";
   const page = await (await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 } })).newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   // The page's last words, for a step that times out (CI, 2 Dec: the Earth card never came; not seen locally).
   const said = [];
   page.on("console", (m) => (said.push(`${m.type()}: ${m.text()}`.slice(0, 300)), said.length > 40 && said.shift()));
@@ -202,7 +195,9 @@ async function walk(browser, vp) {
   await step("cut it open", async () => {
     await tap(rail("cutaway"));
     await page.getByText("Earth: cutaway").waitFor({ timeout: 20000 });
-    await page.getByText(/Liquid (outer )?core/).first().waitFor();
+    // The deepest line names the core: a liquid core, or (once it has frozen one) the solid inner core, which
+    // carries the outer core's "dynamo on" (the kernel's ladder, sse-world).
+    await page.getByText(/Liquid (outer )?core|Solid inner core/).first().waitFor();
   });
 
   await step("run time", async () => {
