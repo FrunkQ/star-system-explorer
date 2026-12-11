@@ -146,17 +146,26 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             foot_s_m: 100.0,
         };
         let (h, cap, soft) = caprock(&b, 18.0).unwrap();
-        assert!(h <= 18.0 + 1e-9 && h > 0.0);
+        // The cap's top is its hard bed's top, so a feature whose top falls
+        // inside a hard bed stands to that bed's top (at most one bed more).
+        assert!(h <= 18.0 + 2.0 * 1.35 + 1e-9 && h > 0.0, "seed {seed}: {h}");
         if cap > 0.0 {
             seen_capped = true;
-            // The cap is one hard bed, its top the feature's top.
             let at = |z: f64| crate::ground::bed_at(seed, 100.0 + z, 2.0, 0.6, 0.4, 0.0);
-            assert_eq!(at(h - cap / 2.0).hardness, 1.0, "seed {seed}");
-            assert!(cap <= 2.0 * 1.35 + 1e-9, "a cap is one bed: {cap}");
-            // The band under it is soft all through.
+            // The cap is hard rock, top to base.
+            assert_eq!(at(h - 1e-6).hardness, 1.0, "seed {seed}");
+            assert_eq!(at(h - cap + 1e-6).hardness, 1.0, "seed {seed}");
+            assert!((at(h - 1e-6).top_m - 100.0 - h).abs() < 1e-9);
             if soft[1] - soft[0] > 0.1 {
-                assert!(at((soft[0] + soft[1]) / 2.0).hardness < 1.0, "seed {seed}");
                 assert!((soft[1] - (h - cap)).abs() < 1e-9);
+                // Straight under the cap the rock is soft.
+                assert!(at(soft[1] - 1e-6).hardness < 1.0, "seed {seed}");
+                // The band ends on the foot or on a hard bed as thick as the cap.
+                if soft[0] > 1e-9 {
+                    let floor = at(soft[0] - 1e-6);
+                    assert_eq!(floor.hardness, 1.0, "seed {seed}");
+                    assert!(floor.top_m - floor.base_m >= cap - 1e-9, "seed {seed}");
+                }
             }
             let solid = form(
                 &r,

@@ -48,6 +48,16 @@ says `caprock` (hoodoo, rock-fin, butte, cliff-band); only those read the beds, 
 give a hard cap over a soft band (`solids.rs caprock_holds`); the undercut is the rule's wear in any bedded rock that
 differs at all, none in even rock. Test `only_caprock_forms_read_the_beds`, seen red with the filter off.
 
+On the PC the karst arch and the sea stack came back; the fin arch stayed closed and the hoodoo had no neck (caps of
+0.3 m, soft bands of 1 m). Cause: the cap was clipped to the feature's top and the soft band was a single bed. Now the
+cap is the whole hard bed at the top (with any hard beds straight under it), and the band that wears back runs down
+through soft beds and hard beds thinner than the cap (undercut from both sides, they hold nothing up) to the first hard
+bed as thick as the cap. The beds are read in the feature's own column at the foot's height; the dip term, which was
+taken across the ask's window, made placement depend on where you landed (a hoodoo vanished 18 m away). Test
+`standing_rock_is_one_world_from_any_window`, seen red with the old dip term.
+
 ## Owed
 
+- The renderer's bed bands (ground-beds.ts) still tilt with the dip across the site, so drawn ledges can sit apart
+  from the kernel's caps by a bed or so; one soft band drawn per form (several soft beds would bead).
 - Cliffs in the kernel's own heights; caves (inward solids) in the same material; the fin arch's sill.

@@ -163,10 +163,11 @@ pub struct Beds {
 }
 
 /// The cap and the soft band under it, read from the beds (heights above the
-/// foot, m): the topmost hard bed in the feature is its cap (soft beds above
-/// it do not stand, so the feature's top is that bed's top), and the soft beds
-/// right under it, down to the next hard bed or the foot, are the band that
-/// wears back. No hard bed in its height: no cap. `None` when unbedded.
+/// foot, m): the topmost hard bed in the feature, with hard beds straight
+/// under it, is its cap (soft beds above it do not stand, so the feature's
+/// top is that bed's top); the beds under it down to the first hard bed as
+/// thick as the cap are the band that wears back (thinner hard beds in it are
+/// undercut with it). No hard bed in its height: no cap. `None` when unbedded.
 pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     let positive = |x: f64| x > 0.0;
     if !positive(b.bed_m) || !positive(height_m) {
@@ -192,25 +193,37 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     if bed.hardness < 1.0 || bed.top_m <= foot {
         return Some((height_m, 0.0, [0.0, 0.0]));
     }
-    let cap_top = bed.top_m.min(top);
-    let cap_base = bed.base_m.max(foot);
-    let mut below = at(cap_base - 1e-6);
-    let soft_top = cap_base;
+    // The cap: that hard bed whole (its top is the feature's top), with any
+    // hard beds straight under it.
+    let cap_top = bed.top_m;
+    let mut cap_base = bed.base_m;
     let mut guard = 0;
-    while below.hardness < 1.0 && below.base_m > foot && guard < 256 {
-        below = at(below.base_m - 1e-6);
+    while cap_base > foot && guard < 256 {
+        let next = at(cap_base - 1e-6);
+        if next.hardness < 1.0 {
+            break;
+        }
+        cap_base = next.base_m;
         guard += 1;
     }
-    let soft_bottom = if cap_base <= foot || below.hardness < 1.0 {
-        foot
-    } else {
-        below.top_m.max(foot)
-    };
-    Some((
-        cap_top - foot,
-        cap_top - cap_base,
-        [soft_bottom - foot, soft_top - foot],
-    ))
+    let cap_base = cap_base.max(foot);
+    let cap = cap_top - cap_base;
+    // The band that wears back: down from the cap through the soft beds and
+    // any hard bed thinner than the cap (undercut from both sides, it does
+    // not hold the column up), to the first hard bed as thick as the cap.
+    let mut soft_bottom = foot;
+    let mut z = cap_base;
+    let mut guard = 0;
+    while z > foot && guard < 256 {
+        let next = at(z - 1e-6);
+        if next.hardness >= 1.0 && next.top_m - next.base_m >= cap {
+            soft_bottom = next.top_m.max(foot);
+            break;
+        }
+        z = next.base_m;
+        guard += 1;
+    }
+    Some((cap_top - foot, cap, [soft_bottom - foot, cap_base - foot]))
 }
 
 /// Whether a caprock form can stand at a place: unbedded ground (no beds to
