@@ -25,7 +25,7 @@ export const CARD_PARAMS: ParamSpec[] = [
 
 export const TABLE_PARAMS: ParamSpec[] = [
   { name: "title", type: "string", default: "Bodies", group: "content", meaning: "Caption above the table.", promoted: true },
-  { name: "columns", type: "list", default: ["size_class", "orbit.semi_major_axis", "mass_kg", "planet.surface_temperature"], group: "content", meaning: "Fields as columns (array of field names); Name is always first." },
+  { name: "columns", type: "list", default: ["body.size_label", "orbit.semi_major_axis", "body.mass", "planet.surface_temperature"], group: "content", meaning: "Fields as columns (array of field names); Name is always first." },
   { name: "include_scope", type: "boolean", default: true, group: "content", meaning: "Include the scope's own subject (the star of a system).", promoted: true },
   { name: "sort_by", type: "string", default: "name", group: "behaviour", meaning: "Column the table is first sorted by (\"name\" or a field)." },
   { name: "sortable", type: "boolean", default: true, group: "behaviour", meaning: "Column headings sort the table when pressed.", promoted: true },

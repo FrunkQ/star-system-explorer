@@ -66,6 +66,10 @@ added (`campaign.now_s`, `system.birth_s`, `system.age_shift_myr`, `time.j2000_f
   view converts on the way in and the places list on the way out). Rows added for `place.*`,
   `feature.kind` and `surface.heights` (measured heights id).
 - Hooks and universe pack generators printed the old `rules` key and stopped after one pack; fixed.
+- CI's browser tests found three more on the players' side: the GM's own pictures (`picture.own`,
+  `picture.shown`) and colourant factors had no rows; the story finder's starter sifters read flat
+  `hazards`/`resources`; the player table's default columns and the player text read `mass_kg`,
+  `size_class`, `kind`. All now name table facts.
 
 ## Goldens moved, and why
 Every move is a rename or an SI conversion of stored facts (names are inside hashed events), or a

@@ -3,6 +3,7 @@
   "kinds": [
     {"id": "activity.volcanic", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "volcanic activity, 0 to 1"},
     {"id": "actor.kind", "shape": "any", "stability": "internal", "describes": "what kind of actor"},
+    {"id": "atmosphere.colourant.*", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "the GM's factor on one colourant (haze or chromophore) this air makes: times what nature makes"},
     {"id": "atmosphere.composition.*", "shape": "number", "unit": "1", "on": ["body"], "stability": "settled", "describes": "mole fraction of one gas (atmosphere.composition.<gas>)"},
     {"id": "atmosphere.composition_label", "shape": "text", "on": ["body"], "stability": "settling", "describes": "the mix in words (N2-O2)"},
     {"id": "atmosphere.h2_envelope_fraction", "shape": "number", "unit": "1", "on": ["body"], "stability": "settled", "describes": "hydrogen envelope share of the mass"},
@@ -196,6 +197,8 @@
     {"id": "part.*.bay_radius", "shape": "number", "unit": "m", "on": ["ship"], "stability": "settling", "describes": "one part's bay radius"},
     {"id": "part.*.label", "shape": "text", "on": ["ship"], "stability": "settling", "describes": "one part's label"},
     {"id": "part.*.mass", "shape": "number", "unit": "kg", "on": ["ship"], "stability": "settled", "describes": "one part's mass"},
+    {"id": "picture.own", "shape": "list", "stability": "settling", "describes": "the GM's own pictures of this thing (raster data URIs); presentation only"},
+    {"id": "picture.shown", "shape": "text", "stability": "settling", "describes": "which picture this thing opens on (a drawn view's id or picture:<n>); presentation only"},
     {"id": "place.lat", "shape": "number", "unit": "rad", "on": ["feature"], "stability": "settling", "describes": "latitude of a place made by hand on a world", "owner": "collapse engine"},
     {"id": "place.lon", "shape": "number", "unit": "rad", "on": ["feature"], "stability": "settling", "describes": "longitude of a place made by hand on a world (east positive)", "owner": "collapse engine"},
     {"id": "place.size", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "how big a place made by hand is across", "owner": "collapse engine"},

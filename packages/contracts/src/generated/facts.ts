@@ -183,6 +183,8 @@ export const FACTS = {
   "origin.unusual": { shape: "any", stability: "settling", describes: "what is unusual about it" },
   "origin.why": { shape: "text", stability: "settling", describes: "the origin story in words" },
   "parent": { shape: "ref", stability: "settled", describes: "the address this thing hangs from in the tree" },
+  "picture.own": { shape: "list", stability: "settling", describes: "the GM's own pictures of this thing (raster data URIs); presentation only" },
+  "picture.shown": { shape: "text", stability: "settling", describes: "which picture this thing opens on (a drawn view's id or picture:<n>); presentation only" },
   "place.lat": { shape: "number", unit: "rad", stability: "settling", describes: "latitude of a place made by hand on a world" },
   "place.lon": { shape: "number", unit: "rad", stability: "settling", describes: "longitude of a place made by hand on a world (east positive)" },
   "place.size": { shape: "number", unit: "m", stability: "settling", describes: "how big a place made by hand is across" },
@@ -295,6 +297,7 @@ export const FACTS = {
 
 /** Families of names: `*` stands for one part, a trailing `**` for one or more. */
 export const FACT_FAMILIES = {
+  "atmosphere.colourant.*": { shape: "number", unit: "1", stability: "settling", describes: "the GM's factor on one colourant (haze or chromophore) this air makes: times what nature makes" },
   "atmosphere.composition.*": { shape: "number", unit: "1", stability: "settled", describes: "mole fraction of one gas (atmosphere.composition.<gas>)" },
   "atmosphere.partial_pressure.*": { shape: "number", unit: "Pa", stability: "settled", describes: "partial pressure of one gas at the surface" },
   "budget.*": { shape: "number", unit: "1", stability: "internal", describes: "a budget count left (collapse)" },
