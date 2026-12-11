@@ -33,6 +33,7 @@
     viewLead,
     takePostcard,
     askZoom,
+    askBlend,
   }: {
     ws: Workspace;
     desk: Desk;
@@ -68,6 +69,8 @@
     takePostcard?: () => string | null;
     /** The camera bar's lens dial: turn the view in front's zoom to this focal length, mm. */
     askZoom?: (mm: number) => void;
+    /** The sensor panel's Make a new blend and Edit (CB3): the `blend` command. */
+    askBlend?: (a: { from: string; edit: boolean }) => void;
   } = $props();
 
   // The view controls' height: what sits below them starts there, however many rows they wrap to.
@@ -97,7 +100,7 @@
   {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
   {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} bar="none" />{/if}</div></div>{/if}
   <!-- The camera bar (CB1): one bar and shutter at the foot of every view, at every level and in every style. -->
-  {#if viewSpec && ws.view}<div class="camera-at" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} /></div>{/if}
+  {#if viewSpec && ws.view}<div class="camera-at" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} /></div>{/if}
   <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
   <nav class="tools" aria-label="Tools" data-chart-overlay>
     {#if partShows("tools", desk, "select")}<ToolButton label="Select" icon="M5 3l14 8-6 2-2 6z" pressed={true} />{/if}
