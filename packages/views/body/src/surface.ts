@@ -3,7 +3,7 @@
 import { type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
 import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
-import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type TrueTexture } from "../../../renderer/src/index.ts";
+import { airFactsOf, airFromOptics, airRequest, groundRowsOf, liquidOf, readGroundOptics, withLiquid, readStains, stainTiles, withGasAbsorb, withGround, type AirFacts, type AirFlow, type TrueTexture } from "../../../renderer/src/index.ts";
 
 export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string };
 
@@ -90,7 +90,8 @@ export async function loadGround(ctx: ViewContext, system: string, address: stri
     // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
     // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
     const record = (r as { record?: unknown }).record;
-    const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session, groundRowsOf(record, address))), await readStains(ctx.session, record));
+    // A sea coloured by its own liquid's optics from the kernel (renderer liquid-optics.ts); clear where the sheet has none.
+    const tiles = withLiquid(stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session, groundRowsOf(record, address))), await readStains(ctx.session, record)), liquidOf(record, address));
     const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}) };
     touch(groundKept, at, { season, picture, surface: v });
     return v;

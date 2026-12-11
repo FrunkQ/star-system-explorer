@@ -539,7 +539,10 @@ fn the_exact_crater_cut_changes_no_bit() {
 /// vents gather in the south; drawn anywhere, they would not.
 #[test]
 fn lava_surfaces_at_low_ground() {
-    let tilt = |d: [f64; 3], _km: f64| 3000.0 * d[2];
+    // The ground leans 30 km pole to pole, deeper than any older crater's floor, so the lowest place is the tilt's
+    // and the mean z of the lowest of eight places is about -7/9. With a lean of 3 km the old basins' floors compete
+    // with the tilt and the mean depends on where the crater draws fall (-0.35 to -0.57 over five seeds).
+    let tilt = |d: [f64; 3], _km: f64| 30000.0 * d[2];
     let mean_z = |tries: u32| {
         let mut s = settings();
         s.impacts.volcanism.vent_tries = tries;

@@ -65,22 +65,22 @@ test("a sample is the same in a trial and on the stack, and never changes the ca
   }
 });
 
-test("rename and set_naming are GM intents that become the kernel's own requests", async () => {
-  const { checkIntent, intentToRequest } = await import("../src/intent.ts");
-  const { decide, tableSeat } = await import("../src/seat.ts");
+test("rename and set_naming are GM intents, well formed here and judged by the kernel", async () => {
+  // Their kernel requests are the kernel's own translation (crates/sse-trigger/src/intent_tests.rs).
+  const { checkIntent } = await import("../src/intent.ts");
+  const { tableSeat } = await import("../src/seat.ts");
   const r = { kind: "rename" as const, address: "u:k/sys:1/body:3", layer: "local_vesh", text: " Zakqu ", at_yr: 4.6e9 };
   assert.equal(checkIntent(r), null);
-  const req = intentToRequest(r) as { op: string; text?: string; layer: string };
-  assert.equal(req.op, "rename");
-  assert.equal(req.text, "Zakqu");
-  assert.equal((intentToRequest({ ...r, text: null }) as { text?: string }).text, undefined, "null takes the typed name away");
   assert.match(checkIntent({ ...r, layer: "Local Vesh" })!, /layer/);
   assert.match(checkIntent({ ...r, text: "  " })!, /some text/);
-  const n = { kind: "set_naming" as const, address: "u:k/sys:1", layer: "common", scheme: "vesh", of_kind: "moon", at_yr: 4.6e9 };
-  assert.deepEqual(Object.keys(intentToRequest(n)).sort(), ["address", "at_s", "kind", "layer", "op", "scheme"]);
-  assert.equal((intentToRequest({ ...n, scheme: null }) as { scheme?: string }).scheme, undefined);
-  assert.equal(decide(gmSeat(), r).action, "apply");
-  assert.equal(decide({ ...tableSeat(), may_send: ["rename"] }, r).action, "ask_gm", "a player's rename goes to the GM");
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), scene.universe, [base, names], k.scratch);
+    assert.equal((await s.judge(r)).action, "apply");
+    assert.equal((await s.judge(r, { ...tableSeat(), may_send: ["rename"] })).action, "ask_gm", "a player's rename goes to the GM");
+  } finally {
+    await k.close();
+  }
 });
 
 test("layer choice in lenses: a lens names a layer, the chart's labels follow it, nothing else changes", async () => {
