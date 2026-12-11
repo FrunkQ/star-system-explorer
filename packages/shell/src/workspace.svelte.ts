@@ -47,6 +47,7 @@ export function createWorkspace(start_yr: number): Workspace {
     metered: null,
     zoom: null,
     zoomAsk: null,
+    blendAsk: null,
     requests: [],
     changes: { adopted: [], draft: null },
     branch: null,

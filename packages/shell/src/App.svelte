@@ -40,7 +40,7 @@
   import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -49,7 +49,7 @@
   import storyStarters from "../../views/story-finder/src/starters.json";
   import { showReference } from "../../ui-contract/src/index.ts";
   import { oracMay } from "../../agents/src/orac.ts";
-  import { atomIssueTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
+  import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
   import { handbookEntries, sheetEntries, substanceTarget } from "../../agents/src/orac-sheet.ts";
@@ -113,6 +113,7 @@
   import { EXOTIC_SCREENS } from "./screens.exotic.ts";
   import { FORMATION_SCREENS } from "./screens.formation.ts";
   import { SMALL_SCREENS } from "./screens.small.ts";
+  import { BLEND_SCREENS, BLENDS_SCREEN } from "./screens.blends.ts";
   import { SYSTEM_EDIT_SCREENS } from "./screens.system-edit.ts";
   import { BUILDER_SCREENS } from "./screens.builder.ts";
   import { RUN_SCREENS } from "./run/screens.run.ts";
@@ -146,6 +147,13 @@
   // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
   // recipe and a band before LN1 starts on the lens they meant.
   const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
+  // The viewer's own blends (CB3, the Workshop's Sensors maker) join the one lens list before any kept choice is read,
+  // so a kept lens that names one is known; they follow every save and a reopened campaign's (onMade below).
+  function syncBlends() {
+    withoutViewLenses((l) => l.origin === "mine");
+    withViewLenses(readBlends(readMade("blends")));
+  }
+  syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
   ws.view = withDeviceWire(withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens()), loadPref("wire"));
   function setView(c: ViewChoice) {
@@ -165,7 +173,7 @@
   let scene = $state<SystemScene>(base);
 
   // Each screen document is checked before anything mounts; the GM switches between them.
-  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
   const badScreens = Object.values(checks).flatMap((c) => (c.ok ? [] : c.errors));
   const screen = $derived.by((): CheckedScreen | null => {
@@ -1071,6 +1079,7 @@
     onMade((kind) => {
       madeChanges++;
       if (kind === "lenses") mine = loadMine();
+      if (kind === "blends") syncBlends();
     }),
   );
   // Desks (top-level design 2.3): what the GM is doing. The desk arms the verbs (Build edits, Explore and Run do not) and
@@ -1175,6 +1184,14 @@
     const s = session;
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
+  });
+  // Blends a pack in the stack brings (`provides.other.blends`, CB3) join the lens list beside the built-ins.
+  $effect(() => {
+    void ws.revision;
+    const st = session?.stack();
+    const brought = (st ? [...st.base, ...st.added] : []).flatMap((p) => blendsFromPack(p).blends);
+    withoutViewLenses((l) => l.origin === "pack" && l.mode === "composite");
+    if (brought.length) withViewLenses(brought);
   });
   // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
@@ -2104,6 +2121,7 @@
       targets: () => [
         physicsTarget(s, ws),
         lensTarget({ taken: () => lenses.map((l) => l.id), fields, save: saveLens }),
+        blendTarget({ taken: () => readBlends(readMade("blends")).map((l) => l.id), save: (l) => void writeMade("blends", [...readMade("blends").filter((d) => (d as unknown as { id: string }).id !== l.id), savedBlend(l)]) }),
         styleTarget({ registry: styleHost.registry, views: styleHost.views, tier: styleHost.tier, keep: styleHost.keep }),
         screenTarget({ views: () => PLAYER_STACK, taken: () => [], dataViews: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id), styles: () => ({ registry: styleHost.registry(), tier: styleHost.tier() }), themes: () => ALL_THEMES.map((t) => t.id), symbologies: () => symbols.registry().map((d) => d.id), open: openOracScreen }),
         symbologyTarget({ registry: symbols.registry, keep: symbols.keep }),
@@ -2540,6 +2558,11 @@
     cycle,
     frame: (id, step) => (ws.frameAsk = { id, ...(step ? { step: step as NonNullable<FrameAsk["step"]> } : {}), n: ++frameAsks }),
     zoom: (mm) => (ws.zoomAsk = { mm, n: ++frameAsks }),
+    blend: (from, edit) => {
+      ws.blendAsk = { from: from ?? ws.view?.lens ?? EYE_LENS, edit: !!edit, n: ++frameAsks };
+      toWorkshop();
+      toScreen(BLENDS_SCREEN);
+    },
     camera: cameraAction,
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
@@ -2866,6 +2889,7 @@
         openKeys={() => void drive("help", { page: "keys" })}
         takePostcard={shutter}
         askZoom={(mm) => void drive("zoom", { mm })}
+        askBlend={(a) => void drive("blend", a)}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
