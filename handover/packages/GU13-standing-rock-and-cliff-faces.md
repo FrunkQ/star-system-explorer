@@ -62,8 +62,14 @@ splits at every hard bed as thick as the cap; the thickest weak run between them
 the rock over that band (not only the cap bed) is the lintel whose cantilever and beam limits bound the wear and the
 arch. A feature's placed height is its cap's top.
 
+The third 4070 look: the thickest run put the hoodoo's neck at its foot (an upside-down bottle), and a band that
+nearly met kept its full wear when the arch under a metre was dropped. Now every weak run is a band (`Solid.bands`,
+top down), each worn back as far as the rock over it holds, so a hoodoo is necked under its cap and beaded below,
+and a fin can open its arch at whichever band meets; a band that opens no arch keeps a fifth of the thickness. The
+renderer draws every band (renderer test "a beaded hoodoo", seen red on the one-band drawing).
+
 ## Owed
 
 - The renderer's bed bands (ground-beds.ts) still tilt with the dip across the site, so drawn ledges can sit apart
-  from the kernel's caps by a bed or so; one soft band drawn per form (several soft beds would bead).
+  from the kernel's caps by a bed or so.
 - Cliffs in the kernel's own heights; caves (inward solids) in the same material; the fin arch's sill.

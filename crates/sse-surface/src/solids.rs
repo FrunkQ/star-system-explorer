@@ -112,6 +112,11 @@ pub struct Solid {
     pub soft_m: [f64; 2],
     /// How far the soft band is cut back under the rock above it, m.
     pub undercut_m: f64,
+    /// Every band that wore back, top down (the one above among them): each
+    /// weak run under a bed that resists, cut back as far as the rock over
+    /// it holds up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bands: Vec<Band>,
     /// The longest reach the cap holds up as a cantilever, m.
     pub holds_m: f64,
     /// The span of an arch through it (0 where none), m, and the widest the
@@ -121,6 +126,15 @@ pub struct Solid {
     /// Its steepest side, degrees.
     pub side_deg: f64,
     pub why: String,
+}
+
+/// One band of a standing form that wore back.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Band {
+    /// Its foot and top, m above the feature's foot.
+    pub soft_m: [f64; 2],
+    /// How far it is cut back, m.
+    pub undercut_m: f64,
 }
 
 /// A row's steepest side as a slope (rise over run) per unit of height over
@@ -162,17 +176,16 @@ pub struct Beds {
     pub foot_s_m: f64,
 }
 
-/// The cap and the band that wears back, read from the beds (heights above
+/// The cap and the bands that wear back, read from the beds (heights above
 /// the foot, m). The topmost hard bed in the feature, with hard beds straight
 /// under it, is its cap (soft beds above it do not stand, so the feature's
 /// top is that bed's top). Under the cap the column splits at every hard bed
 /// as thick as the cap (a bed that resists as the cap does); between them
-/// lie weak runs of soft beds and thinner hard beds, undercut together. The
-/// thickest run is the band that wears back, and all the rock over it holds
-/// the overhang (a hoodoo's neck when the run is under the cap, a fin's arch
-/// or a pedestal's waist when it is lower). No hard bed in its height: no
-/// cap. `None` when unbedded.
-pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
+/// lie weak runs of soft beds and thinner hard beds, each undercut under the
+/// rock above it: a hoodoo's neck under its cap and the beads below, a fin's
+/// band that may wear through. Runs top down. No hard bed in its height: no
+/// cap and no runs. `None` when unbedded.
+pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, Vec<[f64; 2]>)> {
     let positive = |x: f64| x > 0.0;
     if !positive(b.bed_m) || !positive(height_m) {
         return None;
@@ -195,7 +208,7 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
         guard += 1;
     }
     if bed.hardness < 1.0 || bed.top_m <= foot {
-        return Some((height_m, 0.0, [0.0, 0.0]));
+        return Some((height_m, 0.0, vec![]));
     }
     let cap_top = bed.top_m;
     let mut cap_base = bed.base_m;
@@ -211,8 +224,8 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     let cap_base = cap_base.max(foot);
     let cap = cap_top - cap_base;
     // Walk down from the cap, closing a weak run at each bed as strong as
-    // the cap; keep the thickest (the upper one on a tie).
-    let (mut best, mut run_top, mut z) = ([foot, foot], cap_base, cap_base);
+    // the cap and at the foot.
+    let (mut runs, mut run_top, mut z) = (vec![], cap_base, cap_base);
     let mut guard = 0;
     while z > foot && guard < 512 {
         let next = at(z - 1e-6);
@@ -223,15 +236,15 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
             next.base_m.max(foot)
         };
         if strong || bottom <= foot {
-            if run_top - bottom > best[1] - best[0] + 1e-9 {
-                best = [bottom, run_top];
+            if run_top - bottom > 1e-9 {
+                runs.push([bottom - foot, run_top - foot]);
             }
             run_top = next.base_m;
         }
         z = next.base_m;
         guard += 1;
     }
-    Some((cap_top - foot, cap, [best[0] - foot, best[1] - foot]))
+    Some((cap_top - foot, cap, runs))
 }
 
 /// Whether a caprock form can stand at a place: unbedded ground (no beds to
@@ -244,7 +257,7 @@ pub fn caprock_holds(rule: &SolidRule, beds: Option<&Beds>, height_m: f64) -> bo
     }
     match beds.and_then(|b| caprock(b, height_m).map(|c| (c, b.contrast))) {
         None => true,
-        Some(((_, cap, soft), contrast)) => cap > 0.0 && soft[1] > soft[0] && contrast > 0.0,
+        Some(((_, cap, runs), contrast)) => cap > 0.0 && !runs.is_empty() && contrast > 0.0,
     }
 }
 
@@ -286,66 +299,87 @@ pub fn form(
     let layered = beds
         .filter(|_| rule.caprock)
         .and_then(|b| caprock(b, height_m).map(|c| (c, if b.contrast > 0.0 { 1.0 } else { 0.0 })));
-    let (height_m, cap, soft, differ) = match layered {
-        Some(((h, cap, soft), contrast)) => (h, cap, soft, contrast),
-        None => (
-            height_m,
-            (lerp(rule.cap, u[1]) * height_m).max(0.0),
-            [
+    let bedded = layered.is_some();
+    let (height_m, cap, runs, differ) = match layered {
+        Some(((h, cap, runs), contrast)) => (h, cap, runs, contrast),
+        None => {
+            let cap = (lerp(rule.cap, u[1]) * height_m).max(0.0);
+            let soft = [
                 rule.soft[0].clamp(0.0, 1.0) * height_m,
                 rule.soft[1].clamp(0.0, 1.0).min(1.0 - lerp(rule.cap, u[1])) * height_m,
-            ],
-            1.0,
-        ),
+            ];
+            let runs = if soft[1] > soft[0] {
+                vec![soft]
+            } else {
+                vec![]
+            };
+            (height_m, cap, runs, 1.0)
+        }
     };
     if height_m.is_nan() || height_m <= 0.0 {
         return None;
     }
-    // All the rock over the worn band holds the overhang (the cap, and any
-    // beds between it and the band).
-    let lintel = if soft[1] > soft[0] {
-        (height_m - soft[1]).max(cap)
-    } else {
-        cap
+    // The footprint: `across` the larger half-size, `along` the facing's
+    // share of it (a face: the face's half-length and its band).
+    let (along, across) = match rule.form.as_str() {
+        "face" => (0.3 * half, half),
+        _ => (half * lerp(rule.thick, u[0]).clamp(0.02, 1.0), half),
     };
-    let holds = m::sqrt(sigma * lintel / (3.0 * rho * gravity));
-    let spans = m::sqrt(2.0 * sigma * lintel / (rho * gravity));
-    let mut wear = if soft[1] > soft[0] {
-        lerp(rule.wear, u[2]) * holds * differ
-    } else {
-        0.0
+    let room = 1.6 * across - 2.0 * along;
+    // Each band wears back as far as all the rock over it (the cap, and any
+    // beds between) holds up as a cantilever. A standing form worn in from
+    // both faces until a band meets opens an arch there, as wide as that rock
+    // spans and the form's length leaves legs for (at least a metre).
+    let reach = |run: &[f64; 2]| {
+        let lintel = (height_m - run[1]).max(cap);
+        (
+            m::sqrt(sigma * lintel / (3.0 * rho * gravity)),
+            m::sqrt(2.0 * sigma * lintel / (rho * gravity)),
+        )
     };
-    let (along, across, mut arch) = match rule.form.as_str() {
-        "face" => (0.3 * half, half, 0.0),
-        _ => {
-            // The footprint: `across` the larger half-size, `along` the
-            // facing's share of it.
-            let thick = lerp(rule.thick, u[0]).clamp(0.02, 1.0);
-            let (along, across) = (half * thick, half);
-            // Worn in from both faces until the bands meet: an arch, as wide
-            // as the cap spans and the fin's length leaves legs for.
-            let room = 1.6 * across - 2.0 * along;
-            let arch = if wear >= along && room > 0.0 {
-                spans.min(room)
-            } else {
-                0.0
-            };
-            (along, across, arch)
-        }
-    };
-    if rule.form != "face" {
-        if arch > 0.0 {
-            wear = wear.min(along);
+    let mut arch_at = None;
+    let mut arch = 0.0;
+    let mut bands = vec![];
+    for (i, run) in runs.iter().enumerate() {
+        let (holds, spans) = reach(run);
+        let wear = lerp(rule.wear, u[2]) * holds * differ;
+        let opens = if rule.form != "face" && wear >= along && room > 0.0 {
+            spans.min(room)
         } else {
-            // A neck keeps at least a fifth of its thickness.
-            wear = wear.min(0.8 * along);
+            0.0
+        };
+        if opens >= 1.0 && opens > arch {
+            arch = opens;
+            arch_at = Some(i);
         }
-    } else {
-        wear = wear.min(0.8 * along);
+        bands.push(Band {
+            soft_m: *run,
+            undercut_m: wear,
+        });
     }
-    if arch < 1.0 {
-        arch = 0.0;
+    for (i, b) in bands.iter_mut().enumerate() {
+        // A band that opens an arch is worn right through; any other keeps
+        // at least a fifth of the thickness.
+        b.undercut_m = if arch_at == Some(i) {
+            b.undercut_m.min(along)
+        } else {
+            b.undercut_m.min(0.8 * along)
+        };
     }
+    // The band the record names: the arch's, else the deepest worn.
+    let main = arch_at.or_else(|| {
+        (0..bands.len()).fold(None, |best: Option<usize>, i| match best {
+            Some(j) if bands[j].undercut_m >= bands[i].undercut_m => Some(j),
+            _ => Some(i),
+        })
+    });
+    let (soft, wear) = main.map_or(([0.0, 0.0], 0.0), |i| {
+        (bands[i].soft_m, bands[i].undercut_m)
+    });
+    let (holds, spans) = match main {
+        Some(i) => reach(&runs[i]),
+        None => reach(&[height_m - cap, height_m - cap]),
+    };
     let says = |x: f64| {
         if x >= 10.0 {
             format!("{x:.0} m")
@@ -360,7 +394,7 @@ pub fn form(
         why.push_str(&format!(
             " A {} hard bed of {material} caps it{}, and under {:.2} m/s² the rock over its worn band can reach out {} unsupported before it breaks off ({} if held at both ends).",
             says(cap),
-            if layered.is_some() { " (its place's own beds)" } else { "" },
+            if bedded { " (its place's own beds)" } else { "" },
             gravity,
             says(holds),
             says(spans)
@@ -374,6 +408,16 @@ pub fn form(
             says(soft[0]),
             says(soft[1]),
             says(wear)
+        ));
+    }
+    let more = bands
+        .iter()
+        .filter(|b| b.undercut_m > 0.05 && b.soft_m != soft)
+        .count();
+    if more > 0 {
+        why.push_str(&format!(
+            " {more} more soft band{} between harder beds bead its sides.",
+            if more == 1 { "" } else { "s" }
         ));
     }
     if arch > 0.0 {
@@ -395,6 +439,7 @@ pub fn form(
         cap_m: cap,
         soft_m: soft,
         undercut_m: wear,
+        bands,
         holds_m: holds,
         arch_m: arch,
         spans_m: spans,

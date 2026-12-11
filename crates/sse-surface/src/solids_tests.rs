@@ -145,7 +145,7 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             soluble_share: 0.0,
             foot_s_m: 100.0,
         };
-        let (h, cap, soft) = caprock(&b, 18.0).unwrap();
+        let (h, cap, runs) = caprock(&b, 18.0).unwrap();
         // The cap's top is its hard bed's top, so a feature whose top falls
         // inside a hard bed stands to that bed's top (at most one bed more).
         assert!(h <= 18.0 + 2.0 * 1.35 + 1e-9 && h > 0.0, "seed {seed}: {h}");
@@ -156,24 +156,34 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             assert_eq!(at(h - 1e-6).hardness, 1.0, "seed {seed}");
             assert_eq!(at(h - cap + 1e-6).hardness, 1.0, "seed {seed}");
             assert!((at(h - 1e-6).top_m - 100.0 - h).abs() < 1e-9);
-            if soft[1] - soft[0] > 0.1 {
-                // The band is a weak run: no bed in it as strong as the cap,
-                // closed above by the cap or such a bed and below by such a
-                // bed or the foot.
-                let strong = |z: f64| {
-                    let x = at(z);
-                    x.hardness >= 1.0 && x.top_m - x.base_m >= cap - 1e-9
-                };
-                let mut z = soft[0] + 1e-6;
-                while z < soft[1] {
-                    assert!(!strong(z), "seed {seed}: strong bed at {z} in {soft:?}");
+            // The runs, top down, are weak all through (no bed in them as
+            // strong as the cap) and only such beds lie between them: the
+            // first starts under the cap, the last ends on the foot or on
+            // such a bed.
+            let strong = |z: f64| {
+                let x = at(z);
+                x.hardness >= 1.0 && x.top_m - x.base_m >= cap - 1e-9
+            };
+            let mut above = h - cap;
+            for run in &runs {
+                assert!(
+                    run[1] > run[0] && run[1] <= above + 1e-9,
+                    "seed {seed}: {runs:?}"
+                );
+                let mut z = run[0] + 1e-6;
+                while z < run[1] {
+                    assert!(!strong(z), "seed {seed}: strong bed at {z} in {run:?}");
                     z = at(z).top_m - 100.0 + 1e-6;
                 }
-                assert!(
-                    (soft[1] - (h - cap)).abs() < 1e-9 || strong(soft[1] + 1e-6),
-                    "seed {seed}"
-                );
-                assert!(soft[0] < 1e-9 || strong(soft[0] - 1e-6), "seed {seed}");
+                let mut z = run[1] + 1e-6;
+                while z < above {
+                    assert!(strong(z), "seed {seed}: weak bed at {z} between runs");
+                    z = at(z).top_m - 100.0 + 1e-6;
+                }
+                above = run[0];
+            }
+            if let Some(last) = runs.last() {
+                assert!(last[0] < 1e-9 || strong(last[0] - 1e-6), "seed {seed}");
             }
             let solid = form(
                 &r,
@@ -188,6 +198,18 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             )
             .unwrap();
             assert!((solid.cap_m - cap).abs() < 1e-9 && (solid.height_m - h).abs() < 1e-9);
+            // Every run is a band, worn no further than the rock over it holds.
+            assert_eq!(solid.bands.len(), runs.len());
+            for (band, run) in solid.bands.iter().zip(&runs) {
+                assert_eq!(&band.soft_m, run);
+                let lintel = (h - run[1]).max(cap);
+                let holds = (1.0e6 * lintel / (3.0 * 2300.0 * 9.81)).sqrt();
+                assert!(
+                    band.undercut_m <= holds + 0.05 * holds,
+                    "seed {seed}: {band:?}"
+                );
+                assert!(band.undercut_m <= 0.8 * solid.along_m + 1e-9 || solid.arch_m > 0.0);
+            }
             let even = Beds { contrast: 0.0, ..b };
             let flat = form(
                 &r,
@@ -276,10 +298,10 @@ fn only_caprock_forms_read_the_beds() {
         )
         .unwrap();
         assert_eq!(keyed, bedded, "a sea stack ignores the beds");
-        let (_, cap, soft) = caprock(&b, 18.0).unwrap();
+        let (_, cap, runs) = caprock(&b, 18.0).unwrap();
         if caprock_holds(&hoodoo, Some(&b), 18.0) {
             held += 1;
-            assert!(cap > 0.0 && soft[1] > soft[0]);
+            assert!(cap > 0.0 && !runs.is_empty());
             let h = form(
                 &hoodoo,
                 &s,
