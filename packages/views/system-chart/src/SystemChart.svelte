@@ -478,10 +478,27 @@
   function measureCover() {
     if (pressing) return void (measureHeld = true);
     const el = chartEl;
-    const card = el?.closest(".stage")?.querySelector(".area-card [data-chart-overlay]");
-    const next = el && card ? coverOf(el.getBoundingClientRect(), card.getBoundingClientRect()) : null;
+    const stage = el?.closest(".stage");
+    const card = stage?.querySelector(".area-card [data-chart-overlay]");
+    const pic = el?.getBoundingClientRect();
+    let next = pic && card ? coverOf(pic, card.getBoundingClientRect()) : null;
+    // The camera bar floats over the picture's foot (CB1): the worlds are framed above it, as beside the card.
+    const bar = stage?.querySelector(".camera-at [data-camera-bar]")?.getBoundingClientRect();
+    if (pic && bar && bar.height > 0 && bar.top < pic.bottom && bar.bottom > pic.top && bar.left < pic.right && bar.right > pic.left) {
+      const foot = Math.round(pic.bottom - bar.top + 12);
+      next = { left: next?.left ?? 0, top: next?.top ?? 0, right: next?.right ?? 0, bottom: Math.max(next?.bottom ?? 0, foot) };
+    }
     if (!sameCover(next, cover)) cover = next;
   }
+  // The bar grows and shrinks (More, Less): measure again when it does.
+  $effect(() => {
+    if (dims !== "3d" || !chartEl) return;
+    const bar = chartEl.closest(".stage")?.querySelector(".camera-at");
+    if (!bar) return;
+    const ro = new ResizeObserver(() => measureCover());
+    ro.observe(bar);
+    return () => ro.disconnect();
+  });
   $effect(() => {
     void [w, h, ctx.workspace.selection, ctx.workspace.view, ctx.workspace.desk, dims];
     if (dims !== "3d") return void (cover = null);

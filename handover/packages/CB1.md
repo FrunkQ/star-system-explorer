@@ -24,6 +24,9 @@ points built to recommendation are in its sections 1 and 3), status `handover/st
   `ws.zoomAsk` once.
 - HUD elements `PICTURE_HUD_ELEMENTS` (Names, Orbit lines) join the flight elements on the system chart; System 3D
   draws names and orbit rings only when ticked.
+- System 3D frames the worlds above the bar as it does beside the card: SystemChart's measured cover gains the bar's
+  foot inset (`clearCentre` and framing fit the rest), measured again when the bar grows or shrinks. CI's globe check
+  (Neptune pressable with a card open) caught a world under the bar.
 - Human eye mode forces the eye lens in `viewOptions` (the sensor is held at Visible).
 - Layout: the full bar is two rows (mode, plate and sensor; then the shutter dial five stops wide, compensation and lens
   three wide) with HUD and Less stacked beside the shutter, so it fits between the tools and the card at 1440 px. A box
