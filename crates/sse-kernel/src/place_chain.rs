@@ -399,7 +399,7 @@ impl Kernel {
             if radius_km.is_none() {
                 marks.push(mark("size", "missing", "no body.radius in the record"));
             }
-            let obliq = num(row, "body.obliquity").or_else(|| num(row, "body.axial_tilt"));
+            let obliq = num(row, "body.obliquity");
             rungs.push(
                 Rung {
                     rung: "system",

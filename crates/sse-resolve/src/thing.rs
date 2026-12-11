@@ -26,8 +26,8 @@ pub mod fact {
     pub const KEY_VERSION: &str = "thing.key_version";
     pub const KEPT_BY: &str = "thing.kept_by";
     pub const CAUSES: &str = "thing.causes";
-    pub const BORN: &str = "life.born_s";
-    pub const ENDS: &str = "life.ends_s";
+    pub const BORN: &str = "life.born";
+    pub const ENDS: &str = "life.ends";
     /// Prefix of a claim on the parent's stock: `claim.<stock id>`.
     pub const CLAIM: &str = "claim.";
 }

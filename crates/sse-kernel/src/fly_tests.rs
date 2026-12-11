@@ -97,7 +97,10 @@ fn fly_is_plan_and_commit_flight_in_one_step() {
         let to_s = (leave + 1).max(c["arrive_s"].as_f64().unwrap().round() as i64);
         let days = (to_s - t) as f64 / D as f64;
         let left = v["verdict"]["stops"][i]["propellant_left_t"].as_f64();
-        let tanks = left.map_or(json!({}), |l| json!({"fuel.propellant_t": l.max(0.0)}));
+        let tanks = left.map_or(
+            json!({}),
+            |l| json!({"fuel.propellant": l.max(0.0) * 1000.0}),
+        );
         legs.push(json!({"from_s": t, "to_s": to_s, "mark": "planned",
             "state": {"kind": "course", "course": {"kind": "planned", "course": {
                 "from": here, "to": to, "means": "course", "course": c["kind"],

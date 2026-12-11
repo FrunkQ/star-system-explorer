@@ -9,7 +9,7 @@
 //! - the campaign time elapsed since the universe's present (the campaign's
 //!   now minus `present_s`): "make this the campaign's now" moves the clock,
 //!   so every system is that much older;
-//! - its own `system.age_shift_myr` (authored): "make this system this old,
+//! - its own `system.age_shift` (authored): "make this system this old,
 //!   today" leaves the clock alone and moves this star's birth earlier (or
 //!   later) instead, with a reconstructed origin (`system.origin`) so the
 //!   universe corrects itself around the tweak.
@@ -24,7 +24,7 @@ use sse_core::cbor::Value;
 use sse_core::Address;
 use std::collections::BTreeMap;
 
-pub const AGE_SHIFT: &str = "system.age_shift_myr";
+pub const AGE_SHIFT: &str = "system.age_shift";
 pub const AGE_IMPOSSIBLE: &str = "system.age_impossible";
 pub const ORIGIN_KIND: &str = "system.origin";
 /// A GM-pinned birthplace: the kernel never reconstructs over it.
@@ -101,9 +101,13 @@ pub fn as_f64(v: &Value) -> Option<f64> {
     }
 }
 
+/// Seconds in a million Julian years: the fact holds seconds (the fact
+/// table's SI), the clock's sums run in Myr.
+pub const MYR_S: f64 = 1.0e6 * sse_core::sheet::YR_JULIAN;
+
 /// This system's own age shift, Myr.
 pub fn age_shift_myr(state: &State, system: &Address) -> f64 {
-    state.get(system, AGE_SHIFT).and_then(as_f64).unwrap_or(0.0)
+    state.get(system, AGE_SHIFT).and_then(as_f64).unwrap_or(0.0) / MYR_S
 }
 
 /// An authored set on one address, timeless (active from the origin, as the

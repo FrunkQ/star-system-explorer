@@ -48,7 +48,7 @@ try {
   assert.equal(await mark.getAttribute("data-known"), "heard_of", "the table has heard of Tarn, no more");
   const lines = gm.locator("span.known[data-known-field]");
   assert.ok((await lines.count()) >= 3, "each card line has its eye");
-  const plMass = () => pl.locator("[data-field='mass_kg'] dd").first().innerText();
+  const plMass = () => pl.locator("[data-field='body.mass'] dd").first().innerText();
   assert.match(await plMass(), /not yet scanned/);
   await shot(gm, "known-eye-heard-of");
 
@@ -61,14 +61,14 @@ try {
   await gm.waitForFunction((was) => document.querySelector('.area-chart .body[aria-label^="Tarn,"]')?.getAttribute("data-known") !== was, tarnBefore, { timeout: 10000 });
   await gm.waitForTimeout(400);
   await shot(gm, "known-revealed-slip");
-  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='mass_kg'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
+  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='body.mass'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
   const massNow = await plMass();
   console.log("player's Tarn mass after the reveal:", massNow);
   await shot(pl, "known-player-after-reveal");
 
   // Undo puts back exactly what the press did.
   await gm.locator("[data-known-undo]").click();
-  await pl.waitForFunction(() => /not yet scanned/.test(document.querySelector("[data-field='mass_kg'] dd")?.textContent ?? ""), null, { timeout: 15000 });
+  await pl.waitForFunction(() => /not yet scanned/.test(document.querySelector("[data-field='body.mass'] dd")?.textContent ?? ""), null, { timeout: 15000 });
   await gm.waitForFunction(() => document.querySelector("span.known[data-known]:not([data-known-field])")?.getAttribute("data-known") === "heard_of", null, { timeout: 10000 });
 
   // The popup opens from the caret, by keyboard, and Escape closes it.
@@ -90,7 +90,7 @@ try {
   await eye.focus();
   await gm.keyboard.press(" ");
   assert.equal(await mark.getAttribute("data-known"), "known");
-  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='mass_kg'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
+  await pl.waitForFunction(() => !/not yet scanned/.test(document.querySelector("[data-field='body.mass'] dd")?.textContent ?? "not yet scanned"), null, { timeout: 15000 });
   await gm.waitForTimeout(1000);
   assert.equal(await mark.getAttribute("data-known"), "known", "the eye stays open after the kernel is read again");
 

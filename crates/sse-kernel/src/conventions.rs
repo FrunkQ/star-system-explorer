@@ -135,7 +135,7 @@ pub(crate) fn convert(
         edits.push(serde_json::json!({"address": address, "field": "orbit.mean_anomaly_at_epoch", "value": ma}));
     }
     if let Some(ep) = true_on_s {
-        edits.push(serde_json::json!({"address": address, "field": "orbit.epoch_s", "value": ep}));
+        edits.push(serde_json::json!({"address": address, "field": "orbit.epoch", "value": ep}));
     }
     serde_json::json!({
         "semi_major_axis_m": a,

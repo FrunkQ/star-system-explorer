@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHEET = {c["id"]: c["value"]["v"] for c in json.loads((ROOT / "packs/base-reference/pack.json").read_text())["provides"]["reference"]["constants"]}
 SOL = {b["name"]: b for b in json.loads((ROOT / "packs/base-sol/pack.json").read_text())["provides"]["other"]["systems"]["sol"]["bodies"]}
 ME, RE, G0, GYR = SHEET["M_earth"], SHEET["R_earth_mean"], SHEET["g0"], 1e9 * SHEET["yr_julian"]
+MSUN, YR = SHEET["M_sun"], SHEET["yr_julian"]
 INF = 1e9
 
 
@@ -69,14 +70,14 @@ AXES = {
     "liquid": ax("surface.liquid", "category", label="surface liquid", prov=True),
     "subsurface_ocean": ax("interior.subsurface_ocean", "flag", label="ocean under the surface", prov=True),
     "air_main": ax("atmosphere.main", "category", label="main gas", prov=True),
-    "pp_o2": ax("atmosphere.pp.o2", "linear", (0, 100), "oxygen partial pressure", "bar", prov=True),
-    "pp_co2": ax("atmosphere.pp.co2", "linear", (0, 100), "carbon dioxide partial pressure", "bar", prov=True),
-    "dose": ax("surface.radiation_dose", "linear", (0, 1e7), "surface radiation dose", "mSv/yr", prov=True),
-    "field": ax("magnetosphere.field", "linear", (0, 1000), "surface magnetic field", "uT", prov=True),
+    "pp_o2": ax("atmosphere.partial_pressure.o2", "linear", (0, 100), "oxygen partial pressure", "bar", 1e5, prov=True),
+    "pp_co2": ax("atmosphere.partial_pressure.co2", "linear", (0, 100), "carbon dioxide partial pressure", "bar", 1e5, prov=True),
+    "dose": ax("surface.radiation_dose_rate", "linear", (0, 1e7), "surface radiation dose", "mSv/yr", 1e-3 / YR, prov=True),
+    "field": ax("body.surface_field", "linear", (0, 1000), "surface magnetic field", "uT", 1e-6, prov=True),
     "star_locked": ax("spin.star_locked", "flag", label="tidally locked to its star", prov=True),
     "rings": ax("rings", "flag", label="has rings", prov=True),
     "volcanic": ax("activity.volcanic", "fraction", (0, 1), "volcanic activity", prov=True),
-    "tidal_heat": ax("interior.tidal_heat_flux", "linear", (0, 100), "tidal heat flow", "W/m2", prov=True),
+    "tidal_heat": ax("interior.tidal_heat_flow", "linear", (0, 100), "tidal heat flow", "W/m2", prov=True),
     "host": ax("orbit.host_kind", "category", label="what it orbits", prov=True),
     "origin": ax("origin", "category", label="origin (authored)", prov=True),
     "terraformed": ax("history.terraformed", "flag", label="terraformed (authored)", prov=True),
@@ -407,11 +408,11 @@ example("surface/hot-desert", "illustrative: a dry Earth at 0.7 au", dry(380))
 example("surface/ocean-covered", "illustrative: an ocean world", like(earth, surface__liquid_fraction=1.0, surface__ice_fraction=0))
 example("surface/temperate-ocean", "illustrative: an ocean world", like(earth, surface__liquid_fraction=1.0, surface__ice_fraction=0), "out")
 example("surface/ice-open-equator", "illustrative: a slushball Earth", like(earth, planet__surface_temperature=250, surface__ice_fraction=0.8, surface__liquid_fraction=0.15))
-example("habitable/filter-mask", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__pp__co2=0.02))
-example("air/tainted", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__pp__co2=0.02))
-example("habitable/shirt-sleeve", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__pp__co2=0.02), "out")
-example("habitable/breathing-apparatus", "illustrative: a high-plateau world with thin oxygen", like(earth, atmosphere__pp__o2=0.08, atmosphere__surface_pressure=0.6e5))
-example("air/thin", "illustrative: a high-plateau world with thin oxygen", like(earth, atmosphere__pp__o2=0.08, atmosphere__surface_pressure=0.6e5))
+example("habitable/filter-mask", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__partial_pressure__co2=0.02e5))
+example("air/tainted", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__partial_pressure__co2=0.02e5))
+example("habitable/shirt-sleeve", "illustrative: Earth with 2% carbon dioxide", like(earth, atmosphere__partial_pressure__co2=0.02e5), "out")
+example("habitable/breathing-apparatus", "illustrative: a high-plateau world with thin oxygen", like(earth, atmosphere__partial_pressure__o2=0.08e5, atmosphere__surface_pressure=0.6e5))
+example("air/thin", "illustrative: a high-plateau world with thin oxygen", like(earth, atmosphere__partial_pressure__o2=0.08e5, atmosphere__surface_pressure=0.6e5))
 example("air/steam", "illustrative: a steam world", like(earth, atmosphere__main="h2o", atmosphere__surface_pressure=50e5))
 example("air/methane", "illustrative: a methane-sky moon", like(facts["Titan"], atmosphere__main="ch4"))
 example("air/dense", "illustrative: Earth at 2 bar", like(earth, atmosphere__surface_pressure=2e5))
@@ -420,7 +421,7 @@ example("gas-giant/water-clouds", "Jupiter", facts["Jupiter"], "out")
 
 
 # Star examples: the kernel's life-line sample for the class (its first "in"
-# example carries star.sample_mass_msun, star.sample_age_yr, star.sample_feh
+# example carries star.sample_mass (kg), star.sample_age (s), star.sample_feh
 # for the class gallery), else an illustrative one; and real stars where they
 # fit.
 for fam, _, _ in FAM:
@@ -429,7 +430,7 @@ for fam, _, _ in FAM:
         smp = SAMPLE.get((fam, kind))
         cid = f"star/{fam}/{kind}"
         if smp:
-            vals = star_facts(fam, kind, smp["code"]) | {"star.sample_mass_msun": smp["mass_msun"], "star.sample_age_yr": smp["age_yr"], "star.sample_feh": smp["feh"]}
+            vals = star_facts(fam, kind, smp["code"]) | {"star.sample_mass": smp["mass_msun"] * MSUN, "star.sample_age": smp["age_yr"] * YR, "star.sample_feh": smp["feh"]}
             name = f"a {smp['mass_msun']:.3g} solar-mass star at {smp['age_yr'] / 1e6:.3g} million years ({smp['code']})"
             example(cid, name, vals)
             first = first or (name, vals)
@@ -440,7 +441,7 @@ for fam, _, _ in FAM:
     elif fam == "neutron-star" and (fam, "NS") in SAMPLE:
         smp = SAMPLE[(fam, "NS")]
         example(f"star/{fam}", f"a {smp['mass_msun']:.3g} solar-mass star at {smp['age_yr'] / 1e6:.3g} million years ({smp['code']})",
-                star_facts(fam, "NS", "NS") | {"star.sample_mass_msun": smp["mass_msun"], "star.sample_age_yr": smp["age_yr"], "star.sample_feh": smp["feh"]})
+                star_facts(fam, "NS", "NS") | {"star.sample_mass": smp["mass_msun"] * MSUN, "star.sample_age": smp["age_yr"] * YR, "star.sample_feh": smp["feh"]})
     else:
         example(f"star/{fam}", f"illustrative: a {fam.replace('-', ' ')}", star_facts(fam, KINDS[fam][0] if KINDS[fam] else "", ""))
 for cid, name, fam, kind, code in [

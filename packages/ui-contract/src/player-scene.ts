@@ -107,7 +107,7 @@ export function describeFact(vocab: Vocab, f: PlayerFact): FactText {
   }
   if (Array.isArray(v)) return { state: "value", label, text: v.map(String).join(", ") };
   if (typeof v === "string") {
-    if (f.field === "kind") return { state: "value", label, text: vocab.kinds?.[v] ?? v.replace(/-/g, " ") };
+    if (f.field === "body.kind") return { state: "value", label, text: vocab.kinds?.[v] ?? v.replace(/-/g, " ") };
     return { state: "value", label, text: w.values?.[v] ?? v };
   }
   return { state: "value", label, text: v === null || v === undefined ? "" : JSON.stringify(v) };

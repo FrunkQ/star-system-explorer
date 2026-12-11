@@ -5,6 +5,7 @@
 // events. This file says what an intent is and whether it is well formed.
 import type { Json } from "./json.ts";
 import { checkWrite, type WriteOp } from "./writes.ts";
+import { constant } from "./sheet.ts";
 
 /** Seconds in a Julian year, the unit the time ruler works in. */
 export const YEAR_S = 31_557_600n;
@@ -249,4 +250,36 @@ export function stackFor(i: Intent, stack: { opening: readonly unknown[]; added:
   if (i.kind === "adopt_physics") return { op: "load_stack" as const, packs: [...stack.opening, ...stack.added, ...top(i.pack)] };
   if (i.kind === "stack_packs") return { op: "load_stack" as const, packs: [...stack.opening, ...i.packs, ...top(stack.campaign)] };
   throw new Error(`${i.kind} is carried out by the kernel, not the session`);
+}
+
+/**
+ * The chart room's card rows name figures in display units (`a_au`, `mass_earth`): a display model, read from the
+ * fact table's SI facts (ui-contract clip.ts). An edit of such a row is kept as the fact it shows, in SI (FR1, the
+ * fact name registry; the session maps it before sending); the kernel refuses a name the table lacks. Any other field
+ * passes through as it is.
+ */
+const SCENE_FACTS: Readonly<Record<string, { fact: string; scale?: number }>> = {
+  a_au: { fact: "orbit.semi_major_axis", scale: constant("au") },
+  eccentricity: { fact: "orbit.eccentricity" },
+  mass_earth: { fact: "body.mass", scale: constant("M_earth") },
+  radius_earth: { fact: "body.radius", scale: constant("R_earth_mean") },
+  mass_sun: { fact: "body.mass", scale: constant("M_sun") },
+  radius_sun: { fact: "body.radius", scale: constant("R_sun") },
+  day_h: { fact: "body.rotation_period", scale: 3600 },
+  year_d: { fact: "orbit.period", scale: constant("day") },
+  teff_k: { fact: "star.effective_temperature" },
+  luminosity_sun: { fact: "star.luminosity", scale: constant("L_sun") },
+  albedo: { fact: "body.albedo" },
+  surface_k: { fact: "planet.surface_temperature" },
+  gravity_g: { fact: "body.surface_gravity", scale: constant("g0") },
+  metallicity: { fact: "star.feh" },
+  field_ut: { fact: "body.surface_field", scale: 1e-6 },
+  optical_depth: { fact: "atmosphere.infrared_optical_depth" },
+};
+
+/** A card row's edit as the fact it is kept as: its name and its value in SI. */
+export function factOfSceneField(field: string, value: Json): { field: string; value: Json } {
+  const row = SCENE_FACTS[field];
+  if (!row) return { field, value };
+  return { field: row.fact, value: typeof value === "number" && row.scale !== undefined ? value * row.scale : value };
 }

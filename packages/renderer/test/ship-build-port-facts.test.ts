@@ -24,21 +24,21 @@ test("today's ISS offers the ports ships really use, each where it is and facing
   // IDA-2 on Harmony's forward end: on the axis, facing forward, so a front port.
   assert.equal(f["port.ida2-front.place"], "front");
   assert.deepEqual(f["port.ida2-front.facing"], [1, 0, 0]);
-  assert.equal((f["port.ida2-front.at_m"] as number[])[1], 0);
+  assert.equal((f["port.ida2-front.at"] as number[])[1], 0);
   // IDA-3 on Harmony's zenith: up, above Harmony, a hull port with its station for pictures.
   assert.equal(f["port.ida3-front.place"], "hull");
   assert.deepEqual(f["port.ida3-front.facing"], [0, 0, 1]);
-  const ida3 = f["port.ida3-front.at_m"] as number[];
-  const harmony = f["port.harmony-port3.at_m"] as number[];
+  const ida3 = f["port.ida3-front.at"] as number[];
+  const harmony = f["port.harmony-port3.at"] as number[];
   assert.ok(Math.abs(ida3[0]! - harmony[0]!) < 1e-6 && ida3[2]! > 4 && harmony[2]! < -2, `${ida3} ${harmony}`);
-  assert.equal(f["port.ida3-front.station.clock_deg"], 0);
+  assert.equal(f["port.ida3-front.station.clock"], 0);
   // Zvezda's aft port, where Progress docks: the back of the station, facing back.
   assert.equal(f["port.zvezda-behind.place"], "behind");
-  assert.deepEqual(f["port.zvezda-behind.at_m"], [0, 0, 0]);
+  assert.deepEqual(f["port.zvezda-behind.at"], [0, 0, 0]);
   assert.deepEqual(f["port.zvezda-behind.lines"], ["air", "people", "power"]);
   assert.equal(f["port.zvezda-behind.part"], "zvezda");
   // Russian ports are the small probe-and-drogue size; the US ones the adapter's.
-  assert.ok((f["port.poisk-front.size_m"] as number) < 1, "Poisk");
+  assert.ok((f["port.poisk-front.size"] as number) < 1, "Poisk");
 });
 
 test("the ports follow the station's day: Unity's four sides free in Dec 1998, Pirs's port gone with it in 2021", () => {

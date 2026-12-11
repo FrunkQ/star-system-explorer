@@ -12,7 +12,7 @@
           "id": "heavy-world",
           "label": "a world heavier than Earth",
           "applies_to": ["body"],
-          "pattern": {"match": "facts", "when": {"if": "range", "field": "mass_kg", "min": 5e24}},
+          "pattern": {"match": "facts", "when": {"if": "range", "field": "body.mass", "min": 5e24}},
           "significance": {"persistence": {"from": "fixed", "s": 3e16}, "reach": {"from": "fixed", "n": 1}, "reversibility": 0.0}
         },
         {

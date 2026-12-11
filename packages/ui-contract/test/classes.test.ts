@@ -25,7 +25,7 @@ test("a stack with no atlas has no classes; the SSE4 atlas has its five schemes"
   const sun = findClass(a, "star/main-sequence/G")!;
   assert.equal(sun.parent, "star/main-sequence");
   const sample = sun.examples.find((e) => e.in)!.values!;
-  assert.ok(typeof sample["star.sample_mass_msun"] === "number" && typeof sample["star.sample_age_yr"] === "number", "a life-line star to draw");
+  assert.ok(typeof sample["star.sample_mass"] === "number" && typeof sample["star.sample_age"] === "number", "a life-line star to draw");
   assert.equal(a.axes.get("teq")?.unit, "K");
 });
 

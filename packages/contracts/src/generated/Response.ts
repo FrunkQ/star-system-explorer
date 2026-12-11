@@ -139,7 +139,7 @@ record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: 
 at_s?: number, facts: unknown, evidence: unknown, spec?: unknown, 
 /**
  * The universe second the system was born (time design section 4,
- * `system.birth_s`): a screen counting time from the star's birth
+ * `system.birth`): a screen counting time from the star's birth
  * draws universe second `birth_s + age`. Absent with no spec.
  */
 birth_s?: bigint, surfaces: unknown[], tiles: unknown[], refused: unknown[], clouds?: unknown[], dust?: unknown, 

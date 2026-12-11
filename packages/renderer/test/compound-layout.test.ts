@@ -144,14 +144,14 @@ test("outside adds the stand-off and draws the tether; a missing station is draw
 });
 
 test("the kernel's facts read back as mounts, ports and bays; a dock is a latch on the hull", () => {
-  assert.deepEqual(mountFromFacts({ "mount.on": "u:1/c:csm", "mount.place": "inside", "mount.bay": "sla", "mount.bond": "rest", "mount.lines": ["power"], "mount.station.clock_deg": 0 }), { on: "u:1/c:csm", place: "inside", bay: "sla", bond: "rest", lines: ["power"], clock_deg: 0 });
+  assert.deepEqual(mountFromFacts({ "mount.on": "u:1/c:csm", "mount.place": "inside", "mount.bay": "sla", "mount.bond": "rest", "mount.lines": ["power"], "mount.station.clock": 0 }), { on: "u:1/c:csm", place: "inside", bay: "sla", bond: "rest", lines: ["power"], clock_deg: 0 });
   assert.deepEqual(mountFromFacts({ "docked.to": "u:1/c:iss" }), { on: "u:1/c:iss", place: "hull", bond: "latch", lines: [] });
   assert.equal(mountFromFacts({ "mount.on": "x", "mount.place": "sideways" }), undefined);
-  assert.deepEqual(portsFromFacts({ "port.nose.place": "front", "port.nose.size_m": 0.8, "port.nose.lines": ["people", "air"], "port.aft.place": "behind" }), [
+  assert.deepEqual(portsFromFacts({ "port.nose.place": "front", "port.nose.size": 0.8, "port.nose.lines": ["people", "air"], "port.aft.place": "behind" }), [
     { id: "aft", place: "behind", lines: [] },
     { id: "nose", place: "front", lines: ["people", "air"], size_m: 0.8 },
   ]);
-  assert.deepEqual(baysFromFacts({ "part.sla.bay_length_m": 8.5, "part.sla.bay_radius_m": 3.3, "part.sla.mass_kg": 1800, "part.tank.mass_kg": 5 }), [{ id: "sla", length_m: 8.5, radius_m: 3.3 }]);
+  assert.deepEqual(baysFromFacts({ "part.sla.bay_length": 8.5, "part.sla.bay_radius": 3.3, "part.sla.mass": 1800, "part.tank.mass": 5 }), [{ id: "sla", length_m: 8.5, radius_m: 3.3 }]);
 });
 
 test("ports are rings on the hull, drawn in the plans and the model; turned panels draw at their slant", () => {

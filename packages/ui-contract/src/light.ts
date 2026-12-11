@@ -404,7 +404,7 @@ export function teffFromSpectral(t: string): number | undefined {
   return a + ((b - a) * sub) / 10;
 }
 
-const PLAYER_FIELDS: Record<string, string> = { a_au: "orbit.semi_major_axis_m", surface_k: "surface.temp_mean_k" };
+const PLAYER_FIELDS: Record<string, string> = { a_au: "orbit.semi_major_axis", surface_k: "planet.surface_temperature" };
 export function litFromPlayers(scene: PlayerScene): LitBody[] {
   return scene.subjects.map((s) => {
     const kind = s.address === scene.scope ? "star" : playerSubjectOf(s).kind || "planet";
@@ -419,7 +419,7 @@ export function litFromPlayers(scene: PlayerScene): LitBody[] {
       parent: s.address === scene.scope ? null : (parentOf(s.address, scene.scope) ?? scene.scope),
       num: (f: string) => {
         if (f === "teff_k") {
-          const sp = get("spectral");
+          const sp = get("star.spectral_type");
           return typeof sp === "string" ? teffFromSpectral(sp) : undefined;
         }
         const v = get(PLAYER_FIELDS[f] ?? f);

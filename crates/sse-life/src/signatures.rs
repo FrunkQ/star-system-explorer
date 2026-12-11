@@ -412,8 +412,8 @@ pub fn facts(s: &Signatures) -> BTreeMap<String, serde_json::Value> {
     put("life.obvious.colour", json!(s.colour));
     put("life.obvious.seasonal", json!(s.seasonal));
     put("life.signature.o2", json!(s.o2));
-    put("life.signature.ch4_ppm", json!(s.ch4_ppm));
-    put("life.signature.edge_nm", json!(s.edge_nm));
+    put("life.signature.ch4", json!(s.ch4_ppm * 1e-6));
+    put("life.signature.edge", json!(s.edge_nm.map(|nm| nm * 1e-9)));
     put(
         "life.signature.signals",
         json!(s.signals.iter().map(|x| x.id.clone()).collect::<Vec<_>>()),
@@ -424,7 +424,7 @@ pub fn facts(s: &Signatures) -> BTreeMap<String, serde_json::Value> {
     put("life.survey.summary", json!(s.summary));
     put("life.survey.guilds", json!(s.guild_cards));
     put("life.survey.hazard", json!(s.hazard));
-    put("life.survey.biomass_gc", json!(s.biomass_gc));
+    put("life.survey.biomass_carbon", json!(s.biomass_gc * 1e-3));
     put(
         "life.past.traces",
         json!(s

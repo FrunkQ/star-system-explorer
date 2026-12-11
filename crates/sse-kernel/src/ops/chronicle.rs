@@ -9,8 +9,9 @@ impl Kernel {
         args::SetAuthored { edit }: args::SetAuthored,
     ) -> Result<Response, Response> {
         let stack_tags = self.observe.tags.clone();
+        let facts = self.facts();
         let u = self.universe()?;
-        let e = Self::edit_event(u, &edit, u.chronicle.next_stamp())?;
+        let e = Self::edit_event(u, &facts, &edit, u.chronicle.next_stamp())?;
         // TG1: a tag set on: exclusive groups hold, and a name no pack
         // declares joins the campaign's own tags.
         let mut declare = None;
@@ -138,6 +139,7 @@ impl Kernel {
         &mut self,
         args::BranchSet { branch, edit }: args::BranchSet,
     ) -> Result<Response, Response> {
+        let facts = self.facts();
         let u = self.universe()?;
         let b = *u
             .branches
@@ -149,7 +151,7 @@ impl Kernel {
             .last()
             .map(|e| e.body.recognised_at.0 + 1)
             .unwrap_or(u.chronicle.next_stamp().0);
-        let e = Self::edit_event(u, &edit, sse_chronicle::SessionStamp(stamp))?;
+        let e = Self::edit_event(u, &facts, &edit, sse_chronicle::SessionStamp(stamp))?;
         let affected = e.body.subject.iter().map(|a| a.to_string()).collect();
         let id = u
             .chronicle
@@ -1025,6 +1027,7 @@ impl Kernel {
             ));
         }
         let stack_tags = self.observe.tags.clone();
+        let facts = self.facts();
         let u = self.universe()?;
         let set_now = campaign_tags(u, &stack_tags)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(occurred_at_s));
@@ -1035,6 +1038,7 @@ impl Kernel {
             cosmos::check_inked(&u.seed, &u.root, &a, &e.field, &e.value)?;
             let v = json_to_value(&e.value)
                 .map_err(|m| err("bad_value", format!("{a} {}: {m}", e.field)))?;
+            check_fact(&facts, &e.field, &v)?;
             if let (Some(tag), Value::Bool(true)) = (e.field.strip_prefix("tag."), &v) {
                 let have: Vec<String> = state
                     .facts

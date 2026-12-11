@@ -8,7 +8,7 @@
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
 import { sincePresent } from "./present.ts";
-import { FUEL_FIELDS, type FuelTank } from "./manifest.ts";
+import { FUEL_FIELDS, KG_PER_T, type FuelTank } from "./manifest.ts";
 import { spanWords } from "./span.ts";
 
 const DAY_S = constant("day");
@@ -92,11 +92,11 @@ export function flightOf(reply: Json, ship: string, stops: readonly string[] = [
   };
 }
 
-/** What a leg leaves in the tanks the ship has, as `commit_flight` keeps it (kept kind to tonnes). */
+/** What a leg leaves in the tanks the ship has, as `commit_flight` keeps it (kept kind to kg). */
 export function tanksLeft(leg: { propellant_left_t?: number | null; jump_fuel_left_t?: number | null }, tanks: readonly FuelTank[]): Record<string, number> {
   const out: Record<string, number> = {};
   const put = (t: FuelTank, v: number | null | undefined) => {
-    if (tanks.includes(t) && typeof v === "number" && Number.isFinite(v)) out[FUEL_FIELDS[t]] = Math.max(0, v);
+    if (tanks.includes(t) && typeof v === "number" && Number.isFinite(v)) out[FUEL_FIELDS[t]] = Math.max(0, v) * KG_PER_T;
   };
   put("propellant", leg.propellant_left_t);
   put("jump", leg.jump_fuel_left_t);

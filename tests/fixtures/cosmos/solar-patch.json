@@ -45,22 +45,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.3,
         "cohort.feh_mean": -1.5,
-        "cohort.from_gyr": 0.8,
+        "cohort.from": 2.524608e+16,
         "cohort.population": "halo",
-        "cohort.sigma_kms": 150.0,
-        "cohort.to_gyr": 1.8
+        "cohort.to": 5.680368e+16,
+        "cohort.velocity_dispersion": 150000.0
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -71,16 +75,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 5.680368e+16,
-            "lo": 2.524608e+16,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -91,26 +86,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -121,16 +97,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -141,11 +108,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 5.680368e+16,
+            "lo": 2.524608e+16,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.5,
@@ -167,8 +167,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.5
+        "star.feh": 0.5,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -215,22 +215,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.17150479769,
         "cohort.feh_mean": -0.55224880732,
-        "cohort.from_gyr": 1.8,
+        "cohort.from": 5.680368e+16,
         "cohort.population": "thick",
-        "cohort.sigma_kms": 50.0,
-        "cohort.to_gyr": 5.8
+        "cohort.to": 1.8303408e+17,
+        "cohort.velocity_dispersion": 50000.0
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -241,16 +245,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 1.8303408e+17,
-            "lo": 5.680368e+16,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -261,26 +256,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -291,16 +267,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -311,11 +278,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 1.8303408e+17,
+            "lo": 5.680368e+16,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.25,
@@ -337,8 +337,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.2
+        "star.feh": 0.2,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -385,22 +385,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.090433351362,
         "cohort.feh_mean": -0.14635978909,
-        "cohort.from_gyr": 5.8,
+        "cohort.from": 1.8303408e+17,
         "cohort.population": "thin",
-        "cohort.sigma_kms": 43.352008219,
-        "cohort.to_gyr": 7.8
+        "cohort.to": 2.4614928e+17,
+        "cohort.velocity_dispersion": 43352.008218999996
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -411,16 +415,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 2.4614928e+17,
-            "lo": 1.8303408e+17,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -431,26 +426,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -461,16 +437,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -481,11 +448,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 2.4614928e+17,
+            "lo": 1.8303408e+17,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.15,
@@ -507,8 +507,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.15
+        "star.feh": 0.15,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -555,22 +555,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.056785661015,
         "cohort.feh_mean": -0.080044236829,
-        "cohort.from_gyr": 7.8,
+        "cohort.from": 2.4614928e+17,
         "cohort.population": "thin",
-        "cohort.sigma_kms": 37.892914163,
-        "cohort.to_gyr": 9.8
+        "cohort.to": 3.0926448e+17,
+        "cohort.velocity_dispersion": 37892.914163
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -581,16 +585,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 3.0926448e+17,
-            "lo": 2.4614928e+17,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -601,26 +596,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -631,16 +607,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -651,11 +618,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 3.0926448e+17,
+            "lo": 2.4614928e+17,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.15,
@@ -677,8 +677,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.15
+        "star.feh": 0.15,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -725,22 +725,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.030686484749,
         "cohort.feh_mean": -0.03807224007,
-        "cohort.from_gyr": 9.8,
+        "cohort.from": 3.0926448e+17,
         "cohort.population": "thin",
-        "cohort.sigma_kms": 30.890042528,
-        "cohort.to_gyr": 11.8
+        "cohort.to": 3.7237968e+17,
+        "cohort.velocity_dispersion": 30890.042527999998
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -751,16 +755,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 3.7237968e+17,
-            "lo": 3.0926448e+17,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -771,26 +766,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -801,16 +777,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -821,11 +788,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 3.7237968e+17,
+            "lo": 3.0926448e+17,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.15,
@@ -847,8 +847,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.15
+        "star.feh": 0.15,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -895,22 +895,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.014339735995,
         "cohort.feh_mean": -0.016259791263,
-        "cohort.from_gyr": 11.8,
+        "cohort.from": 3.7237968e+17,
         "cohort.population": "thin",
-        "cohort.sigma_kms": 23.4102746,
-        "cohort.to_gyr": 12.8
+        "cohort.to": 4.0393728e+17,
+        "cohort.velocity_dispersion": 23410.2746
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -921,16 +925,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 4.0393728e+17,
-            "lo": 3.7237968e+17,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -941,26 +936,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -971,16 +947,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -991,11 +958,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 4.0393728e+17,
+            "lo": 3.7237968e+17,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.15,
@@ -1017,8 +1017,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.15
+        "star.feh": 0.15,
+        "system.al26_relative": 0.7
       }
     },
     {
@@ -1065,22 +1065,26 @@
       "facts": {
         "cohort.alpha_fe_mean": 0.004587308483,
         "cohort.feh_mean": -0.0049107327085,
-        "cohort.from_gyr": 12.8,
+        "cohort.from": 4.0393728e+17,
         "cohort.population": "thin",
-        "cohort.sigma_kms": 15.085440841,
-        "cohort.to_gyr": 13.8
+        "cohort.to": 4.3549488e+17,
+        "cohort.velocity_dispersion": 15085.440841
       },
       "fields": {
-        "al26_rel": {
+        "cluster_fuv_g0": {
           "dist": {
-            "median": 0.3,
+            "median": 1000.0,
             "sigma_dex": 0.7,
             "type": "log-normal"
           },
           "from": "draw",
           "version": 1
         },
-        "alpha_fe": {
+        "population": {
+          "field": "cohort.population",
+          "from": "inherit"
+        },
+        "star.alpha_fe": {
           "dist": {
             "hi": 0.6,
             "lo": -0.2,
@@ -1091,16 +1095,7 @@
           "from": "draw",
           "version": 1
         },
-        "birth_time_s": {
-          "dist": {
-            "hi": 4.3549488e+17,
-            "lo": 4.0393728e+17,
-            "type": "uniform"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "c_o": {
+        "star.c_o": {
           "dist": {
             "hi": 1.5,
             "lo": 0.1,
@@ -1111,26 +1106,7 @@
           "from": "draw",
           "version": 1
         },
-        "cluster_fuv_g0": {
-          "dist": {
-            "median": 1000.0,
-            "sigma_dex": 0.7,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "cluster_mass_msun": {
-          "dist": {
-            "alpha": 1.0,
-            "hi": 100000.0,
-            "lo": 10.0,
-            "type": "power-law"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "feh": {
+        "star.feh": {
           "dist": {
             "hi": 0.7,
             "lo": -4.0,
@@ -1141,16 +1117,7 @@
           "from": "draw",
           "version": 1
         },
-        "k40_rel": {
-          "dist": {
-            "median": 1.0,
-            "sigma_dex": 0.1,
-            "type": "log-normal"
-          },
-          "from": "draw",
-          "version": 1
-        },
-        "mg_si": {
+        "star.mg_si": {
           "dist": {
             "hi": 2.0,
             "lo": 0.5,
@@ -1161,11 +1128,44 @@
           "from": "draw",
           "version": 1
         },
-        "population": {
-          "field": "cohort.population",
-          "from": "inherit"
+        "system.al26_relative": {
+          "dist": {
+            "median": 0.3,
+            "sigma_dex": 0.7,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
         },
-        "r_process_rel": {
+        "system.birth": {
+          "dist": {
+            "hi": 4.3549488e+17,
+            "lo": 4.0393728e+17,
+            "type": "uniform"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.birth_cluster_mass": {
+          "dist": {
+            "alpha": 1.0,
+            "hi": 1.988409870698051e+35,
+            "lo": 1.988409870698051e+31,
+            "type": "power-law"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.k40_relative": {
+          "dist": {
+            "median": 1.0,
+            "sigma_dex": 0.1,
+            "type": "log-normal"
+          },
+          "from": "draw",
+          "version": 1
+        },
+        "system.r_process_relative": {
           "dist": {
             "median": 1.0,
             "sigma_dex": 0.15,
@@ -1187,8 +1187,8 @@
       "pins_count_toward": true,
       "tier": "cohort",
       "uncertainty": {
-        "al26_rel": 0.7,
-        "feh": 0.15
+        "star.feh": 0.15,
+        "system.al26_relative": 0.7
       }
     }
   ],

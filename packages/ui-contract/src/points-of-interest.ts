@@ -60,8 +60,9 @@ export function poisFromPlaces(facts: Readonly<Record<string, Readonly<Record<st
       address,
       kind: typeof kind === "string" && kind ? kind : PLACE_KINDS[0],
       name: typeof name === "string" && name ? name : null,
-      lat_deg: lat,
-      lon_deg: lon,
+      // Kept in radians (fact table, FR1); the map counts degrees.
+      lat_deg: (lat * 180) / Math.PI,
+      lon_deg: (lon * 180) / Math.PI,
       size_m: typeof size === "number" && size > 0 ? size : 0,
       notable: true,
       from: "place",
