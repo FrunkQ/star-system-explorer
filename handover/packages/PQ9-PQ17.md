@@ -220,3 +220,6 @@ does not fade (red sulphur relaxes to yellow over months to years, Carlson et al
 over the sphere, where Io's persistent hot spots favour low latitudes and its outbursts 40 to 65 degrees (de Kleer and
 de Pater 2016): the tidal heating pattern would place them. The vent facts are new names for the fact registry.
 Not seen in True or on a real GPU.
+
+Goldens: core `contract.jsonl` line 161 (a survey of Earth now lists its active vents, quiet ones under its water,
+and their new-lava floors), area goldens ground and landforms. Core lane after PR 1141 (coordinator, 10 Dec 23:52).
