@@ -149,9 +149,10 @@
   // A station's picture (renderer station-design.ts): built from its description, kept as `construct.design`; shown
   // in the same Picture panel as a ship's.
   const isStation = (c: PlayerSubject) => (templateOf(c, templates)?.kind ?? kindOf(c.address)) === "station";
+  // Kept as an object (the fact table's map shape), as a ship's build is; readers also take an older JSON text.
   async function setDesign(r: unknown) {
     if (!current || !gm || ws.desk !== "build") return;
-    const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: JSON.stringify(r), at_yr: ws.campaign_now_yr ?? ws.now_yr });
+    const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: r as Json, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = res.status === "applied" ? null : res.status === "refused" ? res.reason : "Sent to the game master.";
   }
   async function setFact(field: string, raw: string, was: unknown) {
