@@ -157,10 +157,10 @@
             "describes": "how it drives: the planner's fastest, balanced or fuel-saving course"
           },
           {
-            "id": "orders.max_leg_days",
+            "id": "orders.max_leg",
             "shape": "number",
-            "range": [0.0, 1e9],
-            "unit": "d",
+            "range": [0.0, 8.64e13],
+            "unit": "s",
             "tier": "surveyed",
             "writers": ["gm"],
             "describes": "the longest leg it takes, waiting included; longer, it does not fly and says why"

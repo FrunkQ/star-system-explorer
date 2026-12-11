@@ -1637,7 +1637,7 @@
     if (!subject || !mayMark || !ctx) return "Only the game master marks places.";
     const body = subject.address;
     const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
-    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": at.lat, "place.lon": at.lon } } });
+    const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 } } });
     if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
     // A made place has no date (it is there at every time the map is read), so its name is not dated either.
     const named = await ctx.session.send({ kind: "rename", address, layer: "common", text: name, at_yr: 0 });

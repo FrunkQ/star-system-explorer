@@ -418,6 +418,14 @@
       ]
     },
     {
+      "key": "facts",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "both",
+      "floor": null,
+      "about": "Fact names a pack adds to the fact table (FR1): meaning, SI unit, shape and stability. A name already in the table is refused."
+    },
+    {
       "key": "files",
       "rule": "by_id",
       "physics": true,

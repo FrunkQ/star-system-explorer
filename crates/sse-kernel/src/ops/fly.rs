@@ -468,7 +468,8 @@ impl Kernel {
                 .map_or(2, |h| h.clamp(1.0, 8.0) as usize);
             let drive = kept_json(u, &reg, c, "orders.drive", at_s)
                 .and_then(|v| v.as_str().map(str::to_string));
-            let max_leg_days = kept_number(u, &reg, c, "orders.max_leg_days", at_s);
+            // Kept in seconds (fact table); the planner counts days.
+            let max_leg_days = kept_number(u, &reg, c, "orders.max_leg", at_s).map(|s| s / DAY_S);
             let home = kept_json(u, &reg, c, "orders.home", at_s)
                 .and_then(|v| v.as_str().map(str::to_string));
             (stops, made, looped, horizon, drive, max_leg_days, home)

@@ -44,7 +44,8 @@ GM could write any name.
 - **Test helper:** the Sol sheet's degrees now go in as radians in `universe_pack_tests::sol_with`.
 - **GM card edits:** a card row's edit (`a_au`, `mass_earth`, `surface_k`) went into the save under the
   display name, in display units. It now goes in as the fact it shows, in SI
-  (`ui-contract` `intent.ts` `factOfSceneField`).
+  (`ui-contract` `intent.ts` `factOfSceneField`, applied by the session before `send_intent`, since
+  the kernel now builds the request from the intent).
 - **Players' side:** the shipped player data pack, its vocabularies, the player screens and the
   Atlas editions and notes named `mass_kg`, `kind`, `size_class`, `luminosity_w`, `hazards`, which
   production never stores; they now name `body.mass`, `body.kind`, `body.size_label`,
@@ -53,6 +54,18 @@ GM could write any name.
 - **Bare names:** `class` (the GM's class word) joins `name`, `parent`, `withdrawn` and
   `description` as an undotted name. An imported save (`import_chronicle`) is not gated: its events
   were written elsewhere.
+
+## Re-run on main after PR 1027 (11 Dec)
+Main merged into the branch; main's goldens taken, then re-blessed. The script renamed what main
+added (`campaign.now_s`, `system.birth_s`, `system.age_shift_myr`, `time.j2000_from_present_s` to
+`time.j2000_from_present`, `surface.charted_m`, `life.born_s`, `fuel.*_t`). By hand:
+- **Fly plans:** `fly` wrote each leg's planned tank level in tonnes into `fuel.propellant`, which
+  holds kg; now converted. `orders.max_leg_days` (kept kind, unit `d`, which no reader knows) is
+  `orders.max_leg` in seconds.
+- **Hand-made places:** `place.lat`/`place.lon` were written in degrees; now radians (the surface
+  view converts on the way in and the places list on the way out). Rows added for `place.*`,
+  `feature.kind` and `surface.heights` (measured heights id).
+- Hooks and universe pack generators printed the old `rules` key and stopped after one pack; fixed.
 
 ## Goldens moved, and why
 Every move is a rename or an SI conversion of stored facts (names are inside hashed events), or a
@@ -68,4 +81,5 @@ draw keyed by a renamed field; no physics changed except the faults above.
 
 ## Not done here
 - Op answer fields (`a_au`, `mass_kg` in responses): op table thread, DR2 and DR9a.
-- Generator epoch: raised when this lands on a main that has the epoch file (identity thread).
+- Generator epoch: main has no epoch files yet (11 Dec). The field draw and identity PR adds them and
+  re-blesses after this one, so its first epoch file covers this golden move (told to that thread).
