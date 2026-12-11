@@ -371,13 +371,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // The stars (True): points on the dome, each its light over one pixel's solid angle, dimmed by the air along its
   // line of sight, added to the sky so a lit sky hides them and a dark one shows them.
+  // The most a single point may add, under half float's largest number with room for the glare to add to it.
+  const STAR_POINT_MAX = 3e4; // not-sheet: a display buffer's range, not physics
   const uStarScale = uniform(1);
   const starMat = new PointsNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
   starMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
     const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(select(d.z.lessThan(0), float(0), float(1)));
-    return vec4(c, 1);
+    // The finish draws into half floats (finish.ts), which overflow past 65504: a world as bright as the Moon under
+    // a night-opened eye would become infinite and draw black. Held under it, it saturates to white as it should.
+    return vec4(min(c, vec3(STAR_POINT_MAX)), 1);
   })();
   const starGeom = new BufferGeometry();
   const stars = new Points(starGeom, starMat);

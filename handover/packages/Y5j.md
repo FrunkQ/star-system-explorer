@@ -31,10 +31,18 @@ had a press handler, so a press there did nothing. A gap, not a regression.
 - **HUD ticks on the ground** (`surface/src/controls.ts` `hudElements`): "Readouts" (what the ground HUD showed) and
   "Worlds in the sky" (a name beside each world seen), on the one HUD pick-list beside the HUD switch.
 
+- **Overflow fix in Land's star draw** (`gpu-surface.ts` `STAR_POINT_MAX`): a point as bright as the Moon under a
+  night-opened eye passed half float's range in the finish and drew black; it is held just under it, so it saturates
+  to white.
+
 ## Checks
 `packages/renderer/test/sky-press.test.ts`: the press takes the brightest in reach and opens at the light; the full Moon
 from the equator at midnight is overhead, fully lit, within a factor of three of the real one's light and 0.52° across;
 a new moon sits on the sun's direction from the same turn; colour words.
+`tests/ui/sky-press-ground.e2e.mjs` (in CI): the sample Sol's Earth at night in True, a grid of presses opens a star's
+card ("An orange K star, a double, 687 ly away ... Uncharted"), the state hash does not move, the target sits on the
+star; the "Worlds in the sky" tick names the Moon, and unticking takes the name away. Seen headless; shots in project
+files `sse4/handover-screens/Y5j-screens/`. A real-GPU look on the PC is still owed.
 
 ## Not done
 - A lit disc for a world wider than a few pixels (Jupiter from its moons is a point); each world's own colour (system-3d's

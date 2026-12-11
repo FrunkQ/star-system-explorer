@@ -218,6 +218,8 @@ jobs:
       - run: node tests/ui/settle-kit.e2e.mjs
       - run: node tests/ui/deck-folds.e2e.mjs
       - run: node tests/ui/aurora.e2e.mjs --screens ui-screens
+      # A press on a star, planet or moon in Land's night sky (Y5j): the one sky card, nothing kept; the HUD names worlds.
+      - run: node tests/ui/sky-press-ground.e2e.mjs --screens ui-screens
       - run: node tests/ui/composite.e2e.mjs --screens ui-screens
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
       - run: node tests/ui/black-hole.e2e.mjs --screens ui-screens

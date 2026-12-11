@@ -1100,8 +1100,8 @@
     skyHit = null;
   });
   const skyProject = $derived(w > 0 && h > 0 ? lookProjection({ forward: [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)], up: [0, 0, 1], fovY: LAND_FOV, width: w, height: h }) : null);
-  /** Whether the near ground leaves a direction open to the sky from the eye (a march over the near patch, with the
-   * world's curve taking the ray up off it); the far ground beyond the patch is not looked at. */
+  /** Whether the near ground leaves a direction open to the sky from the eye (a march over the near patch, the ground
+   * falling away by the world's curve); the far ground beyond the patch is not looked at. */
   function skyOpen(d: readonly [number, number, number]): boolean {
     if (!near || !world) return d[2] > 0;
     const e = eyeNow;
@@ -1109,8 +1109,9 @@
     for (let t = 10; t <= 2 * NEAR_HALF; t *= 1.12) {
       const x = e[0] + d[0] * t;
       const y = e[1] + d[1] * t;
-      if (Math.abs(x) > NEAR_HALF || Math.abs(y) > NEAR_HALF) break;
-      if (groundAt(x, y).z > e[2] + d[2] * t - (t * t) / (2 * R)) return false;
+      if (Math.abs(x) > near.half_m || Math.abs(y) > near.half_m) break;
+      // The ground as drawn falls away from the eye's level by the world's curve (surface-patch.ts groundMesh).
+      if (groundAt(x, y).z - (t * t) / (2 * R) > e[2] + d[2] * t) return false;
     }
     return true;
   }
@@ -1782,7 +1783,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={skyDown} onpointerup={skyUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit ? skyHit.i : undefined}>
+    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={skyDown} onpointerup={skyUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground data-sky-pressed={skyHit ? skyHit.i : undefined} data-sky-worlds={siteBodies.length ? siteBodies.map((b) => `${b.name}:${b.dir[2] > 0 ? "up" : "down"}`).join(",") : undefined}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#each skyNames as n (n.id)}<span class="sky-name" style="left: {n.x}px; top: {n.y}px" data-sky-name={n.id}>{n.name}</span>{/each}
