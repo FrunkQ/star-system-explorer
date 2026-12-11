@@ -108,6 +108,10 @@ pub const MATERIALS: [&str; 9] = [
 ];
 pub const COVERS: [&str; 5] = ["none", "water", "magma", "hydrocarbon", "ice"];
 
+/// L7: the least measured ice thickness drawn as an ice sheet's cover, m: thinner is the bicubic read's fringe at a
+/// sheet's edge on a map of 2 to 5 km cells, not ice the map holds.
+const MEASURED_ICE_COVER_M: f64 = 20.0;
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub address: Address,
@@ -2008,6 +2012,14 @@ impl Atlas {
                     .and_then(|x| COVERS.iter().position(|y| *y == x))
                 {
                     cov = ci as u8;
+                }
+            }
+        }
+        // A real world's measured ice sheet (L7, Earth's ETOPO ice) covers its bedrock: the ground is the ice.
+        if !liquid {
+            if let Some(mw) = &self.measured {
+                if mw.grounded_ice_m(d, mw.top()) >= MEASURED_ICE_COVER_M {
+                    cov = 4;
                 }
             }
         }

@@ -25,7 +25,33 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
             );
             assert_eq!(lv.tile_count(), 6 << (2 * l), "{id} level {l}: every tile");
         }
+        assert_eq!(e.ice_sums.len(), e.ice_files.len(), "{id}: one ice total per level");
+        for (l, want) in e.ice_sums.iter().enumerate() {
+            let lv = mw.ice_level(l as u8).expect("ice level held");
+            assert_eq!(lv.sum(), *want, "{id} ice level {l} decodes to other thicknesses than were packed");
+        }
     }
+}
+
+/// Earth's heights are bedrock; its ice sheets stand on them (NOAA ETOPO 2022, surface minus bed). Greenland's
+/// Summit (72.58 N, 38.46 W) is about 3,200 m up on ice about 3,000 m thick, with rock near sea level beneath; the
+/// East Antarctic plateau near Dome A (80.37 S, 77.35 E) stands over 3,500 m on ice; Vostok's lake basin
+/// (77.5 S, 106 E) lies under ice over 3,000 m; the Ross Ice Shelf (81 S, 175 W) floats, so the ground there is
+/// the sea floor; the Sahara has no ice. Without the ice map Summit reads its bedrock, under 1,500 m, and fails.
+#[test]
+fn earths_ice_sheets_stand_on_its_bedrock() {
+    let earth = load("earth").unwrap();
+    let summit = dir(72.58, -38.46);
+    let (bed, ice, top) = (earth.bed_height(summit, 1), earth.ice_m(summit, 1), earth.height(summit, 1));
+    assert!(ice > 2_500.0, "Summit's ice {ice} m");
+    assert!(bed < 1_500.0, "Summit's bedrock {bed} m");
+    assert!(top > 2_900.0 && top < 3_500.0, "Summit's ice surface {top} m");
+    assert!(earth.height(dir(-80.37, 77.35), 1) > 3_500.0, "Dome A");
+    assert!(earth.grounded_ice_m(dir(-77.5, 106.0), 1) > 3_000.0, "Vostok");
+    let ross = dir(-81.0, -175.0);
+    assert!(earth.ice_floats(ross, 1), "the Ross Ice Shelf floats");
+    assert!(earth.height(ross, 1) < 0.0, "under the Ross Ice Shelf is sea");
+    assert_eq!(earth.ice_m(dir(23.0, 12.0), 1), 0.0, "no ice in the Sahara");
 }
 
 #[test]

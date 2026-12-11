@@ -26,6 +26,9 @@
    "datum": "mean sea level; the oceans' floors are measured depths",
    "made_from": "AWS Terrain Tiles zoom 4 GeoTIFF (ETOPO1 and GMTED2010 at this zoom), mosaicked to 8192 x 4096 simple cylindrical; beyond 85.05 degrees of latitude (Web Mercator's edge) the nearest measured row",
    "files": ["packs/base-sol/ground/earth-L0.srg", "packs/base-sol/ground/earth-L1.srg"],
+   "ice_files": ["packs/base-sol/ground/earth-ice-L0.srg", "packs/base-sol/ground/earth-ice-L1.srg"],
+   "ice_made_from": "NOAA ETOPO 2022 (v1, 60 arc-second) ice surface minus bedrock, NOAA National Centers for Environmental Information (2022), doi:10.25921/fd45-gt74, public domain: averaged to 4 arc-minutes, cells whose ice surface lies below sea level set to none (where the two grids disagree about the sea floor). The heights stay the bedrock; the kernel's ground is bedrock plus grounded ice, and ice that floats (shelves) leaves the sea open beneath (measured.rs floats). Thickness under a shelf also counts the water beneath it.",
+   "ice_sums": [20385846, 83375806],
    "sums": [-979545684, -3915799756]
   },
   "mars": {

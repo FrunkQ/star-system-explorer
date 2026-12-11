@@ -223,6 +223,8 @@ pub struct Measured {
     /// its radius; empty where the table names none.
     plains: Vec<([f64; 3], f64)>,
     plains_rule: Option<LavaPlains>,
+    /// The measured ice sheet's thickness on the same grid, level 0 first (`ice_files`); empty without one.
+    ice: Vec<Level>,
 }
 
 /// L7: a real world's lava plains (the Moon's maria, Mercury's smooth plains). The map's heights carry no rock, and
@@ -301,6 +303,7 @@ impl Measured {
             levels,
             plains: vec![],
             plains_rule: None,
+            ice: vec![],
         })
     }
 
@@ -315,8 +318,72 @@ impl Measured {
 
     /// The measured height at a direction, metres, read from level `level` (capped at the finest held),
     /// bilinear between that level's sample centres. At a sample centre of that level it is the stored value.
+    /// On a world with a measured ice sheet (Earth) this is the grounded ice's surface: the bedrock plus the ice
+    /// on it ([`Measured::bed_height`] and [`Measured::ice_m`] read the two apart). Where the ice floats (an ice
+    /// shelf, [`Measured::ice_floats`]) the ground is the sea floor under it: the sea is open to the climate, which
+    /// freezes it as it would any polar sea.
     pub fn height(&self, d: [f64; 3], level: u8) -> f64 {
-        let lv = &self.levels[(level.min(self.top())) as usize];
+        let bed = self.bed_height(d, level);
+        let ice = self.ice_m(d, level);
+        if floats(bed, ice) {
+            bed
+        } else {
+            bed + ice
+        }
+    }
+
+    /// Whether the measured ice at a direction floats: it is too thin for its weight to reach the sea floor
+    /// (an ice shelf, such as the Ross or Ronne).
+    pub fn ice_floats(&self, d: [f64; 3], level: u8) -> bool {
+        floats(self.bed_height(d, level), self.ice_m(d, level))
+    }
+
+    /// The grounded ice sheet's thickness at a direction, metres: 0 where there is none or it floats.
+    pub fn grounded_ice_m(&self, d: [f64; 3], level: u8) -> f64 {
+        let ice = self.ice_m(d, level);
+        if floats(self.bed_height(d, level), ice) {
+            0.0
+        } else {
+            ice
+        }
+    }
+
+    /// The measured bedrock at a direction, metres (the ground under any ice sheet), as [`Measured::height`].
+    pub fn bed_height(&self, d: [f64; 3], level: u8) -> f64 {
+        sample(&self.levels, self.top(), d, level)
+    }
+
+    /// The ice map's level `l`, if it has one.
+    pub fn ice_level(&self, l: u8) -> Option<&Level> {
+        self.ice.get(l as usize)
+    }
+
+    /// The measured ice sheet's thickness at a direction, metres (0 where there is none, or no ice map), read at
+    /// `level` capped at the ice map's finest.
+    pub fn ice_m(&self, d: [f64; 3], level: u8) -> f64 {
+        match self.ice.last() {
+            None => 0.0,
+            Some(top) => sample(&self.ice, top.level, d, level).max(0.0),
+        }
+    }
+}
+
+/// Glacier ice over sea water (Cuffey and Paterson 2010: ice 917, sea water 1028 kg/m^3).
+const ICE_OVER_SEA: f64 = 917.0 / 1028.0;
+
+/// Whether ice this thick over ground this high floats: its weight is less than the sea water it would displace
+/// down to the floor. The map's "surface minus bed" under a shelf also counts the water beneath it, so a shelf's
+/// thickness reads high; the test still holds, as a shelf's ice surface stands only a tenth of its thickness above
+/// the sea while the floor lies hundreds of metres down.
+fn floats(bed_m: f64, ice_m: f64) -> bool {
+    ice_m > 0.0 && bed_m < 0.0 && ice_m * ICE_OVER_SEA < -bed_m
+}
+
+/// A chain of levels read at a direction, metres, from level `level` capped at `top`: bicubic between the level's
+/// sample centres, passing through each.
+fn sample(levels: &[Level], top: u8, d: [f64; 3], level: u8) -> f64 {
+    {
+        let lv = &levels[(level.min(top)) as usize];
         let s = lv.samples as f64;
         let n = (1u64 << lv.level) as f64 * s;
         let (f, u, v) = face_of(d);
@@ -360,6 +427,9 @@ impl Measured {
         };
         cr(row(j0 - 1.0), row(j0), row(j0 + 1.0), row(j0 + 2.0), fy)
     }
+}
+
+impl Measured {
 
     /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
     /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
@@ -436,6 +506,16 @@ pub struct GroundEntry {
     /// told apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lava_plains: Option<LavaPlains>,
+    /// The ice sheet's thickness on the same grid, level files level 0 first, as on-demand built-in paths: the
+    /// heights are bedrock and the ground is the ice's surface on it. Empty where the map has no ice under it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ice_files: Vec<String>,
+    /// Where the ice map comes from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ice_made_from: String,
+    /// The packing script's total of every decoded ice thickness, per level (the decoding check).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ice_sums: Vec<i64>,
     /// The world's IAU place names (`scripts/build-iau-names.py`), an on-demand path; None where the IAU names
     /// nothing (Earth's places are not the IAU's to name).
     #[serde(default)]
@@ -571,6 +651,13 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             None => missing.push(p.clone()),
         }
     }
+    let mut ice = vec![];
+    for p in &e.ice_files {
+        match sse_builtin::bytes(p) {
+            Some(b) => ice.push(b),
+            None => missing.push(p.clone()),
+        }
+    }
     let units = match &e.lava_plains {
         None => None,
         Some(_) => match names(id) {
@@ -587,6 +674,10 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     }
     let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files).map_err(Need::Bad)?;
     mw.world = id.to_string();
+    for b in &ice {
+        let l = decode_level(b, mw.ice.last()).map_err(Need::Bad)?;
+        mw.ice.push(l);
+    }
     if let (Some(rule), Some(units)) = (&e.lava_plains, units) {
         // A unit's circle on the sphere: its centre and the cosine of its angular radius (the Gazetteer's diameter
         // over the radius it is measured on).
