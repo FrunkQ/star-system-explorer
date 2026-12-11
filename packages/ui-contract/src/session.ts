@@ -1324,7 +1324,8 @@ export class Session implements ViewSession {
     if (intent.kind !== "set_value") return { status: "refused", reason: "a what-if branch takes value edits only" };
     const bad = checkIntent(intent);
     if (bad) return { status: "refused", reason: bad };
-    const edit = { address: intent.address, field: intent.field, value: intent.value, occurred_at_s: yearsToSeconds(intent.at_yr), impossible: intent.impossible ?? false };
+    const kept = factOfSceneField(intent.field, intent.value);
+    const edit = { address: intent.address, field: kept.field, value: kept.value, occurred_at_s: yearsToSeconds(intent.at_yr), impossible: intent.impossible ?? false };
     const r = await this.#call({ op: "branch_set", branch, edit } as unknown as Json);
     if (r.type === "authored") return { status: "applied", event_id: String(r.event_id), state_hash: String(r.state_hash), affected: r.affected as string[] };
     return { status: "error", code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };

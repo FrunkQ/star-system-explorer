@@ -782,12 +782,7 @@ impl Importer {
                         self.set(&sa, &format!("v3.node.{k}"), v.clone(), Evidence::Authored)
                     }
                     "position" => {
-                        self.set(
-                            &sa,
-                            "map.position",
-                            v.clone(),
-                            Evidence::Authored,
-                        );
+                        self.set(&sa, "map.position", v.clone(), Evidence::Authored);
                         self.carried("map positions", 1);
                     }
                     "viewport" | "time" => {
