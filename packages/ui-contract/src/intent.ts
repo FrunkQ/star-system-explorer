@@ -255,7 +255,8 @@ export function stackFor(i: Intent, stack: { opening: readonly unknown[]; added:
 /**
  * The chart room's card rows name figures in display units (`a_au`, `mass_earth`): a display model, read from the
  * fact table's SI facts (ui-contract clip.ts). An edit of such a row is kept as the fact it shows, in SI (FR1, the
- * fact name registry); the kernel refuses a name the table lacks. Any other field passes through as it is.
+ * fact name registry; the session maps it before sending); the kernel refuses a name the table lacks. Any other field
+ * passes through as it is.
  */
 const SCENE_FACTS: Readonly<Record<string, { fact: string; scale?: number }>> = {
   a_au: { fact: "orbit.semi_major_axis", scale: constant("au") },

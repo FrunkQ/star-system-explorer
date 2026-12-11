@@ -282,7 +282,7 @@ def write(rel, doc):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     o = doc["provides"]["other"]
-    print(f"wrote {out}: {len(o['templates']['templates'])} templates, {len(o['rules'])} labels, {len(o['dressing']['rules'])} dressing rules")
+    print(f"wrote {out}: {len(o['templates']['templates'])} templates, {len(o['tag_rules'])} labels, {len(o['dressing']['rules'])} dressing rules")
 
 
 write("packs/near-future/pack.json", pack(

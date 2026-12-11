@@ -119,7 +119,7 @@ pub struct SystemSpec {
     /// The star's age now, Myr.
     pub age_myr: f64,
     /// The universe second the star was born: whole seconds from the
-    /// origin on the one axis (time design section 4, `system.birth_s`).
+    /// origin on the one axis (time design section 4, `system.birth`).
     /// Read from digits too, so a web page can hand it back exact.
     #[serde(deserialize_with = "sse_core::time::whole_seconds")]
     pub birth_s: i64,

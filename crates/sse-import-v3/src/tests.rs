@@ -334,7 +334,7 @@ fn imported_system_gains_a_reconstructed_history() {
 fn hydrosphere_and_pressure_become_facts() {
     let im = imported();
     let e = "u:v3-synthetic-sol/sys:@sn-sol/body:@earth";
-    let oceans = fact(&im, e, "body.surface_water_oceans")
+    let oceans = fact(&im, e, "hydrosphere.water_mass")
         .value
         .as_f64()
         .unwrap();

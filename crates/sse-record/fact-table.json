@@ -309,7 +309,7 @@
     {"id": "thing.kept_by", "shape": "text", "stability": "settled", "describes": "what keeps it", "owner": "collapse engine"},
     {"id": "thing.key_version", "shape": "number", "unit": "1", "stability": "settled", "describes": "version of its key", "owner": "collapse engine"},
     {"id": "thing.level", "shape": "text", "stability": "settled", "describes": "which collapse level a thing is", "owner": "collapse engine"},
-    {"id": "time.j2000", "shape": "number", "unit": "s", "on": ["star"], "stability": "settled", "describes": "universe time of J2000"},
+    {"id": "time.j2000_from_present", "shape": "number", "unit": "s", "on": ["star"], "stability": "settled", "describes": "J2000.0 TT in seconds after the universe's present (0 for the real Sol)", "owner": "time pipeline"},
     {"id": "universe.home_halo", "shape": "ref", "on": ["u"], "stability": "internal", "describes": "the home galaxy's halo"},
     {"id": "v3.**", "shape": "any", "stability": "internal", "describes": "a V3 field the importer kept but nothing reads yet"},
     {"id": "withdrawn", "shape": "flag", "stability": "settled", "describes": "taken out of the universe by an edit (it stays in the history)"}

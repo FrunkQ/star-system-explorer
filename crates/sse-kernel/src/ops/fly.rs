@@ -217,7 +217,7 @@ impl Kernel {
 
         // The slack, and the stop count its draws start from.
         let reg = self.observe.record.clone();
-        let tank_kind = reg.get("fuel.propellant_t").is_some();
+        let tank_kind = reg.get("fuel.propellant").is_some();
         let (slack, slack_from, made, seed) = {
             let u = self.universe()?;
             let (d, from) = discipline_of(u, &reg, &c, at_s);
@@ -292,7 +292,9 @@ impl Kernel {
             let mut tanks = serde_json::Map::new();
             if tank_kind {
                 if let Some(left) = verdict["stops"][i]["propellant_left_t"].as_f64() {
-                    tanks.insert("fuel.propellant_t".into(), left.max(0.0).into());
+                    // The verdict counts tonnes; the kept level holds kg (fact table).
+                    let kg = left.max(0.0) * crate::budgets::KG_PER_T;
+                    tanks.insert("fuel.propellant".into(), kg.into());
                 }
             }
             legs.push(serde_json::json!({

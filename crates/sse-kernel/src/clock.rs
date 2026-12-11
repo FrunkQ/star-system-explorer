@@ -9,7 +9,7 @@
 //! - the campaign time elapsed since the universe's present (the campaign's
 //!   now minus `present_s`): "make this the campaign's now" moves the clock,
 //!   so every system is that much older;
-//! - its own `system.age_shift_myr` (authored): "make this system this old,
+//! - its own `system.age_shift` (authored): "make this system this old,
 //!   today" leaves the clock alone and moves this star's birth earlier (or
 //!   later) instead, with a reconstructed origin (`system.origin`) so the
 //!   universe corrects itself around the tweak.

@@ -797,10 +797,10 @@ pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
 
 /// The written fact of a system's birth: whole seconds from the origin
 /// (time design section 4).
-pub const BIRTH_FIELD: &str = "system.birth_s";
+pub const BIRTH_FIELD: &str = "system.birth";
 
 /// The universe second a system was born (time design section 4,
-/// `system.birth_s`). A screen reads a star's age at a date as the date
+/// `system.birth`). A screen reads a star's age at a date as the date
 /// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
     Some(spec.birth_s)
@@ -817,7 +817,7 @@ pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
 /// Its present (the date its facts describe) is the real-sky anchor its
 /// star carries (the anchor fact: a measured system's `system.age` is its age
 /// at that date), else the universe's present (`present_s`); birth is that
-/// minus `system.age` in whole years unless `system.birth_s` is written.
+/// minus `system.age` in whole years unless `system.birth` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;

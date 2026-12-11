@@ -75,7 +75,7 @@ import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type 
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
 import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut } from "./present.ts";
-import { carriedOp, checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
+import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
@@ -1232,7 +1232,10 @@ export class Session implements ViewSession {
   // sent together (a flight log entry and a tank level) must not interleave, or the players' copy replays them in a
   // different order from the one the hashes were taken in and falls out of step.
   #applying: Promise<unknown> = Promise.resolve();
-  #apply(intent: Intent, replay = false): Promise<IntentResult> {
+  #apply(asked: Intent, replay = false): Promise<IntentResult> {
+    // A chart-room card row (`a_au`, `mass_earth`) is kept as the SI fact it shows (FR1): the kernel refuses names
+    // the fact table lacks.
+    const intent: Intent = asked.kind === "set_value" ? { ...asked, ...factOfSceneField(asked.field, asked.value) } : asked;
     const run = this.#applying.then(async () => {
       // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
       // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the

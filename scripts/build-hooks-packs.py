@@ -194,7 +194,7 @@ def write(rel, doc):
     out = ROOT / rel
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
-    print(f"wrote {out}: {len(doc['provides']['other']['rules'])} rules")
+    print(f"wrote {out}: {len(doc['provides']['other']['tag_rules'])} rules")
 
 
 access_tags = [{"id": r["tag"], "label": r["tag"].split(".", 1)[1].replace("-", " "), "group": "access",

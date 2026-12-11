@@ -72,7 +72,7 @@
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "time.j2000_from_present_s": {
+        "time.j2000_from_present": {
          "v": 0,
          "unit": "s",
          "src": "sse-sol-clock",
@@ -162,7 +162,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 500.0,
          "unit": "m",
          "src": "mdis-166m",
@@ -317,7 +317,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 400.0,
          "unit": "m",
          "src": "saunders1992",
@@ -498,7 +498,7 @@
          "src": "iers2010",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/earth-orientation.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 30.0,
          "unit": "m",
          "src": "sentinel2",
@@ -588,7 +588,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 300.0,
          "unit": "m",
          "src": "lroc-wac-100m",
@@ -758,7 +758,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 15.0,
          "unit": "m",
          "src": "dickson2024",
@@ -1488,7 +1488,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-io-1km",
@@ -1626,7 +1626,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-callisto-1km",

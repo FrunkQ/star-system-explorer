@@ -4150,7 +4150,7 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
-    /// Set the campaign's now (`campaign.now_s` on the universe root, a
+    /// Set the campaign's now (`campaign.now` on the universe root, a
     /// `time.campaign_now` event). It moves forwards or back. Moving it
     /// forwards runs every program due by the new now (RO2: a `wake_s` at
     /// or before it), in order of time then address, each at its own wake

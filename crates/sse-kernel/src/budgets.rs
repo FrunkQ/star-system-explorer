@@ -24,7 +24,7 @@ pub fn tank_kind(tank: Option<&str>) -> Result<&'static str, Response> {
 
 /// Kilograms in a tonne. The kept fuel levels hold kg (the fact table's
 /// SI); these ops still take and answer tonnes, converted here.
-const KG_PER_T: f64 = 1000.0;
+pub(crate) const KG_PER_T: f64 = 1000.0;
 
 /// A kept fuel level in tonnes (the record holds kg).
 fn level_t(v: Option<&Value>) -> Option<f64> {

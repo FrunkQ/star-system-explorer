@@ -634,7 +634,7 @@ def composition_facts(pid, src):
     return out
 
 
-# GU3d: how finely each world is charted, as `surface.charted_m`: generated
+# GU3d: how finely each world is charted, as `surface.charted`: generated
 # features this size or larger start known on a catalogued world (the labels'
 # `known`); smaller ones wait to be found. About three pixels of the best
 # near-global image mosaic, read from each mosaic's catalogue page (6 Dec
@@ -703,7 +703,7 @@ def charted_facts(pid):
     if pid not in CHARTED:
         return {}
     v, src, note = CHARTED[pid]
-    return {"surface.charted_m": val(v, "m", src, note=note)}
+    return {"surface.charted": val(v, "m", src, note=note)}
 
 
 def build():
@@ -717,7 +717,7 @@ def build():
     }}
     sun["values"].update(sol_extra.SUN_AGE)
     sun["values"].update(sun_frame())
-    sun["values"]["time.j2000_from_present_s"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
+    sun["values"]["time.j2000_from_present"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))

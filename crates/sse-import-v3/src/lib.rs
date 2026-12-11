@@ -784,7 +784,7 @@ impl Importer {
                     "position" => {
                         self.set(
                             &sa,
-                            "system.position_map_units",
+                            "map.position",
                             v.clone(),
                             Evidence::Authored,
                         );

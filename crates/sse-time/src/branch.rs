@@ -269,7 +269,7 @@ pub fn look_ahead(
 }
 
 /// Commit a look-ahead: its derived events join the main line. Where "now"
-/// stands is the campaign clock's business (one clock, `campaign.now_s`),
+/// stands is the campaign clock's business (one clock, `campaign.now`),
 /// not a per-system fact.
 pub fn commit(ch: &mut Chronicle, la: &LookAhead) -> Result<ContentHash, String> {
     let sp = &la.request.system;

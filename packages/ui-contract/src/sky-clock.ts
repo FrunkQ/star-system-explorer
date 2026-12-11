@@ -4,7 +4,7 @@
 // A system the kernel holds reports the universe second it was born (`birth_s`); a star's age at a date is the date
 // less that, read for display only. Plain numbers of seconds (pack dates, calendar epochs) count from the universe's
 // present (present.ts), so they stay exact doubles.
-// A real-sky system (base-sol) carries `time.j2000_from_present_s` on its star: how far J2000.0 TT lies from the
+// A real-sky system (base-sol) carries `time.j2000_from_present` on its star: how far J2000.0 TT lies from the
 // universe's present (0 for a universe whose home is the real Sol). Its calendar and the date its door opens on are
 // read from that fact, never typed again.
 import leapDoc from "./leap-seconds.json" with { type: "json" };
@@ -16,7 +16,7 @@ import { ageYears, lookAt } from "./clock.ts";
 import { PRESENT_S, sincePresent } from "./present.ts";
 
 /** The fact on a real-sky system's star that anchors it in universe time (kernel `motion::ANCHOR_FIELD`). */
-export const ANCHOR_FIELD = "time.j2000_from_present_s";
+export const ANCHOR_FIELD = "time.j2000_from_present";
 
 type Clocked = Pick<Workspace, "time" | "birth_s" | "setClock" | "setTime">;
 

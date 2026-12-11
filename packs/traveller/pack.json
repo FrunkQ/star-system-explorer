@@ -10164,7 +10164,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.suite_basic.range_m"
+         "right": "observer.sensor.suite_basic.range"
         },
         "hold_s": 3600
        }
@@ -10193,7 +10193,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.suite_civilian.range_m"
+         "right": "observer.sensor.suite_civilian.range"
         },
         "hold_s": 3600
        }
@@ -10223,7 +10223,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.suite_military.range_m"
+         "right": "observer.sensor.suite_military.range"
         },
         "hold_s": 3600
        }
@@ -10253,7 +10253,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.suite_improved.range_m"
+         "right": "observer.sensor.suite_improved.range"
         },
         "hold_s": 3600
        }
@@ -10284,7 +10284,7 @@
          "if": "compare",
          "left": "pair.distance_m",
          "op": "le",
-         "right": "observer.sensor.suite_advanced.range_m"
+         "right": "observer.sensor.suite_advanced.range"
         },
         "hold_s": 3600
        }

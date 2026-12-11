@@ -789,7 +789,7 @@ fn a_craft_stranded_between_the_stars_drifts_off_any_system() {
         );
     }
     // A craft adrift arrives nowhere, so it leaves no tank levels.
-    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump": 0.0 },
         "state": { "kind": "adrift", "at_pc": [1.0, 0.5, 0.0], "epoch_s": b } });
     let r = ask(
         &mut k,

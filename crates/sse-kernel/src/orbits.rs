@@ -30,7 +30,7 @@ const G: f64 = sse_core::sheet::G;
 pub const MAX_TIMES: usize = 64;
 /// Event kind and root field of the campaign clock.
 pub const CAMPAIGN_NOW: &str = "time.campaign_now";
-pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now_s";
+pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
 /// The campaign's own calendars (a GM's, or a V3 import's), written on the
 /// universe root as one JSON text: `{calendars: [Calendar], shown}`.
 pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
