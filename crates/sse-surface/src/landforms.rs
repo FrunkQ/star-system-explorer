@@ -1038,31 +1038,25 @@ pub fn place(
                 m::atan2(d[1], d[0]).to_degrees(),
             );
             let height_m = r.aspect * dc.size_m * dc.softness;
-            // The place's rock layers (GU3e), the foot's height along the
-            // bedding as ground-beds.ts bedHeight works it.
-            let beds = (c.layer_m.is_finite() && c.layer_m > 0.0).then(|| {
-                let (dip, dd) = (
-                    if c.dip_deg.is_finite() {
-                        c.dip_deg
-                    } else {
-                        0.0
-                    },
-                    if c.dip_dir_rad.is_finite() {
-                        c.dip_dir_rad
-                    } else {
-                        0.0
-                    },
-                );
-                crate::solids::Beds {
-                    seed,
-                    bed_m: c.layer_m,
-                    contrast: c.layer_contrast,
-                    hard_share: c.hard_share,
-                    soluble_share: c.bed_soluble,
-                    foot_s_m: s.height_m
-                        + (x * m::cos(dd) + y * m::sin(dd)) * m::tan(dip.to_radians()),
-                }
+            // The place's rock layers (GU3e) at the foot's own height. Only the
+            // feature's own column is read, so the dip, which tilts beds
+            // across a place, never enters (and nothing here depends on where
+            // the ask stands, so every window places the same features).
+            let beds = (c.layer_m.is_finite() && c.layer_m > 0.0).then_some(crate::solids::Beds {
+                seed,
+                bed_m: c.layer_m,
+                contrast: c.layer_contrast,
+                hard_share: c.hard_share,
+                soluble_share: c.bed_soluble,
+                foot_s_m: s.height_m,
             });
+            // A caprock form stands only where the beds give it a cap over a
+            // soft band; elsewhere nothing is placed here.
+            if let Some(rule) = &r.solid {
+                if !crate::solids::caprock_holds(rule, beds.as_ref(), height_m) {
+                    continue;
+                }
+            }
             let solid = match (&r.solid, &t.solids) {
                 (Some(rule), Some(ss)) => crate::solids::form(
                     rule,
@@ -1085,7 +1079,8 @@ pub fn place(
                 lat_deg: lat,
                 lon_deg: lon,
                 size_m: dc.size_m,
-                height_m,
+                // A caprock form stands to its cap's top.
+                height_m: solid.as_ref().map_or(height_m, |s| s.height_m),
                 facing_rad: dc.facing_rad,
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],

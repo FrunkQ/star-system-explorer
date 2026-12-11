@@ -145,18 +145,45 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             soluble_share: 0.0,
             foot_s_m: 100.0,
         };
-        let (h, cap, soft) = caprock(&b, 18.0).unwrap();
-        assert!(h <= 18.0 + 1e-9 && h > 0.0);
+        let (h, cap, runs) = caprock(&b, 18.0).unwrap();
+        // The cap's top is its hard bed's top, so a feature whose top falls
+        // inside a hard bed stands to that bed's top (at most one bed more).
+        assert!(h <= 18.0 + 2.0 * 1.35 + 1e-9 && h > 0.0, "seed {seed}: {h}");
         if cap > 0.0 {
             seen_capped = true;
-            // The cap is one hard bed, its top the feature's top.
             let at = |z: f64| crate::ground::bed_at(seed, 100.0 + z, 2.0, 0.6, 0.4, 0.0);
-            assert_eq!(at(h - cap / 2.0).hardness, 1.0, "seed {seed}");
-            assert!(cap <= 2.0 * 1.35 + 1e-9, "a cap is one bed: {cap}");
-            // The band under it is soft all through.
-            if soft[1] - soft[0] > 0.1 {
-                assert!(at((soft[0] + soft[1]) / 2.0).hardness < 1.0, "seed {seed}");
-                assert!((soft[1] - (h - cap)).abs() < 1e-9);
+            // The cap is hard rock, top to base.
+            assert_eq!(at(h - 1e-6).hardness, 1.0, "seed {seed}");
+            assert_eq!(at(h - cap + 1e-6).hardness, 1.0, "seed {seed}");
+            assert!((at(h - 1e-6).top_m - 100.0 - h).abs() < 1e-9);
+            // The runs, top down, are weak all through (no bed in them as
+            // strong as the cap) and only such beds lie between them: the
+            // first starts under the cap, the last ends on the foot or on
+            // such a bed.
+            let strong = |z: f64| {
+                let x = at(z);
+                x.hardness >= 1.0 && x.top_m - x.base_m >= cap - 1e-9
+            };
+            let mut above = h - cap;
+            for run in &runs {
+                assert!(
+                    run[1] > run[0] && run[1] <= above + 1e-9,
+                    "seed {seed}: {runs:?}"
+                );
+                let mut z = run[0] + 1e-6;
+                while z < run[1] {
+                    assert!(!strong(z), "seed {seed}: strong bed at {z} in {run:?}");
+                    z = at(z).top_m - 100.0 + 1e-6;
+                }
+                let mut z = run[1] + 1e-6;
+                while z < above {
+                    assert!(strong(z), "seed {seed}: weak bed at {z} between runs");
+                    z = at(z).top_m - 100.0 + 1e-6;
+                }
+                above = run[0];
+            }
+            if let Some(last) = runs.last() {
+                assert!(last[0] < 1e-9 || strong(last[0] - 1e-6), "seed {seed}");
             }
             let solid = form(
                 &r,
@@ -171,6 +198,18 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             )
             .unwrap();
             assert!((solid.cap_m - cap).abs() < 1e-9 && (solid.height_m - h).abs() < 1e-9);
+            // Every run is a band, worn no further than the rock over it holds.
+            assert_eq!(solid.bands.len(), runs.len());
+            for (band, run) in solid.bands.iter().zip(&runs) {
+                assert_eq!(&band.soft_m, run);
+                let lintel = (h - run[1]).max(cap);
+                let holds = (1.0e6 * lintel / (3.0 * 2300.0 * 9.81)).sqrt();
+                assert!(
+                    band.undercut_m <= holds + 0.05 * holds,
+                    "seed {seed}: {band:?}"
+                );
+                assert!(band.undercut_m <= 0.8 * solid.along_m + 1e-9 || solid.arch_m > 0.0);
+            }
             let even = Beds { contrast: 0.0, ..b };
             let flat = form(
                 &r,
@@ -211,5 +250,81 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
     assert_eq!(
         (solid.cap_m, solid.holds_m, solid.undercut_m),
         (0.0, 0.0, 0.0)
+    );
+}
+
+/// Only a caprock form reads its cap from the beds, and it stands only where
+/// they give a cap over a soft band; a sea stack keeps its rule's shares.
+#[test]
+fn only_caprock_forms_read_the_beds() {
+    use crate::solids::{caprock, caprock_holds, Beds};
+    let s = table_settings();
+    let stack = rule("sea-stack");
+    let hoodoo = rule("hoodoo");
+    assert!(!stack.caprock && hoodoo.caprock);
+    let mut held = 0;
+    let mut refused = 0;
+    for seed in 1..60u32 {
+        let b = Beds {
+            seed,
+            bed_m: 2.0,
+            contrast: 0.5,
+            hard_share: 0.4,
+            soluble_share: 0.0,
+            foot_s_m: 50.0,
+        };
+        let keyed = form(
+            &stack,
+            &s,
+            "tower",
+            "basalt",
+            20.0,
+            30.0,
+            9.81,
+            [0.9, 0.5, 1.0],
+            None,
+        )
+        .unwrap();
+        let bedded = form(
+            &stack,
+            &s,
+            "tower",
+            "basalt",
+            20.0,
+            30.0,
+            9.81,
+            [0.9, 0.5, 1.0],
+            Some(&b),
+        )
+        .unwrap();
+        assert_eq!(keyed, bedded, "a sea stack ignores the beds");
+        let (_, cap, runs) = caprock(&b, 18.0).unwrap();
+        if caprock_holds(&hoodoo, Some(&b), 18.0) {
+            held += 1;
+            assert!(cap > 0.0 && !runs.is_empty());
+            let h = form(
+                &hoodoo,
+                &s,
+                "tower",
+                "sediment",
+                6.0,
+                18.0,
+                9.81,
+                [0.9, 0.5, 1.0],
+                Some(&b),
+            )
+            .unwrap();
+            assert!(
+                h.undercut_m > 0.0,
+                "a capped hoodoo over a soft band has a neck: {h:#?}"
+            );
+        } else {
+            refused += 1;
+        }
+    }
+    assert!(held > 0 && refused > 0, "{held} {refused}");
+    assert!(
+        caprock_holds(&hoodoo, None, 18.0),
+        "unbedded ground does not refuse"
     );
 }
