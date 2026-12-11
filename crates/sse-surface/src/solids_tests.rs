@@ -35,6 +35,7 @@ fn an_overhang_never_reaches_past_what_its_cap_holds() {
         18.0,
         9.81,
         [0.9, 0.5, 1.0],
+        None,
     )
     .expect("a hoodoo's sides are cliffs");
     assert_eq!(earth.form, "standing");
@@ -53,6 +54,7 @@ fn an_overhang_never_reaches_past_what_its_cap_holds() {
         18.0,
         3.72,
         [0.9, 0.5, 1.0],
+        None,
     )
     .unwrap();
     assert!(
@@ -78,6 +80,7 @@ fn an_arch_opens_only_where_a_fin_wears_through() {
         15.0,
         9.81,
         [0.0, 0.8, 1.0],
+        None,
     )
     .unwrap();
     assert!(thin.arch_m > 1.0, "{thin:#?}");
@@ -92,6 +95,7 @@ fn an_arch_opens_only_where_a_fin_wears_through() {
         15.0,
         9.81,
         [1.0, 0.0, 0.0],
+        None,
     )
     .unwrap();
     assert_eq!(barely.arch_m, 0.0, "{barely:#?}");
@@ -102,11 +106,14 @@ fn an_arch_opens_only_where_a_fin_wears_through() {
 fn loose_ground_and_gentle_sides_make_no_solid() {
     let s = table_settings();
     let r = rule("hoodoo");
-    assert!(form(&r, &s, "tower", "regolith", 6.0, 18.0, 9.81, [0.5; 3]).is_none());
+    assert!(form(&r, &s, "tower", "regolith", 6.0, 18.0, 9.81, [0.5; 3], None).is_none());
     let c = rule("cliff-band");
     // A step 100 m long and 2 m high slopes about 11°: no cliff.
-    assert!(form(&c, &s, "step", "sediment", 100.0, 2.0, 9.81, [0.5; 3]).is_none());
-    let face = form(&c, &s, "step", "sediment", 100.0, 20.0, 9.81, [0.5; 3]).unwrap();
+    assert!(form(&c, &s, "step", "sediment", 100.0, 2.0, 9.81, [0.5; 3], None).is_none());
+    let face = form(
+        &c, &s, "step", "sediment", 100.0, 20.0, 9.81, [0.5; 3], None,
+    )
+    .unwrap();
     assert_eq!(face.form, "face");
     assert!(face.side_deg >= s.cliff_from_deg);
 }
@@ -118,4 +125,91 @@ fn a_bad_solid_rule_is_refused() {
     let i = t.rows.iter().position(|r| r.id == "hoodoo").unwrap();
     t.rows[i].solid.as_mut().unwrap().form = "floating".into();
     assert!(t.check().unwrap_err().contains("solid form"));
+}
+
+/// The cap is the topmost hard bed of the place's own beds and the band under
+/// it the soft beds down to the next hard one; even rock (no contrast) wears
+/// no undercut; no hard bed, no cap.
+#[test]
+fn caps_and_soft_bands_come_from_the_places_beds() {
+    use crate::solids::{caprock, Beds};
+    let s = table_settings();
+    let r = rule("hoodoo");
+    let mut seen_capped = false;
+    for seed in 1..40u32 {
+        let b = Beds {
+            seed,
+            bed_m: 2.0,
+            contrast: 0.6,
+            hard_share: 0.4,
+            soluble_share: 0.0,
+            foot_s_m: 100.0,
+        };
+        let (h, cap, soft) = caprock(&b, 18.0).unwrap();
+        assert!(h <= 18.0 + 1e-9 && h > 0.0);
+        if cap > 0.0 {
+            seen_capped = true;
+            // The cap is one hard bed, its top the feature's top.
+            let at = |z: f64| crate::ground::bed_at(seed, 100.0 + z, 2.0, 0.6, 0.4, 0.0);
+            assert_eq!(at(h - cap / 2.0).hardness, 1.0, "seed {seed}");
+            assert!(cap <= 2.0 * 1.35 + 1e-9, "a cap is one bed: {cap}");
+            // The band under it is soft all through.
+            if soft[1] - soft[0] > 0.1 {
+                assert!(at((soft[0] + soft[1]) / 2.0).hardness < 1.0, "seed {seed}");
+                assert!((soft[1] - (h - cap)).abs() < 1e-9);
+            }
+            let solid = form(
+                &r,
+                &s,
+                "tower",
+                "sediment",
+                6.0,
+                18.0,
+                9.81,
+                [0.9, 0.5, 1.0],
+                Some(&b),
+            )
+            .unwrap();
+            assert!((solid.cap_m - cap).abs() < 1e-9 && (solid.height_m - h).abs() < 1e-9);
+            let even = Beds { contrast: 0.0, ..b };
+            let flat = form(
+                &r,
+                &s,
+                "tower",
+                "sediment",
+                6.0,
+                18.0,
+                9.81,
+                [0.9, 0.5, 1.0],
+                Some(&even),
+            )
+            .unwrap();
+            assert_eq!(flat.undercut_m, 0.0, "even rock wears evenly");
+        }
+    }
+    assert!(seen_capped);
+    let none = Beds {
+        seed: 7,
+        bed_m: 2.0,
+        contrast: 0.6,
+        hard_share: 0.0,
+        soluble_share: 0.0,
+        foot_s_m: 0.0,
+    };
+    let solid = form(
+        &r,
+        &s,
+        "tower",
+        "sediment",
+        6.0,
+        18.0,
+        9.81,
+        [0.9, 0.5, 1.0],
+        Some(&none),
+    )
+    .unwrap();
+    assert_eq!(
+        (solid.cap_m, solid.holds_m, solid.undercut_m),
+        (0.0, 0.0, 0.0)
+    );
 }

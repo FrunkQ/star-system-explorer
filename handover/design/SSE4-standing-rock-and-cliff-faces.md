@@ -41,10 +41,20 @@ kernel stamps into its heights, so the core golden does not move.
   an overhang or arch that clears a body, and `standAt` stands it on a top once it is up there.
 - All landform solids at a site are one mesh (one draw).
 
+## From the beds, in the ground's material (11 Dec 2026)
+
+- Where the place has rock layers (GU3e), `solids.rs caprock` reads the beds with `ground::bed_at` (mirrored by the
+  renderer's `ground-beds.ts`): the topmost hard bed in the feature is its cap, its top the feature's top (soft beds
+  above a caprock do not stand); the soft beds under it down to the next hard bed are the band that wears back; the
+  undercut is scaled by the beds' hardness contrast, so even rock wears evenly and no hard bed means no cap.
+- True draws standing rock in the baked ground's own material (`renderer/src/gpu-standing.ts`, inside the ground's
+  GPU): the rock face its ground shows where steep (CLIFF_OF through the reflectance table), from the shared kit with
+  hex tiling, along and up faces and from above on tops, its relief and texel horizons shading it; lit by the one
+  reflectance model, the sky over each face, bounced light and the shadow picture, which the rock also casts into.
+  The structure is the kernel recipe's at each vertex once level 0 is baked (before then, the rock's material's).
+
 ## Not yet
 
-- Rock layers as a fact (thread "Label generated landforms for maps", GU3e): the cap's thickness and the soft band then
-  come from the layers at the place, not from row shares (fudge GU13-solids-cap).
 - Cliffs in the kernel's own heights (canyon walls at the fact floor and above, GU3b's stamped scarps) are still a height
   map: the same face producer could take them once the drawn ground reports its steep bands.
 - Rock coloured per bed, caps and arches carved by more than one band, rockfall blocks at the foot as rocks (GU5), and

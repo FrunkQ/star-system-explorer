@@ -335,6 +335,21 @@ export class GroundClipmap {
     return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
   }
 
+  /**
+   * The ground structure (the recipe's first, ground-materials.ts STRUCTURES index) at a local point, from level 0 as
+   * baked; -1 where level 0 holds no baked node there.
+   */
+  recipeAt(x: number, y: number): number {
+    const L = this.levels[0]!;
+    if (!L.filled) return -1;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const i = Math.round(px);
+    const j = Math.round(py);
+    const n = this.s.n;
+    if (i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return -1;
+    return this.recipe0[(mod(j, n) * n + mod(i, n)) * 4]!;
+  }
+
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
   dirOfNode(px: number, py: number): V3 {
     return direction(this.face, ((px + 0.5) / this.N0) * 2 - 1, ((py + 0.5) / this.N0) * 2 - 1);
