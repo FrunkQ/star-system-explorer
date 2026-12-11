@@ -456,11 +456,22 @@
       window.removeEventListener("sse:take-postcard", take);
     };
   });
+  // What the last shutter press says beside "Postcard kept": why its front cannot be drawn here, or nothing.
+  let takenNote: string | null = null;
+  function shutter(): string | null {
+    takenNote = null;
+    void drive("take_postcard", { then: "stay" });
+    return takenNote;
+  }
+  // A kept view becomes a postcard: its date is fixed to now.
+  function fixItsDate(b: Bookmark): void {
+    if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
+  }
   // "Make a postcard" on a Bookmarks row (PC5): the bookmark's date is fixed and the wall opens on it.
   function makePostcard(b: Bookmark): string | null {
     const why = postcardBlocker(b);
     if (why) return why;
-    if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
+    fixItsDate(b);
     openOwn(b.id);
     ws.screen = "postcards";
     return null;
@@ -2485,6 +2496,7 @@
     state: () => ({
       desk,
       selection: ws.selection,
+      zoomable: !!ws.zoom,
       scale: railScale as SeatState["scale"],
       filled,
       canFill,
@@ -2510,6 +2522,7 @@
     select: (a) => ws.select(a),
     cycle,
     frame: (id, step) => (ws.frameAsk = { id, ...(step ? { step: step as NonNullable<FrameAsk["step"]> } : {}), n: ++frameAsks }),
+    zoom: (mm) => (ws.zoomAsk = { mm, n: ++frameAsks }),
     camera: cameraAction,
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
@@ -2563,10 +2576,17 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
-    takePostcard: () => {
+    takePostcard: (then = "wall") => {
       // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
       const b = markHere();
       ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      if (then === "stay") {
+        // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
+        // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
+        takenNote = postcardBlocker(b);
+        fixItsDate(b);
+        return;
+      }
       const why = makePostcard(b);
       if (why) clipNote = why;
     },
@@ -2827,6 +2847,8 @@
         typeAdd={() => void drive("type_add")}
         cutBody={() => void drive("cut")}
         openKeys={() => void drive("help", { page: "keys" })}
+        takePostcard={shutter}
+        askZoom={(mm) => void drive("zoom", { mm })}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}

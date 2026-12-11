@@ -37,6 +37,7 @@
     title,
     tier = "auto",
     labels = true,
+    orbitLines = true,
     distanceNote = "",
     bands = [],
     seen = "free",
@@ -79,6 +80,9 @@
     pressFrames = true,
     frameAsk = null,
     onframeask,
+    zoomAsk = null,
+    onzoomask,
+    onzoom,
     onframing,
     cameraTools = false,
     covered = null,
@@ -120,6 +124,8 @@
     /** Scale: Real (Alex, 23 Nov 2026): distances in proportion and every body at its true size on that scale. */
     realScale?: boolean;
     /** HUD (True only): orbit lines, names and locator rings over the picture; off, it looks like a photograph. */
+    /** The HUD's Orbit lines tick (camera bar, CB1): each world's orbit drawn while the HUD is on. */
+    orbitLines?: boolean;
     hud?: boolean;
     /** True look: the star as the kernel has it (live-star.ts), drawn turning, spotted and flaring. */
     star?: LiveStar | null;
@@ -182,6 +188,11 @@
     frameAsk?: FrameAsk | null;
     /** The ask was taken. */
     onframeask?: () => void;
+    /** The camera bar's lens dial (CB1): a focal length asked from outside, mm, taken once by `n`. */
+    zoomAsk?: { mm: number; n: number } | null;
+    onzoomask?: () => void;
+    /** The focal length drawn at, mm, for the camera bar's lens dial; null when the view goes. */
+    onzoom?: (z: { mm: number } | null) => void;
     /** FC1: the steps the selected body has and the one in view (null after the hand has moved the camera). */
     onframing?: (f: Framing | null) => void;
     /** FC3: the free camera's own tools on the view (Orbit or Look around, the Zoom with its stops, Hold its size): the
@@ -651,6 +662,23 @@
   }
   const setZoomMm = (mm: number) => setZoomFov(fovOfMm(clampMm(mm)));
   const zoomMm = $derived(Math.round(mmOfFov(fovDeg)));
+  // The camera bar's lens dial reads the zoom and turns it (CB1): one zoom, two places to turn it until the Framing
+  // fold moves onto the bar.
+  $effect(() => {
+    const z = cameraTools ? { mm: zoomMm } : null;
+    untrack(() => onzoom?.(z));
+  });
+  $effect(() => () => untrack(() => onzoom)?.(null));
+  let zoomAskSeen = untrack(() => zoomAsk?.n ?? -1);
+  $effect(() => {
+    const a = zoomAsk;
+    if (!a || a.n === zoomAskSeen) return;
+    zoomAskSeen = a.n;
+    untrack(() => {
+      setZoomMm(a.mm);
+      onzoomask?.();
+    });
+  });
   // Orbit swings round the subject; Look around holds the eye and turns the head; Fly frees the eye (design 4.2).
   function setMove(m: "orbit" | "look" | "fly") {
     if (m === camMove) return;
@@ -1593,7 +1621,7 @@
         scene: {
           look: "true",
           items,
-          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud && orbitLines ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
@@ -1734,7 +1762,7 @@
       g.stroke();
     }
     // Orbits as projected polylines, in the same camera-relative arithmetic.
-    for (const b of hud ? lay.placed : []) {
+    for (const b of hud && orbitLines ? lay.placed : []) {
       const r = lay.ring.get(b.id)!;
       g.beginPath();
       let started = false;

@@ -283,7 +283,10 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const chosen = chosenLens(choice);
   const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && lensDrawn(l, style, drawable, compositeWhy);
   const plain = viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!;
-  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
+  // Human eye sees visible light as a person does, whatever sensor was chosen (camera bar, Desk A: the eye holds the
+  // sensor at Visible); the chosen one is kept for when the camera leaves the eye.
+  const asEye = lensOn && choice.camera === "eye";
+  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : asEye ? viewLensById(EYE_LENS)! : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
   let layers: CompositeLayer[] = [];
   let composite = false;
   if (lensBand(lens) === COMPOSITE) {
@@ -477,6 +480,16 @@ export const FLIGHT_HUD_ELEMENTS: readonly HudElement[] = [
   { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", can: WHY_FILM_HUD_LATER },
   { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", can: WHY_FILM_HUD_LATER },
   { id: "why", label: "Why?", says: "Under each flight figure, the block that worked it out and what it was given", startsOff: true },
+];
+
+/**
+ * The picture's own HUD elements (camera bar, CB1; Alex 11 Dec 2026: the HUD pick-list chooses which go on the
+ * postcard): the names of worlds and moons and their orbit lines, each ticked by default. A view that draws them lists
+ * them first in its `hudElements`; the magnetic field is the Field switch beside them (a field, not light).
+ */
+export const PICTURE_HUD_ELEMENTS: readonly HudElement[] = [
+  { id: "names", label: "Names", says: "The names of the worlds and moons, beside each" },
+  { id: "orbits", label: "Orbit lines", says: "Each world's orbit, drawn as a line" },
 ];
 
 /** The lens layers a diagram hides when HUD is off: the overlay of scale, survey, distances, orbit lines and names. */

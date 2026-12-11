@@ -2,6 +2,17 @@
   "about": "What's new, newest first (V3 gap 31). One entry per stage end or notable release, in plain words for a keen amateur. The Help door in More shows these; a dot on Help marks an entry the device has not seen. The chart room thread adds an entry as each stage of handover/design/SSE4-coming-together.md lands.",
   "entries": [
     {
+      "id": "2026-12-11-camera-bar",
+      "date": "2026-12-11",
+      "title": "One camera bar and a shutter on every view",
+      "items": [
+        "At the foot of every view, from the cosmic web to the ground, is the camera bar. Its round shutter keeps a postcard of the view and leaves you where you are. Postcards are the only way to keep a view, and the bar is never on them.",
+        "In True the bar is a camera: Human eye, Auto or Manual, the shutter and compensation dials, and the lens in mm. Auto opens small; press More for every dial. Stops a phone's camera cannot give are marked amber.",
+        "When the picture is brighter than your eye would see it, the bar says by how many stops, with See as the eye.",
+        "The sensor sits on the bar: step from X-ray to Radio, or press its name for the whole spectrum, the blends, and what each colour on the picture means. HUD on the bar picks what is drawn over the picture, and so what goes on the postcard: names, orbit lines, the magnetic field and the sky."
+      ]
+    },
+    {
       "id": "2026-11-30-walks",
       "date": "2026-11-30",
       "title": "A new front page, with guided walks",
