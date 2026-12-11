@@ -400,6 +400,14 @@
   let groundChar: GroundChar | null = null;
   let builtChar: GroundChar | null = null;
   let groundCharAsk = 0;
+  /**
+   * A ground character read is on its way. Until it comes the baked ground draws no fine bumps: the landing check's
+   * `roughness_m` measures the whole site's unevenness (31 m in Utah's canyons), and drawn as the first bump at the
+   * clipmap's spacing it made 19 m spikes for the few seconds before the read arrived, then snapped smooth (Alex on
+   * the RTX 4070, 11 Dec 2026). A world with no ground character still falls back to the site's roughness.
+   */
+  let charPending = false;
+  let builtPending = false;
   /** The landforms asked for round the site: out past the walk, and none smaller than this (the kernel's cell budget). */
   const LANDFORM_RADIUS = 2500;
   const LANDFORM_MIN = 5;
@@ -440,12 +448,23 @@
     const at = site;
     const keys = clipTiles.map((t) => t.key);
     if (!reads?.groundCharacter || !sub || !at || !keys.length) return;
+    charPending = true;
+    try {
+      await readCharacterNow(ask, sub, at, keys, reads.groundCharacter);
+    } finally {
+      if (ask === groundCharAsk) {
+        charPending = false;
+        groundStage?.invalidate();
+      }
+    }
+  }
+  async function readCharacterNow(ask: number, sub: NonNullable<typeof subject>, at: NonNullable<typeof site>, keys: typeof clipTiles[number]["key"][], read: NonNullable<NonNullable<typeof reads>["groundCharacter"]>) {
     const tiles: GroundCharacterTile[] = [];
     let landforms: Landform[] = [];
     let stamped: Landform[] = [];
     let rivers: River[] = [];
     for (let i = 0; i < keys.length; i += 16) {
-      const r = await reads.groundCharacter({ system, body: sub.address, tiles: keys.slice(i, i + 16), ...(i === 0 ? { site: { lat_deg: at.lat, lon_deg: at.lon, radius_m: LANDFORM_RADIUS, min_size_m: LANDFORM_MIN } } : {}) });
+      const r = await read({ system, body: sub.address, tiles: keys.slice(i, i + 16), ...(i === 0 ? { site: { lat_deg: at.lat, lon_deg: at.lon, radius_m: LANDFORM_RADIUS, min_size_m: LANDFORM_MIN } } : {}) });
       if (ask !== groundCharAsk) return;
       // A world with no ground character keeps the site's roughness: nothing else changes.
       if (!r.ok) return;
@@ -630,6 +649,7 @@
   }
   function dropGround() {
     groundCharAsk++;
+    charPending = false;
     groundChar = null;
     clip = null;
     clipTier = null;
@@ -937,9 +957,10 @@
   function buildMeshes() {
     if (!gpu || !near || !far) return;
     const tier = tierNow ?? clipmapTier("gpu-basic");
-    if (built && tier === clipTier && builtChar === groundChar) return;
+    if (built && tier === clipTier && builtChar === groundChar && builtPending === charPending) return;
     built = true;
     builtChar = groundChar;
+    builtPending = charPending;
     const R = world!.radius_m;
     const nf = far;
     const nr = near;
@@ -967,7 +988,7 @@
             const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nf, x, y);
             return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo };
           },
-          detail: { roughness_m: roughness },
+          detail: { roughness_m: charPending ? 0 : roughness },
           air: (world!.pressure_bar ?? 0) > 0,
           // Standing rock is drawn as itself (ground-standing.ts), never as a stamp in the height map.
           ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms.filter((f) => !standsAsRock(f)), stamped: groundChar.stamped, rivers: groundChar.rivers } : {}),
