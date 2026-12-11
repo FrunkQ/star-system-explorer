@@ -450,7 +450,7 @@
     if (!reads?.groundCharacter || !sub || !at || !keys.length) return;
     charPending = true;
     try {
-      await readCharacterNow(ask, sub, at, keys, reads.groundCharacter);
+      await readCharacterNow(ask, sub, at, keys, (a) => reads!.groundCharacter!(a));
     } finally {
       if (ask === groundCharAsk) {
         charPending = false;
