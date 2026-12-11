@@ -112,7 +112,7 @@ export function cliffOf(i: number): number {
 export const TALUS = "angular rubble";
 
 /** Texels a side of each picture in the kit. */
-export const KIT_SIZE = 128;
+export const KIT_SIZE = 256;
 
 // ---- Periodic noise on the unit square (whole-number lattice, keyed hashes; presentation only). ----
 
@@ -298,31 +298,37 @@ function rawRows(kind: number, size: number, raw: Float64Array, j0: number, j1: 
  * x and y (−1 to 1 as 0 to 255; slope = relief × the raw height's gradient), A how open the point is to the sky (its
  * height against its neighbourhood's: hollows darker).
  */
-function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Array {
-  const n = size * size;
+interface FinishPrep {
+  sorted: Float64Array;
+  lo: number;
+  span: number;
+}
+/** The raw heights' order and range, once per picture (the ranks and slopes below read them). */
+function prepFinish(raw: Float64Array): FinishPrep {
   let lo = Infinity;
   let hi = -Infinity;
   for (const v of raw) ((lo = Math.min(lo, v)), (hi = Math.max(hi, v)));
-  const span = hi - lo || 1;
+  return { sorted: Float64Array.from(raw).sort(), lo, span: hi - lo || 1 };
+}
+/** Rows j0 to j1 (exclusive) of a picture from its raw heights into `out` (see finishPicture). */
+function finishRows(kind: number, size: number, raw: Float64Array, prep: FinishPrep, out: Uint8Array, j0: number, j1: number): void {
+  const n = size * size;
+  const { sorted, lo, span } = prep;
   const rel = STRUCTURES[kind]!.relief;
-  // Ranks: the order of the heights (a native sort of the values, then each value's place in it).
-  const sorted = Float64Array.from(raw).sort();
-  const out = new Uint8Array(n * 4);
-  for (let q = 0; q < n; q++) {
-    let l = 0;
-    let h = n;
-    const v = raw[q]!;
-    while (l < h) {
-      const m = (l + h) >>> 1;
-      if (sorted[m]! < v) l = m + 1;
-      else h = m;
-    }
-    out[q * 4] = Math.min(255, Math.floor((l / n) * 256));
-  }
   const at = (i: number, j: number) => (raw[wrap(j, size) * size + wrap(i, size)]! - lo) / span;
-  for (let j = 0; j < size; j++)
+  for (let j = j0; j < j1; j++)
     for (let i = 0; i < size; i++) {
       const q = j * size + i;
+      // Rank: the value's place in the sorted heights.
+      let l = 0;
+      let h = n;
+      const v = raw[q]!;
+      while (l < h) {
+        const m = (l + h) >>> 1;
+        if (sorted[m]! < v) l = m + 1;
+        else h = m;
+      }
+      out[q * 4] = Math.min(255, Math.floor((l / n) * 256));
       const sx = ((at(i + 1, j) - at(i - 1, j)) / 2) * size * rel;
       const sy = ((at(i, j + 1) - at(i, j - 1)) / 2) * size * rel;
       let mean = 0;
@@ -333,6 +339,10 @@ function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Arra
       out[q * 4 + 2] = Math.round(127.5 + 127.5 * Math.max(-1, Math.min(1, sy)));
       out[q * 4 + 3] = Math.round(255 * open);
     }
+}
+function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Array {
+  const out = new Uint8Array(size * size * 4);
+  finishRows(kind, size, raw, prepFinish(raw), out, 0, size);
   return out;
 }
 
@@ -340,6 +350,8 @@ function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Arra
 export const HORIZON_DIRS = 8;
 /** The distances looked at, texels (closer near, sparser far: a horizon's angle changes slowly with distance). */
 const HORIZON_STEPS = [1, 2, 3, 4, 6, 8, 11, 16];
+/** Horizon pictures are kept at half the kit's texels a side (shadows are softer than the relief that casts them). */
+export const HORIZON_SIZE = KIT_SIZE / 2;
 
 /**
  * Each texel's horizon in eight directions (research item 4: texel-scale shadow at low sun, beside Hapke's average):
@@ -348,6 +360,8 @@ const HORIZON_STEPS = [1, 2, 3, 4, 6, 8, 11, 16];
  * picture's own width (relief × the raw height), so the angle is the real one at any repeat width.
  */
 function horizonRows(kind: number, size: number, raw: Float64Array, out: Uint8Array, j0: number, j1: number): void {
+  // Read from the full picture at every other texel (`size` is the horizon picture's side, half the raw's).
+  const full = size * 2;
   const n = size * size;
   let lo = Infinity;
   let hi = -Infinity;
@@ -358,11 +372,11 @@ function horizonRows(kind: number, size: number, raw: Float64Array, out: Uint8Ar
   const m = size - 1;
   for (let j = j0; j < j1; j++)
     for (let i = 0; i < size; i++) {
-      const h0 = raw[j * size + i]!;
+      const h0 = raw[2 * j * full + 2 * i]!;
       for (let d = 0; d < HORIZON_DIRS; d++) {
         let best = 0;
         for (const [dx, dy, r] of offs[d]!) {
-          const t = ((raw[((j + dy) & m) * size + ((i + dx) & m)]! - h0) * scale) / r;
+          const t = ((raw[2 * ((j + dy) & m) * full + 2 * ((i + dx) & m)]! - h0) * scale) / r;
           if (t > best) best = t;
         }
         out[(d >> 2) * n * 4 + (j * size + i) * 4 + (d & 3)] = Math.round((Math.atan(best) / (Math.PI / 2)) * 255);
@@ -393,7 +407,7 @@ export function kitPicture(kind: number): Uint8Array {
     const raw = new Float64Array(KIT_SIZE * KIT_SIZE);
     rawRows(kind, KIT_SIZE, raw, 0, KIT_SIZE);
     kit[kind] = finishPicture(kind, KIT_SIZE, raw);
-    horizons[kind] = horizonOf(kind, KIT_SIZE, raw);
+    horizons[kind] = horizonOf(kind, HORIZON_SIZE, raw);
   }
   return kit[kind]!;
 }
@@ -409,7 +423,9 @@ export class KitMaker {
   private kind = -1;
   private row = 0;
   private raw = new Float64Array(KIT_SIZE * KIT_SIZE);
-  private hz = new Uint8Array(KIT_SIZE * KIT_SIZE * 8);
+  private hz = new Uint8Array(HORIZON_SIZE * HORIZON_SIZE * 8);
+  private prep: FinishPrep | undefined;
+  private out: Uint8Array | undefined;
   /** Ask for structures (those already made or queued are skipped). */
   want(kinds: Iterable<number>): void {
     for (const k of kinds) if (!kitHas(k) && k !== this.kind && !this.queue.includes(k)) this.queue.push(k);
@@ -429,17 +445,27 @@ export class KitMaker {
         this.row = 0;
       }
       if (this.row < KIT_SIZE) {
-        const to = Math.min(KIT_SIZE, this.row + 16);
+        const to = Math.min(KIT_SIZE, this.row + 4);
         rawRows(this.kind, KIT_SIZE, this.raw, this.row, to);
         this.row = to;
-      } else if (this.row < 2 * KIT_SIZE) {
+      } else if (this.row < KIT_SIZE + HORIZON_SIZE) {
         // Then the horizons, a few rows at a time too.
         const from = this.row - KIT_SIZE;
-        const to = Math.min(KIT_SIZE, from + 4);
-        horizonRows(this.kind, KIT_SIZE, this.raw, this.hz, from, to);
+        const to = Math.min(HORIZON_SIZE, from + 4);
+        horizonRows(this.kind, HORIZON_SIZE, this.raw, this.hz, from, to);
         this.row = KIT_SIZE + to;
+      } else if (this.row === KIT_SIZE + HORIZON_SIZE) {
+        this.prep = prepFinish(this.raw);
+        this.out = new Uint8Array(KIT_SIZE * KIT_SIZE * 4);
+        this.row++;
+      } else if (this.row < 2 * KIT_SIZE + HORIZON_SIZE + 1) {
+        // Then the picture itself (ranks, slopes, openness), a few rows at a time.
+        const from = this.row - (KIT_SIZE + HORIZON_SIZE + 1);
+        const to = Math.min(KIT_SIZE, from + 8);
+        finishRows(this.kind, KIT_SIZE, this.raw, this.prep!, this.out!, from, to);
+        this.row = KIT_SIZE + HORIZON_SIZE + 1 + to;
       } else {
-        kit[this.kind] = finishPicture(this.kind, KIT_SIZE, this.raw);
+        kit[this.kind] = this.out!;
         horizons[this.kind] = this.hz.slice();
         done.push(this.kind);
         this.kind = -1;
