@@ -336,6 +336,49 @@ function finishPicture(kind: number, size: number, raw: Float64Array): Uint8Arra
   return out;
 }
 
+/** Directions a horizon is kept in (east, then every 45 degrees counter-clockwise), and how far it looks, texels. */
+export const HORIZON_DIRS = 8;
+/** The distances looked at, texels (closer near, sparser far: a horizon's angle changes slowly with distance). */
+const HORIZON_STEPS = [1, 2, 3, 4, 6, 8, 11, 16];
+
+/**
+ * Each texel's horizon in eight directions (research item 4: texel-scale shadow at low sun, beside Hapke's average):
+ * the steepest rise of the structure's own heights seen from the texel, up to 16 texels away, as an angle over the
+ * picture's plane (0 to 90 degrees as 0 to 255). Two RGBA layers: directions 0 to 3, then 4 to 7. Heights in the
+ * picture's own width (relief × the raw height), so the angle is the real one at any repeat width.
+ */
+function horizonRows(kind: number, size: number, raw: Float64Array, out: Uint8Array, j0: number, j1: number): void {
+  const n = size * size;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const v of raw) ((lo = Math.min(lo, v)), (hi = Math.max(hi, v)));
+  const scale = (STRUCTURES[kind]!.relief / (hi - lo || 1)) * size;
+  // Each direction's offsets at each distance, whole texels, and the distance itself.
+  const offs = Array.from({ length: HORIZON_DIRS }, (_, d) => HORIZON_STEPS.map((r) => [Math.round(Math.cos((d * Math.PI) / 4) * r), Math.round(Math.sin((d * Math.PI) / 4) * r), Math.hypot(Math.round(Math.cos((d * Math.PI) / 4) * r), Math.round(Math.sin((d * Math.PI) / 4) * r))] as const));
+  const m = size - 1;
+  for (let j = j0; j < j1; j++)
+    for (let i = 0; i < size; i++) {
+      const h0 = raw[j * size + i]!;
+      for (let d = 0; d < HORIZON_DIRS; d++) {
+        let best = 0;
+        for (const [dx, dy, r] of offs[d]!) {
+          const t = ((raw[((j + dy) & m) * size + ((i + dx) & m)]! - h0) * scale) / r;
+          if (t > best) best = t;
+        }
+        out[(d >> 2) * n * 4 + (j * size + i) * 4 + (d & 3)] = Math.round((Math.atan(best) / (Math.PI / 2)) * 255);
+      }
+    }
+}
+function horizonOf(kind: number, size: number, raw: Float64Array): Uint8Array {
+  const out = new Uint8Array(size * size * 8);
+  horizonRows(kind, size, raw, out, 0, size);
+  return out;
+}
+
+const horizons: (Uint8Array | undefined)[] = [];
+/** A structure's horizon picture (two RGBA layers, `horizonOf`), made with its picture; undefined until then. */
+export const kitHorizon = (kind: number): Uint8Array | undefined => horizons[kind];
+
 /** One picture of the kit, made in one go (tests and tools; the ground makes them a few rows a frame, `KitMaker`). */
 export function structurePicture(kind: number, size = KIT_SIZE): Uint8Array {
   const raw = new Float64Array(size * size);
@@ -346,7 +389,13 @@ export function structurePicture(kind: number, size = KIT_SIZE): Uint8Array {
 const kit: (Uint8Array | undefined)[] = [];
 /** The kit's picture for a structure, made once and kept for the session (shared by every ground drawn). */
 export function kitPicture(kind: number): Uint8Array {
-  return (kit[kind] ??= structurePicture(kind));
+  if (!kit[kind]) {
+    const raw = new Float64Array(KIT_SIZE * KIT_SIZE);
+    rawRows(kind, KIT_SIZE, raw, 0, KIT_SIZE);
+    kit[kind] = finishPicture(kind, KIT_SIZE, raw);
+    horizons[kind] = horizonOf(kind, KIT_SIZE, raw);
+  }
+  return kit[kind]!;
 }
 /** Whether a structure's picture is made yet. */
 export const kitHas = (kind: number): boolean => kit[kind] !== undefined;
@@ -360,6 +409,7 @@ export class KitMaker {
   private kind = -1;
   private row = 0;
   private raw = new Float64Array(KIT_SIZE * KIT_SIZE);
+  private hz = new Uint8Array(KIT_SIZE * KIT_SIZE * 8);
   /** Ask for structures (those already made or queued are skipped). */
   want(kinds: Iterable<number>): void {
     for (const k of kinds) if (!kitHas(k) && k !== this.kind && !this.queue.includes(k)) this.queue.push(k);
@@ -382,8 +432,15 @@ export class KitMaker {
         const to = Math.min(KIT_SIZE, this.row + 16);
         rawRows(this.kind, KIT_SIZE, this.raw, this.row, to);
         this.row = to;
+      } else if (this.row < 2 * KIT_SIZE) {
+        // Then the horizons, a few rows at a time too.
+        const from = this.row - KIT_SIZE;
+        const to = Math.min(KIT_SIZE, from + 4);
+        horizonRows(this.kind, KIT_SIZE, this.raw, this.hz, from, to);
+        this.row = KIT_SIZE + to;
       } else {
         kit[this.kind] = finishPicture(this.kind, KIT_SIZE, this.raw);
+        horizons[this.kind] = this.hz.slice();
         done.push(this.kind);
         this.kind = -1;
       }

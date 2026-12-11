@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/gpu-shadow.ts` (10 Dec 2026, LT2) | The casters' shadow picture reaches 48 m round the eye at about 9 cm a texel; past it nothing standing on the ground shades anything. The penumbra is five reads across the sun's disc times the caster's height above the point | One drawing of the casters per move of the eye or the sun, fast on phones and software GL | Cascaded pictures out to the horizon march's reach, with the sun's disc integrated over the caster's whole silhouette | estimate |
