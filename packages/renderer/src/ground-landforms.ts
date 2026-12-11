@@ -100,6 +100,10 @@ export interface Landform {
   height_m: number;
   /** Radians from east, counter-clockwise (in the site's frame). */
   facing_rad: number;
+  /** Its cell: face, level, i, j (with the row, its id). */
+  cell?: number[];
+  /** Rock with true faces, where its sides are too steep for a height map (ground-standing.ts draws it). */
+  solid?: import("./ground-standing.ts").LandformSolid | null;
 }
 
 /** The shared shape library (landforms.rs SHAPES, same order). */
