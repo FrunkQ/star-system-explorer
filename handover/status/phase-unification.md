@@ -12,3 +12,4 @@ Only the owner thread edits this file. Index and standing rules: `handover/START
 | PU3 weather and life read the door (snow line, supercooled cloud, degree-days, growth base, rivers) | | |
 | PU4 the Substances and Mixtures reference pages (shareable screen) | | |
 | PU5 data waves: full phase tables for ammonia, methane, nitrogen, CO2; HCN, sulphur, sodium, potassium | | |
+| PU6 frozen budgets and ice load (Alex 11 Dec, after the full phase data): any substance's frozen mass is drawn from the world's own budget of it, so its sea falls as caps grow and rises on melt, and the ice's weight presses the crust down (about 0.28 m per m of water ice at full balance); one mechanism for water, nitrogen, methane, CO2 and the rest; replaces `plates::sea_level`'s fixed budget; needs ice thickness tracked on generated worlds. No Earth defaults: values from the given world | | |
