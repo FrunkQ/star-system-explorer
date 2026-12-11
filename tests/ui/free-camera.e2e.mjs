@@ -91,7 +91,7 @@ try {
   await gm.keyboard.up("Shift");
   const keptX = Number(await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x"));
   const keptD = await num("data-dist");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const marks = gm.locator("[data-bookmarks-list]");
   await marks.locator("[data-bookmark-add]").click();
   await marks.locator("[data-bookmark-name]").press("Enter");
@@ -99,7 +99,7 @@ try {
   // Elsewhere: a fixed Seen from puts the camera back at its framing, the slide gone.
   await pick(gm, "Seen from", "Tilted");
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) > 1e-3, keptD).catch(() => {});
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await marks.locator("[data-bookmark-go]").last().click();
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptD, { timeout: 15000 });
   await gm.keyboard.press("Escape");
