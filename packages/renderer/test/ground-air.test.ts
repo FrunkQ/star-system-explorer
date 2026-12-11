@@ -109,12 +109,19 @@ test("GU1 on the Solar System: Mars tan at noon with a blue glow round the setti
     skyOnGround(ga, Math.sin(Math.PI / 3), 0, E);
     assert.ok(E[0]! > E[2]! && E[1]! > 0.1, `the sky lights the ground warm and strongly: ${E}`);
 
-    // Earth: no dust at a temperate site on a calm day, so Rayleigh's blue overhead, whiter toward the horizon.
+    // Earth: no dust at a temperate site on a calm day, but the thin everyday haze of a wet world (the weather's
+    // everyday_haze row), so Rayleigh's blue overhead, whiter toward the horizon, and shade lit by a real sky.
     const earth = await worldAir(addresses.earth!, 45, 0);
+    assert.ok(earth.haze && earth.haze.tau >= 0.04 && earth.haze.tau <= 0.5, `Earth's clear air holds its everyday haze (and spray where the wind blows): ${JSON.stringify(earth.haze)}`);
     const ge = groundAir({ ...earth.shape, ...(earth.haze ? { haze: earth.haze } : {}) }, 6.371e6);
     const ez = sky(ge, 60, [0, 0, 1]);
     console.log(`Earth: haze ${JSON.stringify(earth.haze)}; noon zenith ${ez.map((x) => x.toExponential(2))}`);
     assert.ok(ez[2]! > ez[1]! && ez[1]! > ez[0]!, `Earth's sky blue: ${ez}`);
+    // Under a 16° sun the sky lights level ground at about 0.07 of the sunlight in green, not the bare gas's 0.044
+    // that drew shade near black (measured clear skies send a third to a half of the light on the ground then).
+    const low = Math.sin((16 * Math.PI) / 180);
+    skyOnGround(ge, low, 0, E);
+    assert.ok(E[1]! > 0.055, `the sky lights Earth's shade under a low sun: ${E}`);
 
     // The Moon: no air, so a black sky by day and sunlight unchanged.
     const moonShape = await readTrueAir(s as never, sys, addresses.moon!);

@@ -176,6 +176,17 @@
      "background_optical_depth": 0.5,
      "source": "Planet-encircling dust storms come in some years, in the southern spring and summer near perihelion (Zurek and Martin 1993); chance and depth are stand-ins (docs/fudges.md). Dust radius 1.5 um inside Lemmon et al. 2015 (Icarus 251, 96)'s 1 to 2 um for Mars. Everyday dust between storms 0.5, a typical depth inside Lemmon et al. 2015's MER record (880 nm: below 0.3 to 0.5 in the aphelion season, higher near perihelion); held all year, a stand-in (docs/fudges.md)"
     },
+    "everyday_haze": {
+     "land_optical_depth": 0.08,
+     "sea_optical_depth": 0.05,
+     "particle_radius_um": 0.15,
+     "colour": [
+      0.63,
+      0.63,
+      0.63
+     ],
+     "source": "The fine haze always in the air of a world whose surface liquid rains out, between rains. Land 0.08 at 550 nm: the cleanest midlatitude land sites of Holben et al. 2001 (JGR 106, 12067; annual means at 500 nm: Sevilleta 0.07 to 0.08, H. J. Andrews 0.06, Sherbrooke 0.12). Sea 0.05: the baseline maritime depth of Kaufman et al. 2001 (GRL 28, 3251; Pacific 0.052, Atlantic 0.071 at 500 nm), under Smirnov et al. 2009's open-ocean mean of 0.11 (JGR 114, D06204), with spray in wind added on top. Grains of about 0.15 um, the fine mode; colour read as a single-scattering albedo of 0.95, inside Dubovik et al. 2002's 0.90 to 0.98 for continental aerosol (J. Atmos. Sci. 59, 590). Earth's figures stand for any wet world until sources and rain-out come from its own wind, ground and rain (docs/fudges.md)"
+    },
     "orography": {
      "rain_per_m_s": 20.0,
      "sample_km": 100.0,
@@ -257,6 +268,22 @@
      {
       "text": "Lemmon, M. T. et al. 2015, Dust aerosol, clouds, and the atmospheric optical depth record over 5 Mars years of the Mars Exploration Rover mission, Icarus 251, 96",
       "url": "https://arxiv.org/abs/1403.4234"
+     },
+     {
+      "text": "Holben, B. N. et al. 2001, An emerging ground-based aerosol climatology: Aerosol optical depth from AERONET, J. Geophys. Res. 106(D11), 12067-12097",
+      "doi": "10.1029/2001JD900014"
+     },
+     {
+      "text": "Kaufman, Y. J., Smirnov, A., Holben, B. N. and Dubovik, O. 2001, Baseline maritime aerosol: methodology to derive the optical thickness and scattering properties, Geophys. Res. Lett. 28(17), 3251-3254",
+      "doi": "10.1029/2001GL013312"
+     },
+     {
+      "text": "Smirnov, A. et al. 2009, Maritime Aerosol Network as a component of Aerosol Robotic Network, J. Geophys. Res. 114, D06204",
+      "doi": "10.1029/2008JD011257"
+     },
+     {
+      "text": "Dubovik, O. et al. 2002, Variability of absorption and optical properties of key aerosol types observed in worldwide locations, J. Atmos. Sci. 59(3), 590-608",
+      "doi": "10.1175/1520-0469(2002)059<0590:VOAAOP>2.0.CO;2"
      },
      {
       "text": "Eady, E. T. 1949, Long waves and cyclone waves, Tellus 1(3), 33-52",
