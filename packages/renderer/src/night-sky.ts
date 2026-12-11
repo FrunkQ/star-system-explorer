@@ -5,6 +5,7 @@
 import { constant } from "../../ui-contract/src/index.ts";
 import { skyRadiance, sunDirection, sunTransmittance } from "./surface-sky.ts";
 import { toSystem, type SystemFrame } from "./sky.ts";
+import { starTint } from "./stars-behind.ts";
 
 type V3 = [number, number, number];
 
@@ -44,6 +45,19 @@ export function starsOverSite(o: {
   host_lsun: number;
   orbit_m: number;
 }): SiteStar[] {
+  const turn = siteTurn(o);
+  // The home star's light at the world as a share of the Sun's from 1 au (the reference the stars' shares are in).
+  const au = constant("au") / o.orbit_m;
+  const home = o.host_lsun * au * au;
+  const k = home > 0 ? 1 / home : 0;
+  return o.stars.map((s) => ({ dir: turn(toSystem(o.frame as SystemFrame, s.dir) as V3), light: [s.share[0] * k, s.share[1] * k, s.share[2] * k] }));
+}
+
+/**
+ * The one turn from the system's frame onto a site's sky (x east, y north, z up), shared by the stars and the system's
+ * own bodies so both turn with the sun round the same pole (`starsOverSite` above says how).
+ */
+export function siteTurn(o: { tilt_deg: number; orbit_phase_deg: number; sun_hour_deg: number; lat_deg: number; retrograde?: boolean }): (v: V3) => V3 {
   const eps = (Math.abs(o.tilt_deg > 90 ? 180 - o.tilt_deg : o.tilt_deg) * Math.PI) / 180;
   const pole: V3 = [Math.sin(eps), 0, Math.cos(eps)];
   const e1: V3 = [Math.cos(eps), 0, -Math.sin(eps)];
@@ -53,16 +67,106 @@ export function starsOverSite(o: {
   const ra = (v: V3) => Math.atan2(dot(v, e2), dot(v, e1));
   const raSun = ra(sun);
   const sign = o.retrograde ? -1 : 1;
-  // The home star's light at the world as a share of the Sun's from 1 au (the reference the stars' shares are in).
-  const au = constant("au") / o.orbit_m;
-  const home = o.host_lsun * au * au;
-  const out: SiteStar[] = [];
-  for (const s of o.stars) {
-    const v = toSystem(o.frame as SystemFrame, s.dir) as V3;
+  return (v) => {
     const dec = (Math.asin(Math.max(-1, Math.min(1, dot(v, pole)))) * 180) / Math.PI;
     const hour = o.sun_hour_deg + (sign * (raSun - ra(v)) * 180) / Math.PI;
-    const k = home > 0 ? 1 / home : 0;
-    out.push({ dir: sunDirection(o.lat_deg, hour, dec), light: [s.share[0] * k, s.share[1] * k, s.share[2] * k] });
+    return sunDirection(o.lat_deg, hour, dec);
+  };
+}
+
+/** A body of the system as the sky sum needs it (system-3d `Body3D` has these fields). */
+export interface SkyBodyIn {
+  id: string;
+  parent: string | null;
+  name: string;
+  star?: boolean;
+  a_m: number | null;
+  phase_deg: number;
+  phase_known: boolean;
+  radius_m?: number | null;
+  t_k?: number | null;
+  luminosity_w?: number;
+  bond_albedo?: number;
+}
+
+/** A body of the system in a site's sky. */
+export interface SiteBody {
+  id: string;
+  name: string;
+  star: boolean;
+  /** Direction in the site's frame (x east, y north, z up). */
+  dir: V3;
+  /** Its light at the site per channel, as a share of the home star's at the top of the air (as `SiteStar`). */
+  light: V3;
+  distance_m: number;
+  /** Half the angle it spans, radians. */
+  radius_rad: number;
+  /** The share of its disc that is lit as seen from here (a world); 1 for a star. */
+  lit: number;
+}
+
+/**
+ * The system's other bodies in a site's sky (Alex, 11 Dec 2026, on the ground at dusk: "we do see the other system
+ * objects ... from the ground too?"): every body but the one stood on and the home star, each where it truly is from
+ * the world, by the same rule as the rest of the system in True (system-3d bodies.ts `restOfSystem`: each body its
+ * distance and phase in its parent's plane, down from the star), turned onto the site's sky by `siteTurn`, so the
+ * stars, the sun and the worlds keep one sky. A world's light is the home star's reflected off a Lambert sphere: its
+ * Bond albedo (0.3 when not on record: fudge register) times 2/3 for its geometric albedo, times its disc's size and
+ * the Lambert phase law at the angle the star, the world and the eye make. Another star shines by its own output. A
+ * body whose place is spread for display (`phase_known` false) is left out: a made-up place would tell a lie.
+ */
+export function bodiesOverSite(o: { bodies: readonly SkyBodyIn[]; from: string; tilt_deg: number; orbit_phase_deg: number; sun_hour_deg: number; lat_deg: number; retrograde?: boolean; host_lsun: number; star_tint: V3 }): SiteBody[] {
+  const byId = new Map(o.bodies.map((b) => [b.id, b]));
+  const at = new Map<string, V3 | null>();
+  const place = (b: SkyBodyIn, depth = 0): V3 | null => {
+    if (at.has(b.id)) return at.get(b.id)!;
+    let p: V3 | null = null;
+    if (b.parent === null) p = [0, 0, 0];
+    else if (depth < 16 && b.phase_known && b.a_m !== null && b.a_m > 0) {
+      const up = byId.get(b.parent);
+      const base = up ? place(up, depth + 1) : null;
+      const t = (b.phase_deg * Math.PI) / 180;
+      p = base ? [base[0] + b.a_m * Math.cos(t), base[1] + b.a_m * Math.sin(t), base[2]] : null;
+    }
+    at.set(b.id, p);
+    return p;
+  };
+  const me = byId.get(o.from);
+  const eye = me ? place(me) : null;
+  if (!eye) return [];
+  const sunAt = Math.hypot(eye[0], eye[1], eye[2]);
+  if (!(sunAt > 0)) return [];
+  const turn = siteTurn(o);
+  const lSun = constant("L_sun");
+  const out: SiteBody[] = [];
+  for (const b of o.bodies) {
+    if (b.id === o.from || b.parent === null) continue;
+    const p = place(b);
+    const r = b.radius_m ?? 0;
+    if (!p || !(r > 0)) continue;
+    const v: V3 = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+    const d = Math.hypot(v[0], v[1], v[2]);
+    if (!(d > r)) continue;
+    const dir = turn([v[0] / d, v[1] / d, v[2] / d]);
+    let share = 0;
+    let lit = 1;
+    let tint: V3 = o.star_tint;
+    if (b.star) {
+      if (!(b.luminosity_w && b.luminosity_w > 0) || !(o.host_lsun > 0)) continue;
+      share = (b.luminosity_w / (o.host_lsun * lSun)) * (sunAt / d) ** 2;
+      if (b.t_k && b.t_k > 0) tint = starTint(b.t_k);
+    } else {
+      const fromStar = Math.hypot(p[0], p[1], p[2]);
+      if (!(fromStar > 0)) continue;
+      // The phase angle: from the body, between the star and the eye.
+      const alpha = Math.acos(Math.max(-1, Math.min(1, (p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) / (fromStar * d))));
+      lit = (1 + Math.cos(alpha)) / 2;
+      const phase = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
+      const geometric = (2 / 3) * (b.bond_albedo ?? 0.3);
+      share = (sunAt / fromStar) ** 2 * geometric * (r / d) ** 2 * phase;
+    }
+    if (!(share > 0)) continue;
+    out.push({ id: b.id, name: b.name, star: !!b.star, dir, light: [share * tint[0], share * tint[1], share * tint[2]], distance_m: d, radius_rad: Math.asin(Math.min(1, r / d)), lit });
   }
   return out;
 }

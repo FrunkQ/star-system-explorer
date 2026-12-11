@@ -193,6 +193,24 @@ export function starColour(teff_k: number | undefined): string {
   return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 }
 
+/**
+ * A star's colour in a word and its spectral letter, from a temperature: the Morgan-Keenan class edges (O 30,000 K and
+ * up, B, A from 7,500, F from 6,000, G from 5,200, K from 3,700, M below) and the colour each is seen as. A label for a
+ * card, never fed back into anything (class is a label).
+ */
+export function starColourWord(teff_k: number): { word: string; letter: string } {
+  const edges: [number, string, string][] = [
+    [30000, "blue", "O"],
+    [10000, "blue-white", "B"],
+    [7500, "white", "A"],
+    [6000, "yellow-white", "F"],
+    [5200, "yellow", "G"],
+    [3700, "orange", "K"],
+  ];
+  for (const [t, word, letter] of edges) if (teff_k >= t) return { word, letter };
+  return { word: "red", letter: "M" };
+}
+
 export interface Placed {
   item: CompareItem;
   /** Centre x and radius in px; the disc sits on the baseline. */

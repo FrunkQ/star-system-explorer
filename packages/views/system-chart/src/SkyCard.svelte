@@ -1,12 +1,16 @@
 <!--
-  A star or a galaxy pressed in the sky behind True (Y5e, sky backdrop design section 4; the GM half of Y7). Its card
-  says what it is from the kept sky's own columns: how far, how long its light took (so it is seen as it was), how hot
-  and bright a star is, a galaxy's shape. On the GM's seat a star can be catalogued (kernel `promote_star`: its numbers
+  A star or a galaxy pressed in the sky (Y5e, sky backdrop design section 4; the GM half of Y7): the one card for every
+  view that draws the sky, the system's True and Land alike. It says what is known from the sky already drawn, the kept
+  sky's own columns, which anyone can work out again from the place and the date: a name, its colour, how far, how long
+  its light took (so it is seen as it was), how hot and bright a star is, a galaxy's shape; and whether the star is
+  charted. Reading it keeps nothing: a star is uncharted until something is kept about it, by a GM's Catalogue here or,
+  when sensors on Play screens come (the held crew-roles design), by a scan through the one collapse engine's keep. On the GM's seat a star can be catalogued (kernel `promote_star`: its numbers
   written to the record, so no later change to the fill rules moves it) and grown into a system to go to (kernel
   `adopt` from the star, as "Grow a system here" does on the home cell). Presentation only until a button is pressed.
 -->
 <script lang="ts">
-  import { constant, say, systemShort, SKY_BLUE, SKY_EYE, type KeptSky, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { SiteBody } from "../../../renderer/src/index.ts";
+  import { constant, say, starColour, starColourWord, systemShort, tempFromBV, SKY_BLUE, SKY_EYE, type KeptSky, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     sky,
@@ -14,9 +18,15 @@
     session,
     onclose,
     ongrown,
+    body,
+    onlook,
   }: {
     sky: KeptSky;
-    hit: { kind: "star" | "galaxy"; i: number; x: number; y: number };
+    hit: { kind: "star" | "galaxy" | "body"; i: number; x: number; y: number };
+    /** A world or star of this system seen in the sky (Land, renderer night-sky.ts `bodiesOverSite`), for kind "body". */
+    body?: SiteBody | undefined;
+    /** Make that body the selection (its own screens open from there). */
+    onlook?: (id: string) => void;
     session: ViewSession;
     onclose: () => void;
     /** A star grown into a system: the shell lists it and opens it. */
@@ -29,6 +39,7 @@
   const YR_S = constant("yr_julian");
   const L_SUN_W = constant("L_sun");
   const gm = $derived(session.seat.authority === "gm");
+  const an = (w: string) => (/^[aeiou]/.test(w) ? "An" : "A");
   const tenth = (x: number) => String(Math.round(x * 10) / 10).replace("-", "−");
 
   const star = $derived.by(() => {
@@ -37,10 +48,15 @@
     const i = hit.i;
     const V = p.mag[SKY_EYE]?.[i];
     const B = p.mag[SKY_BLUE]?.[i];
+    const bv = V !== undefined && B !== undefined ? B - V : undefined;
+    const t = p.teff_k[i]!;
     return {
       address: p.address[i]!,
       mag: V,
-      bv: V !== undefined && B !== undefined ? B - V : undefined,
+      bv,
+      colour: starColourWord(t),
+      // The swatch is the colour drawn, from its B − V as seen through its dust; the word is the star's own.
+      swatch: starColour(bv !== undefined ? tempFromBV(bv) : t),
       far: say(p.light_time_yr[i]! * LY_M, "length", { class: "neighbourhood" }).text,
       ago: say(p.light_time_yr[i]! * YR_S, "time").text,
       teff: say(p.teff_k[i]!, "temperature", { class: "star" }).text,
@@ -60,6 +76,15 @@
       ago: say(g.lookback_myr[i]! * 1e6 * YR_S, "time").text,
       size: say((2 * g.half_light_arcmin[i]! * Math.PI) / (180 * 60), "angle").text,
       shape: g.morphology[i]!.replace(/_/g, " ").toLowerCase(),
+    };
+  });
+
+  const world = $derived.by(() => {
+    if (hit.kind !== "body" || !body) return null;
+    return {
+      far: say(body.distance_m, "length").text,
+      size: say(2 * body.radius_rad, "angle").text,
+      lit: Math.round(body.lit * 100),
     };
   });
 
@@ -88,21 +113,29 @@
   }
 </script>
 
-<aside class="sky-card" style="left: {hit.x}px; top: {hit.y}px" data-sky-card={hit.kind} data-sky-address={star?.address ?? galaxy?.address ?? ""}>
+<aside class="sky-card" style="left: {hit.x}px; top: {hit.y}px" data-sky-card={hit.kind} data-sky-address={star?.address ?? galaxy?.address ?? body?.id ?? ""}>
   <button type="button" class="x" aria-label="Close" onclick={onclose}>×</button>
   {#if star}
     <b>{systemShort(star.address)}</b>
-    <p>
-      A star {star.far} away, so it is seen as it was {star.ago} ago. About {star.teff} and {star.light}{star.double ? ", a double" : ""}.
+    <p data-sky-star-colour={star.colour.word}>
+      <span class="swatch" style:background={star.swatch} aria-hidden="true"></span>
+      {an(star.colour.word)} {star.colour.word} {star.colour.letter} star{star.double ? ", a double" : ""}, {star.far} away, so it is seen as it was {star.ago} ago. About {star.teff} and {star.light}.
       {#if star.mag !== undefined}Magnitude {tenth(star.mag)} from here{star.bv !== undefined ? `, colour index B − V ${tenth(star.bv)}` : ""}.{/if}
     </p>
-    {#if star.pinned || catalogued}<p class="muted">Catalogued: it keeps these numbers.</p>{/if}
+    {#if star.pinned || catalogued}<p class="muted" data-sky-charted="catalogued">Catalogued: it keeps these numbers.</p>
+    {:else}<p class="muted" data-sky-charted="uncharted">Uncharted: nothing about it is kept.</p>{/if}
     {#if gm}
       <div class="row">
         {#if !star.pinned && !catalogued}<button type="button" disabled={busy} onclick={() => catalogue(star.address)} data-sky-catalogue>Catalogue</button>{/if}
         <button type="button" disabled={busy} onclick={() => goThere(star.address)} data-sky-go>Go there</button>
       </div>
     {/if}
+  {:else if world && body}
+    <b>{body.name}</b>
+    <p>
+      {body.star ? "A star of this system" : "A world of this system"}, {world.far} away, {world.size} across from here{body.star ? "" : `, ${world.lit}% of its face lit`}.
+    </p>
+    {#if onlook}<div class="row"><button type="button" onclick={() => onlook?.(body.id)} data-sky-look>Select {body.name}</button></div>{/if}
   {:else if galaxy}
     <b>A galaxy</b>
     <p>
@@ -132,6 +165,15 @@
   .muted,
   .note {
     color: var(--sse-ink-muted);
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 50%;
+    vertical-align: -0.05em;
+    margin-right: 0.3em;
+    box-shadow: 0 0 0 1px var(--sse-frame-line);
   }
   .row {
     display: flex;
