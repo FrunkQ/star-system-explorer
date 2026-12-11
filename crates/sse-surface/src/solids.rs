@@ -85,16 +85,6 @@ pub struct SolidSettings {
     pub rock: BTreeMap<String, RockSource>,
 }
 
-impl Default for SolidSettings {
-    fn default() -> Self {
-        SolidSettings {
-            about: String::new(),
-            cliff_from_deg: 90.0,
-            rock: BTreeMap::new(),
-        }
-    }
-}
-
 /// A placed feature as rock with true faces (`Placed::solid`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Solid {
@@ -150,15 +140,7 @@ fn lerp(r: [f64; 2], u: f64) -> f64 {
 /// A sheet number: `key`'s value on mixture `id` of the sheet in force.
 /// Outside a kernel call (a test, a tool) the shipped sheet.
 fn sheet_value(id: &str, key: &str) -> Option<f64> {
-    static BASE: std::sync::OnceLock<sse_reference::Reference> = std::sync::OnceLock::new();
-    let read = |r: &sse_reference::Reference| {
-        let v = r.row("mixtures", id)?.get(key)?;
-        v.get("v")
-            .and_then(serde_json::Value::as_f64)
-            .or_else(|| v.as_f64())
-    };
-    let ph = sse_physics::in_force();
-    read(ph.sheet()).or_else(|| read(BASE.get_or_init(sse_reference::Reference::base)))
+    sse_physics::row_number(&sse_physics::row("mixtures", id)?, &[key])
 }
 
 /// What a placed feature is as a solid, if it is one: rule `r` of a row of
