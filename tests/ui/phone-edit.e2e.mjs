@@ -43,7 +43,11 @@ try {
 
   // An edit on the Edit desk, then Undo from More.
   await desk(gm, "Edit");
-  await gm.locator(MARS).first().tap();
+  // A finger on Mars's dot. Ceres's name can lie over it on a phone-sized chart (11 Dec 2026, the pinned date since the
+  // time pipeline); a press on a pin picks the world nearest the finger (System3D nearestAt), and the actionability check
+  // of locator.tap() refuses a covered button, so tap the screen where Mars is drawn.
+  const dot = await gm.locator(`${MARS} .dot`).first().boundingBox();
+  await gm.touchscreen.tap(dot.x + dot.width / 2, dot.y + dot.height / 2);
   const value = () => gm.locator('[data-handle="orbit"] .value').textContent();
   await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   await gm.locator('[data-handle="orbit"]').click();
