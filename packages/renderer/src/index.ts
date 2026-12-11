@@ -22,6 +22,8 @@ export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, h
 export { AUTO_DIM_FLOOR, AUTO_RANGE, CAMERA_REFS, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
+// A sea coloured by its own liquid's optics from the kernel (Alex 6 Dec, "Liquid may not be blue!"), liquid-optics.ts.
+export { liquidOf, liquidSeaOptics, withLiquid } from "./liquid-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
 export { flattenScale, readTrueShape, towardBasis, SHAPE_FLOW, type ShapeReader, type TrueShape } from "./true-shape.ts";
 // V10f: rings and belts in True, from the universe's ring and belt data.
@@ -147,7 +149,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot, wetOnly } from "./surface-patch.ts";
+export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -247,3 +249,4 @@ export function builderLayer(...a: Parameters<typeof import("./builder-scene.ts"
 export { LOOP_MAX_S, loopLength, rowLat, windAt, windTable, type WindTable } from "./wind-table.ts";
 export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, rowMeans, sampleAt } from "./settle-kit-cpu.ts";
 export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
+export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";

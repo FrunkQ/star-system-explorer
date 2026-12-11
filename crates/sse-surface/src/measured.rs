@@ -219,6 +219,30 @@ pub struct Measured {
     /// which carries the generated crater population in full (see [`Measured::crater_share`]).
     rough_slope: f64,
     levels: Vec<Level>,
+    /// Where the world's lava plains lie (its named plains units, `LavaPlains`), each a direction and the cosine of
+    /// its radius; empty where the table names none.
+    plains: Vec<([f64; 3], f64)>,
+    plains_rule: Option<LavaPlains>,
+}
+
+/// L7: a real world's lava plains (the Moon's maria, Mercury's smooth plains). The map's heights carry no rock, and
+/// the generated plains wider than the map resolves are dropped, so without this the real maria drew with the
+/// highlands' tone. Plains are the ground inside a named unit of these IAU terms (a circle of the Gazetteer's
+/// diameter about its centre) that is smoother than `smoother_than` of the world's roughest ground: the circles
+/// overreach a mare's ragged shore, the smoothness finds it (fudge row L7-plains).
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct LavaPlains {
+    /// The IAU descriptor terms (lower case, as the names file holds them) whose units are lava plains here.
+    pub terms: Vec<String>,
+    /// Share of the world's roughest ground's block slope (its 90th percentile) below which ground in a unit is
+    /// plains.
+    pub smoother_than: f64,
+    /// When the plains last erupted, Myr after the world formed (their surface age).
+    pub formed_myr: f64,
+    /// The radius the Gazetteer's diameters are measured on, km.
+    pub radius_km: f64,
+    #[serde(default)]
+    pub why: String,
 }
 
 /// L7: how generated ground fills in finer than a measured map. Each fill octave's root mean square height is
@@ -275,6 +299,8 @@ impl Measured {
             data_spacing_m,
             rough_slope,
             levels,
+            plains: vec![],
+            plains_rule: None,
         })
     }
 
@@ -346,6 +372,17 @@ impl Measured {
         (self.slope_at(d) / self.rough_slope).clamp(0.0, 1.0)
     }
 
+    /// L7: when the lava plains at a direction erupted (Myr after the world formed), if the point is on them.
+    pub fn lava_plains_at(&self, d: [f64; 3]) -> Option<f64> {
+        let rule = self.plains_rule.as_ref()?;
+        let inside = self
+            .plains
+            .iter()
+            .any(|(c, cos)| c[0] * d[0] + c[1] * d[1] + c[2] * d[2] >= *cos);
+        (inside && self.slope_at(d) < rule.smoother_than * self.rough_slope)
+            .then_some(rule.formed_myr)
+    }
+
     /// The measured ground's root mean square slope at a direction at the finest level held, metres per sample of
     /// that level, bilinear between its blocks.
     pub fn slope_at(&self, d: [f64; 3]) -> f64 {
@@ -395,6 +432,10 @@ pub struct GroundEntry {
     /// This world's own fill gain, where its finer source data fitted one (fudge L7-fill); else the table's.
     #[serde(default)]
     pub fill_gain: Option<f64>,
+    /// Where its lava plains lie, from its IAU names (needs `names`); None where it has none or they are not
+    /// told apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lava_plains: Option<LavaPlains>,
     /// The world's IAU place names (`scripts/build-iau-names.py`), an on-demand path; None where the IAU names
     /// nothing (Earth's places are not the IAU's to name).
     #[serde(default)]
@@ -530,11 +571,44 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             None => missing.push(p.clone()),
         }
     }
+    let units = match &e.lava_plains {
+        None => None,
+        Some(_) => match names(id) {
+            Ok(n) => Some(n),
+            Err(Need::Missing(p)) => {
+                missing.extend(p);
+                None
+            }
+            Err(b) => return Err(b),
+        },
+    };
     if !missing.is_empty() {
         return Err(Need::Missing(missing));
     }
     let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files).map_err(Need::Bad)?;
     mw.world = id.to_string();
+    if let (Some(rule), Some(units)) = (&e.lava_plains, units) {
+        // A unit's circle on the sphere: its centre and the cosine of its angular radius (the Gazetteer's diameter
+        // over the radius it is measured on).
+        let r_km = rule.radius_km;
+        mw.plains = units
+            .iter()
+            .filter(|u| rule.terms.contains(&u.term) && u.diameter_km > 0.0)
+            .map(|u| {
+                let (la, lo) = (u.lat_deg.to_radians(), u.lon_deg.to_radians());
+                let c = [
+                    sse_core::math::cos(la) * sse_core::math::cos(lo),
+                    sse_core::math::cos(la) * sse_core::math::sin(lo),
+                    sse_core::math::sin(la),
+                ];
+                (
+                    c,
+                    sse_core::math::cos((0.5 * u.diameter_km / r_km).min(sse_core::math::PI)),
+                )
+            })
+            .collect();
+        mw.plains_rule = Some(rule.clone());
+    }
     let m = std::sync::Arc::new(mw);
     if let Ok(mut d) = done.lock() {
         d.insert(id.to_string(), m.clone());

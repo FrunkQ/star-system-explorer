@@ -85,7 +85,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             "sample": sample_json(&s),
             "t_k": b.t_k,
             "character": ground::character_json(&c),
-            "why": why(&world, &s, &c),
+            "why": why(&world, &s, &c, d),
         }));
     }
     let mut o = serde_json::json!({
@@ -378,10 +378,19 @@ fn sample_json(s: &Sample) -> serde_json::Value {
 }
 
 /// The reasons, in a sentence each, for Explain and the card.
-fn why(w: &GroundWorld, s: &Sample, c: &Character) -> Vec<String> {
+fn why(w: &GroundWorld, s: &Sample, c: &Character, d: [f64; 3]) -> Vec<String> {
     let mat = MATERIALS.get(s.material as usize).copied().unwrap_or("?");
     let mut out = vec![];
-    if c.roughness_m.is_finite() {
+    let filled = c.roughness_m.is_finite()
+        && w.atlas
+            .fill_rms_at(d, w.floor_m.max(1.0))
+            .is_some_and(|(rms, _)| rms >= c.roughness_m);
+    if filled {
+        out.push(format!(
+            "Relief of {:.1} m at the {:.0} m floor, shrinking with size by exponent {:.2}: the measured map's own slopes carried below what it resolves (L7 fill), rougher here than {mat}'s own bumps.",
+            c.roughness_m, w.floor_m, c.hurst
+        ));
+    } else if c.roughness_m.is_finite() {
         out.push(format!(
             "Bumps of {:.2} m at the {:.0} m floor, shrinking with size by exponent {:.2}: {mat} {:.0} Myr since it was last renewed, worn by creep{}.",
             c.roughness_m,

@@ -1,6 +1,6 @@
 //! The flight log (`flightlog.rs`): a craft parked at Earth, a course solved
 //! from its ends to Mars, an orbit there, and an end; rewinding reads each.
-use crate::flightlog::{FlightLog, What};
+use crate::flightlog::{FlightLog, State, What};
 use crate::kepler::norm;
 use crate::scenario::sol;
 use crate::NavSystem;
@@ -279,4 +279,20 @@ fn elements_from_a_state_give_the_state_back() {
             assert!(d < 1e-3 && dv < 1e-6, "{a} {e} {i}: {d} m, {dv} m/s off");
         }
     }
+}
+
+/// NAV5: a landed craft may name the made place it stands at, by address; a
+/// log written without one reads and writes exactly as before.
+#[test]
+fn a_landing_names_its_place_by_address_or_not_at_all() {
+    let old = r#"{"kind":"landed","body":"body:mars","lat_deg":1.5,"lon_deg":2.5}"#;
+    let s: State = serde_json::from_str(old).unwrap();
+    assert!(matches!(&s, State::Landed { place: None, .. }));
+    assert_eq!(serde_json::to_string(&s).unwrap(), old);
+    let at = r#"{"kind":"landed","body":"body:mars","lat_deg":1.5,"lon_deg":2.5,"place":"body:mars/feature:@port-ashby"}"#;
+    let s: State = serde_json::from_str(at).unwrap();
+    assert!(
+        matches!(&s, State::Landed { place: Some(p), .. } if p == "body:mars/feature:@port-ashby")
+    );
+    assert_eq!(serde_json::to_string(&s).unwrap(), at);
 }

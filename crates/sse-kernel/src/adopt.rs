@@ -2165,6 +2165,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("sand", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2179,7 +2180,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 15] = [
+    let chans: [(&str, Vec<u8>); 16] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2209,6 +2210,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("maturity", take(&mut t.maturity)),
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
+        ("sand", take(&mut t.sand)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
@@ -2700,6 +2702,22 @@ pub(crate) fn resolved_system(
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
+                        }
+                        // The liquid lying on its ground and that liquid's own
+                        // optics from the data sheet (sea.rs `optics`: its
+                        // absorption, molecular backscatter, deep colour and
+                        // index), so every picture of the ground colours a sea
+                        // by what it is (Alex 6 Dec, "Liquid may not be
+                        // blue!"); what the sheet lacks is named there, and the
+                        // picture draws that liquid clear.
+                        if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
+                            if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
+                            {
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
+                                sea["liquid"] = serde_json::json!(name);
+                                v["sea"] = sea;
+                            }
                         }
                     }
                 }

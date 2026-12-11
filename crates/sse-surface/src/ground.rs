@@ -600,6 +600,22 @@ impl<'a> GroundWorld<'a> {
         b
     }
 
+    /// The ground character of one sample at direction `d`: [`Self::character`], and on a real world never
+    /// smoother at the floor than the measured ground's own fill there (L7): a Himalayan face drawn finer than the
+    /// kernel's floor stays as rough as the fill rule makes its heights, not a material's bumps.
+    pub fn character_at(&self, s: &Sample, b: &Band, d: [f64; 3]) -> Character {
+        let mut c = self.character(s, b);
+        if c.roughness_m.is_finite() {
+            if let Some((rms, hurst)) = self.atlas.fill_rms_at(d, self.floor_m.max(1.0)) {
+                if rms > c.roughness_m {
+                    c.roughness_m = rms;
+                    c.hurst = hurst.clamp(0.3, 0.95);
+                }
+            }
+        }
+        c
+    }
+
     /// The ground character of one sample.
     pub fn character(&self, s: &Sample, b: &Band) -> Character {
         let gs = self.gs;
@@ -828,18 +844,18 @@ impl<'a> GroundWorld<'a> {
         let (lat, _) = tile_centre(t);
         let band = self.band(lat);
         let mut out = GroundTile::new(t, n, self.gs.crater_d_m);
+        let measured = self.atlas.measured().is_some();
         let seed = crate::place_hash::fnv1a32(&self.atlas.address.to_string());
         let lattice = self.gs.layers.dir_lattice;
-        let s = t.samples as u64;
-        let total = ((1u64 << t.key.level) * s) as f64;
         for k in 0..n {
-            let mut c = self.character(&Sample::of(t, k), &band);
+            let s = Sample::of(t, k);
+            let mut c = if measured {
+                self.character_at(&s, &band, sample_dir(t, k))
+            } else {
+                self.character(&s, &band)
+            };
             if c.layer_m.is_finite() {
-                let (i, j) = (k as u64 % s, k as u64 / s);
-                let u = -1.0 + 2.0 * ((t.key.x as u64 * s + i) as f64 + 0.5) / total;
-                let v = -1.0 + 2.0 * ((t.key.y as u64 * s + j) as f64 + 0.5) / total;
-                c.dip_dir_rad =
-                    dip_dir_at(seed, crate::atlas::direction(t.key.face, u, v), lattice);
+                c.dip_dir_rad = dip_dir_at(seed, sample_dir(t, k), lattice);
             }
             out.push(&c);
         }
@@ -894,6 +910,19 @@ fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) 
 }
 
 /// A tile's centre as latitude and longitude, degrees.
+/// Direction of sample `k` (row by row, no border) of a tile, as the atlas
+/// lays it.
+pub fn sample_dir(t: &Tile, k: usize) -> [f64; 3] {
+    let s = t.samples as u64;
+    let total = (s * (1u64 << t.key.level)) as f64;
+    let (i, j) = (k as u64 % s, k as u64 / s);
+    direction(
+        t.key.face,
+        -1.0 + 2.0 * ((t.key.x as u64 * s + i) as f64 + 0.5) / total,
+        -1.0 + 2.0 * ((t.key.y as u64 * s + j) as f64 + 0.5) / total,
+    )
+}
+
 pub fn tile_centre(t: &Tile) -> (f64, f64) {
     let n = (1u64 << t.key.level) as f64;
     let d = direction(

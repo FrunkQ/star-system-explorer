@@ -97,3 +97,25 @@ Mars 22.15 N 49.98 W and Sahara 22.71 N 13.10 E, eye level, looking down, at the
 "GU4 + GU5 | done (L2, 6 Dec): generated structure kit and recipes from ground character, colour from the kernel's
 reflectance; Golombek–Rapp rocks keyed to place, stamped and drawn near the eye; record agreed with the collapse
 engine | packages/GU4-GU5-ground-materials-and-rocks.md"
+
+## Follow-up (9 to 10 Dec)
+- Liquids from their own optics (Alex 6 Dec, "Liquid may not be blue!"): the surface record carries `sea` (the
+  kernel's sea optics for the world's liquid, sea.rs, only when tiles are asked); renderer `liquid-optics.ts`, ui-contract
+  `liquidBody`/`liquidSurface` colour a sea, lake or river body from absorption and the floor through it. A liquid the
+  reference sheet has no optics for draws clear (fudge `liquid-clear-without-optics`; liquid CH4 visible optics were not
+  found in usable form). Magma unchanged.
+- Residual stamps: the kernel's GU3b stamps (site read `landforms.stamped`) drawn as exact profile less the Catmull-Rom
+  of the profile at the level-0 nodes, so big craters, cones and scarps keep their crest on Land.
+- Hapke 1984 macroscopic roughness in `sunReflect` (`rough_deg` per structure, normalised at sun 45 degrees, view from
+  the zenith; fudge `gu4-roughness-angles`): rough ground darkens at low sun.
+- Walls (Alex 9 Dec 16:25, procedural faces on cliffs "and generally any plane surface"): |n.z| < `WALL_NZ` projects
+  along and up the wall; a rock face by ground kind (`CLIFF_OF`: bedded cliff, columnar joints, fractured face), talus
+  rubble between `WALL_NZ` and `TALUS_NZ`; middle-distance read 53 times larger and zero-mean patchy brightness
+  (`MID_VARY`) between kernel samples (fudge rows in `gu4-walls-pictures`). Hex tiling of the near reads (Mikkelsen 2022).
+- Kernel `sand` channel (from "Draw rays, caps and marks", when it lands) read as rippled sand at its share.
+- `ground-beds.ts`: the kernel's `ground::bed_at` mirrored (pinned vectors), shared with caves for ledges and undercuts.
+- Hooks for the one lighting system (LT2): `GroundLight.sunVis` and `bounce`, used by ground and rocks.
+- Not judged on a real GPU yet: headless WebGL2 draws only two levels. Screens `L2-screens/followup-headless/`.
+- Next, from "Research next-level procedural ground" (project file `sse4/audits/procedural-ground-research-2026-12-09.md`):
+  ledges and wall bands from the rock-layer channels, mixture parts in their own colours, per-texel horizon angles,
+  an erosion filter in the bake, kit resolution.

@@ -877,6 +877,8 @@ pub struct Kernel {
     /// Who asks (`sse_core::access`): the GM's until a player's session
     /// lowers it (`set_caller`); every request is let in as it (`admit`).
     caller: sse_core::access::Caller,
+    /// The caller's intent rules (`set_caller`'s `rules`), for `send_intent`.
+    rules: Option<caller::SeatRules>,
     /// BK1: the flows and boxes the stack has under the campaign's own
     /// physics pack, with who provides each, so drafted change sets are
     /// laid over the base, in order, by one composer (`try_changes`).
@@ -916,7 +918,9 @@ pub fn error_kind(code: &str) -> &'static str {
         "not_found" | "not_provided" => "not_found",
         "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
         | "not_a_giant" => "bad_argument",
-        "already_adopted" | "already_imported" | "taken" | "grown_from_star" => "conflict",
+        "already_adopted" | "already_imported" | "already_made" | "taken" | "grown_from_star" => {
+            "conflict"
+        }
         "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
         | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
@@ -1544,6 +1548,7 @@ impl Kernel {
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
             caller: sse_core::access::Caller::gm(),
+            rules: None,
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1758,9 +1763,26 @@ impl Kernel {
         Ok(match k.applied_by {
             AppliedBy::Session => ("session".into(), None),
             AppliedBy::Kernel => {
-                let req = si::to_request(intent, seat, at_s).expect("a kernel kind");
+                let req = si::to_request(intent, seat, at_s)
+                    .ok_or_else(|| err("bad_intent", "this intent has no kernel request"))?;
                 let req: Request =
                     serde_json::from_value(req).map_err(|e| err("bad_intent", e.to_string()))?;
+                // A `write` names any shared write by op: never a read, and never a door op itself.
+                let d = req.def();
+                if d.reads
+                    || matches!(
+                        req,
+                        Request::SendIntent { .. }
+                            | Request::IntentDecide { .. }
+                            | Request::SetCaller { .. }
+                            | Request::Replay { .. }
+                    )
+                {
+                    return Err(err(
+                        "bad_intent",
+                        format!("{} is not a write an intent can carry", d.op),
+                    ));
+                }
                 let r = self.dispatch(req)?;
                 (
                     "kernel".into(),

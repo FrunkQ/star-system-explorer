@@ -102,6 +102,8 @@ export interface SurfaceFrame {
    * now above mean sea level, and the clock the waves run on (seconds).
    */
   sea?: { wave_m: number; period_s: number; dir_rad: number; gravity_m_s2: number; tide_m: number; time_s: number; optics?: SeaOptics };
+  /** The world's liquid optics (liquid-optics.ts), colouring its rivers and lakes where no sea at the site sent its own. */
+  liquid?: SeaOptics;
   /**
    * True look: the stars over the site (night-sky.ts `starsOverSite`), keyed so they are uploaded once a moment:
    * unit directions in the site's frame, and each star's light as a share of the home star's, times its colour.
@@ -726,7 +728,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uTime.value = sea?.time_s ?? 0;
       uTide.value = sea?.tide_m ?? 0;
       uFlowTime.value = f.flow_time_s ?? 0;
-      const op = sea?.optics;
+      const op = sea?.optics ?? f.liquid;
       const hasBody = !!(op?.deep_rgb && op.absorb_per_m);
       uHasBody.value = hasBody ? 1 : 0;
       if (hasBody) (uDeep.value.set(...op!.deep_rgb!), uAbsorb.value.set(...op!.absorb_per_m!));
