@@ -4,7 +4,7 @@
 // no longer placed on its way).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESENT_S, crossesFlightDoor, flightReplyIn, flightRequestOut, fromPresent, sincePresent } from "../src/present.ts";
+import { PRESENT_S, crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut, fromPresent, sincePresent } from "../src/present.ts";
 import { decodeExact } from "../src/json.ts";
 
 test("a request's dates go out as universe seconds; offsets from a departure stay as they are", () => {
@@ -78,4 +78,16 @@ test("only flight ops without a fixture cross the door", () => {
   assert.ok(crossesFlightDoor({ op: "ships_at", at_s: 0 }));
   assert.ok(!crossesFlightDoor({ op: "ships_at", at_s: 0, fixture: "f" }));
   assert.ok(!crossesFlightDoor({ op: "set_campaign_now", at_s: "1" }));
+});
+
+test("a flight write carried by an intent crosses the same door; the intent itself stays in the screen's terms", () => {
+  const intent = { kind: "write", op: "commit_flight", ask: { construct: "c", at_s: 100, legs: [{ from_s: 100, to_s: 900, mark: "planned" }] } };
+  const out = flightIntentOut({ op: "send_intent", seat: "gm", intent, at_s: 100n }) as { at_s: bigint; intent: { ask: { at_s: bigint; legs: { from_s: bigint; to_s: bigint }[] } } };
+  assert.equal(out.at_s, PRESENT_S + 100n);
+  assert.equal(out.intent.ask.at_s, PRESENT_S + 100n);
+  assert.deepEqual([out.intent.ask.legs[0]!.from_s, out.intent.ask.legs[0]!.to_s], [PRESENT_S + 100n, PRESENT_S + 900n]);
+  assert.equal(intent.ask.at_s, 100, "the logged intent is untouched");
+  // Any other write, or any other request, is not a flight's.
+  assert.equal(flightIntentOut({ op: "send_intent", intent: { kind: "write", op: "set_kept", ask: { at_s: 0 } } }), null);
+  assert.equal(flightIntentOut({ op: "commit_flight", at_s: 1 }), null);
 });

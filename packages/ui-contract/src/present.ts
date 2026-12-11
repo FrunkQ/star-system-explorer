@@ -79,5 +79,20 @@ export function crossesFlightDoor(request: unknown): boolean {
 export const flightRequestOut = (request: unknown): unknown =>
   Object.fromEntries(Object.entries(request as Record<string, unknown>).map(([k, x]) => [k, mapOut(x, k, true)]));
 
+/**
+ * A flight write carried by an intent (`send_intent` with a `write` intent, the one intent system) crosses the same
+ * flight door as the op sent bare: the intent stays in the screen's terms (seconds from the present, as it is logged
+ * and replayed) and its ask and date leave as universe seconds. Null for any other request.
+ */
+export function flightIntentOut(request: unknown): unknown {
+  const r = request as { op?: unknown; intent?: { kind?: unknown; op?: unknown; ask?: unknown } } | null;
+  const i = r?.intent;
+  if (r?.op !== "send_intent" || i?.kind !== "write" || typeof i.op !== "string" || typeof i.ask !== "object" || i.ask === null) return null;
+  const bare = { op: i.op, ...(i.ask as Record<string, unknown>) };
+  if (!crossesFlightDoor(bare)) return null;
+  const { op: _op, ...ask } = flightRequestOut(bare) as Record<string, unknown>;
+  return { ...r, intent: { ...i, ask }, ...(ask.at_s !== undefined ? { at_s: ask.at_s } : {}) };
+}
+
 /** A flight reply's dates (exact bigints, or doubles past 2^53) as seconds from the present. */
 export const flightReplyIn = (reply: unknown): unknown => mapIn(reply);

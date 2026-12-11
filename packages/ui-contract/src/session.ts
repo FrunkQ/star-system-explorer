@@ -74,7 +74,7 @@ import { parseLane, type KernelClient, type LaneArray } from "../../kernel-clien
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
-import { crossesFlightDoor, flightReplyIn, flightRequestOut } from "./present.ts";
+import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut } from "./present.ts";
 import { carriedOp, checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
@@ -2307,6 +2307,8 @@ async function call(client: KernelClient, request: unknown, lane = false): Promi
   if (!lane) {
     if (EXACT_REPLY_OPS.has((request as { op?: string }).op ?? "")) return decodeExact(await client.callRaw(encodeRequest(request))) as Raw;
     if (crossesFlightDoor(request)) return flightReplyIn(decodeExact(await client.callRaw(encodeRequest(flightRequestOut(request))))) as Raw;
+    const carried = flightIntentOut(request);
+    if (carried) return flightReplyIn(decodeExact(await client.callRaw(encodeRequest(carried)))) as Raw;
     return JSON.parse(await client.callRaw(encodeRequest(request))) as Raw;
   }
   // OT2: on the binary lane, packed channels arrive as raw bytes beside the text and come back as typed arrays.
