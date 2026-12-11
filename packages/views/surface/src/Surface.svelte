@@ -1112,6 +1112,14 @@
    * The eye's adaptation to what is in view (ground-air.ts `adaptedExposureView`): a grid of looks over the picture,
    * each meeting the kernel's ground or the sky, keyed to the star's light so a dim scene reads dim.
    */
+  // The near ground's mean reflectance: what sunlit ground bounces into the shadows and onto cliffs (LT2).
+  const nearAlbedo = $derived.by(() => {
+    const a = near?.albedo;
+    if (!a || !a.length) return null;
+    let s = 0;
+    for (let i = 0; i < a.length; i++) s += a[i]!;
+    return s / a.length;
+  });
   const eyeIn = (ga: GroundAir, eye: readonly number[], fwd: readonly number[], aspect: number, sun: readonly number[], lamps: readonly LampLight[] = [], luxUnit = 0) => {
     const p = near;
     if (!p) return adaptedExposureIn(ga, 6, sun[2]!);
@@ -1441,7 +1449,7 @@
       exposure: (seenExposure = look === "true" ? cameraOn(Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun, lampList, luxUnit) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity, !airNow && lampSeen > 0 ? 0.18 / lampSeen : Infinity)) : 6),
       ...(lampList.length ? { lights: lampList, lux_per_unit: luxUnit } : {}),
       ...(look === "true" && siteStars ? { stars: siteStars } : {}),
-      ...(look === "true" ? { starSky: nightSkyOnGround(siteStars, sunLux(world.host_lsun ?? 0, world.orbit_m ?? 0, world.star_k)) } : {}),
+      ...(look === "true" ? { starSky: nightSkyOnGround(siteStars, sunLux(world.host_lsun ?? 0, world.orbit_m ?? 0, world.star_k)), ...(nearAlbedo !== null ? { groundAlbedo: nearAlbedo } : {}) } : {}),
       ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
       ground: tok("--sse-ground"),
       ink: tok("--sse-ink"),
