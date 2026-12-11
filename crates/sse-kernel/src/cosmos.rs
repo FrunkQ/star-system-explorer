@@ -2319,7 +2319,10 @@ mod tests {
             // 307 kpc (we sit about 8 kpc from the centre, so allow 10 kpc).
             let light = |kpc: f64| kpc * 3.2616e-3;
             let lb = g["lookback_myr"].as_f64().unwrap();
-            assert!(lb < light(rc + 10.0) && lb > light((rc - 10.0).max(0.0)) - 1.0e-6, "{lb} Myr at {rc} kpc: {g}");
+            assert!(
+                lb < light(rc + 10.0) && lb > light((rc - 10.0).max(0.0)) - 1.0e-6,
+                "{lb} Myr at {rc} kpc: {g}"
+            );
             if g["absolute"][0]["m_vega"].as_f64().unwrap() < -8.0 {
                 classical += 1;
             }
