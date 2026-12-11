@@ -108,6 +108,11 @@ pub const MATERIALS: [&str; 9] = [
 ];
 pub const COVERS: [&str; 5] = ["none", "water", "magma", "hydrocarbon", "ice"];
 
+/// L7: on a real world with a drawn plate history, land smoother than this share of the world's roughest ground
+/// (the measured map's local slope variation over its 90th percentile) is laid sediment, rougher is crystalline rock
+/// (fudge L7-geology).
+const MEASURED_SMOOTH_SHARE: f64 = 0.3;
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub address: Address,
@@ -1995,6 +2000,23 @@ impl Atlas {
             self.regime_age_myr.min(200.0)
         } else {
             self.regime_age_myr
+        };
+        // L7: on a real world the drawn plate history knows nothing of the measured map, so its land's rock and age
+        // follow the map instead (fudge L7-geology): ground smoother than a share of the world's roughest is laid
+        // sediment, rougher ground is crystalline rock, and its age is the world's own, not a drawn orogeny's. Drawn
+        // lakes are dropped with it: the map says where the low ground is.
+        let a = match (&self.measured, plate_cell) {
+            // A world whose plates moved (its land is drawn continental crust, not one material).
+            (Some(mw), Some((ps, _))) if !liquid && ps.land_material.is_none() => {
+                mat = if mw.crater_share(d) < MEASURED_SMOOTH_SHARE {
+                    4
+                } else {
+                    1
+                };
+                cov = 0;
+                self.regime_age_myr
+            }
+            _ => a,
         };
         let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
         // A real world's own lava plains (L7: its named maria where the map is smooth) stand in for the generated
