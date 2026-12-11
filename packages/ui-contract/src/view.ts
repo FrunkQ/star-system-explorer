@@ -150,6 +150,11 @@ export interface Workspace {
   /** What the True view in front's camera meter last read (camera.ts), kept current by that view, so the camera's dials
    * on the view controls show the shutter auto is using. Null or absent: no meter here. */
   metered?: import("./camera.ts").CameraMetered | null;
+  /** The camera bar's lens dial (CB1): the focal length the view in front draws at, mm, kept current by a view with a
+   * zoom (System 3D, True and Wireframe). Null or absent: the view has no zoom, so the bar shows no lens dial. */
+  zoom?: { mm: number } | null;
+  /** The camera bar asks the view in front for a focal length, mm; the view takes it once (by `n`) and clears it. */
+  zoomAsk?: { mm: number; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;

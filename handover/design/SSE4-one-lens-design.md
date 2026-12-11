@@ -122,6 +122,11 @@ note makes it the only path.
 
 ### 3.0 Amendment, 1 Dec 2026: the Lens is a True control (Alex)
 
+**Amended again 11 Dec 2026 (camera bar, `SSE4-camera-bar-design.md`):** the Lens is still True's alone, but it is no
+longer in True's Show fold: it is the sensor on the camera bar, a stepper along the spectrum whose name opens the sensor
+panel (the whole spectrum, one band, the blends). The Show fold is gone; HUD, Field and Sky are the bar's HUD list. The
+lens "Eye" reads "Visible" on the bar, and the camera's Human eye mode holds the sensor there.
+
 Alex, 1 Dec 2026, 10:13 to 10:18 UTC: "The visible lenses only make sense on real. The 3D and chart-based things are
 just illustrative"; "true is the only one that should even have teh lens option,. But when True is sleected teh lens
 option should be there. Takiong a phoro in wireframe will not havethem etc - one unified simple system"; "also all

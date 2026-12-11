@@ -161,7 +161,10 @@ try {
     // GZ6 part 3: the web's threads under HUD, on our disc's plane, from a web slice through home.
     await clu.locator("[data-web-threads]").waitFor({ timeout: 60000 });
     await shot(gm, "gz5-nearby-neighbourhood");
-    await clu.locator("[data-galaxy]").last().click({ force: true });
+    // The last galaxy a person could press: one under the camera bar cannot be (CB1).
+    const clear = await clu.locator("[data-galaxy]").evaluateAll((gs) => gs.map((g, i) => { const r = g.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-camera-bar]") ? -1 : i; }).filter((i) => i >= 0));
+    assert.ok(clear.length > 0, "some galaxy is clear of the camera bar");
+    await clu.locator("[data-galaxy]").nth(clear.at(-1)).click({ force: true });
     await gm.waitForFunction(() => !!document.querySelector(".clu [data-galaxy-card]")?.getAttribute("data-galaxy-card"), null, { timeout: 10000 });
     assert.match(await clu.locator("[data-galaxy-card]").innerText(), /light takes .* to reach us/);
     await vgroup("Seen from", "Edge-on").click();

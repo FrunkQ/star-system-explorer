@@ -3,7 +3,7 @@
      mounts them (`view`); this lays them out. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { ToolButton, ViewControls } from "../../../chart-grammar/src/index.ts";
+  import { CameraBar, ToolButton, ViewControls } from "../../../chart-grammar/src/index.ts";
   import { actionById, hasTool, partShows, type Desk, type Json, type ViewChoice, type ViewControlsSpec, type ViewModule, type Workspace } from "../../../ui-contract/src/index.ts";
 
   type Mount = { module: ViewModule; params: Record<string, Json> };
@@ -31,6 +31,8 @@
     openKeys,
     extraTools,
     viewLead,
+    takePostcard,
+    askZoom,
   }: {
     ws: Workspace;
     desk: Desk;
@@ -62,6 +64,10 @@
     extraTools?: Snippet;
     /** At the head of the view controls: the Play desk's folded rail (three desks design 3.1). */
     viewLead?: Snippet;
+    /** The camera bar's shutter (CB1): keep a postcard of the view and stay on it; what to say beside "kept", or null. */
+    takePostcard?: () => string | null;
+    /** The camera bar's lens dial: turn the view in front's zoom to this focal length, mm. */
+    askZoom?: (mm: number) => void;
   } = $props();
 
   // The view controls' height: what sits below them starts there, however many rows they wrap to.
@@ -89,7 +95,9 @@
 
 <main class="stage" style:--viewbar-h={viewbarH ? `${viewbarH}px` : undefined} style:--chart-top={chartTop ? `${chartTop}px` : undefined} data-viewbar={viewSpec ? "" : undefined} data-desk={desk} data-screen={ws.screen} data-page={cardMount ? undefined : ""} data-lens={lensId} data-branch={ws.branch ? "open" : ahead ? "ahead" : undefined}>
   {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
-  {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} />{/if}</div></div>{/if}
+  {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} bar="none" />{/if}</div></div>{/if}
+  <!-- The camera bar (CB1): one bar and shutter at the foot of every view, at every level and in every style. -->
+  {#if viewSpec && ws.view}<div class="camera-at" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} /></div>{/if}
   <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
   <nav class="tools" aria-label="Tools" data-chart-overlay>
     {#if partShows("tools", desk, "select")}<ToolButton label="Select" icon="M5 3l14 8-6 2-2 6z" pressed={true} />{/if}
@@ -192,6 +200,23 @@
   .stage[data-viewbar][data-page] .area-chart {
     top: calc(var(--viewbar-h, 68px) + 16px);
   }
+  /* Above the picture's own foot row (back crumb, About this picture, Orbit / Look around / Fly), never over it. */
+  .camera-at {
+    position: absolute;
+    left: 96px;
+    right: 440px;
+    bottom: 104px;
+    z-index: 3;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .camera-at > :global(*) {
+    pointer-events: auto;
+  }
+  .stage[data-page] .camera-at {
+    right: 24px;
+  }
   .tools {
     position: absolute;
     left: 24px;
@@ -260,6 +285,11 @@
       position: static;
       padding: 8px 12px 6px;
       pointer-events: auto;
+    }
+    /* The camera bar sits in the flow on a phone, under the view controls and over the picture's top edge. */
+    .camera-at {
+      position: static;
+      padding: 0 12px 6px;
     }
     /* The folded rail's button (Run) heads the view controls on its own line, where the chips row was. */
     .viewrow {

@@ -4,6 +4,8 @@ Owner thread: "Unify the lens system" (Fable, design only, opened 29 Nov 2026). 
 Design: `design/SSE4-one-lens-design.md`, **ACCEPTED by Alex 30 Nov 2026** ("All suggestions look sensible"; on question 6, "Take a POSTCARD. Postcards are the only picture (and metadata) carrier"). Ruling: `handover/decisions/0020-rulings-during-the-build/2026-11-30-one-lens.md`.
 LN is a code only, never shown in the product.
 
+**Amended 11 Dec 2026 (Alex, camera bar):** the Lens is the sensor on the camera bar (track CB, `status/camera-bar.md`), opening the sensor panel; the Show fold is gone.
+
 **Amended 1 Dec 2026 (Alex):** the Lens is a True control only, hidden in Chart, 3D and Wireframe; raised relief is a lens setting like Long exposure; postcards are saved in their universe file. Design section 3.0; ruling `decisions/0020-rulings-during-the-build/2026-12-01-lens-in-true-only.md`.
 
 What it is: one lens (which light, mapped to which colours, exposed how) as one record in the view choice, one list,
