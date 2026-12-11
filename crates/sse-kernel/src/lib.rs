@@ -922,7 +922,9 @@ pub fn error_kind(code: &str) -> &'static str {
             "conflict"
         }
         "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
-        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" => "refused",
+        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" | "out_of_range" => {
+            "refused"
+        }
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
@@ -1199,13 +1201,11 @@ fn territory_world(
     if !systems.is_empty() {
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let pins = cosmos::star_pins(&state)?;
-        let start = clock::campaign_span_s(&u.chronicle).map(|(a, _)| a);
         positions = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
-            let t_myr = match start {
-                Some(s0) if at.s != i64::MAX => {
-                    now + (at.s - s0) as f64 / sse_core::sheet::YR_JULIAN / 1.0e6
-                }
-                _ => now + clock::elapsed_myr(&u.chronicle),
+            let t_myr = if at.s != i64::MAX {
+                clock::galaxy_myr(now, at.s)
+            } else {
+                clock::galaxy_myr_now(&u.chronicle, now)
             };
             let mut out = BTreeMap::new();
             for a in &systems {
@@ -1723,9 +1723,8 @@ impl Kernel {
     /// DM6: the date a call is asked at, Gyr after the origin, when any
     /// constant on the stack's sheet has a history (otherwise none, so the
     /// call reads the plain handle and nothing moves by a bit). The date is
-    /// the request's `at_s` on the campaign clock (the far future meaning
-    /// "now"), else the campaign's now; the clock's first setting is the
-    /// cosmology's present (`now_gyr`), as every system's age counts from it.
+    /// the request's `at_s` (the far future meaning "now"), else the
+    /// campaign's now: a date on the one axis, read as Gyr by dividing.
     fn dated(&self, req: &Request) -> Option<f64> {
         let r = &self.observe.reference;
         if !sse_core::constants::Constants::IDS
@@ -1734,17 +1733,15 @@ impl Kernel {
         {
             return None;
         }
-        let now_gyr = cosmos::now_gyr().ok()?;
-        let (first, latest) = self
+        let now = self
             .universe
             .as_ref()
-            .and_then(|u| clock::campaign_span_s(&u.chronicle))
-            .unwrap_or((0, 0));
+            .map_or_else(clock::present_s, |u| clock::campaign_now_s(&u.chronicle));
         let at = match req.at_s() {
             Some(s) if s < i64::MAX => s,
-            _ => latest,
+            _ => now,
         };
-        Some(now_gyr + (at - first) as f64 / clock::JULIAN_YEAR_S / 1.0e9)
+        Some(at as f64 / clock::JULIAN_YEAR_S / 1.0e9)
     }
 
     /// Carry out an applied intent: a built-in becomes its kernel request

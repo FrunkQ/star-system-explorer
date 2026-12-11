@@ -553,8 +553,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         f(spec.age_myr * 1.0e6 * JULIAN_YEAR),
     );
     row.insert(
-        "system.birth_year".to_string(),
-        Value::Int(i128::from(spec.birth_year)),
+        BIRTH_FIELD.to_string(),
+        Value::Int(i128::from(spec.birth_s)),
     );
     row.insert("star.metallicity_z".to_string(), f(h.inheritance.z));
     row.insert("system.pipeline".to_string(), t(&run.pipeline));
@@ -789,31 +789,35 @@ fn adopted_v3(ch: &Chronicle, system: &Address) -> bool {
         .any(|e| e.body.kind == ADOPT_V3 && e.body.subject.contains(system))
 }
 
-/// A Julian year in whole seconds (the sheet's, exact).
-use sse_core::time::YEAR_S;
-
-/// The real-sky anchor on a star's row (`time.j2000_s`, RW17), whole seconds.
-fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
-    match row.get(crate::motion::ANCHOR_FIELD)? {
-        Value::Int(i) => i64::try_from(*i).ok(),
-        _ => None,
-    }
+/// The real-sky anchor on a star's row (RW17): its J2000.0 as a universe
+/// second, whole.
+pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
+    crate::motion::anchor_from(row.get(crate::motion::ANCHOR_FIELD)?)
 }
 
+/// The written fact of a system's birth: whole seconds from the origin
+/// (time design section 4).
+pub const BIRTH_FIELD: &str = "system.birth_s";
+
 /// The universe second a system was born (time design section 4,
-/// `system.birth_s`; TP2's first slice, reported, not yet a written fact):
-/// its spec's birth year in whole seconds. A screen that counts a system's
-/// time from its star's birth draws universe second `birth_s + age`.
+/// `system.birth_s`). A screen reads a star's age at a date as the date
+/// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
-    spec.birth_year.checked_mul(YEAR_S)
+    Some(spec.birth_s)
+}
+
+/// A system's own present: the universe second its facts describe (its
+/// birth plus its age then).
+pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
+    sse_time::branch::universe_time(spec, spec.age_myr).s
 }
 
 /// A `SystemSpec` from facts: the star is the body with a temperature and a
 /// mass and no host; planets are the bodies whose `orbit.host` is that star.
-/// Universe time "now" is `system.now_year`, else the year of the real-sky
-/// anchor its star carries (`time.j2000_s`: a measured system's `system.age`
-/// is its age at that date), else the origin; birth is now minus
-/// `system.age` unless `system.birth_year` is set.
+/// Its present (the date its facts describe) is the real-sky anchor its
+/// star carries (the anchor fact: a measured system's `system.age` is its age
+/// at that date), else the universe's present (`present_s`); birth is that
+/// minus `system.age` in whole years unless `system.birth_s` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
@@ -824,17 +828,12 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
             && r.contains_key("body.mass")
             && !r.contains_key("orbit.host")
     })?;
-    let now_year = row
-        .get("system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .or_else(|| anchor_s(star_row).map(|s| s.div_euclid(YEAR_S)))
-        .unwrap_or(0);
-    let birth_year = row
-        .get("system.birth_year")
-        .and_then(as_f64)
-        .map(|y| y as i64)
-        .unwrap_or(now_year - m::round(age_myr * 1.0e6) as i64);
+    let present = anchor_s(star_row).unwrap_or_else(crate::clock::present_s);
+    let birth_s = match row.get(BIRTH_FIELD) {
+        Some(Value::Int(i)) => i64::try_from(*i).ok(),
+        _ => None,
+    }
+    .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
     let star_mass = as_f64(&star_row["body.mass"])? / M_SUN_KG;
     let z = row
         .get("star.metallicity_z")
@@ -887,7 +886,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         star_mass,
         z,
         age_myr,
-        birth_year,
+        birth_s,
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
@@ -1594,22 +1593,18 @@ pub(crate) fn worlds_at(
     s: &sse_surface::SurfaceSettings,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
-    let now_s = all
-        .get(system, "system.now_year")
-        .and_then(as_f64)
-        .map(|y| y as i64 * YEAR_S);
     // Once the one clock has moved this system (its own age shift, or campaign
     // time elapsed), "now" is its present on its own dates, not the latest
     // event: a kept look-ahead's future must not read as the present.
     let moved =
         crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
-    let present_s = match (at_s, now_s) {
-        (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
+    let present_s = match at_s {
+        None if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
             .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
-    let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);
+    let at_s = at_s.or(present_s).unwrap_or(i64::MAX);
     let mut st = ch.state_at(UniverseTime::seconds(at_s));
     // Paste support: a withdrawn body (or system) is not there.
     crate::withdraw::drop_withdrawn(&mut st.facts);
@@ -1655,8 +1650,7 @@ pub(crate) fn worlds_at(
     };
     let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
-            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
-            (a as f64 / sse_core::sheet::YR_JULIAN - now_year) / 1.0e9
+            a.saturating_sub(present_of(sp)) as f64 / sse_core::sheet::YR_JULIAN / 1.0e9
         }
         _ => 0.0,
     };
@@ -1691,7 +1685,7 @@ pub(crate) fn worlds_at(
     }
     let spec = spec.map(|mut sp| {
         sp.age_myr += age_shift + elapsed;
-        sp.birth_year -= m::round(age_shift * 1.0e6) as i64;
+        sp.birth_s = sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
         if run.is_some() {
             if let Some(z) = all.get(system, "star.metallicity_z").and_then(as_f64) {
                 sp.z = z;
@@ -1730,9 +1724,11 @@ pub(crate) fn atlas_date(
     let yr = sse_core::time::YEAR_S as f64;
     match spec {
         Some(sp) => {
-            let now_year = sp.birth_year as f64 + sp.age_myr * 1.0e6;
+            // The system's present in whole seconds, moved by the span to the
+            // snapped age (a difference, so the double holds only that).
             let snapped = sse_surface::detail::orbit_epoch_gyr((age_gyr + shift_gyr).max(0.0));
-            m::round((now_year + (snapped - age_gyr - fixed_gyr) * 1.0e9) * yr) as i64
+            present_of(sp)
+                .saturating_add(m::round((snapped - age_gyr - fixed_gyr) * 1.0e9 * yr) as i64)
         }
         None => {
             // In whole seconds: a date is never held as a double (TP1).
@@ -1749,9 +1745,7 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
     if at_s != i64::MAX {
         return Some(at_s);
     }
-    spec.map(|sp| {
-        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
-    })
+    spec.map(present_of)
 }
 
 /// TP11 (time scales design section 6, march rule point 1): a system whose

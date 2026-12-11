@@ -20,6 +20,7 @@ import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, 
 import { KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
+import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 import { holesNear } from "./ground-solids.ts";
 
 /** Most holes (ground-solids.ts) cut in one frame, nearest the eye first. */
@@ -87,7 +88,9 @@ export interface GroundGpu {
   /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks drawn as shapes. */
   readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number };
+  /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
+  setStanding(m: StandingMesh | null): void;
   dispose(): void;
 }
 
@@ -266,6 +269,73 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
   group.add(rocks.group);
+  // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
+  const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
+  // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
+  // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
+  // place, and the three blended by closeness sharpened by their heights, so no repeat shows as a lattice. The
+  // gradients are the unshifted ones, so the shifts never jump the mip level at a corner's edge.
+  // `az` (optional): the sun's heading in the picture's frame in eighths of a turn; then the texel's horizon toward
+  // it is blended with the same weights (radians, in `.h`).
+  const hexKitH = (uv: N, layer: N, az?: N): { t: N; h: N } => {
+    const g = uv.mul(HEX_SCALE);
+    const sk = vec2(g.x.sub(g.y.mul(0.57735027)), g.y.mul(1.15470054));
+    const base = floor(sk);
+    const f = fract(sk);
+    const fz = float(1).sub(f.x).sub(f.y);
+    const up: N = fz.greaterThan(0);
+    const w = select(up, vec3(fz, f.y, f.x), vec3(fz.negate(), float(1).sub(f.y), float(1).sub(f.x)));
+    const v1 = select(up, base, base.add(vec2(1, 1)));
+    const v2 = select(up, base.add(vec2(0, 1)), base.add(vec2(1, 0)));
+    const v3 = select(up, base.add(vec2(1, 0)), base.add(vec2(0, 1)));
+    // A hash of a corner's whole-number place (Hoskins's hash22 form, no sine): the same corner, the same shift.
+    const shift = (v: N): N => {
+      const q = fract(vec3(v.x, v.y, v.x).mul(vec3(0.1031, 0.103, 0.0973)));
+      const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
+      return fract(vec2(r.x.add(r.y).mul(r.z), r.x.add(r.z).mul(r.y)));
+    };
+    const dx = dFdx(uv);
+    const dy = dFdy(uv);
+    const read = (v: N): N => texture(kitTex, uv.add(shift(v))).depth(layer).grad(dx, dy);
+    const t1 = read(v1);
+    const t2 = read(v2);
+    const t3 = read(v3);
+    const sharp = (wi: N, t: N): N => pow(wi, float(7)).mul(t.x.add(0.25));
+    const a1 = sharp(w.x, t1);
+    const a2 = sharp(w.y, t2);
+    const a3 = sharp(w.z, t3);
+    const sum = max(a1.add(a2).add(a3), float(1e-6));
+    const t = t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
+    if (!az) return { t, h: float(0) };
+    // The horizon toward the sun: the two kept directions either side of its heading, blended.
+    const d0 = floor(az);
+    const fr = az.sub(d0);
+    const one = (k: N): N => vec4(float(1).sub(min(abs(k), float(1))), float(1).sub(min(abs(k.sub(1)), float(1))), float(1).sub(min(abs(k.sub(2)), float(1))), float(1).sub(min(abs(k.sub(3)), float(1))));
+    const pick = (A: N, B: N, k: N): N => dot(A, one(k)).add(dot(B, one(k.sub(4))));
+    const hzAt = (v: N): N => {
+      const A = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2)).grad(dx, dy);
+      const B = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2).add(1)).grad(dx, dy);
+      const k1 = d0.sub(floor(d0.div(8)).mul(8));
+      const k2 = k1.add(1).sub(floor(k1.add(1).div(8)).mul(8));
+      return mix(pick(A, B, k1), pick(A, B, k2), fr);
+    };
+    const h = hzAt(v1).mul(a1).add(hzAt(v2).mul(a2)).add(hzAt(v3).mul(a3)).div(sum).mul(Math.PI / 2);
+    return { t, h };
+  };
+  const hexKit = (uv: N, layer: N): N => hexKitH(uv, layer).t;
+  /** The sun's heading in a picture's frame (axes `axX`, `axY`, turned by `cd`, `sd`), in eighths of a turn, 0 to 8. */
+  const sunHeading = (axX: N, axY: N, cd: N, sd: N): N => {
+    const spx = dot(uSun, axX);
+    const spy = dot(uSun, axY);
+    const az = atan(sd.negate().mul(spx).add(cd.mul(spy)), cd.mul(spx).add(sd.mul(spy))).div(Math.PI * 2).mul(8);
+    return az.sub(floor(az.div(8)).mul(8));
+  };
+  /** Lit only where the sun stands over the texel's own horizon `h` (its edge as wide as the sun), weighted by `near`. */
+  const texelLitOf = (h: N, nrm: N, near: N): N => mix(float(1), smoothstep(h.sub(0.02), h.add(0.02), asin(clamp(dot(uSun, nrm), float(-1), float(1)))), near);
+  // Standing rock (hoodoos, towers, fins, cliff faces) in this same material (GU13b).
+  const standing = createStandingGpu(light, sunReflect, { kit, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
+  group.add(standing.group);
+  let standingRefined = -1;
   const uN = float(n);
   const half = (n - 1) / 2;
 
@@ -452,59 +522,6 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
       const p = positionWorld;
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
-      const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
-      // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
-      // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
-      // place, and the three blended by closeness sharpened by their heights, so no repeat shows as a lattice. The
-      // gradients are the unshifted ones, so the shifts never jump the mip level at a corner's edge.
-      // `az` (optional): the sun's heading in the picture's frame in eighths of a turn; then the texel's horizon toward
-      // it is blended with the same weights (radians, in `.h`).
-      const hexKitH = (uv: N, layer: N, az?: N): { t: N; h: N } => {
-        const g = uv.mul(HEX_SCALE);
-        const sk = vec2(g.x.sub(g.y.mul(0.57735027)), g.y.mul(1.15470054));
-        const base = floor(sk);
-        const f = fract(sk);
-        const fz = float(1).sub(f.x).sub(f.y);
-        const up: N = fz.greaterThan(0);
-        const w = select(up, vec3(fz, f.y, f.x), vec3(fz.negate(), float(1).sub(f.y), float(1).sub(f.x)));
-        const v1 = select(up, base, base.add(vec2(1, 1)));
-        const v2 = select(up, base.add(vec2(0, 1)), base.add(vec2(1, 0)));
-        const v3 = select(up, base.add(vec2(1, 0)), base.add(vec2(0, 1)));
-        // A hash of a corner's whole-number place (Hoskins's hash22 form, no sine): the same corner, the same shift.
-        const shift = (v: N): N => {
-          const q = fract(vec3(v.x, v.y, v.x).mul(vec3(0.1031, 0.103, 0.0973)));
-          const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
-          return fract(vec2(r.x.add(r.y).mul(r.z), r.x.add(r.z).mul(r.y)));
-        };
-        const dx = dFdx(uv);
-        const dy = dFdy(uv);
-        const read = (v: N): N => texture(kitTex, uv.add(shift(v))).depth(layer).grad(dx, dy);
-        const t1 = read(v1);
-        const t2 = read(v2);
-        const t3 = read(v3);
-        const sharp = (wi: N, t: N): N => pow(wi, float(7)).mul(t.x.add(0.25));
-        const a1 = sharp(w.x, t1);
-        const a2 = sharp(w.y, t2);
-        const a3 = sharp(w.z, t3);
-        const sum = max(a1.add(a2).add(a3), float(1e-6));
-        const t = t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
-        if (!az) return { t, h: float(0) };
-        // The horizon toward the sun: the two kept directions either side of its heading, blended.
-        const d0 = floor(az);
-        const fr = az.sub(d0);
-        const one = (k: N): N => vec4(float(1).sub(min(abs(k), float(1))), float(1).sub(min(abs(k.sub(1)), float(1))), float(1).sub(min(abs(k.sub(2)), float(1))), float(1).sub(min(abs(k.sub(3)), float(1))));
-        const pick = (A: N, B: N, k: N): N => dot(A, one(k)).add(dot(B, one(k.sub(4))));
-        const hzAt = (v: N): N => {
-          const A = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2)).grad(dx, dy);
-          const B = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2).add(1)).grad(dx, dy);
-          const k1 = d0.sub(floor(d0.div(8)).mul(8));
-          const k2 = k1.add(1).sub(floor(k1.add(1).div(8)).mul(8));
-          return mix(pick(A, B, k1), pick(A, B, k2), fr);
-        };
-        const h = hzAt(v1).mul(a1).add(hzAt(v2).mul(a2)).add(hzAt(v3).mul(a3)).div(sum).mul(Math.PI / 2);
-        return { t, h };
-      };
-      const hexKit = (uv: N, layer: N): N => hexKitH(uv, layer).t;
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
       const ruv = vUv.add(jitter.div(uN));
@@ -545,14 +562,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
       const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
       const axY = select(wall, normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z))), vec3(0, 1, 0));
-      const spx = dot(uSun, axX);
-      const spy = dot(uSun, axY);
-      const sAz = atan(sd.negate().mul(spx).add(cd.mul(spy)), cd.mul(spx).add(sd.mul(spy))).div(Math.PI * 2).mul(8);
-      const nearH = hexKitH(uA, ka, sAz.sub(floor(sAz.div(8)).mul(8)));
+      const nearH = hexKitH(uA, ka, sunHeading(axX, axY, cd, sd));
       const aN = nearH.t;
-      // Lit only where the sun stands over the texel's own horizon (its edge as wide as the sun), near the eye only.
-      const sunEl = asin(clamp(dot(uSun, nMesh), float(-1), float(1)));
-      const texelLit = mix(float(1), smoothstep(nearH.h.sub(0.02), nearH.h.add(0.02), sunEl), wNear);
+      const texelLit = texelLitOf(nearH.h, nMesh, wNear);
       const aF = kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
       const aM = kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
@@ -612,6 +624,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   return {
     group,
     casters: rocks.group,
+    setStanding(m) {
+      standing.set(m);
+      standingRefined = -1;
+    },
     place(c, f, budget = 0) {
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
       const want = finestFor(c, above);
@@ -711,10 +727,17 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy };
+      // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
+      if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {
+        standingRefined = c.levels[0]!.version;
+        standing.refine((x, y) => c.recipeAt(x, y));
+      }
+      standing.place(f.eye, f.look === "true");
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
     },
     dispose() {
       rocks.dispose();
+      standing.dispose();
       rec0.dispose();
       rec1.dispose();
       kitTex.dispose();

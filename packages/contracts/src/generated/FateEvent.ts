@@ -9,9 +9,10 @@ export type FateEvent = {
  */
 kind: string, age_myr: number, 
 /**
- * Universe year.
+ * When, whole universe seconds from the origin. Past 2^53: read it
+ * from the digits.
  */
-year: number, subjects: Array<string>, why: string, 
+at_s: bigint, subjects: Array<string>, why: string, 
 /**
  * Fidelity of the model behind it: `sketch` or `standard`.
  */

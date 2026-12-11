@@ -2,14 +2,19 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { pictureNow, clockRate, clockStarting, clockYears, emptyPlaybook, followTime, fromYears, lookAt, makeNow, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
+import { pictureNow, ageYears, atAge, clockRate, clockStarting, emptyPlaybook, followTime, fromYears, lookAt, makeNow, PRESENT_S, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
 // The picture time (CLK4), so a held, stepped picture and the campaign clock stay one.
 const wallNow = () => pictureNow();
 
-export function createWorkspace(start_yr: number): Workspace {
+/**
+ * The screens' shared state. The clock starts at the universe's present (one axis, TP2): `age_yr` is the age of the
+ * scene's star there, which places its birth until the kernel reports the real birth second (`birth_s`).
+ */
+export function createWorkspace(age_yr: number): Workspace {
   // The picture clock's seconds since the campaign's epoch, from the session clock (TP3): whole seconds subtracted
-  // exactly. A time handed over in years (the ruler's, until TP3c) carries a year double's grain at that age.
+  // exactly. A time handed over in years (the ruler's) carries a year double's grain at that age.
+  const start_yr = age_yr;
   const sinceEpoch = (grain_s: number) => ({ s: Number(ws.time!.view_s - ws.time!.epoch_s), grain_s });
   const yearGrain = (yr: number) => Math.abs(yr) * Number.EPSILON * 4 * YEAR_SECONDS;
   let grain_s = yearGrain(start_yr);
@@ -24,17 +29,19 @@ export function createWorkspace(start_yr: number): Workspace {
   };
   const ws: Workspace = $state({
     selection: null,
-    // The session clock, sse.clock/1 (clock.ts): every time the screens keep, in whole seconds. The years below are
+    // The session clock, sse.clock/2 (clock.ts): every time the screens keep, in whole seconds. The years below are
     // read from it, never kept beside it, so nothing can drift.
-    time: clockStarting(fromYears(start_yr)),
+    time: clockStarting(PRESENT_S),
+    // The viewed star's birth second: the years below are its age at the clock's dates.
+    birth_s: PRESENT_S - fromYears(age_yr),
     get now_yr() {
-      return clockYears(this.time!.view_s);
+      return ageYears(this.time!.view_s, this.birth_s ?? PRESENT_S);
     },
     get campaign_now_yr() {
-      return clockYears(this.time!.now_s);
+      return ageYears(this.time!.now_s, this.birth_s ?? PRESENT_S);
     },
     get campaign_epoch_yr() {
-      return clockYears(this.time!.epoch_s);
+      return ageYears(this.time!.epoch_s, this.birth_s ?? PRESENT_S);
     },
     clock: stoppedAt(0),
     mode: "edit",
@@ -69,7 +76,7 @@ export function createWorkspace(start_yr: number): Workspace {
     },
     setTime(yr: number) {
       grain_s = yearGrain(yr);
-      put(lookAt(untrack(() => ws.time!), fromYears(yr)));
+      put(lookAt(untrack(() => ws.time!), atAge(untrack(() => ws.birth_s) ?? PRESENT_S, yr)));
       ws.clock = follow();
     },
     setClock(c) {
@@ -91,7 +98,7 @@ export function createWorkspace(start_yr: number): Workspace {
       put(clockRate(untrack(() => ws.time!), rate));
     },
     setCampaignNow(yr: number) {
-      put(makeNow(untrack(() => ws.time!), fromYears(yr)));
+      put(makeNow(untrack(() => ws.time!), atAge(untrack(() => ws.birth_s) ?? PRESENT_S, yr)));
     },
     party: null,
     setParty(p) {

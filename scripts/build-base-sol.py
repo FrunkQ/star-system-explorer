@@ -483,9 +483,10 @@ MOTION = {"mercury": "vsop87a.mer", "venus": "vsop87a.ven", "earth": "vsop87a.em
           "jupiter": "vsop87a.jup", "saturn": "vsop87a.sat", "uranus": "vsop87a.ura", "neptune": "vsop87a.nep",
           "moon": "elpmpp02.moon"}
 MOTION_SRC = {"vsop87a": "bretagnon-francou1988", "elpmpp02": "chapront-francou2003"}
-# Universe seconds count TT; J2000.0 (2000 January 1, 12:00 TT) is at this second, the anchor the Sol today pack's
-# calendar uses (its 1 January 2000 00:00 is 43,200 s earlier).
-J2000_S = 63115200000
+# Universe seconds count TT. The universe's present (base-cosmology present_s) is defined as J2000.0 TT for a universe
+# whose home is the real Sol (time design ruling 12A.1), so J2000.0 sits 0 s after the present. The Sol today pack
+# counts its dates in seconds from this J2000.0 (its 1 January 2000 00:00 is at -43,200 s).
+J2000_FROM_PRESENT_S = 0
 # Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by. Earth turns by
 # packs/base-sol/motion/earth-orientation.json (the Earth rotation angle, GMST, precession and Delta T); every other
 # world the table holds by its published rotation elements (packs/base-sol/motion/iau-wgccre.json, "iau-wgccre:<id>").
@@ -501,8 +502,8 @@ MOTION_SOURCES = [
      "status": "verified", "url": "https://ui.adsabs.harvard.edu/abs/1988A&A...202..309B"},
     {"id": "chapront-francou2003", "text": "Chapront, J. and Francou, G. 2003, A&A 404, 735: The lunar theory ELP revisited. Introduction of new planetary perturbations (ELP/MPP02)",
      "status": "verified", "doi": "10.1051/0004-6361:20030529"},
-    {"id": "sse-sol-clock", "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at 63,115,200,000 s, as the Sol today pack's calendar counts them (store-packs/sol-today)",
-     "status": "verified", "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/store-packs/sol-today/pack.json"},
+    {"id": "sse-sol-clock", "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at the universe's present (base-cosmology present_s, time design ruling 12A.1); the Sol today pack counts its dates in seconds from J2000.0 (store-packs/sol-today)",
+     "status": "verified", "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/handover/design/SSE4-time-scales-design.md"},
 ]
 
 
@@ -716,7 +717,7 @@ def build():
     }}
     sun["values"].update(sol_extra.SUN_AGE)
     sun["values"].update(sun_frame())
-    sun["values"]["time.j2000_s"] = val(J2000_S, "s", "sse-sol-clock", note="the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from")
+    sun["values"]["time.j2000_from_present_s"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))

@@ -4,7 +4,7 @@
  "about": "An A-4 (V-2) fired straight up from Peenemunde, the first craft known to pass 100 km. GCAT lists it on 14 Sep 1944 with an apogee of 175 km (citing von Braun, 1958); 20 Jun 1944 is the date most often given. The hour is unknown.",
  "pieces": [
   {
-   "from_s": 61370092839,
+   "from_s": -1745107161,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "gcat",
    "writer": "pack",
    "why": "on its stand at Peenemunde (GCAT site HVP); the day before is authored",
-   "to_s": 61370179239
+   "to_s": -1745020761
   },
   {
-   "from_s": 61370179239,
+   "from_s": -1745020761,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "gcat",
    "writer": "pack",
    "why": "about 65 s of thrust, then a coast to 175 km and the fall back; the hour is unknown, noon is a stand-in",
-   "to_s": 61370179659
+   "to_s": -1745020341
   },
   {
-   "from_s": 61370179659,
+   "from_s": -1745020341,
    "state": {
     "kind": "gone",
     "how": "impacted"
@@ -46,7 +46,7 @@
  ],
  "events": [
   {
-   "at_s": 61370179239,
+   "at_s": -1745020761,
    "kind": "launch",
    "mark": "estimated",
    "src": "gcat",

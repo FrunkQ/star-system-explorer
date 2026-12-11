@@ -14,6 +14,7 @@ import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import type { PackDoc } from "../../packages/ui-contract/src/physics.ts";
 import type { SystemVoyagePlan } from "../../packages/ui-contract/src/voyage.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
+import { fromPresent } from "../../packages/ui-contract/src/present.ts";
 
 const TRAVELLER = JSON.parse(readFileSync(new URL("../../packs/traveller/pack.json", import.meta.url), "utf8"));
 
@@ -142,10 +143,11 @@ test("the party ship flies on what is in its tanks, and the voyage draws them do
     const f = flightOf(c.flight, address)!;
     const left = f.legs.at(-1)!.tanks ?? {};
     assert.deepEqual(Object.keys(left), [FUEL_FIELDS.propellant], "only the tanks it has");
-    const before = await s.record!(address, f.arrive_s - 1);
+    // The flight's dates count from the universe's present (the flight door, TP2); the record reads universe seconds.
+    const before = await s.record!(address, fromPresent(f.arrive_s - 1));
     assert.ok(before.ok);
     assert.equal(before.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!.value, half, "nothing burned before it arrives");
-    const after = await s.record!(address, f.arrive_s);
+    const after = await s.record!(address, fromPresent(f.arrive_s));
     assert.ok(after.ok);
     const level = after.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!;
     assert.equal(level.value, lastLeft(fromHalf));

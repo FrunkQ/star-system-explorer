@@ -250,8 +250,14 @@ fn the_packs_recorded_flights_are_held_and_drawn() {
     let mut k = open();
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
+    // The pack's dates count from J2000.0 (its `dates` declaration); the nav
+    // fixture "sol" keeps its own clock with J2000.0 at T0, so the logs are
+    // moved onto it here.
     let read = |f: &str| -> J {
-        serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap()
+        let mut l: sse_nav::flightlog::FlightLog =
+            serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap();
+        l.moved_by(T0).unwrap();
+        serde_json::to_value(l).unwrap()
     };
     let logs = vec![
         read("voyager-2.json"),
@@ -807,6 +813,59 @@ fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     assert_eq!(risk, "deadly", "{does}");
     assert!(does.contains("meets the ground"), "{does}");
     assert!(p.is_some());
+}
+
+/// A cancel on the very second a torch leg begins: nothing of it is flown
+/// (the torch starts at rest, with no path to drift on), so it cancels the
+/// piece before it. The screens' now sits on a departure second whenever the
+/// GM flies at the campaign's now and cancels before the clock moves.
+#[test]
+fn cancelling_on_a_legs_first_second_cancels_the_piece_before_it() {
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [
+            { "from_s": T0, "to_s": T0 + D, "mark": "planned",
+              "state": { "kind": "landed", "body": "Earth", "lat_deg": 0.0, "lon_deg": 0.0 } },
+            { "from_s": T0 + D, "to_s": T0 + 30 * D, "mark": "planned",
+              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
+                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }]
+    }))
+    .unwrap();
+    let (_, does, risk) = crate::flights::cancel_outcome(&log, T0 + D, &eph);
+    assert_eq!(risk, "safe", "{does}");
+    assert!(does.contains("does not take off"), "{does}");
+    // A second later the torch has flown: it drifts on.
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + D + 1, &eph);
+    assert_eq!(risk, "high", "{does}");
+    assert!(p.is_some(), "{does}");
+}
+
+/// The same second on a log whose first piece is the torch (a ship flown
+/// from a place the log has never held, as after a put back): nothing is
+/// flown and there is nothing before it, so it stays where the flight's
+/// depart stop says it leaves from.
+#[test]
+fn cancelling_on_the_first_second_of_a_log_stays_where_it_leaves_from() {
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [
+            { "from_s": T0, "to_s": T0 + 30 * D, "mark": "planned", "src": "flight:1",
+              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
+                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }],
+        "events": [{ "at_s": T0, "kind": "stop", "type": "depart", "place_id": "Earth", "mark": "planned", "src": "flight:1" }]
+    }))
+    .unwrap();
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0, &eph);
+    assert_eq!(
+        (risk, does.as_str()),
+        ("safe", "does not leave: stays at Earth")
+    );
+    assert!(p.is_none());
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + 1, &eph);
+    assert_eq!(risk, "high", "{does}");
+    assert!(p.is_some(), "{does}");
 }
 
 // ---------------------------------------------------------------- TV14

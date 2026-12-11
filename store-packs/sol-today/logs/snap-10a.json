@@ -4,7 +4,7 @@
  "about": "The first nuclear reactor in orbit, launched 3 Apr 1965 from Vandenberg on an Atlas-Agena. The reactor ran 43 days; the craft stays in its 1,300 km polar orbit. Orbit and times from a secondary account (drewexmachina, 2015), marked.",
  "pieces": [
   {
-   "from_s": 62016139479,
+   "from_s": -1099060521,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "drewexmachina-snap-10a",
    "writer": "pack",
    "why": "at Vandenberg before launch; position from memory",
-   "to_s": 62018731479
+   "to_s": -1096468521
   },
   {
-   "from_s": 62018731479,
+   "from_s": -1096468521,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "drewexmachina-snap-10a",
    "writer": "pack",
    "why": "Atlas-Agena ascent; RS5 flies it",
-   "to_s": 62018735079
+   "to_s": -1096464921
   },
   {
-   "from_s": 62018735079,
+   "from_s": -1096464921,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,7 +44,7 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62018735079
+     "epoch_s": -1096464921
     }
    },
    "mark": "estimated",
@@ -55,7 +55,7 @@
  ],
  "events": [
   {
-   "at_s": 62018731479,
+   "at_s": -1096468521,
    "kind": "launch",
    "mark": "estimated",
    "src": "drewexmachina-snap-10a",

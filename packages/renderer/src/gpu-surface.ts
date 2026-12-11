@@ -21,6 +21,7 @@ import type { AuroraSky } from "./aurora.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
 import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
+import type { StandingMesh } from "./gpu-standing.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
@@ -192,6 +193,8 @@ export interface SurfaceGpu {
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
   setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
+  /** The standing rock to draw in the ground's own material (gpu-standing.ts), after `setGround`; null: none. */
+  setStanding(m: StandingMesh | null): void;
   /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes and whether rocks are still being placed (for the HUD and measuring). */
   groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number; busy: boolean } | null;
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
@@ -686,6 +689,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     landerLamps() {
       return lander.lamps();
     },
+    setStanding(m) {
+      ground?.setStanding(m);
+    },
     setGround(c, march) {
       if (ground) (scene.remove(ground.group), ground.dispose(), (ground = null));
       groundMap = c;
@@ -839,7 +845,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
         castShadows(lander.group);
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${landerKey}`);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${landerKey}`);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).

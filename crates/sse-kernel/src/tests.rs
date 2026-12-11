@@ -697,8 +697,8 @@ fn look_ahead_through_the_api() {
     assert!(r["work_units"].as_u64().unwrap() > 1000);
     let e0 = &r["events"][0];
     assert_eq!(
-        e0["year"].as_i64().unwrap(),
-        9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64
+        e0["at_s"].as_i64().unwrap(),
+        (9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64) * 31_557_600
     );
     // The main chronicle is untouched until commit.
     let mid = send(
@@ -2229,9 +2229,11 @@ fn orbits_clock_and_calendar() {
     eprintln!("v3 orbits: {days:?} of {}", v["bodies"]);
     assert!(days.iter().any(|d| (d.1 - 365.25).abs() < 1.0), "{days:?}");
 
-    // The campaign clock: unset, set, moved back, read.
+    // The campaign clock: unset (it reads the universe's present), set,
+    // moved back, read.
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
-    assert!(n.get("at_s").is_none(), "{n}");
+    assert_eq!(n["at_s"], crate::clock::present_s(), "{n}");
+    assert_eq!(n["set"], false, "{n}");
     let s1 = send(
         &mut k,
         serde_json::json!({"op": "set_campaign_now", "at_s": 5000}),
@@ -2243,6 +2245,7 @@ fn orbits_clock_and_calendar() {
     assert_ne!(s1["state_hash"], s2["state_hash"]);
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
     assert_eq!(n["at_s"], 4000);
+    assert_eq!(n["set"], true);
     assert_eq!(n["event_id"], s2["event_id"]);
 }
 
@@ -3307,8 +3310,8 @@ fn one_clock_and_the_two_ways_to_accept() {
             "{a1}"
         );
         assert_eq!(
-            a1["birth_year"].as_i64().unwrap(),
-            a0["birth_year"].as_i64().unwrap() - 2_000_000_000,
+            a1["birth_s"].as_i64().unwrap(),
+            a0["birth_s"].as_i64().unwrap() - 2_000_000_000 * 31_557_600,
             "born 2 Gyr earlier"
         );
         assert_eq!(
@@ -3350,9 +3353,10 @@ fn one_clock_and_the_two_ways_to_accept() {
             serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
             "accept": "campaign_now", "move_now_myr": ba + 500.0}),
         );
+        // A date on the one axis: the universe's present plus 500 Myr.
         assert_eq!(
             c["campaign_now_s"].as_i64().unwrap(),
-            500_000_000 * 31_557_600,
+            crate::clock::present_s() + 500_000_000 * 31_557_600,
             "{c}"
         );
         let now = send(k, serde_json::json!({"op": "campaign_now"}));
@@ -3367,10 +3371,7 @@ fn one_clock_and_the_two_ways_to_accept() {
             (b2["age_myr"].as_f64().unwrap() - (ba + 500.0)).abs() < 1e-6,
             "{b2}"
         );
-        assert_eq!(
-            b2["birth_year"], b0["birth_year"],
-            "the clock moves, births stay"
-        );
+        assert_eq!(b2["birth_s"], b0["birth_s"], "the clock moves, births stay");
         log.push(c);
 
         // Directly: keep the composition, then an age no galaxy could give.
@@ -4398,4 +4399,95 @@ fn typed_seconds_past_2_53_stay_exact() {
     let r: serde_json::Value =
         serde_json::from_str(&k.handle_json(r#"{"op":"campaign_now"}"#)).unwrap();
     assert_eq!(r["at_s"].as_i64(), Some(exact), "{r}");
+}
+
+/// The campaign's own calendars (TP, for V3 imports and the GM): written on
+/// the record, shown ahead of a pack's, replaced whole, cleared by an empty
+/// list; checked like a pack's; a ratio calendar (a stardate) is a calendar.
+#[test]
+fn a_campaign_holds_its_own_calendars() {
+    let mut k = crate::Kernel::new();
+    let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+    };
+    let pack = |p: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(root().join(p)).unwrap()).unwrap()
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-time/pack.json"), pack("tests/fixtures/packs/imperial-calendar.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "cal", "seed": "cal"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["format"], "{day:03}-{year}",
+        "the pack's, until the campaign has one: {c}"
+    );
+    assert!(c.get("source").is_none(), "{c}");
+
+    let shire = serde_json::json!({"name": "Shire", "epoch_s": -86400, "epoch_year": 1420, "day_s": 86400.0, "year_days": 360.0, "format": "{day} of {year}"});
+    let star = serde_json::json!({"name": "Stardate", "epoch_s": 0, "epoch_year": 41000, "day_s": 86400.0, "year_days": 365.25, "ratio": {"units_per_year": 1000.0, "digits": 1}, "format": "Stardate {value}"});
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star], "shown": "Stardate"}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["source"], "campaign");
+    assert_eq!(r["shown"], "Stardate");
+    assert_eq!(r["calendar"]["ratio"]["units_per_year"], 1000.0);
+    assert!(r["event_id"].is_string(), "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["name"], "Stardate",
+        "the campaign's shown one, ahead of the pack's: {c}"
+    );
+    assert_eq!(c["calendars"].as_array().unwrap().len(), 2);
+
+    // Checked as a pack's is, and names must be one each; a refused write changes nothing.
+    for (bad, says) in [
+        (
+            serde_json::json!([{"name": "Bad", "epoch_s": 0, "day_s": 86400.0, "year_days": 360.0, "months": [{"name": "Only", "days": 30}], "format": "{day}"}]),
+            "months add to 30",
+        ),
+        (serde_json::json!([shire, shire]), "two calendars"),
+        (
+            serde_json::json!([{"name": "Ratio", "epoch_s": 0, "day_s": 86400.0, "year_days": 365.0, "ratio": {"units_per_year": 0.0}, "format": "{value}"}]),
+            "ratio",
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_calendars", "calendars": bad}),
+        );
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(says), "{r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire], "shown": "Nowhere"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(
+        send(&mut k, serde_json::json!({"op": "calendar"}))["calendar"]["name"],
+        "Stardate"
+    );
+
+    // Without `shown`, the first; an empty list gives the pack's back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star]}),
+    );
+    assert_eq!(r["shown"], "Shire", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": []}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["calendar"]["format"], "{day:03}-{year}", "{r}");
+    assert!(r.get("source").is_none(), "{r}");
 }

@@ -4,7 +4,7 @@
  "about": "Left at Tranquility Base on 21 July 1969, where it stands.",
  "pieces": [
   {
-   "from_s": 62154366880,
+   "from_s": -960833120,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth/body:moon",
