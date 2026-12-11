@@ -18,6 +18,17 @@
 // The rock is coloured as the ground it stands in (its own reflectance per bed waits for rock layers as a fact).
 import { curveDrop } from "./surface-patch.ts";
 import type { Block, GroundSolid, Hole } from "./ground-solids.ts";
+import { recipeOf } from "./ground-materials.ts";
+import { SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
+
+/**
+ * The ground structure a rock shows before the kernel's recipe there is baked (ground-materials.ts recipeOf from its
+ * material alone, old and bare); the drawn rock takes the baked recipe's once it is there (gpu-standing.ts refine).
+ */
+export function rockStructure(rock: string, air: boolean): number {
+  const material = (SURFACE_MATERIALS as readonly string[]).indexOf(rock);
+  return recipeOf({ material: material < 0 ? 1 : material, era: 12, snow: 0, dust: 0, air }).a;
+}
 
 /** A landform as rock with true faces, as the kernel sends it (solids.rs `Solid`). */
 export interface LandformSolid {
@@ -68,14 +79,17 @@ const PAST_EDGE = 0.3;
 interface Build {
   pos: number[];
   alb: number[];
+  kind: number[];
   idx: number[];
   rock: [number, number, number];
+  structure: number;
   radius_m: number;
 }
 
 function vert(b: Build, x: number, y: number, z: number): number {
   b.pos.push(x, y, z - curveDrop(Math.hypot(x, y), b.radius_m));
   b.alb.push(b.rock[0], b.rock[1], b.rock[2]);
+  b.kind.push(b.structure);
   return b.pos.length / 3 - 1;
 }
 
@@ -298,16 +312,17 @@ function face(b: Build, blocks: Block[], holes: Hole[], id: string, f: SolidLand
  * piece of rock, and a hole for each cliff face's steep band. `at` gives a landform's place in the site's frame (m),
  * `groundZ` the drawn ground's height there (without the stamps of standing rock), `rockAt` the ground's reflectance.
  */
-export function landformSolids(landforms: readonly SolidLandform[], at: (lat_deg: number, lon_deg: number) => [number, number], groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number): GroundSolid | null {
+export function landformSolids(landforms: readonly SolidLandform[], at: (lat_deg: number, lon_deg: number) => [number, number], groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number, air = true): (GroundSolid & { structures: Float32Array }) | null {
   const blocks: Block[] = [];
   const holes: Hole[] = [];
-  const b: Build = { pos: [], alb: [], idx: [], rock: [0.3, 0.3, 0.3], radius_m };
+  const b: Build = { pos: [], alb: [], kind: [], idx: [], rock: [0.3, 0.3, 0.3], structure: 0, radius_m };
   for (const f of landforms) {
     const sd = f.solid;
     if (!sd || !(sd.height_m > 0) || !(f.size_m > 0)) continue;
     const [cx, cy] = at(f.lat_deg, f.lon_deg);
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
     b.rock = rockAt(cx, cy);
+    b.structure = rockStructure(sd.rock, air);
     const id = landformId(f);
     if (sd.form === "face") face(b, blocks, holes, id, f, sd, cx, cy, groundZ);
     else standing(b, blocks, id, f, sd, cx, cy, groundZ);
@@ -324,6 +339,7 @@ export function landformSolids(landforms: readonly SolidLandform[], at: (lat_deg
     holes,
     pieces: [],
     blocks,
+    structures: new Float32Array(b.kind),
     mesh: { key: "solid:landforms", positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(n * 4), caveSide: new Float32Array(n * 3), indices: new Uint32Array(b.idx), layer: 0 },
   };
 }

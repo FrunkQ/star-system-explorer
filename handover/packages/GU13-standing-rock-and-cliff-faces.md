@@ -25,7 +25,19 @@ bands, a sediment site gains a rock fin with a 15 m arch), and every table read'
 
 GU13-solids-cap, GU13-rock-strength, GU13-solid-shapes.
 
+## Second part (GU13b, 11 Dec 2026)
+
+Found on the RTX 4070 after PR 1150: the rock drew smooth and plain, with shaded sides near black, and the cap and
+soft band were keyed shares. Now:
+
+- `solids.rs caprock`: the cap is the topmost hard bed of the place's own beds (`ground::bed_at`), the soft band the
+  soft beds under it, the undercut scaled by the beds' contrast; `form` takes `Option<&Beds>` (none: unbedded,
+  keyed shares as before). Test `caps_and_soft_bands_come_from_the_places_beds`, seen red with the beds ignored.
+- `renderer/src/gpu-standing.ts`: standing rock in the ground's own material, made inside `createGroundGpu`; the kit
+  reads (`kit`, `hexKitH`), the sun's heading in a picture's frame and the texel shadow moved to the ground's shared
+  scope so both shaders use the same code. `GroundClipmap.recipeAt` gives the baked recipe at a point.
+- Goldens: area `ground` and `landforms` moved (caps from beds); core unmoved.
+
 ## Owed
 
-- Pictures on the RTX 4070 (headless draws True through WebGL2 only to two clipmap levels).
-- Cap and soft band from rock layers once GU3e lands; cliffs in the kernel's own heights.
+- Cliffs in the kernel's own heights; caves (inward solids) in the same material; the fin arch's sill.
