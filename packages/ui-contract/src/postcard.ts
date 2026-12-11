@@ -9,6 +9,7 @@ import { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INST
 import { placeClip, readClip, type Clip, type ClipEvent, type ClipNode } from "./clip.ts";
 import type { Json } from "./json.ts";
 import { checkPicture } from "./picture.ts";
+import { isPng, pngText, pngWithText } from "./png-text.ts";
 import type { ViewChoice } from "./view-controls.ts";
 
 export const POSTCARD_SCHEMA = "sse.postcard/1";
@@ -209,7 +210,7 @@ export function checkPostcard(raw: unknown): PostcardRead {
   if (typeof raw.id !== "string" || !raw.id) return no("it has no id");
   if (typeof raw.name !== "string" || !plain(raw.name)) return no("it has no name");
   const [b] = bookmarksFrom([raw.bookmark]);
-  if (!b) return no(`its bookmark is ${bookmarkRefusal(raw.bookmark) ?? "not one that reads"}`);
+  if (!b) return no(`its view is ${bookmarkRefusal(raw.bookmark) ?? "not one that reads"}`);
   if (b.at_yr === null) return no("it has no fixed date");
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return no(`its instrument "${b.instrument}" cannot draw a picture`);
   if (isObj(raw.bookmark) && raw.bookmark.pose !== undefined && !b.pose) return no("its camera does not read");
@@ -253,7 +254,7 @@ export function isPostcard(b: Bookmark): boolean {
 /** Why a bookmark cannot be a postcard yet, one line; null when it can. */
 export function postcardBlocker(b: Bookmark): string | null {
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return "This screen cannot draw a picture, so it cannot be a postcard.";
-  if (!b.pose) return "No camera was kept with this bookmark: open it, then Update from live.";
+  if (!b.pose) return "No camera was kept with this postcard: open it, then Update to where I am.";
   return null;
 }
 
@@ -442,6 +443,24 @@ export function readPostcard(text: string): PostcardRead {
     return no("it is not readable data");
   }
   return checkPostcard(raw);
+}
+
+/** The PNG text chunk a saved postcard picture keeps its record under (PC9). */
+export const POSTCARD_PNG_KEY = "sse.postcard";
+
+/** A saved picture with its postcard inside (PC9, Alex 11 Dec 2026): the envelope as JSON in a text chunk, so dropping
+ * the PNG back on SSE4 reopens the view. The picture is its own stamp and a message belongs to a sending, so neither
+ * goes in; what stays is a few kilobytes. */
+export function postcardPng(png: Uint8Array, p: Postcard): Uint8Array {
+  const { stamp: _s, message: _m, ...rest } = p;
+  return pngWithText(png, POSTCARD_PNG_KEY, JSON.stringify(rest));
+}
+
+/** The postcard a PNG carries; null when the file is not a PNG or carries none (any picture), else the read. */
+export function postcardOfPng(bytes: Uint8Array): PostcardRead | null {
+  if (!isPng(bytes)) return null;
+  const text = pngText(bytes, POSTCARD_PNG_KEY);
+  return text === null ? null : readPostcard(text);
 }
 
 /** Does this text look like a postcard (for a paste or a file that has to be told apart from a clip or a save)? */
