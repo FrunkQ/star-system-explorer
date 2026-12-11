@@ -927,6 +927,7 @@ dependencies = [
  "sse-flow",
  "sse-formula",
  "sse-kept",
+ "sse-light-door",
  "sse-pack",
  "sse-reference",
 ]

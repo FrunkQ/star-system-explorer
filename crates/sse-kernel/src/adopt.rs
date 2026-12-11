@@ -1199,7 +1199,7 @@ fn bodies_from_facts(
             .filter(|x| (0.0..1.0).contains(x));
         let albedo = measured_albedo.unwrap_or(s.albedo_default);
         let greenhouse = if oceans > 0.0 { s.greenhouse_k } else { 0.0 };
-        let t_eq = teff * m::sqrt(r_star / (2.0 * a_star)) * m::pow(1.0 - albedo, 0.25);
+        let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
         // air's warming as a ratio to equilibrium (the grey factor
@@ -1456,7 +1456,23 @@ fn equilibrium_of(
         .and_then(as_f64)
         .filter(|x| (0.0..1.0).contains(x))
         .unwrap_or(s.albedo_default);
-    (a > 0.0).then(|| teff * m::sqrt(r_star / (2.0 * a)) * m::pow(1.0 - albedo, 0.25))
+    (a > 0.0).then(|| bare_temperature_k(teff, r_star, a, albedo))
+}
+
+/// How warm a bare world `a_m` from a star of radius `r_star_m` and
+/// effective temperature `teff_k` is, K, with Bond albedo `albedo` (BE6):
+/// the star's light from `sse.star.luminosity`, spread through the light door
+/// by the law in force, and the bare temperature from the block in force
+/// (`sse_physics::warmth::bare_k`). No light known is no warmth.
+fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
+        return 0.0;
+    };
+    let s = sse_light_door::Door::open().whole_w_m2(
+        &[sse_light_door::Source::new(l_w, a_m)],
+        &sse_surface::starlight::law_in_force,
+    );
+    sse_physics::warmth::bare_k(s, albedo)
 }
 
 /// The facts as their catalogued events left them: only events with
@@ -2149,6 +2165,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("maturity", 1, false),
     ("snow", 1, false),
     ("dust", 1, false),
+    ("sand", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2163,7 +2180,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 15] = [
+    let chans: [(&str, Vec<u8>); 16] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2193,6 +2210,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("maturity", take(&mut t.maturity)),
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
+        ("sand", take(&mut t.sand)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),
@@ -2684,6 +2702,22 @@ pub(crate) fn resolved_system(
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
                             v["stains"] = serde_json::to_value(st).expect("plain data");
+                        }
+                        // The liquid lying on its ground and that liquid's own
+                        // optics from the data sheet (sea.rs `optics`: its
+                        // absorption, molecular backscatter, deep colour and
+                        // index), so every picture of the ground colours a sea
+                        // by what it is (Alex 6 Dec, "Liquid may not be
+                        // blue!"); what the sheet lacks is named there, and the
+                        // picture draws that liquid clear.
+                        if let Some(c) = g.climate.as_ref().map(|w| &w.climate.conditions) {
+                            if let (Some(name), true) = (c.liquid.as_deref(), c.ocean_fraction > 0.0)
+                            {
+                                let physics = sse_physics::in_force();
+                                let mut sea = crate::sea::optics(physics.sheet(), &s.climate, name);
+                                sea["liquid"] = serde_json::json!(name);
+                                v["sea"] = sea;
+                            }
                         }
                     }
                 }

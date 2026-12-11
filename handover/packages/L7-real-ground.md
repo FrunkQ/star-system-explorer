@@ -76,3 +76,21 @@ rough over 2 km, where MOLA gives 2.8 to 5.5 m. Two causes, both fixed at the ca
 - Earth's rivers, lakes and rock types still come from the plate history, not the real map.
 - Earth's map repeats its edge row beyond 85.05 degrees (fudge L7-poles); Mercury and Venus datum offsets (L7-datum).
 - Bicubic reads and slope blocks clamp at tile edges (a faint seam is possible across faces at L1).
+
+## Part 2a (10 Dec): rough real mountains below the floor, real maria, sea words
+Live check at Everest on the RTX 4070 (10 Dec): Land drew a flat tilted slab with straight edges, and spoke of waves.
+- **Slab.** Below the kernel's 76 m floor the baked ground roughened with the material's own bumps (about 0.5 m), then
+  capped at 5% of the spacing (3.8 m), so each 76 m facet read as a plane. Now `GroundWorld::character_at` keeps the
+  floor roughness at least the L7 fill's own (`Atlas::fill_rms_at`, the same rule the heights use): Everest 10.7 m,
+  Kansas stays 0.29 m (the material's). Tiles and point reads both use it; the reasons say "L7 fill". The renderer's
+  first-bump cap is now a quarter of the spacing (a steepness bound). Test `real_mountains_stay_rough_below_the_floor`
+  (red at 0.51 m without it). Still owed: slope damping (renderer) softens bumps on faces over 30 degrees; carved
+  valleys (fill lacks drainage).
+- **Real maria.** Generated plains the map resolves are dropped, so the real Moon and Mercury had no basalt. ground.json
+  `lava_plains` per world: IAU plains units (circles of the Gazetteer diameter) where the map is smooth (fudge
+  L7-plains). Moon 17% of the surface, Mercury 20%. Test `real_maria_are_lava_rock` (Imbrium dark basalt, southern
+  highlands not, Borealis basalt but not dark); `airless_ground_weathers_with_exposure_age` keeps Mercury's map now
+  (the Moon's stays off for crater ages). The names file is loaded with the heights for worlds with `lava_plains`.
+- **Sea words.** The weather report is for the latitude band; Land now shows waves, tide and the moving-sea frames only
+  when its near or far patch holds water or hydrocarbon cover (`patchHasSea`).
+- No golden moved (core or area).

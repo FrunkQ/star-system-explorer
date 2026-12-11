@@ -10,6 +10,7 @@ import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-cont
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
+import { liquidOf, withLiquid } from "./liquid-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
@@ -540,6 +541,23 @@ export function trueGiant(tiles: readonly WeatherTile[], colourOf: ColourOf, wid
   return flow ? { tex, said, flow, decks: true } : { tex, said, decks: true };
 }
 
+/**
+ * Render-mining item 1: each deck's base and top, cover-weighted over the cells that hold cloud in it (the weather
+ * contract's heights; the decks' own relief and the height their tops catch the light at). Absent with none read.
+ */
+export function deckHeights(cells: readonly WeatherCell[], n: number): { heights?: { base_m: number; top_m: number }[] } {
+  const sum = Array.from({ length: n }, () => [0, 0, 0]);
+  for (const c of cells)
+    c.layers.slice(0, n).forEach((l, k) => {
+      const w = l.cloud_cover > 0 && l.optical_depth > 0 && (l.top_m ?? 0) > 0 ? l.cloud_cover : 0;
+      sum[k]![0]! += w;
+      sum[k]![1]! += w * (l.base_m ?? 0);
+      sum[k]![2]! += w * (l.top_m ?? 0);
+    });
+  if (!sum.some((s) => s[0]! > 0)) return {};
+  return { heights: sum.map(([w, b, t]) => (w! > 0 ? { base_m: b! / w!, top_m: t! / w! } : { base_m: 0, top_m: 0 })) };
+}
+
 /** A world's True surface with its clouds and haze laid over it, at the surface's own size. */
 export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = ""): AirLook {
   const cells = tiles.flatMap((t) => t.cells);
@@ -551,7 +569,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const n = st.cover ? st.slots - 1 : 0;
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
-  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: new Float32Array(ground.height * 4) } : undefined;
+  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: new Float32Array(ground.height * 4), ...deckHeights(cells, n) } : undefined;
   return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
 }
 
@@ -1016,7 +1034,7 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
   const stains = await readStains(k, record);
   const optics = await readGroundOptics(k, groundRowsOf(record, body));
   await breathe();
-  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+  return trueSurfaceOff(withLiquid(withGround(tiles, optics), liquidOf(record, body)), 128, 64, stains);
 }
 
 /**
@@ -1038,7 +1056,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body)), 128, 64, stains) : null;
   // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);

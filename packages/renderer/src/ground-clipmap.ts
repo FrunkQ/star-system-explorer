@@ -19,12 +19,12 @@
 // per level so a 2 cm bump keeps its precision 5 km up). The mesh is one small grid drawn again for every level
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
-import { cubeDirection as direction, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { groundColours, siteFrame } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
-import { packRecipe, recipeOf } from "./ground-materials.ts";
+import { cliffOf, packRecipe, recipeOf, STRUCTURE, TALUS } from "./ground-materials.ts";
 import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
@@ -83,8 +83,13 @@ export const MATERIAL_SHAPE: readonly { hurst: number; repose_deg: number; repos
  */
 export const SLOPE_DAMP_DEG = 30;
 const SLOPE_DAMP_TAN2 = TAN2_30;
-/** The largest bump at the first level below the floor, as a share of the kernel's spacing (decoration's old cap). */
-export const FIRST_BUMP_CAP = 0.05;
+/**
+ * The largest bump at the first level below the floor, as a share of the kernel's spacing: a quarter, so a bump's
+ * flanks stay under about 45 degrees. The kernel's per-sample roughness decides below that; on a real world's
+ * mountains it is the measured map's own fill (L7), about 11 m at Everest's 76 m floor, which the old 5% cap (the
+ * site judge's decoration cap) cut to 3.8 m and drew as flat slabs. Fudge register "Baked ground: first bump cap".
+ */
+export const FIRST_BUMP_CAP = 0.25;
 
 /** The three drawing tiers' settings (design 3.2, 7): nodes a side per level (odd, so edges sit on parent nodes), finest spacing, triangle aim. */
 export const CLIPMAP_TIERS = {
@@ -156,6 +161,8 @@ export interface ClipmapSetup {
   air?: boolean;
   /** The landform table's features round the site below the fact floor (`read_ground_character`'s site), stamped on what is drawn. */
   landforms?: readonly Landform[];
+  /** The landforms the kernel stamped into its own heights round the site (the same read's `stamped`, GU3b): drawn sharp below the floor. */
+  stamped?: readonly Landform[];
   /** The kernel's rivers round the site (the same read's `rivers`): their channels carved into what is drawn. */
   rivers?: readonly River[];
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
@@ -236,11 +243,14 @@ export class GroundClipmap {
   private byKey = new Map<string, SurfaceTile>();
   /** How many nodes were baked in total (for measuring). */
   baked = 0;
+  /** The world's liquid and its optics where the tiles carry them (liquid-optics.ts): a sea's colour. */
+  private liquid: LiquidOptics | undefined;
 
   constructor(setup: ClipmapSetup) {
     if (setup.n % 2 !== 1) throw new Error("clipmap nodes a side must be odd");
     this.s = setup;
     for (const t of setup.tiles) this.byKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
+    this.liquid = setup.tiles.find((t) => t.liquid)?.liquid;
     // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
     // the character sample it falls in.
     for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
@@ -262,14 +272,15 @@ export class GroundClipmap {
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
     this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
-    this.stamps = setup.landforms?.length
+    this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
-          setup.landforms,
+          setup.landforms ?? [],
           (d) => {
             const { u, v } = faceCoords(this.face, d);
             return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
           },
           (px, py) => this.localOfNode(px, py),
+          setup.stamped ?? [],
         )
       : null;
     this.carves = setup.rivers?.length
@@ -392,6 +403,7 @@ export class GroundClipmap {
     let slope = 0;
     let snow = 0;
     let dust = 0;
+    let sand = 0;
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
@@ -418,6 +430,8 @@ export class GroundClipmap {
       snow = (t.snow?.[a] ?? 0) / 255;
       // Absent dust on a world with air: the whole tile is mantled (globe.ts SurfaceTile.dust).
       dust = t.dust ? t.dust[a]! / 255 : s.air ? 1 : 0;
+      // Loose sand caught on a crater floor (kernel channel `sand`, "Draw rays, caps and marks"; absent: none).
+      sand = (t.sand?.[a] ?? 0) / 255;
       if (g) {
         const ch = g.channels;
         const v16 = (c: string) => {
@@ -457,7 +471,7 @@ export class GroundClipmap {
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
-    const c = groundColours({ z, cover, material, albedo, depth });
+    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], cover !== 0 ? 1 : 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
@@ -469,11 +483,14 @@ export class GroundClipmap {
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;
     // The ground recipe (GU4): which structures, at what scale, under what overlay, from the kernel's numbers.
-    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
+    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, sand, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
     packRecipe(rc, this.recipe0, this.recipe1, q);
     this.structuresUsed.add(rc.a);
     if (rc.wb > 0) this.structuresUsed.add(rc.b);
     if (rc.share > 0) this.structuresUsed.add(rc.over);
+    // Any drawn slope may stand steep at a finer level than this sample: its face and the talus below it are wanted too.
+    this.structuresUsed.add(cliffOf(rc.a));
+    this.structuresUsed.add(STRUCTURE[TALUS]!);
     this.baked++;
   }
 

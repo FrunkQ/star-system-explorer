@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface streaks.rs `FLOOR_RIMS`, `SAND_LIFT`; cover.rs sample (L5) | Sand lies on a crater's floor (half its rim radius, offset downwind) by a share 1 − e^(−r/0.5) of the air's lifting ratio r, as the ground's own fresh rock; no sand budget is moved and no dunes are formed | Most dark patches on Mars at 10 to 100 km are dune fields caught on crater floors, mostly on their downwind side (Hayward et al. 2007); floors trap the sand the wind moves (Pike 1977 for floor size) | A sand budget per region from the saltation flux and its sources, carried downwind into the traps that hold it, with bedforms from the wind regime | Stand-in (L5) |

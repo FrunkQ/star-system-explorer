@@ -54,7 +54,12 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             science: "Balance of absorbed starlight against black-body emission. The redistribution factor sets how much of the sphere shares the absorbed heat.",
             formula: "T_eq = (f S (1 - A) / σ)^¼",
             f: |i, p| {
-                let s = positive(i[0], "flux")?;
+                let s = i[0];
+                if !(s >= 0.0 && s.is_finite()) {
+                    return Err(sse_flow::AtomError(format!(
+                        "starlight must be zero or more, got {s}"
+                    )));
+                }
                 let absorbed = p[0] * s * (1.0 - i[1]);
                 if absorbed < 0.0 {
                     return Err(sse_flow::AtomError("albedo above 1".into()));

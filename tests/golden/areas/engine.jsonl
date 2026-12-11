@@ -7,3 +7,6 @@
 {"type":"error","code":"bad_request","message":"unknown keep reason \"stare\"; reasons are [\"look\", \"name\", \"visit\", \"scan\", \"edit\", \"pin\"]","kind":"bad_argument","op":"keep_thing"}
 {"type":"error","code":"bad_request","message":"a pin is made by the authoring ops (set_star_slot), never by keep_thing","kind":"bad_argument","op":"keep_thing"}
 {"type":"error","code":"no_level","message":"u:engine/sys:0/body:1/feature:rock@1.2.3.4: no level row keeps this kind of address yet (stars only, R0)","kind":"not_found","op":"keep_thing"}
+{"type":"thing_kept","address":"u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby","level":"place","how":"authored","kept_by":["edit"],"new":true,"event_id":"0aedc6fe263ab8c7cd4784ef6ef70428dfbaa7f2cc3107f23adf7cb6a15e1eda","state_hash":"dbc254084155a887b2e362e04c092a2800532d00f653633a8efb1179826e8447"}
+{"type":"error","code":"already_made","message":"u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby is already made: change it with set_values","kind":"conflict","op":"make_thing"}
+{"type":"error","code":"bad_address","message":"u:engine/sys:@kestrel/body:@kestrel-b/feature:@Port: \"@Port\": an authored key is lower-case letters, digits and inner dashes","kind":"bad_argument","op":"make_thing"}

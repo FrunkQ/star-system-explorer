@@ -172,3 +172,145 @@ fn kept_stars_do_not_depend_on_the_order_of_looking() {
         assert_eq!(sse_resolve::kept(&st3, a).as_ref(), forward.get(a), "{a}");
     }
 }
+
+#[test]
+fn a_gm_place_is_made_once_as_one_authored_record() {
+    let mut k = crate::Kernel::new();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"g3","seed":"g3"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+    let at = "u:g3/sys:@kestrel/body:@kestrel-b/feature:@port-ashby";
+    let make = serde_json::json!({"op":"make_thing","address":at,"level":"place",
+        "facts":{"feature.kind":"city","place.lat":12.5,"place.lon":-40.0}});
+    let r = ask(&mut k, make.clone());
+    assert_eq!(r["type"], "thing_kept", "{r}");
+    assert_eq!(r["how"], "authored");
+    assert_eq!(r["kept_by"], serde_json::json!(["edit"]));
+    let a: sse_core::Address = at.parse().unwrap();
+    let t = sse_resolve::kept(&state(&mut k), &a).expect("one engine record");
+    assert_eq!(
+        (t.level.as_str(), t.how),
+        ("place", sse_resolve::How::Authored)
+    );
+    assert_eq!(t.facts.len(), 3, "{:?}", t.facts);
+    assert_eq!(sse_resolve::kept_of(&state(&mut k), "place").len(), 1);
+    // Made once: a second make is refused and writes nothing.
+    let before = state(&mut k).hash();
+    assert_eq!(ask(&mut k, make)["code"], "already_made");
+    assert_eq!(state(&mut k).hash(), before);
+    // Each fault on its own is refused.
+    let place = |addr: &str, level: &str, facts: serde_json::Value| serde_json::json!({"op":"make_thing","address":addr,"level":level,"facts":facts});
+    let ok = serde_json::json!({"place.lat":1.0});
+    for (req, code) in [
+        (
+            place("u:g3/sys:@k/body:@b/feature:@x", "star", ok.clone()),
+            "bad_request",
+        ),
+        (
+            place("u:g3/sys:@k/body:@b/feature:@x", "nowhere", ok.clone()),
+            "no_level",
+        ),
+        (
+            place("u:g3/sys:@k/body:@b/feature:7", "place", ok.clone()),
+            "bad_address",
+        ),
+        (
+            place("u:g3/sys:@k/body:@b/feature:@Big", "place", ok.clone()),
+            "bad_address",
+        ),
+        (
+            place(
+                &format!("u:g3/sys:@k/body:@b/feature:@{}", "a".repeat(49)),
+                "place",
+                ok.clone(),
+            ),
+            "bad_address",
+        ),
+        (
+            place("u:g3/sys:@k/body:@b/craft:@x", "place", ok.clone()),
+            "bad_request",
+        ),
+        (
+            place("u:g3/sys:@k/feature:@x", "place", ok.clone()),
+            "bad_request",
+        ),
+        (
+            place(
+                "u:g3/sys:@k/body:@b/feature:@x",
+                "place",
+                serde_json::json!({"star.mass":1.0}),
+            ),
+            "bad_request",
+        ),
+        (
+            place(
+                "u:g3/sys:@k/body:@b/feature:@x",
+                "place",
+                serde_json::json!({}),
+            ),
+            "bad_request",
+        ),
+        (
+            place(
+                "u:g3/sys:@k/body:@b/feature:@x",
+                "place",
+                serde_json::json!({"place.lat":null}),
+            ),
+            "bad_request",
+        ),
+    ] {
+        let r = ask(&mut k, req.clone());
+        assert_eq!(r["code"], code, "{req} gave {r}");
+    }
+    assert_eq!(state(&mut k).hash(), before, "no refusal wrote anything");
+    // The longest key is accepted.
+    let long = format!("u:g3/sys:@k/body:@b/feature:@{}", "a".repeat(48));
+    assert_eq!(ask(&mut k, place(&long, "place", ok))["type"], "thing_kept");
+}
+
+/// NAV5: a made place reads back where the map reads a world, in
+/// `resolved_system`'s facts, with its typed name from the one `rename`.
+#[test]
+fn a_made_place_reads_back_in_the_system_with_its_typed_name() {
+    let mut k = crate::Kernel::new();
+    let sun = "u:t/sys:0/star:0";
+    let earth = "u:t/sys:0/body:3";
+    ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"t","seed":"t"}),
+    );
+    let e = |a: &str, f: &str, v: serde_json::Value| serde_json::json!({"address":a,"field":f,"value":v});
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"edits":[
+            e(sun, "body.mass", 1.989e30.into()), e(earth, "body.mass", 5.9722e24.into()),
+            e(earth, "orbit.host", sun.into()), e(earth, "orbit.semi_major_axis", 1.496e11.into())]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let at = format!("{earth}/feature:@port-ashby");
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"make_thing","address":at,"level":"place",
+            "facts":{"feature.kind":"city","place.lat":12.5,"place.lon":-40.0}}),
+    );
+    assert_eq!(r["type"], "thing_kept", "{r}");
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"rename","address":at,"text":"Port Ashby","at_s":0}),
+    );
+    assert!(r["event_id"].is_string(), "{r}");
+    let rs = ask(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":"u:t/sys:0"}),
+    );
+    let f = &rs["facts"][&at];
+    assert_eq!(f["thing.level"], "place", "{rs}");
+    assert_eq!(f["feature.kind"], "city");
+    assert_eq!(f["name.common"], "Port Ashby");
+    assert_eq!(
+        (f["place.lat"].as_f64(), f["place.lon"].as_f64()),
+        (Some(12.5), Some(-40.0))
+    );
+}
