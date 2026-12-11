@@ -17,7 +17,7 @@ import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, Clam
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
@@ -156,8 +156,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   kitTex.wrapS = kitTex.wrapT = RepeatWrapping;
   kitTex.needsUpdate = true;
   // Each structure's horizons (ground-materials.ts horizonOf: eight directions in two layers); until made, none (0).
-  const hzData = new Uint8Array(KIT_SIZE * KIT_SIZE * kinds * 8);
-  const hzTex = new DataArrayTexture(hzData, KIT_SIZE, KIT_SIZE, kinds * 2);
+  const hzData = new Uint8Array(HORIZON_SIZE * HORIZON_SIZE * kinds * 8);
+  const hzTex = new DataArrayTexture(hzData, HORIZON_SIZE, HORIZON_SIZE, kinds * 2);
   hzTex.format = RGBAFormat;
   hzTex.type = UnsignedByteType;
   hzTex.minFilter = hzTex.magFilter = LinearFilter;
@@ -168,7 +168,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     kitData.set(kitPicture(k), k * KIT_SIZE * KIT_SIZE * 4);
     const hz = kitHorizon(k);
     if (hz) {
-      hzData.set(hz, k * KIT_SIZE * KIT_SIZE * 8);
+      hzData.set(hz, k * HORIZON_SIZE * HORIZON_SIZE * 8);
       hzTex.addLayerUpdate(2 * k);
       hzTex.addLayerUpdate(2 * k + 1);
       hzTex.needsUpdate = true;
