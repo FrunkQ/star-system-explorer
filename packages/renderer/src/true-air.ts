@@ -10,6 +10,7 @@ import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-cont
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
+import { liquidOf, withLiquid } from "./liquid-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
@@ -1033,7 +1034,7 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
   const stains = await readStains(k, record);
   const optics = await readGroundOptics(k, groundRowsOf(record, body));
   await breathe();
-  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+  return trueSurfaceOff(withLiquid(withGround(tiles, optics), liquidOf(record, body)), 128, 64, stains);
 }
 
 /**
@@ -1055,7 +1056,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body)), 128, 64, stains) : null;
   // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
