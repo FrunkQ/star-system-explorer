@@ -103,7 +103,7 @@
               >Shows
               <select value={s.show.bookmark} data-edit-bookmark onchange={(e) => setStep(i, { show: { ...s.show, bookmark: e.currentTarget.value } })}>
                 {#each bookmarks as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
-                {#if !bookmarks.some((b) => b.id === s.show.bookmark)}<option value={s.show.bookmark}>a bookmark that has gone</option>{/if}
+                {#if !bookmarks.some((b) => b.id === s.show.bookmark)}<option value={s.show.bookmark}>a postcard that has gone</option>{/if}
               </select>
             </label>
             {#if layouts.length}
