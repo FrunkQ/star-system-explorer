@@ -331,3 +331,100 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
     assert_eq!(reg.name_over(&a.id, None, 4500.0, &a.name), "Hope Mesa");
     assert_eq!(reg.name_over(&y.id, None, 4500.0, &y.name), y.name);
 }
+
+/// Rock layers (research item 3): lava beds thicken as 1/g (yield-strength
+/// flows), regolith is unbedded, and old beds tilt only where plates moved.
+#[test]
+fn rock_layers_follow_each_worlds_own_rock_and_gravity() {
+    let gs = ground::settings();
+    let moon = surveyed("Moon");
+    let wm = GroundWorld::of(&moon, &gs).expect("ground");
+    let lava = wm.character(&sample("lava", 3500.0, 2.0, 0.0), &wm.band(0.0));
+    let l = &gs.layers.materials["lava"];
+    let want = l.bed_m * sse_physics::constant_or_shipped("g0").unwrap() / wm.gravity;
+    assert!(
+        (lava.layer_m - want).abs() < 1e-9 * want,
+        "{} m, want {want}",
+        lava.layer_m
+    );
+    assert!(
+        lava.layer_m > 5.0 * l.bed_m,
+        "the Moon's flows are thicker than Earth's"
+    );
+    assert!(wm
+        .character(&sample("regolith", 3500.0, 2.0, 0.0), &wm.band(0.0))
+        .layer_m
+        .is_nan());
+    // A stagnant lid keeps old beds at their young dip.
+    assert!(!moon.atlas.plates_moved());
+    assert_eq!(lava.dip_deg, l.dip_young_deg);
+    // The packed tiles carry the channels, and a bedded sample has a heading.
+    let k = crate::atlas::TileKey::new(0, 3, 4, 4).unwrap();
+    let t = moon.atlas.build(k);
+    let g = wm.tile(&t);
+    for (name, _) in ground::CHANNELS {
+        assert!(g.channel_bytes(name).is_some(), "{name}");
+    }
+    let bedded = g
+        .layer_dm
+        .iter()
+        .zip(&g.dip_dir)
+        .filter(|(l, _)| **l != ground::NONE16);
+    assert!(bedded.clone().all(|(_, d)| *d != ground::NONE8));
+}
+
+/// `bed_at` is the one answer the bake, the wall bands and the caves read:
+/// these vectors hold the renderer's mirror to the same beds.
+#[test]
+fn beds_match_their_vectors_and_tile_the_column() {
+    let seed = fnv1a32("sse4");
+    let b = ground::bed_at(seed, 0.0, 10.0, 0.6, 0.7, 0.3);
+    let c = ground::bed_at(seed, 123.4, 10.0, 0.6, 0.7, 0.3);
+    let d = ground::bed_at(seed, -55.5, 2.0, 0.5, 0.4, 0.0);
+    assert_eq!(
+        (b.index, b.base_m, b.top_m, b.hardness, b.soluble),
+        (-1, -10.53180518746376, 1.3399693369865417, 1.0, true)
+    );
+    assert_eq!(
+        (c.index, c.base_m, c.top_m, c.hardness, c.soluble),
+        (12, 121.36538672447205, 128.75006860494614, 1.0, true)
+    );
+    assert_eq!(
+        (d.index, d.base_m, d.top_m, d.hardness, d.soluble),
+        (-28, -56.30818161964417, -53.80323840379715, 1.0, false)
+    );
+    // Every height lies in exactly one bed, beds meet edge to edge and
+    // thicknesses stay within ±35% of the bed.
+    let mut last = ground::bed_at(seed, -100.0, 10.0, 0.6, 0.7, 0.3);
+    let mut hard = 0;
+    let mut n = 0;
+    let mut s = -100.0;
+    while s < 2000.0 {
+        let x = ground::bed_at(seed, s, 10.0, 0.6, 0.7, 0.3);
+        assert!(x.base_m <= s && s < x.top_m, "{s} outside {x:?}");
+        let t = x.top_m - x.base_m;
+        assert!((6.5..13.5).contains(&t), "{x:?}");
+        if x.index != last.index {
+            assert_eq!(x.index, last.index + 1);
+            assert_eq!(x.base_m, last.top_m);
+            n += 1;
+            hard += (x.hardness == 1.0) as u32;
+            assert!(x.hardness == 1.0 || (x.hardness - 0.4).abs() < 1e-12);
+        }
+        last = x;
+        s += 0.37;
+    }
+    let share = hard as f64 / n as f64;
+    assert!((0.6..0.8).contains(&share), "hard share {share} of {n}");
+    // The dip heading is smooth: two points 1 km apart on a 3390 km world
+    // differ little; it is a heading in [0, 2π).
+    let p = [0.6f64, 0.0, 0.8];
+    let q = [0.6f64, 1000.0 / 3_390_000.0, 0.8];
+    let (a, e) = (
+        ground::dip_dir_at(seed, p, 8.0),
+        ground::dip_dir_at(seed, q, 8.0),
+    );
+    assert!((0.0..std::f64::consts::TAU).contains(&a));
+    let diff = (a - e).abs().min(std::f64::consts::TAU - (a - e).abs());
+    assert!(diff < 0.05, "{a} vs {e}");
+}
