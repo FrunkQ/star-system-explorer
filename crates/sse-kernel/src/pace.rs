@@ -38,7 +38,7 @@ pub(crate) const ANCHORS: &[&str] = &[
     "time.present_s",
     "campaign.now_s",
     "system.birth_s",
-    "time.j2000_s",
+    "time.j2000_from_present_s",
     "calendar.epoch_s",
     "orbit.epoch_s",
 ];

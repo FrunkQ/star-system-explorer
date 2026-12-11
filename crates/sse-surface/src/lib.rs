@@ -40,6 +40,7 @@ pub mod regimes;
 pub mod scenario;
 pub mod site;
 pub mod sketch;
+pub mod solids;
 pub mod stains;
 pub mod starlight;
 pub mod streaks;
@@ -1473,6 +1474,8 @@ mod measured_tests;
 mod plates_tests;
 #[cfg(test)]
 mod regimes_tests;
+#[cfg(test)]
+mod solids_tests;
 #[cfg(test)]
 mod starlight_tests;
 #[cfg(test)]

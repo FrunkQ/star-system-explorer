@@ -17,12 +17,10 @@ use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, UniverseTime,
 };
 use sse_core::cbor::Value;
-use sse_core::math as m;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
 pub const REQUEST: &str = "time.request";
-pub const SYSTEM_NOW: &str = "system.now_year";
 
 /// What a look-ahead was asked to do. Stored whole in the chronicle.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -67,9 +65,9 @@ fn addr(s: &str) -> Result<Address, String> {
     s.parse().map_err(|e| format!("address {s}: {e:?}"))
 }
 
-/// Universe time of a star age (Myr), to the whole year.
+/// Universe time of a star age (Myr): its birth second plus whole years.
 pub fn universe_time(spec: &SystemSpec, age_myr: f64) -> UniverseTime {
-    UniverseTime::years(spec.birth_year + m::round(age_myr * 1.0e6) as i64)
+    UniverseTime::at_age_myr(spec.birth_s, age_myr)
 }
 
 /// The derived events of a request, in order, stamped from `first`.
@@ -241,47 +239,19 @@ pub fn look_ahead(
     }))
 }
 
-/// Commit a look-ahead. With `move_now`, the system's "now" moves to that
-/// star age (an authored fact on the system), the GM's "age the system".
-pub fn commit(
-    ch: &mut Chronicle,
-    la: &LookAhead,
-    move_now: Option<f64>,
-) -> Result<ContentHash, String> {
+/// Commit a look-ahead: its derived events join the main line. Where "now"
+/// stands is the campaign clock's business (one clock, `campaign.now_s`),
+/// not a per-system fact.
+pub fn commit(ch: &mut Chronicle, la: &LookAhead) -> Result<ContentHash, String> {
     let sp = &la.request.system;
     let now = universe_time(sp, sp.age_myr);
-    let id = ch
-        .commit(
-            &la.branch,
-            now,
-            vec![addr(&sp.system)?],
-            Publisher::new("gm", "look-ahead", "1"),
-        )
-        .map_err(|e| format!("{e:?}"))?;
-    if let Some(age) = move_now {
-        let mut f = BTreeMap::new();
-        let year = sp.birth_year + m::round(age * 1.0e6) as i64;
-        f.insert(SYSTEM_NOW.to_string(), Value::Int(i128::from(year)));
-        let mut set = BTreeMap::new();
-        set.insert(addr(&sp.system)?, f);
-        let e = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: vec![addr(&sp.system)?],
-            occurred_at: now,
-            activated_at: now,
-            recognised_at: ch.next_stamp(),
-            causes: vec![id],
-            payload: Payload {
-                set,
-                ..Default::default()
-            },
-            evidence: Evidence::Authored,
-            publisher: Publisher::new("gm", "edit", "1"),
-        })
-        .map_err(|e| format!("{e:?}"))?;
-        return ch.append(e).map_err(|e| format!("{e:?}"));
-    }
-    Ok(id)
+    ch.commit(
+        &la.branch,
+        now,
+        vec![addr(&sp.system)?],
+        Publisher::new("gm", "look-ahead", "1"),
+    )
+    .map_err(|e| format!("{e:?}"))
 }
 
 /// Rebuild a chronicle from its authored events alone: every `time.request`

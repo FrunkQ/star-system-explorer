@@ -2215,6 +2215,7 @@ TV3: hold flight logs for drawing, beside the record (a pack's recorded flights,
 | `system` | address | optional |  |
 | `logs` | list of any JSON | required |  |
 | `public` | true or false | optional |  |
+| `count_from` | text | optional | What the logs' dates count from: `"origin"` (default, universe seconds) or `"present"` (seconds from the universe's present, as a pack's `dates.count_from` declares; Sol today's do). |
 
 ## `orbit_stability`
 
@@ -2253,11 +2254,24 @@ The campaign's now (absent if never set).
 
 ## `calendar`
 
-The top pack's calendar (`provides.other.calendar`), checked at load.
+The calendar the screens show: the campaign's own shown calendar (`set_calendars`), else the top pack's (`provides.other.calendar`), checked at load. With the campaign's whole list when it has one.
 
 - trivial, reads; needs seat; settling
 - Answers: `calendar_is`
-- Edge: read at load
+- Edge: read at load, or a scan of the universe events
+
+## `set_calendars`
+
+Write the campaign's own calendars (a GM's, or a V3 import's): each in a pack calendar's shape (`epoch_s` whole seconds from the universe's present), and the name of the one shown (the first when absent). It replaces the list; an empty list clears it, and the pack's shows again.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `calendar_is`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `calendars` | list of any JSON | required |  |
+| `shown` | text | optional |  |
 
 ## `intents`
 

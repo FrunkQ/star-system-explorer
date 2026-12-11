@@ -3,7 +3,7 @@
  "losses": [
   {
    "id": "nedelin-1960",
-   "at_s": 61878556836,
+   "at_s": -1236643164,
    "date": "1960-10-24",
    "where": "Baikonur Cosmodrome",
    "during": "ground_work",
@@ -44,7 +44,7 @@
   },
   {
    "id": "bondarenko-1961",
-   "at_s": 61891516836,
+   "at_s": -1223683164,
    "date": "1961-03-23",
    "where": "Moscow, in a low-pressure chamber",
    "during": "training",
@@ -68,7 +68,7 @@
   },
   {
    "id": "freeman-1964",
-   "at_s": 62005392038,
+   "at_s": -1109807962,
    "date": "1964-10-31",
    "where": "on approach to Ellington Air Force Base, Texas",
    "during": "training",
@@ -93,7 +93,7 @@
   },
   {
    "id": "t38-1966",
-   "at_s": 62047296039,
+   "at_s": -1067903961,
    "date": "1966-02-28",
    "where": "Lambert Field, St. Louis",
    "during": "training",
@@ -122,7 +122,7 @@
   },
   {
    "id": "apollo-1-1967",
-   "at_s": 62076067239,
+   "at_s": -1039132761,
    "date": "1967-01-27",
    "where": "Launch Complex 34, Cape Canaveral",
    "during": "ground_test",
@@ -152,7 +152,7 @@
   },
   {
    "id": "soyuz-1-1967",
-   "at_s": 62083553011,
+   "at_s": -1031646989,
    "date": "1967-04-24",
    "where": "near Karabutak, Orenburg",
    "during": "flight",
@@ -180,7 +180,7 @@
   },
   {
    "id": "williams-1967",
-   "at_s": 62097753639,
+   "at_s": -1017446361,
    "date": "1967-10-05",
    "where": "north of Tallahassee, Florida",
    "during": "training",
@@ -204,7 +204,7 @@
   },
   {
    "id": "x-15-3-65-97",
-   "at_s": 62101319737,
+   "at_s": -1013880263,
    "date": "1967-11-15",
    "where": "over the Mojave Desert, California",
    "during": "flight",
@@ -232,7 +232,7 @@
   },
   {
    "id": "lawrence-1967",
-   "at_s": 62103283239,
+   "at_s": -1011916761,
    "date": "1967-12-08",
    "where": "Edwards Air Force Base, California",
    "during": "training",
@@ -256,7 +256,7 @@
   },
   {
    "id": "gagarin-1968",
-   "at_s": 62112787240,
+   "at_s": -1002412760,
    "date": "1968-03-27",
    "where": "near Novosyolovo, Vladimir Oblast",
    "during": "training",
@@ -284,7 +284,7 @@
   },
   {
    "id": "soyuz-11-1971",
-   "at_s": 62215557453,
+   "at_s": -899642547,
    "date": "1971-06-30",
    "where": "returning from Salyut 1, above Kazakhstan",
    "during": "flight",
@@ -314,7 +314,7 @@
   },
   {
    "id": "plesetsk-1980",
-   "at_s": 62490700850,
+   "at_s": -624499150,
    "date": "1980-03-18",
    "where": "Plesetsk Cosmodrome",
    "during": "ground_work",
@@ -337,7 +337,7 @@
   },
   {
    "id": "challenger-1986",
-   "at_s": 62675786620,
+   "at_s": -439413380,
    "date": "1986-01-28",
    "where": "off Cape Canaveral, Florida",
    "during": "flight",
@@ -371,7 +371,7 @@
   },
   {
    "id": "vozovikov-1993",
-   "at_s": 62910864059,
+   "at_s": -204335941,
    "date": "1993-07-11",
    "where": "the Black Sea, near Anapa",
    "during": "training",
@@ -395,7 +395,7 @@
   },
   {
    "id": "columbia-2003",
-   "at_s": 63212580133,
+   "at_s": 97380133,
    "date": "2003-02-01",
    "where": "over Texas and Louisiana, during reentry",
    "during": "flight",
@@ -429,7 +429,7 @@
   },
   {
    "id": "alcantara-2003",
-   "at_s": 63230025663,
+   "at_s": 114825663,
    "date": "2003-08-22",
    "where": "Alcântara Launch Center, Brazil",
    "during": "ground_work",
@@ -452,7 +452,7 @@
   },
   {
    "id": "vss-enterprise-2014",
-   "at_s": 63583228866,
+   "at_s": 468028866,
    "date": "2014-10-31",
    "where": "over the Mojave Desert, California",
    "during": "flight",

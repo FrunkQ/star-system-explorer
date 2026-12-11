@@ -40,12 +40,33 @@ export interface Piece {
   open: boolean;
 }
 
+/**
+ * Rock standing out of the ground (ground-standing.ts): an upright prism between `z0` and `z1`, its footprint an
+ * ellipse (`round`) or a rectangle of half-sizes `hx` along `(cos, sin)` and `hy` across it, centred at (cx, cy). Feet
+ * cannot pass into it below its top less a step; feet at its top stand on it.
+ */
+export interface Block {
+  /** The kernel's id of the feature it belongs to. */
+  id: string;
+  cx: number;
+  cy: number;
+  cos: number;
+  sin: number;
+  hx: number;
+  hy: number;
+  round: boolean;
+  z0: number;
+  z1: number;
+}
+
 export interface GroundSolid {
   /** The kernel's stable id (the same for everyone; names and finds key on it). */
   id: string;
   kind: string;
   holes: Hole[];
   pieces: Piece[];
+  /** Rock standing out of the ground, which the walk goes round or stands on (outward solids). */
+  blocks?: Block[];
   /** `cave` and `caveSide` as gpu-surface.ts reads them: where the sun reaches inside, and the scattered share. */
   mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; cave: Float32Array; caveSide: Float32Array; indices: Uint32Array; layer: number };
 }
@@ -91,13 +112,37 @@ export function inHole(h: Hole, x: number, y: number): boolean {
   return t >= 0 && t <= 1 && off < h.half;
 }
 
+/** Whether a block's footprint holds (x, y). */
+export function inBlock(b: Block, x: number, y: number, pad = 0): boolean {
+  const dx = x - b.cx;
+  const dy = y - b.cy;
+  const u = (dx * b.cos + dy * b.sin) / (b.hx + pad);
+  const v = (-dx * b.sin + dy * b.cos) / (b.hy + pad);
+  return b.round ? u * u + v * v < 1 : Math.abs(u) < 1 && Math.abs(v) < 1;
+}
+
+/**
+ * Whether rock stands in the way of feet at `feet` stepping to (x, y): a block whose footprint holds the point, whose
+ * top is more than a step above the feet, and whose bottom is below the top of a body `body` tall (so one walks under
+ * an overhang or an arch that clears one's head, never into the rock). The body is `reach` wide each side, so the
+ * eye never comes nearer the rock than the camera's near plane and sees through it (seen on the RTX 4070, 11 Dec).
+ */
+export function blockedAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, step = 0.6, body = 1.8, reach = 0.4): boolean {
+  for (const s of solids)
+    for (const b of s.blocks ?? []) if (feet < b.z1 - step && feet + body > b.z0 && inBlock(b, x, y, reach)) return true;
+  return false;
+}
+
 /**
  * Where feet at height `feet` come to stand at (x, y): the floor of a solid's open piece there (the ground is gone,
- * so one drops in), the floor of a roofed piece when already inside it (feet below its ceiling), else `surface`.
- * Of several, the highest floor not above the feet by more than a step.
+ * so one drops in), the floor of a roofed piece when already inside it (feet below its ceiling), the top of standing
+ * rock when already up on it, else `surface`. Of several, the highest floor not above the feet by more than a step.
  */
 export function standAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, surface: number, step = 0.6): number {
   let best: number | null = null;
+  let top: number | null = null;
+  for (const s of solids)
+    for (const b of s.blocks ?? []) if (b.z1 > surface && feet >= b.z0 && feet >= b.z1 - step && (top === null || b.z1 > top) && inBlock(b, x, y)) top = b.z1;
   for (const s of solids)
     for (const p of s.pieces) {
       if (x < Math.min(p.ax, p.bx) - p.half || x > Math.max(p.ax, p.bx) + p.half || y < Math.min(p.ay, p.by) - p.half || y > Math.max(p.ay, p.by) + p.half) continue;
@@ -109,8 +154,8 @@ export function standAt(solids: readonly GroundSolid[], x: number, y: number, fe
       if (best === null || (f <= feet + step && (best > feet + step || f > best))) best = f;
     }
   // Out of the passage onto the ground only where the ground is within a step (a mouth, a ramp); else stay inside.
-  if (best === null) return surface;
-  return best;
+  if (best === null) return top ?? surface;
+  return top !== null && top > best ? top : best;
 }
 
 /** Whether (x, y) with feet at `feet` is inside a solid (under its roof or down in its opening). */

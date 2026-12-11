@@ -8,7 +8,7 @@ use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
 use sse_core::cbor::Value;
-use sse_core::quantity::consts::{JULIAN_YEAR, L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
+use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -168,7 +168,7 @@ fn from_system(
             }
         })
         .collect();
-    let now_s = (spec.birth_year as f64 + spec.age_myr * 1.0e6) * JULIAN_YEAR;
+    let now_s = crate::adopt::present_of(&spec) as f64;
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
     Ok((
         NavSystem {

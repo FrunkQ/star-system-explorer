@@ -72,11 +72,11 @@
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "time.j2000_s": {
-         "v": 63115200000,
+        "time.j2000_from_present_s": {
+         "v": 0,
          "unit": "s",
          "src": "sse-sol-clock",
-         "note": "the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from"
+         "note": "J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol"
         }
        }
       },
@@ -3375,9 +3375,9 @@
       },
       {
        "id": "sse-sol-clock",
-       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at 63,115,200,000 s, as the Sol today pack's calendar counts them (store-packs/sol-today)",
+       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at the universe's present (base-cosmology present_s, time design ruling 12A.1); the Sol today pack counts its dates in seconds from J2000.0 (store-packs/sol-today)",
        "status": "verified",
-       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/store-packs/sol-today/pack.json"
+       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/handover/design/SSE4-time-scales-design.md"
       },
       {
        "id": "staehler2021",

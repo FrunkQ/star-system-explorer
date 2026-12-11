@@ -2055,7 +2055,8 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
     };
     let today = read(&mut k);
     assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
-    let start = 63_115_200_000_i64;
+    // One axis: Sol's catalogue is measured at J2000.0, the universe's present.
+    let start = crate::clock::present_s();
     let gyr3 = 3_000_000_000_i64 * 31_557_600;
     for at in [start, start + gyr3] {
         let r = send(

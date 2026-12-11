@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
@@ -21,6 +21,7 @@ import type { AuroraSky } from "./aurora.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
 import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
+import type { StandingMesh } from "./gpu-standing.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
@@ -192,6 +193,8 @@ export interface SurfaceGpu {
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
   setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
+  /** The standing rock to draw in the ground's own material (gpu-standing.ts), after `setGround`; null: none. */
+  setStanding(m: StandingMesh | null): void;
   /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes and whether rocks are still being placed (for the HUD and measuring). */
   groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number; busy: boolean } | null;
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
@@ -629,16 +632,36 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const s of list) {
         const g = new BufferGeometry();
         g.setAttribute("position", new BufferAttribute(s.positions, 3));
-        g.setAttribute("albedo", new BufferAttribute(s.albedo, 3));
-        g.setAttribute("chart", new BufferAttribute(s.chart, 3));
-        g.setAttribute("kernel_z", new BufferAttribute(s.kernel_z, 1));
-        g.setAttribute("wet", new BufferAttribute(s.wet ?? new Float32Array(s.kernel_z.length), 1));
-        g.setAttribute("depth", new BufferAttribute(s.depth ?? new Float32Array(s.kernel_z.length).fill(1e4), 1));
-        g.setAttribute("floor", new BufferAttribute(s.floor ?? Float32Array.from({ length: s.kernel_z.length }, (_, i) => s.albedo[i * 3 + 1]!), 1));
-        g.setAttribute("flow", new BufferAttribute(s.flow ?? new Float32Array(s.kernel_z.length * 3), 3));
-        g.setAttribute("froth", new BufferAttribute(s.froth ?? new Float32Array(s.kernel_z.length), 1));
-        g.setAttribute("cave", new BufferAttribute(s.cave ?? new Float32Array(s.kernel_z.length * 4), 4));
-        g.setAttribute("caveSide", new BufferAttribute(s.caveSide ?? new Float32Array(s.kernel_z.length * 3), 3));
+        // Everything but the position (and the normals made from it) rides in ONE interleaved buffer: WebGPU allows 8
+        // vertex buffers a pipeline, and one buffer an attribute here made 12, so the land's pipeline failed and
+        // nothing drew on WebGPU (found on the RTX 4070, 11 Dec 2026). WebGL2 never minded.
+        const nv = s.kernel_z.length;
+        const parts: [string, number, ArrayLike<number> | null, number][] = [
+          ["albedo", 3, s.albedo, 0],
+          ["chart", 3, s.chart, 0],
+          ["kernel_z", 1, s.kernel_z, 0],
+          ["wet", 1, s.wet ?? null, 0],
+          ["depth", 1, s.depth ?? null, 1e4],
+          ["floor", 1, s.floor ?? null, Number.NaN],
+          ["flow", 3, s.flow ?? null, 0],
+          ["froth", 1, s.froth ?? null, 0],
+          ["cave", 4, s.cave ?? null, 0],
+          ["caveSide", 3, s.caveSide ?? null, 0],
+        ];
+        const stride = parts.reduce((a, p) => a + p[1], 0);
+        const packed = new Float32Array(nv * stride);
+        const ib = new InterleavedBuffer(packed, stride);
+        let off = 0;
+        for (const [name, size, src, fill] of parts) {
+          for (let i = 0; i < nv; i++)
+            for (let k = 0; k < size; k++) {
+              // A missing floor reads the albedo's green, as before.
+              const v = src ? src[i * size + k]! : Number.isNaN(fill) ? s.albedo[i * 3 + 1]! : fill;
+              packed[i * stride + off + k] = v;
+            }
+          g.setAttribute(name, new InterleavedBufferAttribute(ib, size, off));
+          off += size;
+        }
         g.setIndex(new BufferAttribute(s.indices, 1));
         g.computeVertexNormals();
         g.computeBoundingSphere();
@@ -665,6 +688,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     landerLamps() {
       return lander.lamps();
+    },
+    setStanding(m) {
+      ground?.setStanding(m);
     },
     setGround(c, march) {
       if (ground) (scene.remove(ground.group), ground.dispose(), (ground = null));
@@ -819,7 +845,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
         castShadows(lander.group);
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${landerKey}`);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${landerKey}`);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
