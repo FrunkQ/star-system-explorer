@@ -1017,9 +1017,21 @@
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
     const riversDrawn = groundChar?.rivers.length ? riverMesh(groundChar.rivers, local, R, world!.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, liquidOf(undefined, subject!.address) ?? undefined) : null;
+    // The far ground's coarse cells chord across valleys, so where it overlaps the baked ground it would stand above a
+    // valley floor as a flat sheet (seen on the RTX 4070 once WebGPU drew it, 11 Dec 2026). Inside the radius the
+    // baked ground always covers, it is laid below the lowest near ground, out of sight under the baked ground; it
+    // rises to its own heights by the hole's edge.
+    const sinkR = clip ? Math.max(0, covered - nf.step_m) : 0;
+    let lowZ = Number.POSITIVE_INFINITY;
+    if (sinkR > 0)
+      for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) lowZ = Math.min(lowZ, patchPoint(nr, (a / 32) * Math.min(covered, nr.half_m), (b / 32) * Math.min(covered, nr.half_m)).z);
+    const farAt = (x: number, y: number) => {
+      const p = patchPoint(nf, x, y);
+      return sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
+    };
     const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1);
     gpu.setMeshes([
-      groundMesh("far", nf.n, nf.half_m, clip ? Math.max(0, covered - 2 * nf.step_m) : NEAR_HALF - 2 * nf.step_m, R, (x, y) => patchPoint(nf, x, y)),
+      groundMesh("far", nf.n, nf.half_m, clip ? Math.max(0, covered - 2 * nf.step_m) : NEAR_HALF - 2 * nf.step_m, R, farAt),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),

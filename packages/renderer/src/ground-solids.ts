@@ -113,22 +113,23 @@ export function inHole(h: Hole, x: number, y: number): boolean {
 }
 
 /** Whether a block's footprint holds (x, y). */
-export function inBlock(b: Block, x: number, y: number): boolean {
+export function inBlock(b: Block, x: number, y: number, pad = 0): boolean {
   const dx = x - b.cx;
   const dy = y - b.cy;
-  const u = (dx * b.cos + dy * b.sin) / b.hx;
-  const v = (-dx * b.sin + dy * b.cos) / b.hy;
+  const u = (dx * b.cos + dy * b.sin) / (b.hx + pad);
+  const v = (-dx * b.sin + dy * b.cos) / (b.hy + pad);
   return b.round ? u * u + v * v < 1 : Math.abs(u) < 1 && Math.abs(v) < 1;
 }
 
 /**
  * Whether rock stands in the way of feet at `feet` stepping to (x, y): a block whose footprint holds the point, whose
  * top is more than a step above the feet, and whose bottom is below the top of a body `body` tall (so one walks under
- * an overhang or an arch that clears one's head, never into the rock).
+ * an overhang or an arch that clears one's head, never into the rock). The body is `reach` wide each side, so the
+ * eye never comes nearer the rock than the camera's near plane and sees through it (seen on the RTX 4070, 11 Dec).
  */
-export function blockedAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, step = 0.6, body = 1.8): boolean {
+export function blockedAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, step = 0.6, body = 1.8, reach = 0.4): boolean {
   for (const s of solids)
-    for (const b of s.blocks ?? []) if (feet < b.z1 - step && feet + body > b.z0 && inBlock(b, x, y)) return true;
+    for (const b of s.blocks ?? []) if (feet < b.z1 - step && feet + body > b.z0 && inBlock(b, x, y, reach)) return true;
   return false;
 }
 
