@@ -66,6 +66,7 @@ test("where the ship is reads from the dates alone: waiting, flying, at a stop, 
   // At its leaving second nothing is flown yet, as the kernel's cancel says: still waiting; a second on, flying.
   const leave = f.legs[0]!.leave_s;
   assert.deepEqual([flightNow(f, leave).stage, flightNow(f, leave + 1).stage], ["waiting", "flying"]);
+  assert.match(stageWords(f, flightNow(f, leave), leave, name), /^Leaving earth now for mars: arrives in 260 days\.$/);
   assert.deepEqual([at(350).stage, at(350).at], ["stopped", "body:mars"]);
   assert.deepEqual([at(800).stage, at(800).at], ["arrived", "body:ceres"]);
   // Scrubbing back gives the same answer as playing forward.

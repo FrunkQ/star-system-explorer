@@ -188,6 +188,9 @@ export function stageWords(f: Flight, now: FlightNow, now_s: number, name: (a: s
   const n = now.next;
   const stop = nextStopLeg(f, now);
   const via = n && n.place !== stop.to ? `, by way of ${name(n.place)}` : "";
+  // At its leaving second the ship is still where it leaves from, but it goes now: say so, with its arrival.
+  if ((now.stage === "waiting" || now.stage === "stopped") && n && n.at_s <= now_s)
+    return `Leaving ${name(now.at)} now for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
   switch (now.stage) {
     case "waiting":
       return `Waiting at ${name(now.at)} for the window: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
