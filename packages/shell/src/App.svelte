@@ -19,7 +19,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -690,7 +690,7 @@
     // The clock as kept (sse.clock/2): universe seconds, the same dates the kernel's record replays to (TP2). A save
     // with none keeps the fresh clock.
     const kept = clockFromSave(save.workspace.clock);
-    if (kept) ws.setClock?.(kept);
+    if (kept) keptClock(kept);
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -1440,22 +1440,30 @@
 
   // The kernel is told the campaign's now (TP3b; time scales audit finding 2), so weather, clouds, records, sectors and
   // world codes read the same date as the chart, and every system the campaign holds ages with it. The clock and the
-  // kernel count the same universe seconds (TP2): the clock's now is written as it is whenever the two differ (a kernel
-  // nobody has set sits at the universe's present). Written once the clock has been still for a moment: Run ▸ would
-  // otherwise record four times a second.
+  // kernel count the same universe seconds (TP2): when the clock is moved, its now is written as it is (a kernel nobody
+  // has set sits at the universe's present). A clock put back as it was kept (a save reopened) is the baseline, not a
+  // move: reopening writes nothing, so a reopened campaign is the same campaign, to its state hash. Written once the
+  // clock has been still for a moment: Run ▸ would otherwise record four times a second.
   let kernelBusy = false;
   let kernelTimer: ReturnType<typeof setTimeout> | undefined;
+  let kernelTold: bigint | null = null;
+  function keptClock(c: SessionClock) {
+    ws.setClock?.(c);
+    kernelTold = c.now_s;
+  }
   async function tellKernel() {
     const s = session;
     if (!s || kernelBusy || s.seat.authority !== "gm") return;
     const want = ws.time!.now_s;
+    if (want === kernelTold) return;
     kernelBusy = true;
     try {
       const now = await s.campaignNow();
       if (!now.ok) return;
-      if (now.at_s === want || (!now.set && want === PRESENT_S)) return;
+      if (now.at_s === want || (!now.set && want === PRESENT_S)) return void (kernelTold = want);
       const r = await s.setCampaignNow(want);
       if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
+      kernelTold = want;
       ws.revision++;
     } finally {
       kernelBusy = false;
