@@ -4,12 +4,12 @@
 // quiet, with the reason, so the control never rearranges itself from one screen to the next. The choice belongs to
 // the viewer (any seat), is kept on their device, and later per panel. Presentation only: never in the campaign.
 import { SHEET_BANDS } from "./sheet.ts";
-import { DEFAULT_MIX, deviceMaxLayers, fitMix, readMix, type CompositeLayer, type CompositeMix } from "./composite.ts";
+import { deviceMaxLayers, fitMix, type CompositeLayer } from "./composite.ts";
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraSetting } from "./camera.ts";
-import { DEFAULT_LENS, EYE_LENS, MAG_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
+import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
 export type ViewStyle = (typeof VIEW_STYLES)[number];
@@ -53,7 +53,7 @@ export const VIEW_BANDS = ["visible", "infrared", "ultraviolet", "xray", "radio"
 export type ViewBand = (typeof VIEW_BANDS)[number];
 /** Composite (design 6A, XO17): the last entry of the band switch on every view, several bands in one picture. */
 export const COMPOSITE = "composite" as const;
-/** What the band switch can be set to: one band, or Composite (the mix is `ViewChoice.composite`). */
+/** What the band switch can be set to: one band, or Composite (a lens whose layers span several bands). */
 export type BandPick = ViewBand | typeof COMPOSITE;
 export const BAND_PICKS: readonly BandPick[] = [...VIEW_BANDS, COMPOSITE];
 export const COMPOSITE_WORD = "Composite";
@@ -147,15 +147,17 @@ export interface ViewChoice {
   hudOn?: string[];
   /** Sky on or off: the background stars and galaxy glow behind True. Left out: on. */
   sky?: boolean;
-  /** The lens (LN1): how the picture is seen, an id from the one list (view-lens.ts), or "mine" for the viewer's own
-   * Composite mix. Left out: the chart's own colours, which 3D and True show as the eye sees. */
+  /** The lens (LN1): how the picture is seen, an id from the one list (view-lens.ts) or the id of the carried `blend`.
+   * Left out: the chart's own colours, which 3D and True show as the eye sees. */
   lens?: string;
   /** The lens last used under each entry of the band switch, so a press on a band comes back to it. */
   lenses?: Partial<Record<BandPick, string>>;
   /** Kept before LN1 (the Band switch): read, never written. A choice with a lens ignores it. */
   band?: BandPick;
-  /** The viewer's own Composite mix (the "mine" lens), kept while another lens is shown so it comes back as it was. */
-  composite?: CompositeMix;
+  /** The blend in use when it is someone's own (made in the Sensors maker, CB3), carried whole so a postcard or kept
+   * choice reopens in it anywhere, on any device, even where that blend is not on the list. Left out for a lens that
+   * ships or comes in a pack (its id is enough). */
+  blend?: ViewLens;
   /** Counts the times a fixed "Seen from" was picked (re-picking the one shown counts too): each pick puts the camera
    * back at that framing, undoing free look, zoom and slide (Alex, 24 Nov). A view watches the number, not its value. */
   framed?: number;
@@ -204,12 +206,12 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
-  const id = choice?.lens ?? lensFromOld(choice?.band, undefined, choice?.composite);
-  return viewLensById(id, choice?.composite) ?? viewLensById(DEFAULT_LENS)!;
+  const id = choice?.lens ?? lensFromOld(choice?.band);
+  return viewLensById(id, choice?.blend) ?? viewLensById(DEFAULT_LENS)!;
 }
 /** The band switch entry a choice is on: its lens's band, or Composite. */
 export function choiceBand(choice: ViewChoice | undefined): BandPick {
@@ -356,7 +358,7 @@ export function pickLens(spec: ViewControlsSpec, choice: ViewChoice, band: BandP
   const o = viewOptions(spec, choice, limits);
   const shownBand = lensBand(o.lens);
   const current = band === shownBand ? o.lens.id : undefined;
-  const id = nextLens(band, current, o.lensOk, { ...(choice.lenses ? { last: choice.lenses } : {}), ...(choice.composite ? { mine: choice.composite } : {}) });
+  const id = nextLens(band, current, o.lensOk, { ...(choice.lenses ? { last: choice.lenses } : {}), ...(choice.blend ? { carried: choice.blend } : {}) });
   if (!id) return choice;
   return withLens(choice, id);
 }
@@ -366,17 +368,29 @@ export function withField(choice: ViewChoice, on: boolean): ViewChoice {
   return { ...choice, field: on };
 }
 
-export function withLens(choice: ViewChoice, id: string, mine?: CompositeMix): ViewChoice {
-  const { band: _old, ...rest } = choice;
-  const composite = mine ?? choice.composite;
-  const l = viewLensById(id, composite);
+/**
+ * A choice with this lens, remembered as the last used in its band. The old band is dropped (the lens says it). A blend
+ * of the viewer's own (or one carried from a card) goes with the choice whole (`blend`); any other lens drops it.
+ * `carried` names a blend not on the list (the Sensors maker's draft, a card's).
+ */
+export function withLens(choice: ViewChoice, id: string, carried?: ViewLens): ViewChoice {
+  const { band: _old, blend: _was, ...rest } = choice;
+  const from = carried ?? choice.blend;
+  const l = viewLensById(id, from);
   if (!l) return choice;
-  return { ...rest, lens: id, lenses: { ...choice.lenses, [lensBand(l)]: id }, ...(composite ? { composite } : {}) };
+  return { ...rest, lens: id, lenses: { ...choice.lenses, [lensBand(l)]: id }, ...(ownBlend(l) || l === from ? { blend: keptBlend(l) } : {}) };
 }
-/** The mix the Composite tick list edits: the shown composite lens's layers, else the viewer's own, else the first preset. */
-export function editedMix(choice: ViewChoice, shown: ViewLens): CompositeMix {
-  if (lensBand(shown) === COMPOSITE) return lensMix(shown);
-  return choice.composite ?? DEFAULT_MIX;
+/** Whether a lens is someone's own blend (made in the Sensors maker, or carried from their card), so it travels whole. */
+export const ownBlend = (l: ViewLens): boolean => l.origin === "mine" || l.origin === "card";
+/** A blend as a choice carries it: the record without where it came from, which the reader decides. */
+export function keptBlend(l: ViewLens): ViewLens {
+  const { origin: _o, ...rest } = l;
+  return { ...rest, layers: l.layers.map((x) => ({ ...x, source: { ...x.source } })) };
+}
+/** A carried blend read back: sound, a blend (composite), as a card's; else undefined. */
+export function readBlend(v: unknown): ViewLens | undefined {
+  if (checkViewLens(v).length || (v as ViewLens).mode !== "composite") return undefined;
+  return { ...keptBlend(v as ViewLens), origin: "card" };
 }
 /** Choosing a style keeps the way it is seen from. Wireframe pressed while it is shown (`shown`, the style the view
  * draws now) moves to its next look, round to the first (WF1). */
@@ -413,6 +427,8 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
   try {
     const v = JSON.parse(json) as Partial<ViewChoice> | null;
     if (v === null) return { ...first };
+    // A blend of someone's own comes whole (CB3), so the lens it names is known even where it is not on the list.
+    const blend = readBlend(v?.blend);
     return {
       style: (VIEW_STYLES as readonly string[]).includes(String(v?.style)) ? (v!.style as ViewStyle) : DEFAULT_VIEW.style,
       seen: (SEEN_FROM as readonly string[]).includes(String(v?.seen)) ? (v!.seen as SeenFrom) : DEFAULT_VIEW.seen,
@@ -420,9 +436,8 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(typeof v?.hud === "boolean" ? { hud: v.hud } : {}),
       ...(Array.isArray(v?.hudOff) && v.hudOff.every((x) => typeof x === "string") ? { hudOff: [...v.hudOff] } : {}),
       ...(Array.isArray(v?.hudOn) && v.hudOn.every((x) => typeof x === "string") ? { hudOn: [...v.hudOn] } : {}),
-      ...(typeof v?.lens === "string" && (v.lens === MINE_LENS || viewLenses().some((l) => l.id === v.lens)) ? { lens: v.lens } : (BAND_PICKS as readonly string[]).includes(String(v?.band)) ? { band: v!.band as BandPick } : {}),
-      ...(readLenses(v?.lenses) ? { lenses: readLenses(v?.lenses)! } : {}),
-      ...(readMix(v?.composite, VIEW_BANDS) ? { composite: readMix(v?.composite, VIEW_BANDS)! } : {}),
+      ...(typeof v?.lens === "string" && (v.lens === blend?.id || viewLenses().some((l) => l.id === v.lens)) ? { lens: v.lens, ...(blend && v.lens === blend.id ? { blend } : {}) } : (BAND_PICKS as readonly string[]).includes(String(v?.band)) ? { band: v!.band as BandPick } : {}),
+      ...(readLenses(v?.lenses, blend) ? { lenses: readLenses(v?.lenses, blend)! } : {}),
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
       ...(onStep(EV_STOPS, v?.ev) !== undefined ? { ev: onStep(EV_STOPS, v?.ev)! } : {}),
       ...(v?.camera === "eye" ? { camera: "eye" as const } : {}),
@@ -435,10 +450,10 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
   }
 }
 
-function readLenses(v: unknown): Partial<Record<BandPick, string>> | undefined {
+function readLenses(v: unknown, blend?: ViewLens): Partial<Record<BandPick, string>> | undefined {
   if (!v || typeof v !== "object") return undefined;
   const out: Partial<Record<BandPick, string>> = {};
-  for (const [k, id] of Object.entries(v as Record<string, unknown>)) if ((BAND_PICKS as readonly string[]).includes(k) && typeof id === "string" && (id === MINE_LENS || viewLenses().some((l) => l.id === id))) out[k as BandPick] = id;
+  for (const [k, id] of Object.entries(v as Record<string, unknown>)) if ((BAND_PICKS as readonly string[]).includes(k) && typeof id === "string" && (id === blend?.id || viewLenses().some((l) => l.id === id))) out[k as BandPick] = id;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -499,10 +514,10 @@ export const hudShows = (hud: boolean, layer: string): boolean => hud || !HUD_OV
 
 /** The lens part of a choice, kept for the device (LN1: one lens per device, following the viewer across levels and
  * desks until it is changed). */
-export type DeviceLens = Pick<ViewChoice, "lens" | "lenses" | "composite">;
+export type DeviceLens = Pick<ViewChoice, "lens" | "lenses" | "blend">;
 export function deviceLens(c: ViewChoice): DeviceLens {
   const l = chosenLens(c);
-  return { lens: l.id, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.composite ? { composite: c.composite } : {}) };
+  return { lens: l.id, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend && c.blend.id === l.id ? { blend: keptBlend(c.blend) } : {}) };
 }
 /**
  * The device's kept lens (`lens`), read back. A device with none yet that kept the Light control's recipe
@@ -521,19 +536,19 @@ export function readDeviceLens(kept: string | null, oldView?: string | null, old
   const k = parse(kept);
   if (k) {
     const c = readViewChoice(JSON.stringify({ ...k, style: "chart", seen: "above" }));
-    return c.lens ? { lens: c.lens, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.composite ? { composite: c.composite } : {}) } : undefined;
+    return c.lens ? { lens: c.lens, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend ? { blend: c.blend } : {}) } : undefined;
   }
   const v = parse(oldView);
   const recipe = parse(oldLight)?.recipe;
   if (!v && typeof recipe !== "string") return undefined;
   const old = readViewChoice(JSON.stringify({ ...(v ?? {}), style: "chart", seen: "above" }));
   if (old.lens) return deviceLens(old);
-  const id = lensFromOld(old.band ?? (typeof recipe === "string" ? (viewLensById(recipe) ? lensBand(viewLensById(recipe)!) : undefined) : undefined), typeof recipe === "string" ? recipe : undefined, old.composite);
-  return { lens: id, ...(old.composite ? { composite: old.composite } : {}) };
+  const id = lensFromOld(old.band ?? (typeof recipe === "string" ? (viewLensById(recipe) ? lensBand(viewLensById(recipe)!) : undefined) : undefined), typeof recipe === "string" ? recipe : undefined);
+  return { lens: id };
 }
 /** A recalled view choice with the device's lens laid over it (a recalled choice's own lens or old band gives way). */
 export function withDeviceLens(c: ViewChoice, lens: DeviceLens | undefined): ViewChoice {
   if (!lens?.lens) return c;
-  const { band: _old, ...rest } = c;
+  const { band: _old, blend: _was, ...rest } = c;
   return { ...rest, ...lens };
 }

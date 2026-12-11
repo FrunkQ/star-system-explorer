@@ -4,7 +4,7 @@
 // toward zero phase.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
+import { HORIZON_SIZE, KIT_SIZE, kitHorizon, cliffOf, reflectanceTable, KitMaker, STRUCTURE, STRUCTURES, byteWidth, kitHas, kitPicture, overlayCover, packRecipe, recipeOf, repeatWidth, structurePicture, sunRatio, hapkeRoughness, widthByte, type RecipeIn } from "../src/ground-materials.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { seedOf } from "../src/place-noise.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -183,7 +183,7 @@ test("each picture keeps its texels' horizons in eight directions: low on smooth
   const mean = (k: number) => {
     kitPicture(k);
     const h = kitHorizon(k)!;
-    assert.equal(h.length, KIT_SIZE * KIT_SIZE * 8);
+    assert.equal(h.length, HORIZON_SIZE * HORIZON_SIZE * 8);
     let s = 0;
     for (const v of h) s += v;
     return ((s / h.length) / 255) * 90;

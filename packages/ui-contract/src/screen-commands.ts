@@ -79,6 +79,8 @@ export interface ScreenSeat {
   frame(address: string, step?: FrameStep): void;
   /** Turn the lens of the view in front to a focal length, mm (the camera bar's lens dial). */
   zoom(mm: number): void;
+  /** Open the Workshop's Sensors maker on a new blend started from a lens, or on a blend of the viewer's own to edit. */
+  blend(from?: string, edit?: boolean): void;
   camera(address: string, move: CameraMove): Promise<void>;
   togglePhysics(): void;
   focus(what: "ruler" | "chart"): void;
@@ -235,6 +237,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     args: [{ name: "mm", kind: "number", words: "The focal length, mm: 14 (wide) to 2000 (a telescope)." }],
     why: (st) => (st.zoomable ? null : "The view in front has no zoom"),
     run: (s, a) => s.zoom(a.mm as number),
+  },
+  {
+    id: "blend",
+    words: "Open the Workshop's Sensors maker on a new blend started from a sensor (a lens id), or on a blend of your own to edit, as the sensor panel's Make a new blend and Edit do.",
+    args: [text("from", "The lens to start from, or your blend to edit; left out: the sensor in use.", { optional: true }), { name: "edit", kind: "boolean", words: "Edit that blend of your own rather than start a new one.", optional: true }],
+    run: (s, a) => s.blend(opt(a, "from"), a.edit === true),
   },
   {
     id: "frame",

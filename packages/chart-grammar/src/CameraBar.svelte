@@ -30,6 +30,7 @@
     zoom = null,
     onzoom,
     ontake,
+    onblend,
     opens = "up",
   }: {
     spec: ViewControlsSpec;
@@ -45,6 +46,9 @@
     onzoom?: (mm: number) => void;
     /** Take a postcard of the view as it is. Left out: no shutter (a postcard's own controls). */
     ontake?: () => string | null | void;
+    /** Open the Workshop's Sensors maker (CB3): a new blend from a lens, or a blend of the viewer's own to edit. Left
+     * out, or on a player's seat: the sensor panel offers no maker. */
+    onblend?: (ask: { from: string; edit: boolean }) => void;
     /** Which way its boxes open: up from a bar at the foot of the view, down from one at its head. */
     opens?: "up" | "down";
   } = $props();
@@ -171,7 +175,7 @@
   {/if}
   {#if box === "sensor"}
     <div class="pop" use:opensFrom={() => opener} data-sensor-box>
-      <SensorPanel {spec} {choice} {onchange} {limits} lens={o.lens} onpicked={(b) => b !== "composite" && (box = null)} />
+      <SensorPanel {spec} {choice} {onchange} {limits} lens={o.lens} onpicked={(b) => b !== "composite" && (box = null)} onblend={onblend && !seat ? (a) => ((box = null), onblend(a)) : undefined} />
       {#if o.reliefOn}
         <div class="relief">
           <span class="k">Relief</span>

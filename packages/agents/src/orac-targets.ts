@@ -3,7 +3,7 @@
 // GM's own edits go through (the kernel for physics, checkLens for lenses);
 // each accept is the GM's own path (the Physics screen's request queue, the
 // lens list). Orac adds no validator of its own where SSE has one.
-import { checkLens, LAYERS, TOOLS, previewRequest, type AtomInfo, type ChangeRequest, type Lens, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
+import { checkLens, LAYERS, LINES, TOOLS, BANDS, BLEND_PREFIX, VIEW_BANDS, blendProblems, previewRequest, type AtomInfo, type ChangeRequest, type Lens, type ViewLens, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
 import { ATOM_ISSUE_FORM, atomIssueText, atomIssueUrl, checkAtomIssue, type AtomIssue, type Entry, type OracTarget } from "./orac.ts";
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -122,6 +122,32 @@ export function lensTarget(o: { taken: () => readonly string[]; fields: () => Re
       return problems.length ? { problems } : { problems: [], value: { ...l, origin: "mine" } };
     },
     summary: (l) => `${l.label}: ${l.layers.length} layers, ${l.cards.length} card ${l.cards.length === 1 ? "rule" : "rules"}, tools ${l.tools.join(", ") || "none"}`,
+    async accept(l) {
+      o.save(l);
+      return null;
+    },
+  };
+}
+
+/**
+ * A blend of light (camera bar CB3): a named composite sensor the GM keeps beside the built-in ones. It goes through the
+ * same check as the Workshop's Sensors maker (`blendProblems`) and is kept the same way.
+ */
+export function blendTarget(o: { taken: () => readonly string[]; save: (l: ViewLens) => void }): OracTarget<ViewLens> {
+  return {
+    kind: "blend",
+    what: "A blend of light: several kinds of light laid into one picture, each scaled to its own brightest and laid in its own colour, as observatory press pictures are made. It changes how pictures look, never data.",
+    form: [
+      `{"id": "${BLEND_PREFIX}<short-name>", "name": "<name>", "mode": "composite", "layers": [{"source": <source>, "colour": "#rrggbb" | "natural", "label": "<what it shows>"}, ...], "legend": "<what its colours mean>", "why": "<why it is made>"}`,
+      `A source is {"view": ${VIEW_BANDS.filter((b) => b !== "mag").map((b) => `"${b}"`).join(" | ")}}, {"band": ${BANDS.map((b) => `"${b.id}"`).join(" | ")}}, {"line": ${LINES.map((l) => `"${l.id}"`).join(" | ")}} or {"from_m": <metres>, "to_m": <metres>}. Two to six layers, first at the bottom.`,
+    ].join("\n"),
+    async check(doc) {
+      const problems = blendProblems(doc as ViewLens);
+      const l = doc as ViewLens;
+      if (typeof l?.id === "string" && o.taken().includes(l.id)) problems.push(`there is already a blend ${l.id}`);
+      return problems.length ? { problems } : { problems: [], value: { ...l, origin: "mine" } };
+    },
+    summary: (l) => `${l.name}: ${l.layers.map((x) => x.label).join(", ")}`,
     async accept(l) {
       o.save(l);
       return null;

@@ -65,6 +65,7 @@ export * from "./camera-bar.ts";
 export * from "./wire-look.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
+export * from "./blend.ts";
 export * from "./view-lens.ts";
 export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
