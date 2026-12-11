@@ -60,7 +60,7 @@
     {"id": "cohort.velocity_dispersion", "shape": "number", "unit": "m s-1", "on": ["cohort"], "stability": "settling", "describes": "velocity dispersion"},
     {"id": "construct.cargo_capacity", "shape": "number", "unit": "kg", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "cargo it can carry"},
     {"id": "construct.crew_max", "shape": "number", "unit": "1", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "most crew it can carry"},
-    {"id": "construct.design", "shape": "text", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "its design (reference)"},
+    {"id": "construct.design", "shape": "map", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "its design: a recipe, a kept build, or a named design (an object)"},
     {"id": "construct.length", "shape": "number", "unit": "m", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "length"},
     {"id": "construct.mass", "shape": "number", "unit": "kg", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "mass"},
     {"id": "construct.modules", "shape": "list", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "modules it is built from"},

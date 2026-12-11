@@ -62,7 +62,7 @@ export const FACTS = {
   "cohort.velocity_dispersion": { shape: "number", unit: "m s-1", stability: "settling", describes: "velocity dispersion" },
   "construct.cargo_capacity": { shape: "number", unit: "kg", stability: "settled", describes: "cargo it can carry" },
   "construct.crew_max": { shape: "number", unit: "1", stability: "settled", describes: "most crew it can carry" },
-  "construct.design": { shape: "text", stability: "settling", describes: "its design (reference)" },
+  "construct.design": { shape: "map", stability: "settling", describes: "its design: a recipe, a kept build, or a named design (an object)" },
   "construct.length": { shape: "number", unit: "m", stability: "settled", describes: "length" },
   "construct.mass": { shape: "number", unit: "kg", stability: "settled", describes: "mass" },
   "construct.modules": { shape: "list", stability: "settling", describes: "modules it is built from" },

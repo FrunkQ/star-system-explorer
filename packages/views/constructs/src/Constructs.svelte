@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -112,7 +112,7 @@
     // seconds from the universe's present (the flight door, TP2).
     const birth = ws.birth_s ?? PRESENT_S;
     const recordYr = (s: number) => ageYears(BigInt(Math.round(s)), birth);
-    const own = shipLog(h, r?.ok ? r.record : null, recordYr, (k) => fieldWords(k, MANIFEST_WORDS).label);
+    const own = shipLog(h, r?.ok ? r.record : null, recordYr, (k) => fieldWords(k, MANIFEST_WORDS).label, (k, v) => (k === FUEL_FIELDS.propellant || k === FUEL_FIELDS.jump ? v / KG_PER_T : v));
     // Who and what came aboard, left and changed state here (track MC), from the entries' own histories.
     const moves = aboardLog(address, aboardAll, recordYr, placeName);
     const flights = flown?.ok ? flightLines(flown.log, (s) => ageYears(fromPresent(s), birth), placeName) : [];
