@@ -33,6 +33,12 @@ export const CHARACTER_CHANNELS: readonly (readonly [string, 1 | 2])[] = [
   ["swing_dk", 2],
   ["rill_dkm", 2],
   ["soluble", 1],
+  ["layer_dm", 2],
+  ["layer_contrast_pct", 1],
+  ["hard_share_pct", 1],
+  ["bed_soluble_pct", 1],
+  ["dip_deg", 1],
+  ["dip_dir", 1],
 ];
 
 /** One kernel tile's ground character, a value per sample in each channel (whole numbers; NONE16 or NONE8 is none). */
