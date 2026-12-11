@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
 import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -304,4 +305,22 @@ test("camera meter: a lamp's pool counts by its share of the frame", async () =>
   const dark = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8);
   const lit = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8, [{ L: 1e-3, share: 0.2 }]);
   assert.ok(lit < dark / 100, `a bright pool closes the camera down (${lit} vs ${dark})`);
+});
+
+test("the meter reflects the sun as the drawn ground does: dusty ground at dusk, the sun behind, reads brighter than matt", () => {
+  // The Moon at dusk on the RTX 4070 (11 Dec): the meter took the ground as matt, the picture drew it by
+  // Lommel-Seeliger with the opposition surge, several times brighter, so Auto blew it out.
+  const ga = groundAir(null, 1.737e6);
+  const el = (5 * Math.PI) / 180;
+  const sun = [-Math.cos(el), 0, Math.sin(el)];
+  // Looking east, away from the sun, 15 degrees down at level ground.
+  const dn = (15 * Math.PI) / 180;
+  const d = [Math.cos(dn), 0, -Math.sin(dn)];
+  const look = (kind?: number): ViewSample => ({ d, hit: { dist_m: 6, z_m: 0, n: [0, 0, 1], albedo: 0.12, ...(kind === undefined ? {} : { kind }) }, w: 1 });
+  const regolith = STRUCTURES.findIndex((s) => s.name === "pitted regolith");
+  const matt = adaptedExposureView(ga, 6, sun, 1.7, [look()]);
+  const dusty = adaptedExposureView(ga, 6, sun, 1.7, [look(regolith)]);
+  assert.ok(matt / dusty > 2, `dusty regolith opposite a low sun meters over twice a matt ground's light: ${matt} vs ${dusty}`);
+  const facing = adaptedExposureView(ga, 6, sun, 1.7, [{ ...look(regolith), d: [-d[0]!, 0, d[2]!] }]);
+  assert.ok(facing > dusty, `and less looking toward the sun: ${facing} vs ${dusty}`);
 });
