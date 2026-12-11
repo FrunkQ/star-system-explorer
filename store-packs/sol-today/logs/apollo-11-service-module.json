@@ -4,23 +4,23 @@
  "about": "Cast off before entry; it burnt up.",
  "pieces": [
   {
-   "from_s": 62154620511,
+   "from_s": -960579489,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:earth",
-     "arrive_s": 62154621344
+     "arrive_s": -960578656
     }
    },
    "mark": "estimated",
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "follows the command module's course to entry",
-   "to_s": 62154621344
+   "to_s": -960578656
   },
   {
-   "from_s": 62154621344,
+   "from_s": -960578656,
    "state": {
     "kind": "gone",
     "how": "reentered"

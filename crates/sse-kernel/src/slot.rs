@@ -107,7 +107,7 @@ fn num(v: Option<&Value>) -> Option<f64> {
 /// `scale.pixelsPerUnit`, default 25, in `distanceUnit`, ly or pc). None
 /// for a map drawn diagrammatically or in another unit, or no position.
 pub(crate) fn map_pc(state: &State, root: &Address, system: &Address) -> Option<[f64; 3]> {
-    let pos = match state.get(system, "system.position_map_units")? {
+    let pos = match state.get(system, "map.position")? {
         Value::Map(p) => p,
         _ => return None,
     };

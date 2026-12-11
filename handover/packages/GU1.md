@@ -79,6 +79,34 @@ facing the sun and the horizon, the ground never reads brighter than at noon as 
 dimmer, twilight dim; the old rule fails it. The materials' fine relief is still unshadowed at grazing sun; that
 thread adds Hapke roughness shadowing (agreed). Fudge row `GU1-eye-in-view.md`.
 
+## Follow-up: wet worlds' everyday haze (11 Dec)
+
+Found by "Build one lighting system for all" on the RTX 4070: Earth's sand in shade under a low sun drew near black.
+Not the shader: the ground's sky light comes from the ground-air table, and the weather gave a wet world no aerosol at
+all outside smog, plumes and spray in wind, so the table was Rayleigh only. Measured on the table before the change:
+the sky lit level ground at 0.044 of the sunlight in green under a 16° sun (0.064 of the sun's own light at the
+ground, sky over direct beam 0.23); measured clear skies at that height send a third to a half of the light on the
+ground.
+
+The fix is the wet side of the same weather row as Mars's everyday dust: `weather_formations.everyday_haze`
+(`crates/sse-weather/src/formations.rs` `imprint`), land 0.08 and sea 0.05 at 550 nm, fine grains (0.15 µm, one grey
+lobe), single-scattering albedo 0.95, on every cell of a world with a surface liquid and solid ground, weighted by the
+sea share where no map is given; spray in wind comes on top. Cited (Holben et al. 2001; Kaufman et al. 2001; Smirnov et
+al. 2009; Dubovik et al. 2002), fudge row `GU1-everyday-haze.md`. Kind `haze`, so the forecast's dust warnings and
+the "in the air" line (over 0.3) stay quiet; visibility in the forecast falls from 50 km to about 34 km. With it the
+table gives about 0.07 at a 16° sun (sky over direct beam about 0.5). No shader or brightness changed.
+
+Goldens moved on purpose: `tests/golden/weather.json` and `weather-storms.json` (the four wet fixtures' fields: Earth,
+Titan, the locked temperate world, the fast-spinning Earth; Mars and the dry worlds unchanged). Tests: sse-weather
+`wet_worlds_keep_an_everyday_haze_between_rains` (red with the rule switched off) and an Earth assertion in the GU1
+Solar System test (haze at the site at least 0.04, sky on the ground under a 16° sun above 0.055 in green). That
+test's Earth site, read with no map, already held about 0.2 of spray on day 0 (the sea share times the wind's spray), so
+the shade went black on calm days and on land read with a map; the Rust test is the one red without the row.
+
+Left for later: each source from the world's own state (salt from sea and wind, dust from dry bare ground, sulphate from
+volcanoes and life, organics from plants) against rain-out from its own rain; a scale height of the haze's own (it
+shares the gas's, about four times too tall on Earth); a dry world with thick air (no row gives it dust yet).
+
 ## Not done, honestly
 
 - The blue sunset glow is checked in numbers, not seen: the headless runs could not turn the camera toward the setting

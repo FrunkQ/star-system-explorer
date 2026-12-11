@@ -8,7 +8,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, pinClock, orbitsInALine, view } from "./nav.mjs";
+import { cameraBox, go, pinClock, orbitsInALine, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
@@ -100,9 +100,8 @@ try {
   await shot(gm, "tv6-flight-hud");
   // Why? ticked: each figure says how it was worked out; the Δv in the tanks names the staging block.
   const tick = async (id, on) => {
-    const vc = gm.locator(".viewbar [data-view-controls], [data-view-controls]").first();
-    if (!(await vc.locator(`[data-hud-element="${id}"]`).isVisible())) await vc.locator("[data-view-more]").click();
-    const box = vc.locator(`[data-hud-element="${id}"]`);
+    const hud = await cameraBox(gm, "hud");
+    const box = hud.locator(`[data-hud-element="${id}"]`);
     if ((await box.isChecked()) !== on) await box.click();
   };
   await tick("why", true);

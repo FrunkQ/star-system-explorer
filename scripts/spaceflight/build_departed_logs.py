@@ -31,7 +31,9 @@ PACK = os.path.join(ROOT, "store-packs/sol-today")
 OUT = os.path.join(PACK, "logs/departed")
 SRC_DIR = sys.argv[1]
 
-J2000_S = 63115200000
+# Dates count in seconds from J2000.0 TT (the pack's "dates" declaration): the kernel and the screens add the
+# system's own J2000 universe second (time design section 4, a pack states its anchor and is not rewritten).
+J2000_S = 0
 DAY = 86400
 AU = 1.495978707e11
 SUN = "u:sol/sys:sun"

@@ -79,7 +79,7 @@ test("a hold preset holds and releases; words only send nothing; a gone bookmark
   assert.deepEqual(fire(b, say, bm), b);
   const gone: Preset = { id: "k4", title: "Gone", to: "bridge", steps: [{ show: { bookmark: "b9" } }] };
   assert.deepEqual(fire(b, gone, bm), b);
-  assert.equal(presetWords(gone, bm), "Show a bookmark that has gone");
+  assert.equal(presetWords(gone, bm), "Show a postcard that has gone");
   assert.equal(presetWords(h, bm), "Hold: awaiting transmission");
 });
 

@@ -377,7 +377,7 @@
         <header>
           <span><b>Live</b> · <span data-live-title>{words(live)}</span></span>
           <span class="acts">
-            {#if ws?.markHere}<button type="button" data-keep-live onclick={keepLive} title="Bookmark where you are and keep it on this page as a preset">Keep</button>{/if}
+            {#if ws?.markHere}<button type="button" data-keep-live onclick={keepLive} title="Keep a postcard of where you are, on this page as a preset">Keep</button>{/if}
             <button type="button" class="pri" data-send-live onclick={() => sendLive("everyone")} title="Send your view to every screen">Send</button>
           </span>
         </header>

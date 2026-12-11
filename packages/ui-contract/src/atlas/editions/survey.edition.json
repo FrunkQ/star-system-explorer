@@ -44,37 +44,37 @@
   "templates": {
     "sector": [
       { "key": "section.summary", "block": "prose", "lines": ["name"] },
-      { "key": "section.systems", "block": "table", "table": { "columns": ["column.name", "column.star"], "lines": ["name", "spectral"] } }
+      { "key": "section.systems", "block": "table", "table": { "columns": ["column.name", "column.star"], "lines": ["name", "star.spectral_type"] } }
     ],
     "system": [
-      { "key": "section.summary", "block": "prose", "lines": ["spectral", "luminosity_w"] },
+      { "key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity"] },
       { "key": "section.plate", "block": "plate" },
-      { "key": "section.star", "lines": ["spectral", "luminosity_w", "mass_kg"] },
-      { "key": "section.worlds", "block": "table", "table": { "columns": ["column.name", "column.size", "column.orbit"], "lines": ["name", "size_class", "orbit.semi_major_axis_m"] } },
+      { "key": "section.star", "lines": ["star.spectral_type", "star.luminosity", "body.mass"] },
+      { "key": "section.worlds", "block": "table", "table": { "columns": ["column.name", "column.size", "column.orbit"], "lines": ["name", "body.size_label", "orbit.semi_major_axis"] } },
       { "key": "section.story", "block": "story" }
     ],
     "star": [
-      { "key": "section.summary", "block": "prose", "lines": ["spectral", "luminosity_w"] },
-      { "key": "section.star", "lines": ["spectral", "luminosity_w", "mass_kg"] },
+      { "key": "section.summary", "block": "prose", "lines": ["star.spectral_type", "star.luminosity"] },
+      { "key": "section.star", "lines": ["star.spectral_type", "star.luminosity", "body.mass"] },
       { "key": "section.story", "block": "story" }
     ],
     "world": [
-      { "key": "section.summary", "block": "prose", "lines": ["class", "size_class", "colour", "orbit.semi_major_axis_m", "orbit.period_s", "atmosphere.composition", "ocean.fraction", "hazards"] },
-      { "key": "section.world", "lines": ["class", "size_class", "colour", "mass_kg", "orbit.semi_major_axis_m", "orbit.period_s", "interior.core_fraction"] },
-      { "key": "section.air", "lines": ["atmosphere.composition", "atmosphere.pressure_pa", "ocean.fraction", "surface.class", "surface.temp_mean_k"] },
-      { "key": "section.hazards", "lines": ["hazards", "resources"] },
+      { "key": "section.summary", "block": "prose", "lines": ["class", "body.size_label", "body.colour", "orbit.semi_major_axis", "orbit.period", "atmosphere.composition_label", "surface.liquid_fraction", "story.hazards"] },
+      { "key": "section.world", "lines": ["class", "body.size_label", "body.colour", "body.mass", "orbit.semi_major_axis", "orbit.period", "interior.core_mass_fraction"] },
+      { "key": "section.air", "lines": ["atmosphere.composition_label", "atmosphere.surface_pressure", "surface.liquid_fraction", "surface.class", "planet.surface_temperature"] },
+      { "key": "section.hazards", "lines": ["story.hazards", "story.resources"] },
       { "key": "section.people", "lines": ["settlements.count"] },
-      { "key": "section.moons", "block": "table", "table": { "columns": ["column.name", "column.size", "column.mass"], "lines": ["name", "size_class", "mass_kg"] } },
+      { "key": "section.moons", "block": "table", "table": { "columns": ["column.name", "column.size", "column.mass"], "lines": ["name", "body.size_label", "body.mass"] } },
       { "key": "section.story", "block": "story" }
     ],
     "moon": [
-      { "key": "section.summary", "block": "prose", "lines": ["size_class", "colour", "orbit.semi_major_axis_m"] },
-      { "key": "section.world", "lines": ["size_class", "mass_kg", "orbit.semi_major_axis_m", "orbit.period_s"] },
+      { "key": "section.summary", "block": "prose", "lines": ["body.size_label", "body.colour", "orbit.semi_major_axis"] },
+      { "key": "section.world", "lines": ["body.size_label", "body.mass", "orbit.semi_major_axis", "orbit.period"] },
       { "key": "section.story", "block": "story" }
     ],
     "station": [
       { "key": "section.summary", "block": "prose", "lines": ["class"] },
-      { "key": "section.world", "lines": ["class", "orbit.semi_major_axis_m"] },
+      { "key": "section.world", "lines": ["class", "orbit.semi_major_axis"] },
       { "key": "section.story", "block": "story" }
     ],
     "other": [

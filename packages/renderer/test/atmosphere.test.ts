@@ -58,8 +58,8 @@ test("no air, unknown gases and missing facts are said, not invented", () => {
   assert.deepEqual((r.air as { gases: unknown[] }).gases, [{ gas: "n2", fraction: 1 }]);
   assert.equal(airRequest("x", { pressure_pa: 1e5, temperature_k: 300, gravity_m_s2: 9, radius_m: 6e6, composition: { Xq: 1 } }), null);
   assert.equal(air({ pressure_pa: 1e5, temperature_k: 300, gravity_m_s2: 9, radius_m: 6e6, composition: { N2: 1 } }), null, "nothing drawn until the kernel has answered");
-  assert.equal(airFactsOf({ "body.surface_pressure": 101300 }, { gravity_m_s2: 9.8, t_surface_now_k: 285, reference_radius_m: 6.4e6 }), null, "no gas mix, no air");
-  assert.ok(airFactsOf({ "body.surface_pressure": 101300, "v3.atmosphere": { composition: { N2: 0.78, O2: 0.21 } } }, { gravity_m_s2: 9.8, t_surface_now_k: 285, reference_radius_m: 6.4e6 }));
+  assert.equal(airFactsOf({ "atmosphere.surface_pressure": 101300 }, { gravity_m_s2: 9.8, t_surface_now_k: 285, reference_radius_m: 6.4e6 }), null, "no gas mix, no air");
+  assert.ok(airFactsOf({ "atmosphere.surface_pressure": 101300, "v3.atmosphere": { composition: { N2: 0.78, O2: 0.21 } } }, { gravity_m_s2: 9.8, t_surface_now_k: 285, reference_radius_m: 6.4e6 }));
 });
 
 test("V3 mixes with NH3, SO2, CO and Ne resolve whole", () => {
@@ -78,9 +78,9 @@ test("the catalogue's air: atmosphere.surface_pressure and the main gas standing
   assert.equal(airFactsOf({ "atmosphere.surface_pressure": 0, "atmosphere.main": "none" }, surf), null, "airless");
   assert.equal(airFactsOf({ "atmosphere.surface_pressure": 500, "atmosphere.main": "none" }, surf), null, "no gas named");
   // A fuller mix wins over the main gas, by the kernel's ids or by name.
-  assert.deepEqual(airFactsOf({ "atmosphere.surface_pressure": 101400, "atmosphere.main": "n2", "atmosphere.composition": { n2: 0.78, o2: 0.21, ar: 0.01 } }, surf)?.composition, { N2: 0.78, O2: 0.21, Ar: 0.01 });
+  assert.deepEqual(airFactsOf({ "atmosphere.surface_pressure": 101400, "atmosphere.main": "n2", "atmosphere.composition_label": { n2: 0.78, o2: 0.21, ar: 0.01 } }, surf)?.composition, { N2: 0.78, O2: 0.21, Ar: 0.01 });
   // The data sheet's facts, one per gas, win over the main gas.
   assert.deepEqual(airFactsOf({ "atmosphere.surface_pressure": 101400, "atmosphere.main": "n2", "atmosphere.composition.n2": 0.7808, "atmosphere.composition.o2": 0.2095, "atmosphere.composition.ar": 0.0093, "atmosphere.composition.xe": 0 }, surf)?.composition, { N2: 0.7808, O2: 0.2095, Ar: 0.0093 });
   // A V3 import's own names still win.
-  assert.deepEqual(airFactsOf({ "body.surface_pressure": 101300, "atmosphere.main": "co2", "v3.atmosphere": { composition: { N2: 0.78, O2: 0.21 } } }, surf)?.composition, { N2: 0.78, O2: 0.21 });
+  assert.deepEqual(airFactsOf({ "atmosphere.surface_pressure": 101300, "atmosphere.main": "co2", "v3.atmosphere": { composition: { N2: 0.78, O2: 0.21 } } }, surf)?.composition, { N2: 0.78, O2: 0.21 });
 });

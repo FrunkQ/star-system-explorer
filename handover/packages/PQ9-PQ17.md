@@ -120,6 +120,34 @@ with the tone held at zero.
 wedge that widens with distance (a Gaussian in bearing), where real rays are thin filaments. The ray shape is
 reworked with the wind streaks in the next package. The mantle edge (a hard line) is not changed here.
 
+## Part three: rays as filaments, wind marks round craters, floor sand (10 Dec 2026)
+
+**Rays as filaments.** A young crater's ray was one smooth wedge widening with distance (the Moon "streak" in the
+trailer). Real rays are braids of thin filaments of near-constant width (Shoemaker 1962; Oberbeck 1975). Each arm now
+carries a phase and is braided across its width with filaments a fifth of the rim radius wide (`FILAMENT_RIMS`),
+box-filtered by the sample spacing so a coarse level shows the arm's mean share and a fine level the filaments.
+Fudge `pq9-ray-filaments`. Gate: `rays_are_filaments_that_keep_their_width` (red with the braid removed).
+
+**Wind marks round craters (any world with air and loose dust).** The dust mantle was a 2-degree grid read at a
+point, so Mars's descent tiles below about level 5 were one flat value (0.300 mantled or 0.092 swept). New
+`streaks.rs`: a crater shelters its lee for four diameters (wind halved, `LEE_SHELTER`) and scours its flanks (30%
+more, `FLANK_SCOUR`), downwind by the climate's own surface wind (easterly or westerly by latitude); the mantle reads
+the local lifting ratio r·w³ (saltation flux goes as u*³, White 1979), so bright and dark tails form behind craters
+as on Mars (Greeley et al. 1974; Thomas et al. 1981). Nothing is placed by Mars's observed positions. Small band
+craters are gathered over a wider cell neighbourhood (`impacts::neighbourhood_within`) so deep tiles see the
+streaks of craters outside them. Fudge `l5-streak-shape`.
+
+**Floor sand.** Crater floors trap the sand the wind moves; most dark patches on Mars at 10 to 100 km are such
+dune fields, mostly downwind on the floor (Hayward et al. 2007; Pike 1977 for floor size). Share = 1 − e^(−r/0.5)
+of the lifting ratio inside half the rim radius, drawn as the ground's own fresh rock and lowering dust. New tile
+byte channel `sand` (kept, packed in adopt.rs `PACKED_CHANNELS` and ui-contract globe.ts) for "Build ground
+materials and rocks" to read as rippled sand. Fudge `l5-sand-trap`.
+
+Measured (Sol's Mars, `resolved_system` tiles_only, level 7, about 40 km tiles): every probed tile now varies
+(face 2 albedo 0.199 to 0.300, face 3 0.196 to 0.300, face 5 0.092 to 0.300) where each was one value; the probe
+takes 52 s against 48 s. Core contract unchanged; area goldens ground and landforms and surface-cover re-blessed
+(Mars ground points now carry dust and ripples where the mantle reaches them).
+
 ## Diagnosed, not built here
 
 **Mars's cap.** Ice on a dry world's ground is set by one rule, annual-mean temperature under `cold_trap_k` 165 K

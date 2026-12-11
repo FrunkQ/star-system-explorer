@@ -18,11 +18,11 @@ use sse_chronicle::{
 };
 use sse_core::cbor::Value;
 use sse_core::math as m;
+use sse_core::quantity::consts::AU;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
 pub const REQUEST: &str = "time.request";
-pub const SYSTEM_NOW: &str = "system.now_year";
 
 /// What a look-ahead was asked to do. Stored whole in the chronicle.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -67,9 +67,9 @@ fn addr(s: &str) -> Result<Address, String> {
     s.parse().map_err(|e| format!("address {s}: {e:?}"))
 }
 
-/// Universe time of a star age (Myr), to the whole year.
+/// Universe time of a star age (Myr): its birth second plus whole years.
 pub fn universe_time(spec: &SystemSpec, age_myr: f64) -> UniverseTime {
-    UniverseTime::years(spec.birth_year + m::round(age_myr * 1.0e6) as i64)
+    UniverseTime::at_age_myr(spec.birth_s, age_myr)
 }
 
 /// The derived events of a request, in order, stamped from `first`.
@@ -91,12 +91,33 @@ fn derived(
         let at = universe_time(sp, snap.age_myr);
         let mut set = BTreeMap::new();
         let s = &snap.star;
+        // The same names and SI units as adoption writes (kernel
+        // `adopt::aged_event`): the snapshot's solar units and au converted
+        // here. Before the fact table these wrote star.luminosity in L_sun
+        // (the name adoption holds in W), star.mass and star.radius in solar
+        // units, and orbit.a/e/i (au, degrees) beside the orbit.* facts.
         let sf: BTreeMap<String, Value> = [
             ("star.phase", Value::Text(s.phase.clone())),
-            ("star.luminosity", Value::Float(s.luminosity)),
-            ("star.radius", Value::Float(s.radius_rsun)),
-            ("star.teff", Value::Float(s.teff)),
-            ("star.mass", Value::Float(s.mass)),
+            (
+                "star.luminosity",
+                Value::Float(
+                    s.luminosity * sse_physics::constant_or_base("L_sun").expect("sheet row L_sun"),
+                ),
+            ),
+            (
+                "body.radius",
+                Value::Float(
+                    s.radius_rsun
+                        * sse_physics::constant_or_base("R_sun").expect("sheet row R_sun"),
+                ),
+            ),
+            ("star.effective_temperature", Value::Float(s.teff)),
+            (
+                "body.mass",
+                Value::Float(
+                    s.mass * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
+                ),
+            ),
             ("star.colour", Value::Text(s.colour.clone())),
         ]
         .into_iter()
@@ -107,9 +128,15 @@ fn derived(
             let mut f = BTreeMap::new();
             f.insert("body.engulfed".to_string(), Value::Bool(p.engulfed));
             if !p.engulfed {
-                f.insert("orbit.a".to_string(), Value::Float(p.a_au));
-                f.insert("orbit.e".to_string(), Value::Float(p.e));
-                f.insert("orbit.i".to_string(), Value::Float(p.i_deg));
+                f.insert(
+                    "orbit.semi_major_axis".to_string(),
+                    Value::Float(p.a_au * AU),
+                );
+                f.insert("orbit.eccentricity".to_string(), Value::Float(p.e));
+                f.insert(
+                    "orbit.inclination".to_string(),
+                    Value::Float(p.i_deg * m::PI / 180.0),
+                );
             }
             set.insert(a.clone(), f);
         }
@@ -241,47 +268,19 @@ pub fn look_ahead(
     }))
 }
 
-/// Commit a look-ahead. With `move_now`, the system's "now" moves to that
-/// star age (an authored fact on the system), the GM's "age the system".
-pub fn commit(
-    ch: &mut Chronicle,
-    la: &LookAhead,
-    move_now: Option<f64>,
-) -> Result<ContentHash, String> {
+/// Commit a look-ahead: its derived events join the main line. Where "now"
+/// stands is the campaign clock's business (one clock, `campaign.now`),
+/// not a per-system fact.
+pub fn commit(ch: &mut Chronicle, la: &LookAhead) -> Result<ContentHash, String> {
     let sp = &la.request.system;
     let now = universe_time(sp, sp.age_myr);
-    let id = ch
-        .commit(
-            &la.branch,
-            now,
-            vec![addr(&sp.system)?],
-            Publisher::new("gm", "look-ahead", "1"),
-        )
-        .map_err(|e| format!("{e:?}"))?;
-    if let Some(age) = move_now {
-        let mut f = BTreeMap::new();
-        let year = sp.birth_year + m::round(age * 1.0e6) as i64;
-        f.insert(SYSTEM_NOW.to_string(), Value::Int(i128::from(year)));
-        let mut set = BTreeMap::new();
-        set.insert(addr(&sp.system)?, f);
-        let e = Event::new(EventBody {
-            kind: kinds::AUTHORED_SET.into(),
-            subject: vec![addr(&sp.system)?],
-            occurred_at: now,
-            activated_at: now,
-            recognised_at: ch.next_stamp(),
-            causes: vec![id],
-            payload: Payload {
-                set,
-                ..Default::default()
-            },
-            evidence: Evidence::Authored,
-            publisher: Publisher::new("gm", "edit", "1"),
-        })
-        .map_err(|e| format!("{e:?}"))?;
-        return ch.append(e).map_err(|e| format!("{e:?}"));
-    }
-    Ok(id)
+    ch.commit(
+        &la.branch,
+        now,
+        vec![addr(&sp.system)?],
+        Publisher::new("gm", "look-ahead", "1"),
+    )
+    .map_err(|e| format!("{e:?}"))
 }
 
 /// Rebuild a chronicle from its authored events alone: every `time.request`

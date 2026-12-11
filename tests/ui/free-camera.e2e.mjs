@@ -5,7 +5,7 @@
 // head, and a slid camera is kept on a bookmark and brought back (before FC2 a slide dropped the camera). The Sky
 // switch sits beside the HUD in the shared view controls, in True only.
 import "./chart-first.mjs";
-import { view as pick } from "./nav.mjs";
+import { cameraBox, view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
@@ -91,7 +91,7 @@ try {
   await gm.keyboard.up("Shift");
   const keptX = Number(await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x"));
   const keptD = await num("data-dist");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const marks = gm.locator("[data-bookmarks-list]");
   await marks.locator("[data-bookmark-add]").click();
   await marks.locator("[data-bookmark-name]").press("Enter");
@@ -99,7 +99,7 @@ try {
   // Elsewhere: a fixed Seen from puts the camera back at its framing, the slide gone.
   await pick(gm, "Seen from", "Tilted");
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) > 1e-3, keptD).catch(() => {});
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await marks.locator("[data-bookmark-go]").last().click();
   await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptD, { timeout: 15000 });
   await gm.keyboard.press("Escape");
@@ -249,17 +249,16 @@ try {
   await pick(gm, "Seen from", "Tilted");
   await settled();
 
-  // Sky (Alex, 4 Dec): beside the HUD in the shared view controls, in True; quiet in 3D.
+  // Sky (Alex, 4 Dec): beside the HUD in the camera bar's HUD box (CB1), in True; not offered in 3D.
   const vc = gm.locator("[data-view-controls]").first();
-  await vc.locator("[data-view-more]").click();
-  const skyGroup = vc.getByRole("group", { name: "Sky", exact: true });
+  const hudBox = await cameraBox(gm, "hud");
+  const skyGroup = hudBox.getByRole("group", { name: "Sky", exact: true });
   assert.equal(await skyGroup.count(), 0, "no Sky switch outside True");
   await gm.keyboard.press("Escape");
   await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
   assert.equal(await vc.getAttribute("data-show-sky"), "on");
   await pick(gm, "Sky", "Off");
   await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
-  assert.match(await vc.locator("[data-view-more]").innerText(), /Sky off/);
   await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
   await shot(gm, "fc3-sky-off");
   await pick(gm, "Sky", "On");
@@ -272,9 +271,11 @@ try {
   await card.waitFor({ timeout: 20000 });
   await card.locator("[data-postcard-relook]").click();
   const panel = card.locator("[data-postcard-relook-panel]");
+  await panel.locator("[data-bar-hud]").click();
   await panel.getByRole("group", { name: "Sky", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
   assert.match(await panel.locator("[data-postcard-relook-said]").innerText(), /the card itself is unchanged/);
   await shot(gm, "fc3b-card-relook");
+  await gm.keyboard.press("Escape"); // close the bar's HUD box before Keep
   await panel.locator("[data-postcard-keep-new]").click();
   await gm.waitForFunction(() => /no sky/.test(document.querySelector("[data-postcard]")?.getAttribute("aria-label") ?? ""), null, { timeout: 10000 });
   await gm.locator("[data-postcard-close]").click();

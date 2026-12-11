@@ -49,7 +49,7 @@ export interface PortFacts {
   clock_deg?: number;
 }
 
-/** A bay part (`part.<id>.bay_length_m`, `bay_radius_m`, `bay_door_m`). A size not given is worked out from what it holds. */
+/** A bay part (`part.<id>.bay_length`, `bay_radius`, `bay_door`, metres). A size not given is worked out from what it holds. */
 export interface BayFacts {
   id: string;
   length_m?: number;
@@ -127,9 +127,10 @@ export function mountFromFacts(f: Facts): MountFacts | undefined {
     const port = text(f["mount.port"]);
     const bay = text(f["mount.bay"]);
     const bond = text(f["mount.bond"]);
-    const along = num(f["mount.station.along_m"]);
-    const clock = num(f["mount.station.clock_deg"]);
-    const off = num(f["mount.station.stand_off_m"]);
+    const along = num(f["mount.station.along"]);
+    const clockRad = num(f["mount.station.clock"]);
+    const clock = clockRad === undefined ? undefined : (clockRad * 180) / Math.PI; // the fact holds radians
+    const off = num(f["mount.station.stand_off"]);
     if (port) m.port = port;
     if (bay) m.bay = bay;
     if (bond) m.bond = bond;
@@ -149,9 +150,10 @@ export function portsFromFacts(f: Facts): PortFacts[] {
     const place = placeOf(f[`port.${id}.place`]);
     if (!place) return [];
     const p: PortFacts = { id, place, lines: list(f[`port.${id}.lines`]) };
-    const size = num(f[`port.${id}.size_m`]);
-    const along = num(f[`port.${id}.station.along_m`]);
-    const clock = num(f[`port.${id}.station.clock_deg`]);
+    const size = num(f[`port.${id}.size`]);
+    const along = num(f[`port.${id}.station.along`]);
+    const clockRad = num(f[`port.${id}.station.clock`]);
+    const clock = clockRad === undefined ? undefined : (clockRad * 180) / Math.PI; // the fact holds radians
     if (size !== undefined) p.size_m = size;
     if (along !== undefined) p.along_m = along;
     if (clock !== undefined) p.clock_deg = clock;
@@ -161,12 +163,12 @@ export function portsFromFacts(f: Facts): PortFacts[] {
 
 /** A construct's bays from its `part.<id>.bay_*` facts, in id order. */
 export function baysFromFacts(f: Facts): BayFacts[] {
-  const ids = [...new Set(Object.keys(f).flatMap((k) => { const m = /^part\.(.+)\.bay_(length_m|radius_m|door_m|holds_kg)$/.exec(k); return m ? [m[1]!] : []; }))].sort();
+  const ids = [...new Set(Object.keys(f).flatMap((k) => { const m = /^part\.(.+)\.bay_(length|radius|door|holds)$/.exec(k); return m ? [m[1]!] : []; }))].sort();
   return ids.map((id) => {
     const b: BayFacts = { id };
-    const l = num(f[`part.${id}.bay_length_m`]);
-    const r = num(f[`part.${id}.bay_radius_m`]);
-    const d = num(f[`part.${id}.bay_door_m`]);
+    const l = num(f[`part.${id}.bay_length`]);
+    const r = num(f[`part.${id}.bay_radius`]);
+    const d = num(f[`part.${id}.bay_door`]);
     if (l !== undefined) b.length_m = l;
     if (r !== undefined) b.radius_m = r;
     if (d !== undefined) b.door_m = d;
@@ -293,7 +295,7 @@ function bayFor(m: MountFacts, bays: readonly BayFacts[]): string {
 }
 
 /** Size a carrier's bays from what each holds (design 8.2 item 4: capabilities drive form). A size the kernel gives
- * (`bay_length_m`, `bay_radius_m`) wins; one it leaves out is the largest held construct's, set round and along by
+ * (`bay_length`, `bay_radius`) wins; one it leaves out is the largest held construct's, set round and along by
  * `arrangement`, times the clearance. A carrier with things inside and no bay part gets one, and a note says so. */
 export function sizeBays(carrier: CompoundMember, held: readonly { member: CompoundMember; layout: ShipLayout }[], rules: CompoundRules, notes: string[] = []): DesignBay[] {
   const bays = carrier.bays ?? [];

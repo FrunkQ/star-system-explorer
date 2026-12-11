@@ -140,10 +140,23 @@ impl Conditions {
         self.flux_w_m2 * self.shade.kept_share() * (1.0 - self.albedo) / 4.0
     }
 
-    /// Effective (emission) temperature from sunlight and internal heat, K.
+    /// Sunlight arriving that the world keeps, W/m² facing the star: less
+    /// what the bodies and rings in the way take over the year (SH1).
+    pub fn kept_flux_w_m2(&self) -> f64 {
+        self.flux_w_m2 * self.shade.kept_share()
+    }
+
+    /// How warm the world would be as a bare ball in its kept sunlight, K:
+    /// the block in force (`sse_physics::warmth::bare_k`, BE6).
+    pub fn t_eq_k(&self) -> f64 {
+        sse_physics::warmth::bare_k(self.kept_flux_w_m2(), self.albedo)
+    }
+
+    /// Effective (emission) temperature from sunlight and internal heat, K:
+    /// the bare temperature with its own heat on top, through the blocks in
+    /// force (`sse_physics::warmth::glow_k`, BE6).
     pub fn t_eff_k(&self) -> f64 {
-        let s = sse_core::sheet::SIGMA_SB;
-        m::pow((self.absorbed_w_m2() + self.internal_flux_w_m2) / s, 0.25)
+        sse_physics::warmth::glow_k(self.kept_flux_w_m2(), self.albedo, self.internal_flux_w_m2)
     }
 
     pub fn land_fraction(&self) -> f64 {

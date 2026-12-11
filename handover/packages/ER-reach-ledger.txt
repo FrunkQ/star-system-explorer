@@ -4,6 +4,7 @@
 # untested <op>: no area contract case runs it yet.
 still atmosphere_advice
 quiet branch # opens a story branch of the record
+quiet calendar # a calendar is campaign or pack data, no physics
 quiet check_block # drafts and checks a box: reads the blocks, kinds and units in force, never a physics number
 quiet form_of_block # opens a block's formula entry as a form: the pack's text and its own numbers as written, never a number in force
 still class_sample
@@ -16,6 +17,7 @@ quiet hold # records who holds a thing
 quiet hold_flights # holds a pack's flight logs in memory beside the record; says only how many
 quiet holdings_in # lists what a holder holds
 quiet keep_design # records a ship design; its sum check answers only yes or no
+quiet make_thing # writes a GM-made thing (a place) to the record as one engine record; nothing is drawn or worked out
 quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
 quiet lights_in # lists the lights people placed, from the record
@@ -29,6 +31,7 @@ still reference_tiles # outside the op table until 6 Dec 2026; its tiles (asked 
 still rehost
 still release_construct # with a system, reads its orbits to seed the released log (the NAV fixture or the universe system, not the stack)
 quiet set_authored_batch # writes authored facts to the record
+quiet set_calendars # writes the campaign's calendars, no physics
 quiet set_light # records a light someone placed (a deed)
 quiet set_link # records a space highway
 quiet set_tech # records a tech level
@@ -48,7 +51,6 @@ untested atoms
 untested attach_program
 untested branch_set
 untested branch_state_hash
-untested calendar
 untested campaign_now
 untested campaign_tags
 untested cancel_job

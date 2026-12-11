@@ -684,22 +684,28 @@ fn a_block_asked_at_a_date_reads_g_at_that_date() {
         r["values"]["orbit.period"]["value"].as_f64().unwrap()
     };
     let gyr = (1.0e9 * crate::clock::JULIAN_YEAR_S) as i64;
+    // Dates are on the one axis: a billion years before the universe's present.
+    let present = crate::clock::present_s();
     let mut real = kernel(false);
     let mut drift = kernel(true);
     let now = year(&mut real, None);
-    assert_eq!(year(&mut real, Some(-gyr)), now, "no law, no history");
+    assert_eq!(
+        year(&mut real, Some(present - gyr)),
+        now,
+        "no law, no history"
+    );
     assert_eq!(year(&mut drift, None), now, "today's G is the real one");
-    let back = year(&mut drift, Some(-gyr)) / now;
+    let back = year(&mut drift, Some(present - gyr)) / now;
     assert!(
         (back - 1.0 / sse_core::math::sqrt(1.1)).abs() < 1e-9,
         "{back}"
     );
-    // On a campaign clock: a billion years before its first now.
+    // On a campaign clock set to the present: a billion years before it.
     send(
         &mut drift,
         serde_json::json!({"op": "open_universe", "id": "dated", "seed": "dated"}),
     );
-    let start = 5_000_000;
+    let start = present;
     let r = send(
         &mut drift,
         serde_json::json!({"op": "set_campaign_now", "at_s": start}),

@@ -60,10 +60,10 @@ fn apollo() -> (crate::Kernel, String) {
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":100,"edits":[
-            {"address":ship,"field":"construct.mass_kg","value":45000.0},
-            {"address":ship,"field":"part.eagle.mass_kg","value":15000.0},
+            {"address":ship,"field":"construct.mass","value":45000.0},
+            {"address":ship,"field":"part.eagle.mass","value":15000.0},
             {"address":ship,"field":"part.eagle.label","value":"Lunar module"},
-            {"address":ship,"field":"part.sm.mass_kg","value":24000.0}
+            {"address":ship,"field":"part.sm.mass","value":24000.0}
         ]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
@@ -84,15 +84,15 @@ fn a_split_moves_the_part_and_its_mass_at_its_date() {
     let e = facts(&mut k, &eagle, 600);
     assert_eq!(e["name"], "Eagle");
     assert_eq!(e["part.eagle.label"], "Lunar module");
-    assert_eq!(e["construct.mass_kg"], 15000.0);
+    assert_eq!(e["construct.mass"], 15000.0);
     assert_eq!(e["split.from"], ship.as_str());
     let c = facts(&mut k, &ship, 600);
-    assert_eq!(c["construct.mass_kg"], 30000.0);
-    assert!(!c.contains_key("part.eagle.mass_kg"), "{c:?}");
-    assert_eq!(c["part.sm.mass_kg"], 24000.0);
+    assert_eq!(c["construct.mass"], 30000.0);
+    assert!(!c.contains_key("part.eagle.mass"), "{c:?}");
+    assert_eq!(c["part.sm.mass"], 24000.0);
     // Before the date nothing has moved.
     let before = facts(&mut k, &ship, 400);
-    assert_eq!(before["construct.mass_kg"], 45000.0);
+    assert_eq!(before["construct.mass"], 45000.0);
     assert!(facts(&mut k, &eagle, 400).is_empty());
     // Unknown part, too much mass, a taken key: refused by name.
     for (ask, says) in [
@@ -159,10 +159,10 @@ fn dock_undock_and_merge() {
     let r = join(&mut k, "merge", 800);
     assert_eq!(r["type"], "constructs_joined", "{r}");
     let c = facts(&mut k, &ship, 850);
-    assert_eq!(c["construct.mass_kg"], 45000.0);
-    assert_eq!(c["part.eagle.mass_kg"], 15000.0);
+    assert_eq!(c["construct.mass"], 45000.0);
+    assert_eq!(c["part.eagle.mass"], 15000.0);
     let e = facts(&mut k, &eagle, 850);
-    assert_eq!(e["retired"], true);
+    assert_eq!(e["construct.retired"], true);
     assert_eq!(e["joined.into"], ship.as_str());
     let r = join(&mut k, "dock", 900);
     assert!(r["message"].as_str().unwrap().contains("retired"), "{r}");

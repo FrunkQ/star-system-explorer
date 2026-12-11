@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-ground.ts` `WALL_NZ` (GU4, "Walls take their pictures along and up them") | Ground steeper than about 53 degrees takes its material picture along the wall and up it instead of projected from above; the switch is a ragged line across the slope, with no blend between the two | projected from above, a pit's or scarp's wall showed one picture stretched down it (sheets); a blend would read every picture twice on every pixel | three projections blended by the normal (triplanar), or the ground's own geometry carrying its material where the walls stand | Picture choice |

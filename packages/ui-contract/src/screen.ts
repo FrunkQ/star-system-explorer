@@ -228,7 +228,7 @@ function checkBind(b: TopicQuery): string | null {
  */
 export function boundScene<S extends { scope: string; subjects: { address: string; facts: { field: string; value?: Json }[] }[] }>(scene: S, bind: TopicQuery | undefined): S {
   if (!bind || (!bind.addresses?.length && !bind.kinds?.length)) return scene;
-  const kind = (s: S["subjects"][number]) => String(s.facts.find((f) => f.field === "kind")?.value ?? "");
+  const kind = (s: S["subjects"][number]) => String(s.facts.find((f) => f.field === "body.kind")?.value ?? "");
   const keep = (s: S["subjects"][number]) =>
     s.address === scene.scope ||
     (bind.addresses ?? []).some((a) => s.address === a || s.address.startsWith(`${a}/`)) ||

@@ -65,6 +65,12 @@ Core `contract.jsonl` (5 lines) and areas `ground`, `landforms`, `light`; `place
   to 373 K). Now both read the same door, the climate has no sea and so no sea-ice albedo, and its 70 N ground point
   warms from 189 K to 223 K, gaining frost polygons. That is the honest answer for an airless sea.
 
+- Re-blessed on main after 188 merged commits (11 Dec). That run showed a gap: conditions built outside the
+  surface code (the weather op's Earth) name only the liquid, so the sea read as pure water, its ice edge sat 2 K
+  higher and the poles came out 2 K colder. Now `sea_freezing` and `sea_make_up` share one rule: nothing stated as
+  dissolved means the pack's default make-up for that liquid (SEA1). After the fix the moves are the small ones
+  above, plus desert rain about 0.3 % lower at a few places.
+
 ## Not yet (steps 2 to 5)
 
 Still step 1: the ocean currents' water under sea ice held at its freezing point (arrives with the field draw

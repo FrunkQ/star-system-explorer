@@ -7,7 +7,7 @@
   import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
-  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
@@ -139,17 +139,32 @@
   const credit = $derived(creditWords(card.credit));
   const STATE_WORDS: Record<string, string> = { have: "you have it", "other-version": "you have another version", free: "free to get", paid: "in the shop", unknown: "not found" };
 
-  function savePicture() {
+  // Save picture (PC9, Alex 11 Dec 2026): the PNG carries this card's record inside it, so dropping the picture back on
+  // SSE4 reopens the view. A campaign postcard is packed as for sending, so the picture reopens anywhere; if it cannot
+  // be packed it keeps the campaign's own record, which reopens in this campaign. The picture is as drawn now, so a card
+  // seen under another lens saves that look.
+  async function savePicture() {
     const c = drawn;
     if (!c) return;
-    c.toBlob((blob) => {
-      if (!blob) return void (note = "The browser would not make the picture.");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${card.name.replace(/[^\w -]+/g, "").trim() || "postcard"}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, "image/png");
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
+    if (!blob) return void (note = "The browser would not make the picture.");
+    let record: Postcard = shownCard;
+    if (record.world.how === "here" && onpack) {
+      const packed = await onpack();
+      if (typeof packed !== "string") record = { ...packed, bookmark: { ...packed.bookmark, ...(shownCard.bookmark.view ? { view: shownCard.bookmark.view } : {}), ...(shownCard.bookmark.pose ? { pose: shownCard.bookmark.pose } : {}) } };
+    }
+    const raw = new Uint8Array(await blob.arrayBuffer());
+    let bytes: Uint8Array = raw;
+    try {
+      bytes = postcardPng(raw, record);
+    } catch {
+      // The picture still saves; it just will not reopen its view.
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+    a.download = `${card.name.replace(/[^\w -]+/g, "").trim() || "postcard"}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 </script>
 
@@ -210,7 +225,7 @@
       {#if reachable && ongo}<button type="button" class="ctl" onclick={ongo}>Go there</button>{/if}
       {#if onkeep}<button type="button" class="ctl" data-postcard-keep onclick={onkeep}>Keep this system</button>{/if}
       <button type="button" class="ctl" onclick={() => (sending = true)}>Send</button>
-      <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG" : (blocker ?? "Still drawing")} onclick={savePicture}>Save picture</button>
+      <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
     </div>
   </div>
   {#if sending}<Send {card} {stamp} {onpack} onclose={() => (sending = false)} />{/if}

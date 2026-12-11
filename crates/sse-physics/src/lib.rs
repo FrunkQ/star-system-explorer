@@ -36,6 +36,7 @@ pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY
 
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
 pub mod table;
+pub mod warmth;
 
 /// Whether a `provides.other` key is part of the physics: the key table's
 /// `physics` column (settings door SD1, `crates/sse-pack/pack-contents.json`).

@@ -1021,11 +1021,23 @@ impl CraterField {
 
     /// A cell and the eight around it (across face edges too).
     pub fn neighbourhood(&self, listed_km: f64, k: u32, c: (u8, u32, u32)) -> Vec<(u8, u32, u32)> {
+        self.neighbourhood_within(listed_km, k, c, 1)
+    }
+
+    /// The cells within `rings` cells of `c` (L5: a crater's wind marks
+    /// reach several cells past its own).
+    pub fn neighbourhood_within(
+        &self,
+        listed_km: f64,
+        k: u32,
+        c: (u8, u32, u32),
+        rings: i32,
+    ) -> Vec<(u8, u32, u32)> {
         let (_, hi) = self.band(listed_km, k);
         let n = self.band_cells(hi) as f64;
         let mut out = vec![];
-        for dj in -1i32..=1 {
-            for di in -1i32..=1 {
+        for dj in -rings..=rings {
+            for di in -rings..=rings {
                 let u = -1.0 + 2.0 * (c.1 as f64 + 0.5 + di as f64) / n;
                 let w = -1.0 + 2.0 * (c.2 as f64 + 0.5 + dj as f64) / n;
                 let v = crate::atlas::direction(c.0, u, w);

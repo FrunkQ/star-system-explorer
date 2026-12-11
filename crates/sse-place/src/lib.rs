@@ -441,12 +441,15 @@ impl Placer<'_> {
             }
             _ => if u() < 0.5 { "n2" } else { "co2" }.to_string(),
         };
-        let pp_o2_bar = match num(b, "atmosphere.pp.o2") {
+        // Class bands hold partial pressures in Pa (the fact table); this
+        // sketch works in bar.
+        let bar = |r: (f64, f64)| (r.0 / 1e5, r.1 / 1e5);
+        let pp_o2_bar = match num(b, "atmosphere.partial_pressure.o2").map(bar) {
             Some(r) => lin(u(), (r.0, r.1.min(pressure_bar))),
             None => 0.0,
         }
         .min(pressure_bar);
-        let pp_co2_bar = match num(b, "atmosphere.pp.co2") {
+        let pp_co2_bar = match num(b, "atmosphere.partial_pressure.co2").map(bar) {
             Some(r) => lin(u(), (r.0, r.1.min(pressure_bar - pp_o2_bar).max(r.0))),
             None if air_main == "co2" => 0.95 * pressure_bar,
             None => log(u(), (4e-4 * pressure_bar, 4e-3 * pressure_bar)),
@@ -765,7 +768,7 @@ impl Placer<'_> {
             "body.mass",
             "orbit.semi_major_axis",
             "orbit.eccentricity",
-            "planet.bond_albedo",
+            "body.albedo",
             "makeup.metal",
             "makeup.rock",
             "makeup.carbon",

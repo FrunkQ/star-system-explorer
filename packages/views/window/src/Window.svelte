@@ -10,7 +10,7 @@
   import SkyBeyond from "./SkyBeyond.svelte";
   import { drawSky, readKeptSky, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
-  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, windowFroms, moonOffset, type Json, type Seen, type SystemScene, type ViewContext, type WindowView } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, windowFroms, moonOffset, type Json, type Seen, type SystemScene, type ViewContext, type WindowView, nowFromPresent, seenFromPresent } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // HUD (one set of controls, Alex 23 Nov): off draws the lights alone, without the ecliptic or names.
@@ -18,7 +18,7 @@
   const first = untrack(() => ({ sensor: String(params.sensor ?? "eye"), missed: params.show_missed === true }));
   const YEAR = Number(YEAR_S);
 
-  const fromScene = $derived(navFromScene(scene));
+  const fromScene = $derived(navFromScene(scene, [], seenFromPresent(ctx.workspace)));
   const bodies = $derived(fromScene.bodies);
   // Where it can look from: the worlds and their moons (a moon stood at its true place round its planet).
   const froms = $derived(windowFroms(scene, bodies));
@@ -63,10 +63,8 @@
   let view = $state<WindowView | null>(null);
   let failed = $state<string | null>(null);
   let gen = 0;
-  const now_s = $derived.by(() => {
-    const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    return typeof c === "number" && Number.isFinite(c) ? c * YEAR : (fromScene.nav?.t0_s ?? 0);
-  });
+  // The campaign's now on the flight door's axis: seconds from the universe's present (TP2).
+  const now_s = $derived(nowFromPresent(ctx.workspace));
   $effect(() => {
     const nav = fromScene.nav;
     const from = fromNow;

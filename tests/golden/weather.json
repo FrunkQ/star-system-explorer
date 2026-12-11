@@ -7,9 +7,9 @@
   "version": "weather-v1",
   "worlds": [
     {
-      "climate": "95723b96b5c312ca3fa17c61d2b2150302a08f370e78d34be3b6251062fb0169",
+      "climate": "da7b88df381a8a895570126274983d8e345fdde01c9ff8805ee8476b4ad9d746",
       "condensate": "water",
-      "field": "4c975547739388fbeac8ee7c18a0dca0c1bc426191f7cbc87cc9a0c6aaaeb939",
+      "field": "b785e9fd82e1d9867dd5fd91ae0a0be7b01e331ea89b5d048bf185f4363b5700",
       "regime": "earth-like",
       "world": "Earth"
     },
@@ -30,21 +30,21 @@
     {
       "climate": "e6b8ca21029f4e4c011e0539b51a7d8fbb6f12fb6e0bab0403558c043e98fcb2",
       "condensate": "methane",
-      "field": "245cf3790f819edcd7a2cc446aa3be00b374908a59b47b9abab7903760446af2",
+      "field": "8dce5d9ee35cb2d929668b2181ccc9edbdc0cdfaac9536d5e8c91b2a1b05f02e",
       "regime": "slow-rotator",
       "world": "Titan"
     },
     {
-      "climate": "db3a88fde579a10f7494c7d85e121b8228fd591a4621128130289d12b0d44579",
+      "climate": "d4e8dbcd01341bb36a4bc360a37c1548e69e8d7006dde1e48cf70bb47b180f76",
       "condensate": "water",
-      "field": "440ec2abdd58fc12f4445ae39c38bd3937fddb41dc41c75e2933693d3c9677c1",
+      "field": "e8199c234ecd1d3d950e89851ec0117cc1efdde2101c23d87edcae1183218388",
       "regime": "tidally-locked",
       "world": "Locked temperate world"
     },
     {
-      "climate": "0f6f99d6bca1d8f9ddda692c00c68f40b75a683a550591988133114679c67e1c",
+      "climate": "125977ca378d4b74face591ab375ba59b03c4972305e06318469827d8b3c36a0",
       "condensate": "water",
-      "field": "9c2852c4e131b0ce28f277cd1e21e14f271400e5400af14e0641cd9da606eed6",
+      "field": "2f934c8ce16b0e5644043390339196f82b82a1b9937ba1db4386df98e5eebb85",
       "regime": "fast-rotator",
       "world": "Fast-spinning Earth"
     },

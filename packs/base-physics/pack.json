@@ -4235,6 +4235,12 @@
           {
             "checks": [
               {
+                "finite": true,
+                "min": 0,
+                "port": "flux",
+                "says": "starlight must be zero or more, got {}"
+              },
+              {
                 "max": 1,
                 "port": "albedo",
                 "says": "albedo above 1"
@@ -4324,12 +4330,6 @@
                   0.25,
                   0.6666666666666666
                 ]
-              }
-            ],
-            "positive": [
-              {
-                "port": "flux",
-                "says": "flux"
               }
             ],
             "references": [
@@ -14368,8 +14368,8 @@
               {
                 "finite": true,
                 "min": 0,
-                "port": "flux",
-                "says": "insolation must be zero or more, got {}"
+                "port": "teq",
+                "says": "bare temperature must be zero or more, got {}"
               },
               {
                 "finite": true,
@@ -14385,36 +14385,26 @@
             "equation": {
               "examples": [
                 {
-                  "A": 0.34,
                   "F": 5.4,
-                  "S": 50.5,
-                  "T": 124.74825167231504
+                  "T": 124.74825167231504,
+                  "Te": 110.10090694095642
                 }
               ],
               "explain": {
                 "curious": "Everything glows by its own warmth. A world warmed only by its star glows at the bare-ball temperature; Jupiter, Saturn and Neptune glow warmer because they are still losing the heat they were born with.",
-                "science": "Global energy balance: absorbed starlight spread over the whole sphere plus internal heat flux, radiated as a black body. This is the effective temperature Voyager and Cassini measured for the giants (Neptune 59.3 K, Pearl and Conrath 1991). The same block gives a star its effective temperature when the internal flux is its own luminosity over its surface."
+                "science": "Global energy balance: the bare-ball temperature from absorbed starlight (the block sse.climate.equilibrium_temperature, so an edit there reaches this too) with internal heat flux added, radiated as a black body: T_eff⁴ = T_eq⁴ + q/σ. This is the effective temperature Voyager and Cassini measured for the giants (Neptune 59.3 K, Pearl and Conrath 1991)."
               },
-              "formula": "t4 = (1 - A) * S / (4 * sigma) + F / sigma\nT = sqrt(sqrt(max(t4, 0)))",
+              "formula": "t4 = Te^4 + F / sigma\nT = sqrt(sqrt(max(t4, 0)))",
               "inputs": {
-                "A": {
-                  "kind": "planet.bond_albedo",
-                  "name": "share of light reflected (Bond albedo)",
-                  "unit": "1",
-                  "valid": [
-                    0.0,
-                    1.0
-                  ]
-                },
                 "F": {
                   "kind": "body.internal_heat_flux",
                   "name": "heat welling up from inside",
                   "unit": "W m-2"
                 },
-                "S": {
-                  "kind": "planet.insolation",
-                  "name": "starlight arriving on each square metre",
-                  "unit": "W m-2"
+                "Te": {
+                  "kind": "planet.equilibrium_temperature",
+                  "name": "how warm the world would be as a bare ball in its starlight (sse.climate.equilibrium_temperature)",
+                  "unit": "K"
                 },
                 "sigma": {
                   "kind": "constant.sigma_SB",
@@ -14439,12 +14429,8 @@
             "id": "sse.light.effective_temperature",
             "inputs": [
               {
-                "letter": "S",
-                "port": "flux"
-              },
-              {
-                "letter": "A",
-                "port": "albedo"
+                "letter": "Te",
+                "port": "teq"
               },
               {
                 "letter": "F",
@@ -14462,8 +14448,8 @@
               "Li, L. et al. 2018, Less absorbed solar energy and more internal heat for Jupiter, Nature Communications 9, 3709. doi:10.1038/s41467-018-06107-2",
               "Williams, D. R., NASA Planetary Fact Sheets (Bond albedo, black-body temperature, dipole field strength), NSSDCA https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
             ],
-            "shown": "T_eff = ((1 − A) S / 4σ + q / σ)^¼",
-            "version": "1.0.0"
+            "shown": "T_eff = (T_eq⁴ + q / σ)^¼",
+            "version": "2.0.0"
           },
           {
             "checks": [

@@ -85,7 +85,7 @@ fn patrol(k: &mut Kernel, name: &str, stops: J) -> String {
     set_kept(k, &a, "orders.repeat", json!("loop"));
     // Torch patrols: the fastest course, never waiting years for a window.
     set_kept(k, &a, "orders.drive", json!("fastest"));
-    set_kept(k, &a, "orders.max_leg_days", json!(30));
+    set_kept(k, &a, "orders.max_leg", json!(30.0 * 86_400.0));
     let r = ask(
         k,
         json!({"op": "attach_program", "address": a, "program": "route-sol", "seat": "helm", "at_s": T0}),

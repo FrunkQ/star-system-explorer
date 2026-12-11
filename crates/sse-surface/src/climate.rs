@@ -605,8 +605,9 @@ pub fn ice_ages(
 }
 
 /// A world's sea as stated (`sea.liquid`, `sea.dissolved.<solute>`), else
-/// water carrying the climate pack's default make-up: the liquid's substance
-/// on the sheet and what is dissolved in it.
+/// water; with nothing stated as dissolved, the climate pack's default
+/// make-up for its liquid: the liquid's substance on the sheet and what is
+/// dissolved in it.
 pub fn sea_make_up<'a>(
     s: &'a SurfaceSettings,
     b: &Body,
@@ -620,7 +621,9 @@ pub fn sea_make_up<'a>(
         .substances
         .iter()
         .find(|x| x.gas == id || x.name == id);
-    let dissolved = if b.sea_liquid.is_some() || !b.sea_dissolved.is_empty() {
+    // Nothing stated as dissolved: the pack's default make-up for this liquid
+    // (the same rule as `sse_climate::ebm::sea_freezing`).
+    let dissolved = if !b.sea_dissolved.is_empty() {
         b.sea_dissolved.clone()
     } else {
         s.climate

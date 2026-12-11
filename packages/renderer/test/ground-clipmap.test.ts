@@ -188,3 +188,33 @@ test("tiers: about 1.5 million triangles on ultra, 0.6 on high, under 0.2 on bas
   assert.ok(u.finest_m < 0.03 && b.finest_m < 0.15);
   assert.ok(u.bytes < 8e6, `ultra ${u.bytes} bytes`);
 });
+
+test("layered rock on a slope stands in ledges, keeping the slope's average height; unlayered ground is untouched", () => {
+  // A steep plane (tan 0.6 along I) with no swells, so ledges are all the drawn relief beyond the roughness.
+  const steep = (cx: number, cy: number) =>
+    tilesRound(faceOf(siteFrame(SITE.lat, SITE.lon).up).face, cx, cy, 80).map((t) => ({ ...t, elevation_dm: t.elevation_dm.map((_, q) => Math.round((t.key.x * S + (q % S)) * SPACING * 0.6 * 10)) }));
+  const base = setup({ detail: { roughness_m: 0 } });
+  const N0 = 2 ** LEVEL * S;
+  const { u, v } = faceOf(siteFrame(SITE.lat, SITE.lon).up);
+  const tiles = steep(((u + 1) / 2) * N0, ((v + 1) / 2) * N0);
+  const character = (layer_dm: number) =>
+    tiles.map((t) => ({ key: t.key, samples: S, spacing_m: SPACING, channels: { layer_dm: new Uint16Array(S * S).fill(layer_dm), layer_contrast_pct: new Uint8Array(S * S).fill(80), hard_share_pct: new Uint8Array(S * S).fill(50), dip_deg: new Uint8Array(S * S).fill(0), dip_dir: new Uint8Array(S * S).fill(0) } }));
+  const plain = new GroundClipmap({ ...base, tiles });
+  const layered = new GroundClipmap({ ...base, tiles, character: character(80) });
+  const none = new GroundClipmap({ ...base, tiles, character: character(0) });
+  for (const c of [plain, layered, none]) c.update(0, 0);
+  let sum = 0;
+  let sumAbs = 0;
+  let m = 0;
+  for (let y = -40; y <= 40; y += 0.5)
+    for (let x = -40; x <= 40; x += 0.5, m++) {
+      const d = layered.heightAt(x, y) - plain.heightAt(x, y);
+      sum += d;
+      sumAbs += Math.abs(d);
+      assert.equal(none.heightAt(x, y), plain.heightAt(x, y));
+    }
+  // Ledges of beds 8 m thick: the ground moves by up to about a metre near the eye, and on average by a few
+  // centimetres (zero over whole beds; the window cuts beds at its edges), nothing a kernel sample of 81 m would see.
+  assert.ok(sumAbs / m > 0.15, `mean ledge ${sumAbs / m}`);
+  assert.ok(Math.abs(sum / m) < 0.06, `mean shift ${sum / m} vs ${sumAbs / m}`);
+});

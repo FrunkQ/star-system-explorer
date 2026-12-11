@@ -148,7 +148,18 @@ pub fn sea_freezing(
     c: &Conditions,
 ) -> Option<sse_reference::substance::Freezing> {
     let sub = liquid(cs, c)?;
-    Some(freezing_of(cs, sub, &c.sea_dissolved))
+    // Nothing stated as dissolved: the pack's default make-up for this
+    // liquid (fudge SEA1), so a sea named only by its liquid is read alike
+    // wherever its conditions were built.
+    let dissolved = if c.sea_dissolved.is_empty() {
+        cs.defaults
+            .sea_dissolved
+            .get(&sub.gas)
+            .unwrap_or(&c.sea_dissolved)
+    } else {
+        &c.sea_dissolved
+    };
+    Some(freezing_of(cs, sub, dissolved))
 }
 
 /// Where `sub` carrying `dissolved` starts to freeze.
