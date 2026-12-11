@@ -14,3 +14,17 @@ Headless WebGL2: the lander's shadow on Mars at midday and dusk (`sse4/handover-
 
 ## Not done
 Lamps casting shadows, caves' enclosed light, cascades past 48 m, built things as casters.
+
+## Follow-up, 11 Dec: shadow edges at low sun and tall rock
+
+On the RTX 4070 the overhangs thread (GU13) saw stair-stepped cast shadows at a low sun and no shadow from fins
+farther than 48 m. Cause: the map read Nearest texels with five hard comparisons, and at a low sun each 9 cm texel
+stretches along the ground by 1/sin(elevation); and its one picture reached 48 m. Now four reads on a turned square,
+each a comparison filtered between its four nearest texels, a penumbra never under a texel and a half, and a second
+picture of 75 cm texels out to 384 m that the near one hands over to across its outer tenth (gpu-shadow.ts `level`,
+`createSunShadow`). Headless: the lander's shadow on the Moon has smooth edges.
+
+The near-black shade on Earth's sand in the same shots is not the shadow map: the sky's light on level ground there is
+the table's (ground-air.ts `skyOnGround`), Rayleigh only, because the weather gives that site no haze (about 0.04 of
+the sun in green at a 16° sun, against roughly 0.1 to 0.15 under a real clear continental sky with background
+aerosol). Passed on as a physics gap (Earth's background aerosol), not tuned here.
