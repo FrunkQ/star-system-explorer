@@ -1063,6 +1063,13 @@ pub fn place(
                         + (x * m::cos(dd) + y * m::sin(dd)) * m::tan(dip.to_radians()),
                 }
             });
+            // A caprock form stands only where the beds give it a cap over a
+            // soft band; elsewhere nothing is placed here.
+            if let Some(rule) = &r.solid {
+                if !crate::solids::caprock_holds(rule, beds.as_ref(), height_m) {
+                    continue;
+                }
+            }
             let solid = match (&r.solid, &t.solids) {
                 (Some(rule), Some(ss)) => crate::solids::form(
                     rule,

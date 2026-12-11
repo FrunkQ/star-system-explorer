@@ -213,3 +213,79 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
         (0.0, 0.0, 0.0)
     );
 }
+
+/// Only a caprock form reads its cap from the beds, and it stands only where
+/// they give a cap over a soft band; a sea stack keeps its rule's shares.
+#[test]
+fn only_caprock_forms_read_the_beds() {
+    use crate::solids::{caprock, caprock_holds, Beds};
+    let s = table_settings();
+    let stack = rule("sea-stack");
+    let hoodoo = rule("hoodoo");
+    assert!(!stack.caprock && hoodoo.caprock);
+    let mut held = 0;
+    let mut refused = 0;
+    for seed in 1..60u32 {
+        let b = Beds {
+            seed,
+            bed_m: 2.0,
+            contrast: 0.5,
+            hard_share: 0.4,
+            soluble_share: 0.0,
+            foot_s_m: 50.0,
+        };
+        let keyed = form(
+            &stack,
+            &s,
+            "tower",
+            "basalt",
+            20.0,
+            30.0,
+            9.81,
+            [0.9, 0.5, 1.0],
+            None,
+        )
+        .unwrap();
+        let bedded = form(
+            &stack,
+            &s,
+            "tower",
+            "basalt",
+            20.0,
+            30.0,
+            9.81,
+            [0.9, 0.5, 1.0],
+            Some(&b),
+        )
+        .unwrap();
+        assert_eq!(keyed, bedded, "a sea stack ignores the beds");
+        let (_, cap, soft) = caprock(&b, 18.0).unwrap();
+        if caprock_holds(&hoodoo, Some(&b), 18.0) {
+            held += 1;
+            assert!(cap > 0.0 && soft[1] > soft[0]);
+            let h = form(
+                &hoodoo,
+                &s,
+                "tower",
+                "sediment",
+                6.0,
+                18.0,
+                9.81,
+                [0.9, 0.5, 1.0],
+                Some(&b),
+            )
+            .unwrap();
+            assert!(
+                h.undercut_m > 0.0,
+                "a capped hoodoo over a soft band has a neck: {h:#?}"
+            );
+        } else {
+            refused += 1;
+        }
+    }
+    assert!(held > 0 && refused > 0, "{held} {refused}");
+    assert!(
+        caprock_holds(&hoodoo, None, 18.0),
+        "unbedded ground does not refuse"
+    );
+}

@@ -38,6 +38,16 @@ soft band were keyed shares. Now:
   scope so both shaders use the same code. `GroundClipmap.recipeAt` gives the baked recipe at a point.
 - Goldens: area `ground` and `landforms` moved (caps from beds); core unmoved.
 
+## Third part (GU13c, 11 Dec 2026)
+
+The RTX 4070 shots of GU13b showed the shapes lost: arches filled, hoodoos plain columns, sea stacks cut to half
+height. Cause: the caprock reading was applied to every standing form (sea stacks are cut by waves, towers by
+solution, not shaped by a cap), caprock forms were placed where the beds gave no soft band under a cap, and the
+undercut was scaled down by the beds' contrast (given time the cap's reach is the limit, not the contrast). Now a rule
+says `caprock` (hoodoo, rock-fin, butte, cliff-band); only those read the beds, and they are placed only where the beds
+give a hard cap over a soft band (`solids.rs caprock_holds`); the undercut is the rule's wear in any bedded rock that
+differs at all, none in even rock. Test `only_caprock_forms_read_the_beds`, seen red with the filter off.
+
 ## Owed
 
 - Cliffs in the kernel's own heights; caves (inward solids) in the same material; the fin arch's sill.

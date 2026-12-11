@@ -53,6 +53,13 @@ pub struct SolidRule {
     /// How far the soft band has worn back, as a share of the reach its cap
     /// holds up, least and most.
     pub wear: [f64; 2],
+    /// The form is a caprock over softer beds (hoodoos, fins, buttes, cliff
+    /// bands): where the place is bedded its cap and soft band are its own
+    /// beds, and it stands only where they give a hard cap over a soft band
+    /// ([`caprock_holds`]). Off (sea stacks cut by waves, towers by
+    /// solution): the cap and band are the rule's shares.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub caprock: bool,
 }
 
 fn round() -> [f64; 2] {
@@ -206,6 +213,20 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     ))
 }
 
+/// Whether a caprock form can stand at a place: unbedded ground (no beds to
+/// say otherwise), or beds that give a hard cap over a band of softer rock
+/// within its height. A row that needs a caprock is not placed where they do
+/// not (a hoodoo needs both a cap and a soft neck).
+pub fn caprock_holds(rule: &SolidRule, beds: Option<&Beds>, height_m: f64) -> bool {
+    if !rule.caprock {
+        return true;
+    }
+    match beds.and_then(|b| caprock(b, height_m).map(|c| (c, b.contrast))) {
+        None => true,
+        Some(((_, cap, soft), contrast)) => cap > 0.0 && soft[1] > soft[0] && contrast > 0.0,
+    }
+}
+
 /// What a placed feature is as a solid, if it is one: rule `r` of a row of
 /// shape `shape`, in `material`, `size_m` across and `height_m` high, under
 /// `gravity`; `u` are three keyed units (thickness, cap, wear). With `beds`,
@@ -238,7 +259,12 @@ pub fn form(
     if side < s.cliff_from_deg {
         return None;
     }
-    let layered = beds.and_then(|b| caprock(b, height_m).map(|c| (c, b.contrast.clamp(0.0, 1.0))));
+    // Only a caprock form reads its cap from the beds; its soft band wears
+    // back wherever the beds differ at all (given time, the cap's reach is
+    // the limit), and not at all in even rock.
+    let layered = beds
+        .filter(|_| rule.caprock)
+        .and_then(|b| caprock(b, height_m).map(|c| (c, if b.contrast > 0.0 { 1.0 } else { 0.0 })));
     let (height_m, cap, soft, differ) = match layered {
         Some(((h, cap, soft), contrast)) => (h, cap, soft, contrast),
         None => (
