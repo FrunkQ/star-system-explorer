@@ -17,7 +17,7 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
-export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { CalendarRead, ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
 export { declineRequest, benchRef, readable } from "./physics-edit.ts";
 export * from "./changes.ts";
@@ -70,6 +70,7 @@ export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./picture-time.ts";
 export * from "./clock.ts";
+export * from "./present.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";
 export * from "./picture-memory.ts";

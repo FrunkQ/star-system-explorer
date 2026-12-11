@@ -60,9 +60,10 @@ view: string, state_hash: string, } | { "type": "looked_ahead", branch: string, 
  */
 system: string, now_myr: number, target_myr: number, 
 /**
- * Universe year of the star's birth (a star age t is year birth + t x 1e6).
+ * The universe second of the star's birth (a star age t is second
+ * birth + t x 1e6 Julian years). Past 2^53: read it from the digits.
  */
-birth_year: number, 
+birth_s: bigint, 
 /**
  * Beyond this star age, futures are "one plausible future".
  */
@@ -118,7 +119,7 @@ marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: 
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.
  */
-gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, event_id?: string, state_hash?: string, 
+gathered: unknown[], held_elsewhere: number, notes: Array<string>, } | { "type": "flights_held", source: string, held: number, skipped: Array<string>, } | { "type": "orbit_stability_is", system: string, verdict: string, checks: unknown[], unchecked: unknown[], } | { "type": "campaign_now_is", at_s?: bigint, set?: boolean, event_id?: string, state_hash?: string, 
 /**
  * RO2: the programs the move ran, in order (each a `programs_step` line with its `at_s`).
  */
@@ -130,7 +131,7 @@ left?: number,
 /**
  * RO2: the record after the programs ran.
  */
-record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).

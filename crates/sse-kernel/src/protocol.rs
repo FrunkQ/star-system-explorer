@@ -2058,7 +2058,7 @@ pub enum Request {
     ResolvedSystem {
         system: String,
         #[serde(default)]
-        #[ts(optional, type = "number")]
+        #[ts(optional)]
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional)]
@@ -4118,6 +4118,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         public: Option<bool>,
+        /// What the logs' dates count from: `"origin"` (default, universe
+        /// seconds) or `"present"` (seconds from the universe's present, as
+        /// a pack's `dates.count_from` declares; Sol today's do).
+        #[serde(default)]
+        #[ts(optional)]
+        count_from: Option<String>,
     },
     /// ST1: whether the orbits at or under `system` last (Hill spacing,
     /// angular momentum deficit, moon limits, Kozai-Lidov swings, binary
@@ -4167,9 +4173,35 @@ pub enum Request {
         edge = "a scan of the universe events"
     )]
     CampaignNow,
-    /// The top pack's calendar (`provides.other.calendar`), checked at load.
-    #[op(trivial, reads, answers = "calendar_is", edge = "read at load")]
+    /// The calendar the screens show: the campaign's own shown calendar
+    /// (`set_calendars`), else the top pack's (`provides.other.calendar`),
+    /// checked at load. With the campaign's whole list when it has one.
+    #[op(
+        trivial,
+        reads,
+        answers = "calendar_is",
+        edge = "read at load, or a scan of the universe events"
+    )]
     Calendar,
+    /// Write the campaign's own calendars (a GM's, or a V3 import's): each in
+    /// a pack calendar's shape (`epoch_s` whole seconds from the universe's
+    /// present), and the name of the one shown (the first when absent). It
+    /// replaces the list; an empty list clears it, and the pack's shows again.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "calendar_is",
+        edge = "one universe event"
+    )]
+    SetCalendars {
+        #[ts(type = "unknown[]")]
+        calendars: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        shown: Option<String>,
+    },
     /// The intent registry (J5): built-in kinds and the stack's
     /// (`provides.other.intents`), with their fields, who applies them and
     /// whether they ever apply without the GM; the seat plan in force; and
@@ -6026,9 +6058,10 @@ pub enum Response {
         system: String,
         now_myr: f64,
         target_myr: f64,
-        /// Universe year of the star's birth (a star age t is year birth + t x 1e6).
-        #[ts(type = "number")]
-        birth_year: i64,
+        /// The universe second of the star's birth (a star age t is second
+        /// birth + t x 1e6 Julian years). Past 2^53: read it from the digits.
+        #[ts(type = "bigint")]
+        birth_s: i64,
         /// Beyond this star age, futures are "one plausible future".
         horizon_myr: f64,
         events: Vec<FateEvent>,
@@ -6966,11 +6999,16 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         unchecked: Vec<serde_json::Value>,
     },
-    /// `set_campaign_now` and `campaign_now`.
+    /// `set_campaign_now` and `campaign_now`: the campaign's now, whole
+    /// seconds from the origin (the universe's present, `present_s`, until a
+    /// GM sets it; `set` says whether one has).
     CampaignNowIs {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         at_s: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        set: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         event_id: Option<String>,
@@ -6991,10 +7029,24 @@ pub enum Response {
         record_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
+    /// `source` is `campaign` when it is the campaign's own; then `calendars`
+    /// is the campaign's whole list and `shown` the name shown.
     CalendarIs {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         calendar: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        calendars: Option<Vec<serde_json::Value>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        shown: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
     },
     /// `formation_record`: `source` is `formation`, `v3` or `facts`. For a
     /// grown system, `request` is the formation request its adoption kept,
@@ -7539,9 +7591,10 @@ pub struct FateEvent {
     /// `oceans_lost`, `leaves_main_sequence`, `red_giant`, `engulfed`, `planetary_nebula`, `cooling_colour`, `pollution` (the base time pack).
     pub kind: String,
     pub age_myr: f64,
-    /// Universe year.
-    #[ts(type = "number")]
-    pub year: i64,
+    /// When, whole universe seconds from the origin. Past 2^53: read it
+    /// from the digits.
+    #[ts(type = "bigint")]
+    pub at_s: i64,
     pub subjects: Vec<String>,
     pub why: String,
     /// Fidelity of the model behind it: `sketch` or `standard`.
@@ -7578,8 +7631,9 @@ pub struct FatePlanet {
 #[ts(export)]
 pub struct FateSnapshot {
     pub age_myr: f64,
-    #[ts(type = "number")]
-    pub year: i64,
+    /// When, whole universe seconds from the origin.
+    #[ts(type = "bigint")]
+    pub at_s: i64,
     pub star: FateStar,
     pub planets: Vec<FatePlanet>,
 }

@@ -225,7 +225,7 @@
       void ctx.session
         .campaignNow()
         .then((now) => {
-          const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+          const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
           return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: at_s / DAY_S } : { day: 0 }) });
         })
         .then((r) => {
@@ -501,7 +501,7 @@
       weather.loading = true;
       weather.error = null;
       const now = await ctx.session.campaignNow();
-      const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+      const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
       const day = at_s !== undefined ? at_s / DAY_S : 0;
       const where = { system: scene.system, body: sub.address, ...(at_s !== undefined ? { at_s } : {}), day };
       const tiles: WeatherTile[] = [];

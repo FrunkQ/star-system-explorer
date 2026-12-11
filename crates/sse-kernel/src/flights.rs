@@ -725,6 +725,7 @@ impl Drawn {
         system: Option<&str>,
         logs: &[serde_json::Value],
         public: bool,
+        moved_s: i64,
     ) -> (usize, Vec<String>) {
         if logs.is_empty() {
             self.held.remove(source);
@@ -737,7 +738,10 @@ impl Drawn {
         };
         let mut skipped = vec![];
         for v in logs {
-            match serde_json::from_value::<FlightLog>(v.clone()) {
+            match serde_json::from_value::<FlightLog>(v.clone())
+                .map_err(|e| e.to_string())
+                .and_then(|mut l| l.moved_by(moved_s).map(|()| l))
+            {
                 Ok(l) => {
                     let i = h.logs.len();
                     h.by_id.insert(l.construct.clone(), i);
@@ -1781,13 +1785,38 @@ pub(crate) fn cancel_outcome(
     t_s: i64,
     eph: &dyn Ephemeris,
 ) -> (Option<Piece>, String, &'static str) {
-    let Some((_, p)) = log.piece_at(t_s) else {
+    let Some((i, p)) = log.piece_at(t_s) else {
         return (
             None,
             "nothing to cancel: its log does not cover this time".into(),
             "safe",
         );
     };
+    // At the second a piece begins nothing of it has been flown (the screens'
+    // "now" can sit on a departure second exactly, as when the GM flies at
+    // the campaign's now): a cancel then is a cancel of the log as it stood
+    // before that piece, or, with nothing before it, a cancel before leaving.
+    if p.from_s == t_s {
+        if i > 0 {
+            let mut before = log.clone();
+            before.pieces.truncate(i);
+            before.pieces[i - 1].to_s = None;
+            return cancel_outcome(&before, t_s, eph);
+        }
+        let from = log.events.iter().find_map(|e| match &e.what {
+            sse_nav::flightlog::What::Stop(s)
+                if s.kind == "depart" && e.at_s == t_s && e.src == p.src =>
+            {
+                s.place_id.as_deref()
+            }
+            _ => None,
+        });
+        let does = match from {
+            Some(f) => format!("does not leave: stays at {}", eph.name_of(f)),
+            None => "does not leave: stays where it was before the flight".into(),
+        };
+        return (None, does, "safe");
+    }
     let keep = |why: &str| Piece {
         from_s: t_s,
         to_s: None,

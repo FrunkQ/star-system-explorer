@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { byKind, constructUnder, firstHeightKm, GROUND_KINDS, parkPiece, placeWords, sayNumber, templatesFor, type ConstructPlace, type ConstructTemplate, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { byKind, constructUnder, firstHeightKm, GROUND_KINDS, parkPiece, placeWords, PRESENT_S, sayNumber, sincePresent, templatesFor, type ConstructPlace, type ConstructTemplate, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -57,7 +57,8 @@
     const made = await session.createFrom({ template: chosen.id, under: constructUnder(place), ...(name.trim() ? { name: name.trim() } : {}), at_s: now.ok && now.at_s !== undefined ? now.at_s : 0n });
     if (!made.ok) return void ((busy = false), (problem = made.message));
     // Parked from the date the chart shows (the ruler's stroke), where it was dropped; else from the campaign's now.
-    const at_s = Number(workspace.time?.view_s ?? (now.ok && now.at_s !== undefined ? now.at_s : 0n));
+    // On the flight door's axis: seconds from the universe's present (TP2).
+    const at_s = sincePresent(workspace.time?.view_s ?? (now.ok ? now.at_s : PRESENT_S));
     const logged = await session.logFlight({ construct: made.result.address, at_s, piece: parkPiece(place, chosen.kind, at_s) });
     // Its log carries its name, so the chart and its card say it rather than its address.
     if (logged.ok) await session.logFlight({ construct: made.result.address, at_s, name: name.trim() || chosen.label });

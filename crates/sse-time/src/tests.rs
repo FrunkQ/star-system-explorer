@@ -376,7 +376,7 @@ fn age_the_solar_system() {
 // ---- T2: look-ahead, commit, replay ----
 
 use crate::branch::{self, Request};
-use sse_chronicle::{Chronicle, UniverseTime};
+use sse_chronicle::Chronicle;
 use sse_core::cbor::Value;
 use std::sync::OnceLock;
 
@@ -466,14 +466,12 @@ fn commit_ages_the_solar_system() {
         assert!(matches!(&d["why"], Value::Text(t) if t.len() > 40));
         assert!(matches!(d["plausible_future"], Value::Bool(_)));
     }
-    // "Now" moved to 1 Gyr after the nebula; the state there is the aged system.
-    let sys: sse_core::Address = sp.system.parse().unwrap();
-    let far = UniverseTime::years(i64::MAX / 31_557_600 - 1);
-    let year = match ch.state_at(far).facts[&sys][branch::SYSTEM_NOW] {
-        Value::Int(y) => y as i64,
-        ref v => panic!("{v:?}"),
-    };
-    let then = UniverseTime::years(year);
+    // 1 Gyr after the nebula the state is the aged system.
+    let t_end = crate::star::AgeingStar::new(sp.star_mass, sp.z, scenario::settings().star.clone())
+        .unwrap()
+        .line
+        .t_end;
+    let then = branch::universe_time(sp, t_end + scenario::NOW_AFTER_NEBULA_MYR);
     let st = ch.state_at(then);
     let star: sse_core::Address = sp.star_address.parse().unwrap();
     assert_eq!(

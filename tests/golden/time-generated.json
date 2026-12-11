@@ -1,6 +1,6 @@
 [
   {
-    "digest": "e841a45a4bf53a012a205bcda8ec4b71aacb4113a4835bba467cb22c61314814",
+    "digest": "ff63019b884e81d93cf7a4d2d602b9901a1e9ec84d7ab9e01fd8768b4feb1752",
     "story": [
       {
         "age_myr": 0.0,
@@ -36,7 +36,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:0"
   },
   {
-    "digest": "7f2e90d6af466f4b0c04b1fa25d1951052e189774f62f3c81231594d7746d631",
+    "digest": "0f11200cf63ba87bd3d877f3456480220dc040c643afe1b1510e5a5761a3d704",
     "story": [
       {
         "age_myr": 0.0,
@@ -72,7 +72,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:1"
   },
   {
-    "digest": "9cc012d337f7c3f8665d1f82ab1b6889685dfa013276138677319debd6df0872",
+    "digest": "1a04b01f4e76b041c9fc92ab13a69d9ef91c46503f7030d5bf92c54602b50c17",
     "story": [
       {
         "age_myr": 0.0,
@@ -173,7 +173,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:0"
   },
   {
-    "digest": "e2a4a9556d4fa9205afcd92a0f0367d2deb0f8e545bcfa5ccbfd32f03a671617",
+    "digest": "8f1f8938b528f362e2c20baeba2b3ada3a71e4beda6418c5400af0afe2a96428",
     "story": [
       {
         "age_myr": 0.0,

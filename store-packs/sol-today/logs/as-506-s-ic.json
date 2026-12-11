@@ -4,7 +4,7 @@
  "about": "Apollo 11's first stage, from separation to the Atlantic.",
  "pieces": [
   {
-   "from_s": 62153919321,
+   "from_s": -961280679,
    "state": {
     "kind": "course",
     "course": {
@@ -16,10 +16,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "separated at 36.0 nmi altitude, 7,883 ft/s Earth-fixed, 28.70 N 79.68 W; falls on a ballistic arc",
-   "to_s": 62153919703
+   "to_s": -961280297
   },
   {
-   "from_s": 62153919703,
+   "from_s": -961280297,
    "state": {
     "kind": "gone",
     "how": "impacted"

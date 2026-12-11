@@ -882,7 +882,7 @@ export async function readAirTiles(k: AirReader, system: string, body: string, o
 /** The kernel doors a True face needs (a ViewSession has them all). */
 export interface FaceReader extends AirReader {
   surfaceTiles(system: string, body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: unknown[]; record?: unknown; kind?: string } | { ok: false; message: string }>;
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; message: string }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint; set?: boolean } | { ok: false; message: string }>;
   /** For the air's rim (VP-A3); a reader without them draws no air shell. */
   resolvedSystem?(system: string): Promise<{ ok: true; result: { surfaces: { address: string }[]; facts: Record<string, Record<string, Json>> } } | { ok: false; message: string }>;
   readAirOptics?(airs: Json[], wavelengths_m?: number[]): Promise<{ ok: true; airs: Json[] } | { ok: false; message: string }>;
@@ -1063,7 +1063,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
-  const at_s = opts.at_s ?? (now && now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined);
+  const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, ...(ground ? { n: AIR_N_GROUND } : {}) });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.

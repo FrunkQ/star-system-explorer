@@ -20,8 +20,11 @@ use sse_time::earth::EarthOrientation;
 const SOL: &str = "u:home/sys:sol";
 const EARTH: &str = "u:home/sys:sol/body:2";
 const MOON: &str = "u:home/sys:sol/body:2/body:0";
-/// The universe second of J2000.0 in base-sol (`time.j2000_s`).
-const J2000_S: i64 = 63_115_200_000;
+/// The universe second of J2000.0 in base-sol: the universe's present
+/// (base-sol's anchor is 0 s after it, time design 12A.1).
+fn j2000_s() -> i64 {
+    crate::clock::present_s()
+}
 
 type V = [f64; 3];
 /// Sun, Earth and Moon from the system barycentre, and whether all were measured.
@@ -44,7 +47,7 @@ fn unit(a: V) -> V {
 
 std::thread_local! {
     /// The anchor this test's Sky was entered with (each test is its own thread).
-    static ANCHOR: std::cell::Cell<i64> = const { std::cell::Cell::new(J2000_S) };
+    static ANCHOR: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
 }
 fn at_s(jd: f64) -> i64 {
     crate::motion::at_s(jd, ANCHOR.with(|a| a.get()))
@@ -73,18 +76,18 @@ struct Sky {
 /// whether every one of them was measured.
 impl Sky {
     fn new() -> Sky {
-        Sky::anchored(J2000_S)
+        Sky::anchored(j2000_s())
     }
     /// The Solar System with J2000.0 at universe second `anchor`.
     fn anchored(anchor: i64) -> Sky {
         ANCHOR.with(|a| a.set(anchor));
-        let k = if anchor == J2000_S {
+        let k = if anchor == j2000_s() {
             open_sol(&[])
         } else {
             open_sol(&[(
                 "sun",
                 crate::motion::ANCHOR_FIELD,
-                serde_json::json!(anchor),
+                serde_json::json!(anchor - crate::clock::present_s()),
             )])
         };
         Sky { k, lunar: false }
@@ -275,7 +278,7 @@ fn hms(t: i64, day_jd: f64) -> String {
 }
 
 fn check_solar(day_jd: f64, td: (i64, i64, i64), gamma: f64, lat: f64, lon: f64, what: &str) {
-    check_solar_on(J2000_S, day_jd, td, gamma, lat, lon, what)
+    check_solar_on(j2000_s(), day_jd, td, gamma, lat, lon, what)
 }
 
 fn check_solar_on(

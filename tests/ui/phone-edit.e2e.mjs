@@ -12,7 +12,7 @@
 // - the landing buttons stop a finger's margin above the ruler;
 // - a tap during a walk's demonstration reaches the control.
 import assert from "node:assert/strict";
-import { desk, view } from "./nav.mjs";
+import { desk, pinClock, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -22,7 +22,9 @@ const shot = shooter(screens);
 const MARS = '[data-address$="sys:sol/body:3"]';
 
 try {
-  const browser = await chromium.launch();
+  // The Solar System opens on the device's date; pin it, so the worlds sit where this script expects (on some real
+  // days Ceres's pin lies over Mars's on a phone-sized chart).
+  const browser = pinClock(await chromium.launch());
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const gm = await ctx.newPage();
   const errors = collectErrors(gm);
