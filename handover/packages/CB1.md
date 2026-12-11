@@ -36,7 +36,7 @@ points built to recommendation are in its sections 1 and 3), status `handover/st
   (walk's press budget unchanged at 2). `tests/ui/nav.mjs` gains `cameraBox()`; `view()` opens the bar's box when a
   switch is not on the view controls and closes it again after the press, as a person would.
 - system3d: pins under the camera bar are skipped (nobody can press them); the absolute floor `clicked >= 3` stays.
-  black-hole: the bar is hidden with the other overlays when the canvas is sampled for brightness.
+  cluster: the galaxy pressed for its card is the last one clear of the bar. black-hole: the bar is hidden with the other overlays when the canvas is sampled for brightness.
 - `view-controls.e2e.mjs` gains the CB1 checks (chart bar is shutter only, True opens small, More shows dials and
   sensor, sensor panel, Escape returns focus, HUD box, shutter keeps a postcard and stays). That file is not in CI and
   is stale on main further down (it expects Galaxies nearby to have no 3D; it has 3D now).
