@@ -2,7 +2,7 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addBookmark, chosenLens, envelope, fixDate, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, chosenLens, envelope, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Card from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
@@ -13,9 +13,10 @@
   const ws = $derived(ctx.workspace);
 
   // Every kept view is a postcard (Alex 11 Dec 2026: "Everything is just a postcard"): one kept without a camera, or on a
-  // screen that draws no picture yet, is on the wall too, and its card says why it has no picture. One that follows the
-  // campaign's now is shown at now.
-  const own = $derived((ws.bookmarks ?? []).map((b) => fixDate(b, ws.now_yr)));
+  // screen that draws no picture yet, is on the wall too, and its card says why it has no picture. Every one is kept with
+  // its date fixed (makeBookmark); one that still follows the campaign's now (hand-made data) is fixed by "Open on the
+  // wall" in the Keep a postcard list.
+  const own = $derived((ws.bookmarks ?? []).filter((b): b is Bookmark & { at_yr: number } => b.at_yr !== null));
   const ownCards = $derived(own.map((b) => envelope(b, { how: "here" }, { id: b.id, name: b.name })));
   let openId = $state<string | null>(null);
   $effect(() => {

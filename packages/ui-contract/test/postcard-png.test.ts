@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
-import { makeBookmark, type Whereabouts } from "../src/bookmark.ts";
-import { poseOfGlobe } from "../src/pose.ts";
-import { POSTCARD_PNG_KEY, envelope, fixDate, makeMessage, postcardHere, postcardOfPng, postcardPng, withMessage } from "../src/postcard.ts";
+import { readFileSync } from "node:fs";
+import { POSTCARD_PNG_KEY, checkPostcard, envelope, makeMessage, postcardOfPng, postcardPng, withMessage } from "../src/postcard.ts";
+import { postcardSetsOn, setPack } from "../src/postcard-sets.ts";
 import { isPng, pngText, pngWithText } from "../src/png-text.ts";
 import { sniffFile } from "../src/open-file.ts";
 
@@ -75,19 +75,39 @@ test("a plain tEXt chunk reads too; a broken file or a bad keyword is refused, n
   assert.equal(pngText(png.subarray(0, 20), "sse.postcard"), null);
 });
 
-const pose = poseOfGlobe("u:sol/mars", 30, 20, 3.39e6);
-const at: Whereabouts = { scope: "u:sol", now_yr: 4.6e9, instrument: "sse.workspace.gm.body", scale: "world", view: { style: "true", seen: "free", band: "visible" }, selected: "u:sol/mars", pose };
-const address = { how: "address" as const, root: "u:sol", packs: [{ id: "base-physics", version: "4.0.0" }], made_with: "4.0.0" };
+// An address card as a link carries it, and the base set's first card (a clip with its origin, as Send packs one).
+const p = (() => {
+  const r = checkPostcard({
+    schema: "sse.postcard/1",
+    id: "pc-mars",
+    name: "Mars",
+    caption: "Dusk over Tharsis.",
+    bookmark: { schema: "sse.bookmark/2", id: "b1", name: "Mars", scope: "u:sol", at_yr: 4.6e9, instrument: "sse.workspace.gm.body", view: { style: "true", seen: "free", band: "visible" }, selected: "u:sol/mars", pose: { about: "u:sol/mars", eye_dir: [0.6, 0.8, 0], eye_m: 1.2e7, up: [0, 0, 1], fov_deg: 30, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1] } },
+    world: { how: "address", root: "u:sol", packs: [{ id: "base-physics", version: "4.0.0" }], made_with: "4.0.0" },
+    credit: ["Alex"],
+  });
+  assert.ok(r.ok, r.ok ? "" : r.why);
+  return r.postcard;
+})();
+const baseCard = (() => {
+  const raw = JSON.parse(readFileSync(new URL("../../../packs/base-presentation/postcards.json", import.meta.url), "utf8"));
+  return postcardSetsOn([setPack("sse.base-presentation", raw)]).sets.find((x) => x.id === "sse.base")!.cards[0]!;
+})();
 
 test("a saved postcard picture carries the whole record and reads back as the same postcard, in a few kilobytes", () => {
-  const p = postcardHere([], at, "Mars", "Globe", address, { credit: ["Alex"], caption: "Dusk over Tharsis." });
   const png = tinyPng();
   const out = postcardPng(png, p);
   const back = postcardOfPng(out);
   assert.ok(back?.ok);
   assert.deepEqual(back.postcard, p);
-  assert.deepEqual(back.postcard.bookmark.pose, pose, "the exact camera comes back");
-  assert.ok(out.length - png.length < 4096, `a few kilobytes (${out.length - png.length} bytes)`);
+  assert.deepEqual(back.postcard.bookmark.pose, p.bookmark.pose, "the exact camera comes back");
+  assert.ok(out.length - png.length < 4096, `an address card is a few kilobytes (${out.length - png.length} bytes)`);
+  // A card that carries its own world (a clip and its origin) comes back whole, still small beside any picture.
+  const { stamp: _s, ...bare } = baseCard;
+  const clip = postcardOfPng(postcardPng(png, baseCard));
+  assert.ok(clip?.ok);
+  assert.deepEqual(clip.postcard, bare);
+  assert.ok(postcardPng(png, baseCard).length - png.length < 32_768, "a clip card stays well under a picture's size");
   // The picture is its own stamp and a message belongs to one sending: neither rides inside it.
   const stamped = withMessage({ ...p, stamp: "data:image/png;base64,iVBORw0KGgo=" }, makeMessage("Look!", "Alex"));
   const kept = postcardOfPng(postcardPng(png, stamped));
@@ -98,7 +118,7 @@ test("a saved postcard picture carries the whole record and reads back as the sa
 });
 
 test("a campaign's own postcard picture keeps its record too, and any other picture carries none", () => {
-  const b = fixDate(makeBookmark([], at, "Mars", "Globe"), at.now_yr);
+  const b = p.bookmark;
   const here = envelope(b, { how: "here" }, { id: b.id, name: b.name });
   const back = postcardOfPng(postcardPng(tinyPng(), here));
   assert.ok(back?.ok);
@@ -111,7 +131,6 @@ test("a campaign's own postcard picture keeps its record too, and any other pict
 });
 
 test("the Open door names a postcard picture by what is inside it", () => {
-  const p = postcardHere([], at, "Mars", "Globe", address);
   const card = postcardPng(tinyPng(), p);
   const s = sniffFile("Mars.png", new TextDecoder().decode(card), card);
   assert.equal(s.kind, "v4-postcard");
