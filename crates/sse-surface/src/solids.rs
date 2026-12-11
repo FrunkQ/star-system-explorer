@@ -162,12 +162,16 @@ pub struct Beds {
     pub foot_s_m: f64,
 }
 
-/// The cap and the soft band under it, read from the beds (heights above the
-/// foot, m): the topmost hard bed in the feature, with hard beds straight
+/// The cap and the band that wears back, read from the beds (heights above
+/// the foot, m). The topmost hard bed in the feature, with hard beds straight
 /// under it, is its cap (soft beds above it do not stand, so the feature's
-/// top is that bed's top); the beds under it down to the first hard bed as
-/// thick as the cap are the band that wears back (thinner hard beds in it are
-/// undercut with it). No hard bed in its height: no cap. `None` when unbedded.
+/// top is that bed's top). Under the cap the column splits at every hard bed
+/// as thick as the cap (a bed that resists as the cap does); between them
+/// lie weak runs of soft beds and thinner hard beds, undercut together. The
+/// thickest run is the band that wears back, and all the rock over it holds
+/// the overhang (a hoodoo's neck when the run is under the cap, a fin's arch
+/// or a pedestal's waist when it is lower). No hard bed in its height: no
+/// cap. `None` when unbedded.
 pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     let positive = |x: f64| x > 0.0;
     if !positive(b.bed_m) || !positive(height_m) {
@@ -193,8 +197,6 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     if bed.hardness < 1.0 || bed.top_m <= foot {
         return Some((height_m, 0.0, [0.0, 0.0]));
     }
-    // The cap: that hard bed whole (its top is the feature's top), with any
-    // hard beds straight under it.
     let cap_top = bed.top_m;
     let mut cap_base = bed.base_m;
     let mut guard = 0;
@@ -208,22 +210,28 @@ pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
     }
     let cap_base = cap_base.max(foot);
     let cap = cap_top - cap_base;
-    // The band that wears back: down from the cap through the soft beds and
-    // any hard bed thinner than the cap (undercut from both sides, it does
-    // not hold the column up), to the first hard bed as thick as the cap.
-    let mut soft_bottom = foot;
-    let mut z = cap_base;
+    // Walk down from the cap, closing a weak run at each bed as strong as
+    // the cap; keep the thickest (the upper one on a tie).
+    let (mut best, mut run_top, mut z) = ([foot, foot], cap_base, cap_base);
     let mut guard = 0;
-    while z > foot && guard < 256 {
+    while z > foot && guard < 512 {
         let next = at(z - 1e-6);
-        if next.hardness >= 1.0 && next.top_m - next.base_m >= cap {
-            soft_bottom = next.top_m.max(foot);
-            break;
+        let strong = next.hardness >= 1.0 && next.top_m - next.base_m >= cap;
+        let bottom = if strong {
+            next.top_m.max(foot)
+        } else {
+            next.base_m.max(foot)
+        };
+        if strong || bottom <= foot {
+            if run_top - bottom > best[1] - best[0] + 1e-9 {
+                best = [bottom, run_top];
+            }
+            run_top = next.base_m;
         }
         z = next.base_m;
         guard += 1;
     }
-    Some((cap_top - foot, cap, [soft_bottom - foot, cap_base - foot]))
+    Some((cap_top - foot, cap, [best[0] - foot, best[1] - foot]))
 }
 
 /// Whether a caprock form can stand at a place: unbedded ground (no beds to
@@ -293,8 +301,15 @@ pub fn form(
     if height_m.is_nan() || height_m <= 0.0 {
         return None;
     }
-    let holds = m::sqrt(sigma * cap / (3.0 * rho * gravity));
-    let spans = m::sqrt(2.0 * sigma * cap / (rho * gravity));
+    // All the rock over the worn band holds the overhang (the cap, and any
+    // beds between it and the band).
+    let lintel = if soft[1] > soft[0] {
+        (height_m - soft[1]).max(cap)
+    } else {
+        cap
+    };
+    let holds = m::sqrt(sigma * lintel / (3.0 * rho * gravity));
+    let spans = m::sqrt(2.0 * sigma * lintel / (rho * gravity));
     let mut wear = if soft[1] > soft[0] {
         lerp(rule.wear, u[2]) * holds * differ
     } else {
@@ -343,7 +358,7 @@ pub fn form(
     );
     if cap > 0.0 {
         why.push_str(&format!(
-            " A {} hard bed of {material} caps it{}, and under {:.2} m/s² it can reach out {} unsupported before it breaks off ({} if held at both ends).",
+            " A {} hard bed of {material} caps it{}, and under {:.2} m/s² the rock over its worn band can reach out {} unsupported before it breaks off ({} if held at both ends).",
             says(cap),
             if layered.is_some() { " (its place's own beds)" } else { "" },
             gravity,

@@ -1079,7 +1079,8 @@ pub fn place(
                 lat_deg: lat,
                 lon_deg: lon,
                 size_m: dc.size_m,
-                height_m,
+                // A caprock form stands to its cap's top.
+                height_m: solid.as_ref().map_or(height_m, |s| s.height_m),
                 facing_rad: dc.facing_rad,
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],

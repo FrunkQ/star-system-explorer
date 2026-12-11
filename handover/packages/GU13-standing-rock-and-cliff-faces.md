@@ -56,6 +56,12 @@ bed as thick as the cap. The beds are read in the feature's own column at the fo
 taken across the ask's window, made placement depend on where you landed (a hoodoo vanished 18 m away). Test
 `standing_rock_is_one_world_from_any_window`, seen red with the old dip term.
 
+The second 4070 look: the hoodoo now stood from every landing spot and the butte came back, but the hoodoo's band
+was still one metre and the fin's 1.1 m cap could not hold wear to the fin's middle. Now the column under the cap
+splits at every hard bed as thick as the cap; the thickest weak run between them is the band that wears back, and all
+the rock over that band (not only the cap bed) is the lintel whose cantilever and beam limits bound the wear and the
+arch. A feature's placed height is its cap's top.
+
 ## Owed
 
 - The renderer's bed bands (ground-beds.ts) still tilt with the dip across the site, so drawn ledges can sit apart

@@ -157,15 +157,23 @@ fn caps_and_soft_bands_come_from_the_places_beds() {
             assert_eq!(at(h - cap + 1e-6).hardness, 1.0, "seed {seed}");
             assert!((at(h - 1e-6).top_m - 100.0 - h).abs() < 1e-9);
             if soft[1] - soft[0] > 0.1 {
-                assert!((soft[1] - (h - cap)).abs() < 1e-9);
-                // Straight under the cap the rock is soft.
-                assert!(at(soft[1] - 1e-6).hardness < 1.0, "seed {seed}");
-                // The band ends on the foot or on a hard bed as thick as the cap.
-                if soft[0] > 1e-9 {
-                    let floor = at(soft[0] - 1e-6);
-                    assert_eq!(floor.hardness, 1.0, "seed {seed}");
-                    assert!(floor.top_m - floor.base_m >= cap - 1e-9, "seed {seed}");
+                // The band is a weak run: no bed in it as strong as the cap,
+                // closed above by the cap or such a bed and below by such a
+                // bed or the foot.
+                let strong = |z: f64| {
+                    let x = at(z);
+                    x.hardness >= 1.0 && x.top_m - x.base_m >= cap - 1e-9
+                };
+                let mut z = soft[0] + 1e-6;
+                while z < soft[1] {
+                    assert!(!strong(z), "seed {seed}: strong bed at {z} in {soft:?}");
+                    z = at(z).top_m - 100.0 + 1e-6;
                 }
+                assert!(
+                    (soft[1] - (h - cap)).abs() < 1e-9 || strong(soft[1] + 1e-6),
+                    "seed {seed}"
+                );
+                assert!(soft[0] < 1e-9 || strong(soft[0] - 1e-6), "seed {seed}");
             }
             let solid = form(
                 &r,
