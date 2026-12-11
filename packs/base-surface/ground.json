@@ -169,8 +169,7 @@
   "most_rivers": 64
  },
  "layers": {
-  "about": "Rock layers as a fact (research item 3, fudge GU3e-layers): typical bed thickness at g_ref, its growth as (g_ref/g)^gravity_power (1 where a yield strength stops the flow: lava), how much softer soft beds are, the share of hard and of soluble beds, and the dip of young beds and of old ones on a world whose plates moved (tilting with e-folding age dip_myr). dir_lattice: lattice points per unit of direction for the keyed dip-direction field. A material not listed is unbedded (regolith, granite, carbon, cloud).",
-  "g_ref_m_s2": 9.80665,
+  "about": "Rock layers as a fact (research item 3, fudge GU3e-layers): typical bed thickness at standard gravity (the sheet's g0), its growth as (g0/g)^gravity_power (1 where a yield strength stops the flow: lava), how much softer soft beds are, the share of hard and of soluble beds, and the dip of young beds and of old ones on a world whose plates moved (tilting with e-folding age dip_myr). dir_lattice: lattice points per unit of direction for the keyed dip-direction field. A material not listed is unbedded (regolith, granite, carbon, cloud).",
   "dip_myr": 500.0,
   "dir_lattice": 8.0,
   "materials": {

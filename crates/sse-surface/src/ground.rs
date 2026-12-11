@@ -263,9 +263,9 @@ pub struct GroundSettings {
 /// rock lies where; fudge GU3e-layers).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Layering {
-    /// Typical bed thickness at the reference gravity, m.
+    /// Typical bed thickness at standard gravity (the sheet's g0), m.
     pub bed_m: f64,
-    /// Thickness grows as (g_ref / g)^power: 1 for lava, whose flows stop
+    /// Thickness grows as (g0 / g)^power: 1 for lava, whose flows stop
     /// where the yield strength holds them (Hulme 1974, h = τ_y / ρ g sin θ).
     #[serde(default)]
     pub gravity_power: f64,
@@ -284,9 +284,6 @@ pub struct Layering {
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct LayerSettings {
-    /// Gravity the beds' thicknesses are given at, m/s².
-    #[serde(default)]
-    pub g_ref_m_s2: f64,
     /// e-folding age of the tilt from young to old dip, Myr.
     #[serde(default)]
     pub dip_myr: f64,
@@ -797,12 +794,9 @@ impl<'a> GroundWorld<'a> {
         // with age where the plates moved.
         let ls = &gs.layers;
         if let Some(l) = ls.materials.get(mat_name).filter(|l| l.bed_m > 0.0) {
-            let g = if self.gravity > 0.0 {
-                self.gravity
-            } else {
-                ls.g_ref_m_s2
-            };
-            c.layer_m = l.bed_m * m::pow(ls.g_ref_m_s2.max(1e-9) / g.max(1e-9), l.gravity_power);
+            let g0 = sse_physics::constant_or_shipped("g0").expect("the data sheet's g0");
+            let g = if self.gravity > 0.0 { self.gravity } else { g0 };
+            c.layer_m = l.bed_m * m::pow(g0 / g, l.gravity_power);
             c.layer_contrast = l.contrast.clamp(0.0, 1.0);
             c.hard_share = l.hard_share.clamp(0.0, 1.0);
             c.bed_soluble = if c.soluble {

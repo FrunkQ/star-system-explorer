@@ -341,7 +341,7 @@ fn rock_layers_follow_each_worlds_own_rock_and_gravity() {
     let wm = GroundWorld::of(&moon, &gs).expect("ground");
     let lava = wm.character(&sample("lava", 3500.0, 2.0, 0.0), &wm.band(0.0));
     let l = &gs.layers.materials["lava"];
-    let want = l.bed_m * gs.layers.g_ref_m_s2 / wm.gravity;
+    let want = l.bed_m * sse_physics::constant_or_shipped("g0").unwrap() / wm.gravity;
     assert!(
         (lava.layer_m - want).abs() < 1e-9 * want,
         "{} m, want {want}",
