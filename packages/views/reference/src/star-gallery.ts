@@ -6,7 +6,7 @@
 // numbers for its low gravity, drawn by the same face door the system's True uses (star-now.ts `liveFace`).
 //
 // The class list is the base atlas's "star" scheme (thread "Classify every star and remnant"): families with a child
-// per spectral letter, each class's first example carrying its sample as `star.sample_mass_msun`, `star.sample_age_yr`
+// per spectral letter, each class's first example carrying its sample as `star.sample_mass`, `star.sample_age`
 // and `star.sample_feh`. A class the life line makes no star of today says so, with no stand-in.
 import { constant, roundTo, sayNumber, type AtlasClass, type AtlasScheme, type Json, type StarDescription, type StarPhase } from "../../../ui-contract/src/index.ts";
 import { bigCellContrast, type LiveStar } from "../../../renderer/src/index.ts";
@@ -55,8 +55,11 @@ export function tilesFromScheme(scheme: Pick<AtlasScheme, "classes">, nameOf: (c
       // The sample's values ride on the example (the atlas reader keeps them, classes.ts).
       const ex = c.examples.find((e) => e.in);
       const v = (ex as { values?: Record<string, Json> } | undefined)?.values ?? {};
-      const mass = num(v["star.sample_mass_msun"]);
-      const age = num(v["star.sample_age_yr"]);
+      // The example holds SI (kg, s); describe_star takes solar masses and years.
+      const kg = num(v["star.sample_mass"]);
+      const s = num(v["star.sample_age"]);
+      const mass = kg === null ? null : kg / constant("M_sun");
+      const age = s === null ? null : s / constant("yr_julian");
       const feh = num(v["star.sample_feh"]);
       const family = (c.parent ? c.parent.split("/").pop() : c.id.split("/").pop()) ?? c.id;
       const summary = c.summary || undefined;

@@ -12,14 +12,14 @@ const scene: PlayerScene = {
   scope: SYS,
   subjects: [
     { address: SYS, view: "v", facts: [], tags: [] },
-    { address: `${SYS}/body:1`, view: "v", facts: [{ field: "orbit.semi_major_axis_m", value: 1.5e11 }, { field: "body.radius", value: 6.4e6 }], tags: [] },
-    { address: `${SYS}/body:2`, view: "v", facts: [{ field: "orbit.semi_major_axis_m", value: 2.2e11 }, { field: "body.radius", band: [3e6, 4e6] }], tags: [] },
-    { address: `${SYS}/body:3`, view: "v", facts: [{ field: "orbit.semi_major_axis_m", value: 7.8e11 }], tags: [] },
+    { address: `${SYS}/body:1`, view: "v", facts: [{ field: "orbit.semi_major_axis", value: 1.5e11 }, { field: "body.radius", value: 6.4e6 }], tags: [] },
+    { address: `${SYS}/body:2`, view: "v", facts: [{ field: "orbit.semi_major_axis", value: 2.2e11 }, { field: "body.radius", band: [3e6, 4e6] }], tags: [] },
+    { address: `${SYS}/body:3`, view: "v", facts: [{ field: "orbit.semi_major_axis", value: 7.8e11 }], tags: [] },
   ],
 } as unknown as PlayerScene;
 
 test("a players' body carries its size where the audience has it: a value, a band's middle, or none", () => {
-  const b = new Map(fromPlayerScene(scene, "orbit.semi_major_axis_m").map((x) => [x.id, x]));
+  const b = new Map(fromPlayerScene(scene, "orbit.semi_major_axis").map((x) => [x.id, x]));
   assert.equal(b.get(`${SYS}/body:1`)?.radius_m, 6.4e6);
   assert.equal(b.get(`${SYS}/body:2`)?.radius_m, 3.5e6);
   assert.equal(b.get(`${SYS}/body:3`)?.radius_m, undefined, "not told, no size: the sent camera's angle is taken and the distance kept");

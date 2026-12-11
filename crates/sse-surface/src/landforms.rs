@@ -242,7 +242,7 @@ pub struct LabelRule {
     pub pattern: Option<String>,
     #[serde(default)]
     pub notable: Vec<NotableRule>,
-    /// The field compared with a world's charted size (`surface.charted_m`,
+    /// The field compared with a world's charted size (`surface.charted`,
     /// a catalogued world's fact) to say whether the feature starts known;
     /// absent: the default rule's, else `size_m`; empty: never seen from
     /// orbit (caves).

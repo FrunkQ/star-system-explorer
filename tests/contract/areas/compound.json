@@ -16,7 +16,7 @@
     "edits": [
       {
         "address": "u:cm1/sys:0/ship:csm",
-        "field": "construct.mass_kg",
+        "field": "construct.mass",
         "value": 28800.0
       },
       {
@@ -26,32 +26,32 @@
       },
       {
         "address": "u:cm1/sys:0/ship:sivb",
-        "field": "construct.mass_kg",
+        "field": "construct.mass",
         "value": 119900.0
       },
       {
         "address": "u:cm1/sys:0/ship:sivb",
-        "field": "part.sla.bay_length_m",
+        "field": "part.sla.bay_length",
         "value": 8.5
       },
       {
         "address": "u:cm1/sys:0/ship:sivb",
-        "field": "part.sla.bay_holds_kg",
+        "field": "part.sla.bay_holds",
         "value": 16000.0
       },
       {
         "address": "u:cm1/sys:0/ship:eagle",
-        "field": "construct.mass_kg",
+        "field": "construct.mass",
         "value": 15100.0
       },
       {
         "address": "u:cm1/sys:0/ship:eagle",
-        "field": "construct.length_m",
+        "field": "construct.length",
         "value": 7.0
       },
       {
         "address": "u:cm1/sys:0/ship:csm",
-        "field": "part.lrr.mass_kg",
+        "field": "part.lrr.mass",
         "value": 30.0
       }
     ]

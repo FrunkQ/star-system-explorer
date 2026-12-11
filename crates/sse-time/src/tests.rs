@@ -481,9 +481,10 @@ fn commit_ages_the_solar_system() {
     let mercury: sse_core::Address = sp.planets[0].address.parse().unwrap();
     assert_eq!(st.facts[&mercury]["body.engulfed"], Value::Bool(true));
     let jupiter: sse_core::Address = sp.planets[4].address.parse().unwrap();
-    let Value::Float(a) = st.facts[&jupiter]["orbit.a"] else {
+    let Value::Float(a) = st.facts[&jupiter]["orbit.semi_major_axis"] else {
         panic!()
     };
+    let a = a / sse_core::quantity::consts::AU;
     assert!(a > 9.0 && a < 9.3, "Jupiter at {a} au");
     // Before any of it: the present Sun.
     let today = ch.state_at(branch::universe_time(sp, sp.age_myr));

@@ -13,19 +13,20 @@
     "disclosure": {
      "fields": {
       "name": "obvious",
-      "kind": "obvious",
-      "size_class": "obvious",
-      "colour": "obvious",
-      "spectral": "obvious",
+      "body.kind": "obvious",
+      "body.size_label": "obvious",
+      "body.colour": "obvious",
+      "star.spectral_type": "obvious",
       "orbit.*": "scanned",
-      "mass_kg": "scanned",
+      "body.mass": "scanned",
       "atmosphere.*": "scanned",
       "surface.*": "scanned",
+      "planet.*": "scanned",
       "ocean.*": "scanned",
-      "hazards": "scanned",
-      "luminosity_w": "scanned",
+      "story.hazards": "scanned",
+      "star.luminosity": "scanned",
       "interior.*": "surveyed",
-      "resources": "surveyed",
+      "story.resources": "surveyed",
       "settlements.*": "surveyed",
       "gm.*": "secret",
       "story.*": "secret"
@@ -71,7 +72,7 @@
        {
         "target": {
          "kind": "field",
-         "id": "surface.temp_mean_k"
+         "id": "planet.surface_temperature"
         },
         "show": true,
         "precision": {

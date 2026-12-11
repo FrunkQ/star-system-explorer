@@ -2,7 +2,7 @@
 //!
 //! A construct's **parts** are its facts named `part.<id>.<field>` (a stage,
 //! a lander, a service module, a cargo pod), each part's mass in
-//! `part.<id>.mass_kg`. The construct's whole mass is `construct.mass_kg`
+//! `part.<id>.mass`. The construct's whole mass is `construct.mass`
 //! when it has one.
 //!
 //! - **Split** makes a new construct of the same kind beside the old one
@@ -37,8 +37,8 @@ pub mod kinds {
 }
 
 pub const PART: &str = "part.";
-pub const MASS: &str = "construct.mass_kg";
-pub const PART_MASS: &str = "mass_kg";
+pub const MASS: &str = "construct.mass";
+pub const PART_MASS: &str = "mass";
 pub const FROM: &str = "split.from";
 pub const DOCKED: &str = "docked.to";
 pub const JOINED: &str = "joined.into";

@@ -246,8 +246,8 @@ test("ejection targets come from the system's own orbit facts, wound back to age
   const year = 365.25 * 86400;
   const facts = {
     "sys/sun": { "body.mass": 1.989e30 },
-    "sys/earth": { "orbit.host": "sys/sun", "orbit.semi_major_axis": 1.496e11, "orbit.mean_anomaly_at_epoch": 1, "orbit.epoch_s": 2.25 * year },
-    "sys/mars": { "orbit.host": "sys/sun", "orbit.semi_major_axis": 2.28e11, "orbit.period": 1.88 * year, "orbit.mean_anomaly_at_epoch": 0.5, "orbit.epoch_s": 0 },
+    "sys/earth": { "orbit.host": "sys/sun", "orbit.semi_major_axis": 1.496e11, "orbit.mean_anomaly_at_epoch": 1, "orbit.epoch": 2.25 * year },
+    "sys/mars": { "orbit.host": "sys/sun", "orbit.semi_major_axis": 2.28e11, "orbit.period": 1.88 * year, "orbit.mean_anomaly_at_epoch": 0.5, "orbit.epoch": 0 },
     "sys/moon": { "orbit.host": "sys/earth", "orbit.semi_major_axis": 3.84e8 },
   };
   const t = targetsFromFacts(facts, "sys/sun");

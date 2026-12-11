@@ -797,10 +797,10 @@ pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
 
 /// The written fact of a system's birth: whole seconds from the origin
 /// (time design section 4).
-pub const BIRTH_FIELD: &str = "system.birth_s";
+pub const BIRTH_FIELD: &str = "system.birth";
 
 /// The universe second a system was born (time design section 4,
-/// `system.birth_s`). A screen reads a star's age at a date as the date
+/// `system.birth`). A screen reads a star's age at a date as the date
 /// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
     Some(spec.birth_s)
@@ -817,7 +817,7 @@ pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
 /// Its present (the date its facts describe) is the real-sky anchor its
 /// star carries (the anchor fact: a measured system's `system.age` is its age
 /// at that date), else the universe's present (`present_s`); birth is that
-/// minus `system.age` in whole years unless `system.birth_s` is written.
+/// minus `system.age` in whole years unless `system.birth` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
@@ -872,7 +872,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
                 // and the catalogue (base-sol's Earth) write how much surface
                 // water in Earth oceans. Either one means seas the star can boil.
                 oceans: r.get("body.oceans") == Some(&Value::Bool(true))
-                    || r.get("body.surface_water_oceans")
+                    || r.get("hydrosphere.water_mass")
                         .and_then(as_f64)
                         .is_some_and(|x| x > 0.0),
             })
@@ -989,11 +989,7 @@ fn shade_of(
                     label: format!("{}'s shadow", name(host, hr)),
                     radius_m: rp,
                     orbit_m: d,
-                    equator_tilt_deg: Some(
-                        deg(hr, "body.obliquity")
-                            .or_else(|| deg(hr, "body.axial_tilt"))
-                            .unwrap_or(0.0),
-                    ),
+                    equator_tilt_deg: Some(deg(hr, "body.obliquity").unwrap_or(0.0)),
                     inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
                 });
             }
@@ -1184,8 +1180,13 @@ fn bodies_from_facts(
         let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
         // Imports carry surface water in Earth oceans; formation adoption
         // carries only whether there are oceans (one Earth ocean then).
-        let oceans = match r.get("body.surface_water_oceans").and_then(as_f64) {
-            Some(x) => x.max(0.0),
+        // The fact holds kg; the spec counts Earth oceans.
+        let oceans = match r.get("hydrosphere.water_mass").and_then(as_f64) {
+            Some(x) => {
+                x.max(0.0)
+                    / sse_physics::constant_or_base("M_ocean_earth")
+                        .expect("sheet row M_ocean_earth")
+            }
             None if r.get("body.oceans") == Some(&Value::Bool(true)) => 1.0,
             None => 0.0,
         };
@@ -1227,7 +1228,6 @@ fn bodies_from_facts(
         };
         let pressure_pa = r
             .get("atmosphere.surface_pressure")
-            .or_else(|| r.get("body.surface_pressure"))
             .and_then(as_f64)
             .unwrap_or(0.0)
             .max(0.0);
@@ -1272,7 +1272,7 @@ fn bodies_from_facts(
             star_z: Some(spec.z),
             // GH1: a giant's measured own heat; else its cooling's.
             own_heat_w_m2: r
-                .get("interior.internal_heat_flux")
+                .get("interior.heat_flow")
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
@@ -1330,16 +1330,11 @@ fn bodies_from_facts(
                 .map(|t| t / 3600.0),
             obliquity_deg: r
                 .get("body.obliquity")
-                .or_else(|| r.get("body.axial_tilt"))
                 .and_then(as_f64)
                 .map(|x| x * 180.0 / m::PI),
             spin_source: r
                 .keys()
-                .any(|k| {
-                    k.starts_with("body.rotation_period")
-                        || k.starts_with("body.obliquity")
-                        || k.starts_with("body.axial_tilt")
-                })
+                .any(|k| k.starts_with("body.rotation_period") || k.starts_with("body.obliquity"))
                 .then(|| {
                     if r.keys()
                         .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))

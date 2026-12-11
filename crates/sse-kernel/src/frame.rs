@@ -113,8 +113,8 @@ pub(crate) fn sol() -> Frame {
             .expect("base-sol carries the Sun's frame")
     };
     Frame {
-        pole: (v("pole_l_deg"), v("pole_b_deg")),
-        zero: (v("zero_l_deg"), v("zero_b_deg")),
+        pole: (v("pole_l"), v("pole_b")),
+        zero: (v("zero_l"), v("zero_b")),
         evidence: "measured",
         source: "J2000 ecliptic pole and equinox (base-sol: Hipparcos A_G, IAU 2006 obliquity)"
             .into(),

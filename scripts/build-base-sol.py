@@ -73,10 +73,10 @@ def sun_frame():
     zl, zb = galactic((1.0, 0.0, 0.0))
     note = "J2000 ecliptic %s in galactic coordinates, from the obliquity (hilton2006) and A_G"
     return {
-        "system.frame.pole_l_deg": val(pl, "deg", "hipparcos1997", note=note % "north pole"),
-        "system.frame.pole_b_deg": val(pb, "deg", "hipparcos1997", note=note % "north pole"),
-        "system.frame.zero_l_deg": val(zl, "deg", "hipparcos1997", note=note % "equinox (longitude zero)"),
-        "system.frame.zero_b_deg": val(zb, "deg", "hipparcos1997", note=note % "equinox (longitude zero)"),
+        "system.frame.pole_l": val(pl, "deg", "hipparcos1997", note=note % "north pole"),
+        "system.frame.pole_b": val(pb, "deg", "hipparcos1997", note=note % "north pole"),
+        "system.frame.zero_l": val(zl, "deg", "hipparcos1997", note=note % "equinox (longitude zero)"),
+        "system.frame.zero_b": val(zb, "deg", "hipparcos1997", note=note % "equinox (longitude zero)"),
     }
 
 # name, id, kind, host, mass (1e24 kg), mean radius (km), a (1e6 km), e,
@@ -343,8 +343,8 @@ BAR = 1e5
 def surface_facts(pid, src):
     out = {}
     if pid == "earth":
-        out["body.surface_water_oceans"] = val(1.0, "earth_oceans", "charette-smith2010",
-                                               note="1 by definition of the unit (1.335e18 m3 of ocean)")
+        out["hydrosphere.water_mass"] = val(1.4e21, "kg", "charette-smith2010",
+                                            note="one Earth ocean by definition: 1.335e18 m3 of sea water, the sheet's M_ocean_earth (1.4e21 kg)")
     if pid not in SURFACE:
         return out
     t, p_bar, gas = SURFACE[pid]
@@ -542,7 +542,7 @@ def tide_facts(pid):
 def interior_facts(pid):
     if pid in GIANT_HEAT:
         q, src, note = GIANT_HEAT[pid]
-        return {"interior.internal_heat_flux": val(q, "W/m2", src, note="averaged over the sphere; " + note)}
+        return {"interior.heat_flow": val(q, "W/m2", src, note="averaged over the sphere; " + note)}
     if pid not in INTERIOR:
         return {}
     core, moi = INTERIOR[pid]
@@ -634,7 +634,7 @@ def composition_facts(pid, src):
     return out
 
 
-# GU3d: how finely each world is charted, as `surface.charted_m`: generated
+# GU3d: how finely each world is charted, as `surface.charted`: generated
 # features this size or larger start known on a catalogued world (the labels'
 # `known`); smaller ones wait to be found. About three pixels of the best
 # near-global image mosaic, read from each mosaic's catalogue page (6 Dec
@@ -703,7 +703,7 @@ def charted_facts(pid):
     if pid not in CHARTED:
         return {}
     v, src, note = CHARTED[pid]
-    return {"surface.charted_m": val(v, "m", src, note=note)}
+    return {"surface.charted": val(v, "m", src, note=note)}
 
 
 def build():
@@ -717,7 +717,7 @@ def build():
     }}
     sun["values"].update(sol_extra.SUN_AGE)
     sun["values"].update(sun_frame())
-    sun["values"]["time.j2000_from_present_s"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
+    sun["values"]["time.j2000_from_present"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))
