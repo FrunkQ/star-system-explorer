@@ -143,9 +143,75 @@ fn sheet_value(id: &str, key: &str) -> Option<f64> {
     sse_physics::row_number(&sse_physics::row("mixtures", id)?, &[key])
 }
 
+/// A place's rock layers as the ground character gives them (GU3e), and the
+/// stratigraphic height of the feature's foot along the bedding.
+#[derive(Clone, Copy, Debug)]
+pub struct Beds {
+    pub seed: u32,
+    pub bed_m: f64,
+    pub contrast: f64,
+    pub hard_share: f64,
+    pub soluble_share: f64,
+    pub foot_s_m: f64,
+}
+
+/// The cap and the soft band under it, read from the beds (heights above the
+/// foot, m): the topmost hard bed in the feature is its cap (soft beds above
+/// it do not stand, so the feature's top is that bed's top), and the soft beds
+/// right under it, down to the next hard bed or the foot, are the band that
+/// wears back. No hard bed in its height: no cap. `None` when unbedded.
+pub fn caprock(b: &Beds, height_m: f64) -> Option<(f64, f64, [f64; 2])> {
+    let positive = |x: f64| x > 0.0;
+    if !positive(b.bed_m) || !positive(height_m) {
+        return None;
+    }
+    let at = |s_m: f64| {
+        crate::ground::bed_at(
+            b.seed,
+            s_m,
+            b.bed_m,
+            b.contrast,
+            b.hard_share,
+            b.soluble_share,
+        )
+    };
+    let (foot, top) = (b.foot_s_m, b.foot_s_m + height_m);
+    let mut bed = at(top - 1e-6);
+    let mut guard = 0;
+    while bed.hardness < 1.0 && bed.base_m > foot && guard < 256 {
+        bed = at(bed.base_m - 1e-6);
+        guard += 1;
+    }
+    if bed.hardness < 1.0 || bed.top_m <= foot {
+        return Some((height_m, 0.0, [0.0, 0.0]));
+    }
+    let cap_top = bed.top_m.min(top);
+    let cap_base = bed.base_m.max(foot);
+    let mut below = at(cap_base - 1e-6);
+    let soft_top = cap_base;
+    let mut guard = 0;
+    while below.hardness < 1.0 && below.base_m > foot && guard < 256 {
+        below = at(below.base_m - 1e-6);
+        guard += 1;
+    }
+    let soft_bottom = if cap_base <= foot || below.hardness < 1.0 {
+        foot
+    } else {
+        below.top_m.max(foot)
+    };
+    Some((
+        cap_top - foot,
+        cap_top - cap_base,
+        [soft_bottom - foot, soft_top - foot],
+    ))
+}
+
 /// What a placed feature is as a solid, if it is one: rule `r` of a row of
 /// shape `shape`, in `material`, `size_m` across and `height_m` high, under
-/// `gravity`; `u` are three keyed units (thickness, cap, wear).
+/// `gravity`; `u` are three keyed units (thickness, cap, wear). With `beds`,
+/// the cap and the soft band are the place's own beds and the undercut grows
+/// with how much softer the soft beds are (none in even rock); without, they
+/// are the rule's keyed draws (fudge GU13-solids-cap).
 #[allow(clippy::too_many_arguments)]
 pub fn form(
     rule: &SolidRule,
@@ -156,6 +222,7 @@ pub fn form(
     height_m: f64,
     gravity: f64,
     u: [f64; 3],
+    beds: Option<&Beds>,
 ) -> Option<Solid> {
     if !(height_m > 0.0 && size_m > 0.0 && gravity > 0.0) {
         return None;
@@ -171,15 +238,26 @@ pub fn form(
     if side < s.cliff_from_deg {
         return None;
     }
-    let cap = (lerp(rule.cap, u[1]) * height_m).max(0.0);
-    let soft = [
-        rule.soft[0].clamp(0.0, 1.0) * height_m,
-        rule.soft[1].clamp(0.0, 1.0).min(1.0 - lerp(rule.cap, u[1])) * height_m,
-    ];
+    let layered = beds.and_then(|b| caprock(b, height_m).map(|c| (c, b.contrast.clamp(0.0, 1.0))));
+    let (height_m, cap, soft, differ) = match layered {
+        Some(((h, cap, soft), contrast)) => (h, cap, soft, contrast),
+        None => (
+            height_m,
+            (lerp(rule.cap, u[1]) * height_m).max(0.0),
+            [
+                rule.soft[0].clamp(0.0, 1.0) * height_m,
+                rule.soft[1].clamp(0.0, 1.0).min(1.0 - lerp(rule.cap, u[1])) * height_m,
+            ],
+            1.0,
+        ),
+    };
+    if height_m.is_nan() || height_m <= 0.0 {
+        return None;
+    }
     let holds = m::sqrt(sigma * cap / (3.0 * rho * gravity));
     let spans = m::sqrt(2.0 * sigma * cap / (rho * gravity));
     let mut wear = if soft[1] > soft[0] {
-        lerp(rule.wear, u[2]) * holds
+        lerp(rule.wear, u[2]) * holds * differ
     } else {
         0.0
     };
@@ -222,12 +300,20 @@ pub fn form(
         }
     };
     let mut why = format!(
-        "Its sides stand at {side:.0}°, too steep for the ground's height map, so it is rock with real faces. A {} hard bed of {material} caps it, and under {:.2} m/s² it can reach out {} unsupported before it breaks off ({} if held at both ends).",
-        says(cap),
-        gravity,
-        says(holds),
-        says(spans)
+        "Its sides stand at {side:.0}°, too steep for the ground's height map, so it is rock with real faces.",
     );
+    if cap > 0.0 {
+        why.push_str(&format!(
+            " A {} hard bed of {material} caps it{}, and under {:.2} m/s² it can reach out {} unsupported before it breaks off ({} if held at both ends).",
+            says(cap),
+            if layered.is_some() { " (its place's own beds)" } else { "" },
+            gravity,
+            says(holds),
+            says(spans)
+        ));
+    } else {
+        why.push_str(" No hard bed crosses it, so nothing caps it and its top weathers round.");
+    }
     if wear > 0.05 {
         why.push_str(&format!(
             " The softer band from {} to {} above its foot has worn {} back under it.",

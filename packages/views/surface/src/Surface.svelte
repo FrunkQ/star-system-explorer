@@ -1007,12 +1007,14 @@
     const standing = clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
       return local([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]);
-    }, surfaceZ, rockAt, R) : null;
+    }, surfaceZ, rockAt, R, (world!.pressure_bar ?? 0) > 0) : null;
     if (standing) solids = [...solids, standing];
     holeList.length = 0;
     for (const s of solids) holeList.push(...s.holes);
     clipTier = clip ? tier : null;
     gpu.setGround(clip, GROUND_MARCH[tier]);
+    // True draws standing rock in the ground's own material (gpu-standing.ts); the other looks keep the mesh below.
+    gpu.setStanding(standing ? { positions: standing.mesh.positions, indices: standing.mesh.indices, albedo: standing.mesh.albedo, kind: standing.structures } : null);
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
@@ -1035,7 +1037,7 @@
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
-      ...solids.map((sd) => ({ ...sd.mesh, looks: ["true", "wireframe"] as ("true" | "wireframe")[] })),
+      ...solids.map((sd) => ({ ...sd.mesh, looks: (sd === standing ? ["wireframe"] : ["true", "wireframe"]) as ("true" | "wireframe")[] })),
     ]);
   }
 
