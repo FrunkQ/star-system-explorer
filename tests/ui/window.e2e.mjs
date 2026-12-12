@@ -96,14 +96,17 @@ try {
       const words = await sb.locator("[data-sky-words]").innerText();
       assert.match(words, /^[\d,]+ stars brighter than magnitude 5 in V; brightest: magnitude/, words);
       assert.match(words, /as a glow, adds up to magnitude -?[\d.]+ in V over the whole sky/, words);
+      // The band is the rows within a twelfth of the height of the middle (the plane's own row can be the dark dust
+      // lane in V, as the Great Rift is on Earth's sky), against the top rows near the pole.
       const lum = await sb.locator("[data-sky-canvas]").evaluate((c) => {
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-        let mid = 0, top = 0;
-        for (let x = 0; x < c.width; x++) {
-          mid += d[(Math.floor(c.height / 2) * c.width + x) * 4 + 1];
-          top += d[(4 * c.width + x) * 4 + 1];
-        }
-        return { mid: mid / c.width, top: top / c.width };
+        const row = (y) => { let r = 0; for (let x = 0; x < c.width; x++) r += d[(y * c.width + x) * 4 + 1]; return r / c.width; };
+        const half = Math.floor(c.height / 12);
+        let mid = 0;
+        for (let y = Math.floor(c.height / 2) - half; y <= Math.floor(c.height / 2) + half; y++) mid += row(y);
+        let top = 0;
+        for (let y = 0; y < 8; y++) top += row(y);
+        return { mid: mid / (2 * half + 1), top: top / 8 };
       });
       assert.ok(lum.mid > lum.top, `the Milky Way's band across the middle (${lum.mid.toFixed(1)}) is brighter than high latitudes (${lum.top.toFixed(1)})`);
       await sb.locator("[data-sky-canvas]").scrollIntoViewIfNeeded();

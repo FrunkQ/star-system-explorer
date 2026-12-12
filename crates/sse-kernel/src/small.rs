@@ -419,14 +419,25 @@ pub(crate) fn ring_ask_from_run(
             "this system has no formation run, so its rings have no makeup to read",
         )
     })?;
-    let l = run
+    // Every disc's leftovers: the primary's, then each other star's in a
+    // multiple system (resolved_system lists the clouds of all of them, so a
+    // ring round a companion's world is asked for by the same address).
+    let all: Vec<&sse_formation::leftovers::Leftovers> = run
         .leftovers
-        .as_ref()
-        .ok_or_else(|| err("no_formation", "this system's formation made no rings"))?;
-    let c = l
-        .clouds
         .iter()
-        .find(|c| c.address.to_string() == cloud && c.kind == "ring")
+        .chain(run.others.iter().map(|o| &o.leftovers))
+        .collect();
+    if all.is_empty() {
+        return Err(err("no_formation", "this system's formation made no rings"));
+    }
+    let (l, c) = all
+        .iter()
+        .find_map(|l| {
+            l.clouds
+                .iter()
+                .find(|c| c.address.to_string() == cloud && c.kind == "ring")
+                .map(|c| (*l, c))
+        })
         .ok_or_else(|| err("not_found", format!("no ring {cloud} in this system")))?;
     let around = c.around.clone().unwrap_or_default();
     let w = l.worlds.iter().find(|w| w.id == around).ok_or_else(|| {

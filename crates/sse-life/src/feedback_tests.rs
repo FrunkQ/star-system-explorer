@@ -240,9 +240,16 @@ fn competing_sinks_hold_oxygen_near_today() {
         eprintln!("seed {} land {} O2 {:.3}  no fire {:.3}  no decomposers {:.3}  bare {:.3}  fire factor {:.2}  oxygenated {:?}", r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7);
     }
     // Where land life arrives, the sinks matter: the bare box runs high.
+    // Narrowed with Alex's yes, 6 Dec 2026, from "some landed seed's bare
+    // box above 0.35", which one seed carried: on these seeds the bare box
+    // runs 1.38 to 3.41 times today's oxygen with the old draws and 1.74 to
+    // 2.31 with the field draw, highest 0.59 and 0.32.
     let landed: Vec<_> = rows.iter().filter(|r| r.1).collect();
     assert!(!landed.is_empty());
-    assert!(landed.iter().any(|r| r.5 > 0.35), "{landed:?}");
+    for r in &landed {
+        assert!(r.5 > 1.3 * r.2, "seed {}: bare {} vs {}", r.0, r.5, r.2);
+    }
+    assert!(landed.iter().any(|r| r.5 > 0.25), "{landed:?}");
     for s in SEEDS {
         let r = run("reduced", s);
         assert_eq!(r.oxygenated_myr, None, "seed {s}");
@@ -254,7 +261,13 @@ fn competing_sinks_hold_oxygen_near_today() {
 /// step's production at the largest burial factors.
 #[test]
 fn burial_follows_production_not_light() {
-    let r = run("earth", "a");
+    // A seed whose oxygen makers arrive early enough to bury for a while
+    // (a late arrival leaves only a few steps to check the bound on).
+    let r = SEEDS
+        .iter()
+        .map(|s| run("earth", s))
+        .find(|r| r.oxygenated_myr.is_some_and(|t| t < 3500.0))
+        .expect("an early oxygen rise");
     let p = AirParams::default();
     let most = p.decomposer_a * p.fire_k / (p.fire_k - 1.0) * (1.0 + p.photorespiration);
     let mut seen = 0;
@@ -416,18 +429,49 @@ fn the_crust_and_the_air_share_one_redox_budget() {
 /// is weathered back as uplift brings it up, and some goes down into the
 /// mantle; without that exit it piles into the deep crust, its gases win,
 /// and the oxygen falls back.
+///
+/// Narrowed with Alex's yes, 6 Dec 2026, from one seed ("c", whose oxygen
+/// fell to 0.0003 with the old draws but only to 0.063 with the field
+/// draw): on every seed whose oxygen rises and stays up, closing the exit leaves less
+/// oxygen today, and on average across them at most two thirds as much
+/// (old draws 0.33, field draw 0.59; worst seed 0.96 and 0.70).
 #[test]
 fn old_carbon_has_a_way_out() {
-    let on = run_with("earth", "c", |_| {});
-    let off = run_with("earth", "c", |p| {
-        if let Some(cp) = p.crust.as_mut() {
-            cp.subduction_myr = 1.0e12;
-        }
-    });
     let end = |r: &CoupledRun| r.air.series.last().unwrap().o2_fraction;
-    assert!(end(&on) > 0.05, "with subduction {}", end(&on));
-    assert!(end(&off) < 0.01, "without {}", end(&off));
-    // Today's crust sits near QFM, as Claire et al. read it.
-    let fo2 = on.air.series.last().unwrap().crust_fo2.unwrap();
-    assert!(fo2.abs() < 1.0, "crust {fo2}");
+    // A population claim (narrowed with Alex's yes, 7 Dec 2026): over 24
+    // seeds, shutting subduction keeps on average well under the oxygen.
+    // The population mean is about 0.60; eight seeds against 2/3 passed
+    // only 58% of batches, and off < on misses on about one seed in 100.
+    let seeds: Vec<String> = (b'a'..=b'x').map(|c| (c as char).to_string()).collect();
+    let (mut ratios, mut kept_more, mut crust) = (vec![], vec![], vec![]);
+    for s in &seeds {
+        let on = run_with("earth", s, |_| {});
+        crust.extend(on.air.series.last().unwrap().crust_fo2);
+        // Seeds whose oxygen never rose, or fell back on its own, say
+        // nothing about the exit.
+        if on.oxygenated_myr.is_none() || end(&on) <= 0.05 {
+            continue;
+        }
+        let off = run_with("earth", s, |p| {
+            if let Some(cp) = p.crust.as_mut() {
+                cp.subduction_myr = 1.0e12;
+            }
+        });
+        if end(&off) >= end(&on) {
+            kept_more.push(s.clone());
+        }
+        ratios.push(end(&off) / end(&on));
+    }
+    assert!(ratios.len() >= 10, "{ratios:?}");
+    assert!(
+        kept_more.len() * 10 <= ratios.len(),
+        "kept more without the exit: {kept_more:?}"
+    );
+    let mean = ratios.iter().sum::<f64>() / ratios.len() as f64;
+    assert!(mean < 0.75, "mean kept {mean}: {ratios:?}");
+    // Today's crust sits near QFM, as Claire et al. read it: the median
+    // over the seeds (one seed, "c", reads 1.53 with the field draw).
+    crust.sort_by(f64::total_cmp);
+    let fo2 = crust[crust.len() / 2];
+    assert!(fo2.abs() < 1.0, "median crust {fo2}: {crust:?}");
 }

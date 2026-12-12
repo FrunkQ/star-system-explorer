@@ -57,9 +57,102 @@ line 164, the surface survey of u:kestrel/sys:40/body:2, whose ice-age tilt rang
 theory (largest tilt 6.579 to 6.585 degrees, smallest 3.441 to 3.436). Merged in its place in the core
 golden queue.
 
-## Open
-- A world whose orbit comes to cross a neighbour's is still carried by secular theory; really it would be
-  scattered or collide. A crossing hand-off (a scattering step, as formation's violent phase) is the next
-  piece; row `secular-self-detuning` says so.
-- Past e or tilt of about 0.5 the fourth-order series is itself out of range; it bounds the resonance but
-  does not trace it exactly there.
+## T1c (8 Dec 2026): pairs secular change brings to cross
+
+### The fault
+After T1b, light inner worlds still ran away: over 150 generated Sun-like systems, a 0.008 Earth-mass world
+in a flat system went to e 0.69 and tilt "180" (the asin of an overflowing y), sunlike 36 put a world on a
+hyperbolic orbit (an n-body window wrote back e 6.5, a < 0 and did not mark it lost), and sunlike 112 and
+85 reached e 0.99 and 1.03.
+
+### The cause
+- **The pumping is real.** Sunlike 36 integrated directly (`nbody::Window`, 2 Myr, no secular sums): its
+  inner worlds tilt to 20 to 33 degrees and two worlds reach e 0.66 and 0.67, as the secular theory says.
+- **Formation handed on systems that cross.** The violent phase judged each pair by today's orbits only.
+  Secular change then brings pairs to cross: 60 of 150 sunlike systems held such a pair when their worlds'
+  eccentricities are taken at their secular reach. Past a crossing secular theory has no meaning; the "180
+  degree tilt" is the linear theory carrying the angular momentum through zero.
+- The exact own-rate pull (below) removes a series artefact but on its own does not stop the runaways.
+
+### What changed
+- `secular.rs` moved to `sse-formation` (re-exported as `sse_time::secular`) so formation can ask it.
+- `SelfTable`: the own-rate shift from each ring at all orders (ring potential by the AGM, averaged over
+  the orbit in x^2 and y^2, 33 nodes), replacing the fourth-order series that diverged past e ~ 0.5.
+  Nodes are even in x and y (crowded at small e and tilt; even steps in x^2 overstated Venus's own rate).
+  Tables are kept on one grid in ln(rho) (steps of 0.01, blended between neighbours), shared by every
+  system, so formation's population runs build each grid point once.
+- `Secular::reach`, `tilt_reach`, `line_up_years`, `shares`.
+- Formation (`violent.rs`): each world draws its pericentre, node and inclination when the violent phase
+  starts (by id, stream `formation.upheaval.v1`; the inclination scale moved there), and `next_pair` treats
+  a pair apart today but within 2 sqrt(3) mutual Hill radii at its secular reach as unstable once its modes
+  line up (half the beat of each world's two largest modes), then collides or scatters it by the usual
+  Safronov rule. The angles go on to the ageing engine through `Protoplanet.angles` (worlds that came
+  another way, and pinned worlds, still draw theirs by address).
+- Ageing (`epoch.rs`): no 0.99 clamp; an orbit secular change carries past e = 1 falls into the star
+  (event `engulfed`, its own text); a window that ends with a world unbound marks it lost (event `unbound`).
+  `Secular::advance` no longer reads a tilt from an overflowing y.
+
+### Results
+- Crossing at secular reach: 60 of 150 sunlike systems before, 1 after (sunlike 61, inside Gladman's limit at 2.8 Hill radii but
+  not crossing); 1,177 worlds before, 1,027 after.
+- Ageing 150 sunlike systems to their end: largest e 0.77 (a world at 234 au after the white dwarf's
+  widening), largest tilt 54 degrees (a 0.004 Earth-mass world at 0.14 au); no radial or turned-over orbit.
+
+- Solar System modes: g2 7.45 arcsec/yr against Brouwer and van Woerkom's 7.34 (inside the 2 percent
+  gate); the rest move by under 1 percent.
+- Cost: the formation suite takes about 12 minutes (its population tests now ask secular theory at every
+  pair judgement).
+
+### Goldens
+Core: 27 lines of `tests/golden/contract.jsonl` (generated systems lose worlds that secular change brings
+to cross, and keep different angles). Areas: `small-bodies.jsonl`, `world-stack.jsonl`. Crate goldens:
+formation (upheaval, pipeline, leftovers), time, time-generated, surface, traveller-codes.
+
+### Gates
+- `generated_tests::secular_change_never_makes_orbits_cross`: 100 sunlike systems as formation hands them
+  on; no pair crosses at its secular reach, reach e < 0.9, tilt reach < 90 degrees. Red on the old rule
+  (sunlike 3: worlds 2 and 3 cross).
+- `secular_tests::ring_potential_is_the_direct_sum`, `all_order_averages_start_as_the_fourth_order_terms`.
+
+### Open
+- The crossing date is an estimate of when the phases first add up, not read from the analytic path.
+- Tilt pumping of tiny inner worlds to about 50 degrees is kept: the n-body integrator shows it too.
+
+## T1c, part 2 (8 Dec 2026): judge the pair, and a phase-free settling
+
+- **Pairs, not worlds.** The first T1c rule judged each world at its own largest eccentricity. Neighbours
+  share modes and swing together, so that overstated crossings: the median period ratio of the formation
+  population (`population_spacing_and_eccentricities`) went from 2.11 to 2.61 against Kepler's 1.9 to 2.2.
+  Two orbits cross (to first order in e) only where |a_o e_o - a_i e_i| passes a_o - a_i; `Secular::
+  pair_reach` gives its largest value, each mode's share added in size, and `violent.rs` judges the pair by
+  it. Population median now 2.134 (growth alone leaves 2.00); the gate checks the same pair condition.
+- **Phase-free settling.** `Secular::new` started its mean-square passes from the present e and tilt, so
+  every rebuild depended on where the orbits were in their cycle. The ageing engine rebuilds the modes at
+  every step, and that walked a 0.01 Earth-mass world (sunlike 3, 0.197 au) to e 0.87, where the theory
+  with fixed modes never takes it past 0.27. The passes now start from the linear answer (sizes of modes
+  only): four plain passes, then the running mean. Twelve sunlike systems aged: largest e 0.55, tilt 41.
+- **Mercury's check, ruled by Alex 10 Dec 2026 (card: "Split the check (same 2%)").** With the own-rate
+  shifts, s1 read -5.0955 against Brouwer and van Woerkom's -5.20 (2.01 percent; main already 1.98). Their
+  theory is linear in the tilts; without the shifts every s mode agrees to 0.2 to 0.6 percent. So
+  `solar_system_secular_frequencies` now compares `Secular::linear` (first order plus relativity) with
+  them for the s modes, same 2 percent; the g modes stay on the full model. The shift itself is checked by
+  `tilt_shift_follows_cos_i`: a light world tilted against a distant ring slows as cos I (Kozai 1962),
+  within 0.15 percent at 5, 20 and 40 degrees (1 percent allowed).
+
+## T1c, part 3 (10 Dec 2026): the star's tides, and one set of angles
+
+Two checks failed on the field draw branch once its draws came in.
+- **A world driven to the star's tides.** `secular_change_never_makes_orbits_cross` read e 0.927 at its
+  reach: sunlike 23's 0.13 Earth-mass world at 0.44 au, driven by the giants' modes with no neighbour
+  crossed, so the pair rule had nothing to say. At that e its pericentre is 0.032 au, inside the 0.05 au
+  where the star's tides circularise an orbit (Ford and Rasio 2006, `CIRC_Q_AU`). The violent phase now
+  takes, as one more kind of event, the first world whose pericentre at its secular reach comes inside
+  `CIRC_Q_AU` (dated by its modes' line-up time): it is circularised at a (1 - e^2) (event
+  `Circularised`), the angular momentum it gave up goes back to the most massive other world (secular
+  change only moves it between orbits), and the orbit energy lost is heat. The check now reads e 0.71.
+- **One set of angles.** `adopt_age_and_read_back_a_system` read an obliquity swing of 6 to 72 degrees for a
+  world of u:home/sys:5. The climate's orbit track (`sse-kernel/src/ice_ages.rs`) drew its own
+  inclinations (uniform up to 3 degrees), nodes and perihelia because "formation does not publish them";
+  formation now does, and judged the system stable with its own. `sse_surface::Orbit` carries formation's
+  `angles`, and the track reads them (drawing only for worlds that came another way). The swing is now
+  inside the 30 degree check.

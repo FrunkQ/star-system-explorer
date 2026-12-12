@@ -5848,6 +5848,14 @@ impl FactChange {
 pub enum Response {
     Hello {
         kernel_version: String,
+        /// The build id: the host's SHA-256 of the kernel's wasm bytes
+        /// ([`crate::Kernel::set_stamp`]), else `sse-kernel <version>` where
+        /// no host stamped it (native tests). The same string keys every kept
+        /// result, so two builds never share one.
+        build: String,
+        /// The generator epoch ([`sse_core::GENERATOR_EPOCH`]): which universe
+        /// a seed makes. Raised whenever an existing golden answer moves.
+        generator_epoch: u32,
         protocol: String,
         harness_version: String,
         draw_algorithm: String,
@@ -6384,6 +6392,18 @@ pub enum Response {
         state_hash: String,
         manifest_id: String,
         stack_matches: bool,
+        /// The build that wrote the export (absent from exports made before
+        /// builds had ids).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        made_build: Option<String>,
+        /// The generator epoch the export was written under. Older than this
+        /// kernel's: the campaign meets newer physics, and the app offers
+        /// "keep as it was, or update" (docs/determinism.md). Newer: this
+        /// build is older than the one that wrote it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        made_epoch: Option<u32>,
     },
     /// `galaxy_chart`: `{halo, key, halo_mass_msun, morphology, barred,
     /// t_start_gyr, now_gyr, at_gyr, now, history, active_nuclei,

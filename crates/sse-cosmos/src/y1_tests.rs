@@ -17,6 +17,7 @@ macro_rules! setup {
             seed: Seed::from_text("g4"),
             address: Address::universe("g4").unwrap(),
             remains: Default::default(),
+            texture: Default::default(),
         };
         let $st = Stars {
             env: &env,
@@ -188,4 +189,79 @@ fn the_tree_is_order_independent() {
         s.sort_by(|a, b| a.address.cmp(&b.address));
         assert_eq!(st.cell(*c, now, &[]).unwrap(), s);
     }
+}
+
+/// F17: the dust sits in clouds (Spitzer 1968). Over many sight lines the
+/// mean extinction is the gas's, but a short line is usually clear and now
+/// and then crosses a cloud, as the real sky within a few hundred pc is
+/// (the smooth fog dimmed every near star alike). Lines through the same
+/// stretch of space meet the same clouds.
+#[test]
+fn the_dust_sits_in_clouds() {
+    use crate::sky::SkyParams;
+    setup!(st, now, sun, now_myr);
+    let cloudy = SkyParams::default();
+    let fog = SkyParams {
+        clouds: vec![],
+        ..SkyParams::default()
+    };
+    let rays = 2000;
+    for (len, clear_share) in [(60.0, 0.4), (600.0, 0.0)] {
+        let (mut mc, mut mf, mut clear) = (0.0, 0.0, 0);
+        for i in 0..rays {
+            // Directions spread over the plane and a little out of it.
+            let phi = 2.0 * std::f64::consts::PI * (i as f64 + 0.5) / rays as f64;
+            let b = 0.3 * ((i * 7919 % rays) as f64 / rays as f64 - 0.5);
+            // Each from its own place: lines from one place share the
+            // clouds round it, so their mean is that place's, not the gas's.
+            let from = [
+                sun[0] + 1500.0 * (i % 40) as f64 / 40.0 - 750.0,
+                sun[1] + 1500.0 * (i / 40) as f64 / 50.0 - 750.0,
+                0.0,
+            ];
+            let to = [
+                from[0] + len * sse_core::math::cos(phi) * sse_core::math::cos(b),
+                from[1] + len * sse_core::math::sin(phi) * sse_core::math::cos(b),
+                from[2] + len * sse_core::math::sin(b),
+            ];
+            let c = st.dust_av(from, to, now_myr, &cloudy);
+            let f = st.dust_av(from, to, now_myr, &fog);
+            assert!(f > 0.0);
+            mc += c;
+            mf += f;
+            if c == 0.0 {
+                clear += 1;
+            }
+        }
+        let (mc, mf) = (mc / rays as f64, mf / rays as f64);
+        println!("{len} pc: cloudy mean {mc}, fog mean {mf}, clear {clear}");
+        // The mean is kept (a whole number of clouds scatters it).
+        assert!((mc / mf - 1.0).abs() < 0.15, "{mc} against {mf}");
+        assert!(clear as f64 >= clear_share * rays as f64, "{clear} clear");
+    }
+    // Lines through the same stretch of space meet the same clouds: from
+    // one place, a farther star on the same line is never less dimmed than
+    // a nearer one (the fog's arithmetic, and now the clouds', grow with
+    // the line).
+    let mut checked = 0;
+    for i in 0..400 {
+        let phi = 0.0157 * i as f64;
+        let dir = [sse_core::math::cos(phi), sse_core::math::sin(phi), 0.02];
+        let at = |r: f64| {
+            [
+                sun[0] + r * dir[0],
+                sun[1] + r * dir[1],
+                sun[2] + r * dir[2],
+            ]
+        };
+        for (r, k) in [(30.0, 1.04), (30.0, 1.3), (120.0, 1.02), (400.0, 1.1)] {
+            let a1 = st.dust_av(sun, at(r), now_myr, &cloudy);
+            let a2 = st.dust_av(sun, at(r * k), now_myr, &cloudy);
+            if a1 > 0.0 {
+                checked += 1;
+                assert!(a2 >= a1, "{r} pc: {a1}, then {a2} at {k} times");
+            }
+        }
+    }
+    assert!(checked > 0);
 }

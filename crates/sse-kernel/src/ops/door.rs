@@ -7,6 +7,8 @@ impl Kernel {
     pub(crate) fn hello(&mut self) -> Result<Response, Response> {
         Ok(Response::Hello {
             kernel_version: KERNEL_VERSION.into(),
+            build: self.stamp.clone(),
+            generator_epoch: sse_core::GENERATOR_EPOCH,
             protocol: PROTOCOL.into(),
             harness_version: sse_core::harness::HARNESS_VERSION.into(),
             draw_algorithm: sse_core::draw::DRAW_ALGORITHM.into(),

@@ -42,7 +42,33 @@ const BAKED = '{"type":"baked"';
 const PHYSICS_FROM = '"physics":"';
 const PHYSICS_MASK = "the physics in force";
 
-export function maskOps(line: string): string {
+// The build id and generator epoch (launch review 3.1) are masked wherever they appear (hello, the chronicle
+// export): the build is whatever the host stamped, and the epoch rises with every golden move
+// (crates/sse-kernel/src/contract.rs `mask_identity`).
+const BUILD_FROM = '"build":"';
+const BUILD_MASK = "the build";
+const EPOCH_FROM = '"generator_epoch":';
+const EPOCH_MASK = '"the generator epoch"';
+
+export function maskIdentity(line: string): string {
+  let out = line;
+  const b = out.indexOf(BUILD_FROM);
+  if (b >= 0) {
+    const s = b + BUILD_FROM.length;
+    const e = out.indexOf('"', s);
+    if (e >= 0) out = out.slice(0, s) + BUILD_MASK + out.slice(e);
+  }
+  const g = out.indexOf(EPOCH_FROM);
+  if (g >= 0) {
+    const s = g + EPOCH_FROM.length;
+    const n = /^[0-9]*/.exec(out.slice(s))![0].length;
+    if (n > 0) out = out.slice(0, s) + EPOCH_MASK + out.slice(s + n);
+  }
+  return out;
+}
+
+export function maskOps(raw: string): string {
+  const line = maskIdentity(raw);
   if (line.startsWith(BAKED)) {
     const p = line.indexOf(PHYSICS_FROM);
     if (p >= 0) {

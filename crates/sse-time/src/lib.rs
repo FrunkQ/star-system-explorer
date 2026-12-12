@@ -14,7 +14,8 @@ pub mod nbody;
 pub mod neutron_star;
 pub mod pair;
 pub mod scenario;
-pub mod secular;
+/// Secular theory lives with formation, which also asks how far it reaches.
+pub use sse_formation::secular;
 pub mod series;
 pub mod spin;
 pub mod star;

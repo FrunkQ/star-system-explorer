@@ -500,7 +500,9 @@ pub fn signature_cases() -> Vec<(
         &earth_timeline(),
         &budget_params(),
         &history_params(),
-        sse_core::Seed::from_text("a"),
+        // The example Earth is one whose life reaches land, as ours did: about four seeds in five do (78 of 100,
+        // `earth-0..99`, sse.draw.v2); "a" no longer does under the field draw, "c" does.
+        sse_core::Seed::from_text("c"),
     )
     .expect("earth history");
     vec![

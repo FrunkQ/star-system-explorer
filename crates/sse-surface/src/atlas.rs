@@ -108,6 +108,11 @@ pub const MATERIALS: [&str; 9] = [
 ];
 pub const COVERS: [&str; 5] = ["none", "water", "magma", "hydrocarbon", "ice"];
 
+/// L7: on a real world with a drawn plate history, land smoother than this share of the world's roughest ground
+/// (the measured map's local slope variation over its 90th percentile) is laid sediment, rougher is crystalline rock
+/// (fudge L7-geology).
+const MEASURED_SMOOTH_SHARE: f64 = 0.3;
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub address: Address,
@@ -216,6 +221,9 @@ pub struct Atlas {
     settings: AtlasSettings,
     model: SketchModel,
     detail_key: u64,
+    /// The place lane's seed ([`sse_core::draw::lane32::place_seed`]): the
+    /// universe seed and this atlas's address below the root.
+    place_seed: u32,
     /// Myr since the current regime began, at the epoch.
     regime_age_myr: f64,
     material_land: u8,
@@ -440,11 +448,9 @@ pub fn face_tangents(d: [f64; 3]) -> (u8, f64, f64) {
     )
 }
 
-fn mix(mut z: u64) -> u64 {
-    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+/// One SplitMix64 step (the golden-ratio add, then the shared finaliser).
+fn mix(z: u64) -> u64 {
+    sse_core::draw::mix64(z.wrapping_add(0x9E37_79B9_7F4A_7C15))
 }
 
 fn lattice(key: u64, oct: u32, i: i64, j: i64, k: i64) -> f64 {
@@ -538,6 +544,7 @@ impl Atlas {
             (_, "ocean") => 0,
             _ => 2,
         };
+        let place_seed = sse_core::draw::lane32::place_seed(seed, &address);
         Atlas {
             address,
             epoch_myr,
@@ -547,6 +554,7 @@ impl Atlas {
             settings: s.atlas.clone(),
             model,
             detail_key: d.u64(0),
+            place_seed,
             regime_age_myr,
             material_land,
             plates: None,
@@ -1510,6 +1518,12 @@ impl Atlas {
         })
     }
 
+    /// The place lane's seed for this atlas (universe seed and address below
+    /// the root): what every drawn thing below the fact floor folds from.
+    pub fn place_seed(&self) -> u32 {
+        self.place_seed
+    }
+
     pub fn tile_address(&self, key: &TileKey) -> Address {
         self.address
             .child_key("tile", &key.text())
@@ -2013,6 +2027,23 @@ impl Atlas {
             self.regime_age_myr.min(200.0)
         } else {
             self.regime_age_myr
+        };
+        // L7: on a real world the drawn plate history knows nothing of the measured map, so its land's rock and age
+        // follow the map instead (fudge L7-geology): ground smoother than a share of the world's roughest is laid
+        // sediment, rougher ground is crystalline rock, and its age is the world's own, not a drawn orogeny's. Drawn
+        // lakes are dropped with it: the map says where the low ground is.
+        let a = match (&self.measured, plate_cell) {
+            // A world whose plates moved (its land is drawn continental crust, not one material).
+            (Some(mw), Some((ps, _))) if !liquid && ps.land_material.is_none() => {
+                mat = if mw.crater_share(d) < MEASURED_SMOOTH_SHARE {
+                    4
+                } else {
+                    1
+                };
+                cov = 0;
+                self.regime_age_myr
+            }
+            _ => a,
         };
         let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
         // A real world's own lava plains (L7: its named maria where the map is smooth) stand in for the generated

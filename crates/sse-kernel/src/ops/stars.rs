@@ -14,7 +14,14 @@ impl Kernel {
             seed,
         }: args::AgePair,
     ) -> Result<Response, Response> {
-        systems::age_pair(node, to_myr, z, planets, seed, self.time.as_ref())
+        systems::age_pair(
+            node,
+            to_myr,
+            z,
+            planets,
+            self.seed_or_universe(seed),
+            self.time.as_ref(),
+        )
     }
 
     pub(crate) fn pair_flow(
@@ -26,7 +33,13 @@ impl Kernel {
             seed,
         }: args::PairFlow,
     ) -> Result<Response, Response> {
-        systems::pair_flow(node, age_myr, z, seed, self.time.as_ref())
+        systems::pair_flow(
+            node,
+            age_myr,
+            z,
+            self.seed_or_universe(seed),
+            self.time.as_ref(),
+        )
     }
 
     pub(crate) fn read_novae(
@@ -40,7 +53,15 @@ impl Kernel {
             limit,
         }: args::ReadNovae,
     ) -> Result<Response, Response> {
-        systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())
+        systems::read_novae(
+            node,
+            from_myr,
+            to_myr,
+            z,
+            self.seed_or_universe(seed),
+            limit,
+            self.time.as_ref(),
+        )
     }
 
     pub(crate) fn read_white_dwarf(
@@ -60,7 +81,7 @@ impl Kernel {
             ages_myr,
             address,
             belt,
-            seed,
+            self.seed_or_universe(seed),
             self.time.as_ref(),
         )
     }
@@ -84,7 +105,7 @@ impl Kernel {
             address,
             glitches,
             bursts,
-            seed,
+            self.seed_or_universe(seed),
             self.time.as_ref(),
         )
     }

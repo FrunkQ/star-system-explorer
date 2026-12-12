@@ -638,6 +638,7 @@ fn galaxy_chart_of(
         seed: *a.seed,
         address: addr.clone(),
         remains: Default::default(),
+        texture: Default::default(),
     };
     let now = g.now.t_gyr;
     // Galaxy-wide events over the whole history (mergers, inked starbursts, nucleus episodes).
@@ -1306,6 +1307,7 @@ pub(crate) fn reconstruct_origin(
         seed: *seed,
         address: addr,
         remains: Default::default(),
+        texture: Default::default(),
     };
     let now_gyr = g.now.t_gyr + a.elapsed_gyr;
     let at = a
@@ -1404,6 +1406,7 @@ pub(crate) fn with_world<R>(
         seed: *seed,
         address: addr.clone(),
         remains: Default::default(),
+        texture: Default::default(),
     };
     let st = sse_cosmos::stars::Stars {
         env: &env,
@@ -1483,8 +1486,14 @@ mod tests {
     use crate::Kernel;
 
     fn open() -> Kernel {
+        open_in("g3")
+    }
+
+    fn open_in(seed: &str) -> Kernel {
         let mut k = Kernel::new();
-        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        let r = k.handle_json(&format!(
+            r#"{{"op":"open_universe","id":"{seed}","seed":"{seed}"}}"#
+        ));
         assert!(r.contains("universe_opened"), "{r}");
         k
     }
@@ -2139,7 +2148,9 @@ mod tests {
 
     #[test]
     fn satellite_paths_are_asked_for_and_end_where_the_sky_puts_each_survivor() {
-        let mut k = open();
+        // A universe whose home has a satellite torn apart (8 in 10 do;
+        // "g3", whose home misses the wish since 7 Dec 2026, has none).
+        let mut k = open_in("gz12c");
         let plain = ask(
             &mut k,
             r#"{"op":"sky_from_here","limit_mag":30,"bands":["V"],"stars":false}"#,
@@ -2224,7 +2235,10 @@ mod tests {
         };
         let r = k.handle_json(&serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-reference/pack.json"), pack("packs/base-physics/pack.json")]}).to_string());
         assert!(r.contains("stack_loaded"), "{r}");
-        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        // "gz12" since the draw change (6 Dec 2026): in g3 and sse4 the home
+        // now sits by a rich group (about 1e14 suns, edge near 4 Mpc), outside
+        // the Local-Group range this test checks; gz12, alpha and delta are not.
+        let r = k.handle_json(r#"{"op":"open_universe","id":"gz12","seed":"gz12"}"#);
         assert!(r.contains("universe_opened"), "{r}");
         let plain = ask(
             &mut k,
@@ -2288,8 +2302,11 @@ mod tests {
         for g in &sats {
             let rc = g["from_centre_kpc"].as_f64().unwrap();
             // On orbits now (GH2): a satellite can swing out past r200 to
-            // its farthest point (the splashback radius, about 1.5 r200).
-            assert!(rc <= r200 * 1.5, "{g}");
+            // its farthest point. Bound satellites reach about 2.5 r200
+            // (Gill et al. 2005, MNRAS 356, 1327); the splashback radius,
+            // about 1.5 r200, is where most turn round, not the limit.
+            // Alex chose 2.5 on 10 Dec 2026.
+            assert!(rc <= r200 * 2.5, "{g}");
             // Quenched: no star formation once ram pressure has taken its gas.
             let infall = g["infall_gyr"].as_f64().unwrap();
             if let Some(q) = g["orbit"]["quenched_gyr"].as_f64() {
@@ -2298,8 +2315,14 @@ mod tests {
                     assert_eq!(g["sfr_msun_yr"].as_f64(), Some(0.0), "{g}");
                 }
             }
-            // Light time inside our halo is under a Myr.
-            assert!(g["lookback_myr"].as_f64().unwrap() < 1.0, "{g}");
+            // Light time inside our halo is its distance over c, a Myr per
+            // 307 kpc (we sit about 8 kpc from the centre, so allow 10 kpc).
+            let light = |kpc: f64| kpc * 3.2616e-3;
+            let lb = g["lookback_myr"].as_f64().unwrap();
+            assert!(
+                lb < light(rc + 10.0) && lb > light((rc - 10.0).max(0.0)) - 1.0e-6,
+                "{lb} Myr at {rc} kpc: {g}"
+            );
             if g["absolute"][0]["m_vega"].as_f64().unwrap() < -8.0 {
                 classical += 1;
             }

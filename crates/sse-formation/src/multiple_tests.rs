@@ -31,9 +31,17 @@ fn host_of(r: &crate::pipeline::SystemRun, a: &Address) -> Address {
 }
 
 /// A lone star has no list of discs: its disc and worlds are as before.
+/// The star count is pinned to one: unpinned, it is drawn, and a draw
+/// change once gave this seed a companion.
 #[test]
 fn a_lone_star_keeps_one_disc() {
-    let h = pinned("bx6-lone", 0, 1.0, &[]);
+    let mut man = Manifest::new("bx6-lone", system(0), crate::scenario::envelope());
+    man.star_pins = StarPins {
+        primary_mass: Some(1.0),
+        count: Some(1),
+        companions: vec![],
+    };
+    let h = FormationHistory::form(man).expect("forms");
     assert_eq!(h.stars.len(), 1);
     assert!(h.discs.is_empty());
     let r = run(h, Block::Modern);

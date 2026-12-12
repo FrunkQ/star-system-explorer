@@ -52,10 +52,16 @@ test("a grown system replays from its own record: disc, growth, the violent phas
       const mRun = mainWorlds.reduce((a, w) => a + w.mass_earth, 0);
       assert.ok(Math.abs(mEnd - mRun) / mRun < 0.15, `${seed}: mass ${mEnd} against ${mRun}`);
     }
-    // A rogue planet leaves: first light throws two out.
-    const fl = await s.runFormation({ seed: "first light" });
-    assert.ok(fl.ok);
-    const m = replayModel(fl.result);
+    // A rogue planet leaves. Whether a run throws one out is drawn (3 of 16 "first light" seeds, 10 Dec): the first
+    // that does.
+    let m: ReturnType<typeof replayModel> | null = null;
+    for (let i = 1; i <= 40 && !m; i++) {
+      const fl = await s.runFormation({ seed: i === 1 ? "first light" : `first light ${i}` });
+      assert.ok(fl.ok);
+      const mi = replayModel(fl.result);
+      if (mi.bodies.some((b) => b.gone?.how === "ejected")) m = mi;
+    }
+    assert.ok(m, "a run among forty throws a world out");
     const rogue = m.bodies.find((b) => b.gone?.how === "ejected")!;
     assert.ok(rogue && m.events.some((e) => e.kind === "ejected" && /rogue planet/.test(e.text)));
     assert.ok(!replayAt(m, rogue.gone!.t_myr * 1.01).bodies.some((b) => b.id === rogue.id));

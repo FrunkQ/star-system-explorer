@@ -17,7 +17,7 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
-export type { CalendarRead, ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
 export { declineRequest, benchRef, readable } from "./physics-edit.ts";
 export * from "./changes.ts";
@@ -320,3 +320,4 @@ export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/fac
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
 export { SHIP_DESIGN_FORMAT, designRefOf, aboardOf, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
+export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";

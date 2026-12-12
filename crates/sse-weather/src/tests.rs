@@ -345,9 +345,18 @@ fn earth_storms_fall_in_the_right_latitudes() {
         .filter(|s| s.kind == "tropical-cyclone")
         .collect();
     let cy: Vec<_> = all.iter().filter(|s| s.kind == "cyclone").collect();
+    // The count a year, averaged over three years: one year's count is a
+    // binomial draw with a spread of about 10 around this fixture's mean of
+    // about 131, too close to the band's top for one year to decide it (found
+    // at the draw change, 6 Dec 2026; the fixture's mean sits above the pack's
+    // 80 a year, which is the weather owner's to look at).
+    let three = year_of_systems(&e, 3 * 365)
+        .iter()
+        .filter(|s| s.kind == "tropical-cyclone")
+        .count();
     assert!(
-        (40..140).contains(&tc.len()),
-        "tropical cyclones a year: {}",
+        (120..420).contains(&three),
+        "tropical cyclones in three years: {three} (one year: {})",
         tc.len()
     );
     assert!(tc.iter().all(|s| (5.0..35.0).contains(&s.lat_deg.abs())));

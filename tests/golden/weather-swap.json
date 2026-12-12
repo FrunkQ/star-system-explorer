@@ -6,8 +6,8 @@
   },
   "swap": [
     "Weather block sse.weather.rules 1 (rule) -> sse.weather.zonal-ebm 1 (simulated).",
-    "Earth: cloud 0.64 -> 0.64 (+0.00, within tolerance of ±0.10).",
-    "Earth: rain 0.838 -> 0.838 m/yr (+0 %, within tolerance of ±25 %).",
+    "Earth: cloud 0.65 -> 0.65 (+0.00, within tolerance of ±0.10).",
+    "Earth: rain 0.844 -> 0.844 m/yr (+0 %, within tolerance of ±25 %).",
     "Locked temperate world: cloud 0.22 -> 0.22 (+0.00, within tolerance of ±0.10).",
     "Locked temperate world: rain 0.118 -> 0.118 m/yr (+0 %, within tolerance of ±25 %).",
     "Mars: cloud 0.03 -> 0.03 (+0.00, within tolerance of ±0.10).",
@@ -24,14 +24,14 @@
   ],
   "worlds": [
     {
-      "climate": "da7b88df381a8a895570126274983d8e345fdde01c9ff8805ee8476b4ad9d746",
+      "climate": "d967e260635951cca035487327e2d5864a7a72c52b454624014934515fe4cef2",
       "cloud": [
-        0.6430504208803651,
-        0.6430504208803651
+        0.649677595372258,
+        0.649677595372258
       ],
       "precip_m_yr": [
-        0.8384967288499909,
-        0.8384967288499909
+        0.8441959356576679,
+        0.8441959356576679
       ],
       "within": true,
       "world": "Earth"
@@ -76,27 +76,27 @@
       "world": "Titan"
     },
     {
-      "climate": "d4e8dbcd01341bb36a4bc360a37c1548e69e8d7006dde1e48cf70bb47b180f76",
+      "climate": "9ed448277d4db9ab006e8425feb26cd92614caa670f3abd35c5d847ecb10572e",
       "cloud": [
-        0.22222743124432567,
-        0.22222743124432567
+        0.222063832805024,
+        0.222063832805024
       ],
       "precip_m_yr": [
-        0.11821975497695351,
-        0.11821975497695351
+        0.11822190934411238,
+        0.11822190934411238
       ],
       "within": true,
       "world": "Locked temperate world"
     },
     {
-      "climate": "125977ca378d4b74face591ab375ba59b03c4972305e06318469827d8b3c36a0",
+      "climate": "84cf1ccb2417d6dae8b396c4de47a37d1b99ab71eaf4f192c5c6cceaa8a94b9d",
       "cloud": [
-        0.685532004691227,
-        0.685532004691227
+        0.7079503276296203,
+        0.7079503276296203
       ],
       "precip_m_yr": [
-        0.8188334468419662,
-        0.8188334468419662
+        0.8442755141389062,
+        0.8442755141389062
       ],
       "within": true,
       "world": "Fast-spinning Earth"

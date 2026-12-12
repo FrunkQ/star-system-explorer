@@ -13628,6 +13628,109 @@
             "equation": {
               "examples": [
                 {
+                  "L": 9377560.975609755,
+                  "beta": 0.59,
+                  "tau": 768960.0,
+                  "u": 5.0
+                },
+                {
+                  "L": 3844800.0,
+                  "beta": 0.0,
+                  "tau": 768960.0,
+                  "u": -5.0
+                },
+                {
+                  "L": 0.0,
+                  "beta": 0.59,
+                  "tau": 768960.0,
+                  "u": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Rain inland is not only sea water blown in: the land evaporates much of what falls on it, and the wind carries that on to fall again further in. So continents dry out slowly away from the sea, over thousands of kilometres, not all at once.",
+                "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta)."
+              },
+              "formula": "L = abs(u) * tau / (1 - beta)",
+              "inputs": {
+                "beta": {
+                  "kind": "model.land_recycled_share",
+                  "name": "share of land rain evaporated again",
+                  "unit": "1"
+                },
+                "tau": {
+                  "kind": "model.vapour_residence_time",
+                  "name": "time vapour stays in the air",
+                  "unit": "s"
+                },
+                "u": {
+                  "kind": "weather.wind_speed_10m",
+                  "name": "wind near the ground",
+                  "unit": "m/s"
+                }
+              },
+              "name": "How far inland the sea's moisture reaches",
+              "outputs": {
+                "L": {
+                  "kind": "surface.moisture_reach",
+                  "name": "distance inland over which the sea's moisture falls to 1/e",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+                "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
+                "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
+              }
+            },
+            "id": "sse.surface.moisture_reach",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "wind_speed_10m"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "moisture_reach"
+              }
+            ],
+            "params": [
+              {
+                "default": 768960.0,
+                "description": "time water vapour stays in the air between evaporating and falling, s: 8.9 days, Earth's global mean (van der Ent and Tuinenburg 2017). A value read off Earth's air: the world's own column water over its rain would replace it",
+                "letter": "tau",
+                "param": "vapour_residence_time",
+                "range": [
+                  43200.0,
+                  5184000.0
+                ]
+              },
+              {
+                "default": 0.59,
+                "description": "share of the rain on land that evaporates from it again and so is carried on, 0 to 1: 0.59 on Earth's land (Oki and Kanae 2006: 65,500 of 111,000 km3 a year). A value read off Earth's land: the climate's own land column would replace it",
+                "letter": "beta",
+                "param": "land_recycled_share",
+                "range": [
+                  0.0,
+                  0.95
+                ]
+              }
+            ],
+            "references": [
+              "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+              "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
+              "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
+              "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
+            ],
+            "shown": "L = |u| τ / (1 − β)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "d": 0.0,
                   "f": 0.0,
                   "k": 2.5,
@@ -38643,7 +38746,7 @@
                   "M": 2.783773818977271e+30,
                   "P": 5.0,
                   "Peq": 0.0019,
-                  "Pn": 0.25067910414707323,
+                  "Pn": 0.25162791572793636,
                   "dm": 1.988409870698051e+27,
                   "rm": 25000.0
                 },
@@ -38652,7 +38755,7 @@
                   "M": 2.783773818977271e+30,
                   "P": 5.0,
                   "Peq": 0.0019,
-                  "Pn": 0.0019,
+                  "Pn": 0.002147624701519508,
                   "dm": 5.965229612094153e+29,
                   "rm": 25000.0
                 },
@@ -38661,16 +38764,16 @@
                   "M": 2.783773818977271e+30,
                   "P": 0.001,
                   "Peq": 0.0019,
-                  "Pn": 0.001,
+                  "Pn": 0.0010034095866913167,
                   "dm": 1.988409870698051e+27,
                   "rm": 25000.0
                 }
               ],
               "explain": {
                 "curious": "Each lump of gas that lands carries the spin it had orbiting at the edge of the field. About a tenth of the Sun's mass is enough to spin a dead pulsar up to hundreds of turns a second.",
-                "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), so the star's spin angular momentum 2πI/P grows by that times the mass swallowed, until the period reaches the equilibrium one; a star already faster than equilibrium is not spun up (its slowing by the propeller effect is left to the dipole braking). Values from memory, unverified until the paper search is redone."
+                "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), but the field threading the disc beyond r_m pulls back as the star nears co-rotation: the torque falls with the fastness ω/ω_K(r_m) = P_eq/P and turns over at equilibrium (Ghosh and Lamb 1979, with the critical fastness taken at co-rotation, the same edge as P_eq). Integrated over the mass swallowed, the spin relaxes exponentially towards equilibrium with an e-folding mass of J_eq / √(G M r_m), about a tenth of a solar mass for a millisecond pulsar, so it never overshoots; a star faster than equilibrium (when the feed weakens and r_m moves out) is spun down towards it (the Roche-lobe decoupling of Tauris 2012). Values from memory, unverified until the paper search is redone."
               },
-              "formula": "J = 2 * pi * I / P\nPn = if P < Peq then P else max(Peq, 2 * pi * I / (J + dm * sqrt(G * M * rm)))",
+              "formula": "J = 2 * pi * I / P\nJe = 2 * pi * I / Peq\nl = sqrt(G * M * rm)\nPn = 2 * pi * I / (Je + (J - Je) * exp(-dm * l / Je))",
               "inputs": {
                 "G": {
                   "kind": "constant.G",
@@ -38719,7 +38822,7 @@
               "source": {
                 "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
                 "url": "https://doi.org/10.1086/157498",
-                "where": "the material torque"
+                "where": "the material torque and the fastness"
               }
             },
             "id": "sse.remnant.accretion_spin_up",
@@ -38771,9 +38874,154 @@
             ],
             "references": [
               "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296. https://doi.org/10.1086/157498",
-              "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0"
+              "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0",
+              "Tauris, T. M. 2012, Spin-down of radio millisecond pulsars at genesis, Science 335, 561: as the feed fades the disc edge moves out and the pulsar is spun down towards the new equilibrium. https://doi.org/10.1126/science.1216355"
             ],
-            "shown": "J' = 2πI/P + Δm √(G M r_m),  P' = max(P_eq, 2πI / J')",
+            "shown": "dJ/dm = √(G M r_m) (1 − J / J_eq),  J_eq = 2πI / P_eq:  J' = J_eq + (J − J_eq) e^(−Δm √(G M r_m) / J_eq),  P' = 2πI / J'",
+            "version": "2.0.0"
+          },
+          {
+            "constants": {
+              "G": "constants/G",
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 1.8e+38,
+                  "M": 2.783773818977271e+30,
+                  "Md": 63008906592961.79,
+                  "Pgw": 0.0013941428788416365,
+                  "rm": 12400.0
+                },
+                {
+                  "I": 1.8e+38,
+                  "M": 2.783773818977271e+30,
+                  "Md": 945133598894426.9,
+                  "Pgw": 0.0008111273267061666,
+                  "rm": 12400.0
+                },
+                {
+                  "I": 1.8e+38,
+                  "M": 2.783773818977271e+30,
+                  "Md": 6300890659296.179,
+                  "Pgw": 0.002059944181430352,
+                  "rm": 25000.0
+                }
+              ],
+              "explain": {
+                "curious": "A spinning neutron star that is very slightly lopsided sends out gravitational waves, and they carry spin away. The faster it spins the harder they brake it, so gas can only spin it up to about 700 turns a second.",
+                "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty et al. 2003). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
+              },
+              "formula": "K = 32 / 5 * G * I^2 * eps^2 / c^5\nOm = (Md * sqrt(G * M * rm) / K)^(1/5)\nPgw = 2 * pi / Om",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "I": {
+                  "kind": "body.moment_of_inertia",
+                  "name": "moment of inertia",
+                  "unit": "kg m2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass",
+                  "unit": "kg"
+                },
+                "Md": {
+                  "kind": "debris.accretion_rate",
+                  "name": "gas it keeps each second",
+                  "unit": "kg/s"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "eps": {
+                  "kind": "model.ellipticity",
+                  "name": "how lopsided the crust is",
+                  "unit": "1"
+                },
+                "rm": {
+                  "kind": "remnant.magnetospheric_radius",
+                  "name": "where the field stops the disc",
+                  "unit": "m"
+                }
+              },
+              "name": "The fastest an accreting neutron star can be spun before its gravitational waves take the spin away as fast as the gas brings it",
+              "outputs": {
+                "Pgw": {
+                  "kind": "remnant.equilibrium_period",
+                  "name": "spin period where the waves' torque matches the gas's",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Bildsten, L. 1998, ApJL 501, L89",
+                "url": "https://doi.org/10.1086/311440",
+                "where": "the torque balance"
+              }
+            },
+            "id": "sse.remnant.gravitational_wave_spin_limit",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "moment_of_inertia"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              },
+              {
+                "letter": "rm",
+                "port": "magnetospheric_radius"
+              },
+              {
+                "letter": "Md",
+                "port": "accretion_rate"
+              }
+            ],
+            "models": {
+              "eps": {
+                "grade": "fitted",
+                "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty et al. 2003): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9",
+                "value": 3e-9
+              }
+            },
+            "outputs": [
+              {
+                "letter": "Pgw",
+                "port": "limit_period"
+              }
+            ],
+            "positive": [
+              {
+                "port": "moment_of_inertia",
+                "says": "moment of inertia"
+              },
+              {
+                "port": "mass",
+                "says": "mass"
+              },
+              {
+                "port": "magnetospheric_radius",
+                "says": "magnetospheric radius"
+              },
+              {
+                "port": "accretion_rate",
+                "says": "accretion rate"
+              }
+            ],
+            "references": [
+              "Bildsten, L. 1998, Gravitational radiation and rotation of accreting neutron stars, ApJL 501, L89: an accreting star's slightly lopsided crust radiates gravitational waves whose torque, rising as the spin to the fifth power, balances the accretion torque. https://doi.org/10.1086/311440",
+              "Chakrabarty, D., Morgan, E. H., Muno, M. P. et al. 2003, Nuclear-powered millisecond pulsars and the maximum spin frequency of neutron stars, Nature 424, 42: accreting neutron stars spin no faster than about 730 Hz. https://doi.org/10.1038/nature01732",
+              "Woan, G., Pitkin, M. D., Haskell, B., Jones, D. I. and Lasky, P. D. 2018, Evidence for a minimum ellipticity in millisecond pulsars, ApJL 863, L40. https://doi.org/10.3847/2041-8213/aad86a"
+            ],
+            "shown": "N_gw = (32/5) G I² ε² Ω⁵ / c⁵ = Ṁ √(G M r_m):  P_gw = 2π (Ṁ √(G M r_m) / ((32/5) G I² ε² / c⁵))^(−1/5)",
             "version": "1.0.0"
           },
           {
@@ -56880,6 +57128,20 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.moisture_reach",
         "range": null
       },
       {

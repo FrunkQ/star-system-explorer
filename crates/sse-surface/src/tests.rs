@@ -222,6 +222,7 @@ fn tides_lock_close_worlds() {
         a_au: 1.0,
         e: 0.0,
         host_msun: 1.0,
+        angles: None,
     };
     assert!(lock_time_gyr(&b, &o, &s.tide) > 100.0);
     let close = Orbit {
@@ -302,6 +303,7 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
         a_au: 0.002_57,
         e: 0.055,
         host_msun: 3.0e-6,
+        angles: None,
     });
     b.star_au = Some(1.0);
     let e = envelope(&s, &b);
@@ -362,4 +364,37 @@ fn grown_giants_carry_their_own_heat() {
         now > t_surface_at(&s, &cold, cold.age_gyr),
         "own heat warms it today too"
     );
+}
+
+/// Re-roll fault F5: starlight is known outside a physics call too (the
+/// shipped sheet's L_sun), so a giant's own heat adds to its starlight
+/// instead of the glow falling back to the warmer of the two.
+#[test]
+fn starlight_is_known_outside_a_physics_call() {
+    let s = settings();
+    let mut b = sse_formation::scenario::solar_patch()
+        .into_iter()
+        .flatten()
+        .take(12)
+        .flat_map(|h| {
+            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
+            bodies_of(&run, &s)
+        })
+        .last()
+        .expect("a world");
+    assert!(
+        sse_physics::now().is_none(),
+        "this test runs outside a call"
+    );
+    let light = crate::starlight::starlight_w_m2(&b, b.age_gyr).expect("starlight known");
+    assert!(light > 0.0, "{light}");
+    // Grown on into a Jupiter: its own heat and its starlight add as
+    // fluxes, so it glows warmer than either alone gives.
+    b.deep_envelope = true;
+    b.mass_earth = 317.8;
+    b.radius_earth = 11.21;
+    let g = crate::giant_field::glow_k;
+    let both = g(&b, 0.3, b.age_gyr, true).expect("glows");
+    let lit = g(&b, 0.3, b.age_gyr, false).expect("starlight alone glows");
+    assert!(both > lit, "{both} K with own heat, {lit} K without");
 }

@@ -197,8 +197,19 @@ fn solar_neighbourhood_statistics() {
     let got = b.iter().filter(|s| s.mass_msun > 1.0).count() as f64 / b.len() as f64;
     let se = (want * (1.0 - want) / b.len() as f64).sqrt();
     assert!((got - want).abs() < 4.0 * se, "{got} {want}");
+    // The volume's total mass is the cohort budget, within its own sampling
+    // noise: the count is Poisson and each mass an IMF draw, so the sum's
+    // relative standard error is sqrt(sum m^2) / sum m (about 1.6% here; a
+    // fixed 1% band sat inside one standard error).
     let mass: f64 = b.iter().map(|s| s.mass_msun).sum();
-    assert!((mass / cond.expected_systems / cond.mean_birth_mass_msun - 1.0).abs() < 0.01);
+    let mass_se = b
+        .iter()
+        .map(|s| s.mass_msun * s.mass_msun)
+        .sum::<f64>()
+        .sqrt()
+        / mass;
+    let off = mass / cond.expected_systems / cond.mean_birth_mass_msun - 1.0;
+    assert!(off.abs() < 4.0 * mass_se, "{off} against se {mass_se}");
 
     // Birth environment: C/O rises with [Fe/H]; Al-26 mostly below the Sun's.
     let rich: Vec<f64> = b.iter().filter(|s| s.feh > 0.1).map(|s| s.c_o).collect();

@@ -16,7 +16,11 @@ test("the drawn Cepheid is the kernel's at every sample's date", () => {
   const one = curves[0].stars[0];
   const p = pulseFrom(one);
   assert.ok(p, "Delta Cephei pulsates");
-  assert.equal(pulseLine(p), "Pulsating: helium valve, 5.4 days");
+  // Delta Cephei's numbers ring in the fundamental (5.4 days) or the first overtone (about 0.7 of it), which mode drawn
+  // from the star's key; the line must name the valve and the period the kernel rang it at.
+  const days = one.light_curve.period_s / 86400;
+  assert.ok(Math.abs(days - 5.4) < 0.1 || Math.abs(days - 3.8) < 0.1, `fundamental or first overtone (${days} days)`);
+  assert.equal(pulseLine(p), `Pulsating: helium valve, ${days.toFixed(1)} days`);
   const samples = one.samples as { t_s: number; light: number; radius: number; teff: number }[];
   assert.ok(samples.length >= 5);
   let lo = Infinity;

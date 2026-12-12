@@ -239,6 +239,7 @@ impl Kernel {
     }
 
     pub(crate) fn export_chronicle(&mut self) -> Result<Response, Response> {
+        let build = self.stamp.clone();
         let u = self.universe()?;
         let events: Vec<serde_json::Value> = u
                     .chronicle
@@ -263,6 +264,8 @@ impl Kernel {
             export: serde_json::json!({
                 "format": adopt::EXPORT_FORMAT,
                 "kernel_version": KERNEL_VERSION,
+                "build": build,
+                "generator_epoch": sse_core::GENERATOR_EPOCH,
                 "root": u.root.to_string(),
                 "seed": u.seed_text,
                 "manifest_id": manifest_id,
@@ -340,6 +343,8 @@ impl Kernel {
                 .hex(),
             manifest_id: u.manifest().id().hex(),
             stack_matches,
+            made_build: ex["build"].as_str().map(str::to_string),
+            made_epoch: ex["generator_epoch"].as_u64().map(|e| e as u32),
         };
         self.universe = Some(u);
         Ok(r)

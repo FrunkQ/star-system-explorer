@@ -306,14 +306,25 @@ impl Disc {
     }
 
     /// Fraction of the gas inside `r` at t = 0: 1 - exp(-r / rc0) for gamma = 1,
-    /// renormalised for a circumbinary cavity.
-    fn cum(&self, r: f64) -> f64 {
+    /// renormalised for a circumbinary cavity. Solids were claimed by the same
+    /// profile, so it also places a band's solids by radius.
+    pub fn cum(&self, r: f64) -> f64 {
         let rc = self.params.rc0;
         let a = m::exp(-self.params.inner_edge / rc);
         if r <= self.params.inner_edge {
             return 0.0;
         }
+        if r / rc > 700.0 {
+            return 1.0;
+        }
         (a - m::exp(-r / rc)) / a
+    }
+
+    /// The radius inside which a share `c` (0 to 1) of the t = 0 gas lies: `cum`'s inverse.
+    pub fn radius_at_share(&self, c: f64) -> f64 {
+        let rc = self.params.rc0;
+        let a = m::exp(-self.params.inner_edge / rc);
+        -rc * m::ln((a * (1.0 - c.clamp(0.0, 1.0 - 1e-12))).max(1e-300))
     }
 
     /// Claim the budgets into bands at t = 0, exactly: each band takes the floor

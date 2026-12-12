@@ -351,6 +351,8 @@ const STEP_STRAIN = 0.05;
 const MAX_HALVINGS = 8;
 const RESCALE = 64;
 const NUDGE_M = 1;
+/** Each step's Jacobian nudge, m (kernel `STEP_NUDGE_M`: a metre read the near-storm wind's rounding as strain). */
+const STEP_NUDGE_M = 100;
 
 /** One generation at a place, as the kernel's `Generation`. */
 export interface Generation {
@@ -556,13 +558,13 @@ export class Carrier {
 
   private stepWithJacobian(p: V3, t: number, h: number): [V3, [number, number], [number, number]] {
     const a = this.a;
-    const d = NUDGE_M / a;
+    const d = STEP_NUDGE_M / a;
     const [la, lo] = latLon(p);
     const [e, nn] = frame(la, lo);
     const p1 = this.step(p, t, -h);
     const pe = this.step(norm(axpy(p, d, e)), t, -h);
     const pn = this.step(norm(axpy(p, d, nn)), t, -h);
-    const tg = (q: V3) => tangent(p1, q, a).map((v) => v / NUDGE_M) as [number, number];
+    const tg = (q: V3) => tangent(p1, q, a).map((v) => v / STEP_NUDGE_M) as [number, number];
     return [p1, tg(pe), tg(pn)];
   }
 

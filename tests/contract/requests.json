@@ -1813,7 +1813,7 @@
  {
   "op": "adopt",
   "formation": {
-   "seed": "kernel-form-6",
+   "seed": "kernel-form-200",
    "system": "u:kestrel/sys:40",
    "star_pins": {
     "primary_mass": 1.0

@@ -43,7 +43,8 @@ test("the five example worlds through life_view, drawn and read as designed", as
       assert.ok(web.links.some((l) => l.to === n.guild.id && !l.recycle), `${n.guild.plain_name} eats something`);
     }
     const et = scanTiers(earth.signatures);
-    assert.match(et[0]!.lines[0]!, /green/);
+    // Under a Sun-like star land plants are green, yellow-green or red-brown, which drawn from the biosphere's key.
+    assert.match(et[0]!.lines[0]!, /green|red-brown/);
     assert.match(et[1]!.lines.join(" "), /life candidate, confidence 99%/);
     assert.match(et[3]!.lines.join(" "), /fossils: abundant/);
     assert.match(carbonWords(7.98e16), /^8\.0 × 10¹⁶ g C\/yr$/);

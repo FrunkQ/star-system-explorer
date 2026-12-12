@@ -1495,7 +1495,7 @@
   },
   {
    "id": "sse.remnant.accretion_spin_up",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -1548,12 +1548,13 @@
    ],
    "references": [
     "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296. https://doi.org/10.1086/157498",
-    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0"
+    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0",
+    "Tauris, T. M. 2012, Spin-down of radio millisecond pulsars at genesis, Science 335, 561: as the feed fades the disc edge moves out and the pulsar is spun down towards the new equilibrium. https://doi.org/10.1126/science.1216355"
    ],
-   "shown": "J' = 2πI/P + Δm √(G M r_m),  P' = max(P_eq, 2πI / J')",
+   "shown": "dJ/dm = √(G M r_m) (1 − J / J_eq),  J_eq = 2πI / P_eq:  J' = J_eq + (J − J_eq) e^(−Δm √(G M r_m) / J_eq),  P' = 2πI / J'",
    "equation": {
     "name": "How much a neutron star spins up as it swallows gas",
-    "formula": "J = 2 * pi * I / P\nPn = if P < Peq then P else max(Peq, 2 * pi * I / (J + dm * sqrt(G * M * rm)))",
+    "formula": "J = 2 * pi * I / P\nJe = 2 * pi * I / Peq\nl = sqrt(G * M * rm)\nPn = 2 * pi * I / (Je + (J - Je) * exp(-dm * l / Je))",
     "inputs": {
      "P": {
       "kind": "remnant.spin_period",
@@ -1601,11 +1602,11 @@
     "source": {
      "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
      "url": "https://doi.org/10.1086/157498",
-     "where": "the material torque"
+     "where": "the material torque and the fastness"
     },
     "explain": {
      "curious": "Each lump of gas that lands carries the spin it had orbiting at the edge of the field. About a tenth of the Sun's mass is enough to spin a dead pulsar up to hundreds of turns a second.",
-     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), so the star's spin angular momentum 2πI/P grows by that times the mass swallowed, until the period reaches the equilibrium one; a star already faster than equilibrium is not spun up (its slowing by the propeller effect is left to the dipole braking). Values from memory, unverified until the paper search is redone."
+     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), but the field threading the disc beyond r_m pulls back as the star nears co-rotation: the torque falls with the fastness ω/ω_K(r_m) = P_eq/P and turns over at equilibrium (Ghosh and Lamb 1979, with the critical fastness taken at co-rotation, the same edge as P_eq). Integrated over the mass swallowed, the spin relaxes exponentially towards equilibrium with an e-folding mass of J_eq / √(G M r_m), about a tenth of a solar mass for a millisecond pulsar, so it never overshoots; a star faster than equilibrium (when the feed weakens and r_m moves out) is spun down towards it (the Roche-lobe decoupling of Tauris 2012). Values from memory, unverified until the paper search is redone."
     },
     "examples": [
      {
@@ -1615,7 +1616,7 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 1.988409870698051e+27,
-      "Pn": 0.25067910414707323
+      "Pn": 0.25162791572793636
      },
      {
       "P": 5.0,
@@ -1624,7 +1625,7 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 5.965229612094153e+29,
-      "Pn": 0.0019
+      "Pn": 0.002147624701519508
      },
      {
       "P": 0.001,
@@ -1633,7 +1634,151 @@
       "rm": 25000.0,
       "Peq": 0.0019,
       "dm": 1.988409870698051e+27,
-      "Pn": 0.001
+      "Pn": 0.0010034095866913167
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.gravitational_wave_spin_limit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "magnetospheric_radius",
+     "letter": "rm"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "limit_period",
+     "letter": "Pgw"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "c": "constants/c"
+   },
+   "models": {
+    "eps": {
+     "value": 3e-09,
+     "grade": "fitted",
+     "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty et al. 2003): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9"
+    }
+   },
+   "positive": [
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "magnetospheric_radius",
+     "says": "magnetospheric radius"
+    },
+    {
+     "port": "accretion_rate",
+     "says": "accretion rate"
+    }
+   ],
+   "references": [
+    "Bildsten, L. 1998, Gravitational radiation and rotation of accreting neutron stars, ApJL 501, L89: an accreting star's slightly lopsided crust radiates gravitational waves whose torque, rising as the spin to the fifth power, balances the accretion torque. https://doi.org/10.1086/311440",
+    "Chakrabarty, D., Morgan, E. H., Muno, M. P. et al. 2003, Nuclear-powered millisecond pulsars and the maximum spin frequency of neutron stars, Nature 424, 42: accreting neutron stars spin no faster than about 730 Hz. https://doi.org/10.1038/nature01732",
+    "Woan, G., Pitkin, M. D., Haskell, B., Jones, D. I. and Lasky, P. D. 2018, Evidence for a minimum ellipticity in millisecond pulsars, ApJL 863, L40. https://doi.org/10.3847/2041-8213/aad86a"
+   ],
+   "shown": "N_gw = (32/5) G I² ε² Ω⁵ / c⁵ = Ṁ √(G M r_m):  P_gw = 2π (Ṁ √(G M r_m) / ((32/5) G I² ε² / c⁵))^(−1/5)",
+   "equation": {
+    "name": "The fastest an accreting neutron star can be spun before its gravitational waves take the spin away as fast as the gas brings it",
+    "formula": "K = 32 / 5 * G * I^2 * eps^2 / c^5\nOm = (Md * sqrt(G * M * rm) / K)^(1/5)\nPgw = 2 * pi / Om",
+    "inputs": {
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "rm": {
+      "kind": "remnant.magnetospheric_radius",
+      "unit": "m",
+      "name": "where the field stops the disc"
+     },
+     "Md": {
+      "kind": "debris.accretion_rate",
+      "unit": "kg/s",
+      "name": "gas it keeps each second"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     },
+     "eps": {
+      "kind": "model.ellipticity",
+      "unit": "1",
+      "name": "how lopsided the crust is"
+     }
+    },
+    "outputs": {
+     "Pgw": {
+      "kind": "remnant.equilibrium_period",
+      "unit": "s",
+      "name": "spin period where the waves' torque matches the gas's"
+     }
+    },
+    "source": {
+     "text": "Bildsten, L. 1998, ApJL 501, L89",
+     "url": "https://doi.org/10.1086/311440",
+     "where": "the torque balance"
+    },
+    "explain": {
+     "curious": "A spinning neutron star that is very slightly lopsided sends out gravitational waves, and they carry spin away. The faster it spins the harder they brake it, so gas can only spin it up to about 700 turns a second.",
+     "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty et al. 2003). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 12400.0,
+      "Md": 63008906592961.79,
+      "Pgw": 0.0013941428788416365
+     },
+     {
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 12400.0,
+      "Md": 945133598894426.9,
+      "Pgw": 0.0008111273267061666
+     },
+     {
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Md": 6300890659296.179,
+      "Pgw": 0.002059944181430352
      }
     ]
    }

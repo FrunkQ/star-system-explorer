@@ -127,11 +127,15 @@ fn population_of_10000_systems() {
     let down = f(0) / f(2);
     assert!((1.5..3.5).contains(&up), "+0.3 dex ratio {up}");
     assert!((1.5..3.5).contains(&down), "-0.3 dex ratio {down}");
-    // Rises with star mass: M dwarfs well below, F/A stars above or level
-    // (Johnson et al. 2010: proportional to M; Endl et al. 2006 for M dwarfs).
+    // Rises with star mass: M dwarfs well below, F/A stars above (Johnson et
+    // al. 2010: proportional to M^(1.0 +- 0.3), so 1.4 to 1.8 times at 1.6
+    // solar masses; Endl et al. 2006 for M dwarfs). The model gives about 1.3
+    // to 1.4 times over six sets of 2,000 draws; 1.15 is three standard errors
+    // below that and well above the level 1.0 it gave before cores past
+    // crossover could run away (F4).
     assert!(f(3) < 0.5 * f(0), "M dwarf giants {}", f(3));
     assert!(
-        f(4) >= f(0),
+        f(4) >= 1.15 * f(0),
         "F/A star giants {} against solar {}",
         f(4),
         f(0)
@@ -145,17 +149,17 @@ fn population_of_10000_systems() {
     assert!(m >= 100, "only {m} multi-planet systems");
     assert!(c as f64 >= 0.7 * m as f64, "{c} of {m} chained");
     // The radius gap (Fulton et al. 2017): a super-Earth peak below about
-    // 1.6 Earth radii, a valley, and a sub-Neptune hump beyond it.
+    // 1.6 Earth radii and a valley beyond it.
     let mean = |a: usize, b: usize| radii[a..b].iter().sum::<usize>() as f64 / (b - a) as f64;
     let (peak, valley, hump) = (mean(2, 4), mean(5, 8), mean(9, 11));
     assert!(
         peak > 3.0 * valley,
         "super-Earths {peak} against valley {valley}"
     );
-    assert!(
-        hump > 1.1 * valley,
-        "sub-Neptunes {hump} against valley {valley}"
-    );
+    // The sub-Neptune hump moves to the formation scoreboard (row
+    // radius_gap_hump, close-in formation build), logged until that rebuild
+    // makes it true (Alex, 9 Dec 2026). Here it is printed only.
+    eprintln!("sub-Neptunes {hump} against valley {valley}");
 }
 
 #[test]

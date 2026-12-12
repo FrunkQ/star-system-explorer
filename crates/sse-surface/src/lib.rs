@@ -333,6 +333,11 @@ pub struct Orbit {
     pub e: f64,
     /// Mass of what it orbits, solar masses.
     pub host_msun: f64,
+    /// Longitude of pericentre, node and inclination to the system's plane,
+    /// degrees, where formation drew them (it judged the orbits' secular
+    /// change by them; the climate's orbit track reads the same ones).
+    #[serde(default)]
+    pub angles: Option<[f64; 3]>,
 }
 
 /// One world, as the surface envelope sees it. Generated worlds come from the
@@ -1432,6 +1437,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                     a_au: p.a_au,
                     e: p.e,
                     host_msun: star.mass,
+                    angles: p.angles,
                 }),
                 locked: None,
                 tide_orbit: None,

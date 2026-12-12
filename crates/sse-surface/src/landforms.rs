@@ -23,7 +23,7 @@
 
 use crate::atlas::{direction, face_of, Atlas, TileKey, MATERIALS};
 use crate::ground::{Band, Character, GroundWorld, Sample, BEDFORMS, CRACKS};
-use crate::place_hash::{fnv1a32, fold, unit};
+use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::{BTreeMap, BTreeSet};
@@ -878,7 +878,7 @@ pub fn place(
 ) -> Result<Placement, String> {
     let atlas = world.atlas;
     let r_world = atlas.radius_m;
-    let seed = fnv1a32(&atlas_address(atlas));
+    let seed = atlas.place_seed();
     let site = to_dir(lat_deg, lon_deg);
     let (east, north) = frame(lat_deg, lon_deg);
     let floor = world.floor_m;

@@ -195,6 +195,16 @@ export interface GroundCharacterRead {
   rivers?: { id: number; joins?: number; state: string; style: string; liquid?: string; dry_for_myr?: number; slope: number; vertices: { lat_deg: number; lon_deg: number; z_m: number; bank_m: number; width_m: number; depth_m: number; channel_width_m: number; channel_depth_m: number; speed_m_s: number; heading_rad: number; discharge_m3_s: number; channel_discharge_m3_s: number; bed_grain_m: number; bed_moving: boolean }[] }[];
 }
 
+/** A kernel's identity (launch review 3.1): what made a save, a room or a postcard. */
+export interface KernelIdentity {
+  /** The crate version (0.1.0 on every build: not an identity, kept for packs' kernel ranges). */
+  version: string;
+  /** The build id: the SHA-256 of the kernel's wasm bytes, or the crate version where no host stamped one. */
+  build: string;
+  /** The generator epoch, which universe a seed makes; null from a kernel older than epochs. */
+  epoch: number | null;
+}
+
 export interface ViewSession {
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
@@ -302,7 +312,7 @@ export interface ViewSession {
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
   exportChronicle(): Promise<{ ok: true; export: Json } | { ok: false; code: string; message: string }>;
   /** Replace the open universe with a kept one (U10, kernel `import_chronicle`). */
-  importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean } | { ok: false; code: string; message: string }>;
+  importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean; made_build?: string; made_epoch?: number } | { ok: false; code: string; message: string }>;
   /** One world's life (U7, kernel `life_view`): a body of any system on the chart (L3, with `held`: what was held at today's value), or one of the example fixtures. GM only. */
   /** A world's life; with `dials`, a read-only what-if under other dial values (the kernel changes nothing). */
   lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }>;
@@ -538,7 +548,13 @@ export interface ViewSession {
   phaseAt(ask: { substance: string; p_pa: number; t_k: number }): Promise<{ ok: true; phase: string; why: string } | { ok: false; code: string; message: string }>;
   /** ER11a: a table baked from the physics in force (kernel `bake`, format `sse.table/1`), sized by the quality tier. Read only. */
   bake(ask: { table: string; subject?: Json; tier?: string }): Promise<{ ok: true; table: import("./table.ts").Table; kept: boolean } | { ok: false; code: string; message: string }>;
+  /**
+   * Which kernel this is, for "must match" checks (the room, postcards, status): its build id, the SHA-256 of the
+   * wasm bytes (launch review 3.1), else the crate version where no host stamped one.
+   */
   kernelVersion(): Promise<string>;
+  /** The kernel's identity: crate version, build id and generator epoch (which universe a seed makes). */
+  kernelIdentity(): Promise<KernelIdentity>;
   /** Derived values of a flow (read only; no event). */
   derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived> } | { ok: false; message: string }>;
   /** Why one derived quantity has its value. */
@@ -1601,7 +1617,7 @@ export class Session implements ViewSession {
    * saved with; the caller warns. A player's screen uses this to start from
    * the GM's reopened campaign.
    */
-  async importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean } | { ok: false; code: string; message: string }> {
+  async importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean; made_build?: string; made_epoch?: number } | { ok: false; code: string; message: string }> {
     let kernelForm: Json;
     try {
       kernelForm = unpackExport(doc);
@@ -1610,10 +1626,17 @@ export class Session implements ViewSession {
     }
     const r = await this.#call({ op: "import_chronicle", export: kernelForm });
     if (r.type !== "chronicle_imported") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const x = r as unknown as { state_hash: string; events: number | unknown[]; stack_matches: boolean };
+    const x = r as unknown as { state_hash: string; events: number | unknown[]; stack_matches: boolean; made_build?: string; made_epoch?: number };
     // A new universe in place of the old: whoever follows this one (the GM host) starts again from it.
     for (const l of [...this.#reopened]) l(doc);
-    return { ok: true, state_hash: String(x.state_hash), events: Array.isArray(x.events) ? x.events.length : Number(x.events), stack_matches: x.stack_matches !== false };
+    return {
+      ok: true,
+      state_hash: String(x.state_hash),
+      events: Array.isArray(x.events) ? x.events.length : Number(x.events),
+      stack_matches: x.stack_matches !== false,
+      ...(typeof x.made_build === "string" ? { made_build: x.made_build } : {}),
+      ...(typeof x.made_epoch === "number" ? { made_epoch: x.made_epoch } : {}),
+    };
   }
 
   async planRoute(ask: import("./route.ts").RouteAsk): Promise<{ ok: true; plan: import("./route.ts").RoutePlan } | { ok: false; code: string; message: string }> {
@@ -2283,7 +2306,12 @@ export class Session implements ViewSession {
   }
 
   async kernelVersion(): Promise<string> {
-    return (await this.#client.info()).kernel_version;
+    return (await this.kernelIdentity()).build;
+  }
+
+  async kernelIdentity(): Promise<KernelIdentity> {
+    const h = (await this.#client.info()) as { kernel_version: string; build?: string; generator_epoch?: number };
+    return { version: h.kernel_version, build: h.build ?? h.kernel_version, epoch: typeof h.generator_epoch === "number" ? h.generator_epoch : null };
   }
 
   device(): DeviceEdge | undefined {

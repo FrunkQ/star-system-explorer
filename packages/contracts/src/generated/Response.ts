@@ -15,7 +15,19 @@ import type { StackAdopted } from "./StackAdopted";
 import type { TierDef } from "./TierDef";
 import type { ValueChange } from "./ValueChange";
 
-export type Response = { "type": "hello", kernel_version: string, protocol: string, harness_version: string, draw_algorithm: string, ops: Array<OpInfo>, tiers: Array<TierDef>, } | { "type": "stack_loaded", stack_hash: string, flows: Array<string>, publishers: number, fictional_kinds: Array<string>, 
+export type Response = { "type": "hello", kernel_version: string, 
+/**
+ * The build id: the host's SHA-256 of the kernel's wasm bytes
+ * ([`crate::Kernel::set_stamp`]), else `sse-kernel <version>` where
+ * no host stamped it (native tests). The same string keys every kept
+ * result, so two builds never share one.
+ */
+build: string, 
+/**
+ * The generator epoch ([`sse_core::GENERATOR_EPOCH`]): which universe
+ * a seed makes. Raised whenever an existing golden answer moves.
+ */
+generator_epoch: number, protocol: string, harness_version: string, draw_algorithm: string, ops: Array<OpInfo>, tiers: Array<TierDef>, } | { "type": "stack_loaded", stack_hash: string, flows: Array<string>, publishers: number, fictional_kinds: Array<string>, 
 /**
  * Set when a universe is open and the stack changed: the change is
  * chronicled, so it moves the state hash and replays.
@@ -83,7 +95,19 @@ places?: unknown[],
  * facts (notes, links, tags, hidden), by count, and anything that
  * could not be written, in words.
  */
-record?: unknown, } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, } | { "type": "galaxy_charted", chart: unknown, } | { "type": "web_sliced", web: unknown, } | { "type": "sifted", scope: string, sifters: Array<string>, hits: unknown, audience?: string, skipped?: Array<string>, } | { "type": "window_viewed", view: unknown, } | { "type": "route_planned", plan: unknown, } | { "type": "ship_at_world_read", report: unknown, } | { "type": "jump_mapped", report: unknown, } | { "type": "frames_made", frames: unknown, } | { "type": "caves_surveyed", caves: unknown, } | { "type": "ground_read", ground: unknown, } | { "type": "descent_planned", descent: unknown, } | { "type": "surface_surveyed", survey: unknown, } | { "type": "note_added", note_id: string, audience: "everyone" | "gm" | string[], 
+record?: unknown, } | { "type": "life_viewed", source: string, view: unknown, held?: Array<string>, } | { "type": "chronicle_exported", export: unknown, } | { "type": "chronicle_imported", root: string, events: number, head: string, state_hash: string, manifest_id: string, stack_matches: boolean, 
+/**
+ * The build that wrote the export (absent from exports made before
+ * builds had ids).
+ */
+made_build?: string, 
+/**
+ * The generator epoch the export was written under. Older than this
+ * kernel's: the campaign meets newer physics, and the app offers
+ * "keep as it was, or update" (docs/determinism.md). Newer: this
+ * build is older than the one that wrote it.
+ */
+made_epoch?: number, } | { "type": "galaxy_charted", chart: unknown, } | { "type": "web_sliced", web: unknown, } | { "type": "sifted", scope: string, sifters: Array<string>, hits: unknown, audience?: string, skipped?: Array<string>, } | { "type": "window_viewed", view: unknown, } | { "type": "route_planned", plan: unknown, } | { "type": "ship_at_world_read", report: unknown, } | { "type": "jump_mapped", report: unknown, } | { "type": "frames_made", frames: unknown, } | { "type": "caves_surveyed", caves: unknown, } | { "type": "ground_read", ground: unknown, } | { "type": "descent_planned", descent: unknown, } | { "type": "surface_surveyed", survey: unknown, } | { "type": "note_added", note_id: string, audience: "everyone" | "gm" | string[], 
 /**
  * The universe state hash: record activity never changes it.
  */

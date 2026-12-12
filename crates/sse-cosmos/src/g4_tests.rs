@@ -14,6 +14,7 @@ fn env<'a>(g: &'a Galaxy, d: &'a Disc) -> GalaxyEnvelope<'a> {
         seed: Seed::from_text("g4"),
         address: Address::universe("g4").unwrap(),
         remains: Default::default(),
+        texture: Default::default(),
     }
 }
 
