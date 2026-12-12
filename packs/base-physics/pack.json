@@ -13702,7 +13702,7 @@
                 "letter": "tau",
                 "param": "vapour_residence_time",
                 "range": [
-                  86400.0,
+                  43200.0,
                   5184000.0
                 ]
               },

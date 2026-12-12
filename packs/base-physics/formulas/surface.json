@@ -1446,7 +1446,7 @@
      "letter": "tau",
      "default": 768960.0,
      "range": [
-      86400.0,
+      43200.0,
       5184000.0
      ],
      "description": "time water vapour stays in the air between evaporating and falling, s: 8.9 days, Earth's global mean (van der Ent and Tuinenburg 2017). A value read off Earth's air: the world's own column water over its rain would replace it"
