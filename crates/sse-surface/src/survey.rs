@@ -74,6 +74,10 @@ pub struct SurveyOptions {
     /// top layer's trailing and leading faces; none when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plasma: Option<crate::top_layer::Plasma>,
+    /// L5: the world's kept vents (`vent` records read back by the kernel),
+    /// drawn in place of the generated ones at the same key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_vents: Vec<crate::vents::KeptVent>,
 }
 
 impl SurveyOptions {
@@ -383,8 +387,17 @@ fn chain(
     };
     let ly = layers(s, &e, seed, &atlas, &inp);
     let weathering = crate::weathering::weathering(body, &e, opts.star_distance_au);
+    // L5: the active vents, from the heat erupted at the date.
+    let vents = crate::vents::vents(
+        &s.vents,
+        &e.address,
+        seed,
+        &crate::vents::inputs(body, &e, &climate.climate.conditions, epoch_gyr),
+        &opts.kept_vents,
+    );
     let atlas = atlas
         .with_layers(ly)
+        .with_vents(&s.vents, vents)
         .with_weathering(weathering.clone())
         .with_fresh_ice(opts.fresh_ice_kg_m2_s)
         .with_top_layer(

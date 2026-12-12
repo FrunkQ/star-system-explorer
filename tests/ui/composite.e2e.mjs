@@ -1,12 +1,12 @@
 // Composite (exotic objects design 6A, XO17; Alex 24 Nov: "the composite view should be everywhere!"), in a real
 // browser against the built shell (scripts/build-shell.sh first). Usage: node tests/ui/composite.e2e.mjs [--screens <dir>]
-// Composite is the band switch's last entry. Pressing it shows the Observatory mix at once and opens a tick list
-// with presets and each band's colour; the legend lists every layer. In 3D and True the system and the galaxy are
-// drawn once per band and laid into one picture. Unticking a band takes its layer away; a preset sets the mix. The
-// flat chart lists Composite quiet with its reason. On a phone at most two bands are laid. Choosing writes nothing.
+// Composite is the band switch's last entry. Pressing it shows the Observatory blend at once; the legend lists every
+// layer. In 3D and True the system and the galaxy are drawn once per band and laid into one picture. A blend from the
+// sensor panel's Blends sets the layers (the tick list gave way to the Workshop's Sensors maker, CB3:
+// tests/ui/blends.e2e.mjs). The flat chart has no sensor. On a phone at most two bands are laid. Choosing writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go } from "./nav.mjs";
+import { cameraBox, go } from "./nav.mjs";
 import { chromium, devices, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -25,13 +25,14 @@ try {
   await ready(gm);
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const vc = gm.locator(".viewbar [data-view-controls]");
-  const openFold = async () => {
-    if ((await vc.locator("[data-view-more]").getAttribute("aria-expanded")) !== "true") await vc.locator("[data-view-more]").click();
-  };
-  const band = vc.getByRole("group", { name: "Lens", exact: true });
+  // The Lens is in the camera bar's sensor panel (CB1).
+  const box = gm.locator("[data-sensor-box]");
+  const openFold = () => cameraBox(gm, "sensor");
+  const band = box.getByRole("group", { name: "Lens", exact: true });
 
-  // The flat chart: no Lens, so no Composite (the Lens is True's alone, Alex 1 Dec 2026).
-  await openFold();
+  // The flat chart: no sensor, so no Composite (the Lens is True's alone, Alex 1 Dec 2026; a chart's bar is its shutter).
+  await gm.locator("[data-camera-bar]").first().waitFor();
+  assert.equal(await gm.locator("[data-sensor-open]").count(), 0, "the chart has no sensor");
   assert.equal(await band.count(), 0, "the chart has no Lens");
 
   // True: Composite is the Lens's last entry; one press shows the Observatory mix and its tick list.
@@ -47,12 +48,8 @@ try {
   assert.equal(await vc.locator("[data-composite-legend]").getAttribute("data-mapped"), "yes");
   await shot(gm, "composite-1-system-true-observatory");
 
-  // Untick radio: its layer goes.
-  await vc.locator('[data-tick="radio"]').click();
-  await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "visible xray infrared");
-  // A preset sets the mix.
-  await openFold();
-  await vc.locator('[data-preset="hot-and-cold"]').click();
+  // A blend sets the layers.
+  await box.locator('[data-blend="hot-and-cold"]').click();
   await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "xray infrared");
   // True draws it dark, as a picture.
   await gm.waitForSelector("[data-composite-stack].dark");
@@ -82,14 +79,14 @@ try {
     const said = await gm.evaluate(() => ({
       hash: location.hash,
       band: document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-band"),
-      pressed: [...document.querySelectorAll(".viewbar [role=group][aria-label=Lens] [aria-pressed=true]")].map((b) => b.textContent?.trim()),
+      pressed: [...document.querySelectorAll("[data-sensor-box] [role=group][aria-label=Lens] [aria-pressed=true]")].map((b) => b.textContent?.trim()),
       kept: Object.fromEntries(Object.keys(localStorage).filter((k) => /lens|view/.test(k)).map((k) => [k, localStorage.getItem(k)?.slice(0, 160)])),
       galaxy: !!document.querySelector("[data-galaxy-3d]"),
     }));
     throw new Error(`${e.message}\n${JSON.stringify(said)}`);
   });
 
-  // A phone lays at most two bands, and says why on the third.
+  // A phone lays at most two bands (the Sensors maker says why, tests/ui/blends.e2e.mjs).
   const phone = await browser.newContext({ ...devices["Pixel 7"] });
   const p = await phone.newPage();
   collectErrors(p, errors);
@@ -97,12 +94,10 @@ try {
   await ready(p);
   const pvc = p.locator(".viewbar [data-view-controls]");
   await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-  await pvc.locator("[data-view-more]").click();
-  await pvc.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
+  const pbox = await cameraBox(p, "sensor");
+  await pbox.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
   assert.equal((await p.locator("[data-composite-stack]").getAttribute("data-layers")).split(" ").length, 2);
-  await pvc.locator('[data-tick="ultraviolet"]').click();
-  assert.match(await pvc.locator("[data-composite-refused]").innerText(), /phone draws 2 bands/);
   await shot(p, "composite-4-phone");
   await phone.close();
 

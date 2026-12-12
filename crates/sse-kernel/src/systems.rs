@@ -125,7 +125,10 @@ pub(crate) fn form(
             let mut m = Manifest::new(&a.seed, system.clone(), sse_formation::scenario::envelope());
             m.source = Source::Birth {
                 birth,
-                now_gyr: a.now_gyr.unwrap_or(13.8),
+                now_gyr: match a.now_gyr {
+                    Some(n) => n,
+                    None => crate::cosmos::now_gyr()?,
+                },
             };
             m
         }
@@ -1382,7 +1385,7 @@ pub(crate) fn read_white_dwarf(
     z: Option<f64>,
     ages_myr: Vec<f64>,
     address: String,
-    belt: Option<serde_json::Value>,
+    belt: Option<sse_time::white_dwarf::BeltIn>,
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
@@ -1393,12 +1396,6 @@ pub(crate) fn read_white_dwarf(
             "no pack in the stack provides time settings",
         )
     })?;
-    let belt: Option<BeltIn> = match belt {
-        Some(b) => {
-            Some(serde_json::from_value(b).map_err(|e| err("bad_belt", format!("belt: {e}")))?)
-        }
-        None => None,
-    };
     let input = WhiteDwarfIn {
         mass_msun,
         z: z.unwrap_or(crate::adopt::DEFAULT_Z),
@@ -1421,26 +1418,12 @@ pub(crate) fn read_neutron_star(
     z: Option<f64>,
     ages_myr: Vec<f64>,
     address: String,
-    glitches: Option<serde_json::Value>,
-    bursts: Option<serde_json::Value>,
+    glitches: Option<sse_time::neutron_star::GlitchWindowIn>,
+    bursts: Option<sse_time::neutron_star::BurstWindowIn>,
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
     use sse_time::neutron_star::*;
-    let glitches: Option<GlitchWindowIn> = match glitches {
-        Some(g) => Some(
-            serde_json::from_value(g)
-                .map_err(|e| err("bad_neutron_star", format!("glitches: {e}")))?,
-        ),
-        None => None,
-    };
-    let bursts: Option<BurstWindowIn> = match bursts {
-        Some(b) => Some(
-            serde_json::from_value(b)
-                .map_err(|e| err("bad_neutron_star", format!("bursts: {e}")))?,
-        ),
-        None => None,
-    };
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",

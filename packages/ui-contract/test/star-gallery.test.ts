@@ -8,6 +8,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { classesOnStack, className } from "../src/index.ts";
+import { constant } from "../src/sheet.ts";
 import { radiiOnPage, readGalleryStar, shareWords, tilesFromScheme } from "../../views/reference/src/star-gallery.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -73,7 +74,7 @@ test("Actual size scales by the largest on the page; a star too small for a pixe
 test("the atlas's star scheme becomes tiles: kinds under their families, each with its sample from its example", () => {
   const cls = (id: string, parent?: string, values?: Record<string, number>) => ({ id, scheme: "star", kind: "base", ...(parent ? { parent } : {}), names: { physics: id, plain: id }, summary: values ? "" : "No star of this kind on the life line.", region: [], gate: [], needs: [], examples: values ? [{ name: "sample", in: true, values }] : [], pack: "sse.base-atlas" });
   const tiles = tilesFromScheme(
-    { classes: [cls("star/main-sequence"), cls("star/main-sequence/G", "star/main-sequence", { "star.sample_mass_msun": 1, "star.sample_age_yr": 4.6e9, "star.sample_feh": 0 }), cls("star/neutron-star")] as never },
+    { classes: [cls("star/main-sequence"), cls("star/main-sequence/G", "star/main-sequence", { "star.sample_mass": constant("M_sun"), "star.sample_age": 4.6e9 * constant("yr_julian"), "star.sample_feh": 0 }), cls("star/neutron-star")] as never },
     (c) => c.names.plain,
   );
   assert.deepEqual(tiles.map((t) => t.id), ["star/main-sequence/G", "star/neutron-star"]);

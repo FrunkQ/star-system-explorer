@@ -14,10 +14,10 @@ a world like this gets one of these) and a political lens. Nothing in either
 pack reaches physics: dressing adds authored objects, labels are labels.
 Every name here is written for SSE4; neither pack copies a published setting.
 
-Conditions read the facts a world carries under either of the two namings in
-use (SI facts from the catalogue and formation: `body.mass`, `body.radius`,
-`orbit.semi_major_axis`; or the chart room's: `mass_earth`, `a_au`,
-`surface_k`), so the same rule dresses an adopted Sol and the Kestrel Reach.
+Conditions read the fact table's SI names (`body.mass`, `body.radius`,
+`orbit.semi_major_axis`), the only ones stored: the chart room's display
+names are translated at the door, so the same rule dresses an adopted Sol
+and the Kestrel Reach.
 Edit this script, never the JSON.
 """
 import json
@@ -58,25 +58,19 @@ AU_M = _sheet_value("au")
 
 # ---- Conditions in both namings -------------------------------------------
 
+# Only the fact table's SI names are stored (the chart room's `mass_earth`
+# is a display model, translated at the door: ui-contract clip.ts), so only
+# they are read (FR1, fact name registry).
 def mass_at_least(earths, prefix=""):
-    return {"if": "any", "of": [
-        {"if": "range", "field": f"{prefix}body.mass", "min": earths * EARTH_KG},
-        {"if": "range", "field": f"{prefix}mass_earth", "min": earths},
-    ]}
+    return {"if": "range", "field": f"{prefix}body.mass", "min": earths * EARTH_KG}
 
 
 def mass_between(lo, hi, prefix=""):
-    return {"if": "any", "of": [
-        {"if": "range", "field": f"{prefix}body.mass", "min": lo * EARTH_KG, "max": hi * EARTH_KG},
-        {"if": "range", "field": f"{prefix}mass_earth", "min": lo, "max": hi},
-    ]}
+    return {"if": "range", "field": f"{prefix}body.mass", "min": lo * EARTH_KG, "max": hi * EARTH_KG}
 
 
 def orbit_between(lo_au, hi_au):
-    return {"if": "any", "of": [
-        {"if": "range", "field": "orbit.semi_major_axis", "min": lo_au * AU_M, "max": hi_au * AU_M},
-        {"if": "range", "field": "a_au", "min": lo_au, "max": hi_au},
-    ]}
+    return {"if": "range", "field": "orbit.semi_major_axis", "min": lo_au * AU_M, "max": hi_au * AU_M}
 
 
 def around_a_star():
@@ -89,21 +83,18 @@ def around_a_giant():
 
 
 # Stars carry a mass too: every world condition first asks "not a star".
-NOT_STAR = {"if": "all", "of": [
-    {"if": "not", "p": {"if": "has", "field": "star.effective_temperature"}},
-    {"if": "not", "p": {"if": "has", "field": "mass_sun"}},
-]}
+NOT_STAR = {"if": "not", "p": {"if": "has", "field": "star.effective_temperature"}}
 # A giant: 10 Earth masses (below Uranus, the lightest giant in Sol) up to about 13 Jupiter masses, where
 # deuterium burning starts (brown dwarfs are not giants for these labels).
 GIANT = {"if": "all", "of": [NOT_STAR, mass_between(10, 4000)]}
 ROCK = {"if": "all", "of": [NOT_STAR, mass_between(0.05, 10)]}
 TEMPERATE = {"if": "any", "of": [
-    {"if": "range", "field": "surface_k", "min": 240, "max": 330},
-    {"if": "all", "of": [{"if": "not", "p": {"if": "has", "field": "surface_k"}}, orbit_between(0.8, 1.3)]},
+    {"if": "range", "field": "planet.surface_temperature", "min": 240, "max": 330},
+    {"if": "all", "of": [{"if": "not", "p": {"if": "has", "field": "planet.surface_temperature"}}, orbit_between(0.8, 1.3)]},
 ]}
 COLD = {"if": "any", "of": [
-    {"if": "range", "field": "surface_k", "max": 120},
-    {"if": "all", "of": [{"if": "not", "p": {"if": "has", "field": "surface_k"}}, orbit_between(5.0, 60.0)]},
+    {"if": "range", "field": "planet.surface_temperature", "max": 120},
+    {"if": "all", "of": [{"if": "not", "p": {"if": "has", "field": "planet.surface_temperature"}}, orbit_between(5.0, 60.0)]},
 ]}
 
 
@@ -181,19 +172,19 @@ NF_TAGS = [
 ]
 NF_TEMPLATES = [
     construct("nf_orbital_yard", "station", "Orbital yard", "a large station for docking, refit and refuelling, spun for gravity",
-              facts={"construct.mass_kg": 4.0e8, "construct.length_m": 600.0, "construct.crew_max": 4000.0}, tags=("nf.port.yard", "nf.port.fuel")),
+              facts={"construct.mass": 4.0e8, "construct.length": 600.0, "construct.crew_max": 4000.0}, tags=("nf.port.yard", "nf.port.fuel")),
     construct("nf_skimmer_depot", "station", "Skimmer depot", "a fuel station in low orbit of a giant, fed by skimmer craft diving into its air",
-              facts={"construct.mass_kg": 6.0e7, "construct.crew_max": 300.0, "construct.cargo_t": 50000.0}, tags=("nf.port.fuel",)),
+              facts={"construct.mass": 6.0e7, "construct.crew_max": 300.0, "construct.cargo_capacity": 50000000.0}, tags=("nf.port.fuel",)),
     construct("nf_patrol_station", "station", "Patrol station", "a navy picket: sensors, a hangar of cutters and a brig",
-              facts={"construct.mass_kg": 9.0e7, "construct.crew_max": 800.0}, tags=("nf.military",)),
+              facts={"construct.mass": 9.0e7, "construct.crew_max": 800.0}, tags=("nf.military",)),
     construct("nf_ice_station", "site", "Ice-moon station", "a research and water-mining base dug under the ice",
-              facts={"construct.crew_max": 120.0, "construct.power_mw": 40.0}, tags=("nf.research",)),
+              facts={"construct.crew_max": 120.0, "construct.power": 40000000.0}, tags=("nf.research",)),
     construct("nf_claim_outpost", "site", "Claim outpost", "a pressurised hab and a drill rig staking a mineral claim",
-              facts={"construct.crew_max": 20.0, "construct.power_mw": 2.0}),
+              facts={"construct.crew_max": 20.0, "construct.power": 2000000.0}),
     construct("nf_patrol_cutter", "ship", "Patrol cutter", "a fast fusion-drive cutter for inspection and rescue",
-              facts={"construct.mass_kg": 1.2e6, "construct.length_m": 70.0, "construct.crew_max": 12.0}, tags=("nf.military",)),
+              facts={"construct.mass": 1.2e6, "construct.length": 70.0, "construct.crew_max": 12.0}, tags=("nf.military",)),
     construct("nf_ice_hauler", "ship", "Ice hauler", "a slow tug pushing a block of water ice sunward",
-              facts={"construct.mass_kg": 3.0e6, "construct.cargo_t": 200000.0, "construct.crew_max": 6.0}),
+              facts={"construct.mass": 3.0e6, "construct.cargo_capacity": 200000000.0, "construct.crew_max": 6.0}),
 ]
 NF_RULES = [
     {"id": "nf.label.homeworld.v1", "tag": "nf.label.homeworld", "applies_to": ["body"], "when": all_of(ROCK, TEMPERATE, around_a_star())},
@@ -244,19 +235,19 @@ SO_TAGS = [
 ]
 SO_TEMPLATES = [
     construct("so_free_port", "station", "Free port", "a ring station where any ship may berth, trade and refuel",
-              facts={"construct.mass_kg": 2.0e10, "construct.crew_max": 60000.0}, tags=("so.port.free",)),
+              facts={"construct.mass": 2.0e10, "construct.crew_max": 60000.0}, tags=("so.port.free",)),
     construct("so_citadel", "station", "Crown citadel", "a fortress station with a household fleet's berths and a throne room",
-              facts={"construct.mass_kg": 6.0e10, "construct.crew_max": 40000.0}, tags=("so.military",)),
+              facts={"construct.mass": 6.0e10, "construct.crew_max": 40000.0}, tags=("so.military",)),
     construct("so_shipyard", "station", "Moon-forge yard", "a starship yard fed by the mines of a giant's moons",
-              facts={"construct.mass_kg": 3.0e10, "construct.crew_max": 20000.0}, tags=("so.port.free",)),
+              facts={"construct.mass": 3.0e10, "construct.crew_max": 20000.0}, tags=("so.port.free",)),
     construct("so_smugglers_den", "station", "Smugglers' den", "a hollowed rock with an unlisted berth and no questions asked",
-              facts={"construct.mass_kg": 5.0e8, "construct.crew_max": 400.0}, tags=("so.port.hidden",)),
+              facts={"construct.mass": 5.0e8, "construct.crew_max": 400.0}, tags=("so.port.hidden",)),
     construct("so_watch_beacon", "site", "Watch beacon", "a League listening post and starlane marker on a cold world",
               facts={"construct.crew_max": 30.0}),
     construct("so_lancer", "ship", "Household lancer", "a Crown warship, fast and proud",
-              facts={"construct.mass_kg": 4.0e7, "construct.length_m": 320.0, "construct.crew_max": 300.0}, tags=("so.military", "so.fictional_drive")),
+              facts={"construct.mass": 4.0e7, "construct.length": 320.0, "construct.crew_max": 300.0}, tags=("so.military", "so.fictional_drive")),
     construct("so_lane_trader", "ship", "Lane trader", "a League merchantman that runs the starlanes",
-              facts={"construct.mass_kg": 1.5e7, "construct.cargo_t": 8000.0, "construct.crew_max": 40.0}, tags=("so.fictional_drive",)),
+              facts={"construct.mass": 1.5e7, "construct.cargo_capacity": 8000000.0, "construct.crew_max": 40.0}, tags=("so.fictional_drive",)),
 ]
 SO_RULES = [
     {"id": "so.label.throne-world.v1", "tag": "so.label.throne-world", "applies_to": ["body"], "when": all_of(ROCK, TEMPERATE, around_a_star())},
@@ -291,7 +282,7 @@ def write(rel, doc):
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     o = doc["provides"]["other"]
-    print(f"wrote {out}: {len(o['templates']['templates'])} templates, {len(o['rules'])} labels, {len(o['dressing']['rules'])} dressing rules")
+    print(f"wrote {out}: {len(o['templates']['templates'])} templates, {len(o['tag_rules'])} labels, {len(o['dressing']['rules'])} dressing rules")
 
 
 write("packs/near-future/pack.json", pack(

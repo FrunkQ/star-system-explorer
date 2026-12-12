@@ -501,9 +501,9 @@ fn scene_tags_come_from_stack_rules() {
         serde_json::json!({"op":"open_universe","id":"kestrel","seed":"k"}),
     );
     for (f, v) in [
-        ("surface_temp_k", serde_json::json!(290.0)),
-        ("pressure_bar", serde_json::json!(1.0)),
-        ("has_ocean", serde_json::json!(true)),
+        ("planet.surface_temperature", serde_json::json!(290.0)),
+        ("atmosphere.surface_pressure", serde_json::json!(1.0e5)),
+        ("body.oceans", serde_json::json!(true)),
         ("name", serde_json::json!("Tarn")),
     ] {
         let e = serde_json::json!({"op":"set_authored","edit":{"address":"u:kestrel/sys:0/body:3","field":f,"value":v,"occurred_at_s":0}});
@@ -541,7 +541,7 @@ fn number_spellings_hash_identically() {
         let mut k = crate::Kernel::new();
         k.handle_json(r#"{"op":"open_universe","id":"n","seed":"numbers"}"#);
         let r: serde_json::Value = serde_json::from_str(&k.handle_json(&format!(
-            r#"{{"op":"set_authored","edit":{{"address":"u:n/sys:0","field":"x","value":{text},"occurred_at_s":0}}}}"#
+            r#"{{"op":"set_authored","edit":{{"address":"u:n/sys:0","field":"misc.x","value":{text},"occurred_at_s":0}}}}"#
         )))
         .unwrap();
         (
@@ -554,7 +554,7 @@ fn number_spellings_hash_identically() {
     // state hash through the worker.
     assert_eq!(
         int.1,
-        "c0b8445be888aeca4bbf63634feec6907958eafb1b4155030629cc71442d3dee"
+        "c465866c52055f2d20631d8129b20eca528fd970817b16e5e6788cabb3bd1329"
     );
     for t in ["281.0", "2.81e2", "2.810E+2"] {
         assert_eq!(run(t), int, "{t}");
@@ -697,8 +697,8 @@ fn look_ahead_through_the_api() {
     assert!(r["work_units"].as_u64().unwrap() > 1000);
     let e0 = &r["events"][0];
     assert_eq!(
-        e0["year"].as_i64().unwrap(),
-        9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64
+        e0["at_s"].as_i64().unwrap(),
+        (9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64) * 31_557_600
     );
     // The main chronicle is untouched until commit.
     let mid = send(
@@ -1997,15 +1997,15 @@ fn rules_through_the_api() {
             assert_eq!(r["type"], "authored", "{r}");
         };
         edit(&mut k, tarn, "name", serde_json::json!("Tarn"), 0);
-        for (f, v) in [("pos.x_m", 0.0), ("pos.y_m", 0.0), ("pos.z_m", 0.0)] {
+        for (f, v) in [("pos.x", 0.0), ("pos.y", 0.0), ("pos.z", 0.0)] {
             edit(&mut k, tarn, f, serde_json::json!(v), 0);
         }
         edit(&mut k, ship, "tag.ship", serde_json::json!(true), 0);
-        edit(&mut k, ship, "sensor.range_m", serde_json::json!(1.0e9), 0);
-        for (f, v) in [("pos.x_m", 5.0e9), ("pos.y_m", 0.0), ("pos.z_m", 0.0)] {
+        edit(&mut k, ship, "sensor.range", serde_json::json!(1.0e9), 0);
+        for (f, v) in [("pos.x", 5.0e9), ("pos.y", 0.0), ("pos.z", 0.0)] {
             edit(&mut k, ship, f, serde_json::json!(v), 0);
         }
-        edit(&mut k, ship, "pos.x_m", serde_json::json!(5.0e8), 1000);
+        edit(&mut k, ship, "pos.x", serde_json::json!(5.0e8), 1000);
         let listed = send(&mut k, serde_json::json!({"op":"rules"}));
         assert_eq!(listed["rules"].as_array().unwrap().len(), 2, "{listed}");
         let view = |k: &mut crate::Kernel, t: i64| {
@@ -2229,9 +2229,11 @@ fn orbits_clock_and_calendar() {
     eprintln!("v3 orbits: {days:?} of {}", v["bodies"]);
     assert!(days.iter().any(|d| (d.1 - 365.25).abs() < 1.0), "{days:?}");
 
-    // The campaign clock: unset, set, moved back, read.
+    // The campaign clock: unset (it reads the universe's present), set,
+    // moved back, read.
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
-    assert!(n.get("at_s").is_none(), "{n}");
+    assert_eq!(n["at_s"], crate::clock::present_s(), "{n}");
+    assert_eq!(n["set"], false, "{n}");
     let s1 = send(
         &mut k,
         serde_json::json!({"op": "set_campaign_now", "at_s": 5000}),
@@ -2243,7 +2245,88 @@ fn orbits_clock_and_calendar() {
     assert_ne!(s1["state_hash"], s2["state_hash"]);
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
     assert_eq!(n["at_s"], 4000);
+    assert_eq!(n["set"], true);
     assert_eq!(n["event_id"], s2["event_id"]);
+}
+
+/// The one intent system at the kernel door: a `write` carries only a shared write (never a read or a door op); a
+/// player's kernel judges its own seat by the rules it was opened with, and only the GM's machine may name the seat a
+/// request comes from.
+#[test]
+fn the_one_intent_door() {
+    let mut k = crate::Kernel::new();
+    send(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"kestrel","seed":"k"}),
+    );
+    let note = serde_json::json!({"kind":"set_value","address":"u:kestrel/sys:1","field":"name","value":"x","at_yr":0});
+    for (op, ask) in [
+        ("state_hash", serde_json::json!({"at_s": 0})),
+        (
+            "set_caller",
+            serde_json::json!({"caller": {"seat":"gm","authority":"gm","audience":"gm"}}),
+        ),
+        (
+            "replay",
+            serde_json::json!({"request": {"op":"state_hash","at_s":0}}),
+        ),
+        (
+            "send_intent",
+            serde_json::json!({"seat":"gm","at_s":0,"intent":note}),
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,"intent":{"kind":"write","op":op,"ask":ask}}),
+        );
+        assert_eq!(r["code"], "bad_intent", "{op}: {r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value"],"auto_approve":[{"intent":"set_value","scope":["u:kestrel/sys:1"]}]}}),
+    );
+    assert_eq!(r["type"], "caller_set", "{r}");
+    let set = |a: &str| {
+        serde_json::json!({"op":"send_intent","seat":"helm","at_s":0,"check_only":true,
+        "intent":{"kind":"set_value","address":a,"field":"name","value":"x","at_yr":0}})
+    };
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:1/body:3"))["decision"]["action"],
+        "apply"
+    );
+    assert_eq!(
+        send(&mut k, set("u:kestrel/sys:2"))["decision"]["action"],
+        "ask_gm"
+    );
+    let mut forged = set("u:kestrel/sys:2");
+    forged["for_seat"] = serde_json::json!({"id":"helm","audience":"everyone","authority":"gm","may_send":["set_value"]});
+    assert_eq!(send(&mut k, forged)["code"], "not_permitted");
+    let mut other = set("u:kestrel/sys:1/body:3");
+    other["seat"] = "gm".into();
+    assert_eq!(
+        send(&mut k, other)["code"],
+        "not_permitted",
+        "a player sends only as itself"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_caller",
+            "caller":{"seat":"helm","authority":"player","audience":"everyone"},
+            "rules":{"may_send":["set_value","grant"]}}),
+    );
+    assert_eq!(
+        r["code"], "not_permitted",
+        "a player cannot widen its own rules: {r}"
+    );
+    // A change the GM's machine decided and logged replays as the GM's, whatever this seat's own rules say.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"replay","request":{"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":"u:kestrel/sys:1","layer":"common","text":"Kestrel","at_yr":0}}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
 }
 
 /// J5 through the API: the registry, a seat plan, built-ins applied by the
@@ -2293,6 +2376,12 @@ fn intents_through_the_api() {
             "grant",
             "set_known",
             "undo_known",
+            "set_values",
+            "withdraw",
+            "restore",
+            "set_naming",
+            "adopt",
+            "write",
             "add_note",
             "rename",
             "set_campaign_now",
@@ -2408,13 +2497,13 @@ fn templates_through_the_api() {
     // A template whose kept kind does not list it as a writer is refused.
     let mut bad = packs["rpg-templates"].clone();
     bad["provides"]["other"]["templates"]["templates"][0]["kept"] =
-        serde_json::json!({"ship.cargo_t": 5});
+        serde_json::json!({"ship.cargo": 5});
     let r = send(&mut k, serde_json::json!({"op":"load_stack","packs":[bad]}));
     assert_eq!(r["type"], "stack_rejected", "{r}");
     assert!(
         r["issues"]
             .to_string()
-            .contains("template raider: kept ship.cargo_t"),
+            .contains("template raider: kept ship.cargo"),
         "{r}"
     );
     let r = send(
@@ -2499,7 +2588,7 @@ fn templates_through_the_api() {
     let to_g = &v["frame"]["to_galactic"];
     assert_eq!(to_g.as_array().map(|r| r.len()), Some(3), "{v}");
     let f = &v["facts"];
-    assert_eq!(f[&ship]["retired"], true, "{v}");
+    assert_eq!(f[&ship]["construct.retired"], true, "{v}");
     assert_eq!(f[&ship]["name"], "Black Gull");
     assert_eq!(f[&ship]["template.programs"], serde_json::json!(["pirate"]));
     assert_eq!(f[&ship]["tag.raider"], true);
@@ -2512,7 +2601,7 @@ fn templates_through_the_api() {
         serde_json::json!({"op":"record","address":"u:kestrel/sys:0/ship:2"}),
     );
     assert!(
-        rec.to_string().contains("ship.cargo_t") && rec.to_string().contains("not loaded"),
+        rec.to_string().contains("ship.cargo") && rec.to_string().contains("not loaded"),
         "{rec}"
     );
 }
@@ -2535,7 +2624,7 @@ fn sift_through_the_api() {
     let tarn = "u:kestrel/sys:0/body:3";
     for (field, value) in [
         ("name", serde_json::json!("Tarn")),
-        ("mass_kg", serde_json::json!(6.0e24)),
+        ("body.mass", serde_json::json!(6.0e24)),
         ("gm.threat", serde_json::json!(3.0)),
     ] {
         let r = send(
@@ -2849,19 +2938,19 @@ fn traveller_sensors_move_a_world_up_the_ladder() {
             "atmosphere.surface_pressure",
             serde_json::json!(1.0e5),
         ),
-        (world, "pos.x_m", serde_json::json!(0.0)),
-        (world, "pos.y_m", serde_json::json!(0.0)),
-        (world, "pos.z_m", serde_json::json!(0.0)),
+        (world, "pos.x", serde_json::json!(0.0)),
+        (world, "pos.y", serde_json::json!(0.0)),
+        (world, "pos.z", serde_json::json!(0.0)),
         (ship, "tag.ship", serde_json::json!(true)),
         (ship, "crew.audience", serde_json::json!("players")),
         (
             ship,
-            "sensor.spectral_1au.range_m",
+            "sensor.spectral_1au.range",
             serde_json::json!(1.496e11),
         ),
-        (ship, "pos.x_m", serde_json::json!(1.0e10)),
-        (ship, "pos.y_m", serde_json::json!(0.0)),
-        (ship, "pos.z_m", serde_json::json!(0.0)),
+        (ship, "pos.x", serde_json::json!(1.0e10)),
+        (ship, "pos.y", serde_json::json!(0.0)),
+        (ship, "pos.z", serde_json::json!(0.0)),
     ] {
         let r = send(serde_json::json!({"op": "set_authored", "edit": {
             "address": a, "field": f, "value": v, "occurred_at_s": 0}}));
@@ -2973,13 +3062,13 @@ fn traveller_stock_ships_are_templates_that_sense() {
             "atmosphere.surface_pressure",
             serde_json::json!(1.0e5),
         ),
-        (world, "pos.x_m", serde_json::json!(0.0)),
-        (world, "pos.y_m", serde_json::json!(0.0)),
-        (world, "pos.z_m", serde_json::json!(0.0)),
+        (world, "pos.x", serde_json::json!(0.0)),
+        (world, "pos.y", serde_json::json!(0.0)),
+        (world, "pos.z", serde_json::json!(0.0)),
         (ship.as_str(), "crew.audience", serde_json::json!("players")),
-        (ship.as_str(), "pos.x_m", serde_json::json!(1.0e10)),
-        (ship.as_str(), "pos.y_m", serde_json::json!(0.0)),
-        (ship.as_str(), "pos.z_m", serde_json::json!(0.0)),
+        (ship.as_str(), "pos.x", serde_json::json!(1.0e10)),
+        (ship.as_str(), "pos.y", serde_json::json!(0.0)),
+        (ship.as_str(), "pos.z", serde_json::json!(0.0)),
     ] {
         let r = send(serde_json::json!({"op": "set_authored", "edit": {
             "address": a, "field": f, "value": v, "occurred_at_s": 0}}));
@@ -3111,7 +3200,7 @@ fn sift_finds_story_hooks_with_their_evidence() {
         ),
         (
             "u:s/sys:1/body:2",
-            "hazards",
+            "misc.hazards",
             serde_json::json!("ice quakes"),
         ),
         ("u:s/sys:1/body:3", "name", serde_json::json!("Bare")),
@@ -3126,7 +3215,7 @@ fn sift_finds_story_hooks_with_their_evidence() {
         {"id": "rumour", "label": "A rumour to chase", "pattern": {"match": "facts", "when": {"if": "has", "field": "story.rumour"}},
          "significance": {"persistence": {"from": "fixed", "s": 3.15e7}, "reach": {"from": "fixed", "n": 1}, "reversibility": 0.5}},
         {"id": "danger-at-home", "label": "Danger where people live", "pattern": {"match": "facts", "when": {"if": "all", "of": [
-            {"if": "has", "field": "hazards"}, {"if": "range", "field": "settlements.count", "min": 1}]}},
+            {"if": "has", "field": "misc.hazards"}, {"if": "range", "field": "settlements.count", "min": 1}]}},
          "significance": {"persistence": {"from": "fixed", "s": 3.15e9}, "reach": {"from": "fixed", "n": 1000}, "reversibility": 0.2}}
     ]);
     let r = send(
@@ -3221,8 +3310,8 @@ fn one_clock_and_the_two_ways_to_accept() {
             "{a1}"
         );
         assert_eq!(
-            a1["birth_year"].as_i64().unwrap(),
-            a0["birth_year"].as_i64().unwrap() - 2_000_000_000,
+            a1["birth_s"].as_i64().unwrap(),
+            a0["birth_s"].as_i64().unwrap() - 2_000_000_000 * 31_557_600,
             "born 2 Gyr earlier"
         );
         assert_eq!(
@@ -3264,9 +3353,10 @@ fn one_clock_and_the_two_ways_to_accept() {
             serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
             "accept": "campaign_now", "move_now_myr": ba + 500.0}),
         );
+        // A date on the one axis: the universe's present plus 500 Myr.
         assert_eq!(
             c["campaign_now_s"].as_i64().unwrap(),
-            500_000_000 * 31_557_600,
+            crate::clock::present_s() + 500_000_000 * 31_557_600,
             "{c}"
         );
         let now = send(k, serde_json::json!({"op": "campaign_now"}));
@@ -3281,10 +3371,7 @@ fn one_clock_and_the_two_ways_to_accept() {
             (b2["age_myr"].as_f64().unwrap() - (ba + 500.0)).abs() < 1e-6,
             "{b2}"
         );
-        assert_eq!(
-            b2["birth_year"], b0["birth_year"],
-            "the clock moves, births stay"
-        );
+        assert_eq!(b2["birth_s"], b0["birth_s"], "the clock moves, births stay");
         log.push(c);
 
         // Directly: keep the composition, then an age no galaxy could give.
@@ -3331,8 +3418,7 @@ fn one_clock_and_the_two_ways_to_accept() {
             serde_json::json!({"op": "resolved_system", "system": "u:clock/sys:6"}),
         );
         assert_eq!(
-            ev["evidence"]["u:clock/sys:6"]["system.age_shift_myr"]["evidence"],
-            "authored-impossible",
+            ev["evidence"]["u:clock/sys:6"]["system.age_shift"]["evidence"], "authored-impossible",
             "{}",
             ev["evidence"]["u:clock/sys:6"]
         );
@@ -4312,4 +4398,95 @@ fn typed_seconds_past_2_53_stay_exact() {
     let r: serde_json::Value =
         serde_json::from_str(&k.handle_json(r#"{"op":"campaign_now"}"#)).unwrap();
     assert_eq!(r["at_s"].as_i64(), Some(exact), "{r}");
+}
+
+/// The campaign's own calendars (TP, for V3 imports and the GM): written on
+/// the record, shown ahead of a pack's, replaced whole, cleared by an empty
+/// list; checked like a pack's; a ratio calendar (a stardate) is a calendar.
+#[test]
+fn a_campaign_holds_its_own_calendars() {
+    let mut k = crate::Kernel::new();
+    let send = |k: &mut crate::Kernel, v: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+    };
+    let pack = |p: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(root().join(p)).unwrap()).unwrap()
+    };
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-time/pack.json"), pack("tests/fixtures/packs/imperial-calendar.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "cal", "seed": "cal"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["format"], "{day:03}-{year}",
+        "the pack's, until the campaign has one: {c}"
+    );
+    assert!(c.get("source").is_none(), "{c}");
+
+    let shire = serde_json::json!({"name": "Shire", "epoch_s": -86400, "epoch_year": 1420, "day_s": 86400.0, "year_days": 360.0, "format": "{day} of {year}"});
+    let star = serde_json::json!({"name": "Stardate", "epoch_s": 0, "epoch_year": 41000, "day_s": 86400.0, "year_days": 365.25, "ratio": {"units_per_year": 1000.0, "digits": 1}, "format": "Stardate {value}"});
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star], "shown": "Stardate"}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["source"], "campaign");
+    assert_eq!(r["shown"], "Stardate");
+    assert_eq!(r["calendar"]["ratio"]["units_per_year"], 1000.0);
+    assert!(r["event_id"].is_string(), "{r}");
+    let c = send(&mut k, serde_json::json!({"op": "calendar"}));
+    assert_eq!(
+        c["calendar"]["name"], "Stardate",
+        "the campaign's shown one, ahead of the pack's: {c}"
+    );
+    assert_eq!(c["calendars"].as_array().unwrap().len(), 2);
+
+    // Checked as a pack's is, and names must be one each; a refused write changes nothing.
+    for (bad, says) in [
+        (
+            serde_json::json!([{"name": "Bad", "epoch_s": 0, "day_s": 86400.0, "year_days": 360.0, "months": [{"name": "Only", "days": 30}], "format": "{day}"}]),
+            "months add to 30",
+        ),
+        (serde_json::json!([shire, shire]), "two calendars"),
+        (
+            serde_json::json!([{"name": "Ratio", "epoch_s": 0, "day_s": 86400.0, "year_days": 365.0, "ratio": {"units_per_year": 0.0}, "format": "{value}"}]),
+            "ratio",
+        ),
+    ] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "set_calendars", "calendars": bad}),
+        );
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(says), "{r}");
+    }
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire], "shown": "Nowhere"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+    assert_eq!(
+        send(&mut k, serde_json::json!({"op": "calendar"}))["calendar"]["name"],
+        "Stardate"
+    );
+
+    // Without `shown`, the first; an empty list gives the pack's back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": [shire, star]}),
+    );
+    assert_eq!(r["shown"], "Shire", "{r}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "set_calendars", "calendars": []}),
+    );
+    assert_eq!(r["type"], "calendar_is", "{r}");
+    assert_eq!(r["calendar"]["format"], "{day:03}-{year}", "{r}");
+    assert!(r.get("source").is_none(), "{r}");
 }

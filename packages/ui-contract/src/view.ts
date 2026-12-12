@@ -88,7 +88,7 @@ export interface Workspace {
   /** A view sets the viewer's choice for them, as a press of its own asks (the size comparison's Gallery opens in True). */
   pickView?(c: import("./view-controls.ts").ViewChoice): void;
   /**
-   * The session clock, `sse.clock/1` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
+   * The session clock, `sse.clock/2` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
    * whole seconds, with the rate and pace. The shell's is always set; the years below are read from it. Optional so
    * plain test workspaces need not build one.
    */
@@ -150,6 +150,14 @@ export interface Workspace {
   /** What the True view in front's camera meter last read (camera.ts), kept current by that view, so the camera's dials
    * on the view controls show the shutter auto is using. Null or absent: no meter here. */
   metered?: import("./camera.ts").CameraMetered | null;
+  /** The camera bar's lens dial (CB1): the focal length the view in front draws at, mm, kept current by a view with a
+   * zoom (System 3D, True and Wireframe). Null or absent: the view has no zoom, so the bar shows no lens dial. */
+  zoom?: { mm: number } | null;
+  /** The camera bar asks the view in front for a focal length, mm; the view takes it once (by `n`) and clears it. */
+  zoomAsk?: { mm: number; n: number } | null;
+  /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
+   * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
+  blendAsk?: { from: string; edit: boolean; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;

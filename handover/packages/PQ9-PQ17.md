@@ -120,6 +120,34 @@ with the tone held at zero.
 wedge that widens with distance (a Gaussian in bearing), where real rays are thin filaments. The ray shape is
 reworked with the wind streaks in the next package. The mantle edge (a hard line) is not changed here.
 
+## Part three: rays as filaments, wind marks round craters, floor sand (10 Dec 2026)
+
+**Rays as filaments.** A young crater's ray was one smooth wedge widening with distance (the Moon "streak" in the
+trailer). Real rays are braids of thin filaments of near-constant width (Shoemaker 1962; Oberbeck 1975). Each arm now
+carries a phase and is braided across its width with filaments a fifth of the rim radius wide (`FILAMENT_RIMS`),
+box-filtered by the sample spacing so a coarse level shows the arm's mean share and a fine level the filaments.
+Fudge `pq9-ray-filaments`. Gate: `rays_are_filaments_that_keep_their_width` (red with the braid removed).
+
+**Wind marks round craters (any world with air and loose dust).** The dust mantle was a 2-degree grid read at a
+point, so Mars's descent tiles below about level 5 were one flat value (0.300 mantled or 0.092 swept). New
+`streaks.rs`: a crater shelters its lee for four diameters (wind halved, `LEE_SHELTER`) and scours its flanks (30%
+more, `FLANK_SCOUR`), downwind by the climate's own surface wind (easterly or westerly by latitude); the mantle reads
+the local lifting ratio r·w³ (saltation flux goes as u*³, White 1979), so bright and dark tails form behind craters
+as on Mars (Greeley et al. 1974; Thomas et al. 1981). Nothing is placed by Mars's observed positions. Small band
+craters are gathered over a wider cell neighbourhood (`impacts::neighbourhood_within`) so deep tiles see the
+streaks of craters outside them. Fudge `l5-streak-shape`.
+
+**Floor sand.** Crater floors trap the sand the wind moves; most dark patches on Mars at 10 to 100 km are such
+dune fields, mostly downwind on the floor (Hayward et al. 2007; Pike 1977 for floor size). Share = 1 − e^(−r/0.5)
+of the lifting ratio inside half the rim radius, drawn as the ground's own fresh rock and lowering dust. New tile
+byte channel `sand` (kept, packed in adopt.rs `PACKED_CHANNELS` and ui-contract globe.ts) for "Build ground
+materials and rocks" to read as rippled sand. Fudge `l5-sand-trap`.
+
+Measured (Sol's Mars, `resolved_system` tiles_only, level 7, about 40 km tiles): every probed tile now varies
+(face 2 albedo 0.199 to 0.300, face 3 0.196 to 0.300, face 5 0.092 to 0.300) where each was one value; the probe
+takes 52 s against 48 s. Core contract unchanged; area goldens ground and landforms and surface-cover re-blessed
+(Mars ground points now carry dust and ripples where the mantle reaches them).
+
 ## Diagnosed, not built here
 
 **Mars's cap.** Ice on a dry world's ground is set by one rule, annual-mean temperature under `cold_trap_k` 165 K
@@ -137,3 +165,61 @@ balance (frost latent heat and thermal inertia), which belongs to the climate tr
 is right.
 
 Io's vents and Mercury's plains are built in part two above.
+
+## Part four: Io's vents as kept facts and their plume rings (10 Dec 2026)
+
+**Vents from the heat erupted, any world.** New `sse-surface/src/vents.rs`. A world's active vents are drawn from the
+heat its interior loses through erupted lava at the date (`CoreStep::heat_erupted` over the whole surface; Io's
+1.77 W/m² is about 7.4e13 W). A world that conducts its heat (the Moon now, Mars) has none. Vents sit in cells of a
+256-a-side cube-face grid (the key `[face, i, j]`), each with a power from one truncated power law (1e10 to 1e13 W,
+N(>P) ∝ P^-0.5), taken while they bring the sum nearer the budget (it closes within 1% on Io). Everything a vent
+is comes from its own place hash (salt `VENT`), so it does not depend on what was looked at first.
+
+**What its gas does.** On a sulphurous world (dry rock, the sulphur stain's test) a vent degasses at the vent like
+Pele with chance P / (P + 2e13 W): about 1.0 km/s, plume about 330 km, ring about 660 km out on Io. One in 25 of the
+others boils SO2 frost like Prometheus where the ground is under 130 K: about 0.5 km/s, about 70 km, ring about
+145 km out (McEwen and Soderblom 1983 for both types). The rest are quiet. Height is R v² / (v_esc² − v²) and the ring
+lies at the longest range on a sphere, 2R asin(ν / (2 − ν)), ν = v²R/GM. A thick air stifles a plume: the gas flies
+only where its ram pressure, spreading over a hemisphere, beats the air's pressure at every height (worst at two
+scale heights); a bar of air stops every plume, Io's nanobar stops none.
+
+**Floors.** An active patera floor radiates its power at 300 W/m² (Loki), radius √(P/πF): new lava, uncoated, in the
+tiles (material `lava`, age 0, so PR 1092's fresh-rock and no-mantle rules apply).
+
+**Kept facts (level `vent`).** Row in `packs/base-surface/levels.json` as agreed 9 Dec with "Build the one collapse
+engine": parent `body`, child `feature:vent@<face>.<i>.<j>`, place32 salt `VENT`, stock expected `heat` (claims in
+MW, tolerance 0.05), one plug-in `surface.vents.heat` (registered in kernel `levels.rs`), facts `vent.power`,
+`vent.plume_height`, `vent.ring_radius`, `vent.patera_radius` (SI, no units in names), `vent.kind` (`pele`,
+`prometheus`, `quiet`) and `feature.kind` `vent`. `keep_thing` on a vent address draws the world's Orbit atlas, finds
+the vent at that key and writes one record (a look never keeps one; name, visit, scan, edit do). The kernel reads
+kept vents back from the record (`adopt::kept_vents` into `SurveyOptions.kept_vents`) and the atlas draws them in
+place of the draw at their key, or where the draw no longer makes one. `survey_surface` answers `vents` (budget,
+drawn, each vent, why).
+
+**Rings.** Two new tile byte channels, `plume_s` (red short-chain sulphur under Pele-type rings) and `plume_so2`
+(SO2 frost under Prometheus-type rings), each 1 − Π(1 − deposit) over the vents that reach the sample, on bare
+ground that is not new lava. The deposit is a ring at the fall-back radius (Gaussian, 0.12 of the radius wide) over a
+fill of 0.3 inside. Listed in `PACKED_CHANNELS` (kernel adopt.rs, ui-contract globe.ts) and the ground-up-close
+design. Two new stains, `plume-sulphur` (sheet row `sulfur-short-chain`) and `plume-frost` (`so2-frost`), carry
+`channel`, so the renderer lays each by the sample's own channel value and after the world's coat (they are the
+newest layer). The note reads "plume sulphur N% in rings round its vents".
+
+Gates: `vents_tests` (Io-like budget closes within 1%, plume heights and rings in the published ranges, no vents
+without erupted heat, a bar of air stifles every plume, a wet world lays no rings, warm ground no Prometheus types,
+kept records read back); `sol_tests::ios_vents_are_kept_facts_and_lay_plume_rings` (Sol's Io has vents of both
+kinds, both rings on its tiles, none on the Moon, `keep_thing` by name writes one `vent` record and a look is
+refused, the harness's closure and order of looking on the real path, the kept record is read back by the next
+survey); renderer `stains.test.ts` "Io's plume rings" (red without the channel read: 10 pass, 1 fail).
+
+Fudges: `l5-vent-powers`, `l5-vent-kinds`, `l5-vent-life`, `l5-plume-ring-shape`, `l5-vent-floor`.
+
+Open, said plainly: a kept vent is drawn whatever the date (the atlas is filed on a thousand-year grain and a vent's
+life is years), so a vent kept long ago still shows its ring until the atlas reads lives against the date; a record's
+life line is written only when the keep has a date. The ring shows at full strength from the day the vent starts and
+does not fade (red sulphur relaxes to yellow over months to years, Carlson et al. 2007). Vents are placed uniformly
+over the sphere, where Io's persistent hot spots favour low latitudes and its outbursts 40 to 65 degrees (de Kleer and
+de Pater 2016): the tidal heating pattern would place them. The vent facts are new names for the fact registry.
+Not seen in True or on a real GPU.
+
+Goldens: core `contract.jsonl` line 161 (a survey of Earth now lists its active vents, quiet ones under its water,
+and their new-lava floors), area goldens ground and landforms. Core lane after PR 1141 (coordinator, 10 Dec 23:52).

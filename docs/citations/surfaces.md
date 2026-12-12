@@ -109,12 +109,24 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 | Where | Reference | Relied on | Status | Checked |
 |---|---|---|---|---|
 | rays.rs `ejecta_thickness_m` | McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226, doi:10.1016/0012-821X(73)90162-3 | ejecta thickness T = 0.14 R^0.74 (r/R)^-3.0 m, R the rim radius in metres | unverified | from memory; a search found the paper's later comments (USGS, "Ejecta from large craters on the Moon: comments on the geometric model of McGetchin et al.") but not the equation's page; check the coefficient and exponent |
+| rays.rs `FILAMENT_RIMS` (fudge pq9-ray-filaments) | Shoemaker, E. M. 1962, Interpretation of lunar craters, in Physics and Astronomy of the Moon (Kopal, ed.), Academic Press, 283 | rays are made of chains of secondary craters and their ejecta | unverified | from memory |
+| rays.rs `FILAMENT_RIMS` | Oberbeck, V. R. 1975, Reviews of Geophysics and Space Physics 13, 337, doi:10.1029/RG013i002p00337 | secondary cratering forms the rays' structure | unverified | from memory |
 | rays.rs fading by weathering | Grier, J. A., McEwen, A. S., Lucey, P. G., Milazzo, M. and Strom, R. G. 2001, JGR 106(E12), 32847, doi:10.1029/1999JE001160 | rays of young craters fade as their soil matures (the SW1 rate already cites it) | unverified | from memory |
 | ice_ground.rs `plains_iron_share`, base-surface `ground.airless` feo | Morris, R. V. et al. 1998, Hyperfine Interactions 117, 405, doi:10.1023/A:1012639300441 | Apollo 11 mare soils carry 16 to 18% FeO (text, fig. 7); Apollo 16 highland soils about 5% (from memory) | partly verified | the Apollo 11 range read from the paper's text (epsc.wustl.edu copy); the highland 5% and the DOI are from memory |
 | impacts.rs PQ7 `vent_tries` (lowest of a unit's drawn vent places) | Head, J. W. and Wilson, L. 1992, Geochimica et Cosmochimica Acta 56, 2155, doi:10.1016/0016-7037(92)90183-J | mare basalt magma reaches the surface mostly where the crust is thin, in the low basins, by its density and column height | unverified | from memory |
 | impacts.rs PQ7 `vent_tries` | Wieczorek, M. A., Zuber, M. T. and Phillips, R. J. 2001, Earth and Planetary Science Letters 185, 71, doi:10.1016/S0012-821X(00)00355-1 | mare basalts are found where the crust is thin, in the basins | unverified | from memory |
 | optical_rows.py `lunar-soil-mature-mare-low-ti` (15041, <45 µm), ice_ground.rs `basalt_pale_ratio`, atlas.rs `plains_tone_at` | Taylor, L. A. et al. 2001, Lunar Soil Characterization Consortium, RELAB spectrum 15041Kdata.txt | mature low-titanium mare soil reflectance 400 to 1000 nm (0.0651 at 550 nm against 10084's 0.0572) | verified | read from the RELAB file on 9 Dec 2026 |
 | atlas.rs `plains_tone_at` (fudge l5-mare-unit-tone) | Lucey, P. G., Blewett, D. T. and Jolliff, B. L. 2000, JGR 105(E8), 20297, doi:10.1029/1999JE001117 | mare brightness differs mostly by TiO2 (ilmenite) and FeO | unverified | from memory |
+
+## Wind marks round craters (L5, `crates/sse-surface/src/streaks.rs`)
+
+| Where | Reference | Relied on | Status | Checked |
+|---|---|---|---|---|
+| streaks.rs lee and flanks | Greeley, R., Iversen, J. D., Pollack, J. B., Udovich, N. and White, B. 1974, Science 183, 847, doi:10.1126/science.183.4127.847 | wind tunnel: bright streaks where a crater's lee shelters deposition, dark where vortices scour | unverified | from memory |
+| streaks.rs `STREAK_DIAMETERS` | Thomas, P., Veverka, J., Lee, S. and Bloom, A. 1981, Icarus 45, 124, doi:10.1016/0019-1035(81)90010-X | classes of Mars wind streaks; lengths of a few to about ten crater diameters | unverified | from memory |
+| streaks.rs floor sand | Hayward, R. K. et al. 2007, JGR 112, E11007, doi:10.1029/2007JE002943 | Mars's dune fields lie mostly on crater floors | unverified | from memory |
+| streaks.rs `FLOOR_RIMS` | Pike, R. J. 1977, in Impact and Explosion Cratering, Pergamon, 489 | complex craters' floor size against rim | unverified | from memory |
+| cover.rs `dust_marked` (wind cubed) | White, B. R. 1979, JGR 84(B9), 4643, doi:10.1029/JB084iB09p04643 | saltation flux rises as the cube of the friction speed | unverified | from memory |
 
 ## Surface stains (TRUE4, `crates/sse-surface/src/stains.rs`, renderer `sheet-optics.ts`, `stain-look.ts`)
 
@@ -143,3 +155,6 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 | SO2 ice's real index in the visible is 1.50 (held constant through the near infrared) | Schmitt et al. 1994, Icarus 111, 79; SSHADE optical constants of SO2 crystal at 125 K | unverified |
 | SO2 frost: very sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm; S3 band centred at 400 nm, S4 near 530 nm (460 to 590 nm), red short chains relax to yellow S8 | Carlson et al. 2007, Io after Galileo, ch. 9, sections 9.2.2 and 9.2.3 | unverified |
 | Pele's plume carries S2 gas, the source of its red ring | Spencer et al. 2000, Science 288, 1208 | unverified |
+| Two plume types on Io: Prometheus type about 0.5 km/s, hot spots under 400 K, lasting years, bright white SO2 deposits; Pele type about 1.0 km/s, hot spots near 650 K, lasting days to weeks, dark red deposits with no SO2; Aten's annular deposit about 1,400 km across (vents.rs speeds and kinds) | McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191, doi:10.1016/0019-1035(83)90074-1 | abstract read (USGS record) |
+| Loki Patera, about 200 km across, carries about 1e13 W as an overturning lava lake (vents.rs largest vent and floor flux) | Rathbun, J. A., Spencer, J. R., Davies, A. G., Howell, R. R. and Wilson, L. 2002, Geophys. Res. Lett. 29, 1443, doi:10.1029/2002GL014747 | unverified, from memory |
+| Io's persistent hot spots are moderate and mostly within 30 degrees of the equator; bright eruptions are high-intensity outbursts at 40 to 65 degrees (vents.rs power law, fudge l5-vent-powers) | de Kleer, K. and de Pater, I. 2016, Icarus 280, 405, doi:10.1016/j.icarus.2016.06.018 | abstract read (ADS) |

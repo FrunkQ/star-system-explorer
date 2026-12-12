@@ -80,6 +80,7 @@ Who asks from here on (the one permission check, `sse_core::access`): a seat `{s
 | argument | type | | what |
 |---|---|---|---|
 | `caller` | any JSON | required |  |
+| `rules` | any JSON | optional | What this seat may send and what applies without asking (`may_send`, `auto_approve`, as the seat plan's seat), so `send_intent` judges the caller's own intents by the one rule. Absent: the GM sends anything, a player nothing. |
 
 ## `replay`
 
@@ -458,7 +459,7 @@ Look ahead (T2): age a system to `target_myr` (the star's age, Myr) on a new chr
 
 ## `set_system_age`
 
-"Make this system this old, today" (top-level design 12.2 and 17.1): the campaign's now stays put and this system's star is made `age_myr` old at it (older or younger), by an authored `system.age_shift_myr`. The kernel then works back one plausible birthplace and path for the star in the galaxy (a `system.origin` event, evidence resolved), unless the GM has pinned one (`origin.pinned`). `composition`: `follow` (default: its [Fe/H] becomes the gas of that birthplace, written as `star.metallicity_z`; the planets are not re-derived yet) or `keep` (birthplaces weighed by it, marked unusual when no birthplace of that age explains it). IMPOSSIBLE (allowed, stamped with why) only when no origin fits. GM machine only.
+"Make this system this old, today" (top-level design 12.2 and 17.1): the campaign's now stays put and this system's star is made `age_myr` old at it (older or younger), by an authored `system.age_shift`. The kernel then works back one plausible birthplace and path for the star in the galaxy (a `system.origin` event, evidence resolved), unless the GM has pinned one (`origin.pinned`). `composition`: `follow` (default: its [Fe/H] becomes the gas of that birthplace, written as `star.metallicity_z`; the planets are not re-derived yet) or `keep` (birthplaces weighed by it, marked unusual when no birthplace of that age explains it). IMPOSSIBLE (allowed, stamped with why) only when no origin fits. GM machine only.
 
 - medium, writes (shared); touches system, record; needs gm; settling
 - Answers: `system_age_set`
@@ -721,7 +722,7 @@ B3a: a white dwarf's surface at its ages (Myr from the star's birth): the star's
 | `z` | number | optional |  |
 | `ages_myr` | list of number (million years) | required |  |
 | `address` | address | required |  |
-| `belt` | any JSON | optional |  |
+| `belt` | BeltIn | optional |  |
 | `seed` | text | optional |  |
 
 ## `read_neutron_star`
@@ -738,8 +739,8 @@ B3c: a neutron star's spin and field at its ages (Myr from the star's birth): th
 | `z` | number | optional |  |
 | `ages_myr` | list of number (million years) | required |  |
 | `address` | address | required |  |
-| `glitches` | any JSON | optional |  |
-| `bursts` | any JSON | optional |  |
+| `glitches` | GlitchWindowIn | optional |  |
+| `bursts` | BurstWindowIn | optional |  |
 | `seed` | text | optional |  |
 
 ## `read_scattering`
@@ -1232,7 +1233,7 @@ NAV (T3): candidate courses between two places, or the ways out for a drifting s
 | `prefer` | text | optional |  |
 | `rescue` | ship (a template id, or a Ship) | optional |  |
 | `aim` | text | optional | The flight computer (TV15): what to do on arrival (`hold`, `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share` of the tank, `risk` safe\|some\|any, `by_s`). Either one adds `computer` to the reply: the named course families, each with its real name, four facts, ends, strip and what it breaks, the recommendation and which wish decided it, and the push slider's marks. |
-| `dials` | any JSON | optional |  |
+| `dials` | Dials | optional |  |
 
 ## `ship_at_world`
 
@@ -1540,7 +1541,7 @@ The record (X3j, record-logic design 2.4): move `kg` of resource `kind` from one
 
 ## `mine`
 
-The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mining.rate_kg_h` fact, capped by what the body holds, by `transfer`. Refused when the ship has no rate or the body none left.
+The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mining.rate` fact, capped by what the body holds, by `transfer`. Refused when the ship has no rate or the body none left.
 
 - light, writes (shared); touches system, record; needs gm; settling
 - Answers: `transferred`
@@ -2083,7 +2084,7 @@ TV20: the places of one world a ship might go to (the place picker's list and ma
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | optional |  |
-| `dials` | any JSON | optional | The course list's dials and window (as `plan_route`), so each place is worded from the course the list recommends. |
+| `dials` | Dials | optional | The course list's dials and window (as `plan_route`), so each place is worded from the course the list recommends. |
 | `window_days` | number (days) | optional |  |
 
 ## `commit_flight`
@@ -2214,6 +2215,7 @@ TV3: hold flight logs for drawing, beside the record (a pack's recorded flights,
 | `system` | address | optional |  |
 | `logs` | list of any JSON | required |  |
 | `public` | true or false | optional |  |
+| `count_from` | text | optional | What the logs' dates count from: `"origin"` (default, universe seconds) or `"present"` (seconds from the universe's present, as a pack's `dates.count_from` declares; Sol today's do). |
 
 ## `orbit_stability`
 
@@ -2232,7 +2234,7 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 ## `set_campaign_now`
 
-Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
+Set the campaign's now (`campaign.now` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
 - light, writes (shared); touches clock, record, flights; needs gm; settling
 - Answers: `campaign_now_is`
@@ -2252,11 +2254,24 @@ The campaign's now (absent if never set).
 
 ## `calendar`
 
-The top pack's calendar (`provides.other.calendar`), checked at load.
+The calendar the screens show: the campaign's own shown calendar (`set_calendars`), else the top pack's (`provides.other.calendar`), checked at load. With the campaign's whole list when it has one.
 
 - trivial, reads; needs seat; settling
 - Answers: `calendar_is`
-- Edge: read at load
+- Edge: read at load, or a scan of the universe events
+
+## `set_calendars`
+
+Write the campaign's own calendars (a GM's, or a V3 import's): each in a pack calendar's shape (`epoch_s` whole seconds from the universe's present), and the name of the one shown (the first when absent). It replaces the list; an empty list clears it, and the pack's shows again.
+
+- trivial, writes (shared); touches record; needs gm; settling
+- Answers: `calendar_is`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `calendars` | list of any JSON | required |  |
+| `shown` | text | optional |  |
 
 ## `intents`
 
@@ -2281,9 +2296,9 @@ Store the seat plan (as the chart room's `SeatPlan.seats`, plus `program` for a 
 
 ## `send_intent`
 
-A seat sends an intent (`{kind, ...fields}`). The kernel checks it against the registry and the seat, then applies it, queues it for the GM, or refuses it, as the chart room's `decide`. `check_only` decides and writes nothing.
+A seat sends an intent (`{kind, ...fields}`): the one intent system. The kernel checks it against the registry and the seat, then applies it, queues it for the GM, or refuses it (the one rule, `decide`). `check_only` decides and writes nothing. A player sends only as its own seat; the GM's machine judges a player's request by naming the seat it bound that screen to (`for_seat`, the seat plan's seat, GM only). It is the intent door itself (like `replay`): the session logs the intent it carries and sends it to every screen, so it is never wrapped in a `write`.
 
-- light, writes (shared); touches session, record; needs seat; settling
+- light, writes (local); touches session, record; needs seat; settling
 - Answers: `intent_sent`
 - Edge: one fold for a validity condition, then the intent's own request
 
@@ -2293,6 +2308,7 @@ A seat sends an intent (`{kind, ...fields}`). The kernel checks it against the r
 | `intent` | any JSON | required |  |
 | `at_s` | date (universe seconds) | required |  |
 | `check_only` | true or false | optional |  |
+| `for_seat` | any JSON | optional |  |
 
 ## `templates`
 
@@ -2363,7 +2379,7 @@ K13 (editing design 10A, R1): the system's family tree before and after `edits` 
 
 ## `split_construct`
 
-RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mass_kg` more move to a new construct of the same kind beside it (`key`, else the next free number; `name`, else the old name and the first part), which carries `split.from`. `construct.mass_kg` drops by what moved.
+RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mass_kg` more move to a new construct of the same kind beside it (`key`, else the next free number; `name`, else the old name and the first part), which carries `split.from`. `construct.mass` drops by what moved.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `construct_split`
@@ -2441,7 +2457,7 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 
 ## `transfer_propellant`
 
-CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant_t` (or `fuel.jump_t` with `tank: "jump"`) on both and, where both have one, their `construct.mass_kg`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
+CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `propellant_transferred`
@@ -2459,7 +2475,7 @@ CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts 
 
 ## `staging_dv`
 
-CM5 part 2: the delta-v of a stack that drops each stage as it empties (design 6.5). `stages` in the order they burn, each a `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`) or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether it `drops` when spent (default true). `payload` constructs or `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`. A stage's `beside` boosters light with it and drop as they empty (parallel staging, CM5 part 3): each engine then gives `thrust_n`, and each phase burns at the blended exhaust speed of the engines firing (`sse.ship.blended_exhaust`), listed in the stage's `phases`.
+CM5 part 2: the delta-v of a stack that drops each stage as it empties (design 6.5). `stages` in the order they burn, each a `construct` (its whole mass and kept `fuel.propellant` at `at_s`) or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether it `drops` when spent (default true). `payload` constructs or `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`. A stage's `beside` boosters light with it and drop as they empty (parallel staging, CM5 part 3): each engine then gives `thrust_n`, and each phase burns at the blended exhaust speed of the engines firing (`sse.ship.blended_exhaust`), listed in the stage's `phases`.
 
 - light, reads; needs seat; settling
 - Answers: `staging_worked`

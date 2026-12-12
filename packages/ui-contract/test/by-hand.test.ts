@@ -45,8 +45,8 @@ test("Add near here: bearing 0 is up the map, 90 across; bearing and distance re
 test("a placed system keeps its point and the unit it was placed in; parsecs on a map that gives none", () => {
   const e = positionEdits({ x: 1.23456, y: -2, z: 0 }, null, null);
   assert.deepEqual(e, [
-    { field: "system.position_map_units", value: { x: 1.235, y: -2, z: 0 }, before: null },
-    { field: "system.position_unit", value: "pc", before: null },
+    { field: "map.position", value: { x: 1.235, y: -2, z: 0 }, before: null },
+    { field: "map.unit", value: "pc", before: null },
   ]);
   assert.equal(positionEdits({ x: 0, y: 0, z: 0 }, "ly", null)[1]!.value, "ly");
   const f = placedFormation("u:k", "Tarn's Reach", { label: "Red dwarf", mass_msun: 0.3, age_gyr: 5 }, { x: 1, y: 2, z: 0 });

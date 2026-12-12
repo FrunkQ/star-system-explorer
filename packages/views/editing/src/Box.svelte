@@ -25,7 +25,7 @@
     pairOf,
     handleValue,
     trueAnomalyFrom,
-    drawnSecond,
+    seenSecond,
     type Depth,
     type Handle,
     type Json,
@@ -89,12 +89,11 @@
   const isOrbit = $derived(handle.part.field === "orbit.semi_major_axis");
 
   // The kernel's orbits now (orbits_at at the campaign's now) and, for the Orbit box, its stability checks.
-  const now_s = $derived(Number(drawnSecond(ws.birth_s, ws.now_yr)));
   let placed = $state.raw<OrbitPlaced[]>([]);
   let checks = $state.raw<StabilityCheck[] | null>(null);
   $effect(() => {
     const sys = scene.system;
-    const at = drawnSecond(ws.birth_s, ws.now_yr);
+    const at = seenSecond(ws);
     const orbit = isOrbit;
     void ws.revision;
     if (!sys) return;
@@ -108,7 +107,7 @@
   const e = $derived(num("orbit.eccentricity") ?? 0);
   const angles = $derived({ inc: num("orbit.inclination") ?? 0, node: num("orbit.ascending_node") ?? 0, peri: num("orbit.argument_of_periapsis") ?? 0 });
   const nuNow = $derived(me?.at?.[0] ? trueAnomalyFrom(me.at[0].r_m, angles) : null);
-  const epoch_s = $derived(num("orbit.epoch_s") ?? (num("orbit.epoch_v3_ms") ?? 0) / 1000);
+  const epoch_s = $derived(num("orbit.epoch") ?? (num("orbit.epoch") ?? 0) / 1000);
 
   const said = (si: number, kind: string, what?: string) => say(si, kind, { class: cls, ...(what ? { what } : {}) }, { depth }).text;
 
@@ -121,7 +120,9 @@
   function ringCommit(h: Handle, rad: number, how: How): Promise<string | null> {
     if (h.part.as === "true_anomaly_now") {
       if (year === null) return Promise.resolve("Its year is not known yet, so where it is now cannot be set.");
-      return commit(h, epochMeanFor(rad, e, year, now_s, epoch_s), how, `${said(rad, "angle")} from its closest point`);
+      // Seconds from the orbit's epoch (a universe second, orbit.epoch_s) to the date in view, subtracted whole.
+      const since_s = Number(seenSecond(ws) - BigInt(Math.round(epoch_s)));
+      return commit(h, epochMeanFor(rad, e, year, since_s, 0), how, `${said(rad, "angle")} from its closest point`);
     }
     return commit(h, rad, how);
   }

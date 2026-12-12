@@ -1,0 +1,167 @@
+// Standing rock drawn in the ground's own material (GU13b): hoodoos, towers, stacks, buttes, fins and their arches, and
+// cliff faces (ground-standing.ts), lit and textured as the baked ground's walls are, so rock that stands up out of the
+// ground and the ground's own steep walls are one material.
+//
+// The structure: the rock face (ground-materials.ts CLIFF_OF, through the ground's reflectance table) of the ground
+// structure at each vertex's place — beds in sediment, columns in young lava, a fractured face in bedrock — read from
+// the shared kit with hex tiling at the face's own repeat width; on a face along it and up it, on a top from above, the
+// switch ragged as the ground's is. Its relief tilts the normal and its texels' horizons shade it under a low sun.
+//
+// The light: the ground's (GroundLight and the one reflectance model `sunReflect`), the sun through the one lighting
+// system's shadow picture (the rock casts there too), the sky over each face's open half-space, and light bounced
+// off the sunlit ground round it, so a shaded side is lit by what it faces rather than going black.
+//
+// Colour: the kernel's ground reflectance at the vertex's place (the rock's own mineral colour waits on rock columns,
+// S9), as the scattered rocks (gpu-rocks.ts) take theirs.
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "three";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
+import type { DataTexture } from "three";
+import { bounceOf, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
+import { FADE_TEXELS } from "./ground-materials.ts";
+import { castShadows } from "./gpu-shadow.ts";
+
+// TSL nodes as the ground shader types them (gpu-ground.ts): swizzles and maths read untyped.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+/** The shared reads of the ground's material (gpu-ground.ts), handed over so the rock draws with the same kit. */
+export interface KitReads {
+  kit(uv: N, layer: N): N;
+  hexKitH(uv: N, layer: N, az?: N): { t: N; h: N };
+  sunHeading(axX: N, axY: N, cd: N, sd: N): N;
+  texelLitOf(h: N, nrm: N, near: N): N;
+  /** The reflectance table (ground-materials.ts reflectanceTable): texel kind·3+2 holds the face structure and its width. */
+  reflTex: DataTexture;
+  /** The eye in the site's frame (uniforms the ground keeps). */
+  eyeXY: N;
+  eyeZ: N;
+}
+
+/** The standing rock to draw: the site-frame mesh (ground-standing.ts landformSolids), its colour and ground structure per vertex. */
+export interface StandingMesh {
+  positions: Float32Array;
+  indices: Uint32Array;
+  albedo: Float32Array;
+  /** The ground structure (ground-materials.ts STRUCTURES index) at each vertex's place. */
+  kind: Float32Array;
+}
+
+export interface StandingGpu {
+  readonly group: Group;
+  /** Draw these (null: none). */
+  set(m: StandingMesh | null): void;
+  /** The ground structure at each vertex again (the kernel's recipe once it is baked); `kindAt` gives it at a site point, < 0 unknown. */
+  refine(kindAt: (x: number, y: number) => number): boolean;
+  /** Re-centre on the eye; `show` false hides it (other looks). */
+  place(eye: readonly [number, number, number], show: boolean): void;
+  /** How many triangles are drawn (0: none). */
+  readonly triangles: number;
+  dispose(): void;
+}
+
+/** Sides darker than this share of the sky see only what lies below them (the floor of the open half-space). */
+const SKY_FLOOR = 0.15;
+
+export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb: N, nrm: N, p: N) => N, r: KitReads): StandingGpu {
+  const group = new Group();
+  group.frustumCulled = false;
+  const mat = new MeshBasicNodeMaterial();
+  mat.colorNode = Fn(() => {
+    const alb: N = attribute("albedo", "vec3") as N;
+    const kind0: N = int(floor((attribute("kind", "float") as N).add(0.5)));
+    const nMesh: N = normalize(normalWorld) as N;
+    const p: N = positionWorld as N;
+    const site: N = vec2(p.x.add(r.eyeXY.x), p.y.add(r.eyeXY.y));
+    const z: N = p.z.add(r.eyeZ);
+    // The rock face of the ground's structure here, and its repeat width (the reflectance table's third texel).
+    const rc: N = textureLoad(r.reflTex, ivec2(kind0.mul(3).add(2), int(0)));
+    const ka: N = int(rc.x.add(0.5));
+    const width: N = max(rc.y, float(0.05));
+    // Faces take their picture along and up the face; tops from above. The switch is ragged (the dust picture as
+    // noise), as on the ground, so it is never one straight seam.
+    const jitter: N = r.kit(site.div(23.7), int(0)).x.sub(0.5).mul(1.2);
+    const nh: N = vec2(nMesh.x, nMesh.y);
+    const tW: N = vec2(nh.y.negate(), nh.x).div(max(length(nh), float(1e-4)));
+    const wall: N = abs(nMesh.z).add(jitter.mul(0.08)).lessThan(float(WALL_NZ));
+    const plane: N = select(wall, vec2(site.x.mul(tW.x).add(site.y.mul(tW.y)), z), site);
+    const uA: N = plane.div(width);
+    const foot: N = length(fwidth(uA)).mul(FADE_TEXELS);
+    const wNear: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
+    const wFar: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
+    const wMid: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
+    const upW: N = normalize(vec3(0, 0, 1).sub(nMesh.mul(nMesh.z)));
+    const axX: N = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
+    const axY: N = select(wall, upW, vec3(0, 1, 0));
+    const one: N = float(1);
+    const zero: N = float(0);
+    const nearH: N = r.hexKitH(uA, ka, r.sunHeading(axX, axY, one, zero));
+    const aN: N = nearH.t;
+    const aF: N = r.kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
+    const aM: N = r.kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
+    const slope = (t: N): N => t.yz.sub(0.5).mul(2);
+    const sl: N = slope(aN).mul(wNear).add(slope(aF).mul(wFar.mul(0.5))).add(slope(aM).mul(wMid.mul(0.3)));
+    const tilt: N = select(wall, vec3(tW.x, tW.y, 0).mul(sl.x).add(upW.mul(sl.y)), vec3(sl.x, sl.y, 0));
+    const nrm: N = normalize(nMesh.sub(tilt));
+    const openTex: N = mix(float(1), aN.w, wNear);
+    // The open sky over the face: all of it facing up, half facing sideways, the floor facing down.
+    const sky: N = mix(float(SKY_FLOOR), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(openTex);
+    const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
+    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, sunVisOf(light, p, nrm).mul(texelLit), float(0));
+    const skyPart: N = light.lit(alb, nrm, p, float(0), sky);
+    return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openTex)), p), 1);
+  })();
+  let mesh: Mesh | null = null;
+  let tris = 0;
+  let kinds: BufferAttribute | null = null;
+  let pos: Float32Array | null = null;
+  return {
+    group,
+    get triangles() {
+      return tris;
+    },
+    set(m) {
+      if (mesh) (group.remove(mesh), mesh.geometry.dispose(), (mesh = null));
+      tris = 0;
+      kinds = null;
+      pos = null;
+      if (!m || !m.indices.length) return;
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(m.positions, 3));
+      g.setAttribute("albedo", new BufferAttribute(m.albedo, 3));
+      kinds = new BufferAttribute(m.kind.slice(), 1);
+      kinds.setUsage(DynamicDrawUsage);
+      g.setAttribute("kind", kinds);
+      g.setIndex(new BufferAttribute(m.indices, 1));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      mesh = new Mesh(g, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 41;
+      // It casts the sun's shadow too (the one lighting system's shadow picture), on the ground and on itself.
+      castShadows(mesh);
+      group.add(mesh);
+      tris = m.indices.length / 3;
+      pos = m.positions;
+    },
+    refine(kindAt) {
+      if (!kinds || !pos) return false;
+      const a = kinds.array as Float32Array;
+      let changed = false;
+      for (let i = 0; i < a.length; i++) {
+        const k = kindAt(pos[i * 3]!, pos[i * 3 + 1]!);
+        if (k >= 0 && k !== a[i]) ((a[i] = k), (changed = true));
+      }
+      if (changed) kinds.needsUpdate = true;
+      return changed;
+    },
+    place(eye, show) {
+      group.position.set(-eye[0], -eye[1], -eye[2]);
+      group.visible = show && tris > 0;
+    },
+    dispose() {
+      if (mesh) mesh.geometry.dispose();
+      mat.dispose();
+    },
+  };
+}

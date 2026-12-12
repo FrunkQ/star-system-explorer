@@ -19,12 +19,24 @@
 // per level so a 2 cm bump keeps its precision 5 km up). The mesh is one small grid drawn again for every level
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
-import { cubeDirection as direction, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { groundColours, siteFrame } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
+import { bedAt, bedHeight } from "./ground-beds.ts";
+
+/** Ledges (GU3e): slope (tan) where beds begin to show, and where fully; how strongly hard beds stand and soft ones weather back, per unit contrast. */
+const LEDGE_SLOPE_FROM = 0.2;
+const LEDGE_SLOPE_FULL = 0.6;
+const LEDGE_HARD = 0.9;
+const LEDGE_SOFT = 0.6;
+/** 0 at `a`, 1 at `b` (either order), smooth between. */
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
-import { packRecipe, recipeOf } from "./ground-materials.ts";
+import { cliffOf, packRecipe, recipeOf, STRUCTURE, TALUS } from "./ground-materials.ts";
 import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
@@ -161,6 +173,8 @@ export interface ClipmapSetup {
   air?: boolean;
   /** The landform table's features round the site below the fact floor (`read_ground_character`'s site), stamped on what is drawn. */
   landforms?: readonly Landform[];
+  /** The landforms the kernel stamped into its own heights round the site (the same read's `stamped`, GU3b): drawn sharp below the floor. */
+  stamped?: readonly Landform[];
   /** The kernel's rivers round the site (the same read's `rivers`): their channels carved into what is drawn. */
   rivers?: readonly River[];
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
@@ -219,6 +233,12 @@ export class GroundClipmap {
   /** Level 0's first bump size per node, m (the floor's roughness, capped), and its Hurst exponent in hundredths. */
   readonly first: Float64Array;
   readonly hurstPct: Uint8Array;
+  /** Each level-0 sample's rock layers (ground character, GU3e): bed thickness in dm (0: unlayered), hard beds' contrast and share in per cent, dip in degrees and its heading in 256ths of a turn. */
+  readonly bedDm: Uint16Array;
+  readonly bedContrast: Uint8Array;
+  readonly bedHard: Uint8Array;
+  readonly dipDeg: Uint8Array;
+  readonly dipDir: Uint8Array;
   /** The landforms as stamps (null: none read). */
   readonly stamps: LandformStamps | null;
   /** The rivers' channels as carves (null: none read). */
@@ -241,11 +261,14 @@ export class GroundClipmap {
   private byKey = new Map<string, SurfaceTile>();
   /** How many nodes were baked in total (for measuring). */
   baked = 0;
+  /** The world's liquid and its optics where the tiles carry them (liquid-optics.ts): a sea's colour. */
+  private liquid: LiquidOptics | undefined;
 
   constructor(setup: ClipmapSetup) {
     if (setup.n % 2 !== 1) throw new Error("clipmap nodes a side must be odd");
     this.s = setup;
     for (const t of setup.tiles) this.byKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
+    this.liquid = setup.tiles.find((t) => t.liquid)?.liquid;
     // The character may be read coarser than the tiles (the kernel reads it at a few samples a tile): each node takes
     // the character sample it falls in.
     for (const t of setup.character ?? []) if (t.samples > 0 && t.samples <= setup.samples && setup.samples % t.samples === 0) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
@@ -259,6 +282,11 @@ export class GroundClipmap {
     this.era = new Uint8Array(nn);
     this.first = new Float64Array(nn);
     this.hurstPct = new Uint8Array(nn);
+    this.bedDm = new Uint16Array(nn);
+    this.bedContrast = new Uint8Array(nn);
+    this.bedHard = new Uint8Array(nn);
+    this.dipDeg = new Uint8Array(nn);
+    this.dipDir = new Uint8Array(nn);
     this.recipe0 = new Uint8Array(nn * 4);
     this.recipe1 = new Uint8Array(nn * 4);
     this.rockShare = new Float32Array(nn);
@@ -267,14 +295,15 @@ export class GroundClipmap {
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
     this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
-    this.stamps = setup.landforms?.length
+    this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
-          setup.landforms,
+          setup.landforms ?? [],
           (d) => {
             const { u, v } = faceCoords(this.face, d);
             return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
           },
           (px, py) => this.localOfNode(px, py),
+          setup.stamped ?? [],
         )
       : null;
     this.carves = setup.rivers?.length
@@ -287,7 +316,9 @@ export class GroundClipmap {
           (px, py) => this.localOfNode(px, py),
         )
       : null;
-    this.onTop = !!(this.stamps || this.carves || this.rockClasses.length);
+    // Layered rock anywhere in the ground character: its ledges are drawn on top as well.
+    const layered = (setup.character ?? []).some((t) => (t.channels.layer_dm as Uint16Array | undefined)?.some((v) => v !== NONE16 && v > 0));
+    this.onTop = !!(this.stamps || this.carves || this.rockClasses.length || layered);
   }
 
   /** Spacing of level k, m (nominal: the kernel's spacing halved k times). */
@@ -302,6 +333,21 @@ export class GroundClipmap {
     const d: V3 = [f.up[0] + (x / R) * f.east[0] + (y / R) * f.north[0], f.up[1] + (x / R) * f.east[1] + (y / R) * f.north[1], f.up[2] + (x / R) * f.east[2] + (y / R) * f.north[2]];
     const { u, v } = faceCoords(this.face, d);
     return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
+  }
+
+  /**
+   * The ground structure (the recipe's first, ground-materials.ts STRUCTURES index) at a local point, from level 0 as
+   * baked; -1 where level 0 holds no baked node there.
+   */
+  recipeAt(x: number, y: number): number {
+    const L = this.levels[0]!;
+    if (!L.filled) return -1;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const i = Math.round(px);
+    const j = Math.round(py);
+    const n = this.s.n;
+    if (i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return -1;
+    return this.recipe0[(mod(j, n) * n + mod(i, n)) * 4]!;
   }
 
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
@@ -367,6 +413,7 @@ export class GroundClipmap {
         if (this.onTop) {
           if (this.stamps && k > 0) this.stamps.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
           else for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.lf[mod(j, n) * n + mod(i, n)] = 0;
+          if (k > 0) this.ledges(L, x0, y0, x1, y1);
           if (k > 0 && this.rockClasses.length) this.stampRocks(L, x0, y0, x1, y1);
           this.carves?.carve(L.h, L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
         }
@@ -397,7 +444,9 @@ export class GroundClipmap {
     let slope = 0;
     let snow = 0;
     let dust = 0;
+    let sand = 0;
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
+    let layer: [number, number, number, number, number] | undefined;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
     const d = s.lump ? this.dirOfNode(i, j) : null;
@@ -423,6 +472,8 @@ export class GroundClipmap {
       snow = (t.snow?.[a] ?? 0) / 255;
       // Absent dust on a world with air: the whole tile is mantled (globe.ts SurfaceTile.dust).
       dust = t.dust ? t.dust[a]! / 255 : s.air ? 1 : 0;
+      // Loose sand caught on a crater floor (kernel channel `sand`, "Draw rays, caps and marks"; absent: none).
+      sand = (t.sand?.[a] ?? 0) / 255;
       if (g) {
         const ch = g.channels;
         const v16 = (c: string) => {
@@ -443,6 +494,8 @@ export class GroundClipmap {
         bedM = bc === undefined ? undefined : bc / 100;
         const bd = v8("bedform_dir");
         bedDir = bd === undefined ? undefined : (bd / 256) * 2 * Math.PI;
+        const ld = v16("layer_dm");
+        layer = ld === undefined ? undefined : [ld, v8("layer_contrast_pct") ?? 0, v8("hard_share_pct") ?? 0, v8("dip_deg") ?? 0, v8("dip_dir") ?? 0];
       }
       if (g && gr !== undefined) {
         // The kernel's own number for this sample: none (under a liquid) draws nothing.
@@ -462,11 +515,16 @@ export class GroundClipmap {
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
-    const c = groundColours({ z, cover, material, albedo, depth });
+    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], cover !== 0 ? 1 : 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
+    this.bedDm[q] = layer ? layer[0] : 0;
+    this.bedContrast[q] = layer ? layer[1] : 0;
+    this.bedHard[q] = layer ? layer[2] : 0;
+    this.dipDeg[q] = layer ? layer[3] : 0;
+    this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
     this.rockShare[q] = cover !== 0 ? 0 : rockShare;
@@ -474,11 +532,14 @@ export class GroundClipmap {
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;
     // The ground recipe (GU4): which structures, at what scale, under what overlay, from the kernel's numbers.
-    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
+    const rc = recipeOf({ material, era: this.era[q]!, snow, dust, sand, air: !!s.air, grain_m: grain, crack, crack_m: crackM, bedform: bed, bedform_m: bedM, bedform_dir_rad: bedDir, rock_share: this.rockShare[q]!, roundness: this.rockRound[q]! / 255 });
     packRecipe(rc, this.recipe0, this.recipe1, q);
     this.structuresUsed.add(rc.a);
     if (rc.wb > 0) this.structuresUsed.add(rc.b);
     if (rc.share > 0) this.structuresUsed.add(rc.over);
+    // Any drawn slope may stand steep at a finer level than this sample: its face and the talus below it are wanted too.
+    this.structuresUsed.add(cliffOf(rc.a));
+    this.structuresUsed.add(STRUCTURE[TALUS]!);
     this.baked++;
   }
 
@@ -642,6 +703,53 @@ export class GroundClipmap {
    * at this level adds its profile to `lf`, faded in to twice that. Rocks are summed in the order the scatter lists them
    * (class, then row, then column), so a node's value is the same whichever way the eye walked up.
    */
+  /**
+   * Ledges where layered rock stands on a slope (GU3e, research item 3): each bed's height is reshaped within it so a
+   * hard bed stands steep in its middle and caps flat at its edges, a soft bed weathers back to a gentler slope, by the
+   * kernel's beds (ground-beds.ts `bedAt`, the mirror of `ground::bed_at`). The reshaping is zero-mean over each bed
+   * (a sine over the bed, so a slope keeps its average height and no fact moves), only on slopes, and only on levels
+   * fine enough to draw a bed (a quarter of its thickness or finer). Heights in the site's frame (fudge GU3e-ledges).
+   */
+  private ledges(L: Level, x0: number, y0: number, x1: number, y1: number) {
+    const k = L.k;
+    const n = this.s.n;
+    const sp = this.spacing(k);
+    const sc = 2 ** k;
+    const H = L.h;
+    const F = L.lf;
+    const seed = this.s.seed;
+    for (let j = y0; j <= y1; j++) {
+      const j0 = Math.floor((j + sc / 2) / sc);
+      const row = mod(j, n) * n;
+      const rn = mod(j + 1, n) * n;
+      const rs = mod(j - 1, n) * n;
+      for (let i = x0; i <= x1; i++) {
+        const q0 = mod(j0, n) * n + mod(Math.floor((i + sc / 2) / sc), n);
+        const dm = this.bedDm[q0]!;
+        if (!dm) continue;
+        const thick = dm / 10;
+        const fine = smooth(thick / 2, thick / 6, sp);
+        if (!(fine > 0)) continue;
+        const q = row + mod(i, n);
+        const ie = mod(i + 1, n);
+        const iw = mod(i - 1, n);
+        const gx = (H[row + ie]! + F[row + ie]! - H[row + iw]! - F[row + iw]!) / (2 * sp);
+        const gy = (H[rn + mod(i, n)]! + F[rn + mod(i, n)]! - H[rs + mod(i, n)]! - F[rs + mod(i, n)]!) / (2 * sp);
+        const onSlope = smooth(LEDGE_SLOPE_FROM, LEDGE_SLOPE_FULL, Math.hypot(gx, gy));
+        if (!(onSlope > 0)) continue;
+        const [x, y] = this.localOfNode(i / sc, j / sc);
+        const layers = { bed_m: thick, contrast: this.bedContrast[q0]! / 100, hard_share: this.bedHard[q0]! / 100, soluble_share: 0, dip_deg: this.dipDeg[q0]!, dip_dir_rad: (this.dipDir[q0]! / 256) * 2 * Math.PI };
+        const z = H[q]! + F[q]!;
+        const b = bedAt(seed, bedHeight(layers, z, x, y), thick, layers.contrast, layers.hard_share, 0);
+        const span = b.top_m - b.base_m;
+        const t = (bedHeight(layers, z, x, y) - b.base_m) / span;
+        // Hard: steep middle, flat caps (k > 0); soft: the reverse (k < 0); both by the beds' contrast.
+        const kk = (b.hardness >= 1 ? LEDGE_HARD : -LEDGE_SOFT) * layers.contrast;
+        F[q] = F[q]! - ((kk * span * Math.sin(2 * Math.PI * t)) / (2 * Math.PI)) * onSlope * fine;
+      }
+    }
+  }
+
   private stampRocks(L: Level, x0: number, y0: number, x1: number, y1: number) {
     const k = L.k;
     const n = this.s.n;

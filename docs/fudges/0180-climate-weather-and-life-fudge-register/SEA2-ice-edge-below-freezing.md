@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| SEA2 climate ice edge (`base-climate` `ice.edge_below_freezing_k` 7.9 K) | The zonal-mean sea-ice albedo edge sits a fixed depth below the sea's own freezing point, for every liquid | The Earth fit (263.15 K) kept as its depth below Earth's sea (271.05 K), so any sea has an edge; before it was a fixed 263.15 K that only water seas had | Sea ice from the sea's heat budget and its mixed layer, so the edge follows from the liquid's own heat of fusion and density | open |

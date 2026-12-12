@@ -416,7 +416,8 @@ fn a_step_inside_the_grain_keeps_every_worlds_atlas() {
         misses(k)
     };
     let yr = sse_core::sheet::YR_JULIAN;
-    let now = sse_core::math::round(2026.4 * yr) as i64;
+    // 2026.4 on the real Sol's clock: the universe's present is J2000.0 (TP2).
+    let now = crate::clock::present_s() + sse_core::math::round(26.4 * yr) as i64;
     let first = globes(&mut k, now);
     assert!(first >= 2, "both atlases worked out once: {first}");
     assert_eq!(globes(&mut k, now + 120 * 86_400), first, "120 days on");

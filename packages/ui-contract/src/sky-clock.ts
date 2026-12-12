@@ -1,38 +1,56 @@
-// The one epoch (RW17 part 2; time design section 4, TP2's first slice).
+// The one epoch (RW17 part 2; time design section 4, TP2).
 //
-// The screens count a viewed system's time in years from its star's birth
-// (the workspace's clock); the kernel counts universe seconds. A system the
-// kernel holds reports the universe second it was born (`birth_s`), so the
-// second a screen draws is `birth_s + age`, one mapping for every system.
-// A real-sky system (base-sol) also carries `time.j2000_s` on its star: the
-// universe second of J2000.0 TT. Its calendar and the date its door opens on
-// are read from that fact, never typed again.
+// Every screen date is a universe second: whole seconds from the origin, the session clock's own axis (clock.ts).
+// A system the kernel holds reports the universe second it was born (`birth_s`); a star's age at a date is the date
+// less that, read for display only. Plain numbers of seconds (pack dates, calendar epochs) count from the universe's
+// present (present.ts), so they stay exact doubles.
+// A real-sky system (base-sol) carries `time.j2000_from_present` on its star: how far J2000.0 TT lies from the
+// universe's present (0 for a universe whose home is the real Sol). Its calendar and the date its door opens on are
+// read from that fact, never typed again.
 import leapDoc from "./leap-seconds.json" with { type: "json" };
 import type { PackCalendar } from "./session.ts";
 import type { OrbitPlaced } from "./orbits.ts";
+import type { Workspace } from "./view.ts";
 import { GREGORIAN } from "./calendar.ts";
-import { yearsToSeconds } from "./intent.ts";
+import { ageYears, lookAt } from "./clock.ts";
+import { PRESENT_S, sincePresent } from "./present.ts";
 
 /** The fact on a real-sky system's star that anchors it in universe time (kernel `motion::ANCHOR_FIELD`). */
-export const ANCHOR_FIELD = "time.j2000_s";
+export const ANCHOR_FIELD = "time.j2000_from_present";
 
-/** The universe second drawn for a time on the screen's axis (years): the viewed system's birth second plus the age. */
-export function drawnSecond(birth_s: bigint | null | undefined, yr: number): bigint {
-  return (birth_s ?? 0n) + yearsToSeconds(yr);
+type Clocked = Pick<Workspace, "time" | "birth_s" | "setClock" | "setTime">;
+
+/** The universe second in view: the session clock's `view_s` (a workspace with no clock: the universe's present). */
+export function seenSecond(ws: Pick<Clocked, "time">): bigint {
+  return ws.time?.view_s ?? PRESENT_S;
 }
 
-/** The screen's years for a universe second (the inverse of `drawnSecond`). */
-export function screenYears(birth_s: bigint | null | undefined, at_s: bigint): number {
-  return Number(at_s - (birth_s ?? 0n)) / Number(yearsToSeconds(1));
+/** The universe second the campaign's calendar starts (day 1 of year 1). */
+export function epochSecond(ws: Pick<Clocked, "time">): bigint {
+  return ws.time?.epoch_s ?? PRESENT_S;
 }
 
-/** A real-sky system's anchor, exact, from its facts as `resolved_system` gives them: the first star row carrying it. */
+/** The campaign's now as seconds from the universe's present: the flight door's axis (present.ts). */
+export function nowFromPresent(ws: Pick<Clocked, "time">): number {
+  return sincePresent(ws.time?.now_s ?? PRESENT_S);
+}
+
+/** The date in view as seconds from the universe's present: the flight door's axis. */
+export const seenFromPresent = (ws: Pick<Clocked, "time">): number => sincePresent(seenSecond(ws));
+
+/** Look at a universe second: the clock moves there exactly, the campaign's now stays. */
+export function lookAtSecond(ws: Pick<Clocked, "time" | "birth_s" | "setClock" | "setTime">, at_s: bigint): void {
+  if (ws.time && ws.setClock) ws.setClock(lookAt(ws.time, at_s));
+  else ws.setTime(ageYears(at_s, ws.birth_s ?? PRESENT_S));
+}
+
+/** A real-sky system's J2000.0 as a universe second, exact, from its facts as `resolved_system` gives them. */
 export function anchorOf(facts: Record<string, Record<string, unknown>>): bigint | null {
   for (const row of Object.values(facts)) {
     const v = row[ANCHOR_FIELD];
-    if (typeof v === "bigint") return v;
-    if (typeof v === "number" && Number.isSafeInteger(v)) return BigInt(v);
-    if (typeof v === "string" && /^-?\d+$/.test(v)) return BigInt(v);
+    if (typeof v === "bigint") return PRESENT_S + v;
+    if (typeof v === "number" && Number.isSafeInteger(v)) return PRESENT_S + BigInt(v);
+    if (typeof v === "string" && /^-?\d+$/.test(v)) return PRESENT_S + BigInt(v);
   }
   return null;
 }
@@ -45,7 +63,7 @@ const DAY = BigInt(GREGORIAN.day_s);
  * universe clock (TT), so its epoch is the anchor less half a day. The same days the Sol today pack's calendar counts.
  */
 export function skyCalendar(j2000_s: bigint): PackCalendar {
-  return { ...GREGORIAN, name: "Gregorian (read on TT)", epoch_s: Number(j2000_s - DAY / 2n) } as PackCalendar;
+  return { ...GREGORIAN, name: "Gregorian (read on TT)", epoch_s: Number(j2000_s - PRESENT_S - DAY / 2n) } as PackCalendar;
 }
 
 /** Unix milliseconds of 12:00 on 1 January 2000 UTC; J2000.0 is that moment on TT, which ran 64.184 s ahead. */

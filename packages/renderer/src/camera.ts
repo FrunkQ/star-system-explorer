@@ -18,13 +18,14 @@ export interface MeterLook {
 }
 
 /**
- * How far auto-exposure opens beyond the exposure for a sunlit scene: a camera's range from 1/4000 s at f/8, ISO 100
- * (EV100 18, a bright daylight scene) to 30 s at f/2.8, ISO 6400 (EV100 −7.9): 26 stops. Starlight on a moonless night
- * is about 27 stops under sunlight (3e-4 lux against 1e5 lux at 1 au), so at the limit starlit ground shows a stop or
- * two under middle grey, faint, as in a real camera's night shot. The eye's own range (night-sky.ts ADAPT_RANGE, 1e5)
- * still governs the views that model an eye rather than a camera.
+ * How far auto-exposure may open beyond the exposure for a sunlit scene. No glass limit (Alex, 9 Dec 2026: "a magical
+ * camera... f-stops and exposures that are impossible on most lenses", the numbers kept honest so "you know those
+ * numbers are dark"): auto opens as far as the scene needs, and the controls say the shutter, sensitivity and iris that
+ * would take (ui-contract camera.ts `settingsFor`). This only guards a black frame from an infinite exposure: 2^40,
+ * past starlight on a moonless night (about 27 stops under sunlight) by a long way. The adapted key below still draws
+ * a dim scene under grey; the eye's own limits are the Human eye setting's (ui-contract camera.ts EyeModel).
  */
-export const AUTO_RANGE = 2 ** 26;
+export const AUTO_RANGE = 2 ** 40;
 
 /**
  * How far under middle grey auto draws the dimmest scene: the adapted key (ground-air.ts `adaptedKey`, Krawczyk et

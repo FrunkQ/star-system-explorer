@@ -5,7 +5,7 @@
 use sse_core::math as m;
 use std::path::PathBuf;
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -969,7 +969,7 @@ fn mining_out_a_rock_takes_its_label() {
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"authored","source":"test",
-        "edits":[{"address": ship, "field": "mining.rate_kg_h", "value": held / 4.0}]}),
+        "edits":[{"address": ship, "field": "mining.rate", "value": held / 4.0 / 3600.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     // One hour takes a quarter; the label stays.
@@ -1548,6 +1548,179 @@ fn ios_vents_are_fresh_uncoated_lava() {
     );
 }
 
+/// L5: Io's heat leaves by eruption, so it has active vents drawn from that
+/// heat (level `vent`), their plumes ring the ground with red sulphur
+/// (Pele type) and white SO2 frost (Prometheus type), and a vent kept by name
+/// is one engine record, read back in place of the draw from then on.
+#[test]
+fn ios_vents_are_kept_facts_and_lay_plume_rings() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let io = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Io")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    let ask = serde_json::json!({"op":"survey_surface","system":SOL,"body":io,"limit":0,
+        "quick":true,"register":false,"tiles":tiles});
+    let s = send(&mut k, ask.clone());
+    let vs = &s["survey"]["vents"];
+    let list = vs["vents"].as_array().expect("Io has vents");
+    let kind = |x: &str| list.iter().filter(|v| v["kind"] == x).count();
+    assert!(list.len() >= 50, "{} vents", list.len());
+    // Absolute: a few Pele types and about ten Prometheus types stand at once,
+    // as Voyager and Galileo saw (fudge l5-vent-kinds), not a plume on every vent.
+    assert!((1..=8).contains(&kind("pele")), "{vs}");
+    assert!((3..=24).contains(&kind("prometheus")), "{vs}");
+    // Absolute: the vents carry Io's erupted heat to within 1%.
+    let (budget, drawn) = (
+        vs["budget_w"].as_f64().unwrap(),
+        vs["drawn_w"].as_f64().unwrap(),
+    );
+    assert!(
+        budget > 1e13 && (drawn / budget - 1.0).abs() < 0.01,
+        "{budget} {drawn}"
+    );
+    // The rings are on the ground, both colours.
+    let (mut red, mut white) = (0, 0);
+    for t in s["survey"]["tiles"].as_array().unwrap() {
+        let n = |c: &str| {
+            t[c].as_array()
+                .map_or(0, |a| a.iter().filter(|x| x.as_u64() > Some(64)).count())
+        };
+        red += n("plume_s");
+        white += n("plume_so2");
+    }
+    assert!(red > 0 && white > 0, "{red} red, {white} white samples");
+    // The Moon conducts its heat away now: no vents.
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let m = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":moon,"limit":0,"quick":true,"register":false}),
+    );
+    assert!(m["survey"]["vents"].is_null(), "{}", m["survey"]["vents"]);
+    // Keep the most powerful Pele-type vent by name: one engine record.
+    let pele = list
+        .iter()
+        .filter(|v| v["kind"] == "pele")
+        .max_by(|a, b| {
+            a["power_w"]
+                .as_f64()
+                .unwrap()
+                .total_cmp(&b["power_w"].as_f64().unwrap())
+        })
+        .unwrap();
+    let at = format!("{io}/feature:{}", pele["id"].as_str().unwrap());
+    let kept = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"name"}),
+    );
+    assert_eq!(kept["type"], "thing_kept", "{kept}");
+    assert_eq!(kept["level"], "vent");
+    assert_eq!(kept["new"], true);
+    let look = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"look"}),
+    );
+    assert_eq!(
+        look["code"], "bad_request",
+        "a look never keeps a vent: {look}"
+    );
+    let again = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"name"}),
+    );
+    assert_eq!(again["new"], false);
+    assert_eq!(again["state_hash"], kept["state_hash"]);
+    let st = k
+        .universe()
+        .unwrap()
+        .chronicle
+        .state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
+    let a: sse_core::Address = at.parse().unwrap();
+    let t = sse_resolve::kept(&st, &a).expect("kept through the engine");
+    assert_eq!(t.level, "vent");
+    assert_eq!(
+        t.facts.get("vent.power"),
+        Some(&sse_core::cbor::Value::Float(
+            pele["power_w"].as_f64().unwrap()
+        ))
+    );
+    assert_eq!(
+        t.facts.get("vent.kind"),
+        Some(&sse_core::cbor::Value::Text("pele".into()))
+    );
+    // The harness: the drawn vents' claims close on the heat erupted.
+    let row = crate::levels::levels().get("vent").unwrap();
+    let things: Vec<sse_resolve::Thing> = list
+        .iter()
+        .map(|v| {
+            let mut t = sse_resolve::Thing::stub(a.clone(), "vent", 1);
+            t.claims.insert(
+                "heat".into(),
+                (v["power_w"].as_f64().unwrap() / 1e6).round() as u64,
+            );
+            t
+        })
+        .collect();
+    let stock = [("heat".to_string(), (budget / 1e6).round() as u64)].into();
+    sse_resolve::harness::closure(row, &stock, &things).unwrap();
+    sse_resolve::harness::two_ends(&[], &[]).unwrap();
+    // Read back: the survey draws the kept record in place of the draw.
+    let s2 = send(&mut k, ask);
+    let back = s2["survey"]["vents"]["vents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == pele["id"])
+        .unwrap()
+        .clone();
+    assert_eq!(back["kept"], true, "{back}");
+    assert_eq!(back["ring_radius_m"], pele["ring_radius_m"]);
+    // Kept in any order, on fresh kernels, the same records.
+    let keys: Vec<sse_core::Address> = list
+        .iter()
+        .filter(|v| v["kind"] != "quiet")
+        .take(3)
+        .map(|v| {
+            format!("{io}/feature:{}", v["id"].as_str().unwrap())
+                .parse()
+                .unwrap()
+        })
+        .collect();
+    let mut k2 = open_sol(&[]);
+    sse_resolve::harness::order_free(&keys, |a| {
+        let r = send(
+            &mut k2,
+            serde_json::json!({"op":"keep_thing","address":a.to_string(),"reason":"scan"}),
+        );
+        if r["type"] != "thing_kept" {
+            return Err(format!("{r}"));
+        }
+        let st = k2
+            .universe()
+            .unwrap()
+            .chronicle
+            .state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
+        sse_resolve::kept(&st, a).ok_or_else(|| "not kept".to_string())
+    })
+    .unwrap();
+}
+
 /// PQ6b: under air, rock the wind sweeps bare of its dust mantle (PQ19) is
 /// unweathered rock, so it reflects as the data sheet's fresh basalt does at
 /// 550 nm (USGS BR93-46B, 0.092), not as an airless world's space-weathered
@@ -1964,7 +2137,7 @@ fn sol_moons_and_rings_shade_the_climate() {
 }
 
 /// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
-/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// own spec. Base-sol's Earth carries its water as `hydrosphere.water_mass`
 /// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
 /// the flag, so Earth went into the look-ahead dry and the Sun's brightening
 /// never boiled its seas (found by the controls walk, 29 Nov 2026).
@@ -2055,7 +2228,8 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
     };
     let today = read(&mut k);
     assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
-    let start = 63_115_200_000_i64;
+    // One axis: Sol's catalogue is measured at J2000.0, the universe's present.
+    let start = crate::clock::present_s();
     let gyr3 = 3_000_000_000_i64 * 31_557_600;
     for at in [start, start + gyr3] {
         let r = send(

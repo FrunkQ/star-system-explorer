@@ -40,11 +40,14 @@ pub mod regimes;
 pub mod scenario;
 pub mod site;
 pub mod sketch;
+pub mod solids;
 pub mod stains;
 pub mod starlight;
+pub mod streaks;
 pub mod survey;
 pub mod top_layer;
 pub mod tubes;
+pub mod vents;
 pub mod wear;
 pub mod weathering;
 
@@ -150,6 +153,10 @@ pub struct SurfaceSettings {
     /// PQ10a: the top layer of icy ground (empty: PQ12's two-material lag).
     #[serde(default)]
     pub top_layer: top_layer::TopLayerSettings,
+    /// L5: active volcanic vents and their plumes (`vents.rs`); none when
+    /// the stack has no `vents` block.
+    #[serde(default = "vents::VentSettings::off")]
+    pub vents: vents::VentSettings,
     pub rules: Vec<Rule>,
     pub regimes: BTreeMap<String, RegimeDef>,
     /// The one climate wear and cover read (W7a): the climate pack in the
@@ -340,9 +347,18 @@ pub struct Body {
     pub core_mass_fraction: f64,
     #[serde(default)]
     pub water_fraction: f64,
-    /// Surface water, Earth oceans.
+    /// Surface liquid, in Earth oceans by volume.
     #[serde(default)]
     pub oceans: f64,
+    /// The sea's liquid as stated (`sea.liquid`, a sheet substance id such as
+    /// `ch4`); none: water.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea_liquid: Option<String>,
+    /// What is dissolved in the sea as stated (`sea.dissolved.<solute>`, share
+    /// of the liquid's mass); empty with no `sea_liquid`: the climate pack's
+    /// default for water.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sea_dissolved: BTreeMap<String, f64>,
     /// A gas envelope deep enough that there is no reachable solid surface.
     #[serde(default)]
     pub deep_envelope: bool,
@@ -454,7 +470,7 @@ pub struct Body {
     pub star_z: Option<f64>,
     /// GH1: the heat welling up from inside a giant now, W/m² over its
     /// sphere, where it was measured (a catalogue's
-    /// `interior.internal_heat_flux`). None: a giant's is worked out from
+    /// `interior.heat_flow`). None: a giant's is worked out from
     /// its mass and age (`giant_field::own_heat_w_m2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_heat_w_m2: Option<f64>,
@@ -1361,6 +1377,8 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 .filter(|x| x.spin_hours > 0.0);
             let volatiles = w.surface_water_oceans >= 0.05 || w.co2_bar >= 0.1;
             Body {
+                sea_liquid: None,
+                sea_dissolved: Default::default(),
                 address: w.address.clone(),
                 label: w.address.to_string(),
                 mass_earth: w.mass_earth,
@@ -1472,6 +1490,8 @@ mod measured_tests;
 mod plates_tests;
 #[cfg(test)]
 mod regimes_tests;
+#[cfg(test)]
+mod solids_tests;
 #[cfg(test)]
 mod starlight_tests;
 #[cfg(test)]

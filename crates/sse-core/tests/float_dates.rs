@@ -5,7 +5,11 @@
 //! turn an absolute date into a double (`at_s as f64` and its kin) in the
 //! Rust crates, and the screens' clock fields kept in years (`now_yr`,
 //! `campaign_now_yr`, `campaign_epoch_yr`, `clock_yr`), and checks the counts
-//! against `handover/packages/TP1-float-dates.txt`. A count above its line
+//! against `handover/packages/TP1-float-dates.txt`. Since TP2 it counts three
+//! more shapes in the Rust: a date field declared as a double (`depart_s:
+//! f64`, `at_s: Option<f64>`), a date read as seconds from the origin in a
+//! double (`.since(Instant::ORIGIN)`), and, in both halves, the retired year
+//! anchors (`birth_year`, `now_year`). A count above its line
 //! fails: use `Instant::since` or `angle_since`, or a whole-second field. A
 //! count below its line fails too, so the ledger is lowered in the same
 //! change that removes a use (and a line at 0 is deleted).
@@ -25,9 +29,12 @@ const LEDGER: &str = "handover/packages/TP1-float-dates.txt";
 /// where `t` is something else (a temperature in `sse-sense/src/fog.rs`).
 const DATE_NAMES: &[&str] = &[
     "t", "at_s", "now_s", "t_s", "epoch_s", "time_s", "date_s", "birth_s", "when_s", "depart_s",
-    "arrive_s",
+    "arrive_s", "t0_s", "from_s", "to_s",
 ];
 const YEAR_CLOCKS: &[&str] = &["now_yr", "campaign_now_yr", "campaign_epoch_yr", "clock_yr"];
+/// The year anchors TP2 retired: a system's birth and present are universe
+/// seconds (`birth_s`, `present_s`) now.
+const OLD_ANCHORS: &[&str] = &["birth_year", "now_year"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -79,6 +86,47 @@ fn date_casts(line: &str) -> usize {
     n
 }
 
+/// Date fields declared as doubles on one line: `<date name>: f64` or
+/// `<date name>: Option<f64>` (a struct field or a parameter).
+fn double_fields(line: &str) -> usize {
+    let mut n = 0;
+    for name in DATE_NAMES.iter().filter(|w| w.len() > 1) {
+        for ty in [": f64", ": Option<f64>"] {
+            let pat = format!("{name}{ty}");
+            let mut from = 0;
+            while let Some(i) = line[from..].find(&pat) {
+                let a = from + i;
+                let left = line[..a].chars().next_back().is_none_or(|c| !ident_char(c));
+                let b = a + pat.len();
+                let right = line[b..].chars().next().is_none_or(|c| !ident_char(c));
+                if left && right {
+                    n += 1;
+                }
+                from = b;
+            }
+        }
+    }
+    n
+}
+
+/// A date read as seconds from the origin into a double.
+fn origin_since(line: &str) -> usize {
+    line.matches("since(Instant::ORIGIN)").count()
+        + line
+            .matches("since(sse_core::time::Instant::ORIGIN)")
+            .count()
+}
+
+/// Everything the Rust half counts on one line.
+fn rust_line(line: &str) -> usize {
+    date_casts(line) + double_fields(line) + origin_since(line) + word_count(line, OLD_ANCHORS)
+}
+
+/// Everything the screens' half counts on one line (tests/ui/float-dates.test.ts counts the same).
+fn ui_line(line: &str) -> usize {
+    word_count(line, YEAR_CLOCKS) + word_count(line, OLD_ANCHORS)
+}
+
 fn word_count(line: &str, words: &[&str]) -> usize {
     let mut n = 0;
     for w in words {
@@ -114,10 +162,10 @@ fn counts() -> BTreeMap<String, usize> {
     let mut rs = vec![];
     walk(&root.join("crates"), &[".rs"], &mut rs);
     rs.retain(|p| !p.ends_with("sse-core/tests/float_dates.rs"));
-    tally(rs, &date_casts);
+    tally(rs, &rust_line);
     let mut ui = vec![];
     walk(&root.join("packages"), &[".ts", ".svelte"], &mut ui);
-    tally(ui, &|l: &str| word_count(l, YEAR_CLOCKS));
+    tally(ui, &ui_line);
     out
 }
 
@@ -180,4 +228,11 @@ fn the_counter_sees_what_it_should() {
         2
     );
     assert_eq!(word_count("snow_yr my_clock_yrs", YEAR_CLOCKS), 0);
+    // The shapes TP2 added.
+    assert_eq!(double_fields("    pub depart_s: Option<f64>,"), 1);
+    assert_eq!(double_fields("fn f(t0_s: f64, period_s: f64)"), 1);
+    assert_eq!(double_fields("pub at_s: i64, tof_s: f64"), 0);
+    assert_eq!(origin_since("let y = t.since(Instant::ORIGIN) / YR;"), 1);
+    assert_eq!(rust_line("spec.birth_year + now_year"), 2);
+    assert_eq!(ui_line("{ birth_year: 0, now_yr }"), 2);
 }

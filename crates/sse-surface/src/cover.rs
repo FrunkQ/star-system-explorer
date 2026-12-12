@@ -122,7 +122,6 @@ pub struct CoverSettings {
     pub moist_lapse_fraction: f64,
     pub tropopause_bar: f64,
     pub land_ice_k: f64,
-    pub sea_ice_k: f64,
     /// Land ice needs this much colder where it is fully dry, K.
     pub ice_dry_k: f64,
     pub ice_albedo: f64,
@@ -621,7 +620,11 @@ pub struct Layers {
     pub colours: BTreeMap<String, [u8; 3]>,
     pub ice_albedo: f64,
     pub land_ice_k: f64,
+    /// Where the sea freezes, K (the substance door; 0 with no sea).
     pub sea_ice_k: f64,
+    /// The sea's phase lines (the substance door), for floods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea: Option<crate::climate::Sea>,
     pub ice_dry_k: f64,
     pub wet_darkening: f64,
     /// Tolerance terms for authored craters: (diameter km, fresh relief m).
@@ -665,6 +668,11 @@ pub struct Layers {
     /// on a world with no air or no ground.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// L5: each cell's dust lifting over the land's mean (the mantle's `r`,
+    /// block `sse.surface.dust_mantle`), so a place whose wind a crater
+    /// shelters or scours (`streaks.rs`) works its own mantle out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dust_lift: Vec<f32>,
     /// PQ6b: bare rock's 550 nm reflectance under air, by material index
     /// (`ice_ground::under_air_optics`, from base-surface `ground`): what
     /// the wind sweeps bare of its dust mantle is unweathered rock.
@@ -707,12 +715,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// Great-circle angle between two unit vectors, radians.
 fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
     m::acos(dot(a, b).clamp(-1.0, 1.0))
-}
-
-/// Boiling point of water at a pressure, K (Clausius-Clapeyron from 373.15 K at 1 atm).
-pub fn water_boils_k(p_bar: f64) -> f64 {
-    let l = 40.65e3;
-    1.0 / (1.0 / 373.15 - R_GAS / l * m::ln(p_bar.max(1e-12) * 1e5 / sse_core::sheet::ATM))
 }
 
 /// PQ15: the share of the air over each cell of one band that has come over
@@ -827,11 +829,11 @@ fn dust_mantle_grid(
     radius_m: f64,
     epoch_myr: f64,
     solid: bool,
-) -> Vec<u8> {
+) -> (Vec<u8>, Vec<f32>) {
     use sse_climate::saltation as salt;
     let c = &kc.conditions;
     if !solid || !c.solid_surface || c.pressure_bar <= 0.0 || c.mean_molar_kg <= 0.0 {
-        return vec![];
+        return (vec![], vec![]);
     }
     let ss = &s.climate.saltation;
     let step = 180.0 / nlat as f64;
@@ -965,18 +967,20 @@ fn dust_mantle_grid(
     // falls into a sea is taken as made good by new dust from the land.)
     let mean = if area > 0.0 { sum / area } else { 0.0 };
     let mut out = vec![255u8; nlat * nlon];
+    let mut ratio = vec![0f32; nlat * nlon];
     for k in 0..nlat * nlon {
         if liq[k] {
             continue;
         }
         let r = if mean > 0.0 { lift[k] / mean } else { 0.0 };
+        ratio[k] = r as f32;
         let cover = sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
             .map(|o| o[1])
             .unwrap_or(1.0);
         let cover = cover * (1.0 - wet[k] as f64 / 255.0);
         out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
     }
-    out
+    (out, ratio)
 }
 
 /// Build S7's layers for an atlas. The atlas supplies heights, liquid and
@@ -1093,7 +1097,7 @@ pub fn layers(
     }
     // PQ19: the dust mantle on each cell's bare ground, from the climate's own
     // winds (block `sse.surface.dust_mantle`).
-    let dust = dust_mantle_grid(
+    let (dust, dust_lift) = dust_mantle_grid(
         s,
         kc,
         &cl,
@@ -1238,7 +1242,8 @@ pub fn layers(
         colours: cs.colours.clone(),
         ice_albedo: cs.ice_albedo,
         land_ice_k: cs.land_ice_k,
-        sea_ice_k: cs.sea_ice_k,
+        sea_ice_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k),
+        sea: inp.climate.sea.clone(),
         ice_dry_k: cs.ice_dry_k,
         wet_darkening: cs.wet_darkening,
         crater_relief: vec![],
@@ -1254,6 +1259,7 @@ pub fn layers(
         cover_share,
         cover_top_m,
         dust,
+        dust_lift,
         rock: crate::ice_ground::under_air_optics(&s.ground),
     };
     // Built layer by rule.
@@ -1504,29 +1510,38 @@ fn reshape(
         } => {
             let t = env.t_surface_now_k;
             let p = ly.air.pressure_bar;
-            // Any liquid but water floods as the non-water liquid cover.
-            let other_liquid = ly.climate.liquid.as_deref().is_some_and(|l| l != "water");
-            let cover = if other_liquid {
-                3
-            } else if p * 1e5 < sse_core::sheet::triple_point_pa::H2O {
-                impossible = Some(format!(
-                    "liquid water boils away below 611 Pa; the air here is {:.0} Pa",
-                    p * 1e5
-                ));
-                1
-            } else if t > water_boils_k(p) {
-                impossible = Some(format!(
-                    "water boils at {:.0} K at {:.3} bar and the surface is {:.0} K",
-                    water_boils_k(p),
-                    p,
-                    t
-                ));
-                1
-            } else if t < ly.sea_ice_k {
-                note = "frozen over: the mean surface temperature is below freezing".into();
-                4
-            } else {
-                1
+            // A flood is the world's sea: its liquid's phase lines from the
+            // substance door. Water floods as water cover, any other liquid
+            // as the non-water liquid cover.
+            let sea = ly.sea.as_ref();
+            let other_liquid = sea.is_some_and(|x| x.liquid != "h2o");
+            let cover = match sea {
+                None => 1,
+                Some(x) if p * 1e5 < x.triple_pa => {
+                    impossible = Some(format!(
+                        "liquid {} boils away below {:.0} Pa; the air here is {:.0} Pa",
+                        x.liquid,
+                        x.triple_pa,
+                        p * 1e5
+                    ));
+                    1
+                }
+                Some(x) if t > x.boil_k => {
+                    impossible = Some(format!(
+                        "{} boils at {:.0} K at {:.3} bar and the surface is {:.0} K",
+                        x.liquid, x.boil_k, p, t
+                    ));
+                    1
+                }
+                Some(x) if t < x.freeze_k => {
+                    note = format!(
+                        "frozen over: the mean surface temperature is below where the sea freezes ({:.1} K)",
+                        x.freeze_k
+                    );
+                    4
+                }
+                Some(_) if other_liquid => 3,
+                Some(_) => 1,
             };
             if note.is_empty() {
                 note = format!("flooded to {level_m:.0} m within {radius_km:.0} km");
@@ -1709,6 +1724,9 @@ pub(crate) struct SampleLayer {
     /// PQ19: share of bare ground under a dust mantle, 0 to 255 (255 where
     /// none is worked out, or the ground is not bare).
     pub dust: u8,
+    /// L5: share of bare ground under sand caught on a crater floor, 0 to
+    /// 255.
+    pub sand: u8,
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
@@ -1765,6 +1783,37 @@ impl Layers {
     /// 1, or None where no mantle is worked out (no air or no ground).
     pub fn dust_at(&self, v: [f64; 3]) -> Option<f64> {
         (!self.dust.is_empty()).then(|| self.grid_at(&self.dust, v))
+    }
+
+    /// L5: the air's dust lifting at a direction over the land's mean, or
+    /// None where it is not worked out.
+    pub fn dust_lift_at(&self, v: [f64; 3]) -> Option<f64> {
+        (self.dust_lift.len() == self.dust.len() && !self.dust.is_empty())
+            .then(|| self.grid_lerp(v, |k| self.dust_lift[k] as f64))
+    }
+
+    /// L5: the dust mantle at a direction under the wind `marks` the craters
+    /// round it make: the grid's mantle moved by what the changed wind's
+    /// lifting (as its cube, the saltation flux's power of the wind; White
+    /// 1979) does to the mantle block's answer, so with no marks it is the
+    /// grid's own.
+    pub fn dust_marked(&self, v: [f64; 3], marks: crate::streaks::WindMarks) -> Option<f64> {
+        let d = self.dust_at(v)?;
+        if marks.wind == 1.0 {
+            return Some(d);
+        }
+        let Some(r) = self.dust_lift_at(v) else {
+            return Some(d);
+        };
+        let open_s = self.epoch_myr.max(0.0) * crate::creep::MYR_S;
+        let cover = |r: f64| {
+            sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
+                .map(|o| o[1])
+                .unwrap_or(1.0)
+        };
+        let w = marks.wind.max(0.0);
+        let shift = cover(r * w * w * w) - cover(r);
+        Some((d + shift * (1.0 - self.wetness(v))).clamp(0.0, 1.0))
     }
 
     /// PQ15: share of the air at a direction that has come over land, 0 to
@@ -1854,8 +1903,17 @@ impl Layers {
         self.grid_at_deg(grid, lat_lon(v))
     }
 
+    /// Any grid's value at a direction, `at` reading a cell by its index.
+    fn grid_lerp(&self, v: [f64; 3], at: impl Fn(usize) -> f64) -> f64 {
+        self.lerp_deg(lat_lon(v), at)
+    }
+
     /// [`Self::grid_at`] at a latitude and longitude, degrees.
-    fn grid_at_deg(&self, grid: &[u8], (la, lo): (f64, f64)) -> f64 {
+    fn grid_at_deg(&self, grid: &[u8], ll: (f64, f64)) -> f64 {
+        self.lerp_deg(ll, |k| grid[k] as f64 / 255.0)
+    }
+
+    fn lerp_deg(&self, (la, lo): (f64, f64), at: impl Fn(usize) -> f64) -> f64 {
         let nlat = m::round(180.0 / self.grid_deg) as usize;
         let nlon = 2 * nlat;
         let fi = ((la + 90.0) / self.grid_deg - 0.5).clamp(0.0, (nlat - 1) as f64);
@@ -1868,7 +1926,7 @@ impl Layers {
             (tj as i64 + 1).rem_euclid(nlon as i64) as usize,
         );
         let (a, b) = (fi - i0 as f64, fj - tj);
-        let w = |i: usize, j: usize| grid[i * nlon + j] as f64 / 255.0;
+        let w = |i: usize, j: usize| at(i * nlon + j);
         let r0 = w(i0, j0) + (w(i0, j1) - w(i0, j0)) * b;
         let r1 = w(i1, j0) + (w(i1, j1) - w(i1, j0)) * b;
         r0 + (r1 - r0) * a
@@ -1963,6 +2021,7 @@ impl Layers {
         albedo: f64,
         rk: f64,
         year_phase: Option<f64>,
+        marks: crate::streaks::WindMarks,
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
@@ -2058,9 +2117,16 @@ impl Layers {
         // The ground under lying snow or frost is the same ground, so its
         // mix holds there too and the frost's edge (PQ15d) mixes from it.
         let mut dust = 1.0;
+        let mut sand_share = 0.0;
         let mut albedo = albedo;
         if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
             if let Some(d) = grid(&self.dust) {
+                // L5: a crater's lee or flank moves the mantle (streaks.rs).
+                let d = if marks.wind == 1.0 {
+                    d
+                } else {
+                    self.dust_marked(v, marks).unwrap_or(d)
+                };
                 dust = d;
                 let go = crate::ice_ground::ground_optics();
                 let rock = self
@@ -2075,6 +2141,21 @@ impl Layers {
                     });
                 if let Some(r) = rock {
                     albedo = d * albedo + (1.0 - d) * r;
+                }
+                // L5: sand the wind moves is caught on crater floors
+                // (`streaks.rs`), as much as the air moves sand here; the
+                // grains are the ground's own rock, kept clean of dust by
+                // their own hopping, so they lie dark over the mantle.
+                if marks.floor > 0.0 {
+                    let lift = self.dust_lift_at(v).unwrap_or(0.0);
+                    let sand =
+                        marks.floor * (1.0 - m::exp(-lift.max(0.0) / crate::streaks::SAND_LIFT));
+                    if sand > 0.0 {
+                        let r = rock.unwrap_or(go.basalt);
+                        albedo = sand * r + (1.0 - sand) * albedo;
+                        dust *= 1.0 - sand;
+                        sand_share = sand;
+                    }
                 }
             }
         }
@@ -2109,6 +2190,7 @@ impl Layers {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
             dust: m::round(dust.clamp(0.0, 1.0) * 255.0) as u8,
+            sand: m::round(sand_share.clamp(0.0, 1.0) * 255.0) as u8,
             wet: m::round(wet.clamp(0.0, 1.0) * 255.0) as u8,
             deposit,
             structure,
@@ -2369,7 +2451,8 @@ mod slope_wind_tests {
             e.reference_radius_m,
             4000.0,
             true,
-        );
+        )
+        .0;
         assert_eq!(dust.len(), nlat * nlon);
         // Flanks (the cone's middle third by distance) against the plain in
         // the same rows.

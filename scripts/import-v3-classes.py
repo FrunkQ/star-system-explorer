@@ -42,9 +42,9 @@ MAPPED = {
 # airless and dry bodies can match; the classic scheme reproduces that.
 MISSING = {
     "parentId": "", "a_AU": 0, "eccentricity": 0, "orbitsStar": 0, "Teq_K": 0,
-    "orbital_period_days": 0, "starTidallyLocked": 0, "atm.main": "None",
-    "atm.pressure_bar": 0, "hydrosphere.coverage": 0, "hydrosphere.composition": "none",
-    "hydrosphere.liquidCoverage": 0, "hasSubsurfaceOcean": 0, "hasBiosphere": 0,
+    "orbital_period_days": 0, "starTidallyLocked": 0, "classic.atm_main": "None",
+    "atm.pressure_bar": 0, "classic.hydrosphere_coverage": 0, "classic.hydrosphere_composition": "none",
+    "classic.liquid_coverage": 0, "hasSubsurfaceOcean": 0, "hasBiosphere": 0,
     "has_ring_child": 0, "settledCover": 0,
 }
 LOG = {"mass_Me", "radius_Re", "density", "a_AU", "orbital_period_days", "escapeVelocity_kms", "atm.pressure_bar"}
