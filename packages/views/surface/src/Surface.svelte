@@ -810,6 +810,8 @@
   let bakingNow = false;
   /** The quality controller's tier last frame: the baked ground's size follows it. */
   let tierNow: ClipmapTier | null = null;
+  /** The tier the quality controller draws the moving picture at (its status), never "still". */
+  let movingTier: string | null = null;
   // One light system (track LT, renderer lights.ts): the walker's own lamp (base-parts `hand-lamp`), the lander's
   // floodlights (base-parts `floodlight` and `beacon`) and the lights the GM has set down here (the record's
   // `lights_in`), drawn by one path on the ground, the hull and in the air.
@@ -921,6 +923,7 @@
         const u = st.backend === "canvas2d" ? "canvas" : st.backend === "webgpu" || st.backend === "webgl2" ? "gpu" : "";
         if (u !== using) using = u;
         if (st.reason !== reason) reason = st.reason;
+        if (st.quality && st.quality.tier !== "still") movingTier = st.quality.tier;
         const q = look === "true" ? st.quality : null;
         const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
         if (said !== quality) quality = said;
@@ -1439,7 +1442,11 @@
     const { eye, fwd } = p;
     const sun = sunDirection(site!.lat, sunHour, sunDecl);
     const air = world.air;
-    tierNow = clipmapTier(f.quality?.tier ?? "gpu-basic");
+    // At rest the controller hands its still passes ("still"), but the baked ground keeps the moving tier's size: a new
+    // size is a new mesh, shaders and a fresh bake and rock scatter, a 420 to 510 ms frame each time the eye stopped and
+    // rocks gone until it moved (RTX 4070 trace, 12 Dec 2026). Resting sharpens the picture, never rebuilds the ground.
+    const t = f.quality?.tier ?? "gpu-basic";
+    tierNow = t !== "still" ? clipmapTier(t) : (clipTier ?? clipmapTier(movingTier ?? t));
     buildMeshes();
     // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
     const lights = lamps && sun[2] < 0.1;
