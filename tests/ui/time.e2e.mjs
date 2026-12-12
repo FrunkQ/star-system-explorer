@@ -210,6 +210,16 @@ try {
       const ticks = (await ruler.locator(".tl").allTextContents()).join(" | ");
       assert.doesNotMatch(ticks, /\d{5,}/, `the ticks read the days around today, not the sample system's year: ${ticks}`);
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/desk-7-sol-door.png` }));
+      // Sol's date survives a reload (TP2): it read 1 January 2000, the universe's present, once the page came back
+      // (and a landing site there then fell at that date's hour: noon on 1 January 2000 is dusk in Nepal).
+      const solDate = () => ruler.locator(".now").innerText();
+      const opened = await solDate();
+      assert.doesNotMatch(opened, /January 2000/, `the Sol door opens on the device's date, not ${opened}`);
+      await page.waitForTimeout(900);
+      await page.reload();
+      await page.locator('.area-chart .body[aria-label^="Jupiter,"]').first().waitFor({ timeout: 120000 });
+      await page.waitForFunction((d) => document.querySelector(".area-ruler .ruler .now")?.innerText === d, opened, { timeout: 30000 }).catch(() => {});
+      assert.equal(await solDate(), opened, "Sol's date is kept across a reload");
       await page.context().close();
     }
     assert.deepEqual(errors, []);

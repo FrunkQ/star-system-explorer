@@ -473,10 +473,10 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
 }
 
 /** A build's free ports as construct facts, for keeping the build (and for a station's assembly on a date): each free
- * front, behind or side port is `port.<id>.place`, `.size_m`, `.lines`, and where it is, `.at_m` (metres in the build's
+ * front, behind or side port is `port.<id>.place`, `.size` (m), `.lines`, and where it is, `.at` (metres in the build's
  * frame: x from the stern forward, y to starboard, z up) and `.facing` (a unit vector out of the port), and `.part` (the
  * placed part it is on). The id is the part's key and its point's id. Place is front or behind for a port on the ship's
- * own axis facing along it, otherwise hull, with `.station.along_m` and `.clock_deg` for pictures that read those.
+ * own axis facing along it, otherwise hull, with `.station.along` (m) and `.clock` (rad) for pictures that read those.
  * Hull clip-on stations, bays and joints that pass only power (truss ends) are not docking ports and are not written. Nothing here is checked for reach or attitude:
  * a docking reads these with the ships' own attitudes. */
 export function portFacts(r: BuildRecipe, placed: readonly PlacedPart[]): Record<string, unknown> {
@@ -491,14 +491,15 @@ export function portFacts(r: BuildRecipe, placed: readonly PlacedPart[]): Record
     const place = onAxis && fx > 0.999 ? "front" : onAxis && fx < -0.999 ? "behind" : "hull";
     const k = `port.${id}.`;
     out[k + "place"] = place;
-    out[k + "size_m"] = r4(f.size_m);
+    out[k + "size"] = r4(f.size_m);
     out[k + "lines"] = [...(f.lines ?? [])].sort();
-    out[k + "at_m"] = f.at.map(r4);
+    out[k + "at"] = f.at.map(r4);
     out[k + "facing"] = [fx, fy, fz].map(r4);
     out[k + "part"] = f.key;
     if (place === "hull") {
-      out[k + "station.along_m"] = r4(f.at[0]);
-      out[k + "station.clock_deg"] = r4((((Math.atan2(f.at[1], f.at[2]) * 180) / Math.PI) + 360) % 360);
+      out[k + "station.along"] = r4(f.at[0]);
+      // Radians (the fact table's SI), from 0 to two pi.
+      out[k + "station.clock"] = r4((Math.atan2(f.at[1], f.at[2]) + 2 * Math.PI) % (2 * Math.PI));
     }
   }
   return out;

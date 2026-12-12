@@ -776,7 +776,11 @@ fn gm_edits_are_dated_events_and_tagged_when_impossible() {
         at_myr: 0.0,
     }];
     let ml = layers(&s, &me, &seed(), &am, &inp);
-    assert!(ml.applied[0].impossible.as_deref().unwrap().contains("611"));
+    assert!(ml.applied[0]
+        .impossible
+        .as_deref()
+        .unwrap()
+        .contains("boils away below 612 Pa"));
     // Tolerance still holds with the GM's relief.
     for l in 1..=lvl {
         let child = key;

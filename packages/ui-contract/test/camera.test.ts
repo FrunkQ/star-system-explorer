@@ -1,7 +1,7 @@
 // The camera (ui-contract camera.ts): shutter steps, auto against Manual, words, focal length.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMP_STEPS, HUMAN_EYE, SHUTTER_STEPS, compWords, exposureScale, eyeOver, focalForFov, meteredAt, nearestShutter, pupilFor, shutterFor, shutterInUse, shutterWords } from "../src/camera.ts";
+import { COMP_STEPS, HUMAN_EYE, fWords, isoWords, settingsFor, SHUTTER_STEPS, compWords, exposureScale, eyeOver, focalForFov, meteredAt, nearestShutter, pupilFor, shutterFor, shutterInUse, shutterWords } from "../src/camera.ts";
 
 test("auto's shutter from a metered luminance: grey ground in full sun at f/8 is between 1/1000 and 1/500 s (sunny sixteen gives 1/400)", () => {
   // Grey ground under a high sun on Earth: 0.18 × 100,000 lux / π ≈ 5,700 cd/m²; K N² / (L S) = 12.5 × 64 / (5730 × 100).
@@ -44,4 +44,21 @@ test("the human eye: daylight as auto; dim scenes darker as they fall; nothing p
   assert.ok(Math.abs(exposureScale({ mode: "eye", comp_ev: 2, shutter_s: 1 }, m.auto_s, m.eye_scale) - pluto) < 1e-12, "compensation is Auto's; the eye sets its own");
   assert.ok(Math.abs(shutterInUse({ mode: "eye", comp_ev: 0, shutter_s: 1 }, m.auto_s, m.eye_scale)! - m.auto_s * pluto) < 1e-12, "the dial shows the time a camera needs for the eye's picture");
   assert.equal(exposureScale({ mode: "eye", comp_ev: 0, shutter_s: 1 }, 1, null), 1, "no meter: as auto");
+});
+
+test("the magical camera's honest numbers: the shutter where a camera can, then ISO up past 30 s, the iris closed under 1/8000 s", () => {
+  assert.deepEqual(settingsFor(1 / 250), { shutter_s: 1 / 250, f: 8, iso: 100 });
+  const cave = settingsFor(30 * 40000);
+  assert.equal(cave.shutter_s, 30);
+  assert.ok(Math.abs(cave.iso - 4e6) < 1e-6, "ISO 4 000 000 in a cave's dark");
+  const star = settingsFor(1 / 8000 / 30000);
+  assert.ok(Math.abs(star.f - 8 * Math.sqrt(30000)) < 1e-6, "the iris closes past f/1000 at a star's face");
+  assert.equal(isoWords(4e6), "ISO 4 000 000");
+  assert.equal(fWords(2.8), "f/2.8");
+  assert.equal(fWords(1385.6), "f/1 386");
+  // Same exposure whichever way it is split: t / N² × S is the time over f/8 at ISO 100.
+  for (const t of [1e-9, 1 / 500, 10, 1e6]) {
+    const s = settingsFor(t);
+    assert.ok(Math.abs(Math.log2(((s.shutter_s / (s.f * s.f)) * s.iso) / ((t / 64) * 100))) < 1e-9);
+  }
 });

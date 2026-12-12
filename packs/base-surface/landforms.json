@@ -502,7 +502,29 @@
    "size_slope": 2.0,
    "aspect": 1.5,
    "relief_cap": 0.01,
-   "shape": "tower"
+   "shape": "tower",
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.6,
+     1.0
+    ],
+    "cap": [
+     0.3,
+     0.6
+    ],
+    "soft": [
+     0.0,
+     0.2
+    ],
+    "wear": [
+     0.2,
+     1.0
+    ]
+   },
+   "references": [
+    "Trenhaile, A. S. 1987, The Geomorphology of Rock Coasts, Oxford University Press: waves cut a notch into a rock coast near the still-water level, leaving the rock above overhanging until it falls"
+   ]
   },
   {
    "id": "thermokarst-pit",
@@ -723,7 +745,29 @@
    "size_slope": 2.0,
    "aspect": 1.0,
    "relief_cap": 0.02,
-   "shape": "tower"
+   "shape": "tower",
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.5,
+     1.0
+    ],
+    "cap": [
+     0.2,
+     0.5
+    ],
+    "soft": [
+     0.0,
+     0.15
+    ],
+    "wear": [
+     0.1,
+     0.8
+    ]
+   },
+   "references": [
+    "Ford, D. and Williams, P. 2007, Karst Hydrogeology and Geomorphology, Wiley: tower karst foot caves and swamp notches undercut the towers where water stands at their feet. doi:10.1002/9781118684986"
+   ]
   },
   {
    "id": "solution-cave",
@@ -917,7 +961,206 @@
      "within": 0.7,
      "boost": 10.0
     }
-   ]
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.5,
+     1.0
+    ],
+    "cap": [
+     0.1,
+     0.3
+    ],
+    "soft": [
+     0.3,
+     0.85
+    ],
+    "wear": [
+     0.0,
+     0.5
+    ],
+    "caprock": true
+   }
+  },
+  {
+   "id": "hoodoo",
+   "name": "Hoodoo",
+   "why": "A thin spire of soft rock under a harder cap, left as frost and rain wore the slope round it away; the cap keeps the rain off the spire below",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      5,
+      45
+     ],
+     "wetness": [
+      0,
+      0.3
+     ],
+     "t_k": [
+      250,
+      290
+     ],
+     "year_swing_k": [
+      15,
+      1000000000.0
+     ]
+    }
+   },
+   "per_km2": 5.0,
+   "size_m": [
+    2,
+    30
+   ],
+   "size_slope": 2.0,
+   "aspect": 3.0,
+   "relief_cap": 0.005,
+   "shape": "tower",
+   "references": [
+    "DeCourten, F. 1994, Shadows of Time: The Geology of Bryce Canyon National Park, Bryce Canyon Natural History Association: hoodoos of the Claron Formation, frost wedging on about 200 freeze-thaw days a year, resistant caps over weaker beds",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.7,
+     1.0
+    ],
+    "cap": [
+     0.05,
+     0.15
+    ],
+    "soft": [
+     0.1,
+     1.0
+    ],
+    "wear": [
+     0.4,
+     1.0
+    ],
+    "caprock": true
+   }
+  },
+  {
+   "id": "rock-fin",
+   "name": "Rock fin",
+   "why": "A narrow wall of layered rock left between joints the weather widened; where the soft bed under its cap wears through from both faces, an arch opens",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      2,
+      30
+     ],
+     "wetness": [
+      0,
+      0.25
+     ]
+    }
+   },
+   "per_km2": 1.0,
+   "size_m": [
+    10,
+    250
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.25,
+   "relief_cap": 0.005,
+   "shape": "ridge",
+   "references": [
+    "Bruthans, J. et al. 2014, Nature Geoscience 7, 597: sandstone fins, arches and pillars shaped by negative feedback between stress and erosion; rock under load wears slowest. doi:10.1038/ngeo2209",
+    "Cruikshank, K. M. and Aydin, A. 1994, Journal of Structural Geology 16, 949: joints in the Entrada Sandstone and the fins and arches of Arches National Park. doi:10.1016/0191-8141(94)90078-7",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "standing",
+    "thick": [
+     0.12,
+     0.3
+    ],
+    "cap": [
+     0.15,
+     0.4
+    ],
+    "soft": [
+     0.1,
+     0.6
+    ],
+    "wear": [
+     0.1,
+     1.0
+    ],
+    "caprock": true
+   }
+  },
+  {
+   "id": "cliff-band",
+   "name": "Cliff band",
+   "why": "A short cliff where a hard bed caps softer rock: the soft slope below wears back and the hard bed breaks off in blocks, keeping its face steep",
+   "shaper": "mass-wasting",
+   "where": {
+    "material": [
+     "sediment",
+     "organic-sediment",
+     "basalt",
+     "granite"
+    ],
+    "airless": false,
+    "ranges": {
+     "slope_deg": [
+      3,
+      30
+     ]
+    }
+   },
+   "per_km2": 0.5,
+   "size_m": [
+    10,
+    200
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.2,
+   "relief_cap": 0.005,
+   "shape": "step",
+   "facing": "downslope",
+   "then": [
+    {
+     "row": "scree-apron",
+     "within": 0.6,
+     "boost": 5.0
+    }
+   ],
+   "references": [
+    "Schumm, S. A. and Chorley, R. J. 1966, Talus weathering and scarp recession in the Colorado Plateaus, Zeitschrift fur Geomorphologie 10, 11: caprock scarps retreat as the softer beds below wear back and undermine the cap",
+    "Timoshenko, S. P. and Gere, J. M. 1972, Mechanics of Materials, Van Nostrand: bending stress in a cantilever and a fixed-ended beam under their own weight"
+   ],
+   "solid": {
+    "form": "face",
+    "cap": [
+     0.15,
+     0.4
+    ],
+    "soft": [
+     0.0,
+     0.5
+    ],
+    "wear": [
+     0.1,
+     0.8
+    ],
+    "caprock": true
+   }
   },
   {
    "id": "scree-apron",
@@ -1073,6 +1316,48 @@
   "star-dune": {
    "pattern": "{} Dune",
    "notable": []
+  },
+  "hoodoo": {
+   "pattern": "{} Hoodoo",
+   "notable": []
+  },
+  "rock-fin": {
+   "pattern": "{} Fin",
+   "notable": []
+  },
+  "cliff-band": {
+   "pattern": "{} Cliffs",
+   "notable": []
+  }
+ },
+ "solids": {
+  "about": "Standing rock and cliff faces as true 3D (crates/sse-surface/src/solids.rs). A landform whose steepest side passes cliff_from_deg is drawn as rock with real faces, which may overhang (a cantilever of its hard bed) or be worn through (an arch spanning a gap). rock names, per ground material, the sheet mixtures its density and its tensile strength at the scale of a landform are read from; a material not named is not rock that stands. Fudge rows GU13-*.",
+  "cliff_from_deg": 55.0,
+  "rock": {
+   "basalt": {
+    "density": "basalt",
+    "tensile": "formation-rock"
+   },
+   "lava": {
+    "density": "basalt",
+    "tensile": "formation-rock"
+   },
+   "granite": {
+    "density": "surface-rock",
+    "tensile": "formation-rock"
+   },
+   "sediment": {
+    "density": "sediment",
+    "tensile": "formation-rock"
+   },
+   "organic-sediment": {
+    "density": "sediment",
+    "tensile": "formation-rock"
+   },
+   "ice": {
+    "density": "surface-ice",
+    "tensile": "formation-water"
+   }
   }
  },
  "references": []

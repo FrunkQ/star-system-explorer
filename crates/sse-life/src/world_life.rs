@@ -123,8 +123,8 @@ pub struct WorldReading {
     pub ice_water_m: Option<f64>,
     /// Any water on or in the world (oceans, ice, a wet makeup).
     pub has_water: bool,
-    /// Universe year the world formed (dates the biosphere's guilds).
-    pub birth_year: i64,
+    /// Universe second the world formed (dates the biosphere's guilds).
+    pub birth_s: i64,
     /// Heat flowing out at each age, from the interior's own thermal history
     /// (L3-heat). Empty: the history holds `heat_flow_w_m2` throughout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -806,7 +806,7 @@ pub fn life(
                 None,
                 &physics,
                 sse_core::Seed::from_text(&format!("{seed_text}/biosphere")),
-                r.birth_year,
+                r.birth_s,
             )?)
         }
         None => None,

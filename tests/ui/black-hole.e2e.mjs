@@ -10,7 +10,7 @@
 // Drives the Solar System chart before leaving it (waits for Jupiter on the flat chart), so it keeps Chart (AF2).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go } from "./nav.mjs";
+import { cameraBox, go } from "./nav.mjs";
 import { chromium, cli, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -21,7 +21,7 @@ const shot = shooter(screens);
 /** The picture as drawn (the chip and HUD over it set aside): the luminance up the middle column (from the centre to the top), and the mean of each half. */
 const frameOf = async (page) => {
   const cv = page.locator("[data-hole-canvas]");
-  const over = (v) => page.evaluate((vis) => document.querySelectorAll("[data-hole-chip], .frame .hud").forEach((e) => (e.style.visibility = vis)), v);
+  const over = (v) => page.evaluate((vis) => document.querySelectorAll("[data-hole-chip], .frame .hud, [data-camera-bar]").forEach((e) => (e.style.visibility = vis)), v);
   await over("hidden");
   const b64 = (await cv.screenshot()).toString("base64");
   await over("");
@@ -93,9 +93,9 @@ try {
 
     // The frame against the table: shadow dark to its edge, then the gap, then the arch.
     const vc = gm.locator(".viewbar [data-view-controls]");
-    const band = vc.getByRole("group", { name: "Lens", exact: true });
+    const band = gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens", exact: true });
     const pickBand = async (name) => {
-      if (!(await band.isVisible())) await vc.locator("[data-view-more]").click();
+      if (!(await band.isVisible())) await cameraBox(gm, "sensor");
       await band.getByRole("button", { name, exact: true }).click();
     };
     await pickBand("X-ray");
@@ -149,7 +149,6 @@ try {
     await shot(gm, `black-hole-5-starved-visible-${vp}`);
 
     // Seen from above: the disc is a plain ring round a dark middle; the shadow's edge stays where the table puts it.
-    if (!(await vc.getByRole("group", { name: "Seen from" }).isVisible())) await vc.locator("[data-view-more]").click();
     await gm.locator('[data-hole-pick="fixture/stellar-hole"]').click();
     await vc.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Above" }).click();
     await gm.waitForSelector('[data-hole-canvas][data-drawn^="fixture/stellar-hole|349|"]', { timeout: 150000 });

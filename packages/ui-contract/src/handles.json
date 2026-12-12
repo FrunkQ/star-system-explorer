@@ -234,11 +234,10 @@
     "science": "Liquids"
    },
    "part": {
-    "field": "body.surface_water_oceans",
+    "field": "hydrosphere.water_mass",
     "kind": "mass",
     "what": "water",
     "scale": "log",
-    "per": "M_ocean_earth",
     "zero": true
    },
    "refs": [

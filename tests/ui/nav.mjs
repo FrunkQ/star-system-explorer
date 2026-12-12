@@ -90,18 +90,36 @@ export async function depth(page, name) {
 }
 
 /**
+ * Open one of the camera bar's boxes (CB1) and give back the box: "hud" (HUD, its elements, Field, Sky) or "sensor"
+ * (the sensor panel: the spectrum and the Lens switch, with Composite's ticks). The sensor is on the full bar, so a
+ * small bar is opened to More first. A box already open is left open.
+ */
+export async function cameraBox(page, which, scope = page.locator("[data-camera-bar]").first()) {
+  const opener = which === "hud" ? scope.locator("[data-bar-hud]") : scope.locator("[data-sensor-open]");
+  if (!(await opener.isVisible())) await scope.locator("[data-bar-more]").click();
+  if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
+  const box = which === "hud" ? scope.locator("[data-hud-fields]") : scope.locator("[data-sensor-box]");
+  await box.waitFor({ state: "visible", timeout: 15000 });
+  return box;
+}
+
+/**
  * Press one option of the view controls by its switch and name: `view(page, "Field", "On")`, `view(page, "HUD", "Off")`.
- * HUD, Field and (in True) Lens are folded into the "Show" chip; it is opened when needed, and a choice closes it.
+ * View style, Seen from and Scale are on the view controls; HUD, Field and Sky are in the camera bar's HUD box and the
+ * Lens in its sensor panel (CB1), opened when needed.
  */
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
   let g = scope.getByRole("group", { name: group, exact: true });
-  const folded = !(await g.isVisible());
-  if (folded) {
-    await scope.locator("[data-view-more]").click();
-    g = scope.getByRole("group", { name: group, exact: true });
+  let box = null;
+  if (!(await g.isVisible())) {
+    const bar = page.locator("[data-camera-bar]").first();
+    box = await cameraBox(page, group === "Lens" || group === "Relief" ? "sensor" : "hud", bar);
+    g = box.getByRole("group", { name: group, exact: true });
     await g.waitFor({ state: "visible", timeout: 15000 });
   }
   await g.getByRole("button", { name: option, exact: true }).click();
+  // A box opened from the bar is closed again, as a person would, so it never sits over the picture.
+  if (box && (await box.isVisible())) await page.keyboard.press("Escape");
 }
 
 /**

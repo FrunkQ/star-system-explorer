@@ -48,35 +48,35 @@
          "src": "connelly2012",
          "note": "age of the first solids (CAIs), 4567.30 ± 0.16 Myr"
         },
-        "system.frame.pole_l_deg": {
+        "system.frame.pole_l": {
          "v": 96.384,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic north pole in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.pole_b_deg": {
+        "system.frame.pole_b": {
          "v": 29.8114,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic north pole in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.zero_l_deg": {
+        "system.frame.zero_l": {
          "v": 96.3373,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.zero_b_deg": {
+        "system.frame.zero_b": {
          "v": -60.1886,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "time.j2000_s": {
-         "v": 63115200000,
+        "time.j2000_from_present": {
+         "v": 0,
          "unit": "s",
          "src": "sse-sol-clock",
-         "note": "the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from"
+         "note": "J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol"
         }
        }
       },
@@ -162,7 +162,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 500.0,
          "unit": "m",
          "src": "mdis-166m",
@@ -317,7 +317,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 400.0,
          "unit": "m",
          "src": "saunders1992",
@@ -381,11 +381,11 @@
          "unit": "1",
          "src": "nssdca-earth"
         },
-        "body.surface_water_oceans": {
-         "v": 1.0,
-         "unit": "earth_oceans",
+        "hydrosphere.water_mass": {
+         "v": 1.4e+21,
+         "unit": "kg",
          "src": "charette-smith2010",
-         "note": "1 by definition of the unit (1.335e18 m3 of ocean)"
+         "note": "one Earth ocean by definition: 1.335e18 m3 of sea water, the sheet's M_ocean_earth (1.4e21 kg)"
         },
         "planet.surface_temperature": {
          "v": 288.0,
@@ -498,7 +498,7 @@
          "src": "iers2010",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/earth-orientation.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 30.0,
          "unit": "m",
          "src": "sentinel2",
@@ -588,7 +588,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 300.0,
          "unit": "m",
          "src": "lroc-wac-100m",
@@ -758,7 +758,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 15.0,
          "unit": "m",
          "src": "dickson2024",
@@ -867,7 +867,7 @@
          "note": "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 5.444,
          "unit": "W/m2",
          "src": "hanel1981",
@@ -995,7 +995,7 @@
          "src": "sromovsky2021-sol",
          "note": "by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 2.01,
          "unit": "W/m2",
          "src": "hanel1983",
@@ -1112,7 +1112,7 @@
          "note": "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 0.0412,
          "unit": "W/m2",
          "src": "pearl1990",
@@ -1222,7 +1222,7 @@
          "note": "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 0.4338,
          "unit": "W/m2",
          "src": "pearl-conrath1991",
@@ -1488,7 +1488,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-io-1km",
@@ -1626,7 +1626,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-callisto-1km",
@@ -3375,9 +3375,9 @@
       },
       {
        "id": "sse-sol-clock",
-       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at 63,115,200,000 s, as the Sol today pack's calendar counts them (store-packs/sol-today)",
+       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at the universe's present (base-cosmology present_s, time design ruling 12A.1); the Sol today pack counts its dates in seconds from J2000.0 (store-packs/sol-today)",
        "status": "verified",
-       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/store-packs/sol-today/pack.json"
+       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/handover/design/SSE4-time-scales-design.md"
       },
       {
        "id": "staehler2021",

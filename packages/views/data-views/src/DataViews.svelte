@@ -151,7 +151,7 @@
     return { destroy: () => (handles.splice(handles.indexOf(h), 1), h.dispose()) };
   }
   const CARD = { id: "sse.view.card", params: { fields: [] as string[] } };
-  const TABLE = { id: "sse.view.table", params: { columns: ["kind", "mass_kg", "surface.temp_mean_k"] } };
+  const TABLE = { id: "sse.view.table", params: { columns: ["body.kind", "body.mass", "planet.surface_temperature"] } };
   const subjects = $derived(preview ? preview.subjects.filter((s) => s.address !== preview!.scope) : []);
 
   const TAGS = { none: "no tags", listed: "only listed tags", all: "every tag it may see" };

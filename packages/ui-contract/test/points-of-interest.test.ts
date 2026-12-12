@@ -1,7 +1,7 @@
 // NAV1: one list of a world's points of interest from the kernel's own reads, never a made-up name for a real place.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickPois, poisFromCaves, poisFromGroundRead, poisFromLandmarks, poiWords, surfaceDistance, worldPois, type LabelledGroundRead } from "../src/points-of-interest.ts";
+import { pickPois, placeKey, poisFromCaves, poisFromGroundRead, poisFromLandmarks, poisFromPlaces, poiWords, surfaceDistance, worldPois, WorldPois, type LabelledGroundRead } from "../src/points-of-interest.ts";
 import type { Landmark } from "../src/landing.ts";
 
 const scan: LabelledGroundRead = {
@@ -73,4 +73,35 @@ test("the ladder's pick: notable first, one of each kind", () => {
 test("distance on the sphere", () => {
   const d = surfaceDistance(0, 0, 0, 1, 6371e3);
   assert.ok(Math.abs(d - 111195) < 5);
+});
+
+test("NAV5: a world's hand-made places come from its system read's facts, named by the one rename", () => {
+  const b = "u:t/sys:0/body:3";
+  const facts = {
+    [b]: { "body.radius": 6.371e6 },
+    [`${b}/feature:@port-ashby`]: { "thing.level": "place", "feature.kind": "city", "name.common": "Port Ashby", "place.lat": 12.5, "place.lon": -40 },
+    [`${b}/feature:@unnamed`]: { "thing.level": "place", "place.lat": 1, "place.lon": 2 },
+    [`${b}/feature:crater@0.9.1.2`]: { "thing.level": "crater", "place.lat": 1, "place.lon": 2 },
+    [`${b}/feature:@x/rock:1`]: { "thing.level": "place", "place.lat": 1, "place.lon": 2 },
+    ["u:t/sys:0/body:4/feature:@elsewhere"]: { "thing.level": "place", "place.lat": 1, "place.lon": 2 },
+  };
+  const ps = poisFromPlaces(facts, b);
+  assert.deepEqual(ps.map((p) => [p.id, p.name, p.kind, p.from]), [["@port-ashby", "Port Ashby", "city", "place"], ["@unnamed", null, "site", "place"]]);
+  assert.equal(poiWords(ps[1]!), "Site");
+  // Places lead the list, and a later read replaces them (a rename shows at once).
+  const book = new WorldPois(6.371e6);
+  book.add([{ id: "crater@1", kind: "crater", name: null, lat_deg: 0, lon_deg: 0, size_m: 9e4, notable: true, from: "register" }]);
+  book.setPlaces(ps);
+  assert.equal(book.all[0]!.from, "place");
+  book.setPlaces([{ ...ps[0]!, name: "New Ashby" }]);
+  assert.deepEqual(book.all.map((p) => p.name ?? p.id), ["New Ashby", "crater@1"]);
+});
+
+test("NAV5: a place's key keeps the kernel's authored-key rules and never repeats one on the world", () => {
+  assert.equal(placeKey("Port Ashby", new Set()), "port-ashby");
+  assert.equal(placeKey("Port Ashby", new Set(["port-ashby", "port-ashby-2"])), "port-ashby-3");
+  assert.equal(placeKey("  ¡Ñandú Station!  ", new Set()), "nandu-station");
+  assert.equal(placeKey("???", new Set()), "place");
+  const long = placeKey("a".repeat(60), new Set(["a".repeat(44)]));
+  assert.ok(/^[a-z0-9-]{1,48}$/.test(long), long);
 });

@@ -13,13 +13,14 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cos, cross, dot, exp2, float, floor, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { KIT_SIZE, KitMaker, kitHas, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURES } from "./ground-materials.ts";
+import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
+import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 import { holesNear } from "./ground-solids.ts";
 
 /** Most holes (ground-solids.ts) cut in one frame, nearest the eye first. */
@@ -27,6 +28,22 @@ export const MAX_GROUND_HOLES = 48;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
+
+/**
+ * Ground steeper than this (the up part of its normal, cos 53 degrees: a picture projected from above is stretched
+ * 1.7 times down it there) takes its material pictures on the wall itself (fudge register, "Walls take their pictures
+ * along and up them").
+ */
+export const WALL_NZ = 0.6;
+/** Below this |n.z| (and above WALL_NZ) ground is a talus slope: rubble from the face shows through. */
+export const TALUS_NZ = 0.85;
+const TALUS_KIND = STRUCTURE[TALUS]!;
+/** Anisotropic filtering of the kit's pictures on a real GPU (WebGPU; the device's own cap applies). Software WebGL2 (CI, headless) draws with none: there it slowed frames past the tests' waits. */
+export const KIT_ANISOTROPY = 8;
+/** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
+const MID_VARY = 0.25;
+/** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
+const HEX_SCALE = 1.5;
 
 /** Texels of parameters per level (RGBA floats). */
 const PARAMS = 9;
@@ -39,7 +56,20 @@ export interface GroundLight {
   seen(c: N, p: N): N;
   /** The ink of the diagram looks (vec3). */
   ink: N;
+  /**
+   * The share of the sun's disc not hidden by casters at camera-relative `p` (rocks, the lander, built things, cave
+   * roofs; the one lighting system's shadow map, LT2), 0 to 1. It multiplies the direct sun after the land's own horizon
+   * and the ground's roughness shadowing. Absent: 1.
+   */
+  sunVis?(p: N, n: N): N;
+  /** Light bounced onto `p` from sunlit ground and cliffs round it (LT2), irradiance in the sky light's units, reflected as albedo / π. Absent: none. */
+  bounce?(p: N, n: N): N;
 }
+
+/** The direct sun's share at `p` once the one lighting system's casters are counted (1 until it feeds them). */
+export const sunVisOf = (light: GroundLight, p: N, n: N): N => (light.sunVis ? light.sunVis(p, n) : float(1));
+/** Bounced light reflected by reflectance `alb` at `p` (vec3; nothing until the one lighting system feeds it). */
+export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bounce ? alb.mul(light.bounce(p, n)).mul(1 / Math.PI) : vec3(0, 0, 0));
 
 
 export interface GroundFrame {
@@ -57,12 +87,16 @@ export interface GroundFrame {
 
 export interface GroundGpu {
   readonly group: Group;
+  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks drawn as shapes. */
+  readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number };
+  /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
+  setStanding(m: StandingMesh | null): void;
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra): GroundGpu {
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra, anisotropy = 1): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -120,12 +154,37 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const kitTex = new DataArrayTexture(kitData, KIT_SIZE, KIT_SIZE, kinds);
   kitTex.format = RGBAFormat;
   kitTex.type = UnsignedByteType;
-  kitTex.minFilter = kitTex.magFilter = LinearFilter;
+  // Mipmapped, so a picture read far past one texel a pixel averages instead of shimmering (the near read then fades
+  // by its footprint at FADE_TEXELS, not at the kit's own size: a sharper kit is sharper near, not shorter-reaching).
+  kitTex.magFilter = LinearFilter;
+  kitTex.minFilter = LinearMipmapLinearFilter;
+  kitTex.generateMipmaps = true;
+  // Anisotropic: a wall or ground seen at a slant keeps its sharpness along the slant instead of taking the blurrier
+  // mip of its long axis (a steep face's beds and cracks went soft and faintly patterned with mipmaps alone).
+  kitTex.anisotropy = anisotropy;
   kitTex.wrapS = kitTex.wrapT = RepeatWrapping;
   kitTex.needsUpdate = true;
+  // Each structure's horizons (ground-materials.ts horizonOf: eight directions in two layers); until made, none (0).
+  const hzData = new Uint8Array(HORIZON_SIZE * HORIZON_SIZE * kinds * 8);
+  const hzTex = new DataArrayTexture(hzData, HORIZON_SIZE, HORIZON_SIZE, kinds * 2);
+  hzTex.format = RGBAFormat;
+  hzTex.type = UnsignedByteType;
+  hzTex.magFilter = LinearFilter;
+  hzTex.minFilter = LinearMipmapLinearFilter;
+  hzTex.generateMipmaps = true;
+  hzTex.anisotropy = anisotropy;
+  hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
+  hzTex.needsUpdate = true;
   const kitIn = new Set<number>();
   const putKit = (k: number) => {
     kitData.set(kitPicture(k), k * KIT_SIZE * KIT_SIZE * 4);
+    const hz = kitHorizon(k);
+    if (hz) {
+      hzData.set(hz, k * HORIZON_SIZE * HORIZON_SIZE * 8);
+      hzTex.addLayerUpdate(2 * k);
+      hzTex.addLayerUpdate(2 * k + 1);
+      hzTex.needsUpdate = true;
+    }
     kitTex.addLayerUpdate(k);
     kitTex.needsUpdate = true;
     kitIn.add(k);
@@ -133,11 +192,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const maker = new KitMaker();
   // The dust picture is also the noise that softens where one sample's recipe gives way to the next: made first.
   maker.want([0]);
-  const reflTex = new DataTexture(reflectanceTable(), kinds * 2, 1, RGBAFormat, FloatType);
+  const reflTex = new DataTexture(reflectanceTable(), kinds * 3, 1, RGBAFormat, FloatType);
   reflTex.minFilter = reflTex.magFilter = NearestFilter;
   reflTex.needsUpdate = true;
 
   const uEyeXY = uniform(new Vector2(0, 0));
+  /** The eye's height in the site's frame, m (a wall's pictures are fixed to the place, not to the eye). */
+  const uEyeZ = uniform(0);
   const uR = uniform(1);
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunR = uniform(0.0047);
@@ -160,16 +221,58 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
    * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
    * surge, a gloss lobe — ready for `light.lit` as the sun's part. The ground and the rocks on it both use it.
    */
+  /** Hapke's macroscopic roughness as ground-materials.ts `hapkeRoughness` works it: vec3(μ0e, μe, S). */
+  const hapke = (m0: N, m: N, cp: N, tt: N): N => {
+    const t = max(tt, float(1e-4));
+    const c0 = clamp(m0, float(1e-4), float(1));
+    const c = clamp(m, float(1e-4), float(1));
+    const si = sqrt(float(1).sub(c0.mul(c0)));
+    const se = sqrt(float(1).sub(c.mul(c)));
+    const cot = float(1).div(t);
+    const chi = float(1).div(sqrt(float(1).add(t.mul(t).mul(Math.PI))));
+    const cotI = c0.div(max(si, float(1e-6)));
+    const cotE = c.div(max(se, float(1e-6)));
+    const E1 = (cx: N): N => exp(cot.mul(cx).mul(-2 / Math.PI));
+    const E2 = (cx: N): N => exp(cot.mul(cot).mul(cx).mul(cx).mul(-1 / Math.PI));
+    const eta = (cs: N, sn: N, cx: N): N => chi.mul(cs.add(sn.mul(t).mul(E2(cx).div(float(2).sub(E1(cx))))));
+    const psi = acos(cp);
+    const sin2 = float(1).sub(cp).mul(0.5);
+    const f = exp(tan(min(psi, float(Math.PI - 1e-3)).mul(0.5)).mul(-2));
+    const etaI = eta(c0, si, cotI);
+    const etaE = eta(c, se, cotE);
+    const share = psi.div(Math.PI);
+    // The sun higher than the eye's line (i <= e), and the other way.
+    const dA = float(2).sub(E1(cotE)).sub(share.mul(E1(cotI)));
+    const m0A = chi.mul(c0.add(si.mul(t).mul(cp.mul(E2(cotE)).add(sin2.mul(E2(cotI))).div(dA))));
+    const mA = chi.mul(c.add(se.mul(t).mul(E2(cotE).sub(sin2.mul(E2(cotI))).div(dA))));
+    const sA = mA.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c0.div(etaI))));
+    const dB = float(2).sub(E1(cotI)).sub(share.mul(E1(cotE)));
+    const m0B = chi.mul(c0.add(si.mul(t).mul(E2(cotI).sub(sin2.mul(E2(cotE))).div(dB))));
+    const mB = chi.mul(c.add(se.mul(t).mul(cp.mul(E2(cotI)).add(sin2.mul(E2(cotE))).div(dB))));
+    const sB = mB.div(etaE).mul(c0.div(etaI)).mul(chi).div(float(1).sub(f).add(f.mul(chi).mul(c.div(etaE))));
+    const a: N = c0.greaterThanEqual(c);
+    const pick = (x: N, y: N): N => select(a, x, y);
+    return vec3(max(pick(m0A, m0B), float(0)), max(pick(mA, mB), float(1e-4)), clamp(pick(sA, sB), float(0), float(1)));
+  };
   const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => {
-    const rp = textureLoad(reflTex, ivec2(kind.mul(2), int(0)));
-    const rq = textureLoad(reflTex, ivec2(kind.mul(2).add(1), int(0)));
+    const rp = textureLoad(reflTex, ivec2(kind.mul(3), int(0)));
+    const rq = textureLoad(reflTex, ivec2(kind.mul(3).add(1), int(0)));
     const V = normalize(p.negate());
     const mu0 = max(dot(nrm, uSun), float(0));
     const mu = max(dot(nrm, V), float(1e-3));
     const cosg = clamp(dot(uSun, V), float(-0.999), float(1));
     const tanHalf = sqrt(float(1).sub(cosg).div(float(1).add(cosg)));
     const surge = float(1).add(rp.x.div(float(1).add(tanHalf.div(max(rp.y, float(1e-3)))))).div(max(rq.x, float(1e-3)));
-    const dusty = float(1).sub(rp.z).add(rp.z.mul(float(LS_REFERENCE).div(max(mu0.add(mu), float(1e-4)))));
+    // Roughness finer than drawn (ground-materials.ts hapkeRoughness, Hapke 1984): the facets' own cosines and their
+    // shadowing, so rough ground darkens under a low sun as the Moon's and Mars's do; divided by the same at the
+    // reference geometry, where the ground is the kernel's reflectance.
+    const lp = uSun.sub(nrm.mul(mu0));
+    const vp = V.sub(nrm.mul(mu));
+    const cpsi = clamp(dot(lp, vp).div(max(length(lp).mul(length(vp)), float(1e-6))), float(-1), float(1));
+    const hk = hapke(mu0, mu, cpsi, rq.y);
+    const dusty = float(1).sub(rp.z).add(rp.z.mul(float(LS_REFERENCE).div(max(hk.x.add(hk.y), float(1e-4)))))
+      .mul(hk.z.mul(hk.x).div(max(mu0, float(1e-3))))
+      .div(max(rq.z, float(1e-3)));
     // Gloss: a white lobe round the mirror direction (normalised Phong, exponent 40), its whole a few per cent.
     const lobe = pow(max(dot(reflect(V.negate(), nrm), uSun), float(0)), 40).mul(21);
     const spec = rp.w.mul(0.04).mul(lobe).div(max(mu0, float(0.05)));
@@ -178,6 +281,73 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
   group.add(rocks.group);
+  // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
+  const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
+  // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
+  // corners of the hex-grid triangle round the point, each corner shifted by a keyed offset from its whole-number
+  // place, and the three blended by closeness sharpened by their heights, so no repeat shows as a lattice. The
+  // gradients are the unshifted ones, so the shifts never jump the mip level at a corner's edge.
+  // `az` (optional): the sun's heading in the picture's frame in eighths of a turn; then the texel's horizon toward
+  // it is blended with the same weights (radians, in `.h`).
+  const hexKitH = (uv: N, layer: N, az?: N): { t: N; h: N } => {
+    const g = uv.mul(HEX_SCALE);
+    const sk = vec2(g.x.sub(g.y.mul(0.57735027)), g.y.mul(1.15470054));
+    const base = floor(sk);
+    const f = fract(sk);
+    const fz = float(1).sub(f.x).sub(f.y);
+    const up: N = fz.greaterThan(0);
+    const w = select(up, vec3(fz, f.y, f.x), vec3(fz.negate(), float(1).sub(f.y), float(1).sub(f.x)));
+    const v1 = select(up, base, base.add(vec2(1, 1)));
+    const v2 = select(up, base.add(vec2(0, 1)), base.add(vec2(1, 0)));
+    const v3 = select(up, base.add(vec2(1, 0)), base.add(vec2(0, 1)));
+    // A hash of a corner's whole-number place (Hoskins's hash22 form, no sine): the same corner, the same shift.
+    const shift = (v: N): N => {
+      const q = fract(vec3(v.x, v.y, v.x).mul(vec3(0.1031, 0.103, 0.0973)));
+      const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
+      return fract(vec2(r.x.add(r.y).mul(r.z), r.x.add(r.z).mul(r.y)));
+    };
+    const dx = dFdx(uv);
+    const dy = dFdy(uv);
+    const read = (v: N): N => texture(kitTex, uv.add(shift(v))).depth(layer).grad(dx, dy);
+    const t1 = read(v1);
+    const t2 = read(v2);
+    const t3 = read(v3);
+    const sharp = (wi: N, t: N): N => pow(wi, float(7)).mul(t.x.add(0.25));
+    const a1 = sharp(w.x, t1);
+    const a2 = sharp(w.y, t2);
+    const a3 = sharp(w.z, t3);
+    const sum = max(a1.add(a2).add(a3), float(1e-6));
+    const t = t1.mul(a1).add(t2.mul(a2)).add(t3.mul(a3)).div(sum);
+    if (!az) return { t, h: float(0) };
+    // The horizon toward the sun: the two kept directions either side of its heading, blended.
+    const d0 = floor(az);
+    const fr = az.sub(d0);
+    const one = (k: N): N => vec4(float(1).sub(min(abs(k), float(1))), float(1).sub(min(abs(k.sub(1)), float(1))), float(1).sub(min(abs(k.sub(2)), float(1))), float(1).sub(min(abs(k.sub(3)), float(1))));
+    const pick = (A: N, B: N, k: N): N => dot(A, one(k)).add(dot(B, one(k.sub(4))));
+    const hzAt = (v: N): N => {
+      const A = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2)).grad(dx, dy);
+      const B = texture(hzTex, uv.add(shift(v))).depth(layer.mul(2).add(1)).grad(dx, dy);
+      const k1 = d0.sub(floor(d0.div(8)).mul(8));
+      const k2 = k1.add(1).sub(floor(k1.add(1).div(8)).mul(8));
+      return mix(pick(A, B, k1), pick(A, B, k2), fr);
+    };
+    const h = hzAt(v1).mul(a1).add(hzAt(v2).mul(a2)).add(hzAt(v3).mul(a3)).div(sum).mul(Math.PI / 2);
+    return { t, h };
+  };
+  const hexKit = (uv: N, layer: N): N => hexKitH(uv, layer).t;
+  /** The sun's heading in a picture's frame (axes `axX`, `axY`, turned by `cd`, `sd`), in eighths of a turn, 0 to 8. */
+  const sunHeading = (axX: N, axY: N, cd: N, sd: N): N => {
+    const spx = dot(uSun, axX);
+    const spy = dot(uSun, axY);
+    const az = atan(sd.negate().mul(spx).add(cd.mul(spy)), cd.mul(spx).add(sd.mul(spy))).div(Math.PI * 2).mul(8);
+    return az.sub(floor(az.div(8)).mul(8));
+  };
+  /** Lit only where the sun stands over the texel's own horizon `h` (its edge as wide as the sun), weighted by `near`. */
+  const texelLitOf = (h: N, nrm: N, near: N): N => mix(float(1), smoothstep(h.sub(0.02), h.add(0.02), asin(clamp(dot(uSun, nrm), float(-1), float(1)))), near);
+  // Standing rock (hoodoos, towers, fins, cliff faces) in this same material (GU13b).
+  const standing = createStandingGpu(light, sunReflect, { kit, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
+  group.add(standing.group);
+  let standingRefined = -1;
   const uN = float(n);
   const half = (n - 1) / 2;
 
@@ -364,36 +534,56 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
       const p = positionWorld;
       // GU4 materials. Where on the site: metres east and north of the site (`site`, worked out for the holes above).
-      const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
       const ruv = vUv.add(jitter.div(uN));
       const r0 = texture(rec0, ruv);
       const r1 = texture(rec1, ruv);
-      const ka = int(floor(r0.x.mul(255).add(0.5)));
-      const kb = int(floor(r0.y.mul(255).add(0.5)));
-      const wb = r0.z;
-      const share = r0.w;
+      // Steep ground takes its pictures on the wall itself, along it and up it, not projected from above (which drew a
+      // pit's or a scarp's wall as one picture stretched down it, as sheets). The switch is a ragged line across the
+      // slope (the dust picture as noise), so it is never one straight seam; no extra picture reads.
+      const nh = vec2(nMesh.x, nMesh.y);
+      const tW = vec2(nh.y.negate(), nh.x).div(max(length(nh), float(1e-4)));
+      const nz = abs(nMesh.z).add(jitter.x.mul(0.08));
+      const wall = nz.lessThan(float(WALL_NZ));
+      const ka0 = int(floor(r0.x.mul(255).add(0.5)));
+      // A wall shows its ground's rock face (ground-materials.ts CLIFF_OF: beds, columns, fractures) at that face's own
+      // width and upright; between the wall and the flat, a talus band of rubble broken from it shows through.
+      const rc = textureLoad(reflTex, ivec2(ka0.mul(3).add(2), int(0)));
+      const ka = select(wall, int(rc.x.add(0.5)), ka0);
+      const talus = float(1).sub(smoothstep(float(WALL_NZ), float(TALUS_NZ), nz)).mul(select(wall, float(0), float(1)));
+      const kb = select(talus.greaterThan(0.05), int(TALUS_KIND), int(floor(r0.y.mul(255).add(0.5))));
+      const wb = select(wall, float(0), max(select(talus.greaterThan(0.05), float(0), r0.z), talus.mul(0.6)));
+      const share = select(wall, r0.w.mul(0.5), r0.w);
       const ko = int(floor(r1.x.mul(255).add(0.5)));
-      const widthA = exp2(r1.y.mul(255 / 16).sub(8));
+      const widthA = select(wall, rc.y, exp2(r1.y.mul(255 / 16).sub(8)));
       const widthO = exp2(r1.z.mul(255 / 16).sub(8));
-      const dir = r1.w.mul(Math.PI * 2);
+      const dir = select(wall, float(0), r1.w.mul(Math.PI * 2));
       const cd = cos(dir);
       const sd = sin(dir);
-      const sr = vec2(cd.mul(site.x).add(sd.mul(site.y)), sd.negate().mul(site.x).add(cd.mul(site.y)));
+      const plane = select(wall, vec2(dot(site, tW), p.z.add(uEyeZ)), site);
+      const sr = vec2(cd.mul(plane.x).add(sd.mul(plane.y)), sd.negate().mul(plane.x).add(cd.mul(plane.y)));
       const uA = sr.div(widthA);
       // How many of the picture's texels one pixel spans: the near read fades out before it would shimmer; the far read
       // (the same structure 7.3 times larger) carries on further, and fades in its turn.
-      const foot = length(fwidth(uA)).mul(KIT_SIZE);
+      const foot = length(fwidth(uA)).mul(FADE_TEXELS);
       const wNear = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
       const wFar = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
-      const aN = kit(uA, ka);
+      // The middle distance: the same structure 53 times larger again, so ground past the far read never goes plain.
+      const wMid = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
+      // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
+      const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
+      const axY = select(wall, normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z))), vec3(0, 1, 0));
+      const nearH = hexKitH(uA, ka, sunHeading(axX, axY, cd, sd));
+      const aN = nearH.t;
+      const texelLit = texelLitOf(nearH.h, nMesh, wNear);
       const aF = kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
-      const bN = kit(uA.add(vec2(0.5, 0.21)), kb);
-      const oN = kit(sr.div(widthO), ko);
+      const aM = kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
+      const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
+      const oN = hexKit(sr.div(widthO), ko);
       const slope = (t: N): N => t.yz.sub(0.5).mul(2);
       // Heights as ranks; the second structure shows through where it stands higher (a height blend, not a fade).
-      const hA = mix(aF.x, aN.x, wNear);
+      const hA = mix(mix(mix(float(0.5), aM.x, wMid), aF.x, wFar), aN.x, wNear);
       const tA = hA.add(float(1).sub(wb));
       const tB = mix(float(0.5), bN.x, wNear).add(wb);
       const top = max(tA, tB).sub(0.15);
@@ -405,19 +595,27 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb));
       // The overlay (dust, snow) lies where the rank falls under the kernel's share, hollows first: its area is the share.
       const cover = float(1).sub(smoothstep(share.sub(0.04), share.add(0.04), rank)).mul(select(share.greaterThan(0.002), float(1), float(0)));
-      const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(aF).mul(fa.mul(wFar).mul(0.5))).add(slope(bN).mul(fb.mul(wNear)));
+      const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(aF).mul(fa.mul(wFar).mul(0.5))).add(slope(aM).mul(fa.mul(wMid).mul(0.3))).add(slope(bN).mul(fb.mul(wNear)));
       const sOver = slope(oN).mul(wNear);
       const sl: N = mix(sUnder, sOver, cover);
-      // Back from the structure's turned frame to east and north.
+      // Back from the structure's turned frame to east and north (on a wall: along it and up it).
       const sx: N = cd.mul(sl.x).sub(sd.mul(sl.y));
       const sy: N = sd.mul(sl.x).add(cd.mul(sl.y));
-      const nrm: N = normalize((nMesh as N).add(vec3(sx.negate(), sy.negate(), 0)));
+      const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
+      const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
+      const nrm: N = normalize((nMesh as N).sub(tilt));
       const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear);
+      // Brightness between the kernel's samples: patchy, isotropic and mean-preserving (two reads of the same noise
+      // picture differenced, so its average is exactly zero), at tens and hundreds of metres; the sample's reflectance
+      // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
+      const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
+        .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
+      const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
-      const sunPart = light.lit(sunReflect(kTop, lk.xyz, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))), float(0));
-      const skyPart = light.lit(lk.xyz, nrm, p, float(0), vShade.y.mul(openSky));
-      return vec4(light.seen(sunPart.add(skyPart), p), 1);
+      const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
+      const skyPart = light.lit(alb, nrm, p, float(0), vShade.y.mul(openSky));
+      return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openSky)), p), 1);
     })();
     return m;
   };
@@ -437,6 +635,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   let lookVersion = -1;
   return {
     group,
+    casters: rocks.group,
+    setStanding(m) {
+      standing.set(m);
+      standingRefined = -1;
+    },
     place(c, f, budget = 0) {
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
       const want = finestFor(c, above);
@@ -444,6 +647,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       let finest = -1;
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
+      uEyeZ.value = f.eye[2];
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
@@ -535,13 +739,21 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy };
+      // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
+      if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {
+        standingRefined = c.levels[0]!.version;
+        standing.refine((x, y) => c.recipeAt(x, y));
+      }
+      standing.place(f.eye, f.look === "true");
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
     },
     dispose() {
       rocks.dispose();
+      standing.dispose();
       rec0.dispose();
       rec1.dispose();
       kitTex.dispose();
+      hzTex.dispose();
       reflTex.dispose();
       geom.dispose();
       heights.dispose();

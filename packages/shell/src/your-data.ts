@@ -2,7 +2,7 @@
 // file. Everything SSE4 keeps on a device is under the "sse4." prefix in local storage (the campaign, its set-aside
 // copy, settings, agent keys) plus the renderer's media store and the big packs a campaign uses (campaign-store.ts) in IndexedDB. Every call says what happened instead of
 // throwing: private windows and blocked storage are normal.
-import { CAMPAIGN_KEY, PACK_DB, SET_ASIDE_KEY, clearStored } from "./campaign-store.ts";
+import { CAMPAIGN_KEY, PACK_DB, SET_ASIDE_KEY, clearStored, stopKeeping } from "./campaign-store.ts";
 import { KEPT_EVENTS, MADE_PREFIX, isKeptEvents, roundTo } from "../../ui-contract/src/index.ts";
 
 const PREFIX = "sse4.";
@@ -108,6 +108,8 @@ export function restoreSetAside(): boolean {
   try {
     const raw = localStorage.getItem(SET_ASIDE_KEY);
     if (!raw) return false;
+    // The page reloads into it next: an autosave still in flight must not write the old campaign over it.
+    stopKeeping("the set-aside campaign is being opened");
     localStorage.setItem(CAMPAIGN_KEY, raw);
     localStorage.removeItem(SET_ASIDE_KEY);
     localStorage.removeItem(OPENING_KEY);

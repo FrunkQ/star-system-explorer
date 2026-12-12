@@ -5,7 +5,7 @@
 use sse_core::math as m;
 use std::path::PathBuf;
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -969,7 +969,7 @@ fn mining_out_a_rock_takes_its_label() {
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"authored","source":"test",
-        "edits":[{"address": ship, "field": "mining.rate_kg_h", "value": held / 4.0}]}),
+        "edits":[{"address": ship, "field": "mining.rate", "value": held / 4.0 / 3600.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     // One hour takes a quarter; the label stays.
@@ -2137,7 +2137,7 @@ fn sol_moons_and_rings_shade_the_climate() {
 }
 
 /// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
-/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// own spec. Base-sol's Earth carries its water as `hydrosphere.water_mass`
 /// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
 /// the flag, so Earth went into the look-ahead dry and the Sun's brightening
 /// never boiled its seas (found by the controls walk, 29 Nov 2026).
@@ -2228,7 +2228,8 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
     };
     let today = read(&mut k);
     assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
-    let start = 63_115_200_000_i64;
+    // One axis: Sol's catalogue is measured at J2000.0, the universe's present.
+    let start = crate::clock::present_s();
     let gyr3 = 3_000_000_000_i64 * 31_557_600;
     for at in [start, start + gyr3] {
         let r = send(

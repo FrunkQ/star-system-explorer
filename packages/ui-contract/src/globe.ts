@@ -57,6 +57,49 @@ export interface SurfaceTile {
    * absent.
    */
   frost_rgb?: readonly number[];
+  /**
+   * Presentation only: the liquid lying on this world and its own optics as the kernel works them out from the data
+   * sheet (sea.rs `optics`, sent on the surface record as `sea`), laid on by the renderer (renderer liquid-optics.ts
+   * `withLiquid`). A sea is coloured from these and nothing else; absent, or without absorption and backscatter, the
+   * liquid is drawn clear over its floor (fudge register, "A liquid the sheet has no optics for is drawn clear").
+   */
+  liquid?: LiquidOptics;
+}
+
+/** A liquid's own optics at 650, 550 and 450 nm (kernel sea.rs `optics`): what colours it. */
+export interface LiquidOptics {
+  /** The liquid's name on the sheet (water, methane, ...). */
+  liquid?: string;
+  /** Reflectance of a deep column of it, linear, 0.33 b_b / (a + b_b) (Morel and Prieur 1977). */
+  deep_rgb?: readonly number[];
+  /** Absorption coefficient, per m. */
+  absorb_per_m?: readonly number[];
+  /** Refractive index at 550 nm. */
+  refractive_index?: number;
+}
+
+/**
+ * Light coming back up out of a liquid `depth_m` deep over a floor of reflectance `floor` (linear, three bands): the
+ * deep liquid's own reflectance where it is thick, the floor where it is thin, faded by the round trip down and up,
+ * exp(-2 a z) per band (Beer-Lambert; the diffuse path taken as the depth, fudge register). The floor alone without
+ * the liquid's absorption and deep colour.
+ */
+export function liquidBody(o: LiquidOptics | undefined, depth_m: number, floor: readonly number[]): [number, number, number] {
+  const d = o?.deep_rgb;
+  const a = o?.absorb_per_m;
+  if (!d || !a || d.length < 3 || a.length < 3) return [floor[0]!, floor[1]!, floor[2]!];
+  const z = Math.max(0, depth_m);
+  const at = (i: number) => {
+    const t = Math.exp(-2 * a[i]! * z);
+    return d[i]! * (1 - t) + floor[i]! * t;
+  };
+  return [at(0), at(1), at(2)];
+}
+
+/** Reflectance of a liquid's surface seen straight down, ((n - 1) / (n + 1))^2 (Fresnel at normal incidence); 0 without an index. */
+export function liquidSurface(o: LiquidOptics | undefined): number {
+  const n = o?.refractive_index;
+  return n && n > 1 ? ((n - 1) / (n + 1)) ** 2 : 0;
 }
 
 /**
@@ -427,8 +470,7 @@ export function bareColour(t: SurfaceTile, i: number): V3 {
 }
 
 /**
- * A sample's colour, presentation only: water by depth, magma glowing,
- * hydrocarbon dark; bare ground by its measured colour where the renderer laid
+ * A sample's colour, presentation only: a sea from its own liquid's optics (`liquid`), magma glowing; bare ground by its measured colour where the renderer laid
  * one on (`ground_rgb`), else by its material, lightened with height and by its albedo. Shading (`light`, 0 to 1) comes from the view.
  */
 export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
@@ -438,11 +480,15 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   // 2007), so a snowfield or a frost cap thins into the ground at its edge instead of ending at a line.
   const snow = (t.snow?.[i] ?? 0) / 255;
   let c: V3;
-  if (cover === "water") {
-    const depth = Math.min(1, Math.max(0, -elev / 6000));
-    c = [Math.round(70 - 50 * depth), Math.round(130 - 80 * depth), Math.round(170 - 60 * depth)];
+  if (cover === "water" || cover === "hydrocarbon") {
+    // A sea by what it is (Alex 6 Dec, "Liquid may not be blue!"): its floor seen through it, faded into the deep
+    // liquid's own colour by its absorption, with its surface's reflection on top; no colour of its own where the sheet
+    // has no optics for it.
+    const f = bareColour(t, i);
+    const body = liquidBody(t.liquid, -elev, [toLin(f[0]), toLin(f[1]), toLin(f[2])]);
+    const r = liquidSurface(t.liquid);
+    c = [toSrgb(r + (1 - r) * body[0]), toSrgb(r + (1 - r) * body[1]), toSrgb(r + (1 - r) * body[2])];
   } else if (cover === "magma") c = [235, 110, 40];
-  else if (cover === "hydrocarbon") c = [60, 46, 30];
   else if (snow > 0 && (cover === "ice" || cover === "none")) {
     // Mixed by area in linear light, as the kernel mixes the place's albedo (PQ15d), with the snow at the world's own
     // albedo for it where the renderer laid one on (`frost_rgb`).

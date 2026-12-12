@@ -543,3 +543,32 @@ fn a_slingshot_is_flown_past_its_world() {
     let words = log.at(t_pass - 3600, &sys).words;
     assert!(words.contains("slingshot"), "{words}");
 }
+
+/// TP2: an unsolved planned leg (a place the solver cannot reach) is still at
+/// its starting place until it leaves: the second a ship arrives and starts
+/// such a leg, it is where it arrived, not missing from the chart.
+#[test]
+fn an_unsolved_leg_is_at_its_start_until_it_leaves() {
+    let sys = sol();
+    let leave = T0 + 100 * D;
+    let l = planned(
+        "Mars",
+        "belt:nowhere",
+        "hohmann",
+        leave,
+        leave + 300 * D,
+        2.0,
+    );
+    let mars = at(&sys, "Mars", leave);
+    let a = l.at(leave, &sys);
+    let r = a.r_m.expect("placed at its start");
+    assert!(norm(sub(r, mars)) < 1.0, "{a:?}");
+    assert!(a.words.starts_with("waiting at"), "{}", a.words);
+    let d = l.at(leave + 2 * D, &sys);
+    assert!(d.words.starts_with("leaving"), "{}", d.words);
+    assert!(d.r_m.is_some());
+    // Once on its way, an unsolved leg is not drawn: nothing is made up.
+    let gone = l.at(leave + 2 * D + 1, &sys);
+    assert!(gone.r_m.is_none(), "{gone:?}");
+    assert_eq!(gone.words, "on a planned course");
+}

@@ -74,13 +74,13 @@
         "fossils (abundant)"
       ],
       "life.signature.candidate": false,
-      "life.signature.ch4_ppm": 0.01,
+      "life.signature.ch4": 1e-8,
       "life.signature.confidence": 0.3333333333333333,
       "life.signature.o2": 0.0,
       "life.signature.signals": [
         "nothing"
       ],
-      "life.survey.biomass_gc": 0.0,
+      "life.survey.biomass_carbon": 0.0,
       "life.survey.guilds": []
     },
     "hash": "53ed98b46717b5aa55a6e2a79b5344268ba22dcf855995b61e6303867fe8f229",
@@ -164,15 +164,15 @@
         "fossils (abundant)"
       ],
       "life.signature.candidate": true,
-      "life.signature.ch4_ppm": 1.8062372762683465,
+      "life.signature.ch4": 1.8062372762683465e-6,
       "life.signature.confidence": 0.9950248756218906,
-      "life.signature.edge_nm": 700.0,
+      "life.signature.edge": 7.000000000000001e-7,
       "life.signature.o2": 0.21,
       "life.signature.signals": [
         "o2_ch4",
         "red_edge"
       ],
-      "life.survey.biomass_gc": 4.1863567834148736e+17,
+      "life.survey.biomass_carbon": 418635678341487.4,
       "life.survey.guilds": [
         "forests and grasslands",
         "seaweeds and green scums of the sunlit sea",
@@ -196,13 +196,13 @@
       "life.obvious.seasonal": false,
       "life.past.traces": [],
       "life.signature.candidate": true,
-      "life.signature.ch4_ppm": 675.0829,
+      "life.signature.ch4": 0.0006750829,
       "life.signature.confidence": 0.6666666666666666,
       "life.signature.o2": 0.0,
       "life.signature.signals": [
         "ch4"
       ],
-      "life.survey.biomass_gc": 150365400000000.0,
+      "life.survey.biomass_carbon": 150365400000.0,
       "life.survey.guilds": [
         "rusty purple mats",
         "gas-making microbes",
@@ -227,13 +227,13 @@
       "life.past.traces": [],
       "life.signature.blind": "an ice shell 20 km thick hides any ocean below; a remote scan sees nothing either way",
       "life.signature.candidate": false,
-      "life.signature.ch4_ppm": 0.0,
+      "life.signature.ch4": 0.0,
       "life.signature.confidence": 0.5,
       "life.signature.o2": 0.0,
       "life.signature.signals": [
         "nothing"
       ],
-      "life.survey.biomass_gc": 13200000000.0,
+      "life.survey.biomass_carbon": 13200000.0,
       "life.survey.guilds": [
         "rock-eating microbes",
         "rock-eating microbes",
@@ -257,13 +257,13 @@
       "life.obvious.seasonal": false,
       "life.past.traces": [],
       "life.signature.candidate": true,
-      "life.signature.ch4_ppm": 0.0,
+      "life.signature.ch4": 0.0,
       "life.signature.confidence": 0.6,
       "life.signature.o2": 0.1,
       "life.signature.signals": [
         "o2"
       ],
-      "life.survey.biomass_gc": 0.0,
+      "life.survey.biomass_carbon": 0.0,
       "life.survey.guilds": []
     },
     "hash": "119e6efb5a9f12fff5b45c76eb94efc187ce22b339410bcb2b4fb8d74fb58f7a",

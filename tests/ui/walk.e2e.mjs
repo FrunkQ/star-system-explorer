@@ -26,7 +26,7 @@ const BUDGET = {
   "see what followed": 1,
   "add a world": { desktop: 4, phone: 5 }, // pick the star, Add here (in More on a phone), press where on the chart (the ghost, ED4), then one of what forms there
   "open the globe": 1,
-  "its magnetic field": 2, // Band is folded with HUD into the Show chip (changed far less than style, seen from, scale)
+  "its magnetic field": 2, // the camera bar's HUD box (CB1), then Field On
   "cut it open": 1,
   "run time": 1,
   "out to the cosmic web": { desktop: 1, phone: 2 }, // a phone's line shows one step up: the list beside the name, then the web

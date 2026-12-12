@@ -1,6 +1,6 @@
 //! Budgets across mounts (compound ships CM3, design section 5): the
 //! `transfer_propellant` op. The kept fuel level moves on the record and,
-//! where both constructs have a `construct.mass_kg`, the same mass moves on
+//! where both constructs have a `construct.mass`, the same mass moves on
 //! the universe chronicle (`sse_trigger::budget`), so a compound's mass and
 //! its tanks always agree and CM4 can count propellant.
 
@@ -13,13 +13,22 @@ use sse_trigger::budget;
 /// The kept kind a tank word names.
 pub fn tank_kind(tank: Option<&str>) -> Result<&'static str, Response> {
     match tank.unwrap_or("propellant") {
-        "propellant" => Ok("fuel.propellant_t"),
-        "jump" => Ok("fuel.jump_t"),
+        "propellant" => Ok("fuel.propellant"),
+        "jump" => Ok("fuel.jump"),
         o => Err(err(
             "bad_value",
             format!("tank {o:?}: \"propellant\" or \"jump\""),
         )),
     }
+}
+
+/// Kilograms in a tonne. The kept fuel levels hold kg (the fact table's
+/// SI); these ops still take and answer tonnes, converted here.
+pub(crate) const KG_PER_T: f64 = 1000.0;
+
+/// A kept fuel level in tonnes (the record holds kg).
+fn level_t(v: Option<&Value>) -> Option<f64> {
+    level(v).map(|kg| kg / KG_PER_T)
 }
 
 fn level(v: Option<&Value>) -> Option<f64> {
@@ -52,7 +61,7 @@ pub fn transfer_propellant(
         budget::line_path(&st, a, b, budget::PROPELLANT).map_err(|e| err("transfer_refused", e))?;
     let rec = u.record.state_at(at);
     let held = |x: &Address, side: &str| {
-        level(rec.get(x, kind)).ok_or_else(|| {
+        level_t(rec.get(x, kind)).ok_or_else(|| {
             err(
                 "transfer_refused",
                 format!(
@@ -77,7 +86,7 @@ pub fn transfer_propellant(
     }
     let writer = writer.unwrap_or_else(|| "gm".into());
     let reason = reason.or_else(|| Some(format!("{t} t of {kind}: {a} to {b}")));
-    let to = |v: f64| Some(Value::Float(v));
+    let to = |t: f64| Some(Value::Float(t * KG_PER_T));
     // Checked first, so the writes below cannot half-happen.
     reg.check(kind, to(hb + t).as_ref(), &writer)
         .and_then(|_| reg.check(kind, to(ha - t).as_ref(), &writer))
@@ -153,7 +162,7 @@ pub fn check_burn(
     if tanks.is_empty() {
         return Ok(None);
     }
-    let kind = "fuel.propellant_t";
+    let kind = "fuel.propellant";
     let refuse = |m: String| err("burn_refused", m);
     let at = UniverseTime::seconds(le.at_s);
     let st = u.chronicle.state_at(at);
@@ -177,7 +186,7 @@ pub fn check_burn(
             .filter(|(x, _, _)| *x == a)
             .map(|(_, t, _)| *t)
             .sum::<f64>();
-        let held = level(rec.get(&a, kind)).ok_or_else(|| {
+        let held = level_t(rec.get(&a, kind)).ok_or_else(|| {
             refuse(format!(
                 "{a} has no kept {kind}: a level never set reads full, which has no number here; set it first (set_kept) so the draw can be counted"
             ))
@@ -213,7 +222,7 @@ pub fn check_burn(
         )));
     }
     for (_, t, held) in &out {
-        reg.check(kind, Some(&Value::Float(held - t)), writer)
+        reg.check(kind, Some(&Value::Float((held - t) * KG_PER_T)), writer)
             .map_err(record_err)?;
     }
     Ok(Some(Draws {
@@ -249,7 +258,7 @@ pub fn take_burn(
             &sse_record::KeptSet {
                 address: a.clone(),
                 kind: d.kind.into(),
-                value: Some(Value::Float(held - t)),
+                value: Some(Value::Float((held - t) * KG_PER_T)),
                 writer: writer.into(),
                 reason: Some(format!("{t} t burned")),
                 causes: vec![],
@@ -344,13 +353,13 @@ pub fn staging_dv(
             Some(c) => {
                 let a = crate::in_universe(&u.root, c)?;
                 let m = whole(&a)?;
-                let p = match (s.propellant_kg, level(rec.get(&a, "fuel.propellant_t"))) {
+                let p = match (s.propellant_kg, level(rec.get(&a, "fuel.propellant"))) {
                     (Some(p), _) => p,
-                    (None, Some(t)) => t * 1000.0,
+                    (None, Some(kg)) => kg,
                     (None, None) => {
                         return Err(err(
                             "no_level",
-                            format!("{n}: {a} has no kept fuel.propellant_t; set it (set_kept) or give propellant_kg"),
+                            format!("{n}: {a} has no kept fuel.propellant; set it (set_kept) or give propellant_kg"),
                         ))
                     }
                 };

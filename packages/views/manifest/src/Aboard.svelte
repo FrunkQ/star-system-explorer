@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { FUEL_FIELDS, fuelGauges, shipRecordOf, tonnesWords, factOf, type FuelShip, type FuelTank, type NavShip, ABOARD, CARGO, PERSON, STATES, STATE_WORDS, aboard, ageNow, crewAboard, daySpanWords, entryFrom, entryId, lifeSupport, lifeSupportFrom, startingValues, secondsToYears, eyesShow, secrecyRelevant, tableOf, type AboardEntry, type AboardState, type IntentResult, type Json, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, KG_PER_T, fuelGauges, shipRecordOf, tonnesWords, factOf, type FuelShip, type FuelTank, type NavShip, ABOARD, CARGO, PERSON, STATES, STATE_WORDS, aboard, ageNow, crewAboard, daySpanWords, entryFrom, entryId, lifeSupport, lifeSupportFrom, startingValues, secondsToYears, eyesShow, secrecyRelevant, tableOf, type AboardEntry, type AboardState, type IntentResult, type Json, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "../../constructs/src/words.ts";
 
@@ -187,7 +187,7 @@
   // Kept values (base manifest pack, fuel.*): each change is dated with its reason and shows in the ship's log.
   async function setFuel(tank: FuelTank, t: number, reason: string, said: string) {
     if (!Number.isFinite(t) || t < 0) return void (note = "Fuel is a number of tonnes, 0 or more.");
-    if (await keep(construct.address, FUEL_FIELDS[tank], t, reason)) void done(said);
+    if (await keep(construct.address, FUEL_FIELDS[tank], t * KG_PER_T, reason)) void done(said);
   }
   const crewMax = $derived(fact(/(^|\.)crew_max$/));
   const berths = $derived(fact(/(^|\.)berths$/));

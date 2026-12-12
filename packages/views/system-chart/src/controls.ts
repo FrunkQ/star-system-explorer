@@ -1,4 +1,4 @@
-import { FLIGHT_HUD_ELEMENTS, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+import { FLIGHT_HUD_ELEMENTS, PICTURE_HUD_ELEMENTS, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 
 /**
  * The system chart's view controls (rule 12): Chart is the flat log chart seen from above; 3D turns; True (V10a) is
@@ -10,4 +10,4 @@ import { FLIGHT_HUD_ELEMENTS, type ViewControlsSpec } from "../../../ui-contract
  * several bands into one picture in 3D and True. Wireframe (WF2) is the 3D frame drawn in the viewer's Wireframe look
  * (wire-look.ts): worlds as faceted globes, orbits as lines.
  */
-export const SYSTEM_CHART_CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true, wireframe: true }, flat: true, scale: { readable: true, real: true }, hud: { chart: true, "3d": true, true: true, wireframe: true }, hudElements: FLIGHT_HUD_ELEMENTS, bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true, chart: "The flat chart paints its marks in one band: turn it to 3D or True for Composite" }, long: true, sky: true, steps: { visible: "full", infrared: "whole-body", ultraviolet: "whole-body", xray: "mapped", radio: "whole-body", mag: "mapped" } };
+export const SYSTEM_CHART_CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true, wireframe: true }, flat: true, scale: { readable: true, real: true }, hud: { chart: true, "3d": true, true: true, wireframe: true }, hudElements: [...PICTURE_HUD_ELEMENTS, ...FLIGHT_HUD_ELEMENTS], bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true, chart: "The flat chart paints its marks in one band: turn it to 3D or True for Composite" }, long: true, sky: true, steps: { visible: "full", infrared: "whole-body", ultraviolet: "whole-body", xray: "mapped", radio: "whole-body", mag: "mapped" } };

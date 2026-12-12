@@ -50,7 +50,7 @@ fn a_paste_is_one_event_and_undo_and_redo_keep_history() {
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"edits":[
             {"address": B3, "field": "name", "value": "Tarn"},
             {"address": B4, "field": "name", "value": "Kell"},
-            {"address": B4, "field": "pressure_bar", "value": 2.0},
+            {"address": B4, "field": "atmosphere.surface_pressure", "value": 2.0e5},
             {"address": M1, "field": "name", "value": "Kell a"}
         ]}),
     );
@@ -145,7 +145,7 @@ fn a_catalogued_batch_carries_its_source() {
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
             "evidence":"catalogued","source":src,
             "edits":[{"address":B3,"field":"name","value":"Earth"},
-                     {"address":B3,"field":"mass_kg","value":5.972e24}]}),
+                     {"address":B3,"field":"body.mass","value":5.972e24}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     let r = send(
@@ -153,7 +153,7 @@ fn a_catalogued_batch_carries_its_source() {
         serde_json::json!({"op":"resolved_system","system":"u:kestrel/sys:0"}),
     );
     let who = &r["evidence"][B3];
-    for f in ["name", "mass_kg"] {
+    for f in ["name", "body.mass"] {
         assert_eq!(who[f]["evidence"], "catalogued", "{r}");
         assert_eq!(who[f]["source"], src, "{r}");
     }
@@ -170,7 +170,7 @@ fn a_catalogued_batch_carries_its_source() {
     assert_eq!(r["evidence"][B3]["name"]["evidence"], "authored", "{r}");
     assert!(r["evidence"][B3]["name"].get("source").is_none(), "{r}");
     assert_eq!(
-        r["evidence"][B3]["mass_kg"]["evidence"], "catalogued",
+        r["evidence"][B3]["body.mass"]["evidence"], "catalogued",
         "{r}"
     );
     // Catalogued and impossible do not mix; unknown labels and blank sources are refused.
@@ -193,8 +193,8 @@ fn a_history_can_name_what_each_edit_changed_at_one_address() {
     send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"edits":[
-            {"address": B4, "field": "pressure_bar", "value": 2.0},
-            {"address": B4, "field": "picture", "value": "x".repeat(5000)},
+            {"address": B4, "field": "atmosphere.surface_pressure", "value": 2.0e5},
+            {"address": B4, "field": "misc.picture", "value": "x".repeat(5000)},
             {"address": M1, "field": "name", "value": "Kell a"}
         ]}),
     );
@@ -208,9 +208,12 @@ fn a_history_can_name_what_each_edit_changed_at_one_address() {
     let c = h["events"][0]["changes"].as_array().unwrap().clone();
     // Only B4's own facts (not its moon's); a picture-sized value is named but not sent.
     assert_eq!(c.len(), 2, "{h}");
-    let p = c.iter().find(|x| x["field"] == "pressure_bar").unwrap();
-    assert_eq!(p["value"], 2.0);
-    let pic = c.iter().find(|x| x["field"] == "picture").unwrap();
+    let p = c
+        .iter()
+        .find(|x| x["field"] == "atmosphere.surface_pressure")
+        .unwrap();
+    assert_eq!(p["value"], 2.0e5);
+    let pic = c.iter().find(|x| x["field"] == "misc.picture").unwrap();
     assert_eq!(pic["large"], true, "{pic}");
     assert!(pic["value"].is_null());
 }

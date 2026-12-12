@@ -2,15 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkIntent, intentToRequest, type Intent } from "../src/intent.ts";
-import { decide, gmSeat, tableSeat } from "../src/seat.ts";
+import { checkIntent, intentSeconds, type Intent } from "../src/intent.ts";
 import { eyesShow, fieldLandmark, hasException, lineChange, holdReveal, knownOverall, pressedLandmark, secrecyRelevant, tableOf, type KnownTo } from "../src/known.ts";
 
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/sv/known-to.json", import.meta.url), "utf8")) as {
   answers: { ask: { address: string; field?: string }; value: KnownTo }[];
   changes: { intent: Intent; request: Record<string, unknown> }[];
 };
-const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? Number(v) : v)));
 const tarn = fx.answers[0]!.value;
 const base = fx.answers[2]!.value;
 
@@ -42,17 +40,11 @@ test("eyes show on Edit and Play once secrecy matters, never on Explore", () => 
   assert.equal(eyesShow("run", false), false);
 });
 
-test("set_known: each fixture change checks and becomes the fixture's request; players never send it", () => {
-  for (const c of fx.changes) {
-    assert.equal(checkIntent(c.intent), null, JSON.stringify(c.intent));
-    assert.deepEqual(plain(intentToRequest(c.intent)), c.request);
-    assert.equal(decide(gmSeat(), c.intent).action, "apply");
-    assert.equal(decide({ ...tableSeat(), may_send: ["set_known"] }, c.intent).action, "refuse");
-  }
+test("set_known: each fixture change is well formed (the kernel turns it into the fixture's request and refuses it from players)", () => {
+  for (const c of fx.changes) assert.equal(checkIntent(c.intent), null, JSON.stringify(c.intent));
   const one = fx.changes[0]!.intent as Extract<Intent, { kind: "set_known" }>;
   assert.match(checkIntent({ ...one, landmark: null }) ?? "", /only a fact's exception/);
   assert.match(checkIntent({ ...one, scope: { list: [] } }) ?? "", /names addresses/);
-  assert.deepEqual(plain(intentToRequest({ ...one, from_yr: 1 })).from_s, plain(intentToRequest({ ...one, at_yr: 1 })).at_s, "from a later date");
 });
 
 test("the two-second hold: Undo before it ends sends nothing; after, it is too late; no players, no hold", () => {
@@ -94,8 +86,9 @@ test("set_known and undo_known carry exact seconds when given (a year in floatin
   const at_s = "145480536000000017";
   const set: Intent = { kind: "set_known", address: "u:k/sys:1/body:3", audience: "everyone", landmark: "known", scope: "this", at_yr: 4.61e9, at_s };
   assert.equal(checkIntent(set), null);
-  assert.equal((intentToRequest(set) as { at_s: bigint }).at_s, 145480536000000017n);
+  // Dated at that exact second; the kernel's translation keeps it (crates/sse-trigger/src/intent_tests.rs).
+  assert.equal(intentSeconds(set), 145480536000000017n);
   const undo: Intent = { kind: "undo_known", undo: "abc", at_yr: 4.61e9, at_s };
-  assert.equal((intentToRequest(undo) as { at_s: bigint }).at_s, 145480536000000017n);
+  assert.equal(intentSeconds(undo), 145480536000000017n);
   assert.match(checkIntent({ ...set, at_s: "4.6e9" }) ?? "", /whole seconds/);
 });

@@ -4,7 +4,7 @@
 Usage: python3 -I scripts/spaceflight/build_logs.py
 
 Writes store-packs/sol-today/logs/<construct>.json, one flight log per construct, in the shape of
-crates/sse-nav/src/flightlog.rs (pieces and events, universe seconds on TT/TDB, J2000 = 63115200000
+crates/sse-nav/src/flightlog.rs (pieces and events, seconds from J2000.0 on TT/TDB, as the pack's "dates" declares
 as in tests/fixtures/nav/sol.json). Big burns and flybys only (Alex, 23 Nov 2026); the arcs between are
 stable orbits or courses solved from their ends (fudge register: "flight logs: big burns and flybys only").
 
@@ -20,7 +20,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, "store-packs/sol-today/logs")
 HZ = json.load(open(os.path.join(ROOT, "scripts/spaceflight/horizons_cassini.json"), encoding="utf-8"))
 
-J2000_S = 63115200000
+# Dates count in seconds from J2000.0 TT (the pack's "dates" declaration): the kernel and the screens add the
+# system's own J2000 universe second (time design section 4, a pack states its anchor and is not rewritten).
+J2000_S = 0
 DAY = 86400
 SUN = "u:sol/sys:sun"
 P = lambda n: SUN + "/body:" + n

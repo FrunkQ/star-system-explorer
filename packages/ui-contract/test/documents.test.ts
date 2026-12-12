@@ -84,10 +84,10 @@ test("V3: a screen names its data view and binds items to subjects", async () =>
   const notADoc = checkScreen({ schema: "sse.screen/1" } as never, [view("a")]);
   assert.equal(notADoc.ok, false);
   const scene = { audience: "everyone", scope: "u:k/sys:1", subjects: [
-    { address: "u:k/sys:1", view: "v", tags: [], facts: [{ field: "kind", value: "star" }] },
-    { address: "u:k/sys:1/body:3", view: "v", tags: [], facts: [{ field: "kind", value: "planetary-body" }] },
-    { address: "u:k/sys:1/body:3/body:0", view: "v", tags: [], facts: [{ field: "kind", value: "moon" }] },
-    { address: "u:k/sys:1/body:4", view: "v", tags: [], facts: [{ field: "kind", value: "planetary-body" }] },
+    { address: "u:k/sys:1", view: "v", tags: [], facts: [{ field: "body.kind", value: "star" }] },
+    { address: "u:k/sys:1/body:3", view: "v", tags: [], facts: [{ field: "body.kind", value: "planetary-body" }] },
+    { address: "u:k/sys:1/body:3/body:0", view: "v", tags: [], facts: [{ field: "body.kind", value: "moon" }] },
+    { address: "u:k/sys:1/body:4", view: "v", tags: [], facts: [{ field: "body.kind", value: "planetary-body" }] },
   ] };
   assert.deepEqual(boundScene(scene, { addresses: ["u:k/sys:1/body:3"] }).subjects.map((s) => s.address), ["u:k/sys:1", "u:k/sys:1/body:3", "u:k/sys:1/body:3/body:0"]);
   assert.deepEqual(boundScene(scene, { kinds: ["moon"] }).subjects.map((s) => s.address), ["u:k/sys:1", "u:k/sys:1/body:3/body:0"]);

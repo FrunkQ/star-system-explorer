@@ -125,7 +125,10 @@ pub(crate) fn form(
             let mut m = Manifest::new(&a.seed, system.clone(), sse_formation::scenario::envelope());
             m.source = Source::Birth {
                 birth,
-                now_gyr: a.now_gyr.unwrap_or(13.8),
+                now_gyr: match a.now_gyr {
+                    Some(n) => n,
+                    None => crate::cosmos::now_gyr()?,
+                },
             };
             m
         }

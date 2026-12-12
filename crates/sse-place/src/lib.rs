@@ -441,23 +441,27 @@ impl Placer<'_> {
             }
             _ => if u() < 0.5 { "n2" } else { "co2" }.to_string(),
         };
-        let pp_o2_bar = match num(b, "atmosphere.pp.o2") {
+        // Class bands hold partial pressures in Pa (the fact table); this
+        // sketch works in bar.
+        let bar = |r: (f64, f64)| (r.0 / 1e5, r.1 / 1e5);
+        let pp_o2_bar = match num(b, "atmosphere.partial_pressure.o2").map(bar) {
             Some(r) => lin(u(), (r.0, r.1.min(pressure_bar))),
             None => 0.0,
         }
         .min(pressure_bar);
-        let pp_co2_bar = match num(b, "atmosphere.pp.co2") {
+        let pp_co2_bar = match num(b, "atmosphere.partial_pressure.co2").map(bar) {
             Some(r) => lin(u(), (r.0, r.1.min(pressure_bar - pp_o2_bar).max(r.0))),
             None if air_main == "co2" => 0.95 * pressure_bar,
             None => log(u(), (4e-4 * pressure_bar, 4e-3 * pressure_bar)),
         }
         .min(pressure_bar - pp_o2_bar)
         .max(0.0);
+        // The class's liquid, by the sheet substance whose plain name it
+        // names (methane, ethane, ammonia, nitrogen ...); water otherwise.
         let liquid_kind = match b.get("surface.liquid") {
-            Some(FB::Cat(c)) if c.contains("methane") || c.contains("ethane") => "methane",
-            _ => "water",
-        }
-        .to_string();
+            Some(FB::Cat(c)) => liquid_substance(&c.iter().cloned().collect::<Vec<_>>().join(" ")),
+            _ => "h2o".to_string(),
+        };
         // The inventory is the cover it gives: as ice when the class wants ice.
         let cover = match num(b, "surface.ice_fraction") {
             Some(r) if r.0 > 0.0 => Some(r),
@@ -764,7 +768,7 @@ impl Placer<'_> {
             "body.mass",
             "orbit.semi_major_axis",
             "orbit.eccentricity",
-            "planet.bond_albedo",
+            "body.albedo",
             "makeup.metal",
             "makeup.rock",
             "makeup.carbon",
@@ -1039,4 +1043,35 @@ pub fn commit(
         ch.append(e).map_err(|e| format!("{e:?}"))?;
     }
     Ok(ids)
+}
+
+/// The sheet substance a class's liquid category names (`methane-ethane` →
+/// `ch4`), the earliest-named one where it names several; water otherwise.
+fn liquid_substance(cat: &str) -> String {
+    let sheet = substance_sheet();
+    let c = cat.to_ascii_lowercase();
+    let mut best: Option<(usize, String)> = None;
+    if let Some(rows) = sheet.tables.get("substances") {
+        for (id, row) in rows {
+            let Some(name) = row
+                .get("names")
+                .and_then(|n| n.get("plain"))
+                .and_then(|v| v.as_str())
+            else {
+                continue;
+            };
+            if let Some(at) = c.find(&name.to_ascii_lowercase()) {
+                if best.as_ref().is_none_or(|b| at < b.0) {
+                    best = Some((at, id.clone()));
+                }
+            }
+        }
+    }
+    best.map_or_else(|| "h2o".to_string(), |b| b.1)
+}
+
+/// The sheet whose substances the place model reads: the physics in force's,
+/// or the shipped one where the stack's sheet carries no substances.
+pub(crate) fn substance_sheet() -> std::sync::Arc<sse_reference::Reference> {
+    sse_physics::sheet_with("substances")
 }

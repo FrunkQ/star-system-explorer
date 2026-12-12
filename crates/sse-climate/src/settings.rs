@@ -54,6 +54,31 @@ pub struct Substance {
     /// point) and the vapour curve is the sheet's saturated-liquid table.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub liquid_only: bool,
+    /// The substance door's melting point at one atmosphere, K (water's
+    /// IAPWS melting line, else the simple table's line through the triple
+    /// point); 0 when it has no solid there (helium).
+    #[serde(default)]
+    pub melt_k: f64,
+    /// Heat of fusion, J/mol, when the sheet has one (the freezing law needs it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fusion_j_mol: Option<f64>,
+}
+
+impl Substance {
+    /// The solvent's numbers for the freezing law.
+    pub fn solvent(&self) -> sse_reference::substance::Solvent {
+        sse_reference::substance::Solvent {
+            melt_k: self.melt_k,
+            fusion_j_mol: self.fusion_j_mol,
+            molar_kg: self.molar_kg,
+        }
+    }
+
+    /// Where the pure liquid boils at `p_pa`, K (the substance door).
+    pub fn boiling_k(&self, p_pa: f64) -> Option<f64> {
+        sse_reference::substance::boiling_on(&self.gas, &self.phases, self.molar_kg, p_pa)
+            .map(|l| l.0)
+    }
 }
 
 /// The sheet's saturated-liquid curve, (T K, p Pa) rows in rising T.
@@ -274,6 +299,9 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
     let Some(rows) = r.tables.get("substances") else {
         return Ok(out);
     };
+    // Melting points for the freezing law are read at one atmosphere, the
+    // sheet's own.
+    let one_atm = r.constant("atm").ok_or("the sheet has no atm")?;
     for (id, row) in rows {
         let Some(ph) = row.get("phases").and_then(|v| v.as_object()) else {
             continue;
@@ -282,6 +310,8 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
             continue;
         };
         let critical_k = num(ph.get("critical_point_k"));
+        let (melt_k, fusion_j_mol) = sse_reference::substance::solvent_on(id, ph, mk, one_atm)
+            .map_or((0.0, None), |s| (s.melt_k, s.fusion_j_mol));
         // A liquid with no triple point (helium): its lowest liquid point
         // and its saturated-liquid curve stand in.
         if ph.get("triple_point_k").is_none() {
@@ -324,6 +354,8 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
                 phases: ph.clone(),
                 critical_k,
                 liquid_only: true,
+                melt_k,
+                fusion_j_mol,
             });
             continue;
         }
@@ -376,6 +408,8 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
             phases: ph.clone(),
             critical_k,
             liquid_only: false,
+            melt_k,
+            fusion_j_mol,
         });
     }
     Ok(out)
@@ -383,6 +417,12 @@ pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substanc
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Defaults {
+    /// What a sea of each liquid (by substance id) carries dissolved when its
+    /// make-up is not stated, solute key to share of the liquid's mass.
+    #[serde(default)]
+    pub sea_dissolved: BTreeMap<String, BTreeMap<String, f64>>,
+    #[serde(default)]
+    pub sea_dissolved_source: String,
     /// Signed spin, hours.
     pub rotation_hours: f64,
     pub obliquity_deg: f64,
@@ -416,9 +456,11 @@ pub struct Diffusion {
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Ice {
-    /// Albedo added where water freezes over, smoothly around `t_ice_k`.
+    /// Albedo added where a sea freezes over, smoothly about its edge.
     pub albedo_step: f64,
-    pub t_ice_k: f64,
+    /// The zonal ice edge, K below the sea's own freezing point (the
+    /// substance door's answer for its liquid and what is dissolved in it).
+    pub edge_below_freezing_k: f64,
     pub width_k: f64,
     pub source: String,
 }
@@ -773,6 +815,10 @@ pub struct ClimateSettings {
     /// pack may not list its own (retired with W8).
     #[serde(default)]
     pub substances: Vec<Substance>,
+    /// The sheet's solutions (mixtures rows with a `solution` block), for
+    /// where a mixed sea starts to freeze; filled from the sheet.
+    #[serde(default)]
+    pub solutions: Vec<sse_reference::substance::Solution>,
     /// VC1: every gas's heat capacity, filled from the master data sheet
     /// ([`crate::air_heat::gas_heat`]); a climate pack does not list its own.
     #[serde(default)]
@@ -833,6 +879,7 @@ impl ClimateSettings {
             return Err("climate.substances is retired (W8): substances come from the master data sheet's rows with a vapour curve".into());
         }
         s.substances = species;
+        s.solutions = sheet(stack)?.solutions()?;
         s.gas_cp = crate::air_heat::gas_heat(stack)?;
         if s.substances.is_empty() {
             return Err(

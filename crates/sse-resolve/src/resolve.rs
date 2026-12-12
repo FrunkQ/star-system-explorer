@@ -48,7 +48,7 @@ pub struct Resolved {
     pub address: Address,
     pub child: ChildRef,
     /// Facts fixed by this resolve: `budget.<id>` (minor units), drawn and
-    /// inherited fields, `life.born_s` / `life.ends_s`, and bookkeeping
+    /// inherited fields, `life.born` / `life.ends`, and bookkeeping
     /// (`resolve.tier`, `resolve.evidence`, `resolve.fill`).
     pub facts: BTreeMap<String, Value>,
     /// The child's own cloud, if the template goes deeper.
@@ -128,9 +128,9 @@ fn draw_life(
     let span = m::round(num(life.lifetime.quantile(open_unit(&d, 1))).max(0.0));
     let clamp = |x: f64| x.clamp(i64::MIN as f64, i64::MAX as f64) as i64;
     let b = clamp(born);
-    facts.insert("life.born_s".into(), Value::Int(b as i128));
+    facts.insert("life.born".into(), Value::Int(b as i128));
     facts.insert(
-        "life.ends_s".into(),
+        "life.ends".into(),
         Value::Int(b.saturating_add(clamp(span)) as i128),
     );
 }
@@ -224,7 +224,7 @@ pub fn resolve(seed: &Seed, env: &Envelope, child: &ChildRef) -> Result<Resolved
         }
     }
     if let Some(life) = &env.life {
-        if !facts.contains_key("life.born_s") {
+        if !facts.contains_key("life.born") {
             draw_life(seed, &addr, life, &mut facts, &mut work);
             fill.push(Value::Text("life".into()));
         }
@@ -349,7 +349,7 @@ pub fn phase_at(facts: &BTreeMap<String, Value>, t: UniverseTime) -> Phase {
         Some(Value::Int(v)) => Some(*v as i64),
         _ => None,
     };
-    match (get("life.born_s"), get("life.ends_s")) {
+    match (get("life.born"), get("life.ends")) {
         (Some(b), Some(e)) => {
             if t.s < b {
                 Phase::Unborn { in_s: b - t.s }

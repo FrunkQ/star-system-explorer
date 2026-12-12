@@ -10,6 +10,7 @@ import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-cont
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
+import { liquidOf, withLiquid } from "./liquid-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
@@ -881,7 +882,7 @@ export async function readAirTiles(k: AirReader, system: string, body: string, o
 /** The kernel doors a True face needs (a ViewSession has them all). */
 export interface FaceReader extends AirReader {
   surfaceTiles(system: string, body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: unknown[]; record?: unknown; kind?: string } | { ok: false; message: string }>;
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; message: string }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint; set?: boolean } | { ok: false; message: string }>;
   /** For the air's rim (VP-A3); a reader without them draws no air shell. */
   resolvedSystem?(system: string): Promise<{ ok: true; result: { surfaces: { address: string }[]; facts: Record<string, Record<string, Json>> } } | { ok: false; message: string }>;
   readAirOptics?(airs: Json[], wavelengths_m?: number[]): Promise<{ ok: true; airs: Json[] } | { ok: false; message: string }>;
@@ -1033,7 +1034,7 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
   const stains = await readStains(k, record);
   const optics = await readGroundOptics(k, groundRowsOf(record, body));
   await breathe();
-  return trueSurfaceOff(withGround(tiles, optics), 128, 64, stains);
+  return trueSurfaceOff(withLiquid(withGround(tiles, optics), liquidOf(record, body)), 128, 64, stains);
 }
 
 /**
@@ -1055,14 +1056,14 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(withGround(s.tiles, optics), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body)), 128, 64, stains) : null;
   // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
-  const at_s = opts.at_s ?? (now && now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined);
+  const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, ...(ground ? { n: AIR_N_GROUND } : {}) });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
