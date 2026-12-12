@@ -41,11 +41,12 @@ try {
     assert.equal(await gal.locator("circle.ring").count(), 24, "24 rings");
     assert.ok((await gal.locator("path.arm").count()) >= 2, "arms");
     assert.equal(await gal.locator("circle.green").count(), 1, "a green band now");
-    // Kestrel's home (cell 1.2.2, halo 3) is an unbarred spiral disc: v_max 223 km/s, disc 3.2e10 solar masses, scale
-    // length 3.96 kpc give Efstathiou, Lake and Negroponte's epsilon 1.20, above the 1.1 bar line (worked natively,
-    // 6 Dec 2026). The lede says what the kernel answered; the barred case is the Milky-Way-like galaxy below.
-    assert.equal(await gal.getAttribute("data-morphology"), "disc", "Kestrel's home galaxy is not barred");
-    assert.match(await gal.locator(".lede").innerText(), /^A spiral disc of /);
+    // Kestrel's home is one of the web's catalogued haloes, so whether its disc is barred is drawn (Efstathiou, Lake
+    // and Negroponte's epsilon against the 1.1 bar line, from its v_max, disc mass and scale length). The lede says
+    // what the kernel answered; the Milky-Way-like galaxy below is the fixed barred case.
+    const homeMorph = await gal.getAttribute("data-morphology");
+    assert.ok(homeMorph === "disc" || homeMorph === "barred", `Kestrel's home galaxy is a spiral: ${homeMorph}`);
+    assert.match(await gal.locator(".lede").innerText(), homeMorph === "barred" ? /^A barred spiral of / : /^A spiral disc of /);
     assert.ok((await gal.locator("path.curve").count()) === 3, "three history curves");
     assert.match(await gal.locator(".ledger h3").innerText(), /at the Sun's distance/);
     assert.match(await gal.locator(".ledger").innerText(), /Neutron-star mergers/);

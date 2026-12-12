@@ -27,7 +27,9 @@
   let web = $state<WebSlice | null>(null);
   let failed = $state<string | null>(null);
   let busy = $state(false);
-  let picked = $state<string | null>(untrack(() => placeHalo ?? (fromPlace ? null : fromSel ? ctx.workspace.selection : null)));
+  // Coming back up to a cell (its place is the cell) keeps the GM's pick when that pick is a halo of this very cell.
+  const selHere = !!fromSel && (!fromPlace || fromSel.cell.every((v, i) => v === fromPlace[i]));
+  let picked = $state<string | null>(untrack(() => placeHalo ?? (selHere ? ctx.workspace.selection : null)));
   let gen = 0;
   // GZ12: home is one of the web's own haloes (kernel `home_galaxy`). With no place or pick asked for, the map opens on
   // home's cell with home picked; its cell is "Milky Way neighbourhood". GM only: a player's read fails and is ignored.
