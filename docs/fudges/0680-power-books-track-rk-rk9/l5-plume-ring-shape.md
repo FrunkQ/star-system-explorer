@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface vents.rs `deposit_at`, base-surface `vents.ring_width`, `ring_fill` (L5) | A plume's deposit is a ring at the longest ballistic range (a Gaussian 0.12 of the radius wide) over a fill of 0.3 inside it, one shape for both types | Pele's and Aten's red rings are annuli about 1,200 to 1,400 km across (McEwen and Soderblom 1983) laid where the canopy's gas falls back; the width and fill are read by eye, not from a deposit model | A plume flow model (canopy shock, condensation of S2 and SO2 by height) giving the deposit rate by distance, and its build-up and fading (red sulphur relaxing to yellow, Carlson et al. 2007) over the vent's life | Stand-in (L5) |

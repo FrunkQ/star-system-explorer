@@ -47,6 +47,7 @@ pub mod streaks;
 pub mod survey;
 pub mod top_layer;
 pub mod tubes;
+pub mod vents;
 pub mod wear;
 pub mod weathering;
 
@@ -152,6 +153,10 @@ pub struct SurfaceSettings {
     /// PQ10a: the top layer of icy ground (empty: PQ12's two-material lag).
     #[serde(default)]
     pub top_layer: top_layer::TopLayerSettings,
+    /// L5: active volcanic vents and their plumes (`vents.rs`); none when
+    /// the stack has no `vents` block.
+    #[serde(default = "vents::VentSettings::off")]
+    pub vents: vents::VentSettings,
     pub rules: Vec<Rule>,
     pub regimes: BTreeMap<String, RegimeDef>,
     /// The one climate wear and cover read (W7a): the climate pack in the

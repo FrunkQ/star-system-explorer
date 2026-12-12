@@ -322,6 +322,11 @@
     {"id": "time.j2000_from_present", "shape": "number", "unit": "s", "on": ["star"], "stability": "settled", "describes": "J2000.0 TT in seconds after the universe's present (0 for the real Sol)", "owner": "time pipeline"},
     {"id": "universe.home_halo", "shape": "ref", "on": ["u"], "stability": "internal", "describes": "the home galaxy's halo"},
     {"id": "v3.**", "shape": "any", "stability": "internal", "describes": "a V3 field the importer kept but nothing reads yet"},
+    {"id": "vent.kind", "shape": "choice", "on": ["feature"], "stability": "settling", "describes": "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet", "owner": "collapse engine"},
+    {"id": "vent.patera_radius", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "radius of the vent's hot floor (patera)", "owner": "collapse engine"},
+    {"id": "vent.plume_height", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "height of the vent's plume above the ground (0 when stifled or quiet)", "owner": "collapse engine"},
+    {"id": "vent.power", "shape": "number", "unit": "W", "on": ["feature"], "stability": "settling", "describes": "heat the vent gives out", "owner": "collapse engine"},
+    {"id": "vent.ring_radius", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "ground distance from the vent to its plume's deposit ring", "owner": "collapse engine"},
     {"id": "withdrawn", "shape": "flag", "stability": "settled", "describes": "taken out of the universe by an edit (it stays in the history)"}
   ]
 }

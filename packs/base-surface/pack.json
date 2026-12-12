@@ -459,6 +459,27 @@
      "window_max_km": 25.0,
      "row_cell_km": 2.0
     },
+    "vents": {
+     "about": "L5 active volcanic vents and their plumes (sse-surface vents.rs; level row vent in levels.json). Fudge rows l5-vent-powers, l5-vent-kinds, l5-vent-life, l5-plume-ring-shape, l5-vent-floor.",
+     "grid": 256,
+     "power_w": [1.0e10, 1.0e13],
+     "power_slope": 0.5,
+     "pele_half_w": 2.0e13,
+     "flow_plume_share": 0.04,
+     "frost_below_k": 130.0,
+     "pele_speed_m_s": 1000.0,
+     "prometheus_speed_m_s": 500.0,
+     "floor_flux_w_m2": 300.0,
+     "lava_j_kg": 2.0e6,
+     "gas_share": 0.01,
+     "life_median_yr": [0.05, 10.0, 10.0],
+     "life_sigma": 1.0,
+     "ring_width": 0.12,
+     "ring_fill": 0.3,
+     "max_vents": 512,
+     "tries_per_vent": 4,
+     "source": "Gas speeds and the two plume types: McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191 (Prometheus type about 0.5 km/s, long-lived, white SO2 deposits; Pele type about 1.0 km/s, days to weeks, dark red deposits). Largest vent near Loki's 1e13 W and the active patera floor's mean flux near Loki's 300 W/m2 (Rathbun et al. 2002, Geophys. Res. Lett. 29, 1443); power law slope and range, Pele share by power, the flow plume share, frost limit, lava heat, gas share, lives and ring shape are model values (fudge register)."
+    },
     "top_layer": {
      "materials": [
       {

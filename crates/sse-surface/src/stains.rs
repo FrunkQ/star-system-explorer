@@ -120,6 +120,12 @@ pub struct Stain {
     /// swept rock. None: the same everywhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bare_share: Option<f64>,
+    /// L5: the tile channel that says where it lies, sample by sample (0 to
+    /// 255 of full cover), for a stain laid in places rather than all over:
+    /// a plume's deposit ring (`plume_s`, `plume_so2`). `share` is then the
+    /// share of the world it reaches. None: everywhere at `share`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
     pub why: String,
 }
 
@@ -181,6 +187,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 material_id: RUST_ROW.into(),
                 share,
                 bare_share: (bare < share - 1e-9).then_some(bare),
+                channel: None,
                 why: format!(
                     "Iron in its rock has rusted: {:.2} mbar of oxidising air{} over {age:.1} Gyr (coating {:.0}%); its rock holds {:.0}% FeO, so the rust shows at {:.0}% of the measured rusty soil's colour{}.",
                     net_bar * 1e3,
@@ -212,6 +219,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
             material_id: "titan-tholin".into(),
             share,
             bare_share: None,
+            channel: None,
             why: format!(
                 "Methane in its air ({:.3} µbar) broken by {:.2} W/m² of starlight over {age:.1} Gyr has built red-brown tholin (coating {:.0}%).",
                 ch4_bar * 1e6,
@@ -232,6 +240,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 // L5: the coat settles from plumes onto older ground; new
                 // lava in the vents (tiles' mantle 0) has none yet.
                 bare_share: Some(0.0),
+                channel: None,
                 why: format!(
                     "Its heat flow of {q:.2} W/m² keeps dry volcanoes going that paint it with sulphur (coating {:.0}%); the newest lava in its vents is not coated yet.",
                     s * 100.0
@@ -257,6 +266,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 material_id: ex.gas.clone(),
                 share,
                 bare_share: None,
+                channel: None,
                 why: format!(
                     "{} frost lies all year over {:.0}% of it (the climate's exchange).",
                     ex.name,
@@ -276,7 +286,7 @@ pub fn stains_of(b: &Body, env: &SurfaceEnvelope, atlas: &crate::atlas::Atlas) -
         return vec![];
     };
     let k = &l.climate.world.climate;
-    stains(
+    let mut out = stains(
         b,
         env,
         &StainInputs {
@@ -292,7 +302,63 @@ pub fn stains_of(b: &Body, env: &SurfaceEnvelope, atlas: &crate::atlas::Atlas) -
                 .iter()
                 .any(|a| a.contains("default mix")),
         },
-    )
+    );
+    if let Some(v) = atlas.vents() {
+        out.extend(plume_stains(v, env.reference_radius_m));
+    }
+    out
+}
+
+/// L5: the deposits active plumes lay round their vents (`vents.rs`): red
+/// short-chain sulphur where Pele-type plumes fall (S2 condensing,
+/// Spencer et al. 2000), white SO2 frost where Prometheus-type plumes fall
+/// (McEwen and Soderblom 1983). Laid in places by the tiles' `plume_s` and
+/// `plume_so2` channels; each stain's share is the part of the world inside
+/// its rings.
+pub fn plume_stains(v: &crate::vents::Vents, radius_m: f64) -> Vec<Stain> {
+    let mut out = vec![];
+    for (kind, row, channel, what) in [
+        (
+            "pele",
+            "sulfur-short-chain",
+            "plume_s",
+            "red sulphur its Pele-type plumes lay",
+        ),
+        (
+            "prometheus",
+            "so2-frost",
+            "plume_so2",
+            "SO₂ frost its Prometheus-type plumes lay",
+        ),
+    ] {
+        let rings: Vec<&crate::vents::Vent> = v
+            .vents
+            .iter()
+            .filter(|x| x.kind == kind && x.ring_radius_m > 0.0)
+            .collect();
+        if rings.is_empty() || radius_m <= 0.0 {
+            continue;
+        }
+        // The cap inside each ring, as a share of the sphere: (1 − cos θ) / 2.
+        let share = rings
+            .iter()
+            .map(|x| 0.5 * (1.0 - m::cos((x.ring_radius_m / radius_m).min(m::PI))))
+            .sum::<f64>()
+            .min(1.0);
+        out.push(Stain {
+            kind: format!("plume-{}", if kind == "pele" { "sulphur" } else { "frost" }),
+            material_id: row.into(),
+            share,
+            bare_share: None,
+            channel: Some(channel.into()),
+            why: format!(
+                "{} vents ring the ground with the {what} ({:.0}% of it lies inside their rings); new lava on the vents' floors is not coated yet.",
+                rings.len(),
+                share * 100.0
+            ),
+        });
+    }
+    out
 }
 
 #[cfg(test)]

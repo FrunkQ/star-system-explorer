@@ -293,6 +293,11 @@ export const FACTS = {
   "thing.level": { shape: "text", stability: "settled", describes: "which collapse level a thing is" },
   "time.j2000_from_present": { shape: "number", unit: "s", stability: "settled", describes: "J2000.0 TT in seconds after the universe's present (0 for the real Sol)" },
   "universe.home_halo": { shape: "ref", stability: "internal", describes: "the home galaxy's halo" },
+  "vent.kind": { shape: "choice", stability: "settling", describes: "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet" },
+  "vent.patera_radius": { shape: "number", unit: "m", stability: "settling", describes: "radius of the vent's hot floor (patera)" },
+  "vent.plume_height": { shape: "number", unit: "m", stability: "settling", describes: "height of the vent's plume above the ground (0 when stifled or quiet)" },
+  "vent.power": { shape: "number", unit: "W", stability: "settling", describes: "heat the vent gives out" },
+  "vent.ring_radius": { shape: "number", unit: "m", stability: "settling", describes: "ground distance from the vent to its plume's deposit ring" },
   "withdrawn": { shape: "flag", stability: "settled", describes: "taken out of the universe by an edit (it stays in the history)" },
 } as const satisfies Record<string, FactRow>;
 
