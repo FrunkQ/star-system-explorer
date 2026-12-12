@@ -258,10 +258,44 @@ J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 # seasons' timing reads the orbit's perihelion against the spin axis). The
 # NSSDCA sheet's mean orbital elements (J2000 ecliptic, read 6 Dec 2026):
 # inclination, longitude of the ascending node, longitude of perihelion.
-# The argument of periapsis is the last less the node.
-ORIENT = {
-    "pluto": (17.14175, 110.30347, 224.06676),
-}
+# The argument of periapsis is the last less the node. A world with JPL
+# Horizons elements (HORIZONS, below) takes its whole orbit from them instead.
+ORIENT = {}
+
+# Where a catalogued body is on its orbit at a date, for the bodies no motion
+# series places: JPL Horizons osculating elements at one epoch, as printed
+# (scripts/sol-horizons-elements.json, ecliptic and mean equinox of J2000).
+# All six come from the one set, so the phase belongs to the orbit it is on.
+# Without them the kernel draws a phase (orbits.rs), which is no place at all.
+# The epoch is written as seconds after the universe's present (J2000.0 for
+# the real Sol, base-sol's time.j2000_from_present_s = 0): a pack never types a
+# universe date. Horizons prints TDB; J2000.0 is TT; the two differ by under
+# 2 ms, far below what a place can show.
+HORIZONS_FILE = os.path.join(ROOT, "scripts", "sol-horizons-elements.json")
+HORIZONS = json.load(open(HORIZONS_FILE, encoding="utf-8"))
+J2000_JD = 2451545.0
+
+
+def horizons_facts(pid):
+    x = HORIZONS["bodies"].get(pid)
+    if x is None:
+        return {}
+    src = HORIZONS["source"]["id"]
+    ep = float(x["epoch_jd"])
+    since = round((ep - J2000_JD) * 86400.0)
+    note = "JPL Horizons osculating element at JD %s TDB, ecliptic and mean equinox of J2000 (%s)" % (x["epoch_jd"].rstrip("0").rstrip("."), x["target"].split(":", 1)[1].strip())
+    return {
+        "orbit.semi_major_axis": val(float(x["A"]) * 1e3, "m", src, note=note),
+        "orbit.eccentricity": val(float(x["EC"]), "1", src, note=note),
+        "orbit.inclination": val(float(x["IN"]), "deg", src, note=note),
+        "orbit.ascending_node": val(float(x["OM"]), "deg", src, note=note),
+        "orbit.argument_of_periapsis": val(float(x["W"]), "deg", src, note=note),
+        "orbit.mean_anomaly_at_epoch": val(float(x["MA"]), "deg", src, note=note),
+        "orbit.epoch_from_present": val(since, "s", src, note="the elements' epoch, JD %s TDB, in seconds after J2000.0 (the universe's present for the real Sol)" % x["epoch_jd"].rstrip("0").rstrip(".")),
+    }
+
+
+HORIZONS_SOURCES = [{k: HORIZONS["source"][k] for k in ("id", "text", "status", "url")}]
 
 
 def orient_facts(pid, src):
@@ -299,6 +333,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     values.update(tide_facts(pid))
     values.update(motion_facts(pid))
     values.update(orient_facts(pid, src))
+    values.update(horizons_facts(pid))
     if pid in NOTES:
         row["note"] = NOTES[pid]
     return row
@@ -718,14 +753,15 @@ def build():
     sun["values"].update(sol_extra.SUN_AGE)
     sun["values"].update(sun_frame())
     sun["values"]["time.j2000_from_present"] = val(J2000_FROM_PRESENT_S, "s", "sse-sol-clock", note="J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol")
-    bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
+    extra = [dict(b, values={**b["values"], **horizons_facts(b["id"])}) for b in sol_extra.BODIES]
+    bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + extra
     for b in bodies:
         b["values"].update(spin_facts(b["id"]))
         b["values"].update(charted_facts(b["id"]))
         b["values"].update(heights_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + HORIZONS_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],

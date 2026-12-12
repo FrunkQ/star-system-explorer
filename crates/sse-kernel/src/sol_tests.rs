@@ -3119,3 +3119,74 @@ fn giants_colours_stand_against_observed_albedos() {
         );
     }
 }
+
+/// Ceres and Pluto stand where JPL Horizons puts them (11 Dec 2026): with no
+/// motion series of their own they once took a drawn phase, which moved when
+/// the universe's present was re-based (TP2) and put Ceres's pin over Mars.
+/// Now each carries Horizons' osculating elements at 2026-01-01 TDB, dated
+/// after the present (`orbit.epoch_from_present`). The check positions are
+/// Horizons' own vectors (scripts/sol-horizons-elements.json, Sun-centred,
+/// J2000 ecliptic), at the epoch and about one and one and a half years on;
+/// a two-body orbit holds them to well under a tenth of a degree.
+#[test]
+fn ceres_and_pluto_stand_where_horizons_puts_them() {
+    let mut k = open_sol(&[]);
+    let file: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("scripts/sol-horizons-elements.json")).unwrap(),
+    )
+    .unwrap();
+    let anchor = crate::clock::present_s();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let names: std::collections::BTreeMap<String, String> = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(a, f)| Some((f["name"].as_str()?.to_lowercase(), a.clone())))
+        .collect();
+    for (id, limit_m) in [("ceres", 3.0e8), ("pluto", 4.0e9)] {
+        let b = &file["bodies"][id];
+        let rows = b["vectors_km"].as_array().unwrap();
+        let at: Vec<i64> = rows
+            .iter()
+            .map(|v| crate::motion::at_s(v[0].as_str().unwrap().parse().unwrap(), anchor))
+            .collect();
+        let addr = &names[id];
+        let p = send(
+            &mut k,
+            serde_json::json!({"op":"orbits_at","system":SOL,"at_s":at}),
+        );
+        let me = p["bodies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == addr.as_str())
+            .unwrap_or_else(|| panic!("{id} at {addr} not placed: {p}"));
+        assert_ne!(
+            me["phase_source"], "resolved",
+            "{id}'s phase is measured, not drawn"
+        );
+        for (row, got) in rows.iter().zip(me["at"].as_array().unwrap()) {
+            let want: Vec<f64> = (1..4)
+                .map(|i| row[i].as_str().unwrap().parse::<f64>().unwrap() * 1e3)
+                .collect();
+            let off = (0..3)
+                .map(|i| {
+                    let d = got["r_m"][i].as_f64().unwrap() - want[i];
+                    d * d
+                })
+                .sum::<f64>()
+                .sqrt();
+            let r = want.iter().map(|x| x * x).sum::<f64>().sqrt();
+            assert!(
+                off < limit_m,
+                "{id} at JD {}: {:.0} km from Horizons ({:.4} degrees)",
+                row[0],
+                off / 1e3,
+                (off / r).to_degrees()
+            );
+        }
+    }
+}

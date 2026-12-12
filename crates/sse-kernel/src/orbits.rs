@@ -11,9 +11,9 @@
 //! anything else comes back unplaced with the missing fields named, never
 //! with a guessed position.
 //!
-//! The epoch of a dated phase is `orbit.epoch` (universe seconds), else
-//! an SSE 3 `orbit.epoch` read as milliseconds of universe time, else
-//! the universe origin.
+//! The epoch of a dated phase is `orbit.epoch` (universe seconds; the V3
+//! importer converts V3's milliseconds), else `orbit.epoch_from_present`
+//! (seconds after the universe's present), else the universe origin.
 
 use crate::err;
 use crate::protocol::Response;
@@ -28,6 +28,8 @@ use std::collections::BTreeMap;
 const G: f64 = sse_core::sheet::G;
 /// Times one call may ask for.
 pub const MAX_TIMES: usize = 64;
+/// A dated phase's epoch as whole seconds after the universe's present (see `epoch_of`).
+pub const EPOCH_FROM_PRESENT: &str = "orbit.epoch_from_present";
 /// Event kind and root field of the campaign clock.
 pub const CAMPAIGN_NOW: &str = "time.campaign_now";
 pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
@@ -861,25 +863,27 @@ fn motion_of(
 }
 
 /// The date of a body's dated phase: `orbit.epoch` (universe seconds,
-/// whole when it is an integer), else an SSE 3 `orbit.epoch`
-/// (milliseconds), else the universe's origin. Kept as a date, never a double.
+/// whole when it is an integer), else `orbit.epoch_from_present` (whole
+/// seconds after the universe's present: how a pack dates a measured phase,
+/// since a pack never types a universe date, time design 4), else the
+/// universe's origin. Kept as a date, never a double.
 fn epoch_of(row: &BTreeMap<String, Value>) -> Result<UniverseTime, sse_core::time::OutOfRange> {
-    match (row.get("orbit.epoch"), row.get("orbit.epoch")) {
-        (Some(Value::Int(s)), _) => i64::try_from(*s).map(UniverseTime::seconds).map_err(|_| {
+    if row.get("orbit.epoch").is_none() {
+        if let Some(v) = row.get(EPOCH_FROM_PRESENT) {
+            return crate::motion::anchor_from(v)
+                .map(UniverseTime::seconds)
+                .ok_or_else(|| {
+                    sse_core::time::OutOfRange(format!(
+                        "{EPOCH_FROM_PRESENT} must be whole seconds within what dates can hold"
+                    ))
+                });
+        }
+    }
+    match row.get("orbit.epoch") {
+        Some(Value::Int(s)) => i64::try_from(*s).map(UniverseTime::seconds).map_err(|_| {
             sse_core::time::OutOfRange(format!("{s} seconds is beyond what dates can hold"))
         }),
-        (Some(Value::Float(x)), _) => UniverseTime::from_seconds_f64(*x),
-        (_, Some(Value::Int(ms))) => {
-            let ms = *ms;
-            let s = i64::try_from(ms.div_euclid(1000)).map_err(|_| {
-                sse_core::time::OutOfRange(format!("{ms} ms is beyond what dates can hold"))
-            })?;
-            Ok(UniverseTime {
-                s,
-                ns: (ms.rem_euclid(1000) * 1_000_000) as u32,
-            })
-        }
-        (_, Some(Value::Float(x))) => UniverseTime::from_seconds_f64(x / 1000.0),
+        Some(Value::Float(x)) => UniverseTime::from_seconds_f64(*x),
         _ => Ok(UniverseTime::ORIGIN),
     }
 }
@@ -1550,6 +1554,35 @@ mod tests {
             .into(),
         );
         f
+    }
+
+    /// A pack dates a measured phase after the universe's present (it never
+    /// types a universe date): periapsis at M = 0 falls at present + offset.
+    #[test]
+    fn a_phase_dated_from_the_present_lands_there() {
+        let mut f = earth_sun();
+        let earth: Address = "u:o/sys:0/body:3".parse().unwrap();
+        let off: i64 = 820_000_000;
+        f.get_mut(&earth)
+            .unwrap()
+            .insert(EPOCH_FROM_PRESENT.into(), Value::Int(off.into()));
+        let sys: Address = "u:o/sys:0".parse().unwrap();
+        let at = crate::clock::present_s() + off;
+        let year = 31_558_149;
+        let p = orbits_at(&f, &sys, &[at, at + year / 2], None);
+        assert!(p[0].placed, "{:?}", p[0].missing);
+        assert!(
+            p[0].at[0].phase_deg.abs() < 1e-6,
+            "periapsis at the dated epoch: {}",
+            p[0].at[0].phase_deg
+        );
+        assert!((p[0].at[1].phase_deg - 180.0).abs() < 0.05);
+        // A fraction of a second is refused, not rounded.
+        f.get_mut(&earth)
+            .unwrap()
+            .insert(EPOCH_FROM_PRESENT.into(), Value::Float(0.5));
+        let q = orbits_at(&f, &sys, &[at], None);
+        assert!(!q[0].placed);
     }
 
     #[test]
