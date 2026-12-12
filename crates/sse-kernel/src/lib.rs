@@ -160,6 +160,8 @@ mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
+#[cfg(test)]
+mod sea_mixture_tests;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;

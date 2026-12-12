@@ -1276,6 +1276,22 @@ fn bodies_from_facts(
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
+            // The sea's liquid and what is dissolved in it, as stated
+            // (`sea.liquid`, `sea.dissolved.<solute>`); none: water.
+            sea_liquid: match r.get("sea.liquid") {
+                Some(Value::Text(t)) if !t.is_empty() => Some(t.clone()),
+                _ => None,
+            },
+            sea_dissolved: r
+                .iter()
+                .filter_map(|(k, v)| {
+                    let solute = k.strip_prefix("sea.dissolved.")?;
+                    Some((
+                        solute.to_string(),
+                        as_f64(v).filter(|x| *x > 0.0 && *x < 1.0)?,
+                    ))
+                })
+                .collect(),
             deep_envelope: sse_surface::deep_envelope(
                 r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
                 mass_earth,

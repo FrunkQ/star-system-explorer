@@ -84,7 +84,7 @@ pub struct Causes {
     pub pp_co2_bar: f64,
     /// Surface liquid the inventory would give, as a cover fraction.
     pub liquid_inventory: f64,
-    /// `water` or `methane`.
+    /// The surface liquid's sheet substance id (`h2o`, `ch4`, ...).
     pub liquid_kind: String,
     pub subsurface_ocean: bool,
 }
@@ -321,30 +321,27 @@ impl Model {
                 * 1e-3
                 / JULIAN_YEAR,
         );
-        // Where the surface liquid is liquid.
-        let (liquid, ice) = if c.liquid_kind == "methane" {
-            // Methane-ethane mixtures stay liquid from about 90 to 190 K at Titan-like pressures.
-            let ok = (90.0..=190.0).contains(&tsurf) && p_bar >= 0.1;
-            (if ok { c.liquid_inventory } else { 0.0 }, 0.0)
+        // Where the surface liquid is liquid: its substance's melting and
+        // boiling lines and triple point, read through the one substance door
+        // on the sheet in force.
+        let sheet = crate::substance_sheet();
+        let id = c.liquid_kind.as_str();
+        let melt = sheet.melting_k(id, p_pa).map_or(0.0, |l| l.0);
+        let boil = sheet.boiling_k(id, p_pa).map_or(f64::INFINITY, |l| l.0);
+        let triple_pa = sheet
+            .row("substances", id)
+            .and_then(|r| r.get("phases")?.get("triple_point_pa")?.get("v")?.as_f64())
+            .unwrap_or(0.0);
+        let (liquid, ice) = if p_pa >= triple_pa && tsurf >= melt && tsurf <= boil {
+            (c.liquid_inventory, 0.0)
+        } else if tsurf < melt {
+            (0.0, c.liquid_inventory)
         } else {
-            let boil = 1.0
-                / (1.0 / 373.15
-                    - sse_core::sheet::R_GAS
-                        * m::ln(p_bar.max(1e-12) * 1e5 / sse_core::sheet::ATM)
-                        / 40660.0);
-            if p_pa >= sse_core::sheet::triple_point_pa::H2O
-                && tsurf >= sse_core::sheet::T0C
-                && tsurf <= boil
-            {
-                (c.liquid_inventory, 0.0)
-            } else if tsurf < sse_core::sheet::T0C {
-                (0.0, c.liquid_inventory)
-            } else {
-                (0.0, 0.0)
-            }
+            (0.0, 0.0)
         };
-        // Ice-rich bodies below freezing are ice to the surface.
-        let ice = if c.ice >= 0.15 && tsurf < sse_core::sheet::T0C {
+        // Ice-rich bodies below water's melting point are ice to the surface.
+        let water_melt = sheet.melting_k("h2o", p_pa.max(1.0)).map_or(0.0, |l| l.0);
+        let ice = if c.ice >= 0.15 && tsurf < water_melt {
             1.0
         } else {
             ice
@@ -354,7 +351,10 @@ impl Model {
         f.insert(
             "surface.liquid".into(),
             Value::Text(if liquid > 0.0 {
-                c.liquid_kind.clone()
+                sheet
+                    .row("substances", id)
+                    .and_then(|r| r.get("names")?.get("plain")?.as_str().map(str::to_string))
+                    .unwrap_or_else(|| id.to_string())
             } else {
                 "none".into()
             }),

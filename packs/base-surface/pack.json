@@ -914,7 +914,6 @@
      "moist_lapse_fraction": 0.66,
      "tropopause_bar": 0.1,
      "land_ice_k": 266.0,
-     "sea_ice_k": 271.0,
      "ice_dry_k": 10.0,
      "ice_albedo": 0.6,
      "grid_deg": 2.0,

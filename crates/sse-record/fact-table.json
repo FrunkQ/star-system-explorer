@@ -230,6 +230,8 @@
     {"id": "ring.optical_depth_high", "shape": "number", "unit": "1", "on": ["belt", "body"], "stability": "settled", "describes": "thickest optical depth across a ring"},
     {"id": "ring.optical_depth_low", "shape": "number", "unit": "1", "on": ["belt", "body"], "stability": "settled", "describes": "thinnest optical depth across a ring"},
     {"id": "roll.**", "shape": "text", "stability": "internal", "describes": "a dice roll a pack recorded, in words"},
+    {"id": "sea.dissolved.*", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "mass share of one solute in the surface sea (sea.dissolved.<sheet id>)"},
+    {"id": "sea.liquid", "shape": "text", "on": ["body"], "stability": "settling", "describes": "the surface sea's liquid, a sheet substance id (h2o, ch4)"},
     {"id": "sensor.*.range", "shape": "number", "unit": "m", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "range of one sensor"},
     {"id": "sensor.range", "shape": "number", "unit": "m", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "sensor range"},
     {"id": "settlements.count", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "number of settlements"},

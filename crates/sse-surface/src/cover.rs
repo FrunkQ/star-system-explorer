@@ -122,7 +122,6 @@ pub struct CoverSettings {
     pub moist_lapse_fraction: f64,
     pub tropopause_bar: f64,
     pub land_ice_k: f64,
-    pub sea_ice_k: f64,
     /// Land ice needs this much colder where it is fully dry, K.
     pub ice_dry_k: f64,
     pub ice_albedo: f64,
@@ -621,7 +620,11 @@ pub struct Layers {
     pub colours: BTreeMap<String, [u8; 3]>,
     pub ice_albedo: f64,
     pub land_ice_k: f64,
+    /// Where the sea freezes, K (the substance door; 0 with no sea).
     pub sea_ice_k: f64,
+    /// The sea's phase lines (the substance door), for floods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sea: Option<crate::climate::Sea>,
     pub ice_dry_k: f64,
     pub wet_darkening: f64,
     /// Tolerance terms for authored craters: (diameter km, fresh relief m).
@@ -712,12 +715,6 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// Great-circle angle between two unit vectors, radians.
 fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
     m::acos(dot(a, b).clamp(-1.0, 1.0))
-}
-
-/// Boiling point of water at a pressure, K (Clausius-Clapeyron from 373.15 K at 1 atm).
-pub fn water_boils_k(p_bar: f64) -> f64 {
-    let l = 40.65e3;
-    1.0 / (1.0 / 373.15 - R_GAS / l * m::ln(p_bar.max(1e-12) * 1e5 / sse_core::sheet::ATM))
 }
 
 /// PQ15: the share of the air over each cell of one band that has come over
@@ -1245,7 +1242,8 @@ pub fn layers(
         colours: cs.colours.clone(),
         ice_albedo: cs.ice_albedo,
         land_ice_k: cs.land_ice_k,
-        sea_ice_k: cs.sea_ice_k,
+        sea_ice_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k),
+        sea: inp.climate.sea.clone(),
         ice_dry_k: cs.ice_dry_k,
         wet_darkening: cs.wet_darkening,
         crater_relief: vec![],
@@ -1512,29 +1510,38 @@ fn reshape(
         } => {
             let t = env.t_surface_now_k;
             let p = ly.air.pressure_bar;
-            // Any liquid but water floods as the non-water liquid cover.
-            let other_liquid = ly.climate.liquid.as_deref().is_some_and(|l| l != "water");
-            let cover = if other_liquid {
-                3
-            } else if p * 1e5 < sse_core::sheet::triple_point_pa::H2O {
-                impossible = Some(format!(
-                    "liquid water boils away below 611 Pa; the air here is {:.0} Pa",
-                    p * 1e5
-                ));
-                1
-            } else if t > water_boils_k(p) {
-                impossible = Some(format!(
-                    "water boils at {:.0} K at {:.3} bar and the surface is {:.0} K",
-                    water_boils_k(p),
-                    p,
-                    t
-                ));
-                1
-            } else if t < ly.sea_ice_k {
-                note = "frozen over: the mean surface temperature is below freezing".into();
-                4
-            } else {
-                1
+            // A flood is the world's sea: its liquid's phase lines from the
+            // substance door. Water floods as water cover, any other liquid
+            // as the non-water liquid cover.
+            let sea = ly.sea.as_ref();
+            let other_liquid = sea.is_some_and(|x| x.liquid != "h2o");
+            let cover = match sea {
+                None => 1,
+                Some(x) if p * 1e5 < x.triple_pa => {
+                    impossible = Some(format!(
+                        "liquid {} boils away below {:.0} Pa; the air here is {:.0} Pa",
+                        x.liquid,
+                        x.triple_pa,
+                        p * 1e5
+                    ));
+                    1
+                }
+                Some(x) if t > x.boil_k => {
+                    impossible = Some(format!(
+                        "{} boils at {:.0} K at {:.3} bar and the surface is {:.0} K",
+                        x.liquid, x.boil_k, p, t
+                    ));
+                    1
+                }
+                Some(x) if t < x.freeze_k => {
+                    note = format!(
+                        "frozen over: the mean surface temperature is below where the sea freezes ({:.1} K)",
+                        x.freeze_k
+                    );
+                    4
+                }
+                Some(_) if other_liquid => 3,
+                Some(_) => 1,
             };
             if note.is_empty() {
                 note = format!("flooded to {level_m:.0} m within {radius_km:.0} km");
