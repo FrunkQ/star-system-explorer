@@ -13493,6 +13493,109 @@
             "equation": {
               "examples": [
                 {
+                  "L": 9377560.975609755,
+                  "beta": 0.59,
+                  "tau": 768960.0,
+                  "u": 5.0
+                },
+                {
+                  "L": 3844800.0,
+                  "beta": 0.0,
+                  "tau": 768960.0,
+                  "u": -5.0
+                },
+                {
+                  "L": 0.0,
+                  "beta": 0.59,
+                  "tau": 768960.0,
+                  "u": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Rain inland is not only sea water blown in: the land evaporates much of what falls on it, and the wind carries that on to fall again further in. So continents dry out slowly away from the sea, over thousands of kilometres, not all at once.",
+                "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta)."
+              },
+              "formula": "L = abs(u) * tau / (1 - beta)",
+              "inputs": {
+                "beta": {
+                  "kind": "model.land_recycled_share",
+                  "name": "share of land rain evaporated again",
+                  "unit": "1"
+                },
+                "tau": {
+                  "kind": "model.vapour_residence_time",
+                  "name": "time vapour stays in the air",
+                  "unit": "s"
+                },
+                "u": {
+                  "kind": "weather.wind_speed_10m",
+                  "name": "wind near the ground",
+                  "unit": "m/s"
+                }
+              },
+              "name": "How far inland the sea's moisture reaches",
+              "outputs": {
+                "L": {
+                  "kind": "surface.moisture_reach",
+                  "name": "distance inland over which the sea's moisture falls to 1/e",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+                "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
+                "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
+              }
+            },
+            "id": "sse.surface.moisture_reach",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "wind_speed_10m"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "moisture_reach"
+              }
+            ],
+            "params": [
+              {
+                "default": 768960.0,
+                "description": "time water vapour stays in the air between evaporating and falling, s: 8.9 days, Earth's global mean (van der Ent and Tuinenburg 2017). A value read off Earth's air: the world's own column water over its rain would replace it",
+                "letter": "tau",
+                "param": "vapour_residence_time",
+                "range": [
+                  86400.0,
+                  5184000.0
+                ]
+              },
+              {
+                "default": 0.59,
+                "description": "share of the rain on land that evaporates from it again and so is carried on, 0 to 1: 0.59 on Earth's land (Oki and Kanae 2006: 65,500 of 111,000 km3 a year). A value read off Earth's land: the climate's own land column would replace it",
+                "letter": "beta",
+                "param": "land_recycled_share",
+                "range": [
+                  0.0,
+                  0.95
+                ]
+              }
+            ],
+            "references": [
+              "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+              "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
+              "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
+              "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
+            ],
+            "shown": "L = |u| τ / (1 − β)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "d": 0.0,
                   "f": 0.0,
                   "k": 2.5,
@@ -56834,6 +56937,20 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.moisture_reach",
         "range": null
       },
       {

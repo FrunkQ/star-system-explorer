@@ -128,8 +128,6 @@ pub struct CoverSettings {
     pub ice_albedo: f64,
     pub grid_deg: f64,
     pub reach_km: f64,
-    /// e-folding distance of moisture inland from the sea, km.
-    pub inland_km: f64,
     /// e-folding height of a barrier upwind (rain shadow), m.
     pub barrier_m: f64,
     /// Wet ground darkens by up to this fraction.
@@ -1042,6 +1040,18 @@ pub fn layers(
             let dir: i64 = if cl.easterly(la) { 1 } else { -1 };
             let cell_km = (step.to_radians() * rk * m::cos(la)).max(1e-3);
             let steps = ((cs.reach_km / cell_km) as i64).clamp(1, nlon as i64);
+            // The sea's moisture thins inland as the air rains it out, the
+            // land evaporating part of that rain again for the wind to carry
+            // on (block `sse.surface.moisture_reach`, the band's own wind).
+            let la_deg = la.to_degrees();
+            let u = match inp.climate.climate.speed10_at(la_deg) {
+                x if x > 0.0 => x,
+                _ => inp.climate.climate.wind_at(la_deg).abs(),
+            };
+            let inland_km = sse_physics::run("sse.surface.moisture_reach", &[u])
+                .map(|o| o[0] / 1000.0)
+                .unwrap_or(0.0)
+                .max(1e-9);
             for j in 0..nlon {
                 let c = i * nlon + j;
                 let here = hgt[c].max(0.0);
@@ -1059,7 +1069,7 @@ pub fn layers(
                         }
                         barrier = barrier.max(hgt[cc]);
                     }
-                    w0 * m::exp(-sea_km / cs.inland_km)
+                    w0 * m::exp(-sea_km / inland_km)
                         * m::exp(-(barrier - here).max(0.0) / cs.barrier_m)
                 };
                 wet[c] = m::round(w.clamp(0.0, 1.0) * 255.0) as u8;

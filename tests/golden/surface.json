@@ -174,8 +174,9 @@
   ],
   "generated": [
     {
-      "digest": "c1060f34b7fc46694e7929cd9983a5d89f3b47fecaa247ea4e40b7474f89e4a7",
+      "digest": "2322b75fd3a93263119e819fd0cef111b9fd00eae555f0b02d176e5b2fd17152",
       "regimes": [
+        "stagnant-lid",
         "stagnant-lid",
         "stagnant-lid",
         "cold-ice-lid",
@@ -200,8 +201,9 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:0"
     },
     {
-      "digest": "c791b541c50207fb31520cec714052bf3a0dce99a1687cdc0025b2f5ca248ded",
+      "digest": "aa67442db351a7699114b6ad745081e68844599e8aa21409812f8cd0865f484f",
       "regimes": [
+        "stagnant-lid",
         "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid"
@@ -209,21 +211,19 @@
       "system": "u:g0/patch:9:solar/cohort:1/sys:0"
     },
     {
-      "digest": "a79b19a6320c572bbc955baa3ce362b6749833a527c7062776ac10c59c727d22",
+      "digest": "ac4f8b521f6009f34a764bb9f0f8e968c213a034ecd4b37ac65d94e8f8fe0424",
       "regimes": [
         "stagnant-lid",
         "stagnant-lid",
-        "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid"
       ],
       "system": "u:g0/patch:9:solar/cohort:1/sys:1"
     },
     {
-      "digest": "7722136d6979992960715368633a3f5fbdc4952016367acfff83582b86eaae1c",
+      "digest": "9f63fba288305ec511d64c6f28fc48565186510eb4e1319387d515831f3583ce",
       "regimes": [
         "stagnant-lid",
-        "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
         "cold-ice-lid",
