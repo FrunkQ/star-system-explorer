@@ -1,9 +1,9 @@
 // Composite (exotic objects design 6A, XO17; Alex 24 Nov: "the composite view should be everywhere!"), in a real
 // browser against the built shell (scripts/build-shell.sh first). Usage: node tests/ui/composite.e2e.mjs [--screens <dir>]
-// Composite is the band switch's last entry. Pressing it shows the Observatory mix at once and opens a tick list
-// with presets and each band's colour; the legend lists every layer. In 3D and True the system and the galaxy are
-// drawn once per band and laid into one picture. Unticking a band takes its layer away; a preset sets the mix. The
-// flat chart lists Composite quiet with its reason. On a phone at most two bands are laid. Choosing writes nothing.
+// Composite is the band switch's last entry. Pressing it shows the Observatory blend at once; the legend lists every
+// layer. In 3D and True the system and the galaxy are drawn once per band and laid into one picture. A blend from the
+// sensor panel's Blends sets the layers (the tick list gave way to the Workshop's Sensors maker, CB3:
+// tests/ui/blends.e2e.mjs). The flat chart has no sensor. On a phone at most two bands are laid. Choosing writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { cameraBox, go } from "./nav.mjs";
@@ -48,12 +48,8 @@ try {
   assert.equal(await vc.locator("[data-composite-legend]").getAttribute("data-mapped"), "yes");
   await shot(gm, "composite-1-system-true-observatory");
 
-  // Untick radio: its layer goes.
-  await box.locator('[data-tick="radio"]').click();
-  await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "visible xray infrared");
-  // A preset sets the mix.
-  await openFold();
-  await box.locator('[data-preset="hot-and-cold"]').click();
+  // A blend sets the layers.
+  await box.locator('[data-blend="hot-and-cold"]').click();
   await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "xray infrared");
   // True draws it dark, as a picture.
   await gm.waitForSelector("[data-composite-stack].dark");
@@ -90,7 +86,7 @@ try {
     throw new Error(`${e.message}\n${JSON.stringify(said)}`);
   });
 
-  // A phone lays at most two bands, and says why on the third.
+  // A phone lays at most two bands (the Sensors maker says why, tests/ui/blends.e2e.mjs).
   const phone = await browser.newContext({ ...devices["Pixel 7"] });
   const p = await phone.newPage();
   collectErrors(p, errors);
@@ -102,8 +98,6 @@ try {
   await pbox.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
   assert.equal((await p.locator("[data-composite-stack]").getAttribute("data-layers")).split(" ").length, 2);
-  await pbox.locator('[data-tick="ultraviolet"]').click();
-  assert.match(await pbox.locator("[data-composite-refused]").innerText(), /phone draws 2 bands/);
   await shot(p, "composite-4-phone");
   await phone.close();
 

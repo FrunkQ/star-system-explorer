@@ -15,6 +15,30 @@
       "facts": "place",
       "also_facts": ["feature"],
       "below": null
+    },
+    {
+      "id": "vent",
+      "about": "An active volcanic vent on a world whose interior loses heat by eruption (Io's hot spots): drawn from the heat erupted at the date by sse-surface vents.rs, its place a cell of a cube-face grid, its power, plume and patera floor from its own place hash. Kept once named, visited, scanned or edited, at <body>/feature:vent@<face>.<i>.<j>.",
+      "parent": "body",
+      "child_kind": "feature",
+      "key": { "family": "place32", "salt": "VENT", "parts": ["face", "i", "j"], "version": 1 },
+      "stock": {
+        "type": "expected",
+        "ids": ["heat"],
+        "tolerance": 0.05,
+        "why": "Vents are taken until their powers reach the heat the interior erupts at the date (claims in MW); a vent is taken only while it brings the sum nearer, so it closes to within half the last vent taken, measured within 1% on Io (vents_tests, levels_tests). The heat is not yet a ledger the vents draw down: when the melt ledger hands each eruption its own heat, this becomes budgets."
+      },
+      "count": { "plugin": "surface.vents.heat" },
+      "share": { "plugin": "surface.vents.heat" },
+      "place": { "plugin": "surface.vents.heat" },
+      "life": { "plugin": "surface.vents.heat" },
+      "flows": [],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": false,
+      "facts": "vent",
+      "also_facts": ["feature"],
+      "below": null,
+      "label": "vent@{face}.{i}.{j}"
     }
   ]
 }

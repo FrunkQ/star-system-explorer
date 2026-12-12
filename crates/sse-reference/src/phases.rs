@@ -230,6 +230,12 @@ impl PhaseTable {
 /// A sampled boundary: `(log10 p, T)` points.
 type Line = Vec<(f64, f64)>;
 
+/// A boundary curve sampled as `(log10 p, T)` points, for readers outside
+/// the load checks (the substance door's melting and boiling lines).
+pub fn sample_curve(curve: &J, ph: &Map<String, J>) -> Result<Option<Vec<(f64, f64)>>, String> {
+    sample(curve, ph)
+}
+
 /// A boundary curve sampled as a line of `(log10 p, T)` points.
 fn sample(curve: &J, ph: &Map<String, J>) -> Result<Option<Line>, String> {
     let form = curve.get("form").and_then(J::as_str).unwrap_or("");

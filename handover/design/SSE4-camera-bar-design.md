@@ -69,6 +69,36 @@ Phone, Sensor panel and "What replaces today's panel"), made by the thread "Mock
     fold on the bar, and Orbit, Look around and Fly stay beside it. CB1 builds the lens dial (it turns the 3D view's
     zoom); the rest of the fold moves in CB2.
 
+## 2b. The Sensors maker (CB3)
+
+Alex, 11 Dec 2026 (01:21 to 01:23 UTC): "The composites idea works well... they are the built-in composite views, but
+additional ones could be created"; the Workshop's editor "is built but likley well behind in ur camera framing and
+lense thinking - pulling it all together - so it will need a rewrite minimum"; "we run the same controls top to bottom.
+keep tyhe on screen ui consistent and subtle - we will shrink later but this is fine for testing".
+
+1. **A blend is a lens.** No new record: a blend is a `ViewLens` of the one list in composite mode, its layers a whole
+   band, a band of the master sheet, an emission line or a wavelength range, each in its own colour (or Visible's
+   natural colours), scaled to its own brightest. `checkViewLens` judges it; `blendProblems` adds a blend's own rules
+   (a `blend-` id, never a built-in's, two to six layers, no field: the magnetic field is the Field switch).
+2. **The sensor panel lists the blends** under the Lens switch: the five built-in composite views (Hubble palette,
+   Bicolour, Observatory, Hot and cold, Radio over visible), then a pack's, then the viewer's own (marked "yours").
+   "Make a new blend" opens the Workshop's Sensors screen on a copy of the sensor in use; "Edit" on a blend of your own.
+   Both are the command `blend` through the one door.
+3. **The Workshop's Sensors screen** (rail entry "Sensors", never a tab): your blends, "Make a new blend from" any
+   sensor, the built-in ones, and the maker. The maker's spectrum strip is the sensor panel's own drawing
+   (`SpectrumStrip`), redrawn as the draft changes, so the panel and the maker look the same top to bottom. What stops
+   a draft being kept is said in words; how it will be drawn is said beside it (3D and True lay one picture per band
+   of light; a phone lays two), never as a refusal.
+4. **Kept for the campaign** (`writeMade("blends")`, made.ts): saved in the campaign file, back on reopening, on the
+   lens list at start. They leave as a pack (`sse.pack/2`, `provides.other.blends`) and come back exactly; a pack in
+   the stack that provides blends adds them beside the built-ins. Orac can draft one (`blendTarget`).
+5. **A postcard carries the blend whole.** `ViewChoice.blend` holds the record when the lens in use is someone's own,
+   so a card (or the device's kept lens) reopens in it on any device, even where that blend is not on the list or was
+   deleted. A built-in or pack lens is carried by its id. No V4 backward compatibility (Alex, 2 Dec): the tick list's
+   `ViewChoice.composite` and its "mine" lens are gone, not read.
+6. **Players** (LN ruling 8): a seat's sensors already filter the lenses it can draw (`lensOk`); a blend with a band
+   the seat lacks is drawn without it, and players' screens show no maker.
+
 ## 3. Points built to the mock-up's recommendation, not yet said by Alex in so many words
 
 - Desk A (sensor on the bar) over Desk B (Lens a separate control).
@@ -83,5 +113,5 @@ Phone, Sensor panel and "What replaces today's panel"), made by the thread "Mock
 |---|---|
 | CB1 | The bar, shutter, dials, plate, the long-exposure note, sensor stepper and panel, HUD list (Names and Orbit lines on the system's 3D, True and Wireframe), the lens dial on the system view, the seat hook; the Show fold retired |
 | CB2 | The Framing fold on the bar (distance, field, guides, roll, Hold its size), Orbit, Look around and Fly beside it; the globe and ground views' zoom on the lens dial |
-| CB3 | The Workshop's Sensors maker rewritten on the one lens record: named composites kept in packs, listed in the panel beside the built-ins, "Make a new blend" from the panel; replaces the Composite tick list |
+| CB3 | The Workshop's Sensors maker rewritten on the one lens record: named composites kept in packs, listed in the panel beside the built-ins, "Make a new blend" from the panel; replaces the Composite tick list (section 2b) |
 | CB4 | Players' screens choose their camera parts (the hook wired to seats), after the player roles design |

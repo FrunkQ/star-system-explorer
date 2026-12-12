@@ -199,6 +199,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/citations.md` | Verify every cited paper | CR: the Consensus check of every cited paper, the master list in `handover/citations/` and its check |
 | `status/paper-search-order.md` | any thread (shared list) | The order Consensus paper searches go in after each allowance reset: work in transit first, the reference run-through last |
 | `status/spaceflight.md` | Build real spaceflight history pack | RS |
+| `status/phase-unification.md` | "Check water-ammonia seas work" (10 Dec 2026) | PU: one substance door for every phase temperature (seas, ice, snow, interiors), mixtures, the Substances and Mixtures pages |
 | `status/spaceflight-history.md` | none yet: to be opened as "Build roll call and In memory" (design: "Design spaceflight history view and memorial") | SH: Roll call (who was in space on any day), the count on the ruler, In memory, the real memorials where they are; accepted 25 Nov; SH is a code only, never shown in the product |
 | `status/performance.md` | no live owner (thread finished) | PF |
 | `status/one-engine.md` | "Build the one collapse engine" (opened 6 Dec 2026) | R: one engine turning anything statistical into a kept thing at every level (level rows in packs, one `Thing` record, `keep_thing`, one test harness); R0 the engine and stars, R1 to R7 per `audits/one-collapse-logic-2026-12-06.md` |
@@ -239,6 +240,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/ocean-currents.md` | "Add ocean currents to the climate" (opened 6 Dec 2026) | OC: heat carried by a world's surface liquid: wind-driven gyres and their boundary currents from the climate's own wind and the coasts, the sea ice reading each place's current and seabed, warm and cold current lines for maps |
 | `status/on-planet-navigation.md` | "Build on-planet navigation by map" (Opus, from 7 Dec 2026) | NAV: points of interest from the kernel's own labelled features, the map on the ground (world and around here) and the jump to a place or a point; measured hop times; places a GM marks by hand (NAV5) |
 | `status/across-tracks.md` | each row names its owners | umbrella rows for MF, Y, GH, ND, TG, the converter module |
+| `status/fact-registry.md` | Build the fact name registry | FR: the fact table (`crates/sse-record/fact-table.json`), its lint and write gate, `facts.ts` |
 
 Added after 18:15 UTC: "Verify every cited paper" (`status/citations.md`, PR 471; master citation list, daily Consensus batches), "Build quality tiers and speed probe" (`status/quality-tiers.md`, PR 470), "Build detail ladder and world textures" (`status/detail-ladder.md`, PR 467), "Build aurorae and night lights" (`status/aurora.md`, PR 469). Designs: "Design visual polish and flourishes" (accepted, note in `handover/design/`); the exotic objects note's section 15 adds pulsating stars (XO19) and clocks (XO20); outside models and the kernel as a module (track OM, PR 484) is banked, not accepted.
 

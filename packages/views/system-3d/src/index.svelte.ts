@@ -5,7 +5,7 @@ import { mountPlayer } from "../../player-stack/src/mount.svelte.ts";
 import PlayerSystem3D from "./PlayerSystem3D.svelte";
 
 export const SYSTEM3D_PARAMS: ParamSpec[] = [
-  { name: "distance_field", type: "string", default: "orbit.semi_major_axis_m", group: "content", meaning: "Field that places a body on its ring (SI metres)." },
+  { name: "distance_field", type: "string", default: "orbit.semi_major_axis", group: "content", meaning: "Field that places a body on its ring (SI metres)." },
   { name: "labels", type: "boolean", default: true, group: "look", meaning: "Write each body's name beside it.", promoted: true },
   { name: "tier", type: "enum", options: ["auto", "canvas"], default: "auto", cost_options: { auto: "medium", canvas: "light" }, group: "behaviour", meaning: "auto uses the GPU (WebGPU, else WebGL2; basic quality: flat-shaded spheres and orbit lines) and falls back to Canvas 2D; canvas always draws with Canvas 2D.", promoted: true },
 ];

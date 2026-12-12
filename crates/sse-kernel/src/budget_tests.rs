@@ -29,16 +29,16 @@ fn depot() -> crate::Kernel {
     let r = send(
         &mut k,
         json!({"op":"set_authored_batch","occurred_at_s":100,"edits":[
-            {"address":DEPOT,"field":"construct.mass_kg","value":400000.0},
-            {"address":TANKER,"field":"construct.mass_kg","value":30000.0},
+            {"address":DEPOT,"field":"construct.mass","value":400000.0},
+            {"address":TANKER,"field":"construct.mass","value":30000.0},
             {"address":TANKER,"field":"port.nose.place","value":"front"},
-            {"address":SHIP,"field":"construct.mass_kg","value":12000.0}]}),
+            {"address":SHIP,"field":"construct.mass","value":12000.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     for (a, t) in [(DEPOT, 200.0), (TANKER, 5.0), (SHIP, 1.0)] {
         let r = send(
             &mut k,
-            json!({"op":"set_kept","address":a,"kind":"fuel.propellant_t","value":t,"at_s":100}),
+            json!({"op":"set_kept","address":a,"kind":"fuel.propellant","value":t * 1000.0,"at_s":100}),
         );
         assert_eq!(r["type"], "kept_set", "{r}");
     }
@@ -68,10 +68,11 @@ fn kept(k: &mut crate::Kernel, a: &str, at: i64) -> f64 {
     match u
         .record
         .state_at(sse_chronicle::UniverseTime::seconds(at))
-        .get(&a, "fuel.propellant_t")
+        .get(&a, "fuel.propellant")
     {
-        Some(sse_core::cbor::Value::Float(x)) => *x,
-        Some(sse_core::cbor::Value::Int(i)) => *i as f64,
+        // The record holds kg; these tests count tonnes, as the ops do.
+        Some(sse_core::cbor::Value::Float(x)) => *x / 1000.0,
+        Some(sse_core::cbor::Value::Int(i)) => *i as f64 / 1000.0,
         o => panic!("{a}: {o:?}"),
     }
 }
@@ -82,7 +83,7 @@ fn mass(k: &mut crate::Kernel, a: &str, at: i64) -> f64 {
     match u
         .chronicle
         .state_at(sse_chronicle::UniverseTime::seconds(at))
-        .get(&a, "construct.mass_kg")
+        .get(&a, "construct.mass")
     {
         Some(sse_core::cbor::Value::Float(x)) => *x,
         Some(sse_core::cbor::Value::Int(i)) => *i as f64,
@@ -169,7 +170,7 @@ fn it_never_draws_more_than_a_tank_holds_or_a_level_it_cannot_count() {
     send(
         &mut k,
         json!({"op":"set_authored_batch","occurred_at_s":100,"edits":[
-            {"address":other,"field":"construct.mass_kg","value":1000.0}]}),
+            {"address":other,"field":"construct.mass","value":1000.0}]}),
     );
     let r = send(
         &mut k,
@@ -369,7 +370,7 @@ fn a_stage_can_be_a_construct_read_at_its_date() {
     send(
         &mut k,
         json!({"op":"set_authored_batch","occurred_at_s":100,"edits":[
-            {"address":other,"field":"construct.mass_kg","value":1000.0}]}),
+            {"address":other,"field":"construct.mass","value":1000.0}]}),
     );
     let r = staging(
         &mut k,

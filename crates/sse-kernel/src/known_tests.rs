@@ -31,7 +31,7 @@ fn kernel() -> crate::Kernel {
             {"address": TARN, "field": "name", "value": "Tarn"},
             {"address": TARN, "field": "settlements.population", "value": 31337},
             {"address": BASE, "field": "name", "value": "Tarn Deep"},
-            {"address": BASE, "field": "kind", "value": "base"}
+            {"address": BASE, "field": "misc.kind", "value": "base"}
         ]}),
     );
     assert_eq!(r["type"], "authored", "{r}");

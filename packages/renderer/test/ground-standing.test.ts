@@ -89,3 +89,16 @@ test("a cliff face takes its steep band out of the ground, is a true face, and i
   for (let k = 0; k < p.length / 3; k++) if (p[k * 3]! < -1.5 && p[k * 3]! > -2.5 && p[k * 3 + 2]! < 110) notch = true;
   assert.ok(notch, "an undercut under the cap");
 });
+
+test("a beaded hoodoo is worn back at every soft band, full width at the hard beds between", () => {
+  // Necked under its 1.8 m cap (12 to 16.2 m), a hard bed 8 to 12 m left whole, a lower band 3 to 8 m worn less.
+  const beaded: SolidLandform = {
+    ...hoodoo,
+    solid: solid({ soft_m: [12, 16.2], undercut_m: 2, bands: [{ soft_m: [12, 16.2], undercut_m: 2 }, { soft_m: [3, 8], undercut_m: 1 }] }),
+  };
+  const s = landformSolids([beaded], at, ground, rock, R)!;
+  assert.ok(!blockedAt([s], 2.5, 0, 100 + 13), "beside the neck under the cap");
+  assert.ok(blockedAt([s], 2.5, 0, 100 + 9), "the hard bed between is whole");
+  assert.ok(!blockedAt([s], 2.6, 0, 100 + 5.5), "the lower band is worn back");
+  assert.ok(blockedAt([s], 1.5, 0, 100 + 5.5), "but less than the neck");
+});

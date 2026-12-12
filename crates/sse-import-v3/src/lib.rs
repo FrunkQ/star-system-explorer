@@ -782,12 +782,7 @@ impl Importer {
                         self.set(&sa, &format!("v3.node.{k}"), v.clone(), Evidence::Authored)
                     }
                     "position" => {
-                        self.set(
-                            &sa,
-                            "system.position_map_units",
-                            v.clone(),
-                            Evidence::Authored,
-                        );
+                        self.set(&sa, "map.position", v.clone(), Evidence::Authored);
                         self.carried("map positions", 1);
                     }
                     "viewport" | "time" => {
@@ -1085,7 +1080,7 @@ impl Importer {
                 "radiusInnerKm" => self.quantity(a, "body.radius_inner", v, 1e3),
                 "radiusOuterKm" => self.quantity(a, "body.radius_outer", v, 1e3),
                 "rotation_period_hours" => self.quantity(a, "body.rotation_period", v, 3600.0),
-                "axial_tilt_deg" => self.quantity(a, "body.axial_tilt", v, m::PI / 180.0),
+                "axial_tilt_deg" => self.quantity(a, "body.obliquity", v, m::PI / 180.0),
                 "obliquity_deg" => self.quantity(a, "body.obliquity", v, m::PI / 180.0),
                 "temperatureK" if is_star => self.quantity(a, "star.effective_temperature", v, 1.0),
                 "parentId" => {
@@ -1169,10 +1164,11 @@ impl Importer {
 
     /// Surface water and pressure as physical facts, so the surface track sees
     /// an imported ocean world as one (the raw V3 objects stay as `v3.*`).
-    /// `body.surface_water_oceans` is the surface liquid water in Earth oceans
-    /// (coverage × area × mean depth / 1.335e18 m³; a missing depth is taken as
+    /// `hydrosphere.water_mass` is the surface liquid water in kg, Earth
+    /// oceans times the ocean's mass (coverage × area × mean depth / 1.335e18
+    /// m³ Earth oceans; a missing depth is taken as
     /// Earth's mean, 3688 m), `body.oceans` whether there is any, and
-    /// `body.surface_pressure` the atmosphere's surface pressure in Pa, and
+    /// `atmosphere.surface_pressure` the atmosphere's surface pressure in Pa, and
     /// `atmosphere.composition.<gas>` its make-up by share.
     fn hydrosphere(&mut self, a: &Address, n: &Map<String, Json>) {
         const EARTH_OCEANS_M3: f64 = sse_core::sheet::V_OCEAN_EARTH;
@@ -1184,7 +1180,7 @@ impl Importer {
         {
             self.set(
                 a,
-                "body.surface_pressure",
+                "atmosphere.surface_pressure",
                 Json::from(p * 1e5),
                 Evidence::Authored,
             );
@@ -1217,32 +1213,39 @@ impl Importer {
         let Some(h) = n.get("hydrosphere").and_then(Json::as_object) else {
             return;
         };
-        let watery = |c: Option<&str>| {
-            c.is_none_or(|c| {
-                let c = c.to_ascii_lowercase();
-                c.contains("water")
-                    || c.contains("h2o")
-                    || c.contains("brine")
-                    || c.contains("saline")
-            })
-        };
-        // Surface layers when V3 lists them; otherwise the hydrosphere's own coverage.
+        // The sea's liquid: the first surface layer's, else the hydrosphere's.
         let layers: Vec<&Map<String, Json>> = h
             .get("layers")
             .and_then(Json::as_array)
             .map(|l| l.iter().filter_map(Json::as_object).collect())
             .unwrap_or_default();
-        let coverage = if layers.is_empty() {
-            if watery(h.get("composition").and_then(Json::as_str)) {
-                h.get("coverage").and_then(Json::as_f64).unwrap_or(0.0)
-            } else {
-                0.0
-            }
+        let surface: Vec<&&Map<String, Json>> = layers
+            .iter()
+            .filter(|l| l.get("location").and_then(Json::as_str) == Some("surface"))
+            .collect();
+        let named = surface
+            .first()
+            .and_then(|l| l.get("liquid").and_then(Json::as_str))
+            .or_else(|| h.get("composition").and_then(Json::as_str));
+        let sea = sea_liquid(named);
+        if let (Some(v3), None) = (named, &sea) {
+            self.report.warnings.push(format!(
+                "{a}: V3's {v3} sea is not carried (no surface sea of it on the master data sheet yet)"
+            ));
+        }
+        let Some((liquid, dissolved)) = sea else {
+            return;
+        };
+        // Surface layers when V3 lists them; otherwise the hydrosphere's own coverage.
+        let coverage = if surface.is_empty() {
+            h.get("coverage").and_then(Json::as_f64).unwrap_or(0.0)
         } else {
-            layers
+            surface
                 .iter()
-                .filter(|l| l.get("location").and_then(Json::as_str) == Some("surface"))
-                .filter(|l| watery(l.get("liquid").and_then(Json::as_str)))
+                .filter(|l| {
+                    sea_liquid(l.get("liquid").and_then(Json::as_str))
+                        .is_some_and(|x| x.0 == liquid)
+                })
                 .map(|l| {
                     l.get("coverage")
                         .and_then(Json::as_f64)
@@ -1252,6 +1255,17 @@ impl Importer {
                 .sum::<f64>()
         }
         .clamp(0.0, 1.0);
+        if let Some(id) = liquid {
+            self.set(a, "sea.liquid", Json::from(id), Evidence::Authored);
+        }
+        for (solute, w) in dissolved {
+            self.set(
+                a,
+                &format!("sea.dissolved.{solute}"),
+                Json::from(*w),
+                Evidence::Authored,
+            );
+        }
         let Some(r_km) = n.get("radiusKm").and_then(Json::as_f64) else {
             return;
         };
@@ -1263,8 +1277,12 @@ impl Importer {
         let oceans = coverage * 4.0 * m::PI * r * r * depth / EARTH_OCEANS_M3;
         self.set(
             a,
-            "body.surface_water_oceans",
-            Json::from(oceans),
+            "hydrosphere.water_mass",
+            Json::from(
+                oceans
+                    * sse_physics::constant_or_base("M_ocean_earth")
+                        .expect("sheet row M_ocean_earth"),
+            ),
             Evidence::Authored,
         );
         self.set(
@@ -1502,7 +1520,11 @@ impl Importer {
         for (k, val) in o {
             match k.as_str() {
                 "hostId" | "elements" => {}
-                "t0" => self.set(a, "orbit.epoch_v3_ms", val.clone(), ev),
+                // V3 counts milliseconds; the fact table holds seconds.
+                "t0" => match val.as_f64() {
+                    Some(ms) => self.set(a, "orbit.epoch", Json::from(ms / 1000.0), ev),
+                    None => self.set(a, "orbit.epoch", val.clone(), ev),
+                },
                 "isRetrogradeOrbit" | "resonance" | "frame" => {
                     self.set(a, &format!("orbit.v3.{k}"), val.clone(), ev)
                 }
@@ -1641,3 +1663,33 @@ impl Importer {
 
 #[cfg(test)]
 mod tests;
+
+/// A V3 sea as V4 carries it: the liquid's substance id and what is dissolved.
+pub type V3Sea = (Option<&'static str>, &'static [(&'static str, f64)]);
+
+/// V3's sea liquids (its `liquids.json` names) as V4 seas: the liquid's sheet
+/// substance id (`None`: water, which takes the climate pack's default make-up)
+/// and what is dissolved in it, by share of the liquid's mass. `None` for a
+/// V3 liquid with no surface sea on the master data sheet yet (molten rock and
+/// metals, interior-only fluids), which the report lists.
+///
+/// - `salty-water`: Earth's sea, 3.5 % salt.
+/// - `water-ammonia`: V3 melts it at 173 K, the eutectic, so the eutectic
+///   make-up: 32.6 % ammonia (the sheet's water-ammonia solution).
+pub fn sea_liquid(v3: Option<&str>) -> Option<V3Sea> {
+    let name = v3.map(|c| c.trim().to_ascii_lowercase());
+    Some(match name.as_deref() {
+        None | Some("") | Some("water") | Some("h2o") => (None, &[]),
+        Some("salty-water") | Some("brine") | Some("saline") => (None, &[("nacl", 0.035)]),
+        Some("water-ammonia") => (None, &[("nh3", 0.326)]),
+        Some("ammonia") => (Some("nh3"), &[]),
+        Some("methane") => (Some("ch4"), &[]),
+        Some("ethane") => (Some("c2h6"), &[]),
+        Some("nitrogen") => (Some("n2"), &[]),
+        Some("carbon-dioxide") => (Some("co2"), &[]),
+        Some("hydrogen-sulfide") => (Some("h2s"), &[]),
+        Some("sulfuric-acid") => (Some("h2so4"), &[]),
+        Some("sulfur-dioxide") => (Some("so2"), &[]),
+        _ => return None,
+    })
+}

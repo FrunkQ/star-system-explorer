@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
 import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -109,12 +110,19 @@ test("GU1 on the Solar System: Mars tan at noon with a blue glow round the setti
     skyOnGround(ga, Math.sin(Math.PI / 3), 0, E);
     assert.ok(E[0]! > E[2]! && E[1]! > 0.1, `the sky lights the ground warm and strongly: ${E}`);
 
-    // Earth: no dust at a temperate site on a calm day, so Rayleigh's blue overhead, whiter toward the horizon.
+    // Earth: no dust at a temperate site on a calm day, but the thin everyday haze of a wet world (the weather's
+    // everyday_haze row), so Rayleigh's blue overhead, whiter toward the horizon, and shade lit by a real sky.
     const earth = await worldAir(addresses.earth!, 45, 0);
+    assert.ok(earth.haze && earth.haze.tau >= 0.04 && earth.haze.tau <= 0.5, `Earth's clear air holds its everyday haze (and spray where the wind blows): ${JSON.stringify(earth.haze)}`);
     const ge = groundAir({ ...earth.shape, ...(earth.haze ? { haze: earth.haze } : {}) }, 6.371e6);
     const ez = sky(ge, 60, [0, 0, 1]);
     console.log(`Earth: haze ${JSON.stringify(earth.haze)}; noon zenith ${ez.map((x) => x.toExponential(2))}`);
     assert.ok(ez[2]! > ez[1]! && ez[1]! > ez[0]!, `Earth's sky blue: ${ez}`);
+    // Under a 16° sun the sky lights level ground at about 0.07 of the sunlight in green, not the bare gas's 0.044
+    // that drew shade near black (measured clear skies send a third to a half of the light on the ground then).
+    const low = Math.sin((16 * Math.PI) / 180);
+    skyOnGround(ge, low, 0, E);
+    assert.ok(E[1]! > 0.055, `the sky lights Earth's shade under a low sun: ${E}`);
 
     // The Moon: no air, so a black sky by day and sunlight unchanged.
     const moonShape = await readTrueAir(s as never, sys, addresses.moon!);
@@ -297,4 +305,22 @@ test("camera meter: a lamp's pool counts by its share of the frame", async () =>
   const dark = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8);
   const lit = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, looks, 6e4, undefined, 1e-8, [{ L: 1e-3, share: 0.2 }]);
   assert.ok(lit < dark / 100, `a bright pool closes the camera down (${lit} vs ${dark})`);
+});
+
+test("the meter reflects the sun as the drawn ground does: dusty ground at dusk, the sun behind, reads brighter than matt", () => {
+  // The Moon at dusk on the RTX 4070 (11 Dec): the meter took the ground as matt, the picture drew it by
+  // Lommel-Seeliger with the opposition surge, several times brighter, so Auto blew it out.
+  const ga = groundAir(null, 1.737e6);
+  const el = (5 * Math.PI) / 180;
+  const sun = [-Math.cos(el), 0, Math.sin(el)];
+  // Looking east, away from the sun, 15 degrees down at level ground.
+  const dn = (15 * Math.PI) / 180;
+  const d = [Math.cos(dn), 0, -Math.sin(dn)];
+  const look = (kind?: number): ViewSample => ({ d, hit: { dist_m: 6, z_m: 0, n: [0, 0, 1], albedo: 0.12, ...(kind === undefined ? {} : { kind }) }, w: 1 });
+  const regolith = STRUCTURES.findIndex((s) => s.name === "pitted regolith");
+  const matt = adaptedExposureView(ga, 6, sun, 1.7, [look()]);
+  const dusty = adaptedExposureView(ga, 6, sun, 1.7, [look(regolith)]);
+  assert.ok(matt / dusty > 2, `dusty regolith opposite a low sun meters over twice a matt ground's light: ${matt} vs ${dusty}`);
+  const facing = adaptedExposureView(ga, 6, sun, 1.7, [{ ...look(regolith), d: [-d[0]!, 0, d[2]!] }]);
+  assert.ok(facing > dusty, `and less looking toward the sun: ${facing} vs ${dusty}`);
 });

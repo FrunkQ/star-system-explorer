@@ -31,13 +31,13 @@ test("a plan is committed as one dated piece per leg, back to back, each with wh
   assert.deepEqual(legs.map((l) => [l.from_s - T0, l.to_s - T0]), [[0, 300 * DAY], [300 * DAY, 700 * DAY]]);
   assert.deepEqual(legs.map((l) => l.state.kind), ["course", "course"]);
   // A tank the ship does not have, or a figure the plan does not give, is left out: the kernel keeps only real levels.
-  assert.deepEqual(legs.map((l) => l.tanks), [{ "fuel.propellant_t": 60 }, { "fuel.propellant_t": 20 }]);
+  assert.deepEqual(legs.map((l) => l.tanks), [{ "fuel.propellant": 60000 }, { "fuel.propellant": 20000 }]);
   assert.deepEqual(tanksLeft(voyage.legs[0]!, ["jump"]), {});
   assert.equal(voyageEnd_s({ depart_s: T0, voyage }), T0 + 700 * DAY);
   // Between the stars, the same door: a jump is a between-stars piece, never a course.
   const jump = voyageLegs({ voyage: { legs: [{ ...voyage.legs[0]!, means: "jump", jump_fuel_left_t: 3 }] } }, T0, ["jump"]) as { state: { kind: string }; tanks: Record<string, number> }[];
   assert.equal(jump[0]!.state.kind, "between_stars");
-  assert.equal(Object.values(jump[0]!.tanks)[0], 3);
+  assert.equal(Object.values(jump[0]!.tanks)[0], 3000);
 });
 
 test("the flight is what the kernel answered: its legs keep their own dates", () => {

@@ -8,24 +8,25 @@
   "provides": {
     "other": {
       "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.", "groups": [], "tags": [{"id": "ship", "label": "ship"}, {"id": "raider", "label": "raider"}, {"id": "crewed", "label": "crewed"}, {"id": "wreck", "label": "wreck"}]},
+      "facts": {"about": "Fact names this test pack writes.", "kinds": [{"id": "test.class", "shape": "text", "stability": "internal", "describes": "a template's class of ship"}]},
       "record": {
         "kept": [
           {"id": "ship.hull", "shape": "number", "range": [0.0, 100.0], "default": 100, "tier": "scanned",
            "writers": ["gm", "template.raider", "template.freighter", "effect.wreck"], "describes": "hull points left"},
-          {"id": "ship.cargo_t", "shape": "number", "range": [0.0, 1000000.0], "default": 0, "tier": "scanned",
+          {"id": "ship.cargo", "shape": "number", "range": [0.0, 1000000.0], "default": 0, "tier": "scanned",
            "writers": ["gm", "template.freighter"], "describes": "cargo aboard, tonnes"}
         ]
       },
       "templates": {
         "templates": [
           {"id": "raider", "kind": "ship", "label": "Raider",
-           "facts": {"sensor.range_m": 3.0e8, "ship.class": "corsair"},
+           "facts": {"sensor.range": 3.0e8, "test.class": "corsair"},
            "kept": {"ship.hull": 60},
            "tags": ["ship", "raider"], "programs": ["pirate"],
            "explain": "a small fast corsair (the pirate of design 6.1)"},
           {"id": "freighter", "kind": "ship", "label": "Freighter",
-           "facts": {"sensor.range_m": 1.0e8},
-           "kept": {"ship.hull": 80, "ship.cargo_t": 200},
+           "facts": {"sensor.range": 1.0e8},
+           "kept": {"ship.hull": 80, "ship.cargo": 200},
            "tags": ["ship", "crewed"], "programs": ["trader"]},
           {"id": "wreck", "kind": "wreck", "label": "Wreck", "tags": ["wreck"]}
         ]

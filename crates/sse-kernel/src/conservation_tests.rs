@@ -8,8 +8,8 @@
 //! No construct ever holds less than nothing, and reading each compound from
 //! its root counts every construct exactly once.
 //!
-//! A construct's propellant is inside its `construct.mass_kg`; how much of
-//! it is propellant is the kept `fuel.propellant_t`. CM3 lets propellant
+//! A construct's propellant is inside its `construct.mass`; how much of
+//! it is propellant is the kept `fuel.propellant`. CM3 lets propellant
 //! cross a mount with a propellant line, moving both together, so the
 //! check also holds the fleet's propellant to the tonne: the kept levels
 //! sum to the start, and no tank is ever below zero. Burns drawing tanks
@@ -45,7 +45,7 @@ impl Draw {
 }
 
 fn mass(row: &std::collections::BTreeMap<String, Value>) -> Option<f64> {
-    match row.get("construct.mass_kg") {
+    match row.get("construct.mass") {
         Some(Value::Float(x)) => Some(*x),
         Some(Value::Int(i)) => Some(*i as f64),
         _ => None,
@@ -92,13 +92,13 @@ fn history(
             (50_000 + d.next() % 400_000) as f64
         };
         left -= m;
-        edits.push(json!({"address":s,"field":"construct.mass_kg","value":m}));
+        edits.push(json!({"address":s,"field":"construct.mass","value":m}));
         for p in 0..3 {
-            edits.push(json!({"address":s,"field":format!("part.p{p}.mass_kg"),"value":(1000 + d.next() % 9000) as f64}));
+            edits.push(json!({"address":s,"field":format!("part.p{p}.mass"),"value":(1000 + d.next() % 9000) as f64}));
         }
-        edits.push(json!({"address":s,"field":"port.a.size_m","value":1.0}));
-        edits.push(json!({"address":s,"field":"port.b.size_m","value":1.0}));
-        edits.push(json!({"address":s,"field":"part.bay.bay_holds_kg","value":200_000.0}));
+        edits.push(json!({"address":s,"field":"port.a.size","value":1.0}));
+        edits.push(json!({"address":s,"field":"port.b.size","value":1.0}));
+        edits.push(json!({"address":s,"field":"part.bay.bay_holds","value":200_000.0}));
     }
     let r = ask(
         &mut k,
@@ -116,7 +116,7 @@ fn history(
         left_t -= t;
         let r = ask(
             &mut k,
-            json!({"op":"set_kept","address":s,"kind":"fuel.propellant_t","value":t,"at_s":0}),
+            json!({"op":"set_kept","address":s,"kind":"fuel.propellant","value":t * 1000.0,"at_s":0}),
         );
         assert_eq!(r["type"], "kept_set", "{r}");
     }
@@ -263,9 +263,10 @@ fn check(k: &mut Kernel, t: i64, burns: &[(i64, f64)]) -> Result<(), String> {
     let rec = u.record.state_at(sse_chronicle::UniverseTime::seconds(t));
     let mut fuel = 0.0;
     for (a, row) in &rec.facts {
-        if let Some(x) = match row.get("fuel.propellant_t") {
-            Some(Value::Float(x)) => Some(*x),
-            Some(Value::Int(i)) => Some(*i as f64),
+        // The record holds kg; the sums here count tonnes.
+        if let Some(x) = match row.get("fuel.propellant") {
+            Some(Value::Float(x)) => Some(*x / 1000.0),
+            Some(Value::Int(i)) => Some(*i as f64 / 1000.0),
             _ => None,
         } {
             if x < 0.0 {
@@ -285,7 +286,7 @@ fn check(k: &mut Kernel, t: i64, burns: &[(i64, f64)]) -> Result<(), String> {
     let live: Vec<_> = st
         .facts
         .iter()
-        .filter(|(_, row)| row.get("retired") != Some(&Value::Bool(true)))
+        .filter(|(_, row)| row.get("construct.retired") != Some(&Value::Bool(true)))
         .filter(|(_, row)| mass(row).is_some())
         .collect();
     let mut total = 0.0;

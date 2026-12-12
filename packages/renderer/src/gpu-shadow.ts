@@ -14,7 +14,7 @@
 // Positions are camera-relative (rendering rule 3: the eye at the origin).
 import { Color, DoubleSide, FloatType, NoBlending, OrthographicCamera, RenderTarget, Vector3, NearestFilter, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, type Node, type WebGPURenderer } from "three/webgpu";
-import { Fn, clamp, dot, float, max, min, positionWorld, smoothstep, texture, uniform, vec2, vec4 } from "three/tsl";
+import { Fn, abs, clamp, dot, float, floor, fract, max, min, mix, positionWorld, smoothstep, texture, uniform, vec2, vec4 } from "three/tsl";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -22,9 +22,12 @@ type N = any;
 /** The layer casters are drawn on for the shadow picture (three.js layers 0 to 31; 0 is every camera's). */
 export const CASTER_LAYER = 3;
 
-/** The shadow picture's side, texels, and its reach round the eye, m (half the side): about 9 cm texels. */
+/** The shadow pictures' side, texels, and their reaches round the eye, m (half the side): a near picture of about
+ * 9 cm texels for rocks and the lander, and a far one of about 75 cm texels for standing rock, fins and cliffs whose
+ * low-sun shadows run hundreds of metres (found on the RTX 4070 at a fins site, 11 Dec). */
 export const SHADOW_SIZE = 1024;
 export const SHADOW_REACH_M = 48;
+export const SHADOW_FAR_REACH_M = 384;
 
 export interface SunShadow {
   /**
@@ -42,7 +45,15 @@ export function castShadows(o: Object3D): void {
   o.traverse((c) => c.layers.enable(CASTER_LAYER));
 }
 
-export function createSunShadow(size = SHADOW_SIZE, reach_m = SHADOW_REACH_M): SunShadow {
+/** One shadow picture: `vis` gives how much sun reaches p and, second, how far p sits toward the picture's edge
+ * (0 at its centre, 1 at its edge and beyond), so a nearer, sharper picture can hand over to a coarser one. */
+interface Level {
+  vis(p: N, n: N): N;
+  update: SunShadow["update"];
+  dispose(): void;
+}
+
+function level(size: number, reach_m: number): Level {
   const rt = new RenderTarget(size, size, { type: FloatType, depthBuffer: true, magFilter: NearestFilter, minFilter: NearestFilter });
   const cam = new OrthographicCamera(-reach_m, reach_m, reach_m, -reach_m, 0, 4 * reach_m + 2000);
   cam.layers.set(CASTER_LAYER);
@@ -83,24 +94,34 @@ export function createSunShadow(size = SHADOW_SIZE, reach_m = SHADOW_REACH_M): S
     const mu = max(dot(n, uS), float(0.05));
     const bias = float(texel * 1.5).div(mu).add(0.02);
     // The penumbra: the sun's disc seen past a caster a distance g above the point spreads its edge by g times the
-    // sun's angular diameter. Five reads across it (the middle and four round it), each a smooth step.
+    // sun's angular diameter, never less than a texel and a half (so the picture's texels never show as steps).
+    // Four reads across it on a turned square, each a comparison filtered between its four nearest texels (a float
+    // picture is not filtered by the device everywhere, and filtering the reaches themselves would be wrong anyway:
+    // it is the lit-or-not that must be blended).
     const mid = map.sample(uv).x.add(FLOOR);
     const gap = max(mid.sub(d), float(0));
-    const spread = max(gap.mul(uSunR).mul(2), float(texel)).div(2 * reach_m);
+    const spread = max(gap.mul(uSunR).mul(2), float(texel * 1.5)).div(2 * reach_m);
+    const lim = d.add(bias);
+    const litAt = (t: N): N => float(1).sub(smoothstep(lim, lim.add(texel), map.sample(t.add(0.5).div(size)).x.add(FLOOR)));
+    const filtered = (at: N): N => {
+      const f = at.mul(size).sub(0.5);
+      const i: N = floor(f);
+      const w: N = fract(f);
+      const a = mix(litAt(i), litAt(i.add(vec2(1, 0))), w.x);
+      const b = mix(litAt(i.add(vec2(0, 1))), litAt(i.add(vec2(1, 1))), w.x);
+      return mix(a, b, w.y);
+    };
     let lit: N = float(0);
     const taps: [number, number][] = [
-      [0, 0],
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
+      [0.8, 0.3],
+      [-0.3, 0.8],
+      [-0.8, -0.3],
+      [0.3, -0.8],
     ];
-    for (const [a, b] of taps) {
-      const r = map.sample(uv.add(vec2(a, b).mul(spread))).x.add(FLOOR);
-      lit = lit.add(float(1).sub(smoothstep(d.add(bias), d.add(bias).add(texel * 2), r)));
-    }
+    for (const [a, b] of taps) lit = lit.add(filtered(uv.add(vec2(a, b).mul(spread))));
     const vis = lit.div(taps.length);
-    return inside.and(uOn.greaterThan(0)).select(vis, float(1));
+    const edge = max(abs(uv.x.sub(0.5)), abs(uv.y.sub(0.5))).mul(2);
+    return vec2(inside.and(uOn.greaterThan(0)).select(vis, float(1)), uOn.greaterThan(0).select(edge, float(1)));
   });
 
   let key = "";
@@ -108,7 +129,7 @@ export function createSunShadow(size = SHADOW_SIZE, reach_m = SHADOW_REACH_M): S
   const at = new Vector3();
   const clearWas = new Color();
   return {
-    sunVis: (p, n) => visFn(p, n) as Node<"float">,
+    vis: (p, n) => visFn(p, n),
     update(renderer, scene, eye, sun, sun_radius, casters) {
       if (!(sun[2] > -0.05)) {
         uOn.value = 0;
@@ -165,6 +186,30 @@ export function createSunShadow(size = SHADOW_SIZE, reach_m = SHADOW_REACH_M): S
     dispose() {
       rt.dispose();
       reachMat.dispose();
+    },
+  };
+}
+
+/** The sun's shadows round the eye: the near picture where it reaches, handing over to the far one across its
+ * outer tenth, and full sun past both. */
+export function createSunShadow(size = SHADOW_SIZE, near_m = SHADOW_REACH_M, far_m = SHADOW_FAR_REACH_M): SunShadow {
+  const near = level(size, near_m);
+  const far = level(size, far_m);
+  const both = Fn(([p, n]: [N, N]) => {
+    const a = near.vis(p, n);
+    const b = far.vis(p, n);
+    return mix(a.x, b.x, smoothstep(0.9, 1, a.y));
+  });
+  return {
+    sunVis: (p, n) => both(p, n) as Node<"float">,
+    update(renderer, scene, eye, sun, sun_radius, casters) {
+      const a = near.update(renderer, scene, eye, sun, sun_radius, casters);
+      const b = far.update(renderer, scene, eye, sun, sun_radius, casters);
+      return a || b;
+    },
+    dispose() {
+      near.dispose();
+      far.dispose();
     },
   };
 }

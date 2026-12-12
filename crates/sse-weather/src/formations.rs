@@ -67,6 +67,20 @@ pub struct Dust {
     pub source: String,
 }
 
+/// The everyday haze of a world whose surface liquid rains out of its air: the fine grains always held between
+/// rains, over its land and over its sea (vertical optical depth at 550 nm). Sea spray in wind comes on top
+/// (aerosols.rs `imprint`). The dry thin-air world's counterpart is `Dust::background_optical_depth`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct EverydayHaze {
+    pub land_optical_depth: f64,
+    pub sea_optical_depth: f64,
+    /// Typical radius of the grains, µm: fine grains much smaller than the wavelength, so one grey lobe.
+    pub particle_radius_um: f64,
+    /// Linear sRGB; the drawing reads each channel's single-scattering albedo back from it.
+    pub colour: [f64; 3],
+    pub source: String,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Orography {
     /// Extra rain per m/s of forced uplift, as a multiple of the local mean.
@@ -127,6 +141,8 @@ pub struct FormationSettings {
     pub cyclones: Cyclones,
     pub tropical: Tropical,
     pub dust: Dust,
+    /// The everyday haze of a world with a surface liquid (the wet world's side of the GU1 dust row).
+    pub everyday_haze: EverydayHaze,
     pub orography: Orography,
     pub lightning: Lightning,
     pub marine_layer: f64,
@@ -617,6 +633,28 @@ pub fn imprint(
             at_nm: 0.0,
             absorption: 1.0,
         });
+    }
+    // The same row's wet side: a world whose surface liquid rains out of its air keeps a thin haze of fine grains
+    // between rains, thicker over its land than over its sea, so its clear sky is never bare gas. A cited typical
+    // depth (the pack's row, docs/fudges.md) until sources and rain-out are worked out from the world's own wind,
+    // ground and rain.
+    let eh = &fs.everyday_haze;
+    if c.liquid.is_some() && c.solid_surface {
+        let sea = match terrain {
+            Some(t) => t.ground(dir(lat, lon)).1 as u8 as f64,
+            None => c.ocean_fraction.clamp(0.0, 1.0),
+        };
+        let tau = eh.land_optical_depth * (1.0 - sea) + eh.sea_optical_depth * sea;
+        if tau > 0.0 {
+            cell.aerosols.push(Aerosol {
+                kind: "haze".into(),
+                optical_depth: tau,
+                colour: eh.colour,
+                particle_radius_um: eh.particle_radius_um,
+                at_nm: 0.0,
+                absorption: 1.0,
+            });
+        }
     }
     let Some(cond) = p.cond.as_ref() else {
         return;

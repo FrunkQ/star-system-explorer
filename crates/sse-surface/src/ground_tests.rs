@@ -236,6 +236,47 @@ fn landforms_are_one_world_from_any_window() {
     }
 }
 
+/// Standing rock is the same from any landing spot: two windows some
+/// hundreds of metres apart place the same caprock forms with the same caps and soft
+/// bands (the beds are read in the feature's own column, never across the
+/// window), so a hoodoo seen from one spot is there from the next.
+#[test]
+fn standing_rock_is_one_world_from_any_window() {
+    let sv = surveyed("Earth");
+    let gs = ground::settings();
+    let w = GroundWorld::of(&sv, &gs).expect("ground");
+    let t = landforms::table();
+    let mut seen = 0;
+    // Sites of this fixture's Earth that carry standing rock (found by scan).
+    let sites = [(-6.0, 0.0), (18.0, 90.0), (48.0, 90.0), (-42.0, 126.0)];
+    for &(lat, lon) in &sites {
+        let ends = [(lat, lon), (lat + 0.004, lon + 0.004)];
+        let reads = ends.map(|(la, lo)| landforms::place(&w, &t, la, lo, 1500.0, 5.0).unwrap());
+        // Each way round: whatever one window stands, well inside both, the
+        // other stands the same.
+        for (a, b) in [(&reads[0], &reads[1]), (&reads[1], &reads[0])] {
+            for p in a.landforms.iter().filter(|p| p.solid.is_some()) {
+                let far = |(la, lo): (f64, f64)| (p.lat_deg - la).abs().max((p.lon_deg - lo).abs());
+                if far(ends[0]).max(far(ends[1])) > 0.009 {
+                    continue;
+                }
+                let q = b
+                    .landforms
+                    .iter()
+                    .find(|q| q.cell == p.cell && q.class == p.class)
+                    .unwrap_or_else(|| panic!("{} near {lat},{lon} not placed again", p.row));
+                assert_eq!(
+                    (p.row.as_str(), p.size_m, p.height_m, &p.solid),
+                    (q.row.as_str(), q.size_m, q.height_m, &q.solid)
+                );
+                seen += 1;
+            }
+        }
+    }
+    eprintln!("standing rock compared: {seen}");
+    assert!(seen > 0, "no standing rock at the test sites");
+}
+
 /// Lower gravity holds taller features: a row's height cap is a share of the
 /// relief the world's rock holds up.
 #[test]

@@ -237,8 +237,7 @@ pub fn advise(
     let radius = get(row, "body.radius");
     let water = get(row, "early.surface_water");
     let co2_pa = get(row, "early.co2_partial_pressure");
-    let set_pa =
-        get(row, "atmosphere.surface_pressure").or_else(|| get(row, "body.surface_pressure"));
+    let set_pa = get(row, "atmosphere.surface_pressure");
     let (h_mol, c_mol, gas_pa) = match (water, co2_pa, mass, radius) {
         (Some(w), Some(c), Some(m), Some(r)) if r > 0.0 => {
             let area = 4.0 * sse_core::math::PI * r * r;
@@ -282,7 +281,7 @@ pub fn advise(
     let t_k = get(row, "planet.surface_temperature")
         .or_else(|| get(row, "surface.temperature"))
         .unwrap_or(288.15);
-    let seas = get(row, "body.surface_water_oceans").is_some_and(|x| x > 0.0)
+    let seas = get(row, "hydrosphere.water_mass").is_some_and(|x| x > 0.0)
         || matches!(row.get("body.oceans"), Some(Value::Bool(true)));
     let gravity = match (mass, radius) {
         (Some(m), Some(r)) if r > 0.0 => Some(sse_core::sheet::G * m / (r * r)),

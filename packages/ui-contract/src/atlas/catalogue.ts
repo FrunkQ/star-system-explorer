@@ -14,15 +14,15 @@ export interface FieldFigure {
 
 /** Numeric fields of a player scene and the quantity each one is. */
 export const FIGURE_FIELDS: Readonly<Record<string, FieldFigure>> = {
-  luminosity_w: { kind: "power", what: "light" },
-  mass_kg: { kind: "mass", what: "mass" },
-  radius_m: { kind: "length", what: "size" },
-  "orbit.semi_major_axis_m": { kind: "length", what: "orbit" },
-  "orbit.period_s": { kind: "time" },
-  "atmosphere.pressure_pa": { kind: "pressure" },
-  "surface.temp_mean_k": { kind: "temperature" },
-  "ocean.fraction": { kind: "share" },
-  "interior.core_fraction": { kind: "share" },
+  "star.luminosity": { kind: "power", what: "light" },
+  "body.mass": { kind: "mass", what: "mass" },
+  "body.radius": { kind: "length", what: "size" },
+  "orbit.semi_major_axis": { kind: "length", what: "orbit" },
+  "orbit.period": { kind: "time" },
+  "atmosphere.surface_pressure": { kind: "pressure" },
+  "planet.surface_temperature": { kind: "temperature" },
+  "surface.liquid_fraction": { kind: "share" },
+  "interior.core_mass_fraction": { kind: "share" },
 };
 
 /**
@@ -31,12 +31,12 @@ export const FIGURE_FIELDS: Readonly<Record<string, FieldFigure>> = {
  * only reads which card line carries the figure's derivation and where its value came from.
  */
 export const CARD_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  mass_kg: ["mass_kg", "mass_earth", "mass_sun"],
-  radius_m: ["radius_m", "radius_earth", "radius_sun"],
-  luminosity_w: ["luminosity_w", "luminosity_sun"],
-  "orbit.semi_major_axis_m": ["orbit.semi_major_axis_m", "a_au"],
-  "orbit.period_s": ["orbit.period_s", "year_d"],
-  "surface.temp_mean_k": ["surface.temp_mean_k", "surface_k"],
+  "body.mass": ["body.mass", "mass_earth", "mass_sun"],
+  "body.radius": ["body.radius", "radius_earth", "radius_sun"],
+  "star.luminosity": ["star.luminosity", "luminosity_sun"],
+  "orbit.semi_major_axis": ["orbit.semi_major_axis", "a_au"],
+  "orbit.period": ["orbit.period", "year_d"],
+  "planet.surface_temperature": ["planet.surface_temperature", "surface_k"],
 };
 
 /** The card lines that may carry a figure field, in order: the table's, else the field itself. */
@@ -48,7 +48,7 @@ export function cardFieldsOf(field: string): readonly string[] {
 export const COUNT_FIELDS: readonly string[] = ["settlements.count"];
 
 /** Text fields an edition may name (their words come from the vocabulary layer). */
-export const TEXT_FIELDS: readonly string[] = ["name", "kind", "class", "size_class", "colour", "spectral", "atmosphere.composition", "surface.class", "hazards", "resources"];
+export const TEXT_FIELDS: readonly string[] = ["name", "body.kind", "class", "body.size_label", "body.colour", "star.spectral_type", "atmosphere.composition_label", "surface.class", "story.hazards", "story.resources"];
 
 /** True when an edition may name this field: catalogued here, or a story line. */
 export function isCatalogued(field: string): boolean {
@@ -57,7 +57,7 @@ export function isCatalogued(field: string): boolean {
 
 /** The figures engine's scale class for a subject, from what the audience knows of its kind and class. */
 export function classOf(s: PlayerSubject): string {
-  const k = fact(s, "kind")?.value;
+  const k = fact(s, "body.kind")?.value;
   const c = fact(s, "class")?.value;
   if (k === "star") return "star";
   if (k === "moon") return "moon";

@@ -181,7 +181,7 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     // The one intent rule, in the GM's kernel, for this seat.
     assert.deepEqual(await gm.judge({ kind: "set_value", address: TARN_A, field: "name", value: "x", at_yr: 0 }, seat), { action: "apply" }, "inside the scope (moons included)");
     assert.equal((await gm.judge({ kind: "set_value", address: VAULT, field: "name", value: "x", at_yr: 0 }, seat)).action, "ask_gm");
-    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "mass_kg", value: 1, at_yr: 0 }, seat)).action, "ask_gm", "only the named fields");
+    assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "body.mass", value: 1, at_yr: 0 }, seat)).action, "ask_gm", "only the named fields");
     assert.equal((await gm.judge({ kind: "set_value", address: TARN, field: "observe.view", value: "survey", at_yr: 0 }, { ...seat, auto_approve: [{ intent: "set_value", scope: [SYS] }] })).action, "refuse");
 
     const host = new GmHost(gm, room.hub("gm"), { run: "ra", kernel: version, app: "a", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: 0, seats: plan.seats });

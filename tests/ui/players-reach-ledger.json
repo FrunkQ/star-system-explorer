@@ -1,7 +1,7 @@
 {
  "about": "GM screens players cannot draw live yet (still), tools never sent (gm), and stills that show the GM's own view whatever See as says (own_view), tests/ui/players-reach.test.ts. Goes down, never up.",
  "still": 19,
- "gm": 11,
+ "gm": 12,
  "own_view": 19,
  "files": {
   "still": [
@@ -26,6 +26,7 @@
    "packages/shell/src/documents/window.gm.json"
   ],
   "gm": [
+   "packages/shell/src/documents/blends.gm.json",
    "packages/shell/src/documents/dataviews.gm.json",
    "packages/shell/src/documents/packs.gm.json",
    "packages/shell/src/documents/physics.gm.json",

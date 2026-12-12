@@ -845,6 +845,9 @@ pub fn actors(ch: &Chronicle, scope: &Address, at: UniverseTime) -> Vec<(Address
 }
 
 pub mod designs;
+pub mod facts;
+#[cfg(test)]
+mod facts_tests;
 pub mod flights;
 pub mod holdings;
 pub mod lights;

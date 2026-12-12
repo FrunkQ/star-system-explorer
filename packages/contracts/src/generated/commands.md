@@ -459,7 +459,7 @@ Look ahead (T2): age a system to `target_myr` (the star's age, Myr) on a new chr
 
 ## `set_system_age`
 
-"Make this system this old, today" (top-level design 12.2 and 17.1): the campaign's now stays put and this system's star is made `age_myr` old at it (older or younger), by an authored `system.age_shift_myr`. The kernel then works back one plausible birthplace and path for the star in the galaxy (a `system.origin` event, evidence resolved), unless the GM has pinned one (`origin.pinned`). `composition`: `follow` (default: its [Fe/H] becomes the gas of that birthplace, written as `star.metallicity_z`; the planets are not re-derived yet) or `keep` (birthplaces weighed by it, marked unusual when no birthplace of that age explains it). IMPOSSIBLE (allowed, stamped with why) only when no origin fits. GM machine only.
+"Make this system this old, today" (top-level design 12.2 and 17.1): the campaign's now stays put and this system's star is made `age_myr` old at it (older or younger), by an authored `system.age_shift`. The kernel then works back one plausible birthplace and path for the star in the galaxy (a `system.origin` event, evidence resolved), unless the GM has pinned one (`origin.pinned`). `composition`: `follow` (default: its [Fe/H] becomes the gas of that birthplace, written as `star.metallicity_z`; the planets are not re-derived yet) or `keep` (birthplaces weighed by it, marked unusual when no birthplace of that age explains it). IMPOSSIBLE (allowed, stamped with why) only when no origin fits. GM machine only.
 
 - medium, writes (shared); touches system, record; needs gm; settling
 - Answers: `system_age_set`
@@ -1541,7 +1541,7 @@ The record (X3j, record-logic design 2.4): move `kg` of resource `kind` from one
 
 ## `mine`
 
-The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mining.rate_kg_h` fact, capped by what the body holds, by `transfer`. Refused when the ship has no rate or the body none left.
+The record (X3k): a ship mines `hours` of resource `kind` from a body at its `mining.rate` fact, capped by what the body holds, by `transfer`. Refused when the ship has no rate or the body none left.
 
 - light, writes (shared); touches system, record; needs gm; settling
 - Answers: `transferred`
@@ -2234,7 +2234,7 @@ ST1: whether the orbits at or under `system` last (Hill spacing, angular momentu
 
 ## `set_campaign_now`
 
-Set the campaign's now (`campaign.now_s` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
+Set the campaign's now (`campaign.now` on the universe root, a `time.campaign_now` event). It moves forwards or back. Moving it forwards runs every program due by the new now (RO2: a `wake_s` at or before it), in order of time then address, each at its own wake second; a tick may wake again inside the span and is taken in turn. At most the stack's tick budget per move; `left` says what remains.
 
 - light, writes (shared); touches clock, record, flights; needs gm; settling
 - Answers: `campaign_now_is`
@@ -2379,7 +2379,7 @@ K13 (editing design 10A, R1): the system's family tree before and after `edits` 
 
 ## `split_construct`
 
-RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mass_kg` more move to a new construct of the same kind beside it (`key`, else the next free number; `name`, else the old name and the first part), which carries `split.from`. `construct.mass_kg` drops by what moved.
+RS4: split a construct at `at_s`. The named parts (`part.<id>.*` facts) and `mass_kg` more move to a new construct of the same kind beside it (`key`, else the next free number; `name`, else the old name and the first part), which carries `split.from`. `construct.mass` drops by what moved.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `construct_split`
@@ -2457,7 +2457,7 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 
 ## `transfer_propellant`
 
-CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant_t` (or `fuel.jump_t` with `tank: "jump"`) on both and, where both have one, their `construct.mass_kg`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
+CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `propellant_transferred`
@@ -2475,7 +2475,7 @@ CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts 
 
 ## `staging_dv`
 
-CM5 part 2: the delta-v of a stack that drops each stage as it empties (design 6.5). `stages` in the order they burn, each a `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`) or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether it `drops` when spent (default true). `payload` constructs or `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`. A stage's `beside` boosters light with it and drop as they empty (parallel staging, CM5 part 3): each engine then gives `thrust_n`, and each phase burns at the blended exhaust speed of the engines firing (`sse.ship.blended_exhaust`), listed in the stage's `phases`.
+CM5 part 2: the delta-v of a stack that drops each stage as it empties (design 6.5). `stages` in the order they burn, each a `construct` (its whole mass and kept `fuel.propellant` at `at_s`) or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether it `drops` when spent (default true). `payload` constructs or `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`. A stage's `beside` boosters light with it and drop as they empty (parallel staging, CM5 part 3): each engine then gives `thrust_n`, and each phase burns at the blended exhaust speed of the engines firing (`sse.ship.blended_exhaust`), listed in the stage's `phases`.
 
 - light, reads; needs seat; settling
 - Answers: `staging_worked`

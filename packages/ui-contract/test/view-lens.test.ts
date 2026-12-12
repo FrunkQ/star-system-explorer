@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { checkLightRecipe } from "../src/light.ts";
 import { checkViewLens, lensBand, lensFromOld, lensHonesty, lensRecipe, lensesInBand, viewLenses, withViewLenses, type ViewLens } from "../src/view-lens.ts";
 import { choiceBand, chosenLens, deviceLens, pickLens, readDeviceLens, readViewChoice, viewOptions, withDeviceLens, withLens, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
-import { compositePresets } from "../src/composite.ts";
+import { blendLenses } from "../src/view-lens.ts";
 
 const ALL: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true } };
 const at = (style: ViewChoice["style"], more: Partial<ViewChoice> = {}): ViewChoice => ({ style, seen: "tilted", ...more });
@@ -22,8 +22,8 @@ test("one list: every shipped lens is sound, and each that paints is a sound ban
   }
   assert.equal(lensRecipe(viewLenses().find((l) => l.id === "symbols")!), null, "the chart's own colours paint no light");
   assert.equal(lensRecipe(viewLenses().find((l) => l.id === "mag")!), null, "a field paints no light on a mark");
-  // Composite's presets are the composite lenses of the same list.
-  assert.deepEqual(compositePresets().map((p) => p.id).slice(0, 3), ["observatory", "hot-and-cold", "radio-over-visible"]);
+  // The blends are the composite lenses of the same list.
+  assert.deepEqual(blendLenses().map((p) => p.id).slice(0, 5), ["sho", "hoo", "observatory", "hot-and-cold", "radio-over-visible"]);
 });
 
 test("each lens lives under the band its light falls in; honesty is worked out, never typed", () => {
@@ -88,8 +88,7 @@ test("the lens is kept in the view choice; choices kept before LN1 read as the l
   assert.equal(choiceBand({ style: "chart", seen: "above", band: "infrared" }), "infrared");
   assert.equal(lensFromOld("infrared", "near-ir"), "near-ir", "the kept recipe, when it is in that band");
   assert.equal(lensFromOld("infrared", "eye"), "mid-ir", "else the band's first");
-  assert.equal(lensFromOld("composite", undefined, { preset: "hot-and-cold", layers: [{ band: "xray", colour: "#b36bff" }] }), "hot-and-cold");
-  assert.equal(lensFromOld("composite", undefined, { layers: [{ band: "xray", colour: "#b36bff" }, { band: "radio", colour: "#ff9a1f" }] }), "mine");
+  assert.equal(lensFromOld("composite"), "observatory", "Composite's first blend");
   assert.deepEqual(readDeviceLens(null, JSON.stringify({ style: "chart", seen: "above", band: "visible" }), JSON.stringify({ recipe: "hoo" })), { lens: "hoo" });
   assert.deepEqual(readDeviceLens(null, null, JSON.stringify({ recipe: "uv" })), { lens: "uv" });
   assert.equal(readDeviceLens(null, null, null), undefined);

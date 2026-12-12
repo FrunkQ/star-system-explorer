@@ -16,7 +16,7 @@ import doc from "./view-lenses.json" with { type: "json" };
 import { SHEET_BANDS } from "./sheet.ts";
 import { BANDS, LINES, LIGHT_SCHEMA, type BandRecipe, type Channel, type Honesty, type Source } from "./light.ts";
 import type { BandPick, ViewBand } from "./view-controls.ts";
-import type { CompositeLayer, CompositeMix } from "./composite.ts";
+import type { CompositeLayer } from "./composite.ts";
 
 export const VIEW_LENS_SCHEMA = "sse.view-lens/0" as const;
 
@@ -45,14 +45,13 @@ export interface ViewLens {
   saturation?: number;
   legend: string;
   why: string;
-  /** Where it came from. Not saved in packs. */
-  origin?: "shipped" | "pack" | "mine";
+  /** Where it came from: shipped, a pack, the viewer's own (made in the Sensors maker, CB3), or carried on a postcard
+   * or kept choice from someone else's maker. Not saved in packs. */
+  origin?: "shipped" | "pack" | "mine" | "card";
 }
 
 /** The chart's own colours: the default on a diagram, where its symbology is its key. */
 export const SYMBOLS_LENS = "symbols";
-/** The viewer's own Composite mix (the tick list), kept in the view choice's `composite`. */
-export const MINE_LENS = "mine";
 /** What a choice opens on when nothing is chosen. */
 export const DEFAULT_LENS = SYMBOLS_LENS;
 /** The lens the eye gives: what Visible shows where the chart's own colours are not a picture (3D, True). */
@@ -198,57 +197,59 @@ let LIST: ViewLens[] = (doc.lenses as unknown as ViewLens[]).filter((l) => !chec
 export function viewLenses(): readonly ViewLens[] {
   return LIST;
 }
-/** Add lenses (a pack's or Orac's); one with a known id replaces it. A lens that fails its check is left out and named. */
+/** Add lenses (a pack's, Orac's or the viewer's own blends); one with a known id replaces it, except that nothing
+ * replaces a shipped lens. A lens that fails its check is left out and named. */
 export function withViewLenses(more: readonly ViewLens[]): { added: string[]; refused: { id: string; why: string[] }[] } {
   const byId = new Map(LIST.map((l) => [l.id, l]));
   const added: string[] = [];
   const refused: { id: string; why: string[] }[] = [];
   for (const l of more) {
     const why = checkViewLens(l);
-    if (why.length || l.id === MINE_LENS) refused.push({ id: String(l?.id), why: why.length ? why : ["\"mine\" is the viewer's own mix"] });
-    else (byId.set(l.id, { ...l, layers: l.layers.map((x) => ({ ...x })), origin: l.origin ?? "pack" }), added.push(l.id));
+    if (!why.length && byId.get(l.id)?.origin === "shipped") why.push(`${l.id} is a built-in lens`);
+    if (why.length) refused.push({ id: String(l?.id), why });
+    else (byId.set(l.id, { ...l, layers: l.layers.map((x) => ({ ...x, source: { ...x.source } })), origin: l.origin ?? "pack" }), added.push(l.id));
   }
   LIST = [...byId.values()];
   return { added, refused };
 }
-
-const WORD: Record<ViewBand, string> = Object.fromEntries(VIEW_IDS.map((v) => [v, SHEET_BANDS.find((b) => b.kind === "view" && b.view_id === v)?.name ?? v])) as Record<ViewBand, string>;
-/** The viewer's own Composite mix as a lens. */
-export function lensFromMix(mix: CompositeMix): ViewLens {
-  return {
-    id: MINE_LENS,
-    name: "Your composite",
-    mode: "composite",
-    layers: mix.layers.map((x) => ({ source: { view: x.band }, colour: x.band === "visible" ? "natural" : x.colour, label: WORD[x.band] })),
-    legend: "Your own mix: each band scaled to its own brightest, laid in the colour you chose.",
-    why: "Several bands in one picture, as observatory press pictures are made.",
-    origin: "mine",
-  };
-}
-/** A lens's layers as a Composite mix (the tick list edits it). */
-export function lensMix(l: ViewLens): CompositeMix {
-  return { ...(l.origin === "mine" ? {} : { preset: l.id }), layers: lensLayers(l) };
+/** Take lenses off the list (the viewer deleted a blend of their own, or a pack left the stack). Shipped lenses stay. */
+export function withoutViewLenses(drop: (l: ViewLens) => boolean): void {
+  LIST = LIST.filter((l) => l.origin === "shipped" || !drop(l));
 }
 
-/** A lens by id; "mine" is the viewer's own mix when one is given. */
-export function viewLensById(id: string | undefined, mine?: CompositeMix): ViewLens | undefined {
-  if (id === MINE_LENS) return mine?.layers.length ? lensFromMix(mine) : undefined;
-  return LIST.find((l) => l.id === id);
+/**
+ * A lens by id. `carried` is a blend a choice carries with it (a postcard's, a kept choice's): it is the one meant when
+ * its id matches, so a card reopens in the blend it was taken in even where that blend is not on the list.
+ */
+export function viewLensById(id: string | undefined, carried?: ViewLens): ViewLens | undefined {
+  const listed = LIST.find((l) => l.id === id);
+  if (carried && carried.id === id) return asListed(carried, listed);
+  return listed;
+}
+/** A carried blend that is also on the list is the viewer's own (or the pack's) again: it keeps the list's origin. */
+function asListed(carried: ViewLens, listed: ViewLens | undefined): ViewLens {
+  return listed?.origin && listed.origin !== carried.origin ? { ...carried, origin: listed.origin } : carried;
 }
 
-/** The lenses under one entry of the band switch, in list order (the viewer's own mix last, under Composite). */
-export function lensesInBand(band: BandPick, mine?: CompositeMix): ViewLens[] {
-  const here = LIST.filter((l) => lensBand(l) === band);
-  return band === "composite" && mine?.layers.length && lensBand(lensFromMix(mine)) === "composite" ? [...here, lensFromMix(mine)] : here;
+/** The lenses under one entry of the band switch, in list order; a carried blend not on the list comes last. */
+export function lensesInBand(band: BandPick, carried?: ViewLens): ViewLens[] {
+  const here = LIST.filter((l) => lensBand(l) === band).map((l) => (carried && l.id === carried.id ? asListed(carried, l) : l));
+  return carried && !here.some((l) => l.id === carried.id) && lensBand(carried) === band ? [...here, carried] : here;
+}
+
+/** Every blend on offer: lenses that lay several layers in their own colours (the built-in composite views, a pack's,
+ * the viewer's own), in list order, with a carried one not on the list last. */
+export function blendLenses(carried?: ViewLens): ViewLens[] {
+  const here = LIST.filter((l) => l.mode === "composite").map((l) => (carried && l.id === carried.id ? asListed(carried, l) : l));
+  return carried && carried.mode === "composite" && !here.some((l) => l.id === carried.id) ? [...here, carried] : here;
 }
 
 /**
  * The lens a choice kept before LN1 means: its band and, where it was kept, the Light control's recipe for the device
- * (`light.gm`) and its Composite mix. The recipe stays when it is in that band; else the band's first lens.
+ * (`light.gm`). The recipe stays when it is in that band; else the band's first lens.
  */
-export function lensFromOld(band: string | undefined, recipe?: string, mix?: CompositeMix): string {
+export function lensFromOld(band: string | undefined, recipe?: string): string {
   const b = (band ?? "visible") as BandPick;
-  if (b === "composite") return mix?.preset && LIST.some((l) => l.id === mix.preset) ? mix.preset : mix?.layers.length ? MINE_LENS : (lensesInBand("composite")[0]?.id ?? DEFAULT_LENS);
   const here = lensesInBand(b);
   if (recipe && here.some((l) => l.id === recipe)) return recipe;
   return here[0]?.id ?? DEFAULT_LENS;
@@ -259,8 +260,8 @@ export function lensFromOld(band: string | undefined, recipe?: string, mix?: Com
  * (`last`), else that band's first that can be drawn; a press on the lit band steps to its next lens that can be drawn,
  * round to the first (the Wireframe pattern). `ok` says whether a lens can be drawn here.
  */
-export function nextLens(band: BandPick, current: string | undefined, ok: (l: ViewLens) => boolean, opts: { last?: Partial<Record<BandPick, string>>; mine?: CompositeMix } = {}): string | undefined {
-  const here = lensesInBand(band, opts.mine).filter(ok);
+export function nextLens(band: BandPick, current: string | undefined, ok: (l: ViewLens) => boolean, opts: { last?: Partial<Record<BandPick, string>>; carried?: ViewLens } = {}): string | undefined {
+  const here = lensesInBand(band, opts.carried).filter(ok);
   if (!here.length) return undefined;
   const at = here.findIndex((l) => l.id === current);
   if (at >= 0) return here[(at + 1) % here.length]!.id;

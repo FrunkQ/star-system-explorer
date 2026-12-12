@@ -502,7 +502,7 @@ export function frontView(view: PostcardView | undefined, o: { lens?: string; ev
   if (!kept) {
     delete base.lens;
     delete base.lenses;
-    delete base.composite;
+    delete base.blend;
     delete base.band;
   }
   return { ...base, ...(o.lens ? { lens: o.lens } : {}), ...(o.ev !== undefined && o.ev !== 0 ? { ev: o.ev } : {}) };

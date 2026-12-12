@@ -25,6 +25,10 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "cosmos.stars.life",
         "sse_cosmos::stars: a star's birth and life from its mass and metals",
     ),
+    (
+        "surface.vents.heat",
+        "sse_surface::vents: a world's active vents from the heat it erupts, each vent's power, plume, floor and life from its own place hash",
+    ),
 ];
 
 /// The built-in levels files, in load order.
@@ -46,6 +50,9 @@ pub fn levels() -> &'static Levels {
 
 /// The star level's id.
 pub const STAR: &str = "star";
+
+/// The vent level's id (L5).
+pub const VENT: &str = "vent";
 
 /// The facts a star keeps: its whole description (read back exactly) and
 /// searchable copies of it.

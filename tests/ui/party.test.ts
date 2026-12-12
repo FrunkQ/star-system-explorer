@@ -8,7 +8,7 @@ import { IN_SYSTEM_SHIPS, labelLanes } from "../../packages/ui-contract/src/voya
 import { shipChoices } from "../../packages/ui-contract/src/route.ts";
 import { navShipOf, partyLander, voyageStart, type PartyShip } from "../../packages/ui-contract/src/party.ts";
 import { flightOf, voyageLegs } from "../../packages/ui-contract/src/flight.ts";
-import { FUEL_FIELDS, fuelGauges, fuelNow, shipRecordOf, type FuelShip } from "../../packages/ui-contract/src/manifest.ts";
+import { FUEL_FIELDS, KG_PER_T, fuelGauges, fuelNow, shipRecordOf, type FuelShip } from "../../packages/ui-contract/src/manifest.ts";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import type { PackDoc } from "../../packages/ui-contract/src/physics.ts";
@@ -120,7 +120,8 @@ test("the party ship flies on what is in its tanks, and the voyage draws them do
     assert.ok(prop.full_t > 0);
     const address = "u:sol/construct:beowulf";
     const half = prop.full_t / 2;
-    const set = await s.setKept!({ address, kind: FUEL_FIELDS.propellant, value: half, reason: "half full", at_s: 0 });
+    // The record keeps the level in kg (the fact table's SI); the gauges speak tonnes.
+    const set = await s.setKept!({ address, kind: FUEL_FIELDS.propellant, value: half * KG_PER_T, reason: "half full", at_s: 0 });
     assert.ok(set.ok, JSON.stringify(set));
     const own = await s.record!(address);
     assert.ok(own.ok);
@@ -146,11 +147,11 @@ test("the party ship flies on what is in its tanks, and the voyage draws them do
     // The flight's dates count from the universe's present (the flight door, TP2); the record reads universe seconds.
     const before = await s.record!(address, fromPresent(f.arrive_s - 1));
     assert.ok(before.ok);
-    assert.equal(before.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!.value, half, "nothing burned before it arrives");
+    assert.equal(before.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!.value, half * KG_PER_T, "nothing burned before it arrives");
     const after = await s.record!(address, fromPresent(f.arrive_s));
     assert.ok(after.ok);
     const level = after.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!;
-    assert.equal(level.value, lastLeft(fromHalf));
+    assert.equal(level.value, lastLeft(fromHalf) * KG_PER_T);
     assert.equal(level.history.length >= 2, true, "each change dated with its reason");
   } finally {
     await k.close();

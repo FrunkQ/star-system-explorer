@@ -6,7 +6,7 @@
 //! the span's edge, and every time it is placed says which ("measured" or
 //! "plausible"). A model reads universe time through its system's anchor:
 //! J2000.0 TT as a universe second, stated on the root star as an offset
-//! from the universe's present (`time.j2000_from_present_s`; for the real
+//! from the universe's present (`time.j2000_from_present`; for the real
 //! Sol it is 0, since the present is defined as J2000.0, time design 12A.1).
 //! Generated systems never name a model.
 //!
@@ -26,7 +26,7 @@ pub const MOTION_FIELD: &str = "orbit.motion";
 /// The fact on a system's root star that anchors its motion models in
 /// universe time: J2000.0 TT, whole seconds after the universe's present
 /// (`present_s`). A pack never types the present itself (time design 4).
-pub const ANCHOR_FIELD: &str = "time.j2000_from_present_s";
+pub const ANCHOR_FIELD: &str = "time.j2000_from_present";
 
 /// A system's J2000.0 TT as a universe second, from its anchor fact: the
 /// universe's present plus the stated offset. Whole seconds only.

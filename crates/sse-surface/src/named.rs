@@ -227,7 +227,7 @@ pub struct Label {
     /// Prominent enough to mark on a map unasked (the labels table).
     pub notable: bool,
     /// Known from the start: large enough for the world's charting (a
-    /// catalogued world's `surface.charted_m`, from its pack) to show it.
+    /// catalogued world's `surface.charted`, from its pack) to show it.
     pub known: bool,
 }
 
@@ -264,7 +264,7 @@ impl<'a> Labeller<'a> {
     }
 
     /// Features at least this size (by each kind's `charted_by` field)
-    /// start known: the world's `surface.charted_m` fact, when it has one.
+    /// start known: the world's `surface.charted` fact, when it has one.
     pub fn charted(mut self, charted_m: Option<f64>) -> Self {
         self.charted_m = charted_m.filter(|c| c.is_finite() && *c > 0.0);
         self

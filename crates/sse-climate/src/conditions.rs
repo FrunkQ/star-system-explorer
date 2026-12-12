@@ -59,6 +59,10 @@ pub struct Conditions {
     /// The surface liquid (`water`, `methane`, ...) when there is one.
     #[serde(default)]
     pub liquid: Option<String>,
+    /// What is dissolved in that liquid, solute key (`nacl`, `nh3`) to share
+    /// of the liquid's mass: it lowers where the sea freezes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sea_dissolved: BTreeMap<String, f64>,
     /// Fraction of the surface under that liquid.
     #[serde(default)]
     pub ocean_fraction: f64,

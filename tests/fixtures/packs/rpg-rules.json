@@ -13,7 +13,7 @@
           {
             "id": "sensor-ladder",
             "when": {"on_condition": {
-              "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": "observer.sensor.range_m"},
+              "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": "observer.sensor.range"},
               "hold_s": 3600
             }},
             "scope": {"under": "u:kestrel/sys:0", "pairs": {"observer_tag": "ship"}},

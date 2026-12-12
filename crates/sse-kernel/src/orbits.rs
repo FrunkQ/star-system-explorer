@@ -11,8 +11,8 @@
 //! anything else comes back unplaced with the missing fields named, never
 //! with a guessed position.
 //!
-//! The epoch of a dated phase is `orbit.epoch_s` (universe seconds), else
-//! an SSE 3 `orbit.epoch_v3_ms` read as milliseconds of universe time, else
+//! The epoch of a dated phase is `orbit.epoch` (universe seconds), else
+//! an SSE 3 `orbit.epoch` read as milliseconds of universe time, else
 //! the universe origin.
 
 use crate::err;
@@ -29,10 +29,10 @@ const G: f64 = sse_core::sheet::G;
 /// Times one call may ask for.
 pub const MAX_TIMES: usize = 64;
 /// A dated phase's epoch as whole seconds after the universe's present (see `epoch_of`).
-pub const EPOCH_FROM_PRESENT: &str = "orbit.epoch_from_present_s";
+pub const EPOCH_FROM_PRESENT: &str = "orbit.epoch_from_present";
 /// Event kind and root field of the campaign clock.
 pub const CAMPAIGN_NOW: &str = "time.campaign_now";
-pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now_s";
+pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
 /// The campaign's own calendars (a GM's, or a V3 import's), written on the
 /// universe root as one JSON text: `{calendars: [Calendar], shown}`.
 pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
@@ -287,7 +287,6 @@ fn spin_of(
     let locked = day_s.is_none() && locked_by_tides(facts, system, row, a_m, host_mass);
     let tilt = row
         .get("body.obliquity")
-        .or_else(|| row.get("body.axial_tilt"))
         .and_then(num)
         .filter(|x| x.is_finite())
         .unwrap_or(0.0);
@@ -863,14 +862,14 @@ fn motion_of(
     Some((Some(Measured::new(series, anchor, mu)), note))
 }
 
-/// The date of a body's dated phase: `orbit.epoch_s` (universe seconds,
-/// whole when it is an integer), else `orbit.epoch_from_present_s` (whole
+/// The date of a body's dated phase: `orbit.epoch` (universe seconds,
+/// whole when it is an integer), else `orbit.epoch_from_present` (whole
 /// seconds after the universe's present: how a pack dates a measured phase,
 /// since a pack never types a universe date, time design 4), else an SSE 3
-/// `orbit.epoch_v3_ms` (milliseconds), else the universe's origin. Kept as a
-/// date, never a double.
+/// `orbit.epoch` (milliseconds), else the universe's origin. Kept as a date,
+/// never a double.
 fn epoch_of(row: &BTreeMap<String, Value>) -> Result<UniverseTime, sse_core::time::OutOfRange> {
-    if row.get("orbit.epoch_s").is_none() {
+    if row.get("orbit.epoch").is_none() {
         if let Some(v) = row.get(EPOCH_FROM_PRESENT) {
             return crate::motion::anchor_from(v)
                 .map(UniverseTime::seconds)
@@ -881,7 +880,7 @@ fn epoch_of(row: &BTreeMap<String, Value>) -> Result<UniverseTime, sse_core::tim
                 });
         }
     }
-    match (row.get("orbit.epoch_s"), row.get("orbit.epoch_v3_ms")) {
+    match (row.get("orbit.epoch"), row.get("orbit.epoch")) {
         (Some(Value::Int(s)), _) => i64::try_from(*s).map(UniverseTime::seconds).map_err(|_| {
             sse_core::time::OutOfRange(format!("{s} seconds is beyond what dates can hold"))
         }),
@@ -1210,7 +1209,7 @@ pub fn rehost(
     row.insert("orbit.ascending_node".to_string(), f(el[3]));
     row.insert("orbit.argument_of_periapsis".to_string(), f(el[4]));
     row.insert("orbit.mean_anomaly_at_epoch".to_string(), f(el[5]));
-    row.insert("orbit.epoch_s".to_string(), Value::Int(t.into()));
+    row.insert("orbit.epoch".to_string(), Value::Int(t.into()));
     Ok(row)
 }
 
@@ -1230,7 +1229,7 @@ pub fn inline_facts(bodies: &[serde_json::Value]) -> Result<Facts, Response> {
     Ok(f)
 }
 
-/// The campaign clock event: `campaign.now_s` on the root, active from the
+/// The campaign clock event: `campaign.now` on the root, active from the
 /// origin so every reading of the universe sees the latest one.
 pub fn campaign_now_event(ch: &Chronicle, root: &Address, at_s: i64) -> Result<Event, Response> {
     let mut set = BTreeMap::new();
@@ -1695,7 +1694,7 @@ mod tests {
                 for a in [&earth, &station] {
                     g.get_mut(a)
                         .unwrap()
-                        .insert("orbit.epoch_s".into(), Value::Int(ep.into()));
+                        .insert("orbit.epoch".into(), Value::Int(ep.into()));
                 }
             }
             let times: Vec<i64> = (0..64).map(|k| base + k).collect();

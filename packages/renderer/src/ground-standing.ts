@@ -42,6 +42,8 @@ export interface LandformSolid {
   /** The band that wore back, m above the foot. */
   soft_m: [number, number];
   undercut_m: number;
+  /** Every band that wore back, top down (the one above among them); absent where there is only that one. */
+  bands?: { soft_m: [number, number]; undercut_m: number }[];
   holds_m: number;
   arch_m: number;
   spans_m: number;
@@ -192,7 +194,6 @@ function standing(b: Build, blocks: Block[], id: string, f: SolidLandform, sd: L
   const top = base + H;
   const s0 = base + Math.max(0, Math.min(sd.soft_m[0], H));
   const s1 = base + Math.max(0, Math.min(sd.soft_m[1], H - Math.min(sd.cap_m, H)));
-  const u = Math.max(0, sd.undercut_m);
   const rim = Math.min(0.03 * H, 0.3, 0.3 * Math.min(A, B));
   const block = (hx: number, hy: number, z0: number, z1: number, ox = 0, oy = 0) => {
     if (z1 - z0 > 0.01) blocks.push({ id, cx: cx + ox * c - oy * s, cy: cy + ox * s + oy * c, cos: c, sin: s, hx, hy, round: true, z0, z1 });
@@ -219,23 +220,33 @@ function standing(b: Build, blocks: Block[], id: string, f: SolidLandform, sd: L
     block(A, B, s1, top);
     return;
   }
-  // Whole: the foot, the soft band set in by the wear (an overhang under the rock above), the cap with a worn rim.
+  // Whole: the foot, each soft band set in by its wear (an overhang under the rock above it), the cap with a worn
+  // rim. Bands bottom up, kept under the cap and apart from each other.
+  const capBase = top - Math.min(sd.cap_m, H);
+  const bands = (sd.bands?.length ? sd.bands : [{ soft_m: sd.soft_m, undercut_m: sd.undercut_m }])
+    .map((q) => ({ z0: base + Math.max(0, Math.min(q.soft_m[0], H)), z1: Math.min(capBase, base + Math.max(0, Math.min(q.soft_m[1], H))), u: Math.max(0, q.undercut_m) }))
+    .filter((q) => q.u > 0.02 && q.z1 > q.z0 + 0.1)
+    .sort((p, q) => p.z0 - q.z0);
   const levels: Level[] = [{ z: foot, inset: 0 }];
-  if (s0 > foot + 0.05) levels.push({ z: s0, inset: 0 });
-  if (u > 0.02 && s1 > s0 + 0.1) {
-    const lip = Math.min(0.05 * H, 0.3 * (s1 - s0));
+  let below = foot;
+  for (const q of bands) {
+    const z0 = Math.max(q.z0, below + 0.02);
+    if (q.z1 <= z0 + 0.1) continue;
+    if (z0 > levels[levels.length - 1]!.z + 0.05) levels.push({ z: z0, inset: 0 });
+    block(A, B, below, z0);
+    const lip = Math.min(0.05 * H, 0.3 * (q.z1 - z0));
     for (const t of [0.2, 0.4, 0.6, 0.8]) {
       const w = Math.min(1, t / 0.6);
-      levels.push({ z: s0 + t * (s1 - lip - s0), inset: u * w * w * (3 - 2 * w) });
+      levels.push({ z: z0 + t * (q.z1 - lip - z0), inset: q.u * w * w * (3 - 2 * w) });
     }
-    levels.push({ z: s1 - lip, inset: u });
-    levels.push({ z: s1, inset: 0 });
+    levels.push({ z: q.z1 - lip, inset: q.u });
+    levels.push({ z: q.z1, inset: 0 });
+    block(Math.max(0.05 * A, A - q.u), Math.max(0.05 * B, B - q.u), z0, q.z1);
+    below = q.z1;
   }
   for (const lv of capLevels) if (lv.z > levels[levels.length - 1]!.z + 0.01) levels.push(lv);
   rings(b, cx, cy, c, s, A, B, levels, false);
-  block(A, B, foot, s0);
-  block(Math.max(0.05 * A, A - u), Math.max(0.05 * B, B - u), s0, s1);
-  block(A, B, s1, top);
+  block(A, B, below, top);
 }
 
 function face(b: Build, blocks: Block[], holes: Hole[], id: string, f: SolidLandform, sd: LandformSolid, cx: number, cy: number, groundZ: (x: number, y: number) => number): void {

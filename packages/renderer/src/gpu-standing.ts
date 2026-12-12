@@ -18,7 +18,7 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import type { DataTexture } from "three";
 import { bounceOf, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
-import { KIT_SIZE } from "./ground-materials.ts";
+import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
 
 // TSL nodes as the ground shader types them (gpu-ground.ts): swizzles and maths read untyped.
@@ -86,7 +86,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const wall: N = abs(nMesh.z).add(jitter.mul(0.08)).lessThan(float(WALL_NZ));
     const plane: N = select(wall, vec2(site.x.mul(tW.x).add(site.y.mul(tW.y)), z), site);
     const uA: N = plane.div(width);
-    const foot: N = length(fwidth(uA)).mul(KIT_SIZE);
+    const foot: N = length(fwidth(uA)).mul(FADE_TEXELS);
     const wNear: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
     const wFar: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
     const wMid: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));

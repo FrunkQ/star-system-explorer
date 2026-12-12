@@ -39,7 +39,7 @@ test("the base manifest pack keeps every kind the manifest uses, writable by the
 });
 
 test("an entry reads its kept values; unknown states read as awake", () => {
-  const e = person("Ada Moss", { [ABOARD.role]: "pilot", [ABOARD.state]: "cold_sleep", [ABOARD.being]: "human", [ABOARD.age]: 34 });
+  const e = person("Ada Moss", { [ABOARD.role]: "pilot", [ABOARD.state]: "cold_sleep", [ABOARD.being]: "human", [ABOARD.age]: 34 * YR });
   assert.equal(e.role, "pilot");
   assert.equal(e.state, "cold_sleep");
   assert.equal(e.age_yr, 34);
@@ -54,7 +54,7 @@ test("aboard sorts people from cargo, and only lists what is at that place", () 
 });
 
 test("age moves on while awake and stops in cold sleep and at death", () => {
-  const base = person("Ada", { [ABOARD.age]: 30 });
+  const base = person("Ada", { [ABOARD.age]: 30 * YR });
   assert.equal(ageNow(base, 5 * YR), 35);
   // Asleep from year 1 to year 4, then awake: three years lost to sleep.
   const slept: AboardEntry = { ...base, states: [{ event: "a", at_s: 1 * YR, value: "cold_sleep", writer: "gm" }, { event: "b", at_s: 4 * YR, value: "awake", writer: "gm" }] };
@@ -134,7 +134,7 @@ test("new entries get unique ids and only the values given", () => {
   assert.equal(entryId("Ada Moss", []), "ada-moss");
   assert.equal(entryId("Ada Moss", ["u:k/actor:ada-moss", "u:k/actor:ada-moss-2"]), "ada-moss-3");
   assert.equal(entryId("!!!", []), "entry");
-  assert.deepEqual(startingValues("person", SHIP, { role: " pilot ", being: "", age_yr: 30 }), [[ABOARD.on, SHIP], [ABOARD.role, "pilot"], [ABOARD.age, 30]]);
+  assert.deepEqual(startingValues("person", SHIP, { role: " pilot ", being: "", age_yr: 30 }), [[ABOARD.on, SHIP], [ABOARD.role, "pilot"], [ABOARD.age, 30 * YR]]);
   assert.deepEqual(startingValues("cargo", SHIP, { what: "grain", amount: 40, unit: "t" }), [[ABOARD.on, SHIP], [ABOARD.what, "grain"], [ABOARD.amount, 40], [ABOARD.unit, "t"]]);
 });
 
@@ -151,7 +151,8 @@ test("fuel gauges read the kept levels, full by default, and plan from them", as
   const none = () => undefined;
   const g = fuelGauges(courier, none);
   assert.deepEqual(g.map((x) => [x.tank, x.fuel, x.full_t, x.share]), [["propellant", "deuterium", 20, 1], ["jump", "hydrogen", 19.838, 1]]);
-  const kept = (f: string) => (f === FUEL_FIELDS.jump ? 9.919 : f === FUEL_FIELDS.propellant ? 99 : undefined);
+  // The record keeps fuel in kg (the fact table's SI); the gauges speak tonnes.
+  const kept = (f: string) => (f === FUEL_FIELDS.jump ? 9919 : f === FUEL_FIELDS.propellant ? 99000 : undefined);
   const h = fuelGauges(courier, kept);
   assert.equal(h[0]!.now_t, 20, "more than the tank holds reads as full");
   assert.equal(h[1]!.share, 0.5);

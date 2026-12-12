@@ -10,7 +10,7 @@
   "vocab": "plain",
   "items": [
     { "view": "sse.view.body", "area": "a", "params": { "tier": "auto", "spin": true } },
-    { "view": "sse.view.card", "area": "b", "params": { "fields": ["kind", "size_class", "mass_kg", "surface.temp_mean_k"] } },
+    { "view": "sse.view.card", "area": "b", "params": { "fields": ["body.kind", "body.size_label", "body.mass", "planet.surface_temperature"] } },
     { "view": "sse.view.text", "area": "e" }
   ]
 }

@@ -94,7 +94,7 @@ export function designRefOf(v: unknown): string | null {
   return typeof d === "string" && d ? d : null;
 }
 
-/** What a craft has aboard, from its kept values: crew (`construct.crew`) and propellant (`fuel.propellant_t`). */
+/** What a craft has aboard, from its kept values: crew (`construct.crew`) and propellant (`fuel.propellant`). */
 export function aboardOf(facts: readonly { field: string; value?: unknown }[]): ShipAboard {
   const num = (field: string) => {
     const v = facts.find((f) => f.field === field)?.value;

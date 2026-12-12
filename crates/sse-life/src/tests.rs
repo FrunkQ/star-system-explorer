@@ -33,7 +33,7 @@ fn samples() -> serde_json::Value {
         capabilities: [("methanogenesis".to_string(), 0.3)].into_iter().collect(),
         complexity: [("guilds".to_string(), 3.0)].into_iter().collect(),
         fluxes: vec![EnvelopeFlux {
-            field: "atmosphere.pp.ch4".into(),
+            field: "atmosphere.partial_pressure.ch4".into(),
             rate: 1.0e-12,
         }],
         signatures: [("ch4".to_string(), 0.01)].into_iter().collect(),

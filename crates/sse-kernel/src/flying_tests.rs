@@ -581,7 +581,7 @@ fn open_with_tanks() -> Kernel {
 
 /// A planned leg between two worlds of the Sol fixture, with what it leaves in the tank.
 fn leg_with(from: &str, to: &str, from_s: i64, to_s: i64, left_t: f64) -> J {
-    json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "tanks": { "fuel.propellant_t": left_t },
+    json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "tanks": { "fuel.propellant": left_t },
         "state": { "kind": "course", "course": { "kind": "planned",
         "course": { "from": from, "to": to, "course": "torch", "wait_days": 20.0, "home_days": (to_s - from_s) as f64 / 86400.0, "means": "course" } } } })
 }
@@ -594,7 +594,7 @@ fn fuel_at(k: &mut Kernel, t: i64) -> Option<f64> {
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["kind"] == "fuel.propellant_t")
+        .find(|v| v["kind"] == "fuel.propellant")
         .and_then(|v| v["value"].as_f64())
 }
 
@@ -603,7 +603,7 @@ fn commit_two_legs(k: &mut Kernel) -> (J, [i64; 3]) {
     parked_at_earth(k);
     let r = ask(
         k,
-        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant_t", "value": 100.0, "at_s": T0}),
+        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant", "value": 100.0, "at_s": T0}),
     );
     assert_eq!(r["type"], "kept_set", "{r}");
     let (a, b, c) = (T0 + 10 * D, T0 + 33 * D, T0 + 70 * D);
@@ -699,7 +699,7 @@ fn a_cancel_or_put_back_takes_back_the_fuel_never_burned() {
 fn a_flight_between_the_stars_commits_through_the_same_door() {
     let mut k = open_with_tanks();
     let (a, b) = (T0 + 10 * D, T0 + 400 * D);
-    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "tanks": { "fuel.jump": 0.0 },
         "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "jump", "home_days": 390.0 } } });
     // No system named: legs between the stars keep their own numbers.
     let r = ask(
@@ -735,7 +735,7 @@ fn a_flight_between_the_stars_commits_through_the_same_door() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["kind"] == "fuel.jump_t")
+        .find(|v| v["kind"] == "fuel.jump")
         .map(|v| v["value"].clone());
     assert_eq!(jump, Some(json!(0.0)), "{r}");
     // A leg that is neither is refused, and nothing is written.
@@ -789,7 +789,7 @@ fn a_craft_stranded_between_the_stars_drifts_off_any_system() {
         );
     }
     // A craft adrift arrives nowhere, so it leaves no tank levels.
-    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump": 0.0 },
         "state": { "kind": "adrift", "at_pc": [1.0, 0.5, 0.0], "epoch_s": b } });
     let r = ask(
         &mut k,

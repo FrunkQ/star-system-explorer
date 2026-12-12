@@ -68,15 +68,15 @@
         "when": {
           "any": [
             {
-              "fact": "surface.temp_mean_k",
+              "fact": "planet.surface_temperature",
               "at_least": 400
             },
             {
-              "fact": "surface.temp_mean_k",
+              "fact": "planet.surface_temperature",
               "at_most": 150
             },
             {
-              "fact": "atmosphere.pressure_pa",
+              "fact": "atmosphere.surface_pressure",
               "at_least": 10000000.0
             }
           ]
@@ -89,7 +89,7 @@
           "moon"
         ],
         "when": {
-          "fact": "atmosphere.pressure_pa",
+          "fact": "atmosphere.surface_pressure",
           "at_most": 1000
         },
         "text": "Bring a suit"
@@ -102,18 +102,18 @@
         "when": {
           "all": [
             {
-              "fact": "atmosphere.composition",
+              "fact": "atmosphere.composition_label",
               "equals": "N2-O2"
             },
             {
-              "fact": "atmosphere.pressure_pa",
+              "fact": "atmosphere.surface_pressure",
               "between": [
                 50000,
                 200000
               ]
             },
             {
-              "fact": "surface.temp_mean_k",
+              "fact": "planet.surface_temperature",
               "between": [
                 260,
                 310
@@ -131,14 +131,14 @@
         "when": {
           "all": [
             {
-              "fact": "atmosphere.pressure_pa",
+              "fact": "atmosphere.surface_pressure",
               "between": [
                 20000,
                 500000
               ]
             },
             {
-              "fact": "surface.temp_mean_k",
+              "fact": "planet.surface_temperature",
               "between": [
                 230,
                 330
@@ -154,7 +154,7 @@
           "moon"
         ],
         "when": {
-          "fact": "surface.temp_mean_k",
+          "fact": "planet.surface_temperature",
           "between": [
             150,
             400
@@ -171,7 +171,7 @@
           "world"
         ],
         "when": {
-          "fact": "mass_kg",
+          "fact": "body.mass",
           "at_least": 1.9e+26
         },
         "text": "the big one"
@@ -182,7 +182,7 @@
           "moon"
         ],
         "when": {
-          "fact": "ocean.fraction",
+          "fact": "surface.liquid_fraction",
           "at_least": 0.5
         },
         "text": "the damp one"
@@ -193,7 +193,7 @@
           "moon"
         ],
         "when": {
-          "fact": "surface.temp_mean_k",
+          "fact": "planet.surface_temperature",
           "at_most": 200
         },
         "text": "the chilly one"
@@ -204,7 +204,7 @@
           "moon"
         ],
         "when": {
-          "fact": "surface.temp_mean_k",
+          "fact": "planet.surface_temperature",
           "at_least": 400
         },
         "text": "the toasty one"
@@ -215,7 +215,7 @@
           "moon"
         ],
         "when": {
-          "fact": "atmosphere.pressure_pa",
+          "fact": "atmosphere.surface_pressure",
           "at_most": 1000
         },
         "text": "the airless one"
@@ -225,7 +225,7 @@
           "star"
         ],
         "when": {
-          "fact": "luminosity_w",
+          "fact": "star.luminosity",
           "at_most": 3.8e+25
         },
         "text": "the dim one"
@@ -235,7 +235,7 @@
           "star"
         ],
         "when": {
-          "fact": "luminosity_w",
+          "fact": "star.luminosity",
           "at_least": 3.8e+27
         },
         "text": "the bright one"

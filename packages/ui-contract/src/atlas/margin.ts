@@ -288,7 +288,7 @@ export interface BannerOptions extends MarginOptions {
 export function pickBanners(scene: PlayerScene, address: string | null, situation: string, sets: readonly NoteSet[], opts: BannerOptions): { top?: PickedLine; bottom?: PickedLine } {
   const uses = SITUATION_USES[situation] ?? [];
   const s = address === null ? undefined : scene.subjects.find((x) => x.address === address);
-  const kind = s ? String(fact(s, "kind")?.value ?? "") : "";
+  const kind = s ? String(fact(s, "body.kind")?.value ?? "") : "";
   const fitting: (PickedLine & { weight: number })[] = [];
   for (const set of sets) {
     for (const n of set.notes) {

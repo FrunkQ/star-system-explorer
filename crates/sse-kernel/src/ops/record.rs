@@ -174,16 +174,18 @@ impl Kernel {
             ));
         }
         let st = u.chronicle.state_at(UniverseTime::seconds(at_s));
-        let rate = match st.get(&s_a, MINING_RATE) {
-            Some(Value::Float(f)) if f.is_finite() && *f > 0.0 => *f,
-            Some(Value::Int(i)) if *i > 0 => *i as f64,
-            _ => {
-                return Err(err(
-                    "no_mining_rate",
-                    format!("{s_a} has no {MINING_RATE} fact (kg an hour): it cannot mine"),
-                ))
-            }
-        };
+        // The fact holds kg/s (the fact table's SI); `mine` counts hours.
+        let rate = 3600.0
+            * match st.get(&s_a, MINING_RATE) {
+                Some(Value::Float(f)) if f.is_finite() && *f > 0.0 => *f,
+                Some(Value::Int(i)) if *i > 0 => *i as f64,
+                _ => {
+                    return Err(err(
+                        "no_mining_rate",
+                        format!("{s_a} has no {MINING_RATE} fact (kg/s): it cannot mine"),
+                    ))
+                }
+            };
         let state = u.record.state_at(UniverseTime::seconds(at_s));
         let natural = natural_kg(u, &b_a, &kind, at_s, &sheet, &kinds, &state)?;
         let held = inventory::Held::at(&state, &b_a, &kind, natural).held_kg();

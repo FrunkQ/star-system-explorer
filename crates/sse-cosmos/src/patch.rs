@@ -560,38 +560,47 @@ pub fn cohort_envelope(
     );
     let mut fields = BTreeMap::new();
     fields.insert(
-        "birth_time_s".to_string(),
+        "system.birth".to_string(),
         draw(Distribution::Uniform {
             lo: tidy(st.from_gyr * GYR_S),
             hi: tidy(st.to_gyr * GYR_S),
         }),
     );
     fields.insert(
-        "feh".into(),
+        "star.feh".into(),
         draw(normal(st.feh_mean, st.feh_sd, -4.0, 0.7)),
     );
     fields.insert(
-        "alpha_fe".into(),
+        "star.alpha_fe".into(),
         draw(normal(st.alpha_fe_mean, 0.05, -0.2, 0.6)),
     );
     let co = tidy(model.c_o.solar * m::pow(10.0, model.c_o.dex_per_feh * st.feh_mean));
-    fields.insert("c_o".into(), draw(normal(co, model.c_o.sd, 0.1, 1.5)));
+    fields.insert("star.c_o".into(), draw(normal(co, model.c_o.sd, 0.1, 1.5)));
     fields.insert(
-        "mg_si".into(),
+        "star.mg_si".into(),
         draw(normal(model.mg_si.mean, model.mg_si.sd, 0.5, 2.0)),
     );
-    fields.insert("r_process_rel".into(), draw(lognormal(1.0, st.r_sigma_dex)));
-    fields.insert("k40_rel".into(), draw(lognormal(1.0, model.k40.sigma_dex)));
     fields.insert(
-        "al26_rel".into(),
+        "system.r_process_relative".into(),
+        draw(lognormal(1.0, st.r_sigma_dex)),
+    );
+    fields.insert(
+        "system.k40_relative".into(),
+        draw(lognormal(1.0, model.k40.sigma_dex)),
+    );
+    fields.insert(
+        "system.al26_relative".into(),
         draw(lognormal(model.al26.median, model.al26.sigma_dex)),
     );
     fields.insert(
-        "cluster_mass_msun".into(),
+        "system.birth_cluster_mass".into(),
         draw(Distribution::PowerLaw {
             alpha: model.cluster.alpha,
-            lo: model.cluster.lo_msun,
-            hi: model.cluster.hi_msun,
+            // kg (the fact table's SI): the power law scales with its ends.
+            lo: model.cluster.lo_msun
+                * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
+            hi: model.cluster.hi_msun
+                * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
         }),
     );
     fields.insert(
@@ -609,14 +618,16 @@ pub fn cohort_envelope(
         "cohort.population".into(),
         Value::Text(spec.population.clone()),
     );
-    facts.insert("cohort.from_gyr".into(), f(st.from_gyr));
-    facts.insert("cohort.to_gyr".into(), f(st.to_gyr));
+    // The fact table's SI: ages in seconds, the dispersion in m/s.
+    let gyr = 1e9 * sse_core::quantity::consts::JULIAN_YEAR;
+    facts.insert("cohort.from".into(), f(st.from_gyr * gyr));
+    facts.insert("cohort.to".into(), f(st.to_gyr * gyr));
     facts.insert("cohort.feh_mean".into(), f(st.feh_mean));
     facts.insert("cohort.alpha_fe_mean".into(), f(st.alpha_fe_mean));
-    facts.insert("cohort.sigma_kms".into(), f(st.sigma_kms));
+    facts.insert("cohort.velocity_dispersion".into(), f(st.sigma_kms * 1e3));
     let mut uncertainty = BTreeMap::new();
-    uncertainty.insert("feh".into(), st.feh_sd);
-    uncertainty.insert("al26_rel".into(), model.al26.sigma_dex);
+    uncertainty.insert("star.feh".into(), st.feh_sd);
+    uncertainty.insert("system.al26_relative".into(), model.al26.sigma_dex);
     Some(Envelope {
         address: cohort.address.clone(),
         tier: "cohort".into(),

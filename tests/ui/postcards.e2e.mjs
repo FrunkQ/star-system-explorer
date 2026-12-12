@@ -136,7 +136,7 @@ try {
   const sent = readFileSync(await download.path(), "utf8");
   const world = JSON.parse(sent).world;
   assert.match(world.about ?? "", /^n\d+$/, "a clip postcard names the clip node its camera is about");
-  assert.ok(world.origin?.facts.some((f) => f.field === "body.surface_water_oceans"), "its origin carries the facts that shape the world");
+  assert.ok(world.origin?.facts.some((f) => f.field === "hydrosphere.water_mass"), "its origin carries the facts that shape the world");
   assert.ok(!world.origin.facts.some((f) => /note|description/i.test(f.field)), "never notes or words for the GM");
   await shot(gm, "desk-4-send");
 

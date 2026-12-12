@@ -18,7 +18,7 @@
       "vocab": "plain",
       "items": [
         { "view": "sse.view.chart", "area": "a" },
-        { "view": "sse.view.card", "area": "b", "params": { "fields": ["orbit.semi_major_axis_m", "surface.class", "ocean.fraction", "hazards"], "unknown": false } },
+        { "view": "sse.view.card", "area": "b", "params": { "fields": ["orbit.semi_major_axis", "surface.class", "surface.liquid_fraction", "story.hazards"], "unknown": false } },
         { "view": "sse.view.readout", "area": "c", "params": { "style": "light", "tag": "hazard", "label": "Storm warning" } },
         { "view": "sse.view.text", "area": "e" }
       ]

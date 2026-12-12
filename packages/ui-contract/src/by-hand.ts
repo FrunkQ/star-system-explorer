@@ -56,8 +56,8 @@ export function nearestPlaced<T extends { position: MapPoint | null }>(list: rea
 }
 
 /** The fact a placed system keeps: where it sits on the map, and the unit, as a V3 starmap's position is kept. */
-export const POSITION_FIELD = "system.position_map_units";
-export const POSITION_UNIT_FIELD = "system.position_unit";
+export const POSITION_FIELD = "map.position";
+export const POSITION_UNIT_FIELD = "map.unit";
 
 /** A hand-placed system's position edits (one change, one Undo). The unit is the map's, or parsecs on an empty map. */
 export function positionEdits(p: MapPoint, unit: string | null, before: MapPoint | null): { field: string; value: Json; before: Json }[] {

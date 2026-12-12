@@ -64,7 +64,7 @@ fn the_op_converts_centre_and_date_and_gives_the_edits() {
     let edits = r["elements"]["edits"].as_array().unwrap();
     assert!(edits
         .iter()
-        .any(|e| e["field"] == "orbit.epoch_s" && e["value"] == 86400));
+        .any(|e| e["field"] == "orbit.epoch" && e["value"] == 86400));
     let bad = send(
         &mut k,
         serde_json::json!({"op":"elements_in","address":"u:cv/sys:0/body:0/body:0",

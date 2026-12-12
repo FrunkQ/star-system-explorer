@@ -6,7 +6,7 @@ ACCEPTED by Alex 11 Dec 2026; mock-up https://claude.ai/artifact/BHVpKjfUJ3h63Qg
 
 | Package | State |
 |---|---|
-| CB1 the bar on every view: shutter (keeps a postcard, stays on the view), mode, click-stop dials, plate, long-exposure note, sensor stepper and panel, HUD list with Names and Orbit lines, lens dial on the system view, the seat hook; the Show fold retired | in review; log `packages/CB1.md` |
+| CB1 the bar on every view: shutter (keeps a postcard, stays on the view), mode, click-stop dials, plate, long-exposure note, sensor stepper and panel, HUD list with Names and Orbit lines, lens dial on the system view, the seat hook; the Show fold retired | merged PR 1153 (11 Dec); log `packages/CB1.md` |
 | CB2 the Framing fold on the bar; the globe's and the ground's zoom on the lens dial | not started |
-| CB3 the Workshop's Sensors maker on the one lens record (named composites in packs, listed in the panel, "Make a new blend"); replaces the Composite tick list | not started (Alex 11 Dec: a rewrite is expected) |
+| CB3 the Workshop's Sensors maker on the one lens record (named composites in packs, listed in the panel, "Make a new blend"); replaces the Composite tick list | in review (thread "Build the Sensors blend editor"); log `packages/CB3.md`; design section 2b |
 | CB4 players' screens choose their camera parts | waits on the player roles design (held) |

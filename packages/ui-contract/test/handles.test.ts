@@ -26,15 +26,15 @@ test("a world has six handles, a star its mass and spin, every kind known to the
 test("figures by scale class", () => {
   assert.equal(scaleClass("planet", constant("M_jup")), "giant");
   assert.equal(scaleClass("planet", constant("M_earth")), "planet");
-  const mars = { "orbit.semi_major_axis": 1.524 * AU, "body.mass": 6.4169e23, "body.rotation_period": 88642, "body.obliquity": 0.4396, "body.surface_water_oceans": 0 };
+  const mars = { "orbit.semi_major_axis": 1.524 * AU, "body.mass": 6.4169e23, "body.rotation_period": 88642, "body.obliquity": 0.4396, "hydrosphere.water_mass": 0 };
   const [orbit, mass, , liquids, , spin] = handlesFor("world");
   assert.equal(handleFigure(orbit!, mars, "planet")!.main.text, "1.52 AU");
   assert.equal(handleFigure(mass!, mars, "planet")!.main.text, "0.107 M⊕");
   const s = handleFigure(spin!, mars, "planet")!;
   assert.equal(s.main.text, "24.6 h");
   assert.equal(s.also!.text, "25.2°");
-  assert.equal(handleValue(liquids!, { "body.surface_water_oceans": 2 }), 2 * constant("M_ocean_earth"));
-  assert.equal(fieldValue(liquids!, 2 * constant("M_ocean_earth")), 2);
+  assert.equal(handleValue(liquids!, { "hydrosphere.water_mass": 2 * constant("M_ocean_earth") }), 2 * constant("M_ocean_earth"));
+  assert.equal(fieldValue(liquids!, 2 * constant("M_ocean_earth")), 2 * constant("M_ocean_earth"));
   assert.equal(handleFigure(orbit!, {}, "planet"), null);
 });
 

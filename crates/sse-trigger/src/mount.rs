@@ -15,10 +15,10 @@
 //! | `mount.port` | the carrier's port id (`port.<id>.*` facts), optional |
 //! | `mount.own_port` | the carried construct's own port, optional |
 //! | `mount.bay` | for `inside`: the carrier's bay part, optional |
-//! | `mount.station.along_m`, `.clock_deg`, `.stand_off_m` | where on the hull, or held clear outside |
+//! | `mount.station.along`, `.clock` (rad), `.stand_off` | where on the hull, or held clear outside |
 //! | `mount.bond` | `fixed`, `latch` or `rest` |
 //! | `mount.lines` | what may pass across: `propellant`, `power`, `air`, `people` |
-//! | `mount.push_m_s` | the separation push a release gives, when the mount says |
+//! | `mount.push` | the separation push a release gives, when the mount says |
 //!
 //! Two rules cover every case: **capture** (`construct.mount`) starts a
 //! mount at a dated second and **release** (`construct.release`) ends it.
@@ -31,7 +31,7 @@
 //! An RS4 dock (`docked.to`) is read as a latch on the hull, so saves and
 //! pack logs already written keep working with no migration.
 //!
-//! Ports are facts `port.<id>.place`, `.size_m` and `.lines` on a
+//! Ports are facts `port.<id>.place`, `.size` and `.lines` on a
 //! construct, and where a build says so `.at_m` (three numbers, metres in
 //! the construct's own frame: x forward from its stern, y to starboard,
 //! z up), `.facing` (three numbers, the way out of the port) and `.part`
@@ -40,9 +40,9 @@
 //! is and which way it faces are for a docking to read with the two
 //! ships' attitudes ([`port_frame`]); a mount does not need them, and a
 //! malformed one is noted, never refused. A port whose facts are all set
-//! to nothing (a build kept again without it) is no port; a bay is a part with any of `part.<id>.bay_length_m`,
-//! `bay_radius_m`, `bay_door_m`, `bay_holds_kg`. A carried construct's own
-//! size, when known, is `construct.length_m` and `construct.radius_m`.
+//! to nothing (a build kept again without it) is no port; a bay is a part with any of `part.<id>.bay_length`,
+//! `bay_radius`, `bay_door`, `bay_holds`. A carried construct's own
+//! size, when known, is `construct.length` and `construct.radius`.
 //! Where a size or a capacity is not known the mount is made and a note
 //! says what was not checked (steer, never stop).
 
@@ -64,19 +64,19 @@ pub const PLACE: &str = "mount.place";
 pub const PORT: &str = "mount.port";
 pub const OWN_PORT: &str = "mount.own_port";
 pub const BAY: &str = "mount.bay";
-pub const ALONG: &str = "mount.station.along_m";
-pub const CLOCK: &str = "mount.station.clock_deg";
-pub const STAND_OFF: &str = "mount.station.stand_off_m";
+pub const ALONG: &str = "mount.station.along";
+pub const CLOCK: &str = "mount.station.clock";
+pub const STAND_OFF: &str = "mount.station.stand_off";
 pub const BOND: &str = "mount.bond";
 pub const LINES: &str = "mount.lines";
-pub const PUSH: &str = "mount.push_m_s";
+pub const PUSH: &str = "mount.push";
 /// Every mount fact, so a release unsets exactly what a mount set.
 pub const ALL: [&str; 11] = [
     ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH,
 ];
 pub const PORTS: &str = "port.";
-/// A port's position, its facing and the part it is on (`port.<id>.at_m` and so on).
-pub const PORT_AT: &str = "at_m";
+/// A port's position, its facing and the part it is on (`port.<id>.at` and so on).
+pub const PORT_AT: &str = "at";
 pub const PORT_FACING: &str = "facing";
 pub const PORT_PART: &str = "part";
 
@@ -87,8 +87,8 @@ pub struct PortFrame {
     pub at_m: [f64; 3],
     pub facing: [f64; 3],
 }
-pub const LENGTH: &str = "construct.length_m";
-pub const RADIUS: &str = "construct.radius_m";
+pub const LENGTH: &str = "construct.length";
+pub const RADIUS: &str = "construct.radius";
 
 /// Where a carried construct sits relative to its carrier (Alex, 27 Nov:
 /// "in front, behind, inside, outside, and the hull").
@@ -268,7 +268,8 @@ pub fn mount_of(row: &BTreeMap<String, Value>) -> Option<Mount> {
             own_port: text(row, OWN_PORT),
             bay: text(row, BAY),
             along_m: row.get(ALONG).and_then(num),
-            clock_deg: row.get(CLOCK).and_then(num),
+            // The fact holds radians (the fact table); the ask speaks degrees.
+            clock_deg: row.get(CLOCK).and_then(num).map(f64::to_degrees),
             stand_off_m: row.get(STAND_OFF).and_then(num),
             bond: text(row, BOND)
                 .and_then(|b| Bond::parse(&b))
@@ -317,7 +318,7 @@ pub struct Compound {
 }
 
 impl Compound {
-    /// The sum of every member's `construct.mass_kg`, and the members whose mass is not known.
+    /// The sum of every member's `construct.mass`, and the members whose mass is not known.
     pub fn mass_kg(&self) -> (f64, Vec<&Address>) {
         let mut sum = 0.0;
         let mut unknown = vec![];
@@ -517,7 +518,7 @@ fn port_ids(row: &BTreeMap<String, Value>) -> Vec<String> {
     ids
 }
 
-/// A bay part's fields (`bay_length_m` and so on, without the prefix).
+/// A bay part's fields (`bay_length` and so on, without the prefix).
 fn bay(row: &BTreeMap<String, Value>, id: &str) -> Option<BTreeMap<String, f64>> {
     let p = format!("{PART}{id}.bay_");
     let fs: BTreeMap<String, f64> = row
@@ -690,10 +691,8 @@ pub fn mount(
             let Some(of) = port(row, op) else {
                 return Err(format!("{c} has no port {op:?}"));
             };
-            if let (Some(a), Some(b)) = (
-                pf.get("size_m").and_then(num),
-                of.get("size_m").and_then(num),
-            ) {
+            if let (Some(a), Some(b)) = (pf.get("size").and_then(num), of.get("size").and_then(num))
+            {
                 if (a - b).abs() > 1e-9 * a.abs().max(b.abs()) {
                     return Err(format!(
                         "the ports do not fit: {h}'s {p:?} is {a} m, {c}'s {op:?} is {b} m"
@@ -759,8 +758,8 @@ pub fn mount(
                 let len = row.get(LENGTH).and_then(num);
                 let rad = row.get(RADIUS).and_then(num);
                 for (what, have, room) in [
-                    ("long", len, bf.get("length_m")),
-                    ("wide (radius)", rad, bf.get("radius_m")),
+                    ("long", len, bf.get("length")),
+                    ("wide (radius)", rad, bf.get("radius")),
                 ] {
                     match (have, room) {
                         (Some(x), Some(r)) if x > *r => {
@@ -768,16 +767,12 @@ pub fn mount(
                         }
                         (None, Some(_)) => notes.push(format!(
                             "{c} has no construct.{} so its fit in bay {b:?} is not checked",
-                            if what == "long" {
-                                "length_m"
-                            } else {
-                                "radius_m"
-                            }
+                            if what == "long" { "length" } else { "radius" }
                         )),
                         _ => {}
                     }
                 }
-                if let (Some(r), Some(door)) = (rad, bf.get("door_m")) {
+                if let (Some(r), Some(door)) = (rad, bf.get("door")) {
                     if 2.0 * r > *door {
                         return Err(format!(
                             "{c} is {} m across; the door of bay {b:?} is {door} m",
@@ -785,7 +780,7 @@ pub fn mount(
                         ));
                     }
                 }
-                if let Some(cap) = bf.get("holds_kg") {
+                if let Some(cap) = bf.get("holds") {
                     // Everything already resting in this bay, each with what it carries.
                     let mut load = 0.0;
                     let mut unknown = vec![];
@@ -846,7 +841,7 @@ pub fn mount(
     }
     for (k, x) in [
         (ALONG, m.along_m),
-        (CLOCK, m.clock_deg),
+        (CLOCK, m.clock_deg.map(f64::to_radians)),
         (STAND_OFF, m.stand_off_m),
         (PUSH, m.push_m_s),
     ] {

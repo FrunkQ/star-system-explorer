@@ -123,7 +123,7 @@ function addressOrder(a: string, b: string): number {
 
 /** The kind of page a subject gets, from what the audience knows of it and where it sits. */
 export function pageKindOf(scene: PlayerScene, s: PlayerSubject): PageKind {
-  const k = fact(s, "kind")?.value;
+  const k = fact(s, "body.kind")?.value;
   const top = s.address === scene.scope;
   if (k === "sector" || /^u:[^/]+$/.test(s.address) || /\/sector:[^/]+$/.test(s.address)) return "sector";
   if (k === "system") return "system";
@@ -237,7 +237,7 @@ function proseFor(s: PlayerSubject, lines: readonly string[], ed: Edition, opts:
 function subtitleFor(scene: PlayerScene, s: PlayerSubject, kind: PageKind, ed: Edition, opts: AtlasOptions): string {
   const parts: string[] = [editionWord(ed, `page.${kind}`, kind)];
   // What sort of thing it is, in the first words the audience has: its class, else its size, else its star type.
-  for (const field of ["class", "size_class", "spectral"]) {
+  for (const field of ["class", "body.size_label", "star.spectral_type"]) {
     const shown = showFact(s, field, opts);
     if (shown.state === "known") {
       parts.push(shown.text);

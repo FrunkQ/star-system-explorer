@@ -159,55 +159,23 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "body.rotation_period",
-          "min": 2592000.0
-         },
-         {
-          "if": "range",
-          "field": "day_h",
-          "min": 720.0
-         }
-        ]
+        "if": "range",
+        "field": "body.rotation_period",
+        "min": 2592000.0
        }
       ]
      }
@@ -222,28 +190,16 @@
       "if": "all",
       "of": [
        {
-        "if": "all",
-        "of": [
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "star.effective_temperature"
-          }
-         },
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "mass_sun"
-          }
-         }
-        ]
+        "if": "not",
+        "p": {
+         "if": "has",
+         "field": "star.effective_temperature"
+        }
        },
        {
         "if": "range",
         "field": "body.obliquity",
-        "min": 120.0
+        "min": 2.0943951023931953
        }
       ]
      }
@@ -258,29 +214,17 @@
       "if": "all",
       "of": [
        {
-        "if": "all",
-        "of": [
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "star.effective_temperature"
-          }
-         },
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "mass_sun"
-          }
-         }
-        ]
+        "if": "not",
+        "p": {
+         "if": "has",
+         "field": "star.effective_temperature"
+        }
        },
        {
         "if": "range",
         "field": "body.obliquity",
-        "min": 60.0,
-        "max": 120.0
+        "min": 1.0471975511965976,
+        "max": 2.0943951023931953
        }
       ]
      }
@@ -298,38 +242,16 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
@@ -354,38 +276,16 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
@@ -411,55 +311,23 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "planet.surface_temperature",
-          "min": 600.0
-         },
-         {
-          "if": "range",
-          "field": "surface_k",
-          "min": 600.0
-         }
-        ]
+        "if": "range",
+        "field": "planet.surface_temperature",
+        "min": 600.0
        }
       ]
      }
@@ -477,55 +345,23 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "planet.surface_temperature",
-          "max": 90.188
-         },
-         {
-          "if": "range",
-          "field": "surface_k",
-          "max": 90.188
-         }
-        ]
+        "if": "range",
+        "field": "planet.surface_temperature",
+        "max": 90.188
        }
       ]
      }
@@ -543,38 +379,16 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
@@ -599,57 +413,24 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "body.mass",
-          "min": 1.7916503603374138e+25,
-          "max": 5.972167867791379e+25
-         },
-         {
-          "if": "range",
-          "field": "mass_earth",
-          "min": 3.0,
-          "max": 10.0
-         }
-        ]
+        "if": "range",
+        "field": "body.mass",
+        "min": 1.7916503603374138e+25,
+        "max": 5.972167867791379e+25
        }
       ]
      }
@@ -667,55 +448,23 @@
         "if": "all",
         "of": [
          {
-          "if": "all",
-          "of": [
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "star.effective_temperature"
-            }
-           },
-           {
-            "if": "not",
-            "p": {
-             "if": "has",
-             "field": "mass_sun"
-            }
-           }
-          ]
+          "if": "not",
+          "p": {
+           "if": "has",
+           "field": "star.effective_temperature"
+          }
          },
          {
-          "if": "any",
-          "of": [
-           {
-            "if": "range",
-            "field": "body.mass",
-            "max": 5.972167867791379e+25
-           },
-           {
-            "if": "range",
-            "field": "mass_earth",
-            "max": 10.0
-           }
-          ]
+          "if": "range",
+          "field": "body.mass",
+          "max": 5.972167867791379e+25
          }
         ]
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "body.mass",
-          "max": 1.1944335735582758e+23
-         },
-         {
-          "if": "range",
-          "field": "mass_earth",
-          "max": 0.02
-         }
-        ]
+        "if": "range",
+        "field": "body.mass",
+        "max": 1.1944335735582758e+23
        }
       ]
      }
@@ -730,38 +479,16 @@
       "if": "all",
       "of": [
        {
-        "if": "all",
-        "of": [
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "star.effective_temperature"
-          }
-         },
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "mass_sun"
-          }
-         }
-        ]
+        "if": "not",
+        "p": {
+         "if": "has",
+         "field": "star.effective_temperature"
+        }
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "orbit.eccentricity",
-          "min": 0.2
-         },
-         {
-          "if": "range",
-          "field": "eccentricity",
-          "min": 0.2
-         }
-        ]
+        "if": "range",
+        "field": "orbit.eccentricity",
+        "min": 0.2
        }
       ]
      }
@@ -776,58 +503,25 @@
       "if": "all",
       "of": [
        {
-        "if": "all",
-        "of": [
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "star.effective_temperature"
-          }
-         },
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "mass_sun"
-          }
-         }
-        ]
+        "if": "not",
+        "p": {
+         "if": "has",
+         "field": "star.effective_temperature"
+        }
        },
        {
         "if": "not",
         "p": {
-         "if": "any",
-         "of": [
-          {
-           "if": "range",
-           "field": "parent.body.mass",
-           "min": 2.9860839338956896e+23,
-           "max": 2.3888671471165516e+28
-          },
-          {
-           "if": "range",
-           "field": "parent.mass_earth",
-           "min": 0.05,
-           "max": 4000.0
-          }
-         ]
+         "if": "range",
+         "field": "parent.body.mass",
+         "min": 2.9860839338956896e+23,
+         "max": 2.3888671471165516e+28
         }
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "orbit.semi_major_axis",
-          "max": 14959787070.0
-         },
-         {
-          "if": "range",
-          "field": "a_au",
-          "max": 0.1
-         }
-        ]
+        "if": "range",
+        "field": "orbit.semi_major_axis",
+        "max": 14959787070.0
        }
       ]
      }
@@ -842,40 +536,17 @@
       "if": "all",
       "of": [
        {
-        "if": "all",
-        "of": [
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "star.effective_temperature"
-          }
-         },
-         {
-          "if": "not",
-          "p": {
-           "if": "has",
-           "field": "mass_sun"
-          }
-         }
-        ]
+        "if": "not",
+        "p": {
+         "if": "has",
+         "field": "star.effective_temperature"
+        }
        },
        {
-        "if": "any",
-        "of": [
-         {
-          "if": "range",
-          "field": "parent.body.mass",
-          "min": 5.972167867791379e+25,
-          "max": 2.3888671471165516e+28
-         },
-         {
-          "if": "range",
-          "field": "parent.mass_earth",
-          "min": 10.0,
-          "max": 4000.0
-         }
-        ]
+        "if": "range",
+        "field": "parent.body.mass",
+        "min": 5.972167867791379e+25,
+        "max": 2.3888671471165516e+28
        }
       ]
      }

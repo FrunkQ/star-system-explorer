@@ -321,7 +321,7 @@ test("record writes travel to players: a ship made, its tanks and its flight log
     const ship = (made as { ok: true; result: { address: string } }).result.address;
     // Sent together, as Voyages does: they apply one at a time, in order.
     const [kept, log] = await Promise.all([
-      gm.setKept!({ address: ship, kind: "fuel.propellant_t", value: 1, reason: "voyage to Tarn", at_s: 0 }),
+      gm.setKept!({ address: ship, kind: "fuel.propellant", value: 1, reason: "voyage to Tarn", at_s: 0 }),
       gm.logFlight({ construct: ship, at_s: 0, event: { at_s: 0, kind: "stop", type: "depart", place_id: "u:kestrel/sys:1", mark: "planned" } }),
     ]);
     assert.ok(kept.ok, JSON.stringify(kept));
@@ -332,7 +332,7 @@ test("record writes travel to players: a ship made, its tanks and its flight log
     await until(() => p.status.state === "live" && (p.status as { seq: number }).seq === host.state().seq, "phone caught up");
     assert.equal(await p.session!.stateHash(), await gm.stateHash(), "in step after record writes");
     // A player seat cannot send one.
-    const t = await p.session!.send({ kind: "write", op: "set_kept", ask: { address: ship, kind: "fuel.propellant_t", value: 9, at_s: 0 } });
+    const t = await p.session!.send({ kind: "write", op: "set_kept", ask: { address: ship, kind: "fuel.propellant", value: 9, at_s: 0 } });
     assert.equal(t.status, "refused");
   } finally {
     for (const k of ks) await k.close();

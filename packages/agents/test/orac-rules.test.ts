@@ -29,7 +29,7 @@ const hauler = (kind: string, to = "home") => ({
   params: { depot: "depot" },
   start: "home",
   states: [
-    { id: "home", act: { kind: "unload", payload: { address: "{self}" } }, transitions: [{ when: { if: "range", field: "drone.cargo_t", max: 0 }, to: "out" }] },
+    { id: "home", act: { kind: "unload", payload: { address: "{self}" } }, transitions: [{ when: { if: "range", field: "drone.cargo", max: 0 }, to: "out" }] },
     { id: "out", act: { kind, payload: { address: "{self}", to: "{param.depot}" } }, transitions: [{ when: { if: "is", field: "drone.at", value: "depot" }, to }] },
   ],
   budget: { max_steps: 4 },

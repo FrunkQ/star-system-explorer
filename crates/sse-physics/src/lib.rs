@@ -361,6 +361,19 @@ pub fn constant_or_shipped(id: &str) -> Option<f64> {
         .or_else(|| base_sheet().constant(id))
 }
 
+/// The sheet in force when it carries `table`, else the shipped sheet (outside
+/// a call, or a stack whose sheet lacks that table): for a reader that needs a
+/// whole table, as the substance door does, with the same fallback as [`row`].
+pub fn sheet_with(table: &str) -> Arc<Reference> {
+    static BASE: OnceLock<Arc<Reference>> = OnceLock::new();
+    let s = in_force().sheet().clone();
+    if s.tables.get(table).is_some_and(|t| !t.is_empty()) {
+        s
+    } else {
+        BASE.get_or_init(|| Arc::new(base_sheet().clone())).clone()
+    }
+}
+
 /// A row of the sheet in force by table and id (`"mixtures"`,
 /// `"mantle-rock"`), for compiled code that reads a material's numbers; the
 /// shipped sheet's row outside a call or when the stack lacks it.

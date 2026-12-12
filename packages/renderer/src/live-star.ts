@@ -106,10 +106,10 @@ export function targetsFromFacts(facts: Record<string, Record<string, Json> | un
     if (!f || address === star || f["orbit.host"] !== star) continue;
     const a = Number(f["orbit.semi_major_axis"]);
     if (!(a > 0)) continue;
-    const given = Number(f["orbit.period"] ?? f["orbit.period_s"]);
+    const given = Number(f["orbit.period"] ?? f["orbit.period"]);
     const period = given > 0 ? given : hostMass > 0 ? 2 * Math.PI * Math.sqrt(a ** 3 / (constant("G") * hostMass)) : NaN;
     const m = Number(f["orbit.mean_anomaly_at_epoch"] ?? 0) || 0;
-    const epoch = Number(f["orbit.epoch_s"] ?? 0) || 0;
+    const epoch = Number(f["orbit.epoch"] ?? 0) || 0;
     const turn = 2 * Math.PI;
     const phase = period > 0 ? m - (turn * (epoch % period)) / period : m;
     out.push({ address, distance_m: a, ...(period > 0 ? { period_s: period } : {}), phase_rad: ((phase % turn) + turn) % turn });

@@ -155,6 +155,9 @@ export interface Workspace {
   zoom?: { mm: number } | null;
   /** The camera bar asks the view in front for a focal length, mm; the view takes it once (by `n`) and clears it. */
   zoomAsk?: { mm: number; n: number } | null;
+  /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
+   * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
+  blendAsk?: { from: string; edit: boolean; n: number } | null;
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;

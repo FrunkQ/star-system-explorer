@@ -797,10 +797,10 @@ pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {
 
 /// The written fact of a system's birth: whole seconds from the origin
 /// (time design section 4).
-pub const BIRTH_FIELD: &str = "system.birth_s";
+pub const BIRTH_FIELD: &str = "system.birth";
 
 /// The universe second a system was born (time design section 4,
-/// `system.birth_s`). A screen reads a star's age at a date as the date
+/// `system.birth`). A screen reads a star's age at a date as the date
 /// minus this.
 pub(crate) fn birth_s(spec: &SystemSpec) -> Option<i64> {
     Some(spec.birth_s)
@@ -817,7 +817,7 @@ pub(crate) fn present_of(spec: &SystemSpec) -> i64 {
 /// Its present (the date its facts describe) is the real-sky anchor its
 /// star carries (the anchor fact: a measured system's `system.age` is its age
 /// at that date), else the universe's present (`present_s`); birth is that
-/// minus `system.age` in whole years unless `system.birth_s` is written.
+/// minus `system.age` in whole years unless `system.birth` is written.
 pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemSpec> {
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
@@ -872,7 +872,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
                 // and the catalogue (base-sol's Earth) write how much surface
                 // water in Earth oceans. Either one means seas the star can boil.
                 oceans: r.get("body.oceans") == Some(&Value::Bool(true))
-                    || r.get("body.surface_water_oceans")
+                    || r.get("hydrosphere.water_mass")
                         .and_then(as_f64)
                         .is_some_and(|x| x > 0.0),
             })
@@ -989,11 +989,7 @@ fn shade_of(
                     label: format!("{}'s shadow", name(host, hr)),
                     radius_m: rp,
                     orbit_m: d,
-                    equator_tilt_deg: Some(
-                        deg(hr, "body.obliquity")
-                            .or_else(|| deg(hr, "body.axial_tilt"))
-                            .unwrap_or(0.0),
-                    ),
+                    equator_tilt_deg: Some(deg(hr, "body.obliquity").unwrap_or(0.0)),
                     inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
                 });
             }
@@ -1184,8 +1180,13 @@ fn bodies_from_facts(
         let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
         // Imports carry surface water in Earth oceans; formation adoption
         // carries only whether there are oceans (one Earth ocean then).
-        let oceans = match r.get("body.surface_water_oceans").and_then(as_f64) {
-            Some(x) => x.max(0.0),
+        // The fact holds kg; the spec counts Earth oceans.
+        let oceans = match r.get("hydrosphere.water_mass").and_then(as_f64) {
+            Some(x) => {
+                x.max(0.0)
+                    / sse_physics::constant_or_base("M_ocean_earth")
+                        .expect("sheet row M_ocean_earth")
+            }
             None if r.get("body.oceans") == Some(&Value::Bool(true)) => 1.0,
             None => 0.0,
         };
@@ -1227,7 +1228,6 @@ fn bodies_from_facts(
         };
         let pressure_pa = r
             .get("atmosphere.surface_pressure")
-            .or_else(|| r.get("body.surface_pressure"))
             .and_then(as_f64)
             .unwrap_or(0.0)
             .max(0.0);
@@ -1272,10 +1272,26 @@ fn bodies_from_facts(
             star_z: Some(spec.z),
             // GH1: a giant's measured own heat; else its cooling's.
             own_heat_w_m2: r
-                .get("interior.internal_heat_flux")
+                .get("interior.heat_flow")
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
+            // The sea's liquid and what is dissolved in it, as stated
+            // (`sea.liquid`, `sea.dissolved.<solute>`); none: water.
+            sea_liquid: match r.get("sea.liquid") {
+                Some(Value::Text(t)) if !t.is_empty() => Some(t.clone()),
+                _ => None,
+            },
+            sea_dissolved: r
+                .iter()
+                .filter_map(|(k, v)| {
+                    let solute = k.strip_prefix("sea.dissolved.")?;
+                    Some((
+                        solute.to_string(),
+                        as_f64(v).filter(|x| *x > 0.0 && *x < 1.0)?,
+                    ))
+                })
+                .collect(),
             deep_envelope: sse_surface::deep_envelope(
                 r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
                 mass_earth,
@@ -1330,16 +1346,11 @@ fn bodies_from_facts(
                 .map(|t| t / 3600.0),
             obliquity_deg: r
                 .get("body.obliquity")
-                .or_else(|| r.get("body.axial_tilt"))
                 .and_then(as_f64)
                 .map(|x| x * 180.0 / m::PI),
             spin_source: r
                 .keys()
-                .any(|k| {
-                    k.starts_with("body.rotation_period")
-                        || k.starts_with("body.obliquity")
-                        || k.starts_with("body.axial_tilt")
-                })
+                .any(|k| k.starts_with("body.rotation_period") || k.starts_with("body.obliquity"))
                 .then(|| {
                     if r.keys()
                         .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
@@ -1926,6 +1937,10 @@ pub(crate) fn ground_opts(
             opts.plasma = belt.as_ref().map(|x| x.plasma());
         }
     }
+    // L5: its kept vents, read back from their records.
+    if opts.kept_vents.is_empty() {
+        opts.kept_vents = kept_vents(facts, &b.address);
+    }
     // W9 part 2: the orbit's wobble from its siblings (T1).
     if opts.orbit_track.is_none() {
         let (track, moons) = crate::ice_ages::orbit_inputs(&s.climate, seed, bodies, b);
@@ -1934,6 +1949,29 @@ pub(crate) fn ground_opts(
             opts.moons = moons;
         }
     }
+}
+
+/// L5: a world's kept vents (level `vent`, `<body>/feature:vent@f.i.j`),
+/// from their records' `vent.*` facts.
+pub(crate) fn kept_vents(facts: &Facts, body: &Address) -> Vec<sse_surface::vents::KeptVent> {
+    let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
+    facts
+        .iter()
+        .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
+        .filter_map(|(a, r)| {
+            Some(sse_surface::vents::KeptVent {
+                key: sse_surface::vents::key_of(a.last().key())?,
+                power_w: num(r, "vent.power")?,
+                kind: match r.get("vent.kind")? {
+                    Value::Text(t) => t.clone(),
+                    _ => return None,
+                },
+                plume_height_m: num(r, "vent.plume_height").unwrap_or(0.0),
+                ring_radius_m: num(r, "vent.ring_radius").unwrap_or(0.0),
+                patera_radius_m: num(r, "vent.patera_radius").unwrap_or(0.0),
+            })
+        })
+        .collect()
 }
 
 /// A world's one ground atlas at `level` (track GA), from the kernel's store
@@ -2160,6 +2198,8 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("snow", 1, false),
     ("dust", 1, false),
     ("sand", 1, false),
+    ("plume_s", 1, false),
+    ("plume_so2", 1, false),
     ("top_rgb", 2, false),
 ];
 
@@ -2174,7 +2214,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
     }
     let t = &mut tile;
     let take = std::mem::take::<Vec<u8>>;
-    let chans: [(&str, Vec<u8>); 16] = [
+    let chans: [(&str, Vec<u8>); 18] = [
         (
             "elevation_dm",
             le(&std::mem::take(&mut t.elevation_dm), i32::to_le_bytes),
@@ -2205,6 +2245,8 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ("snow", take(&mut t.snow)),
         ("dust", take(&mut t.dust)),
         ("sand", take(&mut t.sand)),
+        ("plume_s", take(&mut t.plume_s)),
+        ("plume_so2", take(&mut t.plume_so2)),
         (
             "top_rgb",
             le(&std::mem::take(&mut t.top_rgb), u16::to_le_bytes),

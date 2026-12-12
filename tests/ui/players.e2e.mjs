@@ -26,18 +26,18 @@ try {
     await card.waitFor();
     assert.match(await text(page.locator("footer.status")), /live from the kernel for the everyone audience · scene [0-9a-f]{10}/);
     assert.equal(await card.getAttribute("aria-label"), "Tarn", "the first body is in focus");
-    assert.equal(await text(card.locator("[data-field='mass_kg'] dd")), "not yet scanned");
+    assert.equal(await text(card.locator("[data-field='body.mass'] dd")), "not yet scanned");
     const unplaced = page.locator("[aria-label='Position not known']");
     assert.match(await text(unplaced), /Tarn/, "an unscanned orbit is not drawn by guess");
     assert.equal(await text(page.locator("[data-view='sse.view.readout']").first().locator(".big")), "not yet scanned");
     const beforeText = await text(page.locator("[data-view='sse.view.text']"));
 
     await page.getByRole("group", { name: "Sensor data" }).getByRole("button", { name: "Scanned" }).click();
-    await page.waitForFunction(() => document.querySelector("[data-view='sse.view.card'] [data-field='mass_kg'] dd")?.textContent?.includes("Earth"));
-    const mass = await text(card.locator("[data-field='mass_kg'] dd"));
-    const temp = await text(card.locator("[data-field='surface.temp_mean_k'] dd"));
+    await page.waitForFunction(() => document.querySelector("[data-view='sse.view.card'] [data-field='body.mass'] dd")?.textContent?.includes("Earth"));
+    const mass = await text(card.locator("[data-field='body.mass'] dd"));
+    const temp = await text(card.locator("[data-field='planet.surface_temperature'] dd"));
     assert.equal(temp, "270 to 290 K", "band precision from the data view");
-    assert.equal(await text(card.locator("[data-field='resources'] dd")), "survey required");
+    assert.equal(await text(card.locator("[data-field='story.resources'] dd")), "survey required");
     assert.ok(await page.locator("[role=meter]").isVisible(), "gauge drawn");
     assert.equal(await text(page.locator(".lamp .state")), "ON", "hazard light lit by the hazard tag");
     const afterText = await text(page.locator("[data-view='sse.view.text']"));
