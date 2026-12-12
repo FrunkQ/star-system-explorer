@@ -28,3 +28,18 @@ The near-black shade on Earth's sand in the same shots is not the shadow map: th
 the table's (ground-air.ts `skyOnGround`), Rayleigh only, because the weather gives that site no haze (about 0.04 of
 the sun in green at a 16° sun, against roughly 0.1 to 0.15 under a real clear continental sky with background
 aerosol). Passed on as a physics gap (Earth's background aerosol), not tuned here.
+
+## Follow-up, 11 Dec evening: Auto on the Moon at dusk and with a lamp at night
+
+The RTX 4070 run (main 2e3560b2) found two Auto faults; both were the meter not seeing what the picture draws.
+- Moon at dusk blown nearly white: the meter (ground-air.ts `adaptedExposureView`) took the ground as matt, while the
+  drawn ground reflects by Lommel-Seeliger with the opposition surge and fine roughness (ground-materials.ts
+  `sunRatio`, the shader's twin), several times brighter for dusty regolith under a low sun seen away from it. Each
+  look now carries the ground's structure (`ViewSample.hit.kind`, from the clipmap's `recipeAt`) and the meter applies
+  `sunRatio` to the sun's part. Test: dusty regolith at a 5 degree sun meters over twice a matt ground (red without).
+- Mars at night, the carried lamp a white blob (exposure about 2e8 with or without the lamp): the meter walked its
+  looks over the kernel's coarse patch heights, a couple of metres above the drawn (baked) ground there, so the lamp
+  a hand below the eye sat under the meter's ground and its pool read as zero. The meter now walks the drawn ground
+  (Surface.svelte `groundAt`), and also counts the lamp's beam glowing in the air along each look (lights.ts
+  `lampGlow`). Headless: exposure 3.5e3 with the lamp, the pool readable
+  (`sse4/handover-screens/LT2-screens/headless-mars-night-lamp-metered.png`).

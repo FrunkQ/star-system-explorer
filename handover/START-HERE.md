@@ -199,6 +199,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/citations.md` | Verify every cited paper | CR: the Consensus check of every cited paper, the master list in `handover/citations/` and its check |
 | `status/paper-search-order.md` | any thread (shared list) | The order Consensus paper searches go in after each allowance reset: work in transit first, the reference run-through last |
 | `status/spaceflight.md` | Build real spaceflight history pack | RS |
+| `status/phase-unification.md` | "Check water-ammonia seas work" (10 Dec 2026) | PU: one substance door for every phase temperature (seas, ice, snow, interiors), mixtures, the Substances and Mixtures pages |
 | `status/spaceflight-history.md` | none yet: to be opened as "Build roll call and In memory" (design: "Design spaceflight history view and memorial") | SH: Roll call (who was in space on any day), the count on the ruler, In memory, the real memorials where they are; accepted 25 Nov; SH is a code only, never shown in the product |
 | `status/performance.md` | no live owner (thread finished) | PF |
 | `status/one-engine.md` | "Build the one collapse engine" (opened 6 Dec 2026) | R: one engine turning anything statistical into a kept thing at every level (level rows in packs, one `Thing` record, `keep_thing`, one test harness); R0 the engine and stars, R1 to R7 per `audits/one-collapse-logic-2026-12-06.md` |

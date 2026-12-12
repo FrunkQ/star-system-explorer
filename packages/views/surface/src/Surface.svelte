@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -1167,9 +1167,13 @@
     const p = near;
     if (!p) return adaptedExposureIn(ga, 6, sun[2]!);
     const cl = (v: number) => Math.max(-NEAR_HALF, Math.min(NEAR_HALF, v));
-    const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, (x, y) => groundHeightAt(p, cl(x), cl(y)), (x, y) => {
+    // The ground as drawn and walked on (the baked clipmap where it reaches, groundAt), not the kernel's coarser patch:
+    // metres apart, and a carried lamp a hand below the eye sat under the patch's ground, so the meter read its pool as
+    // dark and Auto blew it out (Mars at night, 11 Dec).
+    const drawnZ = (x: number, y: number) => groundAt(cl(x), cl(y)).z;
+    const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ, (x, y) => {
       const g = patchPoint(p, cl(x), cl(y));
-      return { albedo: g.albedo, wet: g.cover !== 0 };
+      return { albedo: g.albedo, wet: g.cover !== 0, kind: clip?.recipeAt(x, y) ?? -1 };
     });
     // The lamps' light where each look meets the ground, in the drawing's units (lux over the unit's lux), so the meter
     // reads a lamp's pool as the picture draws it.
@@ -1181,8 +1185,14 @@
       return lux / luxUnit;
     } : undefined;
     const lux = sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0);
-    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, groundHeightAt(p, cl(eye[0]!), cl(eye[1]!)), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
-    return adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, nightSkyOnGround(siteStars, lux)[1], pools);
+    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
+    const airEye = airHere(ga.shape, ga.radius_m, eye[2]!);
+    const glowAt = lamps.length && luxUnit > 0 && airEye.gas[1] + airEye.haze[1] > 0 ? (l: ViewSample) => {
+      let g = 0;
+      for (const lp of lamps) g += lampGlow(lp, eye as [number, number, number], l.d as [number, number, number], l.hit ? l.hit.dist_m : 1e4, airEye)[1];
+      return g / luxUnit;
+    } : undefined;
+    return adaptedExposureView(ga, 6, sun, eye[2]!, looks, lux, lampAt, nightSkyOnGround(siteStars, lux)[1], pools, glowAt);
   };
   // The aurora's plan for this world (aurora.ts), and its words as last drawn. Long exposure, the default in every True
   // view (Alex, 24 Nov), until VP1's shared Exposure control carries the choice here.

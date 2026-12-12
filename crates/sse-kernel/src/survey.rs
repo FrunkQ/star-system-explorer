@@ -402,6 +402,10 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
     if let Some(a) = aerostat_refused {
         o.insert("aerostat_refused".into(), a.into());
     }
+    // L5: its active vents (level `vent`), drawn or read back from their records.
+    if let Some(vs) = sv.atlas.vents() {
+        o.insert("vents".into(), v(vs));
+    }
     if let Some(l) = ly {
         // The one climate, summarised (the full climate comes from the
         // `weather` op's `climate` want): its key, cells and why.

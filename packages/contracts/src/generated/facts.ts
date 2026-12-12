@@ -205,6 +205,7 @@ export const FACTS = {
   "ring.optical_depth": { shape: "number", unit: "1", stability: "settled", describes: "normal optical depth of a ring" },
   "ring.optical_depth_high": { shape: "number", unit: "1", stability: "settled", describes: "thickest optical depth across a ring" },
   "ring.optical_depth_low": { shape: "number", unit: "1", stability: "settled", describes: "thinnest optical depth across a ring" },
+  "sea.liquid": { shape: "text", stability: "settling", describes: "the surface sea's liquid, a sheet substance id (h2o, ch4)" },
   "sensor.range": { shape: "number", unit: "m", stability: "settled", describes: "sensor range" },
   "settlements.count": { shape: "number", unit: "1", stability: "settling", describes: "number of settlements" },
   "settlements.label": { shape: "text", stability: "settling", describes: "population in words" },
@@ -292,6 +293,11 @@ export const FACTS = {
   "thing.level": { shape: "text", stability: "settled", describes: "which collapse level a thing is" },
   "time.j2000_from_present": { shape: "number", unit: "s", stability: "settled", describes: "J2000.0 TT in seconds after the universe's present (0 for the real Sol)" },
   "universe.home_halo": { shape: "ref", stability: "internal", describes: "the home galaxy's halo" },
+  "vent.kind": { shape: "choice", stability: "settling", describes: "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet" },
+  "vent.patera_radius": { shape: "number", unit: "m", stability: "settling", describes: "radius of the vent's hot floor (patera)" },
+  "vent.plume_height": { shape: "number", unit: "m", stability: "settling", describes: "height of the vent's plume above the ground (0 when stifled or quiet)" },
+  "vent.power": { shape: "number", unit: "W", stability: "settling", describes: "heat the vent gives out" },
+  "vent.ring_radius": { shape: "number", unit: "m", stability: "settling", describes: "ground distance from the vent to its plume's deposit ring" },
   "withdrawn": { shape: "flag", stability: "settled", describes: "taken out of the universe by an edit (it stays in the history)" },
 } as const satisfies Record<string, FactRow>;
 
@@ -331,6 +337,7 @@ export const FACT_FAMILIES = {
   "resource.*.extracted": { shape: "number", unit: "kg", stability: "settled", describes: "amount of one resource taken out" },
   "resource.*.stock": { shape: "number", unit: "kg", stability: "settled", describes: "stock of one resource" },
   "roll.**": { shape: "text", stability: "internal", describes: "a dice roll a pack recorded, in words" },
+  "sea.dissolved.*": { shape: "number", unit: "1", stability: "settling", describes: "mass share of one solute in the surface sea (sea.dissolved.<sheet id>)" },
   "sensor.*.range": { shape: "number", unit: "m", stability: "settled", describes: "range of one sensor" },
   "tag.**": { shape: "flag", stability: "settled", describes: "a tag set on (true) or off on this thing" },
   "v3.**": { shape: "any", stability: "internal", describes: "a V3 field the importer kept but nothing reads yet" },

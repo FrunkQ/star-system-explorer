@@ -113,6 +113,8 @@ export const TALUS = "angular rubble";
 
 /** Texels a side of each picture in the kit. */
 export const KIT_SIZE = 256;
+/** Texels a side the near read's fade is measured in (the kit's first size): reads keep their reach as the kit sharpens. */
+export const FADE_TEXELS = 128;
 
 // ---- Periodic noise on the unit square (whole-number lattice, keyed hashes; presentation only). ----
 

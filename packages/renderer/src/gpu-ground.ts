@@ -13,11 +13,11 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4 } from "three";
 import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
@@ -38,6 +38,8 @@ export const WALL_NZ = 0.6;
 /** Below this |n.z| (and above WALL_NZ) ground is a talus slope: rubble from the face shows through. */
 export const TALUS_NZ = 0.85;
 const TALUS_KIND = STRUCTURE[TALUS]!;
+/** Anisotropic filtering of the kit's pictures on a real GPU (WebGPU; the device's own cap applies). Software WebGL2 (CI, headless) draws with none: there it slowed frames past the tests' waits. */
+export const KIT_ANISOTROPY = 8;
 /** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
 const MID_VARY = 0.25;
 /** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
@@ -94,7 +96,7 @@ export interface GroundGpu {
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra): GroundGpu {
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra, anisotropy = 1): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -152,7 +154,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const kitTex = new DataArrayTexture(kitData, KIT_SIZE, KIT_SIZE, kinds);
   kitTex.format = RGBAFormat;
   kitTex.type = UnsignedByteType;
-  kitTex.minFilter = kitTex.magFilter = LinearFilter;
+  // Mipmapped, so a picture read far past one texel a pixel averages instead of shimmering (the near read then fades
+  // by its footprint at FADE_TEXELS, not at the kit's own size: a sharper kit is sharper near, not shorter-reaching).
+  kitTex.magFilter = LinearFilter;
+  kitTex.minFilter = LinearMipmapLinearFilter;
+  kitTex.generateMipmaps = true;
+  // Anisotropic: a wall or ground seen at a slant keeps its sharpness along the slant instead of taking the blurrier
+  // mip of its long axis (a steep face's beds and cracks went soft and faintly patterned with mipmaps alone).
+  kitTex.anisotropy = anisotropy;
   kitTex.wrapS = kitTex.wrapT = RepeatWrapping;
   kitTex.needsUpdate = true;
   // Each structure's horizons (ground-materials.ts horizonOf: eight directions in two layers); until made, none (0).
@@ -160,7 +169,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const hzTex = new DataArrayTexture(hzData, HORIZON_SIZE, HORIZON_SIZE, kinds * 2);
   hzTex.format = RGBAFormat;
   hzTex.type = UnsignedByteType;
-  hzTex.minFilter = hzTex.magFilter = LinearFilter;
+  hzTex.magFilter = LinearFilter;
+  hzTex.minFilter = LinearMipmapLinearFilter;
+  hzTex.generateMipmaps = true;
+  hzTex.anisotropy = anisotropy;
   hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
   hzTex.needsUpdate = true;
   const kitIn = new Set<number>();
@@ -554,7 +566,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const uA = sr.div(widthA);
       // How many of the picture's texels one pixel spans: the near read fades out before it would shimmer; the far read
       // (the same structure 7.3 times larger) carries on further, and fades in its turn.
-      const foot = length(fwidth(uA)).mul(KIT_SIZE);
+      const foot = length(fwidth(uA)).mul(FADE_TEXELS);
       const wNear = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
       const wFar = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
       // The middle distance: the same structure 53 times larger again, so ground past the far read never goes plain.

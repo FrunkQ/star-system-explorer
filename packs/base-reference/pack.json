@@ -21700,6 +21700,280 @@
      }
     },
     {
+     "id": "water-ammonia",
+     "names": {
+      "physics": "aqueous ammonia (H2O-NH3 solution)",
+      "plain": "water-ammonia",
+      "story": "ammonia water"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "ammonia keeps water liquid far below 273 K; an icy moon's or a cold world's sea can be this",
+     "solution": {
+      "solvent": "h2o",
+      "solute": "nh3",
+      "ions": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "a weak base: hardly splits"
+      },
+      "osmotic": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "ideal where the measured liquidus does not reach (several solutes at once)"
+      },
+      "liquidus": {
+       "kind": "table",
+       "columns": [
+        "solute_mass_fraction",
+        "depression_k"
+       ],
+       "units": [
+        "1",
+        "K"
+       ],
+       "rows": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.005,
+         0.55
+        ],
+        [
+         0.01,
+         1.14
+        ],
+        [
+         0.02,
+         2.32
+        ],
+        [
+         0.03,
+         3.53
+        ],
+        [
+         0.04,
+         4.78
+        ],
+        [
+         0.05,
+         6.08
+        ],
+        [
+         0.06,
+         7.43
+        ],
+        [
+         0.07,
+         8.95
+        ],
+        [
+         0.08,
+         10.34
+        ],
+        [
+         0.09,
+         11.9
+        ],
+        [
+         0.1,
+         13.55
+        ],
+        [
+         0.12,
+         17.13
+        ],
+        [
+         0.14,
+         21.13
+        ],
+        [
+         0.16,
+         25.63
+        ],
+        [
+         0.18,
+         30.7
+        ],
+        [
+         0.2,
+         36.42
+        ],
+        [
+         0.22,
+         43.36
+        ],
+        [
+         0.24,
+         51.38
+        ],
+        [
+         0.26,
+         60.77
+        ],
+        [
+         0.28,
+         71.66
+        ],
+        [
+         0.3,
+         84.06
+        ]
+       ],
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "freezing point depression below the pure solvent's melting point, at 1 atm"
+      },
+      "eutectic": {
+       "solute_mass_fraction": {
+        "v": 0.326,
+        "unit": "1",
+        "src": "marion2012",
+        "check": "unverified",
+        "note": "28.4 mol/kg NH3"
+       },
+       "depression_k": {
+        "v": 96.95,
+        "unit": "K",
+        "src": "marion2012",
+        "check": "unverified",
+        "note": "176.2 K: ice and ammonia dihydrate freeze together"
+       },
+       "src": "marion2012"
+      }
+     }
+    },
+    {
+     "id": "salt-water",
+     "names": {
+      "physics": "sodium chloride brine",
+      "plain": "salt water",
+      "story": "brine"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "Earth's sea is about 3.5 % salt by mass and freezes near 271 K",
+     "solution": {
+      "solvent": "h2o",
+      "solute": "nacl",
+      "solute_molar_kg": {
+       "v": 0.05844,
+       "unit": "kg mol-1",
+       "src": "crc-handbook",
+       "check": "unverified",
+       "note": "NaCl"
+      },
+      "ions": {
+       "v": 2.0,
+       "unit": "1",
+       "src": "robinson-stokes1959",
+       "check": "unverified",
+       "note": "Na+ and Cl-"
+      },
+      "osmotic": {
+       "v": 0.93,
+       "unit": "1",
+       "src": "robinson-stokes1959",
+       "check": "unverified",
+       "note": "near 2 mol/kg"
+      },
+      "liquidus": {
+       "kind": "table",
+       "columns": [
+        "solute_mass_fraction",
+        "depression_k"
+       ],
+       "units": [
+        "1",
+        "K"
+       ],
+       "rows": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.005,
+         0.3
+        ],
+        [
+         0.01,
+         0.59
+        ],
+        [
+         0.02,
+         1.19
+        ],
+        [
+         0.03,
+         1.79
+        ],
+        [
+         0.04,
+         2.41
+        ],
+        [
+         0.05,
+         3.05
+        ],
+        [
+         0.06,
+         3.7
+        ],
+        [
+         0.07,
+         4.38
+        ],
+        [
+         0.08,
+         5.08
+        ],
+        [
+         0.09,
+         5.81
+        ],
+        [
+         0.1,
+         6.56
+        ],
+        [
+         0.12,
+         8.18
+        ],
+        [
+         0.14,
+         9.94
+        ],
+        [
+         0.16,
+         11.89
+        ],
+        [
+         0.18,
+         14.04
+        ],
+        [
+         0.2,
+         16.46
+        ],
+        [
+         0.22,
+         19.18
+        ]
+       ],
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "freezing point depression below the pure solvent's melting point, at 1 atm"
+      }
+     }
+    },
+    {
      "id": "interplanetary-dust",
      "names": {
       "physics": "interplanetary dust particles",
@@ -24200,6 +24474,11 @@
      "url": "https://arxiv.org/abs/0908.1803"
     },
     {
+     "id": "crc-concentrative",
+     "text": "CRC Handbook of Chemistry and Physics, 'Concentrative properties of aqueous solutions: density, refractive index, freezing point depression, and viscosity' (after Wolf, A. V. 1966, Aqueous Solutions and Body Fluids, Hoeber); freezing point depression against mass percent for ammonia and sodium chloride",
+     "status": "unverified"
+    },
+    {
      "id": "crc-h2so4",
      "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfuric acid, density 1.8302 g/cm3 at 25 C",
      "status": "unverified"
@@ -24685,6 +24964,12 @@
      "doi": "10.1016/j.nuclphysb.2005.09.041"
     },
     {
+     "id": "marion2012",
+     "text": "Marion, G. M., Kargel, J. S., Catling, D. C. and Lunine, J. I. 2012, Icarus 220, 932: modeling ammonia-ammonium aqueous chemistries in the Solar System's icy bodies; the ice and ammonia dihydrate peritectic at 176.2 K with 28.4 mol/kg NH3 (Kargel et al. 1991)",
+     "status": "unverified",
+     "doi": "10.1016/j.icarus.2012.06.016"
+    },
+    {
      "id": "marshall-deans2013",
      "text": "Marshall, W. M. and Deans, M. C. 2013, Recommended figures of merit for green monopropellants, NASA Glenn Research Center (NTRS 20140009573), Table 1: hydrazine 1004 kg/m3 at 300 K",
      "status": "unverified",
@@ -25124,6 +25409,11 @@
      "text": "Richardson, I. A., Leachman, J. W. and Lemmon, E. W. 2014, J. Phys. Chem. Ref. Data 43, 013103: fundamental equation of state for deuterium",
      "status": "unverified",
      "doi": "10.1063/1.4864752"
+    },
+    {
+     "id": "robinson-stokes1959",
+     "text": "Robinson, R. A. and Stokes, R. H. 1959, Electrolyte Solutions, 2nd edn, Butterworths, appendix 8.10 (osmotic coefficient of NaCl about 0.93 near 2 mol/kg)",
+     "status": "unverified"
     },
     {
      "id": "rocha2013",

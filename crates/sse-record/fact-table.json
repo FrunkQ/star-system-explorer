@@ -230,6 +230,8 @@
     {"id": "ring.optical_depth_high", "shape": "number", "unit": "1", "on": ["belt", "body"], "stability": "settled", "describes": "thickest optical depth across a ring"},
     {"id": "ring.optical_depth_low", "shape": "number", "unit": "1", "on": ["belt", "body"], "stability": "settled", "describes": "thinnest optical depth across a ring"},
     {"id": "roll.**", "shape": "text", "stability": "internal", "describes": "a dice roll a pack recorded, in words"},
+    {"id": "sea.dissolved.*", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "mass share of one solute in the surface sea (sea.dissolved.<sheet id>)"},
+    {"id": "sea.liquid", "shape": "text", "on": ["body"], "stability": "settling", "describes": "the surface sea's liquid, a sheet substance id (h2o, ch4)"},
     {"id": "sensor.*.range", "shape": "number", "unit": "m", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "range of one sensor"},
     {"id": "sensor.range", "shape": "number", "unit": "m", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "sensor range"},
     {"id": "settlements.count", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "number of settlements"},
@@ -320,6 +322,11 @@
     {"id": "time.j2000_from_present", "shape": "number", "unit": "s", "on": ["star"], "stability": "settled", "describes": "J2000.0 TT in seconds after the universe's present (0 for the real Sol)", "owner": "time pipeline"},
     {"id": "universe.home_halo", "shape": "ref", "on": ["u"], "stability": "internal", "describes": "the home galaxy's halo"},
     {"id": "v3.**", "shape": "any", "stability": "internal", "describes": "a V3 field the importer kept but nothing reads yet"},
+    {"id": "vent.kind", "shape": "choice", "on": ["feature"], "stability": "settling", "describes": "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet", "owner": "collapse engine"},
+    {"id": "vent.patera_radius", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "radius of the vent's hot floor (patera)", "owner": "collapse engine"},
+    {"id": "vent.plume_height", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "height of the vent's plume above the ground (0 when stifled or quiet)", "owner": "collapse engine"},
+    {"id": "vent.power", "shape": "number", "unit": "W", "on": ["feature"], "stability": "settling", "describes": "heat the vent gives out", "owner": "collapse engine"},
+    {"id": "vent.ring_radius", "shape": "number", "unit": "m", "on": ["feature"], "stability": "settling", "describes": "ground distance from the vent to its plume's deposit ring", "owner": "collapse engine"},
     {"id": "withdrawn", "shape": "flag", "stability": "settled", "describes": "taken out of the universe by an edit (it stays in the history)"}
   ]
 }

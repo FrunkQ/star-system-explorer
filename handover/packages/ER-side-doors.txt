@@ -56,13 +56,12 @@ sheet crates/sse-nav/src/sky.rs 1
 sheet crates/sse-nav/src/voyage.rs 4
 sheet crates/sse-nebula/src/forbidden.rs 2
 sheet crates/sse-nebula/src/lib.rs 2
-sheet crates/sse-place/src/model.rs 7
 sheet crates/sse-small/src/figure.rs 3
 sheet crates/sse-small/src/member.rs 4
-sheet crates/sse-surface/src/climate.rs 4
+sheet crates/sse-surface/src/climate.rs 3
 sheet crates/sse-surface/src/composition.rs 4
 sheet crates/sse-surface/src/core.rs 4
-sheet crates/sse-surface/src/cover.rs 5
+sheet crates/sse-surface/src/cover.rs 3
 sheet crates/sse-surface/src/frames.rs 1
 sheet crates/sse-surface/src/giant_field.rs 7
 sheet crates/sse-surface/src/ice_ground.rs 2

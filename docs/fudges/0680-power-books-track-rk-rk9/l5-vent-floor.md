@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface vents.rs, base-surface `vents.floor_flux_w_m2`, `lava_j_kg`, `gas_share` (L5) | An active patera floor radiates at one mean flux, 300 W/m2, so its radius is the square root of P / (pi F); the plume's mass flux (for the air test) is 1% of the lava's mass at 2 MJ/kg | Loki's overturning lava lake, about 200 km across at about 1e13 W, gives that flux (Rathbun et al. 2002); the lava heat and gas share are round numbers for basaltic magma | Floor flux from the lake's crust age and overturn period; gas mass from the magma's sulphur and SO2 content | Stand-in (L5) |

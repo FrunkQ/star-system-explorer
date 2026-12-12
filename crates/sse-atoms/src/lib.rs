@@ -500,6 +500,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "ocean.freezing_point",
         "temperature at which the brine starts to freeze",
     ),
+    ("ocean.osmotic_coefficient", "how far a solution departs from ideal in lowering its solvent's activity (1: ideal)"),
+    ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
+    ("material.melting_point", "temperature at which a pure substance's solid melts"),
+    ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
     (
         "layer.thickness",
         "thickness of a layer, or depth within it",

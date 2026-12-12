@@ -11,7 +11,7 @@
 // - `sampleFaces` and `reliefNormal` are the processor twin of the GPU bake (texture-ladder-gpu.ts): bilinear inside
 //   a face, and the surface normal tilted by the real slope between neighbouring texels (Horn 1981's idea, on the
 //   sphere), so craters and ranges catch the light near the terminator where the sun grazes them.
-import { dustOf, groundStains, stainTexel, type StainHue } from "./stain-look.ts";
+import { channelsOf, dustOf, groundStains, stainTexel, type StainHue } from "./stain-look.ts";
 import { cubeDirection, edgeNoise, ROUGHNESS, say, SURFACE_COVERS as COVERS, sampleColour, type SurfaceTile, type Tier } from "../../ui-contract/src/index.ts";
 
 /** The kernel's samples along a tile's edge (atlas settings `tile_samples`: 256 on the sample Sol; read `tile.samples` where a tile is at hand). */
@@ -176,7 +176,7 @@ export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly Sta
         let c: readonly [number, number, number] = sampleColour(t, k, 1);
         if (ground.length && t.cover[k] === 0) {
           const one = new Uint8Array(c);
-          stainTexel(one, 0, ground, dustOf(t, k));
+          stainTexel(one, 0, ground, dustOf(t, k), channelsOf(t, k));
           c = [one[0]!, one[1]!, one[2]!];
         }
         tc[k * 3] = c[0];
