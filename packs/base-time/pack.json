@@ -430,8 +430,6 @@
      "max_steps": 400000,
      "row_share": 0.02,
      "gw_factor": 12.8,
-     "braking_scale": 5.83e-16,
-     "braking_mass_msun": [0.35, 1.25],
      "lock_period_days": 10.0,
      "driven_thermal_factor": 100.0,
      "donor_radius_exponent": 0.8,
@@ -560,7 +558,7 @@
      "runaway_greenhouse_flux": "Kopparapu et al. 2014 (ApJL 787, L29, table 1): runaway greenhouse at 1.107 times Earth's insolation for an Earth-mass planet round a Sun-like star (the 2013 paper's 1.06 was corrected there); 1.1 used as the point oceans are lost (Wolf and Toon 2015 find a stable moist state up to about 1.1)",
      "colours": "blackbody colour names by effective temperature (pack data, change freely)",
      "pollution_delay_myr": "Mustill et al. 2018 and Veras 2016: scattering onto white dwarfs begins within about 100 Myr of the planetary nebula and continues for Gyr",
-     "pairs": "GP3, the pair stepper (crates/sse-time/src/pair.rs, track BX): step sizes are numerics; kick_sigma_kms from Hobbs et al. 2005 (MNRAS 360, 974), a Maxwellian of 265 km/s in each direction, and a black hole's kick the neutron star's spread times kick_reference_msun over its own mass (the same momentum, a stand-in for fallback); gw_factor 64/5 (Peters 1964); braking_scale from Hurley, Tout and Pols 2002 eq. 50 (after Rappaport, Verbunt and Joss 1983), braking_mass_msun the masses with a convective envelope over a radiative core; type_ia_msun just below the Chandrasekhar mass; each field's meaning is in pair.rs. Stand-ins are in the fudge register rows on sse-time pair.rs (BX1 to BX4)",
+     "pairs": "GP3, the pair stepper (crates/sse-time/src/pair.rs, track BX): step sizes are numerics; kick_sigma_kms from Hobbs et al. 2005 (MNRAS 360, 974), a Maxwellian of 265 km/s in each direction, and a black hole's kick the neutron star's spread times kick_reference_msun over its own mass (the same momentum, a stand-in for fallback); gw_factor 64/5 (Peters 1964); magnetic braking's strength and mass range are left to the stepper's own defaults (pair.rs: Hurley, Tout and Pols 2002 eq. 50, after Rappaport, Verbunt and Joss 1983) until the matter sheet carries them; type_ia_msun just below the Chandrasekhar mass; each field's meaning is in pair.rs. Stand-ins are in the fudge register rows on sse-time pair.rs (BX1 to BX4)",
      "pair_rules": "GP3, the rule table at first contact (crates/sse-time/src/binary.rs): critical mass ratios from Hurley, Tout and Pols 2002 (MNRAS 329, 897, section 2.6.1 and eq. 57: 3 for main-sequence donors as BSE, 0.695 below 0.7 solar masses, 4 in the Hertzsprung gap, giant_x 0.3); 1.0 for a main-sequence donor onto a compact star (Claeys et al. 2014, table 2); common envelope alpha 1 and lambda 0.5 (Webbink 1984; de Kool 1990)",
      "white_dwarf": "B3a white dwarf surfaces (crates/sse-time/src/white_dwarf.rs): each value's source is in white_dwarf.sources"
     }

@@ -11,7 +11,7 @@ every companion stayed on the orbit it was born on.
 ## What changed
 - `TimeSettings` gains `pairs` (`PairSettings`) and `pair_rules` (`BinaryRules`), and the base-time pack carries
   both with their sources. The lone kick fields `kick_sigma_kms` and `kick_reference_msun` move into `pairs`, so
-  there is one kick. The shipped values are still the Rust defaults, as with white dwarfs and neutron stars. The ops
+  there is one kick. The shipped values are still the Rust defaults, as with white dwarfs and neutron stars. Magnetic braking's strength and mass range stay out of the pack and use the stepper's defaults: in the pack, the matter audit counts them as typed copies until the sheet carries them. The ops
   and `long_life` now read the stack's values.
 - `sse-time/src/aged_pairs.rs` `aged_stars` nests a formed system's stars as they were born, with each companion
   going round everything inside its orbit. It ages them to the system's age and returns each star now: its row, its

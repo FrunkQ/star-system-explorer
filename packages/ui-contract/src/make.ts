@@ -604,7 +604,7 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
         const se = num(a, "orbit.eccentricity");
         if (se !== undefined && a !== primary) out.push(f("eccentricity", "Eccentricity", se, undefined, srcOf(a, "orbit.eccentricity"), at("orbit.eccentricity")));
         const tr = num(a, "star.transfer_rate");
-        if (tr !== undefined && tr > 0) out.push(f("transfer_msun_yr", "Gas given", (tr * 365.25 * 86400) / M_SUN, "M☉/yr", srcOf(a, "star.transfer_rate")));
+        if (tr !== undefined && tr > 0) out.push(f("transfer_msun_yr", "Gas given", (tr * constant("yr_julian")) / M_SUN, "M☉/yr", srcOf(a, "star.transfer_rate")));
       } else {
         if (sma !== undefined) out.push(f("a_au", "Orbit", sma / AU_M, "AU", srcOf(a, "orbit.semi_major_axis"), at("orbit.semi_major_axis", AU_M)));
         const e = num(a, "orbit.eccentricity");
