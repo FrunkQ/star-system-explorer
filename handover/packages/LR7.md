@@ -31,17 +31,21 @@ coarser level holds its feet), it kept the height it was given and floated or sa
   out or pushed in). The lander is turned to its plane, each leg drawn to its pad, and its lamps follow the tilt. The
   stock legs' numbers are `STOCK_LEG` in lander-rest.ts (one source for the shape and its footing).
 - `gpu-surface.ts`: the shadow key no longer stringifies the ship's whole mesh (it re-sets as the lander re-settles).
-- Land (`Surface.svelte`): the touchdown is chosen once a landing on the drawn ground (afresh each frame until the ground
-  round the aim is baked), the walk starts three heights west of where it set down, and every frame the lander is
-  settled again on the drawn ground there, re-set only when that changes (a millimetre, a ten-thousandth of slope), so
-  its pads stay on what is drawn at every level of detail. A line top left says when the ground was hazardous
-  (`data-touchdown`); `data-lander-rest` is tilt|metres moved|level for tests. The lamps' cones look out from where it
+- Land (`Surface.svelte`): the touchdown is chosen on the drawn ground, and chosen again as finer ground is baked round
+  the aim (a skipped descent comes down on coarse ground first) until the walk leaves where it started or ten seconds
+  pass; a walk still at its start follows the spot. The walk starts three heights west of where it set down, and every
+  frame the lander is settled again on the drawn ground there, re-set only when that changes (a millimetre, a
+  ten-thousandth of slope), so its pads stay on what is drawn at every level of detail. A line on the walk pad says
+  when the ground was hazardous (`data-touchdown`), judged on how it rests now (`restedAt`); `data-lander-rest` is
+  tilt|metres moved|level for tests. The lamps' cones look out from where it
   stands. The GM's spot rides the landing (`LandingShow.rest`), so each seat stands it on the same spot and settles it
   on its own drawn ground.
 - Fudge register row `docs/fudges/0360-interface-and-player-views/lr7-lander-settles.md`.
 
 ## Checks
 
+`packages/renderer/test/surface-lander.test.ts`: the drawn lander's pads (three.js's own turn of the group and legs)
+are within a centimetre of a rippled 19° slope at two headings; red with the tilt and legs taken out.
 `packages/renderer/test/lander-rest.test.ts`: on a 10° slope at three headings every pad is within a millimetre of
 the ground (absolute); a bump is taken by the legs; a hole leaves a pad hanging and none under the ground; the tip
 angles; a too-steep aim moves to fit ground and says so; a fit aim stays silent; nowhere fit takes the least bad; a
@@ -55,5 +59,9 @@ seven of the nine go red.
 - The descent still flies to the aim; its last seconds do not fly the divert to the chosen spot (the camera rides the
   lander, so the change of place shows only as where it stands).
 - A ship's own landing gear, mass along its hull and certified slope (ship design); until then the fudge row.
+
+Headless look (software GL, Sol, stock capsule, midday): a Valles Marineris wall (-5.5, -73) set down 2.6 m west of
+the aim, which sloped 19°, standing at 14° on every foot; Gusev (-14.6, 175.4) level on its aim, no line. Screens in
+project files `sse4/handover-screens/LAND-screens/`. The real-GPU look on the trailer's own shot is owed.
 
 No golden change; no kernel change.

@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, settle, touchdown, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -645,8 +645,10 @@
   function toGround(pose?: LandingShow["pose"]) {
     const back = Math.max(12, 3 * landerH);
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
+    downAt = performance.now();
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
     walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x: at[0] - back, y: at[1], yaw: 0, pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    walkFrom = pose ? null : [walk.x, walk.y];
     phase = "down";
   }
   function dropGround() {
@@ -661,6 +663,7 @@
   function takeOff() {
     phase = "choose";
     touched = null;
+    restNow = null;
     touchedKey = "";
     scout = false;
     hover = null;
@@ -736,6 +739,11 @@
   // level baked, or a coarser one as the eye walks off), so its feet stay on what is drawn.
   let touched = $state<Touchdown | null>(null);
   let touchedKey = "";
+  /** When it came down (the page's clock), and how long its spot may still be chosen again on finer ground. */
+  let downAt = 0;
+  /** Where the walk started on coming down (null: at the GM's pose), to follow the spot while it is still being chosen. */
+  let walkFrom: [number, number] | null = null;
+  const TOUCHDOWN_SETTLE_MS = 10000;
   let restSet = "";
   let landerLamp: [number, number, number] = [0, 0, 0];
   let landerLit = false;
@@ -744,7 +752,9 @@
   /** Its tilt, how far it moved off the aim and the hazard level, for tests and the page's marks. */
   let restMark = $state("");
   const footing = $derived(landerShip ? shipFooting(landerShip.mesh) : STOCK_FOOTING);
-  const restWords = $derived(touched && !watching ? touchdownWords(touched) : "");
+  /** The touchdown judged on how it rests now (the same spot; the drawn ground under it may have sharpened since). */
+  let restNow = $state<Touchdown | null>(null);
+  const restWords = $derived(restNow && !watching ? touchdownWords(restNow) : "");
   const groundZ = (x: number, y: number) => groundAt(x, y).z;
   /**
    * The automatic touchdown (LR7): on the aim if the drawn ground there is fit for this lander, else the nearest fit
@@ -753,13 +763,23 @@
    */
   function touchdownNow(): Touchdown | null {
     if (!plan || !near || !site || landerH <= 0) return null;
-    const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${watching ? (show?.rest ?? "") : ""}`;
-    if (touched && touchedKey === key) return touched;
     const given = watching ? show?.rest : undefined;
-    const t = touchdown(footing, landerH, 0, given ?? [0, 0], groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN);
+    const aim: [number, number] = given ?? [0, 0];
+    const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${aim}`;
+    // Chosen again as finer ground is baked round the aim (a skipped descent lands on coarse ground first), until the
+    // walk leaves where it started or it has stood a few seconds; then kept, so it never wanders once walked to.
+    const lod = clip ? clip.levelAt(aim[0], aim[1]) : -1;
+    const moved = !walkFrom || walk.x !== walkFrom[0] || walk.y !== walkFrom[1];
+    const settled = performance.now() - downAt > (moved ? 0 : TOUCHDOWN_SETTLE_MS);
+    if (touched && touchedKey.startsWith(key) && (settled || touchedKey === `${key}|${lod}`)) return touched;
+    const t = touchdown(footing, landerH, 0, aim, groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN);
+    // A walk still where it started keeps the lander in frame when the spot is chosen again.
+    if (walkFrom && touched && walk.x === walkFrom[0] && walk.y === walkFrom[1]) {
+      walk = { ...walk, x: walk.x + t.rest.at_m[0] - touched.rest.at_m[0], y: walk.y + t.rest.at_m[1] - touched.rest.at_m[1] };
+      walkFrom = [walk.x, walk.y];
+    }
     touched = t;
-    // Kept once the drawn ground is baked round the aim; until then chosen afresh each frame on what is there.
-    touchedKey = clip && Number.isFinite(clip.heightAt(0, 0)) ? key : "";
+    touchedKey = lod >= 0 ? `${key}|${lod}` : "";
     return t;
   }
   /** A floodlamp's colour temperature (a warm white LED): a picture choice, fudge register "The lander on the ground". */
@@ -1518,8 +1538,9 @@
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
       if (r) landerAt = r.at_m;
       gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
-      const mark = r && td ? `${Math.round(r.tilt_deg * 10) / 10}|${Math.round(td.moved_m)}|${td.level}` : "";
-      if (mark !== restMark) restMark = mark;
+      const now = r && td ? restedAt(td, footing, r, landerH, TOUCHDOWN) : null;
+      const mark = now ? `${Math.round(now.rest.tilt_deg * 10) / 10}|${Math.round(now.moved_m)}|${now.level}` : "";
+      if (mark !== restMark) (restMark = mark), (restNow = now);
     }
     // The lamps (one light system): the star's lux at the top of the air over the drawing's unit there (the drawn
     // star colour's luminance), so a lamp's lumens come out as bright against this sky as they really are.
@@ -1827,7 +1848,6 @@
           {#each nearMarks as m (m.l.id)}<span class="quiet">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}
         </div>
       {/if}
-      {#if phase === "down" && restWords}<p class="touchdown {touched?.level}" data-touchdown={touched?.level}>{restWords}</p>{/if}
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
@@ -1844,6 +1864,7 @@
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
         <div class="walk" data-walk-pad>
+          {#if phase === "down" && restWords}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
           <button onpointerdown={() => press("ArrowUp", true)} onpointerup={() => press("ArrowUp", false)} onpointerleave={() => press("ArrowUp", false)} aria-label="Walk forward" data-walk-forward>▲</button>
           <button onpointerdown={() => press("ArrowDown", true)} onpointerup={() => press("ArrowDown", false)} onpointerleave={() => press("ArrowDown", false)} aria-label="Walk back">▼</button>
@@ -2025,14 +2046,9 @@
     font-variant-numeric: tabular-nums;
   }
   .touchdown {
-    position: absolute;
-    left: 8px;
-    top: 8px;
-    max-width: min(420px, 70%);
+    flex-basis: 100%;
     margin: 0;
     font-size: 0.85em;
-    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
-    padding: 4px 8px;
   }
   .walk {
     position: absolute;

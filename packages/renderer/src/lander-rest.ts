@@ -248,11 +248,7 @@ const badness = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLim
  */
 export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits): Touchdown {
   const aimed = settle(f, h_m, heading_deg, aim, ground);
-  const levelOf = (r: LanderRest): Touchdown["level"] => {
-    const limit = lim.tilt_share * r.tip_deg;
-    return !r.stands || r.tilt_deg > limit || hangs(f, r, h_m) ? "danger" : r.tilt_deg > 0.75 * limit ? "caution" : "ok";
-  };
-  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => ({ rest, aimed, moved_m, fit, down: !hangs(f, rest, h_m), aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0, level: levelOf(rest) });
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => restedAt({ rest, aimed, moved_m, fit, down: true, aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0, level: "ok" }, f, rest, h_m, lim);
   if (fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
   const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
   const reachM = lim.reach_heights * h_m;
@@ -275,6 +271,16 @@ export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, ai
   }
   const moved = Math.hypot(worst.at_m[0] - aim[0], worst.at_m[1] - aim[1]);
   return told(worst, moved, false);
+}
+
+/**
+ * A touchdown with the craft settled afresh at its spot (the drawn ground there sharpened or coarsened): the same choice
+ * of spot, judged on how it rests now.
+ */
+export function restedAt(t: Touchdown, f: LanderFooting, rest: LanderRest, h_m: number, lim: TouchdownLimits): Touchdown {
+  const limit = lim.tilt_share * rest.tip_deg;
+  const level = !rest.stands || rest.tilt_deg > limit || hangs(f, rest, h_m) ? "danger" : rest.tilt_deg > 0.75 * limit ? "caution" : "ok";
+  return { ...t, rest, down: !hangs(f, rest, h_m), level };
 }
 
 /** The words for where it set down (Land's line under the walk pad), or "" when it came down where aimed on fit ground. */
