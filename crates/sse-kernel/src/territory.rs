@@ -1,5 +1,5 @@
 //! OV3, territory on map layers (territory overlays design 4 and 11): the
-//! kernel's side of `hold`, `who_holds` and `holdings_in`.
+//! kernel's side of `hold` and `holdings`.
 //!
 //! A layer is a pack's `provides.other.overlays[]` entry with `areas`; the
 //! kernel reads its `by` (only `{relation: "holds"}` is read here; tag
