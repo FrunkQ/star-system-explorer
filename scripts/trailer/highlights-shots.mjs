@@ -46,7 +46,10 @@ export const SHOTS = [
     // nearby and our galaxy, closing in on the Sun's star cell and handing over to the system. It stops at each level
     // until "Go on" (Alex, 9 Dec: "a zoom between each level - and pause like now"); each stop gets its words.
     // Only the player's pictures show, on black; its own buttons, place line and words are hidden (ours replace them).
+    // The player draws a square picture on the page's cream ground: the ground goes black and its line (step buttons) is
+    // taken out of the layout, so the square sits centred on black rather than in cream bands.
     css: `html,body{background:#000 !important} body *{visibility:hidden !important} [data-journey-player],[data-journey-player] *{visibility:visible !important}
+      [data-journey-player]{background:#000 !important} [data-journey-player] > nav{display:none !important}
       [data-journey-go],[data-journey-back],[data-journey-wait],[data-journey-caption],[data-journey-width],[data-journey-step],:has(> [data-journey-step]),[data-journey-player] button{visibility:hidden !important}`,
     async prepare(page, ctx) {
       // The Sun's place in our galaxy, so the zoom closes in on it rather than stopping at the whole galaxy.

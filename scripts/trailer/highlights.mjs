@@ -89,6 +89,7 @@ async function markPicture(page) {
   }, box);
   return box;
 }
+const LIVE_CLEAN = `html,body{background:#000 !important} body *:not(:has(canvas)):not(canvas){opacity:0 !important} body *{cursor:none !important}`;
 /** Hide all but the marked picture, on black: the picture fills the film with nothing laid over it. */
 const ALONE = `html,body{background:#000 !important} body *{visibility:hidden !important; cursor:none !important}
   [data-trailer-picture],[data-trailer-picture] *{visibility:visible !important}`;
@@ -257,6 +258,9 @@ async function filmLive(page, s, ctx, dir) {
     }
     await cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
   });
+  // A live shot is the view's picture alone: everything laid over it (camera bar, panels, tooltips) goes see-through but
+  // stays pressable, since the shot's own camera work presses the view's buttons as it films.
+  if (live) await page.addStyleTag({ content: LIVE_CLEAN });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VIEW.width * 2, maxHeight: VIEW.height * 2, everyNthFrame: 1 });
   d.rolling();
   let failure = null;
