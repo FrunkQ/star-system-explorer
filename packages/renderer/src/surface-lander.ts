@@ -9,11 +9,12 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, Mesh, SphereGeometry, Vector3, DoubleSide, type Material } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { uniform, vec3, vec4 } from "three/tsl";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
+import { STOCK_LEG } from "./lander-rest.ts";
 
 /** A ship's own model for the ground: its mesh (x along the ship from the stern, metres) and each surface's albedo. */
 export interface LanderShip {
@@ -25,8 +26,12 @@ export interface LanderShip {
 export interface LanderPose {
   /** East and north of the site, metres. */
   at_m: [number, number];
-  /** The ground's height there, metres, from the patch (so it stands on the ground and does not float). */
+  /** Its pads' plane's height there, metres, on the drawn ground (lander-rest.ts `settle`; so it neither floats nor sinks). */
   ground_m: number;
+  /** That plane's rise per metre east and north (its tilt on the slope; absent: level). */
+  slope?: [number, number];
+  /** Each stock leg's pad below the lander's own plane, metres (+ let out downhill, − pushed in; lander-rest.ts `legs_m`). */
+  legs_m?: number[];
   /** Which way its front faces, degrees from north toward east. */
   heading_deg: number;
   /** Its height from pads to top, metres. */
@@ -61,7 +66,7 @@ export interface LanderOnGround {
 /** The stock shape's parts, in units of its height (pads at z 0, top at z 1). */
 const BODY = { r: 0.32, z0: 0.3, z1: 0.62 };
 const CABIN = { r: 0.2, z0: 0.62, z1: 0.88 };
-const LEG = { r: 0.022, foot: 0.52, pad: 0.07 };
+const LEG = STOCK_LEG;
 const LAMP_Z = 0.36;
 // The lamps' size and their light back on the hull are the landing's numbers (ui-contract landing.ts).
 const SPILL = LAMP_SPILL;
@@ -103,6 +108,20 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   add(new CylinderGeometry(CABIN.r * 0.7, CABIN.r, CABIN.z1 - CABIN.z0, 12), hullTrue, [0, 0, (CABIN.z0 + CABIN.z1) / 2], up);
   add(new BoxGeometry(0.16, 0.05, 0.12), legTrue, [0, CABIN.r * 0.85, (CABIN.z0 + CABIN.z1) / 2]);
   const lampPlaces: [number, number, number][] = [];
+  // Each leg and its pad, to let the leg out or in so its pad meets the ground (lander-rest.ts).
+  const legs: { leg: Mesh; pad: Mesh; top: Vector3; foot: Vector3; len: number }[] = [];
+  const setLegs = (give: readonly number[] | undefined, s: number) => {
+    legs.forEach((l, i) => {
+      const d = (give?.[i] ?? 0) / s;
+      const foot = l.foot.clone().setZ(l.foot.z - d);
+      const v = foot.clone().sub(l.top);
+      const len = v.length();
+      l.leg.position.copy(l.top).add(foot).multiplyScalar(0.5);
+      l.leg.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), v.normalize());
+      l.leg.scale.set(1, len / l.len, 1);
+      l.pad.position.set(foot.x, foot.y, LEG.pad * 0.15 - d);
+    });
+  };
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
     const c = Math.cos(a);
@@ -122,6 +141,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     stock.add(m);
     parts.push({ mesh: m, lit: legTrue });
     add(new CylinderGeometry(LEG.pad, LEG.pad, LEG.pad * 0.3, 10), legTrue, [foot.x, foot.y, LEG.pad * 0.15], up);
+    legs.push({ leg: m, pad: parts[parts.length - 1]!.mesh, top, foot, len });
     // A floodlamp on the body between each pair of legs, looking down and out.
     const b = a + Math.PI / 4;
     const lp: [number, number, number] = [Math.cos(b) * BODY.r * 1.09, Math.sin(b) * BODY.r * 1.09, LAMP_Z];
@@ -197,6 +217,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
 
   let pose: LanderPose | null = null;
   let look = "";
+  const tilt = new Quaternion();
+  /** The lander's own frame in the site's metres (for its lamps' places). */
+  const frame = new Matrix4();
   const paintFor = (l: string) => {
     for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
     for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
@@ -218,8 +241,13 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (!p) return;
       const s = p.height_m;
       group.scale.set(s, s, s);
-      // Heading from north toward east; the shape's front (the hatch) faces +y, north, at heading 0.
-      group.rotation.set(0, 0, (-p.heading_deg * Math.PI) / 180);
+      // Heading from north toward east; the shape's front (the hatch) faces +y, north, at heading 0; then tilted
+      // by the shortest turn from straight up to its plane's normal, as it settled (lander-rest.ts).
+      const [bx, by] = p.slope ?? [0, 0];
+      tilt.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-bx, -by, 1).normalize());
+      group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(tilt);
+      setLegs(p.legs_m, s);
+      frame.compose(new Vector3(p.at_m[0], p.at_m[1], p.ground_m), group.quaternion, new Vector3(s, s, s));
       const on = p.lights && !!p.lamp;
       uLamp.value.set(on ? p.lamp![0] : 0, on ? p.lamp![1] : 0, on ? p.lamp![2] : 0);
       // A ship's lamps keep their own size in metres, whatever the ship's length; on a hull longer than the stock
@@ -236,9 +264,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     },
     lamps() {
       if (!pose) return [];
-      const p = pose;
-      const t = (-p.heading_deg * Math.PI) / 180;
-      return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => [p.at_m[0] + (x * Math.cos(t) - y * Math.sin(t)) * p.height_m, p.at_m[1] + (x * Math.sin(t) + y * Math.cos(t)) * p.height_m, p.ground_m + z * p.height_m]);
+      return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
     },
     dispose() {
       dropOwn();

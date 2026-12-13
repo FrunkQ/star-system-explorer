@@ -193,6 +193,11 @@ export interface LandingShow {
   flight_s: number;
   fly_u?: number;
   pose?: LandingPose;
+  /**
+   * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep
+   * or rough for it), so every seat stands it on the same spot; each seat settles it on its own drawn ground there.
+   */
+  rest?: [number, number];
   /** The sun's hour angle in degrees (the Land screen's time of day). */
   hour_deg: number;
   /** The star's declination in the world's sky, in degrees (from its tilt and season). */
@@ -357,6 +362,13 @@ export const LAMP_DISC = 0.04;
  * (fudge register, "The lander on the ground": one spill for the whole ship, not each lamp's cone).
  */
 export const LAMP_SPILL = (Math.PI * LAMP_DISC * LAMP_DISC) / (2 * 0.25 * 0.25);
+/**
+ * What an automatic touchdown lands on (LR7, renderer lander-rest.ts `touchdown`): no steeper than this share of the
+ * craft's own static tip angle (the stock lander tips at 39°, so 16°; Apollo's LM was built for 12°, Phoenix and
+ * InSight for 15° to 16°), the rest kept for touchdown motion; and a divert of up to this many of its own heights from
+ * the aim to find such ground (fudge register, "The lander settles on the ground").
+ */
+export const TOUCHDOWN = { tilt_share: 0.4, reach_heights: 8 } as const;
 /** The hull's albedo (a light thermal finish), for the eye adapting to the lit hull. */
 export const LANDER_HULL_ALBEDO = 0.6;
 export function lampRadiance(height_m: number, host_lsun: number, orbit_m: number): number {
