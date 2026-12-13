@@ -245,7 +245,7 @@ try {
         const cors = { "access-control-allow-origin": "*", "access-control-expose-headers": "x-sse-sha256" };
         asked.push(r.request().url());
         if (r.request().url().endsWith("/file")) return r.fulfill({ status: 200, body: bytes, headers: { ...cors, "x-sse-sha256": sha } });
-        return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ sha256: sha, pack: { id: "sse.sol-today", version: "0.1.0" }, source: { site: "Explorers", title: "Sol today", url: link, creditChain: ["FrunkQ"] } }) });
+        return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ sha256: sha, pack: { id: "sse.sol-today", version: "0.1.0" }, source: { site: "Explorers", title: "History of spaceflight", url: link, creditChain: ["FrunkQ"] } }) });
       });
       const page = await context.newPage();
       collectErrors(page, errors);
@@ -264,7 +264,7 @@ try {
       await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
       await od.getByRole("button", { name: "Close", exact: true }).click();
       await go(page, "rollcall");
-      await page.waitForFunction(() => /Sol today/.test(document.querySelector("[data-rollcall]")?.textContent ?? ""), null, { timeout: 60000 });
+      await page.waitForFunction(() => /History of spaceflight/.test(document.querySelector("[data-rollcall]")?.textContent ?? ""), null, { timeout: 60000 });
       assert.deepEqual(errors, [], `page errors in ${engine}`);
       await browser.close();
       console.log(`rollcall e2e: ${engine} a fresh campaign fetches nothing; Sol today added from an Explorers link on request`);
