@@ -174,6 +174,12 @@ try {
   const shipLen = Number(await gm.locator("[data-surface]").getAttribute("data-lander-ship"));
   assert.ok(shipLen > 5 && shipLen < 2000, `Beowulf stands at its own length (${shipLen} m)`);
   assert.equal(Number(await pl.locator("[data-surface]").getAttribute("data-lander-ship")), shipLen, "the table draws the same ship");
+  // LR7: it rests on the drawn ground where it set down, tilted to it, on both screens.
+  for (const pg of [gm, pl]) {
+    await pg.waitForSelector("[data-surface][data-lander-rest]", { timeout: 15000 });
+    const tilt = Number((await pg.locator("[data-surface]").getAttribute("data-lander-rest")).split("|")[0]);
+    assert.ok(Number.isFinite(tilt) && tilt >= 0 && tilt < 90, `Beowulf stands settled on the ground (tilt ${tilt}°)`);
+  }
   // The first True frame on the landed surface links its shaders on the page's thread: on CI's software GPU that held
   // the page 25 s on the old draws and 32 to 35 s with a lava-tube rille by the site (its cave pieces add programs).
   // Owner's word (Alex, 13 Dec 2026, cmsg_01GfHXPYo5jriztTyorb19BHQNaaKoJXrmLoj6d7a3eoSC): this one press waits 60 s;

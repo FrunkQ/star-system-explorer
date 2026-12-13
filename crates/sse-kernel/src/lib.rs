@@ -29,6 +29,8 @@ mod budget_tests;
 mod budgets;
 mod caller;
 mod catalogue;
+#[cfg(test)]
+mod cave_tests;
 mod caves;
 #[cfg(test)]
 mod class_sample_tests;

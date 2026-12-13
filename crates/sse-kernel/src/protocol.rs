@@ -3020,47 +3020,33 @@ pub enum Request {
         withdraw: Option<bool>,
         at_s: i64,
     },
-    /// OV3: who holds a place (or a point drawn on a place: `point` is
-    /// `{frame, xy}`, in `body-latlon` or `galaxy-plane-pc`) on a layer at
-    /// `at_s` (absent: latest), seen by `audience` (absent: the GM), drawn
-    /// as `according_to` (an actor whose claims read as held). The answer
-    /// has `via` (held, inherited, rolled-up, rule), `divided` below a 0.6
-    /// share, the claims and influences there (`also`) and `why`.
-    #[op(
-        light,
-        reads,
-        answers = "who_held",
-        edge = "one place on one layer: its holdings, inherited and rolled up, linear in the layer's holdings"
-    )]
-    WhoHolds {
-        place: String,
-        layer: String,
-        #[serde(default)]
-        #[ts(optional)]
-        point: Option<HoldPoint>,
-        #[serde(default)]
-        #[ts(optional)]
-        at_s: Option<i64>,
-        #[serde(default)]
-        #[ts(optional)]
-        audience: Option<String>,
-        #[serde(default)]
-        #[ts(optional)]
-        according_to: Option<String>,
-    },
-    /// OV3: the answers for `bounds` and every place held, claimed or
-    /// influenced inside it on a layer, as `who_holds` gives them; with
-    /// `history`, also every holding there that started by `at_s`, with
-    /// `until_s` on those that ended (the ruler's border changes).
+    /// OV3, one command for the holdings of a layer (DR9a: `who_holds` and
+    /// `holdings_in` merged). Without `inside`: who holds `place` (or a
+    /// `point` drawn on it, `{frame, xy}` in `body-latlon` or
+    /// `galaxy-plane-pc`), as one answer, or none for bare paper. With
+    /// `inside`: the answers for `place` and every place held, claimed or
+    /// influenced inside it. Each answer has `via` (held, inherited,
+    /// rolled-up, rule), `divided` below a 0.6 share, the claims and
+    /// influences there (`also`) and `why`. At `at_s` (absent: latest),
+    /// seen by `audience` (absent: the GM), drawn as `according_to` (an
+    /// actor whose claims read as held). With `history`, also every holding
+    /// there that started by `at_s`, with `until_s` on those that ended (the
+    /// ruler's border changes).
     #[op(
         light,
         reads,
         answers = "holdings_listed",
-        edge = "every place held inside the bounds on one layer, linear in the layer's holdings (with history, every dated change)"
+        edge = "one place, or every place held inside it, on one layer: linear in the layer's holdings (with history, every dated change)"
     )]
-    HoldingsIn {
-        bounds: String,
+    Holdings {
+        place: String,
         layer: String,
+        #[serde(default)]
+        #[ts(optional)]
+        inside: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        point: Option<HoldPoint>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -6573,13 +6559,9 @@ pub enum Response {
         holding: serde_json::Value,
         record_hash: String,
     },
-    /// `who_holds`: the answer, or null for bare paper.
-    WhoHeld {
-        #[ts(type = "unknown")]
-        answer: serde_json::Value,
-    },
-    /// `holdings_in`: `holdings` are answers as `who_holds` gives them;
-    /// `changes` (with `history`) every holding there by date.
+    /// `holdings`: the answers, one per place (none for bare paper; only
+    /// `place` itself without `inside`); `changes` (with `history`) every
+    /// holding there by date.
     HoldingsListed {
         layer: String,
         #[ts(type = "unknown[]")]

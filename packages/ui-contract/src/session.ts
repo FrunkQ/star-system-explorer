@@ -353,7 +353,7 @@ export interface ViewSession {
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
   localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
-  /** One map layer's holdings under a place (kernel `holdings_in`, OV3): answers as `who_holds` gives them. */
+  /** One map layer's holdings under a place (kernel command `holdings` with `inside`, OV3): one answer per place held there. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
   planRoute(ask: import("./route.ts").RouteAsk): Promise<{ ok: true; plan: import("./route.ts").RoutePlan } | { ok: false; code: string; message: string }>;
@@ -2245,7 +2245,8 @@ export class Session implements ViewSession {
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "holdings_in", ...ask });
+    const { bounds, ...rest } = ask;
+    const r = await this.#call({ op: "holdings", inside: true, place: bounds, ...rest });
     return r.type === "holdings_listed" ? { ok: true, holdings: (r as unknown as { holdings: import("./overlay.ts").Holding[] }).holdings } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
