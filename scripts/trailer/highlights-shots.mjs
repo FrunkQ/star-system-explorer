@@ -301,10 +301,15 @@ export const SHOTS = [
     words: "Caves to find and explore",
     secs: 4,
     hash: (c) => worldLink(c, "body:2/body:0", "body"),
-    // Land arrives facing east at its lander (caves thread), so the move turns the eye left towards the opening north.
-    prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec),
+    // toCaveMouth lands 60 m west of a skylight (PR 1173), facing east with the lander between. Drone lifts the eye
+    // over the lander; a downward drag tilts the view down onto the pit (caves thread, 13 Dec).
+    async prepare(page, ctx, rec) {
+      await toCaveMouth(page, ctx, rec);
+      const drone = page.locator("[data-drone]").first();
+      if (await drone.count().catch(() => 0)) await drone.check({ timeout: 5000 }).catch(() => {});
+    },
     settleMs: 8000,
-    move: { drag: [-420, 0] },
+    move: { drag: [0, 220] },
   },
 ];
 
