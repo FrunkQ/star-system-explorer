@@ -1385,6 +1385,24 @@ pub enum Request {
         #[ts(optional)]
         seed: Option<String>,
     },
+    /// GP5: the flow between the stars of pairs as they are now, from their
+    /// facts and nothing else (no history): any pair, a hand-placed one
+    /// included. Each star's lobe fill comes from its radius against its
+    /// Roche lobe at periastron; a star overfilling its lobe passes gas at
+    /// its `transfer_msun_yr` (the facts' `star.transfer_rate`) or, without
+    /// one, the overflow block's rate. Answers as `pair_flow`, each star's
+    /// surface drawn out by its partner in `shapes`.
+    #[op(
+        light,
+        reads,
+        answers = "pair_flowed",
+        edge = "per pair: two lobe blocks, a surface of 1,200 directions, one stream and the feed's blocks"
+    )]
+    PairNow {
+        #[ts(type = "unknown[]")]
+        #[arg(code = "bad_pair")]
+        pairs: Vec<sse_time::flow::PairNow>,
+    },
     /// B3a: a white dwarf's surface at its ages (Myr from the star's birth):
     /// the star's birth `mass_msun`, `z` (the kernel's default when left out),
     /// its `address` (its draws are keyed by it) and an optional `belt`

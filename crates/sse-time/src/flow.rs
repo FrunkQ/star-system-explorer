@@ -104,6 +104,130 @@ fn rk4(mu: f64, s: [f64; 4], h: f64) -> [f64; 4] {
     o
 }
 
+/// GP5: a star's surface in its pair, the equipotential of the Roche
+/// potential its gas lies on (Kopal 1959), the star at the origin and its
+/// partner at (1, 0, 0) in units of the separation, the orbit turning about z
+/// and the star turning with it. A star well inside its lobe is nearly round;
+/// one filling it is drawn out to a point at the inner Lagrange point.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RocheShape {
+    /// Rows from the pole (+z) to the other pole, `lat + 1` of them; each
+    /// row `lon` radii going round from +x (towards the partner) to +y (the
+    /// way the orbit turns), in units of the separation.
+    pub lat: usize,
+    pub lon: usize,
+    pub radii: Vec<f64>,
+    /// The radius of a sphere of the same volume, in units of the separation.
+    pub equivalent: f64,
+    /// Its volume-equivalent radius over its Roche lobe's (1 when it fills
+    /// it; a star swollen past its lobe is drawn as the lobe, the rest of its
+    /// gas being the stream).
+    pub fill: f64,
+}
+
+/// Kopal's dimensionless Roche potential (larger is deeper) round a star of
+/// mass 1 at the origin with a partner of mass `q` at (1, 0, 0).
+fn roche_potential(q: f64, x: f64, y: f64, z: f64) -> f64 {
+    let r = m::sqrt(x * x + y * y + z * z);
+    let r2 = m::sqrt((x - 1.0) * (x - 1.0) + y * y + z * z);
+    1.0 / r + q * (1.0 / r2 - x) + 0.5 * (1.0 + q) * (x * x + y * y)
+}
+
+/// Rows and columns of a drawn Roche surface.
+pub const ROCHE_LAT: usize = 24;
+pub const ROCHE_LON: usize = 48;
+
+/// GP5: the surface of a star of mass ratio `q` (partner over the star) whose
+/// volume-equivalent radius is `fill` of its Roche lobe's (capped at 1).
+pub fn roche_shape(q: f64, fill: f64) -> RocheShape {
+    let (lat, lon) = (ROCHE_LAT, ROCHE_LON);
+    // The inner Lagrange point from this star: `inner_lagrange` measures
+    // from the fed star with the donor's share; here this star is the donor.
+    let mu = 1.0 / (1.0 + q);
+    let l1 = 1.0 - inner_lagrange(mu);
+    let crit = roche_potential(q, l1, 0.0, 0.0);
+    let dir = |i: usize, j: usize| {
+        let th = m::PI * i as f64 / lat as f64;
+        let ph = 2.0 * m::PI * j as f64 / lon as f64;
+        (m::sin(th) * m::cos(ph), m::sin(th) * m::sin(ph), m::cos(th))
+    };
+    // Along each direction the potential falls from infinity at the centre;
+    // the surface is where it first reaches `level`. Never past L1's
+    // distance (only the line to L1 reaches the saddle).
+    let surface = |level: f64| -> Vec<f64> {
+        let mut out = Vec::with_capacity((lat + 1) * lon);
+        for i in 0..=lat {
+            for j in 0..lon {
+                let (x, y, z) = dir(i, j);
+                let at = |r: f64| roche_potential(q, r * x, r * y, r * z);
+                let step = l1 / 40.0;
+                let mut hi = step;
+                while hi < l1 && at(hi) > level {
+                    hi += step;
+                }
+                let mut hi = hi.min(l1);
+                let mut lo = (hi - step).max(1e-9);
+                for _ in 0..50 {
+                    let mid = 0.5 * (lo + hi);
+                    if at(mid) > level {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                out.push(0.5 * (lo + hi));
+            }
+        }
+        out
+    };
+    // Volume from the radii, each row standing for its band of latitude.
+    let equivalent = |radii: &[f64]| {
+        let mut v = 0.0;
+        for i in 0..=lat {
+            let t0 = m::PI * (i as f64 - 0.5).max(0.0) / lat as f64;
+            let t1 = m::PI * (i as f64 + 0.5).min(lat as f64) / lat as f64;
+            let band = (m::cos(t0) - m::cos(t1)) * 2.0 * m::PI / lon as f64;
+            for j in 0..lon {
+                let r = radii[i * lon + j];
+                v += r * r * r / 3.0 * band;
+            }
+        }
+        m::cbrt(3.0 * v / (4.0 * m::PI))
+    };
+    let lobe = surface(crit);
+    let lobe_eq = equivalent(&lobe);
+    let want = fill.clamp(0.0, 1.0) * lobe_eq;
+    if fill >= 1.0 || want <= 0.0 {
+        return RocheShape {
+            lat,
+            lon,
+            equivalent: lobe_eq,
+            radii: lobe,
+            fill: 1.0,
+        };
+    }
+    // A smaller star lies on a deeper level: search the level that gives its
+    // volume (the volume falls as the level rises).
+    let (mut lo, mut hi) = (crit, crit + 1.0 / want.max(1e-6) * 4.0);
+    for _ in 0..36 {
+        let mid = 0.5 * (lo + hi);
+        if equivalent(&surface(mid)) > want {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let radii = surface(0.5 * (lo + hi));
+    let eq = equivalent(&radii);
+    RocheShape {
+        lat,
+        lon,
+        equivalent: eq,
+        radii,
+        fill: eq / lobe_eq,
+    }
+}
+
 /// Points kept along a stream.
 pub const STREAM_POINTS: usize = 48;
 
@@ -268,6 +392,11 @@ pub struct PairFlow {
     pub stream: Option<Stream>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accretion: Option<crate::pair::Accretion>,
+    /// GP5: each star's surface drawn out by its partner (`roche_shape`),
+    /// None for a pair acting as one body and for a white dwarf, neutron
+    /// star or black hole.
+    #[serde(default)]
+    pub shapes: [Option<RocheShape>; 2],
 }
 
 /// BX5: every pair's flow in `line` at `age_myr`.
@@ -337,7 +466,18 @@ fn walk(
                 l1_from_a_au: inner_lagrange(mu_b) * sep,
                 stream: None,
                 accretion: row.accretion.clone(),
+                shapes: [None, None],
             };
+            // GP5: a star with a surface to draw, shaped by its partner.
+            let shaped = |me: &crate::pair::SideRow, other: &crate::pair::SideRow| {
+                let compact = matches!(
+                    me.phase.as_str(),
+                    "pair" | "white dwarf" | "neutron star" | "black hole"
+                );
+                (!compact && other.phase != "pair" && me.lobe_fill > 0.0 && me.mass_msun > 0.0)
+                    .then(|| roche_shape(other.mass_msun / me.mass_msun, me.lobe_fill))
+            };
+            f.shapes = [shaped(a, b), shaped(b, a)];
             let donor = row.donor.as_deref();
             if row.transfer_msun_yr > 0.0 && a.phase != "pair" && b.phase != "pair" {
                 if let Some(d) = donor {
@@ -408,4 +548,145 @@ fn walk(
     for inner in &line.inner {
         walk(inner, age_myr, disc, read);
     }
+}
+
+/// GP5: one star of a pair as it is now (its facts), for [`flows_now`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StarNow {
+    pub address: String,
+    pub mass_msun: f64,
+    pub radius_rsun: f64,
+    pub phase: String,
+    /// The gas it is giving now, if the system's facts say
+    /// (`star.transfer_rate`), solar masses a year; else worked out from how
+    /// far it overfills its lobe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfer_msun_yr: Option<f64>,
+}
+
+/// GP5: a pair as it is now: its two stars and their orbit.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PairNow {
+    pub a: StarNow,
+    pub b: StarNow,
+    pub separation_au: f64,
+    #[serde(default)]
+    pub eccentricity: f64,
+}
+
+/// GP5: the flows of pairs as they are now, with no history: each star's
+/// lobe fill from its radius against its Roche lobe at periastron
+/// (`sse.orbit.roche_lobe`), and a star overfilling its lobe passing gas at
+/// the rate the facts give or, failing that, the overflow block's
+/// (`sse.orbit.overflow_rate`). Any pair, a hand-placed one included: slide
+/// a star close to a big one and the big one's gas begins to flow.
+pub fn flows_now(
+    pairs: &[PairNow],
+    disc: &dyn Fn(&DiscAsk) -> Option<Disc>,
+) -> Result<FlowRead, String> {
+    use crate::pair::{PairLine, PairRow, SideRow};
+    use sse_core::quantity::consts::{AU, DAY, G, GM_SUN, R_SUN};
+    let run = |id: &str, x: &[f64]| -> Result<f64, String> {
+        sse_physics::run(id, x)
+            .map(|v| v[0])
+            .map_err(|e| format!("{id}: {e}"))
+    };
+    let msun = GM_SUN / G;
+    let mut read = FlowRead {
+        age_myr: 0.0,
+        flows: vec![],
+        blocks: vec![
+            "sse.orbit.roche_lobe".into(),
+            "sse.orbit.overflow_rate".into(),
+        ],
+        stand_ins: vec![],
+        references: vec![],
+    };
+    for p in pairs {
+        if !(p.separation_au > 0.0 && p.a.mass_msun > 0.0 && p.b.mass_msun > 0.0) {
+            return Err("a pair needs two masses and a separation above 0".into());
+        }
+        let peri = p.separation_au * (1.0 - p.eccentricity.clamp(0.0, 0.99)) * AU;
+        let compact = |s: &StarNow| {
+            matches!(
+                s.phase.as_str(),
+                "white dwarf" | "neutron star" | "black hole"
+            )
+        };
+        let fill = |me: &StarNow, other: &StarNow| -> Result<f64, String> {
+            if compact(me) {
+                return Ok(0.0);
+            }
+            let lobe = run(
+                "sse.orbit.roche_lobe",
+                &[me.mass_msun / other.mass_msun, peri],
+            )?;
+            Ok(me.radius_rsun * R_SUN / lobe)
+        };
+        let (fa, fb) = (fill(&p.a, &p.b)?, fill(&p.b, &p.a)?);
+        // The donor: the star overfilling its lobe the more.
+        let (donor, df) = if fa >= fb { (&p.a, fa) } else { (&p.b, fb) };
+        let rate = if df >= 1.0 {
+            match donor.transfer_msun_yr {
+                Some(r) => r,
+                None => {
+                    run("sse.orbit.overflow_rate", &[donor.mass_msun * msun, df])? * 365.25 * DAY
+                        / msun
+                }
+            }
+        } else {
+            0.0
+        };
+        let side = |s: &StarNow, f: f64| SideRow {
+            address: s.address.clone(),
+            phase: s.phase.clone(),
+            mass_msun: s.mass_msun,
+            core_msun: 0.0,
+            radius_rsun: s.radius_rsun,
+            luminosity_lsun: 0.0,
+            teff_k: 0.0,
+            lobe_fill: f,
+        };
+        let total = p.a.mass_msun + p.b.mass_msun;
+        let period_days =
+            2.0 * m::PI * m::sqrt(m::pow(p.separation_au * AU, 3.0) / (G * total * msun)) / DAY;
+        let line = PairLine {
+            to_myr: 0.0,
+            rows: vec![PairRow {
+                age_myr: 0.0,
+                a: side(&p.a, fa),
+                b: Some(side(&p.b, fb)),
+                separation_au: p.separation_au,
+                eccentricity: p.eccentricity,
+                period_days,
+                transfer_msun_yr: rate,
+                donor: (rate > 0.0).then(|| donor.address.clone()),
+                lost_msun: 0.0,
+                apart: false,
+                accretion: None,
+            }],
+            events: vec![],
+            planets: vec![],
+            inner: vec![],
+            why: vec![],
+            stand_ins: vec![],
+            references: vec![],
+        };
+        let one = flows_at(&line, 0.0, disc);
+        for b in one.blocks {
+            if !read.blocks.contains(&b) {
+                read.blocks.push(b);
+            }
+        }
+        for st in one.stand_ins {
+            if !read.stand_ins.contains(&st) {
+                read.stand_ins.push(st);
+            }
+        }
+        if read.references.is_empty() {
+            read.references = one.references;
+        }
+        read.flows.extend(one.flows);
+    }
+    Ok(read)
 }

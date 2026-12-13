@@ -29,6 +29,13 @@ impl Kernel {
         systems::pair_flow(node, age_myr, z, seed, self.time.as_ref())
     }
 
+    pub(crate) fn pair_now(
+        &mut self,
+        args::PairNow { pairs }: args::PairNow,
+    ) -> Result<Response, Response> {
+        systems::pair_now(pairs)
+    }
+
     pub(crate) fn read_novae(
         &mut self,
         args::ReadNovae {

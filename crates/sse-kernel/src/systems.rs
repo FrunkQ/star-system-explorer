@@ -1220,7 +1220,7 @@ pub(crate) fn pair_flow(
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
-    use sse_time::flow::{flows_at, Disc, DiscAsk};
+    use sse_time::flow::flows_at;
     use sse_time::pair::*;
     if !(age_myr.is_finite() && age_myr >= 0.0) {
         return Err(err("bad_age", "age_myr must be an age of 0 or more"));
@@ -1242,46 +1242,56 @@ pub(crate) fn pair_flow(
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
-    // The disc round a fed star is the feed's (XO2): its edges, flows and
-    // light; its temperatures are the thin disc's law.
-    let disc = |ask: &DiscAsk| -> Option<Disc> {
-        use sse_light::feed::*;
-        let feed = describe(&FeedAsk {
-            mass_kg: ask.mass_kg,
-            radius_m: ask.radius_m,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
-            source: FeedSource::Companion {
-                rate_kg_s: ask.rate_kg_s,
-                separation_m: ask.separation_m,
-                donor_mass_kg: ask.donor_mass_kg,
-                donor: Some(ask.donor.clone()),
-            },
-        })
-        .ok()?;
-        let (r_in, r_out) = (feed.disc.inner_m, feed.disc.outer_m);
-        if r_out <= r_in {
-            return None;
-        }
-        let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
-        let au = sse_core::quantity::consts::AU;
-        Some(Disc {
-            inner_au: r_in / au,
-            inner_set_by: serde_json::to_value(feed.disc.inner_set_by)
-                .ok()?
-                .as_str()?
-                .to_string(),
-            outer_au: r_out / au,
-            hottest_k: t((49.0 / 36.0 * r_in).min(r_out)),
-            rim_k: t(r_out),
-            luminosity_w: feed.luminosity_w,
-            eddington_share: feed.eddington_share,
-            flows: serde_json::to_value(&feed.flows).ok()?,
-            blocks: feed.blocks.clone(),
-            stand_ins: feed.stand_ins.clone(),
-        })
-    };
-    let read = flows_at(&line, age_myr, &disc);
+    let read = flows_at(&line, age_myr, &feed_disc);
+    Ok(Response::PairFlowed {
+        flows: serde_json::to_value(read).expect("plain data"),
+    })
+}
+
+/// The disc round a fed star is the feed's (XO2): its edges, flows and
+/// light; its temperatures are the thin disc's law.
+fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
+    use sse_light::feed::*;
+    use sse_time::flow::Disc;
+    let feed = describe(&FeedAsk {
+        mass_kg: ask.mass_kg,
+        radius_m: ask.radius_m,
+        spin: 0.0,
+        magnetic_moment_a_m2: 0.0,
+        source: FeedSource::Companion {
+            rate_kg_s: ask.rate_kg_s,
+            separation_m: ask.separation_m,
+            donor_mass_kg: ask.donor_mass_kg,
+            donor: Some(ask.donor.clone()),
+        },
+    })
+    .ok()?;
+    let (r_in, r_out) = (feed.disc.inner_m, feed.disc.outer_m);
+    if r_out <= r_in {
+        return None;
+    }
+    let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
+    let au = sse_core::quantity::consts::AU;
+    Some(Disc {
+        inner_au: r_in / au,
+        inner_set_by: serde_json::to_value(feed.disc.inner_set_by)
+            .ok()?
+            .as_str()?
+            .to_string(),
+        outer_au: r_out / au,
+        hottest_k: t((49.0 / 36.0 * r_in).min(r_out)),
+        rim_k: t(r_out),
+        luminosity_w: feed.luminosity_w,
+        eddington_share: feed.eddington_share,
+        flows: serde_json::to_value(&feed.flows).ok()?,
+        blocks: feed.blocks.clone(),
+        stand_ins: feed.stand_ins.clone(),
+    })
+}
+
+/// GP5: the flow between the stars of pairs as they are now (op `pair_now`).
+pub(crate) fn pair_now(pairs: Vec<sse_time::flow::PairNow>) -> Out {
+    let read = sse_time::flow::flows_now(&pairs, &feed_disc).map_err(|e| err("bad_pair", e))?;
     Ok(Response::PairFlowed {
         flows: serde_json::to_value(read).expect("plain data"),
     })

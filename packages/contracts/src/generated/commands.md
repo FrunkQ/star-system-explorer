@@ -708,6 +708,18 @@ BX5: the flow between the stars of a pair at one of its ages (Myr since its birt
 | `z` | number | optional |  |
 | `seed` | text | optional |  |
 
+## `pair_now`
+
+GP5: the flow between the stars of pairs as they are now, from their facts and nothing else (no history): any pair, a hand-placed one included. Each star's lobe fill comes from its radius against its Roche lobe at periastron; a star overfilling its lobe passes gas at its `transfer_msun_yr` (the facts' `star.transfer_rate`) or, without one, the overflow block's rate. Answers as `pair_flow`, each star's surface drawn out by its partner in `shapes`.
+
+- light, reads; needs seat; settling
+- Answers: `pair_flowed`
+- Edge: per pair: two lobe blocks, a surface of 1,200 directions, one stream and the feed's blocks
+
+| argument | type | | what |
+|---|---|---|---|
+| `pairs` | list of PairNow | required |  |
+
 ## `read_white_dwarf`
 
 B3a: a white dwarf's surface at its ages (Myr from the star's birth): the star's birth `mass_msun`, `z` (the kernel's default when left out), its `address` (its draws are keyed by it) and an optional `belt` `{mass_me, onset_myr?}` scattered onto it. The answer is `sse_time::white_dwarf::WhiteDwarfRead`: its hydrogen layer and lineage, then per age the gas on top, the traces (rubble, dredged carbon, mixed hydrogen), the pressure and density where the light leaves and the class read off those facts.

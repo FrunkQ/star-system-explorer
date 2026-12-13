@@ -147,3 +147,38 @@ fn dump_cv_line() {
     );
     std::fs::write(std::env::var("DUMP").unwrap(), r.to_string()).unwrap();
 }
+
+/// GP5 (op `pair_now`): a hand-placed pair with no history. A Sun-like star
+/// slid to 0.02 au from a 10 Msun black hole fills its lobe, is drawn out
+/// toward the hole, and feeds a disc round it; a bad pair is refused.
+#[test]
+fn a_hand_placed_pair_feeds_from_its_facts_alone() {
+    let mut k = kernel();
+    let r = send(
+        &mut k,
+        json!({"op": "pair_now", "pairs": [{
+            "a": {"address": "u:h/sys:0/star:0", "mass_msun": 10.0, "radius_rsun": 0.0, "phase": "black hole"},
+            "b": {"address": "u:h/sys:0/star:1", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "separation_au": 0.02}]}),
+    );
+    assert_eq!(r["type"], "pair_flowed", "{r}");
+    let f = &r["flows"]["flows"][0];
+    assert!(num(&f["fill"][1]) > 1.0, "{f}");
+    assert!(f["shapes"][0].is_null());
+    assert_eq!(f["shapes"][1]["fill"], 1.0);
+    let s = &f["stream"];
+    assert_eq!(s["fed"], "u:h/sys:0/star:0");
+    assert!(num(&s["rate_msun_yr"]) > 0.0);
+    let d = &s["disc"];
+    assert!(num(&d["outer_au"]) > num(&d["inner_au"]), "{s}");
+    assert!(num(&d["hottest_k"]) > 1e6, "{d}");
+    let bad = send(
+        &mut k,
+        json!({"op": "pair_now", "pairs": [{
+            "a": {"address": "a", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "b": {"address": "b", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "separation_au": 0.0}]}),
+    );
+    assert_eq!(bad["type"], "error", "{bad}");
+    assert_eq!(bad["code"], "bad_pair", "{bad}");
+}

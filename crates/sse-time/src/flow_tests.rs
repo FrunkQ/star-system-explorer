@@ -70,3 +70,89 @@ fn show_streams() {
     let d = stream(0.3, 0.01, 0.3);
     println!("{d:?}");
 }
+
+/// GP5: a star filling its lobe has the lobe's volume (Eggleton 1983, to his
+/// stated 1 percent), reaches to the inner Lagrange point toward its partner,
+/// and is round when small.
+#[test]
+fn a_roche_surface_is_the_lobe_when_full_and_round_when_small() {
+    for q in [0.3, 1.0, 3.0] {
+        let full = roche_shape(q, 1.0);
+        let eggleton = sse_atoms::binary::roche_lobe(1.0 / q, 1.0);
+        assert!(
+            (full.equivalent / eggleton - 1.0).abs() < 0.015,
+            "q {q}: {} against Eggleton's {eggleton}",
+            full.equivalent
+        );
+        // Toward the partner on the equator (row lat/2, column 0).
+        let toward = full.radii[(full.lat / 2) * full.lon];
+        let l1 = 1.0 - inner_lagrange(1.0 / (1.0 + q));
+        assert!((toward / l1 - 1.0).abs() < 1e-3, "q {q}: {toward} {l1}");
+        let half = roche_shape(q, 0.5);
+        assert!((half.fill - 0.5).abs() < 0.01, "{}", half.fill);
+        let small = roche_shape(q, 0.1);
+        let (lo, hi) = small
+            .radii
+            .iter()
+            .fold((f64::MAX, 0.0f64), |(a, b), r| (a.min(*r), b.max(*r)));
+        assert!(hi / lo < 1.01, "q {q}: {lo} to {hi}");
+        // Drawn out toward its partner: the full lobe is longest along x.
+        assert!(toward > full.radii[0] * 1.3, "{toward} {}", full.radii[0]);
+    }
+}
+
+/// GP5: any pair, a hand-placed one included. A Sun-like star slid to 0.02 au
+/// from a 10 Msun black hole overfills its lobe: it is drawn out to the inner
+/// Lagrange point and its gas flows, at the overflow block's rate. Slid back
+/// out to 1 au it is round and gives nothing.
+#[test]
+fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
+    let pair = |sep: f64| PairNow {
+        a: StarNow {
+            address: "hole".into(),
+            mass_msun: 10.0,
+            radius_rsun: 0.0,
+            phase: "black hole".into(),
+            transfer_msun_yr: None,
+        },
+        b: StarNow {
+            address: "sun".into(),
+            mass_msun: 1.0,
+            radius_rsun: 1.0,
+            phase: "main sequence".into(),
+            transfer_msun_yr: None,
+        },
+        separation_au: sep,
+        eccentricity: 0.0,
+    };
+    let no_disc = |_: &DiscAsk| None;
+    let close = flows_now(&[pair(0.02)], &no_disc).expect("read");
+    let f = &close.flows[0];
+    assert!(f.fill[1] > 1.0, "{:?}", f.fill);
+    assert_eq!(f.fill[0], 0.0);
+    assert!(f.shapes[0].is_none());
+    let shape = f.shapes[1].as_ref().expect("the star's shape");
+    assert_eq!(shape.fill, 1.0);
+    let s = f.stream.as_ref().expect("a stream");
+    assert_eq!((s.donor.as_str(), s.fed.as_str()), ("sun", "hole"));
+    assert!(s.rate_msun_yr > 0.0, "{}", s.rate_msun_yr);
+    assert!(s.points_au.len() > 2);
+    let far = flows_now(&[pair(1.0)], &no_disc).expect("read");
+    let f = &far.flows[0];
+    assert!(f.fill[1] > 0.0 && f.fill[1] < 0.05, "{:?}", f.fill);
+    assert!(f.stream.is_none());
+    let round = f.shapes[1].as_ref().expect("shape");
+    assert!(round
+        .radii
+        .iter()
+        .all(|r| (r / round.radii[0] - 1.0).abs() < 0.01));
+    // The facts' own rate wins over the block's.
+    let mut given = pair(0.02);
+    given.b.transfer_msun_yr = Some(1e-8);
+    let g = flows_now(&[given], &no_disc).expect("read");
+    assert_eq!(
+        g.flows[0].stream.as_ref().expect("stream").rate_msun_yr,
+        1e-8
+    );
+    assert!(flows_now(&[pair(0.0)], &no_disc).is_err());
+}
