@@ -126,6 +126,12 @@ pub struct PairSettings {
     pub neutron_star: crate::neutron_star::NeutronStarSettings,
 }
 
+impl PairSettings {
+    pub fn is_default(&self) -> bool {
+        *self == PairSettings::default()
+    }
+}
+
 impl Default for PairSettings {
     fn default() -> Self {
         PairSettings {

@@ -1237,11 +1237,8 @@ pub(crate) fn pair_flow(
         age_myr,
         &[],
         &time.star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1301,8 +1298,8 @@ pub(crate) fn age_pair(
 ) -> Out {
     use sse_time::pair::*;
     let planets: Vec<PlanetIn> = planets.unwrap_or_default();
-    // The stack's time settings (its ageing star); the rule table and the
-    // pair settings are their defaults until they join the stack.
+    // The stack's time settings: its ageing star, the pair stepper's
+    // settings and the rule table at first contact (GP3).
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",
@@ -1316,11 +1313,8 @@ pub(crate) fn age_pair(
         to_myr,
         &planets,
         &star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1359,11 +1353,8 @@ pub(crate) fn read_novae(
         to_myr,
         &[],
         &time.star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &seed,
     )
     .map_err(|e| err("bad_pair", e))?;

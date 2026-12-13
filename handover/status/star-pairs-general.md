@@ -15,8 +15,8 @@ every system use it.
 ## Packages
 | Package | What | State |
 |---|---|---|
-| GP1 starting table | One table by primary mass in base-cosmology `stars.pairs` (Moe and Di Stefano 2017), read by formation and the galaxy fill; Rust copies gone | built, log `packages/GP1-GP2-starting-table-and-remnant-rule.md` |
-| GP2 remnant rule | Three blocks (core at death with metallicity, white dwarf mass, remnant from core), one door `sse-cosmos/src/death.rs` for every caller | built, same log |
-| GP3 pairs aged when opened | Every multiple system aged through `pair::age_node` when formed or opened, its result kept as the system's facts; `BinaryRules` and `PairSettings` from the base-time pack; unvisited map dots stay as drawn; a logged, non-gating Gaia scoreboard row | next |
+| GP1 starting table | One table by primary mass in base-cosmology `stars.pairs` (Moe and Di Stefano 2017), read by formation and the galaxy fill; Rust copies gone | PR 1170, log `packages/GP1-GP2-starting-table-and-remnant-rule.md` |
+| GP2 remnant rule | Three blocks (core at death with metallicity, white dwarf mass, remnant from core), one door `sse-cosmos/src/death.rs` for every caller | PR 1170, same log |
+| GP3 pairs aged when opened | Every multiple system aged through `pair::age_node` when formed or opened, its result kept as the system's facts; `BinaryRules` and `PairSettings` from the base-time pack; unvisited map dots stay as drawn; a logged, non-gating Gaia scoreboard row | built, log `packages/GP3-pairs-aged-when-opened.md` |
 | GP4 showcase pairs as data | X1 and a measured Cygnus X-1 described in a pack and run through GP1 to GP3, their feed from `pair_flow` | after GP3 |
 | GP5 drawing | Any close pair's donor stretched to its Roche shape, the stream from L1 and the disc, from the pair's state (BX8) | after GP3 |
