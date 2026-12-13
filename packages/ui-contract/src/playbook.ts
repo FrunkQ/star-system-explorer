@@ -5,6 +5,7 @@
 import { back, hold, holdCardFrom, lift, release, resolve, send, type Board, type Dest, type HoldCard } from "./board.ts";
 import { cardLabel } from "./holding.ts";
 import type { Bookmark } from "./bookmark.ts";
+import { travelOnScreens } from "./travelogue.ts";
 import { sendOf, type Shown } from "./seat.ts";
 import type { Json } from "./json.ts";
 
@@ -194,7 +195,9 @@ export function destOf(p: Preset): Dest {
 export function showOf(p: Preset, step: { show: { bookmark: string; layout?: string } }, bookmarks: readonly Bookmark[]): Shown | null {
   const b = bookmarks.find((x) => x.id === step.show.bookmark);
   // A send is the postcard (PV1): the bookmark's whole record goes, instrument, view style, lens and camera with it.
-  return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}) }) : null;
+  // A travelogue goes with its way of arriving (TL5): the screens zoom in when the GM presses Play.
+  const travel = b ? travelOnScreens(b) : null;
+  return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}), ...(travel ? { travel } : {}) }) : null;
 }
 
 /** Only words for the GM: nothing goes to any screen, so its button marks it read (4.3). */

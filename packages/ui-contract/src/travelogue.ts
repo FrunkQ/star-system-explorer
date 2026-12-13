@@ -6,6 +6,8 @@
 import { RUNGS, RUNG_INFO, RUNG_WORDS, ZOOM_IN_FROM, isCardFrom, isRung, oneSmoothZoom, rungDrawn, rungRank, type Approach, type ApproachPace, type ApproachStops, type LadderRung } from "./approach.ts";
 import { GLOBE_INSTRUMENT, type Bookmark, type ViewRecord } from "./bookmark.ts";
 import type { Pose } from "./pose.ts";
+import type { Board, Line } from "./board.ts";
+import type { Shown } from "./seat.ts";
 
 /** The word the product uses for a postcard that travels (Alex 13 Dec 2026, question 2). Everything is still a postcard. */
 export const TRAVELOGUE_WORD = "Travelogue";
@@ -128,4 +130,71 @@ export function travelLine(b: Pick<Bookmark, "travel" | "scale" | "site" | "inst
   const levels = RUNGS.filter((r) => rungRank(r) >= rungRank(a.from) && rungRank(r) <= end && rungDrawn(r)).length;
   const held = RUNGS.filter((r) => rungRank(r) > rungRank(a.from) && rungRank(r) < end && !rungDrawn(r)).map((r) => RUNG_INFO[r].words);
   return `${arriveWords(a, cardName)}: ${levels} levels, ${d.stops === "each" ? "stopping at each" : "one smooth zoom"}, ${d.pace}${held.length ? ` (${held.join(", ")} passed over)` : ""}`;
+}
+
+// --- dropped on a channel (TL5, design section 6) ------------------------------------------------------------------
+
+/** The way of arriving a travelogue takes to the players' screens: a zoom in from a level (a ride or a start at
+ * another card waits for TL2 and TL3, and those go as the card alone, a cut). */
+export function travelOnScreens(b: Pick<Bookmark, "travel">): Approach | null {
+  return arriveByOf(b).by === "zoom" ? (b.travel ?? null) : null;
+}
+
+/** The levels a players' screen draws a journey through by itself: the web, the galaxies nearby, our galaxy. Below
+ * that the screen fades onto the card (the chart room's System 3D, Globe and ground are not on players' screens yet). */
+export const SCREEN_RUNGS: readonly LadderRung[] = ["web", "cluster", "galaxy"];
+
+/** How a players' screen plays a sent travelogue: from which level and to which, or null when none of its levels is
+ * drawn there (a zoom in from the system: the screen fades onto the card when Play is pressed). */
+export function screenJourney(s: { travel?: Approach; scale?: string; selected?: string | null; instrument?: string; site?: unknown; world?: unknown; pose?: Pose | null }): { from: LadderRung; to: LadderRung } | null {
+  const t = s.travel;
+  if (!t || typeof t.from !== "string" || !isRung(t.from) || !SCREEN_RUNGS.includes(t.from)) return null;
+  const end = cardRung(s as Pick<ViewRecord, "scale" | "site" | "instrument" | "world" | "selected" | "pose">);
+  const to = SCREEN_RUNGS.filter((r) => rungRank(r) <= rungRank(end)).at(-1)!;
+  return rungRank(t.from) <= rungRank(to) ? { from: t.from, to } : null;
+}
+
+/** Which send a screen's ready report is about: the place and its way of arriving, not its words or freedom. */
+export function travelKey(s: { scope: string; selected?: string | null; pose?: unknown; travel?: Approach }): string {
+  const text = JSON.stringify([s.scope, s.selected ?? null, s.pose ?? null, s.travel ?? null]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36);
+}
+
+/** A screen's state for the travelogue it was sent: getting its levels ready, ready, or could not (it will fade). */
+export type ScreenReady = "getting" | "ready" | "failed";
+/** One light on the Switchboard: a screen and how ready it is for the travelogue on air ("waiting": no word yet). */
+export interface ReadyLight {
+  id: string;
+  name: string;
+  state: ScreenReady | "waiting";
+}
+/** The lights for the travelogue `key` (design 6.3): one per screen, from the last report each screen made about it. */
+export function readyLights(screens: readonly { id: string; name: string }[], reports: Readonly<Record<string, { key: string; state: ScreenReady }>>, key: string): ReadyLight[] {
+  return screens.map((s) => {
+    const r = reports[s.id];
+    return { id: s.id, name: s.name, state: r && r.key === key ? r.state : "waiting" };
+  });
+}
+/** The Play line under the lights: how many screens are ready, in words. */
+export function readyWords(lights: readonly ReadyLight[]): string {
+  const ready = lights.filter((l) => l.state === "ready").length;
+  if (!lights.length) return "No screens are joined: Play starts it when they are.";
+  if (ready === lights.length) return lights.length === 1 ? "The screen is ready." : `All ${lights.length} screens are ready.`;
+  return `${ready} of ${lights.length} screens ready: a screen not ready when you press Play starts on what it has and catches up.`;
+}
+
+/** Every travelogue on the board that waits for Play (a send with a way of arriving and no `play`). */
+export function waitingTravel(b: Board): Shown[] {
+  const lines = Object.values(b.lines).filter((l): l is Line => !!l && !l.held);
+  return [...b.over, ...lines.map((l) => l.source)].filter((s) => "scope" in s && !!s.travel && s.play === undefined);
+}
+/** Play (design 6.3): every travelogue waiting on the board starts, on every screen of its channel together. `n` names
+ * this Play, so a screen that hears the same send again does not start it twice. */
+export function playTravel(b: Board, n: number): Board {
+  const go = (s: Shown): Shown => ("scope" in s && s.travel && s.play === undefined ? { ...s, play: n } : s);
+  const lines: Board["lines"] = {};
+  for (const [k, l] of Object.entries(b.lines) as [keyof Board["lines"], Line | undefined][]) if (l) lines[k] = { ...l, source: go(l.source) };
+  return { ...b, over: b.over.map(go), lines };
 }

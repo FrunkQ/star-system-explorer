@@ -12,6 +12,8 @@
 -->
 <script lang="ts">
   import FillScreen from "./FillScreen.svelte";
+  import Journey from "./journey/Journey.svelte";
+  import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
@@ -289,6 +291,7 @@
             return Promise.reject(new Error(sceneErrors[0]));
           }
           audience = audienceOf(seat);
+          mayChart = seat.authority === "gm";
           lens = seat.lens ?? null;
           seatLabel = seat.label;
           mayAsk = seat.may_send.includes("set_value");
@@ -388,6 +391,29 @@
   });
   // Words sent with what is shown (PB6): a card over the picture until the GM takes them back or the player puts it away.
   const sayWords = $derived(shown && "scope" in shown && shown.say ? shown.say : "");
+  // A travelogue sent to the table (TL5, travelogues design 6): the screen gets its levels ready behind a cover, tells
+  // the GM how ready it is, and when the GM presses Play zooms in (the levels it draws: the web, the galaxies nearby,
+  // our galaxy) and fades onto the place. Below the galaxy it fades straight onto the place. Played once per send.
+  const travelSent = $derived(shown && "scope" in shown && shown.travel ? shown : null);
+  const travelId = $derived(travelSent ? travelKey(travelSent) : "");
+  // The upper levels are read from the universe's galaxies, which only the GM's machine charts (session.ts homeGalaxy,
+  // haloCell): a players' seat fades onto the place until it may read them for a journey it was sent.
+  let mayChart = $state(false);
+  const travelWay = $derived(travelSent && mayChart ? screenJourney(travelSent) : null);
+  let travelEnded = $state("");
+  const travelling = $derived(!!travelSent && travelEnded !== travelId && !isSealed);
+  function travelReady(state: "getting" | "ready" | "failed") {
+    if (travelId && replicaRef instanceof PlayerReplica) replicaRef.ready(screenId, travelId, state);
+  }
+  // A send with no level this screen draws is ready at once; Play fades it in.
+  $effect(() => {
+    if (!travelling || travelWay) return;
+    untrack(() => travelReady("ready"));
+    if (travelSent?.play !== undefined) {
+      const id = travelId;
+      setTimeout(() => (travelEnded = id), 600);
+    }
+  });
   let sayHidden = $state("");
   // The dial (PV1): how much of this screen is the player's. Watch takes no input but sound.
   const freedom = $derived(shown && "scope" in shown ? (shown.freedom ?? DEFAULT_FREEDOM) : DEFAULT_FREEDOM);
@@ -604,6 +630,13 @@
       {/if}
     </section>
   {/if}
+  {#if travelling && travelSent}
+    {#if travelWay && cardSession}
+      {#key travelId}<Journey session={cardSession} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
+    {:else}
+      <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
+    {/if}
+  {/if}
   {#if scene && !bare}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
   <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {audience} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
 </div>
@@ -614,6 +647,19 @@
 <FilterChain {layers} />
 
 <style>
+  .travel-wait {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    background: #000;
+    color: #ccc;
+    transition: opacity 0.6s ease;
+  }
+  .travel-wait.going {
+    opacity: 0;
+  }
   :global(html, body) {
     margin: 0;
     background: var(--sse-ground);

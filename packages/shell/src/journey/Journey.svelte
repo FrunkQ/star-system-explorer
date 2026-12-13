@@ -47,6 +47,8 @@
     film = false,
     room = null,
     end = undefined,
+    play = undefined,
+    onready = undefined,
     onclose,
   }: {
     session: ViewSession;
@@ -61,6 +63,10 @@
     room?: JourneyRoom | null;
     /** Where it ends: the card's camera as a width and a line of sight. */
     end?: { width_m: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
+    play?: number;
+    /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
+    onready?: (state: "getting" | "ready" | "failed") => void;
     onclose: () => void;
   } = $props();
 
@@ -246,6 +252,19 @@
   // The room's padding (8 px a side) is inside its client size: the square fits within it, never past the window.
   const side = $derived(Math.max(0, Math.min(box, boxH) - 16));
 
+  // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
+  const readyNow = $derived<"getting" | "ready" | "failed">(failed ? "failed" : allReady ? "ready" : "getting");
+  $effect(() => {
+    const r = readyNow;
+    untrack(() => onready?.(r));
+  });
+  let played: number | undefined;
+  $effect(() => {
+    const p = play;
+    if (p === undefined || p === played || !plan) return;
+    played = p;
+    untrack(() => t === 0 && !done && goOn());
+  });
   function goOn() {
     if (!plan) return;
     if (done) return void ((t = 0), (released = 0), (playing = true));

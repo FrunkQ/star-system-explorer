@@ -28,11 +28,13 @@ export function tablePort(share: Share, live: () => Shown, seatCtx?: SeatContext
         waiting: st.waiting.length,
         cards: share.cards,
         ...(st.problem ? { problem: st.problem } : {}),
+        ...(share.travel() ? { travel: share.travel()! } : {}),
       };
     },
     act: (f) => share.act(f),
     undo: () => share.undo(),
     redo: () => share.redo(),
+    play: () => share.play(),
     start: () => share.start(live()),
     links: (role) => share.links(role),
     live,
