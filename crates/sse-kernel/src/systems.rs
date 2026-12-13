@@ -240,6 +240,110 @@ pub(crate) fn read_light(
     })
 }
 
+/// GP4: a showcase pair of stars, pack data (base-cosmology
+/// `stars.showcase_pairs`): its two stars and orbit as they are now, and how
+/// its hole is seen. What feeds the hole is the pair's own flow (`pair_now`),
+/// never a stated rate.
+#[derive(serde::Deserialize)]
+struct ShowcasePair {
+    address: String,
+    name: String,
+    #[serde(default)]
+    about: Option<String>,
+    /// The fed star (a black hole) and its partner.
+    hole: sse_time::flow::StarNow,
+    donor: sse_time::flow::StarNow,
+    period_days: f64,
+    #[serde(default)]
+    eccentricity: f64,
+    viewer: ShowcaseViewer,
+}
+
+#[derive(serde::Deserialize)]
+struct ShowcaseViewer {
+    distance_pc: f64,
+    tilt_deg: f64,
+}
+
+/// The Black holes view's bodies: the pack's showcase pairs, each fed by its
+/// partner as the pair's state gives, then the design's two galactic holes
+/// (`sse_light::scenario::fixtures`, a quasar and a starved nucleus). The
+/// light crate's own stellar column stays only as its tests' reference.
+fn black_hole_fixtures() -> Result<Vec<sse_light::paths::PathsAsk>, String> {
+    use sse_core::quantity::consts::{AU, DAY, G};
+    use sse_light::feed::FeedSource;
+    let cosmology = sse_physics::settings("cosmology")
+        .ok_or("no pack in the stack provides cosmology settings")?;
+    let rows = serde_json::to_value(&cosmology)
+        .map_err(|e| e.to_string())?
+        .pointer("/stars/showcase_pairs")
+        .cloned()
+        .unwrap_or(serde_json::Value::Array(vec![]));
+    let rows: Vec<ShowcasePair> =
+        serde_json::from_value(rows).map_err(|e| format!("stars.showcase_pairs: {e}"))?;
+    let msun = sse_physics::constant_or_base("M_sun").ok_or("no M_sun")?;
+    let pc = sse_physics::constant_or_base("pc").ok_or("no pc")?;
+    let mut out = vec![];
+    for r in rows {
+        // The orbit from its period (Kepler's third law).
+        let total = (r.hole.mass_msun + r.donor.mass_msun) * msun;
+        let p = r.period_days * DAY;
+        let pi = sse_core::math::PI;
+        let sep_m = sse_core::math::cbrt(G * total * p * p / (4.0 * pi * pi));
+        let pair = sse_time::flow::PairNow {
+            a: r.hole.clone(),
+            b: r.donor.clone(),
+            separation_au: sep_m / AU,
+            eccentricity: r.eccentricity,
+        };
+        let read = sse_time::flow::flows_now(&[pair], &feed_disc)
+            .map_err(|e| format!("{}: {e}", r.address))?;
+        let flow = read.flows.first();
+        let fill = flow.map_or(0.0, |f| f.fill[1]);
+        let feed = flow
+            .and_then(|f| f.stream.as_ref())
+            .map(|s| FeedSource::Companion {
+                rate_kg_s: s.rate_msun_yr * msun / (365.25 * DAY),
+                separation_m: sep_m,
+                donor_mass_kg: r.donor.mass_msun * msun,
+                donor: Some(format!("{} overflowing its lobe", r.donor.address)),
+            });
+        let mut about = r.about.unwrap_or_default();
+        if feed.is_none() {
+            about.push_str(&format!(
+                " Its partner fills {:.0} percent of its lobe and passes no gas over it; the wind it is fed by waits for the massive-star winds block (fudge register F-GP3).",
+                fill * 100.0
+            ));
+        }
+        out.push(sse_light::paths::PathsAsk {
+            address: r.address,
+            name: Some(r.name),
+            mass_kg: r.hole.mass_msun * msun,
+            radius_m: 0.0,
+            spin: 0.0,
+            magnetic_moment_a_m2: 0.0,
+            feed,
+            viewer: sse_light::paths::Viewer {
+                distance_m: r.viewer.distance_pc * pc,
+                tilt_deg: r.viewer.tilt_deg,
+            },
+            about: Some(about.trim().to_string()),
+        });
+    }
+    let showcase = out.len();
+    out.extend(
+        sse_light::scenario::fixtures()
+            .into_iter()
+            .filter(|f| f.address != "fixture/stellar-hole"),
+    );
+    // The first showcase pair leads, as the view's first pick; the rest follow the galactic holes.
+    if showcase > 1 {
+        let rest: Vec<_> = out.drain(1..showcase).collect();
+        out.extend(rest);
+    }
+    Ok(out)
+}
+
 /// Light near a mass (XO2, XO3): design 3.4's fixtures or given bodies.
 pub(crate) fn read_light_paths(
     fixture: Option<&str>,
@@ -251,7 +355,7 @@ pub(crate) fn read_light_paths(
         (_, Some(list)) => ("given".to_string(), list),
         (Some("black-holes"), None) => (
             "fixture:black-holes".to_string(),
-            sse_light::scenario::fixtures(),
+            black_hole_fixtures().map_err(bad)?,
         ),
         (f, None) => {
             return Err(bad(format!(

@@ -182,3 +182,39 @@ fn a_hand_placed_pair_feeds_from_its_facts_alone() {
     assert_eq!(bad["type"], "error", "{bad}");
     assert_eq!(bad["code"], "bad_pair", "{bad}");
 }
+
+/// GP4: the Black holes view's showcase pairs are pack data fed by their
+/// own flow: X1's partner overfills its lobe and feeds its hole a disc;
+/// Cygnus X-1's measured partner sits just inside its lobe, so no gas
+/// crosses (its wind feeds it, which waits for the winds block) and the
+/// view says how full its lobe is.
+#[test]
+fn the_showcase_pairs_are_fed_by_their_own_flow() {
+    let mut k = crate::Kernel::new();
+    let r = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-time/pack.json"), pack("packs/base-cosmology/pack.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        json!({"op": "read_light_paths", "fixture": "black-holes"}),
+    );
+    assert_eq!(r["type"], "light_paths_read", "{r}");
+    let paths = r["paths"].as_array().unwrap();
+    let by = |a: &str| {
+        paths
+            .iter()
+            .find(|p| p["address"] == a)
+            .unwrap_or_else(|| panic!("no {a}"))
+    };
+    assert_eq!(paths[0]["address"], "fixture/stellar-hole");
+    let x1 = by("fixture/stellar-hole");
+    assert!(!x1["feed"].is_null(), "{x1}");
+    let cyg = by("fixture/cygnus-x-1");
+    assert!(cyg["feed"].is_null(), "{cyg}");
+    let about = cyg["about"].as_str().unwrap();
+    assert!(about.contains("fills 9"), "{about}");
+    assert!(paths.iter().any(|p| p["address"] == "fixture/quasar"));
+    assert_eq!(paths.len(), 4);
+}

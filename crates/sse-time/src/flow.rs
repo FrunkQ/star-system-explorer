@@ -206,7 +206,8 @@ pub fn roche_shape(q: f64, fill: f64) -> RocheShape {
         let h = 1e-6;
         let slope = |x: f64, y: f64, z: f64| {
             let d = |dx: f64, dy: f64, dz: f64| {
-                (roche_potential(q, x + dx, y + dy, z + dz) - roche_potential(q, x - dx, y - dy, z - dz))
+                (roche_potential(q, x + dx, y + dy, z + dz)
+                    - roche_potential(q, x - dx, y - dy, z - dz))
                     / (2.0 * h)
             };
             let (gx, gy, gz) = (d(h, 0.0, 0.0), d(0.0, h, 0.0), d(0.0, 0.0, h));
