@@ -64,4 +64,7 @@ generated jets - that is what we ask for"; "We err on phyics if less pecaticular
 - A neutron star with radius 0 in its facts launches like a hole. SS 433's jet is drawn at 0.58 c against 0.26 c
   observed. A heated face is drawn brighter, not bluer. There is no jet in visible light or X-ray, which is honest:
   jets are mostly radio.
+- The Black holes view draws no jet. It ray-traces the hole and disc tens of gravitational radii across, while the
+  jet's drawing lives on the whole-body scale (parsecs). Drawing the jet's base there needs the jet's launch region
+  in its light-path shader: a gap, not a small change.
 - Next, as the coordinator listed: the shared contact envelope and the radiation-corrected lobe.
