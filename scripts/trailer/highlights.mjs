@@ -89,7 +89,23 @@ async function markPicture(page) {
   }, box);
   return box;
 }
-const LIVE_CLEAN = `html,body{background:#000 !important} body *:not(:has(canvas)):not(canvas){opacity:0 !important} body *{cursor:none !important}`;
+// Only the largest canvas (marked afresh as views change, see liveMark) and what holds it; a panel with its own small
+// canvas (the side globe) is see-through too.
+const LIVE_CLEAN = `html,body{background:#000 !important} body *:not(:has([data-trailer-live])):not([data-trailer-live]){opacity:0 !important} body *{cursor:none !important}`;
+const liveMark = () => {
+  const mark = () => {
+    let best = null;
+    let area = 0;
+    for (const c of document.querySelectorAll("canvas")) {
+      const q = c.getBoundingClientRect();
+      if (q.width * q.height > area) ((area = q.width * q.height), (best = c));
+    }
+    for (const c of document.querySelectorAll("[data-trailer-live]")) if (c !== best) c.removeAttribute("data-trailer-live");
+    best?.setAttribute("data-trailer-live", "");
+  };
+  mark();
+  globalThis.__trailerLive = setInterval(mark, 30);
+};
 /** Hide all but the marked picture, on black: the picture fills the film with nothing laid over it. */
 const ALONE = `html,body{background:#000 !important} body *{visibility:hidden !important; cursor:none !important}
   [data-trailer-picture],[data-trailer-picture] *{visibility:visible !important}`;
@@ -219,7 +235,7 @@ async function filmPicture(page, s, dir) {
  * Its length is however long it filmed; its words and their times go in clips/<id>.json for the cut. */
 async function filmScripted(page, s, dir) {
   let box = { x: 0, y: 0, width: VIEW.width, height: VIEW.height };
-  if (s.css) await page.addStyleTag({ content: s.css });
+  const shotCss = s.css ? await page.addStyleTag({ content: s.css }) : null;
   await page.mouse.move(VIEW.width - 2, VIEW.height - 2);
   await page.evaluate(() => globalThis.ssePictureTime?.hold());
   let i = 0;
@@ -248,8 +264,12 @@ async function filmScripted(page, s, dir) {
     },
     // From here the view's picture alone; called before the first frame, the film is that picture's box (later, the
     // window stays the frame, since every frame of a clip is one size).
+    // The shot's own css goes first: it hides the page, and a hidden canvas is never found as the picture (the Grand
+    // Zoom went black at its hand-over to the system). The new view may take a moment to draw: keep filming meanwhile.
     alone: async () => {
-      const marked = await markPicture(page);
+      await shotCss?.evaluate((el) => el.remove()).catch(() => {});
+      let marked = null;
+      for (let k = 0; k < 5 * fps && !(marked = await markPicture(page)); k++) await shoot();
       if (!marked) return;
       await page.addStyleTag({ content: ALONE });
       if (!i) box = marked;
@@ -297,7 +317,10 @@ async function filmLive(page, s, ctx, dir) {
   });
   // A live shot is the view's picture alone: everything laid over it (camera bar, panels, tooltips) goes see-through but
   // stays pressable, since the shot's own camera work presses the view's buttons as it films.
-  if (live) await page.addStyleTag({ content: LIVE_CLEAN });
+  if (live) {
+    await page.evaluate(liveMark);
+    await page.addStyleTag({ content: LIVE_CLEAN });
+  }
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VIEW.width * 2, maxHeight: VIEW.height * 2, everyNthFrame: 1 });
   d.rolling();
   let failure = null;
