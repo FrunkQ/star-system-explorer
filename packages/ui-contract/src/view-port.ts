@@ -7,7 +7,7 @@
 // its own offers a fixed one (`fixedPort`) or none. Each view answers for itself only: its own camera, its own
 // pictures and the reads it asked for to draw them. Kernel reads in flight are the drive door's to combine.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import type { Pose } from "./pose.ts";
+import type { Pose, Vec3 } from "./pose.ts";
 
 /**
  * How settled a view is, from least to most:
@@ -51,6 +51,10 @@ export interface ViewPort {
   still(o: { width: number; height: number }): Promise<PortStill | null>;
   /** Told each change of camera (at most once a frame); returns the unsubscribe. */
   onpose(cb: (pose: Pose | null) => void): () => void;
+  /** Where a thing is drawn, metres in the frame the camera is about now (`pose().about`, its centre the origin); null
+   * where it is not drawn here. Lets a journey aim at a world from anywhere in its system (GZ3). Absent: the view does
+   * not say. */
+  where?(address: string): Vec3 | null;
 }
 
 /** A view whose camera is fixed (a lineup, a gallery): it reports where it looks and refuses to be moved. */
@@ -88,6 +92,7 @@ export function portHost(): { port: ViewPort; attach(inner: ViewPort | null): vo
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    where: (a) => inner?.where?.(a) ?? null,
   };
   return {
     port,

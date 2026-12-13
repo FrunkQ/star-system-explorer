@@ -232,6 +232,8 @@ jobs:
       - run: node tests/ui/heat.e2e.mjs --screens ui-screens
       # The grand zoom, first part (GZ8): the cosmic web down to the galaxies nearby, one picture, the place line as progress.
       - run: node tests/ui/journey.e2e.mjs --screens ui-screens/journey
+      # Travelogues (TL4, GZ3): a postcard's Arrive by row, and its zoom in from the system on the chart room's own screens.
+      - run: node tests/ui/travelogue.e2e.mjs --screens ui-screens/travelogue
       # The ship builder (CM14a): a catalogue ship opened as parts, stretched and clipped, a plan's budgets, 3D, the kernel's verdicts.
       - run: node tests/ui/ship-builder.e2e.mjs --screens ui-screens/ship-builder
       # Ship manifest and crew (track MC): aboard, life support, Known to, pictures, fuel and the ship's log.
