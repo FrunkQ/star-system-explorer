@@ -133,6 +133,12 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
     assert!(f.shapes[0].is_none());
     let shape = f.shapes[1].as_ref().expect("the star's shape");
     assert_eq!(shape.fill, 1.0);
+    // Weakest at the inner Lagrange point (toward the hole, row lat/2,
+    // column 0), where the pulls cancel; the pole is the reference.
+    let tip = shape.gravity[(shape.lat / 2) * shape.lon];
+    assert!(tip < 0.1, "{tip}");
+    assert_eq!(shape.gravity[0], 1.0);
+    assert!(shape.gravity.iter().all(|g| *g < 1.3));
     let s = f.stream.as_ref().expect("a stream");
     assert_eq!((s.donor.as_str(), s.fed.as_str()), ("sun", "hole"));
     assert!(s.rate_msun_yr > 0.0, "{}", s.rate_msun_yr);

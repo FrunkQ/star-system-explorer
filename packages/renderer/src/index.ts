@@ -252,3 +252,5 @@ export { LOOP_MAX_S, loopLength, rowLat, windAt, windTable, type WindTable } fro
 export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, rowMeans, sampleAt } from "./settle-kit-cpu.ts";
 export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
 export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
+// GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
+export { darkeningExponent, discRings, DISC_RINGS, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, type DiscRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead } from "./pair-look.ts";

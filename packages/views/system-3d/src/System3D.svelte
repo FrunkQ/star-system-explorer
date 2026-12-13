@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -45,6 +45,7 @@
     trueLook = false,
     surfaces = new Map(),
     plumes = new Map(),
+    pairs = [],
     aurorae = new Map(),
     airs = new Map(),
     umbras = new Map(),
@@ -109,6 +110,9 @@
     surfaces?: ReadonlyMap<string, TrueTexture>;
     /** True look: each world's plume facts by body id (the kernel's surface record, plumes.ts), when it has any. */
     plumes?: ReadonlyMap<string, PlumeFacts>;
+    /** GP5: the flows between the system's close stars as they are now (kernel `pair_now`): each star's shape drawn out
+     * by its partner, the stream between them and the disc it feeds (renderer pair-look.ts). */
+    pairs?: readonly PairFlowRead[];
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
@@ -1401,6 +1405,26 @@
     halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan };
     return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
+  // GP5: a star's shape in its pair, its mesh made once per shape (pair-look.ts), framed toward its partner.
+  const rocheMeshes = new Map<object, ReturnType<typeof rocheMesh> & { key: string }>();
+  let rocheCount = 0;
+  function rocheOf(b: Body3D) {
+    for (const p of pairs) {
+      const side = p.a === b.id ? 0 : p.b === b.id ? 1 : null;
+      const shape = side === null ? null : p.shapes?.[side];
+      if (!shape || shape.fill < 0.3) continue;
+      const partner = side === 0 ? p.b : p.a;
+      if (!byId(partner)) continue;
+      let m = rocheMeshes.get(shape);
+      if (!m) {
+        if (rocheMeshes.size > 32) rocheMeshes.clear();
+        rocheMeshes.set(shape, (m = { ...rocheMesh(shape, b.t_k ?? 5800), key: `roche:${b.id}:${++rocheCount}` }));
+      }
+      const f = pairFrame(relOf(b.id), relOf(partner), [0, 0, 1]);
+      return { radius: f.scale, roche: m, frame: frameAxes(f) };
+    }
+    return null;
+  }
   let faceDrawn = "";
   let faceWho = "";
   // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
@@ -1613,8 +1637,25 @@
           const a = airs.get(b.id);
           const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
           const shade = emit === undefined && !isStar ? shadeOf(b) : null;
+          // GP5: a star drawn out by its partner is drawn as its shape, to the pair's own scale (its size against the
+          // drawn separation is its true size against the real one), wearing its face.
+          const drawnOut = face && trueBand === "visible" && !far ? rocheOf(b) : null;
+          if (drawnOut) return { id: b.id, rel: relOf(b.id), radius: drawnOut.radius, selected: b.id === selection, ...look, roche: drawnOut.roche, frame: drawnOut.frame };
           return { id: b.id, rel: relOf(b.id), radius, ring: !far && (b.mark?.ring ?? false), selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
         };
+      // GP5: the stream and disc of each pair passing gas, in the visible band, both stars in the frame.
+      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number] }[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], discs: [] };
+      if (trueBand === "visible" && !mag) {
+        const inFrame = new Set(shown.map((x) => x.id));
+        for (const p of pairs) {
+          const st = p.stream;
+          if (!st || !inFrame.has(st.fed) || !inFrame.has(st.donor)) continue;
+          const f = pairFrame(relOf(st.fed), relOf(st.donor), [0, 0, 1]);
+          const donorK = byId(st.donor)?.t_k ?? 5800;
+          pairLooks.flows.push(streamLine(st, f, p.separation_au, donorK));
+          if (st.disc) pairLooks.discs.push(discRings(st.disc, f, p.separation_au, donorK));
+        }
+      }
       // The frame's own bodies, then the rest of the system behind them.
       const items = [...shown.map(trueItem), ...rest.map((r) => trueItem(r.b))];
       return {
@@ -1624,6 +1665,8 @@
           rings: [...(hud && orbitLines ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
+          ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
+          ...(pairLooks.discs.length ? { discs: pairLooks.discs } : {}),
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
           ground,
           light: lightFor(),

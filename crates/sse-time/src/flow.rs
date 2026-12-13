@@ -123,6 +123,12 @@ pub struct RocheShape {
     /// it; a star swollen past its lobe is drawn as the lobe, the rest of its
     /// gas being the stream).
     pub fill: f64,
+    /// Each surface point's pull (gravity and the turning frame's outward
+    /// push, the potential's slope) over the pole's, in the order of
+    /// `radii`: 0 at the inner Lagrange point of a full lobe. A star is
+    /// dimmer where it is weaker (von Zeipel 1924; Lucy 1967).
+    #[serde(default)]
+    pub gravity: Vec<f64>,
 }
 
 /// Kopal's dimensionless Roche potential (larger is deeper) round a star of
@@ -194,6 +200,29 @@ pub fn roche_shape(q: f64, fill: f64) -> RocheShape {
         }
         m::cbrt(3.0 * v / (4.0 * m::PI))
     };
+    // The potential's slope at each surface point (central differences),
+    // over the pole's.
+    let pull = |radii: &[f64]| -> Vec<f64> {
+        let h = 1e-6;
+        let slope = |x: f64, y: f64, z: f64| {
+            let d = |dx: f64, dy: f64, dz: f64| {
+                (roche_potential(q, x + dx, y + dy, z + dz) - roche_potential(q, x - dx, y - dy, z - dz))
+                    / (2.0 * h)
+            };
+            let (gx, gy, gz) = (d(h, 0.0, 0.0), d(0.0, h, 0.0), d(0.0, 0.0, h));
+            m::sqrt(gx * gx + gy * gy + gz * gz)
+        };
+        let mut g = Vec::with_capacity(radii.len());
+        for i in 0..=lat {
+            for j in 0..lon {
+                let r = radii[i * lon + j];
+                let (x, y, z) = dir(i, j);
+                g.push(slope(r * x, r * y, r * z));
+            }
+        }
+        let pole = g[0].max(1e-300);
+        g.iter().map(|v| v / pole).collect()
+    };
     let lobe = surface(crit);
     let lobe_eq = equivalent(&lobe);
     let want = fill.clamp(0.0, 1.0) * lobe_eq;
@@ -202,6 +231,7 @@ pub fn roche_shape(q: f64, fill: f64) -> RocheShape {
             lat,
             lon,
             equivalent: lobe_eq,
+            gravity: pull(&lobe),
             radii: lobe,
             fill: 1.0,
         };
@@ -223,6 +253,7 @@ pub fn roche_shape(q: f64, fill: f64) -> RocheShape {
         lat,
         lon,
         equivalent: eq,
+        gravity: pull(&radii),
         radii,
         fill: eq / lobe_eq,
     }
