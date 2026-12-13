@@ -514,3 +514,4 @@ fn pack_settings_are_the_defaults_and_golden_holds() {
     assert_eq!(cp.galaxy.rings, crate::rings::RingParams::default());
     crate::golden::check("galaxy.json", &crate::scenario::galaxy_golden());
 }
+

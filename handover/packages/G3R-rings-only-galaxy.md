@@ -99,3 +99,20 @@ forming stars (was 64; Wetzel, Tollerud and Weisz 2015: nearly all).
 
 Also closed: C/O (0.35 to 0.44) with a prompt carbon channel from massive stars (Boyea, Johnson and
 Weinberg 2025 best fit; see rings.rs yield_cn_cc).
+
+## 13 Dec: what the Milky Way checks and the metals have in common (measured)
+
+Alex 13 Dec: fix every red on this branch, one PR. Two measurements decide the order.
+
+- **An early-forming halo alone does not make a Milky Way.** At 1.0 to 1.3e12, moving formation earlier (Correa
+  shift -0.9 to +0.3) moves stars from 2.2 to 6.0e10, but today's star formation stays 3.3 to 4.0 a year and gas
+  2.0 to 2.4e10 (Milky Way 1.65 a year, about 1.2e10 gas). So a Milky Way-like home by stars fixes the stars, not the
+  supernova rate, the Sun's sky or the glow.
+- **Today's star formation and the flat metals share one cause: the winds.** Henriques 2015's loading (about 7 at
+  this mass) returns its gas within 0.3 Gyr, so the disc is fed about seven times its star formation in recycled,
+  metal-rich gas. Tried: Muratov et al. 2015's FIRE loading (2.9 (1+z)^1.3 (V_c/60)^-1, ^-3.3 below 60 km/s). The
+  metals come right (gradient -0.030, the Sun's age-mates -0.04, solar gas 4.57 Gyr ago at 6 kpc), but stars form
+  faster (Milky Way mass: 6.7 a year) and 1e11 haloes make 2.7 times Behroozi's stars. Reverted.
+- Next: the winds package. The loading must be one published law at every mass, and the radio mode's one fitted
+  number refitted with it (fudge row 0330). It is checked against the stellar-to-halo relation, the cosmic star
+  formation history, the mass-metallicity relation and the gradient together, then the Milky Way-like home.
