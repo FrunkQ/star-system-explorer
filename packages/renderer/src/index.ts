@@ -253,4 +253,4 @@ export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, r
 export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
 export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
-export { darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, type DiscRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead } from "./pair-look.ts";
+export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, JET_SEGMENTS, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, streamLine, visibleOver, windGlow, type DiscRead, type JetRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead, type ThickRead } from "./pair-look.ts";

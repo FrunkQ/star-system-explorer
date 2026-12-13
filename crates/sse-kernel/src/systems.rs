@@ -296,7 +296,7 @@ fn black_hole_fixtures() -> Result<Vec<sse_light::paths::PathsAsk>, String> {
             separation_au: sep_m / AU,
             eccentricity: r.eccentricity,
         };
-        let read = sse_time::flow::flows_now(&[pair], &feed_disc)
+        let read = sse_time::flow::flows_now(&[pair], &pair_settings(None), &feed_disc)
             .map_err(|e| format!("{}: {e}", r.address))?;
         let flow = read.flows.first();
         let fill = flow.map_or(0.0, |f| f.fill[1]);
@@ -582,7 +582,7 @@ pub(crate) fn read_shadow_light(
         base = sse_reference::Reference::base();
         &base
     };
-    let table = sse_light::table::LightTable::base();
+    let table = light_table();
     let mut out = vec![];
     for (i, a) in items.iter().enumerate() {
         let bad = |e: String| err("bad_shadow", format!("item {i}: {e}"));
@@ -1028,7 +1028,7 @@ pub(crate) fn read_photometry(stars: Vec<serde_json::Value>, bands: Vec<String>)
         #[serde(flatten)]
         sight: Sight,
     }
-    let table = sse_light::LightTable::base();
+    let table = light_table();
     let pb = bands_of(&table, &bands).map_err(|e| err("bad_photometry", e))?;
     let mut out = vec![];
     for (n, v) in stars.into_iter().enumerate() {
@@ -1182,7 +1182,7 @@ pub(crate) fn read_light_curve(
     };
     let seed = sse_core::Seed::from_text(seed.unwrap_or("sse4"));
     let set = sse_activity::Settings::default();
-    let table = sse_light::LightTable::base();
+    let table = light_table();
     let vis = table.band("visible").map(|b| (b.from_m, b.to_m));
     let visible = |r_m: f64, t_k: f64| -> Option<f64> {
         let (a, b) = vis?;
@@ -1365,14 +1365,22 @@ pub(crate) fn pair_flow(
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
-    let read = flows_at(&line, age_myr, &feed_disc);
+    let read = flows_at(
+        &line,
+        age_myr,
+        sse_time::flow::Around::of(&time.pair_settings()).map_err(|e| err("bad_pair", e))?,
+        &feed_disc,
+    );
     Ok(Response::PairFlowed {
         flows: serde_json::to_value(read).expect("plain data"),
     })
 }
 
 /// The disc round a fed star is the feed's (XO2): its edges, flows and
-/// light; its temperatures are the thin disc's law.
+/// light; its temperatures are the thin disc's law, its rim warmed by the
+/// inner disc's light (`sse.light.neighbour_heating`, grazing at the rim's
+/// own flaring); thick past the limit and with jets where a flow launches
+/// them (GP6).
 fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     use sse_light::feed::*;
     use sse_time::flow::Disc;
@@ -1395,6 +1403,51 @@ fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     }
     let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
     let au = sse_core::quantity::consts::AU;
+    let strength = |k: FlowKind| {
+        feed.flows
+            .iter()
+            .find(|f| f.kind == k)
+            .map_or(0.0, |f| f.strength)
+    };
+    // Light leaving evenly (the hot flow's and the thick disc's) and the thin
+    // disc's own, which leaves from its faces.
+    let thin_w =
+        strength(FlowKind::Thin) * ask.rate_kg_s * feed.efficiency * sse_light::C * sse_light::C;
+    let round_w = (feed.luminosity_w - thin_w).max(0.0);
+    // The rim's own heat, then warmed: the inner disc's light strikes the
+    // rim's flared face at about 2/7 of its height over its radius (Chiang
+    // and Goldreich 1997), the height from the gas's sound speed over its
+    // orbital speed there.
+    let rim_own = t(r_out);
+    let cs = sse_core::math::sqrt(constant("k_B")? * rim_own.max(1.0) / (0.6 * constant("m_p")?));
+    let vk = sse_core::math::sqrt(sse_core::quantity::consts::G * ask.mass_kg / r_out);
+    let h = cs / vk;
+    let rim = sse_physics::run(
+        "sse.light.neighbour_heating",
+        &[rim_own, round_w + thin_w * 2.0 * h, r_out, 2.0 / 7.0 * h],
+    )
+    .map_or(rim_own, |v| v[0]);
+    let table = light_table();
+    let jet = jet(
+        &feed,
+        ask.mass_kg,
+        Surroundings {
+            density_kg_m3: ask.around.density_kg_m3,
+            sound_m_s: ask.around.sound_m_s,
+        },
+        ask.feeding_s,
+        &table,
+    )
+    .ok()
+    .flatten();
+    let mut blocks = feed.blocks.clone();
+    blocks.push("sse.light.neighbour_heating".into());
+    let mut stand_ins = feed.stand_ins.clone();
+    if let Some(j) = &jet {
+        blocks.push("sse.outflow.jet".into());
+        blocks.push("sse.outflow.jet_reach".into());
+        stand_ins.extend(j.stand_ins.iter().cloned());
+    }
     Some(Disc {
         inner_au: r_in / au,
         inner_set_by: serde_json::to_value(feed.disc.inner_set_by)
@@ -1403,18 +1456,44 @@ fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
             .to_string(),
         outer_au: r_out / au,
         hottest_k: t((49.0 / 36.0 * r_in).min(r_out)),
-        rim_k: t(r_out),
+        rim_k: rim,
         luminosity_w: feed.luminosity_w,
         eddington_share: feed.eddington_share,
         flows: serde_json::to_value(&feed.flows).ok()?,
-        blocks: feed.blocks.clone(),
-        stand_ins: feed.stand_ins.clone(),
+        round_w,
+        thin_w,
+        rim_own_k: rim_own,
+        thick: feed
+            .thick
+            .as_ref()
+            .and_then(|t| serde_json::to_value(t).ok()),
+        jet: jet.as_ref().and_then(|j| serde_json::to_value(j).ok()),
+        blocks,
+        stand_ins,
     })
 }
 
+/// GP6: the pair stepper's settings, from the stack's time settings, or the
+/// ones in force when none are handed over, or the shipped defaults.
+fn pair_settings(time: Option<&sse_time::epoch::TimeSettings>) -> sse_time::pair::PairSettings {
+    if let Some(t) = time {
+        return t.pair_settings();
+    }
+    sse_physics::settings("time")
+        .and_then(|v| serde_json::to_value(&v).ok())
+        .and_then(|v| serde_json::from_value::<sse_time::epoch::TimeSettings>(v).ok())
+        .map(|t| t.pair_settings())
+        .unwrap_or_default()
+}
+
 /// GP5: the flow between the stars of pairs as they are now (op `pair_now`).
-pub(crate) fn pair_now(pairs: Vec<sse_time::flow::PairNow>) -> Out {
-    let read = sse_time::flow::flows_now(&pairs, &feed_disc).map_err(|e| err("bad_pair", e))?;
+pub(crate) fn pair_now(
+    pairs: Vec<sse_time::flow::PairNow>,
+    time: Option<&sse_time::epoch::TimeSettings>,
+) -> Out {
+    let set = pair_settings(time);
+    let read =
+        sse_time::flow::flows_now(&pairs, &set, &feed_disc).map_err(|e| err("bad_pair", e))?;
     Ok(Response::PairFlowed {
         flows: serde_json::to_value(read).expect("plain data"),
     })
@@ -1567,4 +1646,15 @@ pub(crate) fn read_neutron_star(
     Ok(Response::NeutronStarRead {
         neutron_star: serde_json::to_value(r).expect("plain data"),
     })
+}
+
+/// The light table the pair reads draw with: one place it is taken (the
+/// shipped table, until the light door gives this file the one in force).
+fn light_table() -> sse_light::LightTable {
+    sse_light::LightTable::base()
+}
+
+/// A constant of the sheet in force (the shipped one outside a call).
+fn constant(id: &str) -> Option<f64> {
+    sse_physics::constant_or_base(id)
 }

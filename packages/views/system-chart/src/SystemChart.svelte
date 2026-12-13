@@ -25,7 +25,7 @@
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead } from "../../../renderer/src/index.ts";
+  import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
@@ -1351,7 +1351,11 @@
     const out = new Map<string, Map<string, number>>();
     if (!lightReads) return out;
     const radii = new Map(bodies3d.filter((b) => b.radius_m).map((b) => [b.id, b.radius_m!]));
-    for (const band of wholeBands) out.set(band, wholeBodyLevels(lightReads.reads, radii, band));
+    // GP6: each pair's jets are one more body on the same scale, their light the kernel's (pair-look.ts jetLights).
+    const jets = jetLights(pairFlows.flows);
+    for (const [k, r] of jets.radii) radii.set(k, r);
+    const reads = [...lightReads.reads, ...(jets.reads as BodyLightRead[])];
+    for (const band of wholeBands) out.set(band, wholeBodyLevels(reads, radii, band));
     return out;
   });
   // PC2 through the port (step E): the 3D camera, a pose in metres about the centred world, kept on the workspace for

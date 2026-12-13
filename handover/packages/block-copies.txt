@@ -79,8 +79,6 @@ sse.star.nova_ignition crates/sse-atoms/src/binary.rs
 sse.star.nova_ignition crates/sse-time/src/pair.rs
 sse.star.nova_peak crates/sse-atoms/src/binary.rs
 sse.star.nova_peak crates/sse-time/src/pair.rs
-sse.star.thermal_timescale crates/sse-atoms/src/binary.rs
-sse.star.thermal_timescale crates/sse-time/src/pair.rs
 sse.star.white_dwarf_burning crates/sse-atoms/src/binary.rs
 sse.star.white_dwarf_burning crates/sse-time/src/pair.rs
 sse.surface.ice_share_from_density crates/sse-atoms/src/ice_ground.rs

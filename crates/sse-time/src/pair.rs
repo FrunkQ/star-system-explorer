@@ -120,6 +120,12 @@ pub struct PairSettings {
     pub neutron_star_radius_km: f64,
     /// BX4: the share of rest energy a black hole's disc gives off.
     pub black_hole_efficiency: f64,
+    /// GP6: the gas a pair sits in, which its jets push into, when nothing
+    /// says otherwise: hydrogen atoms per m³ and its sound speed, m/s (the
+    /// warm neutral medium, about one atom per cm³ at about 8,000 K: Ferrière
+    /// 2001, Rev. Mod. Phys. 73, 1031).
+    pub surroundings_h_m3: f64,
+    pub surroundings_sound_m_s: f64,
     /// B3d: a neutron star's birth and size, for one a companion spins up.
     /// The kernel passes the base-time pack's `time.neutron_star`.
     #[serde(skip)]
@@ -157,6 +163,8 @@ impl Default for PairSettings {
             type_ia_msun: 1.38,
             neutron_star_radius_km: 12.0,
             black_hole_efficiency: 0.1,
+            surroundings_h_m3: 1e6,
+            surroundings_sound_m_s: 1e4,
             neutron_star: crate::neutron_star::NeutronStarSettings::default(),
         }
     }
@@ -620,6 +628,42 @@ fn orbit_losses(
     set: &PairSettings,
     braking: &mut bool,
 ) -> (f64, f64) {
+    let mut sides = [Side::default(); 2];
+    for k in 0..2 {
+        let n = s[k].now(t);
+        sides[k] = Side {
+            mass: s[k].mass,
+            radius_rsun: n.radius_rsun,
+            // A bare core has no braking wind.
+            envelope: if s[k].bare.is_some() {
+                0.0
+            } else {
+                convective_envelope(s[k].mass, n.phase, set)
+            },
+        };
+    }
+    orbit_loss_rates(&sides, a, set, braking)
+}
+
+/// GP6: what the orbit's losses need of one star: its mass and radius (solar)
+/// and its convective envelope over a radiative core (solar; 0 for none).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Side {
+    pub mass: f64,
+    pub radius_rsun: f64,
+    pub envelope: f64,
+}
+
+/// BX3 and GP6: the orbit's losses from the two stars as they are, the one
+/// path the stepper and a pair read as it is now (`giving_now`) share:
+/// gravitational waves always, magnetic braking from each tidally locked star
+/// with a convective envelope over a radiative core.
+pub(crate) fn orbit_loss_rates(
+    s: &[Side; 2],
+    a: f64,
+    set: &PairSettings,
+    braking: &mut bool,
+) -> (f64, f64) {
     let (m1, m2) = (s[0].mass, s[1].mass);
     let ms = msun_kg();
     let adot = bx::gw_decay(m1 * ms, m2 * ms, a * AU, set.gw_factor) / AU * JULIAN_YEAR;
@@ -628,20 +672,16 @@ fn orbit_losses(
     *braking = false;
     if p_days < set.lock_period_days {
         let omega = 2.0 * m::PI / (p_days * DAY);
-        for k in 0..2 {
-            let n = s[k].now(t);
-            if s[k].bare.is_some() {
-                continue;
-            }
-            let env = convective_envelope(s[k].mass, n.phase, set);
+        for side in s {
+            let env = side.envelope;
             // A star convective through has no braking field (disrupted braking).
-            if env <= 0.0 || env >= s[k].mass {
+            if env <= 0.0 || env >= side.mass {
                 continue;
             }
             let si = bx::magnetic_braking(
-                s[k].mass * ms,
+                side.mass * ms,
                 env * ms,
-                n.radius_rsun * R_SUN,
+                side.radius_rsun * R_SUN,
                 omega,
                 set.braking_scale,
             );
@@ -651,6 +691,312 @@ fn orbit_losses(
         }
     }
     (jdot, adot)
+}
+
+/// BX3 and GP6: a donor at radius `r0` (au) giving `dm` solar masses to a
+/// partner that keeps `kept` of it, the rest leaving from beside the partner
+/// with its orbital angular momentum: its radius over its Roche lobe after,
+/// its radius going as its mass to the `zeta`.
+pub(crate) fn fill_after_giving(
+    md: f64,
+    ma: f64,
+    a: f64,
+    r0: f64,
+    zeta: f64,
+    dm: f64,
+    kept: f64,
+) -> f64 {
+    let (md2, ma2) = (md - dm, ma + kept);
+    let mt = md + ma;
+    let j = md * ma * m::sqrt(G_AU * a / mt);
+    let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
+    let mt2 = md2 + ma2;
+    let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
+    let a2 = x * x / (G_AU * mt2);
+    let r2 = r0 * m::pow(md2 / md, zeta);
+    r2 / bx::roche_lobe(md2 / ma2, a2)
+}
+
+/// BX3 and GP6: the gas a donor driven by the orbit's loss gives to stay at its
+/// lobe: the least of `cap` that brings `fill_after` back to 1, or all of
+/// `cap` when even that does not.
+pub(crate) fn hold_at_lobe(cap: f64, fill_after: impl Fn(f64) -> f64) -> f64 {
+    if fill_after(cap) > 1.0 {
+        return cap;
+    }
+    let (mut lo, mut hi) = (0.0, cap);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if fill_after(mid) > 1.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    hi
+}
+
+/// GP6: a star's phase from the word its facts carry (`Phase::label`), main
+/// sequence when the word is not one of them.
+pub fn phase_of(word: &str) -> Phase {
+    use Phase::*;
+    [
+        PreMainSequence,
+        MainSequence,
+        HertzsprungGap,
+        Giant,
+        WolfRayet,
+        BrownDwarf,
+        WhiteDwarf,
+        NeutronStar,
+        BlackHole,
+    ]
+    .into_iter()
+    .find(|p| p.label() == word)
+    .unwrap_or(MainSequence)
+}
+
+/// BX4 and GP6: the share of gas a compact star keeps when fed at `rate_kg_s`:
+/// a white dwarf as its burning allows (`sse.star.white_dwarf_burning`; all of
+/// it lost again in novae below steady burning), a neutron star or black hole
+/// up to its Eddington rate. 0 for anything else (a star's own share is its
+/// thermal timescale's, the stepper's affair).
+pub(crate) fn compact_keeps(
+    phase: Phase,
+    mass_msun: f64,
+    rate_kg_s: f64,
+    set: &PairSettings,
+) -> f64 {
+    let m_kg = mass_msun * msun_kg();
+    match phase {
+        Phase::WhiteDwarf => bx::white_dwarf_burning(m_kg, rate_kg_s, bx::WHITE_DWARF_BURNING).0,
+        Phase::NeutronStar | Phase::BlackHole => {
+            let eta = if phase == Phase::BlackHole {
+                set.black_hole_efficiency
+            } else {
+                G * m_kg / (set.neutron_star_radius_km * 1e3 * C * C)
+            };
+            let (_, edd) = bx::eddington(m_kg, eta);
+            if rate_kg_s > 0.0 {
+                rate_kg_s.min(edd) / rate_kg_s
+            } else {
+                1.0
+            }
+        }
+        _ => 0.0,
+    }
+}
+
+/// GP6: one star of a pair as its facts give it now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StarFacts {
+    pub phase: Phase,
+    pub mass_msun: f64,
+    pub radius_rsun: f64,
+    /// Surface temperature, K; its thermal timescale needs it.
+    pub teff_k: Option<f64>,
+}
+
+/// GP6: the blocks `giving_now` reads by, for a read to name: the overflow fit
+/// and thermal timescale it runs, the orbit's loss it shares with the stepper.
+pub const GIVING_BLOCKS: &[&str] = &[
+    "sse.orbit.roche_lobe",
+    "sse.orbit.overflow_rate",
+    "sse.star.thermal_timescale",
+    "sse.orbit.gw_decay",
+    "sse.star.magnetic_braking",
+];
+
+/// GP6: what a star overfilling its lobe gives now, and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GivingNow {
+    /// Solar masses a year.
+    pub rate_msun_yr: f64,
+    /// "driven" (held at its lobe by the orbit's loss), "thermal" (the donor
+    /// heavier than the lobe's shrinking lets it keep up with, giving on its
+    /// thermal timescale) or "overflow" (the overflow fit, no faster than the
+    /// thermal timescale: a swelling giant, or a star overfilling past
+    /// what the orbit's loss alone would drive).
+    pub regime: &'static str,
+    pub why: String,
+}
+
+/// A rate in solar masses a year, as words: 1.2e-9.
+fn sci(x: f64) -> String {
+    format!("{x:.1e}")
+}
+
+/// GP6: the rate a pair read as it is now gives at, from its facts alone, by
+/// the stepper's own rules (one path): a main-sequence or brown dwarf donor
+/// is held at its lobe by what the orbit loses (`orbit_loss_rates`,
+/// `fill_after_giving`, `hold_at_lobe`) up to the stepper's driven cap; one
+/// whose lobe shrinks faster than it does as it gives gives on its thermal
+/// timescale; a giant at the overflow fit no faster than its thermal
+/// timescale (its swelling, the real driver, needs its history). A star
+/// overfilling further than its lobe gives at the larger of the driven rate
+/// and the overflow fit. `fill` is the donor's radius over its lobe now.
+pub fn giving_now(
+    d: &StarFacts,
+    acc: &StarFacts,
+    a: f64,
+    fill: f64,
+    set: &PairSettings,
+) -> Result<GivingNow, String> {
+    let none = |why: &str| GivingNow {
+        rate_msun_yr: 0.0,
+        regime: "none",
+        why: why.into(),
+    };
+    if fill < 1.0 || d.mass_msun <= 0.0 || acc.mass_msun <= 0.0 || a <= 0.0 {
+        return Ok(none("The star sits inside its Roche lobe: no gas crosses."));
+    }
+    let (md, ma) = (d.mass_msun, acc.mass_msun);
+    let run = |id: &str, x: &[f64]| -> Result<f64, String> {
+        sse_physics::run(id, x)
+            .map(|v| v[0])
+            .map_err(|e| format!("{id}: {e}"))
+    };
+    // The overflow fit, its mass held to the fit's cap as the stepper holds it.
+    let over = run(
+        "sse.orbit.overflow_rate",
+        &[md.min(set.overflow_cap_msun) * msun_kg(), fill],
+    )? / msun_kg()
+        * JULIAN_YEAR;
+    // Its thermal rate: all of it over its Kelvin-Helmholtz time, its light
+    // from its size and surface temperature (no core is in its facts).
+    let thermal = match d.teff_k.filter(|t| *t > 0.0 && d.radius_rsun > 0.0) {
+        Some(t) => {
+            let lum = 4.0
+                * m::PI
+                * m::pow(d.radius_rsun * R_SUN, 2.0)
+                * STEFAN_BOLTZMANN
+                * m::pow(t, 4.0);
+            let tau = run(
+                "sse.star.thermal_timescale",
+                &[md * msun_kg(), 0.0, d.radius_rsun * R_SUN, lum],
+            )? / JULIAN_YEAR;
+            Some(md / tau.max(1.0))
+        }
+        None => None,
+    };
+    let dwarf = d.phase == Phase::BrownDwarf;
+    let main_seq = matches!(d.phase, Phase::MainSequence | Phase::PreMainSequence);
+    // Crossing the Hertzsprung gap a star swells on its thermal timescale, and
+    // gives at that pace.
+    if let (Phase::HertzsprungGap, Some(th)) = (d.phase, thermal) {
+        return Ok(GivingNow {
+            rate_msun_yr: th,
+            regime: "thermal",
+            why: format!(
+                "Crossing the Hertzsprung gap it swells on its thermal timescale and gives at that pace: {} solar masses a year.",
+                sci(th)
+            ),
+        });
+    }
+    if !(dwarf || main_seq) {
+        let rate = thermal.map_or(over, |th| over.min(th));
+        return Ok(GivingNow {
+            rate_msun_yr: rate,
+            regime: "overflow",
+            why: format!(
+                "The {} overfills its lobe {:.0}% and gives {} solar masses a year at the overflow fit{} (its swelling, which really drives it, needs its history).",
+                d.phase.label(),
+                (fill - 1.0) * 100.0,
+                sci(rate),
+                if thermal.is_some_and(|th| th < over) { ", held to its thermal timescale" } else { "" }
+            ),
+        });
+    }
+    // Held at its lobe: a short span of the orbit's loss, the gas that puts
+    // it back at its lobe, over the span.
+    let sides = [
+        Side {
+            mass: md,
+            radius_rsun: d.radius_rsun,
+            envelope: if dwarf {
+                0.0
+            } else {
+                convective_envelope(md, d.phase, set)
+            },
+        },
+        Side {
+            mass: ma,
+            radius_rsun: acc.radius_rsun,
+            envelope: if acc.phase.is_remnant() {
+                0.0
+            } else {
+                convective_envelope(ma, acc.phase, set)
+            },
+        },
+    ];
+    let mut braking = false;
+    let (jdot, adot) = orbit_loss_rates(&sides, a, set, &mut braking);
+    let mt = md + ma;
+    let j = md * ma * m::sqrt(G_AU * a / mt);
+    // A span short against the orbit's own time to drain (years).
+    let drain = (j / (-jdot).max(1e-300)).min(a / (-adot).max(1e-300));
+    let span = 1e-6 * drain.min(1e12);
+    let jr = (1.0 + jdot * span / j).max(0.5);
+    let a2 = (a * jr * jr + adot * span).max(1e-9);
+    let r0 = bx::roche_lobe(md / ma, a);
+    let zeta = if dwarf {
+        set.degenerate_radius_exponent
+    } else {
+        set.donor_radius_exponent
+    };
+    let compact = acc.phase.is_remnant();
+    let fill_after = |dm: f64| {
+        let kept = if compact {
+            dm * compact_keeps(acc.phase, ma, dm * msun_kg() / (span * JULIAN_YEAR), set)
+        } else {
+            0.0
+        };
+        fill_after_giving(md, ma, a2, r0, zeta, dm, kept)
+    };
+    // Whether giving brings it back inside: if its lobe shrinks faster than
+    // the star as it gives, no rate holds it there.
+    let probe = 1e-9 * md;
+    let stable = fill_after(probe) < fill_after(0.0);
+    if !stable {
+        let rate = thermal.unwrap_or(over);
+        return Ok(GivingNow {
+            rate_msun_yr: rate,
+            regime: "thermal",
+            why: format!(
+                "At {:.2} times its partner's mass its lobe shrinks faster than it does as it gives, so it pours its gas out as fast as its own heat lets it adjust: {} solar masses a year, on its thermal timescale.",
+                md / ma,
+                sci(rate)
+            ),
+        });
+    }
+    let cap = if dwarf {
+        set.transfer_step * md
+    } else {
+        thermal.map_or(set.transfer_step * md, |th| {
+            th * set.driven_thermal_factor * span
+        })
+    };
+    let driven = hold_at_lobe(cap, fill_after) / span;
+    let pushed = thermal.map_or(over, |th| over.min(th));
+    let rate = driven.max(pushed);
+    let why_drive = if braking {
+        "magnetic braking and gravitational waves"
+    } else {
+        "gravitational waves"
+    };
+    Ok(GivingNow {
+        rate_msun_yr: rate,
+        regime: if driven >= pushed {
+            "driven"
+        } else {
+            "overflow"
+        },
+        why: if driven >= pushed {
+            format!("As {why_drive} draw the orbit in, the star gives just what keeps it at its lobe: {} solar masses a year.", sci(rate))
+        } else {
+            format!("The star overfills its lobe {:.0}%, past what the orbit's loss alone would hold it at ({} solar masses a year), and gives {} at the overflow fit.", (fill - 1.0) * 100.0, sci(driven), sci(rate))
+        },
+    })
 }
 
 fn kepler_days(a_au: f64, m: f64) -> f64 {
@@ -1336,15 +1682,7 @@ fn age_two(
                             } else {
                                 0.0
                             };
-                            let (md2, ma2) = (md - dm, ma + kept);
-                            let mt = md + ma;
-                            let j = md * ma * m::sqrt(G_AU * a / mt);
-                            let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
-                            let mt2 = md2 + ma2;
-                            let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
-                            let a2 = x * x / (G_AU * mt2);
-                            let r2 = r0 * m::pow(md2 / md, zeta);
-                            r2 / bx::roche_lobe(md2 / ma2, a2)
+                            fill_after_giving(md, ma, a, r0, zeta, dm, kept)
                         };
                         // A brown dwarf has no thermal brake on how fast it can give.
                         let thermal_cap = if dwarf {
@@ -1356,20 +1694,7 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = if fill_after(cap) > 1.0 {
-                            cap
-                        } else {
-                            let (mut lo, mut hi) = (0.0, cap);
-                            for _ in 0..40 {
-                                let mid = 0.5 * (lo + hi);
-                                if fill_after(mid) > 1.0 {
-                                    lo = mid;
-                                } else {
-                                    hi = mid;
-                                }
-                            }
-                            hi
-                        };
+                        dm = hold_at_lobe(cap, fill_after);
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);

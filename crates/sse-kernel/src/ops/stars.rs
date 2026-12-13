@@ -33,7 +33,7 @@ impl Kernel {
         &mut self,
         args::PairNow { pairs }: args::PairNow,
     ) -> Result<Response, Response> {
-        systems::pair_now(pairs)
+        systems::pair_now(pairs, self.time.as_ref())
     }
 
     pub(crate) fn read_novae(

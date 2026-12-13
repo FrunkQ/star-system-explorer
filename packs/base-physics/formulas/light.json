@@ -2792,6 +2792,131 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.light.neighbour_heating",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "own_temperature",
+     "letter": "Te"
+    },
+    {
+     "port": "neighbour_luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "distance",
+     "letter": "d"
+    },
+    {
+     "port": "incidence_cosine",
+     "letter": "mu"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "sigma": "sheet/sigma_SB"
+   },
+   "models": {
+    "A": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "share of a neighbour's light a surface sends straight back (de Jong, van Paradijs and Augusteijn 1996 find about 0.9 of X-rays reflected by a disc; stars take more in): fudge F-GP6"
+    }
+   },
+   "checks": [
+    {
+     "port": "neighbour_luminosity",
+     "min": 0,
+     "finite": true,
+     "says": "luminosity must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "de Jong, J. A., van Paradijs, J. and Augusteijn, T. 1996, Reprocessing of X rays in low-mass X-ray binaries, A&A 314, 484: a surface lit by a neighbour reaches the temperature of its own flux and the share of the neighbour's it absorbs. https://ui.adsabs.harvard.edu/abs/1996A&A...314..484D"
+   ],
+   "shown": "T⁴ = T_e⁴ + (1 − A) L μ / (4π d² σ)",
+   "equation": {
+    "name": "How hot a surface gets with a bright neighbour shining on it",
+    "formula": "F = (1 - A) * L * max(mu, 0) / (4 * pi * d * d)\nT = sqrt(sqrt(Te^4 + F / sigma))",
+    "inputs": {
+     "Te": {
+      "kind": "body.effective_temperature",
+      "unit": "K",
+      "name": "the surface's own temperature"
+     },
+     "L": {
+      "kind": "light.neighbour_luminosity",
+      "unit": "W",
+      "name": "the neighbour's light that heads this way"
+     },
+     "d": {
+      "kind": "light.neighbour_distance",
+      "unit": "m",
+      "name": "distance to the neighbour"
+     },
+     "mu": {
+      "kind": "light.incidence_cosine",
+      "unit": "1",
+      "name": "cosine of the angle the light strikes at, from straight down"
+     },
+     "A": {
+      "kind": "model.heating_albedo",
+      "unit": "1",
+      "name": "share sent straight back"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "body.effective_temperature",
+      "unit": "K",
+      "name": "the surface's temperature, heated"
+     }
+    },
+    "source": {
+     "text": "de Jong, van Paradijs and Augusteijn 1996, A&A 314, 484",
+     "url": "https://ui.adsabs.harvard.edu/abs/1996A&A...314..484D",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "The side of a star facing a bright neighbour, or a disc's rim, is warmed by its light and glows hotter than it would alone.",
+     "science": "The absorbed share of the neighbour's flux at that incidence adds to the surface's own outgoing flux; the surface radiates the sum as a black body."
+    },
+    "examples": [
+     {
+      "Te": 3800.0,
+      "L": 1e+31,
+      "d": 1500000000.0,
+      "mu": 0.8,
+      "T": 39744.134314116556
+     },
+     {
+      "Te": 3800.0,
+      "L": 1e+31,
+      "d": 1500000000.0,
+      "mu": -0.2,
+      "T": 3800.0
+     }
+    ]
+   }
   }
  ]
 }

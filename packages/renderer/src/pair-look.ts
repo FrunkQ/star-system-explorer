@@ -2,7 +2,7 @@
 // surface drawn out by its partner (its Roche shape, dimmer where its pull is weaker), the stream of gas from the
 // inner Lagrange point, and the disc it feeds. Any pair, a hand-placed one included: the shapes and flows are the
 // kernel's from the pair's own state, never a kind of pair.
-import { thermalColour } from "../../ui-contract/src/index.ts";
+import { constant, thermalColour } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 import { hexLinear } from "./comet.ts";
 
@@ -16,6 +16,8 @@ export interface RocheShapeRead {
   fill: number;
   /** Each point's pull over the pole's. */
   gravity?: number[];
+  /** GP6: each point's temperature with the feed beside it shining on it (kernel `sse.light.neighbour_heating`), K. */
+  heated_k?: number[];
 }
 
 export interface DiscRead {
@@ -23,6 +25,37 @@ export interface DiscRead {
   outer_au: number;
   hottest_k: number;
   rim_k: number;
+  /** GP6: the thick disc and its wind, past what the disc can swallow (kernel `sse.feed.spherisation`). */
+  thick?: ThickRead;
+  /** GP6: the jets the feed launches (kernel `sse.outflow.jet`, `sse.outflow.jet_reach`). */
+  jet?: JetRead;
+}
+
+/** GP6: a disc fed past its limit (sse-light feed.rs `Thick`): thick inside `spherisation_m`, its wind opaque out to
+ * `photosphere_m`, where it shines at `photosphere_k`. */
+export interface ThickRead {
+  spherisation_m: number;
+  wind_kg_s: number;
+  wind_m_s: number;
+  photosphere_m: number;
+  photosphere_k: number;
+  luminosity_w: number;
+}
+
+/** GP6: the jets of anything that feeds (sse-light feed.rs `FeedJet`): each beam's reach and light by sheet band (both
+ * jets together), and how much brighter a beam looks at an angle to its motion (`boost`: [cos, factor], -1 to 1). */
+export interface JetRead {
+  launch_m: number;
+  speed_m_s: number;
+  lorentz: number;
+  power_w: number;
+  opening_rad: number;
+  length_m: number;
+  bubble_m: number;
+  age_s: number;
+  beam_bands: { band: string; power_w: number }[];
+  head_bands: { band: string; power_w: number }[];
+  boost: [number, number][];
 }
 
 export interface StreamRead {
@@ -76,7 +109,11 @@ export function rocheMesh(shape: RocheShapeRead, teff_k: number): { positions: F
       positions[3 * k + 1] = r * Math.sin(th) * Math.sin(ph);
       positions[3 * k + 2] = r * Math.cos(th);
       const g = shape.gravity?.[k];
-      bright[k] = g === undefined ? 1 : Math.max(0, g) ** beta4;
+      // Its own light darkened by its pull, and the light its partner's feed shines onto it (fudge F-GP6: added as
+      // brightness, its colour left the star's own).
+      const own = g === undefined ? 1 : Math.max(0, g) ** beta4;
+      const h = shape.heated_k?.[k];
+      bright[k] = own + (h && teff_k > 0 ? Math.max(0, (h / teff_k) ** 4 - 1) : 0);
     }
   }
   const tris: number[] = [];
@@ -222,4 +259,99 @@ export function discRings(d: DiscRead, f: PairFrame, separation_au: number, dono
     colours[3 * i + 2] = c[2] * s;
   }
   return { rel: f.at, normal: f.z, inner: d.inner_au * k, outer: d.outer_au * k, colours };
+}
+
+/** GP6: the key a pair's jets go by in the whole-body levels: one "body" beside the fed star. */
+export const jetKey = (fed: string): string => `${fed}#jets`;
+
+/**
+ * GP6: each pair's jets as a body of the whole-body floor (ui-contract whole-body.ts): its light by sheet band, and the
+ * radius of a disc of the same area as the two beams seen side on (each a cone `length` long, `opening` across at its
+ * end), so its level is its surface brightness on the same scale as every other body's.
+ */
+export function jetLights(flows: readonly PairFlowRead[]): { reads: { address: string; light: { bands: { band: string; power_w: number }[]; total_w: number } }[]; radii: Map<string, number> } {
+  const reads: { address: string; light: { bands: { band: string; power_w: number }[]; total_w: number } }[] = [];
+  const radii = new Map<string, number>();
+  for (const p of flows) {
+    const j = p.stream?.disc?.jet;
+    if (!j || !(j.length_m > 0)) continue;
+    const key = jetKey(p.stream!.fed);
+    reads.push({ address: key, light: { bands: j.beam_bands, total_w: j.beam_bands.reduce((a, b) => a + b.power_w, 0) } });
+    radii.set(key, Math.sqrt((j.length_m * j.length_m * Math.tan(j.opening_rad / 2) * 2) / Math.PI));
+  }
+  return { reads, radii };
+}
+
+/** The boost at `cos` (the kernel's table, interpolated). */
+export function boostAt(j: JetRead, cos: number): number {
+  const t = j.boost;
+  if (!t.length) return 1;
+  const c = Math.max(-1, Math.min(1, cos));
+  for (let i = 1; i < t.length; i++) {
+    const [c0, b0] = t[i - 1]!;
+    const [c1, b1] = t[i]!;
+    if (c <= c1) return b0 + ((b1 - b0) * (c - c0)) / (c1 - c0 || 1);
+  }
+  return t[t.length - 1]![1];
+}
+
+/** Segments drawn along each beam. */
+export const JET_SEGMENTS = 12;
+
+/**
+ * GP6: the two jets as ribbons along the disc's pole (`f.z`), from where they are launched to their reach, widening at
+ * their opening angle, in mapped grey at `level` (their whole-body level, 0 to 1, on a log scale `decades` deep): the
+ * jet coming toward the eye brighter and the other dimmer by relativistic beaming (the kernel's boost table, its level
+ * moved by the log of it). Segments are spaced evenly in log distance, so the beam reads near the pair and out to its
+ * full, real length. Nothing is drawn at level 0.
+ */
+export function jetBeams(j: JetRead, f: PairFrame, separation_au: number, level: number, toEye: Vec3, decades: number): { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[] {
+  if (!(level > 0) || !(j.length_m > j.launch_m)) return [];
+  const k = f.scale / (separation_au * constant("au"));
+  const e = unit(toEye);
+  const out: { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[] = [];
+  const r0 = Math.max(j.launch_m, 1e-9);
+  const n = cross(f.z, f.x);
+  for (const sgn of [1, -1]) {
+    const dir: Vec3 = [f.z[0] * sgn, f.z[1] * sgn, f.z[2] * sgn];
+    const cos = dir[0] * e[0] + dir[1] * e[1] + dir[2] * e[2];
+    const lv = Math.max(0, Math.min(1, level + Math.log10(Math.max(1e-30, boostAt(j, cos))) / decades));
+    if (!(lv > 0)) continue;
+    for (let i = 0; i < JET_SEGMENTS; i++) {
+      const a = r0 * (j.length_m / r0) ** (i / JET_SEGMENTS);
+      const b = r0 * (j.length_m / r0) ** ((i + 1) / JET_SEGMENTS);
+      const at = (d: number): Vec3 => [f.at[0] + dir[0] * d * k, f.at[1] + dir[1] * d * k, f.at[2] + dir[2] * d * k];
+      out.push({ points: [at(a), at(b)], colour: [lv, lv, lv], width: (a + b) * Math.tan(j.opening_rad / 2) * k, normal: n });
+    }
+  }
+  return out;
+}
+
+/** Texels across a thick disc's wind picture. */
+export const WIND_TEXELS = 64;
+
+/**
+ * GP6: a disc fed past its limit seen in visible light: its wind, opaque out to its photosphere, as a soft round glow
+ * that wide round the fed star, its colour the photosphere's temperature and its brightness that temperature's visible
+ * surface brightness over the donor's face (as the disc's rings are drawn). Null below the limit.
+ */
+export function windGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { key: string; version: number; texture: { width: number; data: Uint8ClampedArray }; rel: Vec3; radius: number } | null {
+  const t = s.disc?.thick;
+  if (!t || !(t.photosphere_m > 0) || !(t.photosphere_k > 0)) return null;
+  const c = hexLinear(thermalColour(t.photosphere_k));
+  const bright = visibleOver(t.photosphere_k, donor_k);
+  const n = WIND_TEXELS;
+  const data = new Uint8ClampedArray(n * n * 4);
+  const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * 2, z = ((j + 0.5) / n - 0.5) * 2;
+    const r2 = x * x + z * z;
+    // Opaque inside the photosphere (half the picture's width), thinning to nothing past it.
+    const fall = r2 <= 0.25 ? 1 : Math.exp(-(Math.sqrt(r2) - 0.5) * 8);
+    const q = 4 * (j * n + i);
+    for (let ch = 0; ch < 3; ch++) data[q + ch] = 255 * enc(Math.min(1, c[ch]! * bright * fall));
+    data[q + 3] = 255 * enc(Math.min(1, fall));
+  }
+  const k = f.scale / (separation_au * constant("au"));
+  return { key: `wind:${s.donor}>${s.fed}`, version: Math.round(t.photosphere_k) * 1000 + Math.round(Math.min(999, bright * 100)), texture: { width: n, data }, rel: f.at, radius: 2 * t.photosphere_m * k };
 }

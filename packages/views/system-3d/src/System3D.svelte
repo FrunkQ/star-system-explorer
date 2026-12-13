@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -1679,6 +1679,23 @@
           const spot = hotSpotGlow(st, f, p.separation_au, donorK);
           if (spot) pairLooks.hot.push(spot);
           if (st.disc) pairLooks.discs.push(discRings(st.disc, f, p.separation_au, donorK));
+          // GP6: a disc fed past its limit hides behind its wind's photosphere.
+          const wind = windGlow(st, f, p.separation_au, donorK);
+          if (wind) pairLooks.hot.push(wind);
+        }
+      }
+      // GP6: jets shine mostly in radio. In a band drawn body by body (whole-body), each pair's jets are one more
+      // "body" on the same log scale (SystemChart adds their light), drawn as two beams along the disc's pole to their
+      // real reach, the one coming toward the eye brightened by beaming. In Visible their beams give off nothing.
+      if (trueBand === "whole" && glow && !mag) {
+        const inFrame = new Set(shown.map((x) => x.id));
+        for (const p of pairs) {
+          const st = p.stream;
+          const j = st?.disc?.jet;
+          const level = st ? glow.get(jetKey(st.fed)) : undefined;
+          if (!st || !j || !level || !inFrame.has(st.fed) || !inFrame.has(st.donor)) continue;
+          const f = pairFrame(relOf(st.fed), relOf(st.donor), [0, 0, 1]);
+          pairLooks.flows.push(...jetBeams(j, f, p.separation_au, level, neg(relOf(st.fed)), WHOLE_BODY_DECADES));
         }
       }
       // The frame's own bodies, then the rest of the system behind them.

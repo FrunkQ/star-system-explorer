@@ -60,6 +60,8 @@ mod faces_tests;
 mod fact_table_ts_tests;
 #[cfg(test)]
 mod fact_units_tests;
+#[cfg(test)]
+mod feed_jet_tests;
 mod fields;
 mod flight_figures;
 #[cfg(test)]
