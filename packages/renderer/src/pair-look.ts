@@ -296,7 +296,7 @@ export function boostAt(j: JetRead, cos: number): number {
 }
 
 /** Segments drawn along each beam. */
-export const JET_SEGMENTS = 12;
+export const JET_SEGMENTS = 64;
 
 /**
  * GP6: the two jets as ribbons along the disc's pole (`f.z`), from where they are launched to their reach, widening at

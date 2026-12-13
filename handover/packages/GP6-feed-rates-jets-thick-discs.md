@@ -46,6 +46,13 @@ generated jets - that is what we ask for"; "We err on phyics if less pecaticular
 - `jetLights`/`jetBeams`: each jet is one more "body" on the whole-body log scale (radio, UV), split into 12
   segments, each beamed by the boost table. True shows no jet, because a jet is too faint for the eye.
 
+## Seen (headless WebGL2, rig in project files `sse4/handover-screens/GP6-screens/rig/`)
+- Red dwarf by an 8 Sun hole: its facing side is drawn warmed, and in radio two tapering jets leave along the pole
+  (64 log-spaced segments each; with 12, the steps between segments showed as boxes).
+- The 15 + 10 Sun pair at 0.068 au: the thick disc's wind photosphere (5e10 m) is wider than the orbit, so the whole
+  frame is the wind's glow. The giver is drawn over it, not hidden (F-GP6). A 15 Sun giant at 0.25 au gives 1.4e-6 a
+  year, and its photosphere is only 2.7e6 m: too small to see.
+
 ## Checks
 - New tests: `sse-time` `a_pair_read_now_gives_at_the_rate_its_orbit_or_heat_drives` (red with `giving_now`
   swapped back to the overflow fit: 1.2e-12); `sse-kernel` `feed_jet_tests`; `renderer` `feed-look.test.ts`; GP6
