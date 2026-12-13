@@ -81,6 +81,21 @@ fn build_floor() -> Vec<PackManifest> {
     packs.into_iter().map(|(_, _, bare)| bare).collect()
 }
 
+/// Resolve a stack over the declared floor ([`sse_pack::resolve_over`]): a
+/// requirement no lower pack meets is met by a built-in floor pack, so a
+/// pack may require a built-in catalogue (the Solar System for the history
+/// of spaceflight) without it being loaded. The one resolve the kernel's
+/// `load_stack` and `sse pack-info` use.
+///
+/// # Errors
+/// Every problem with the stack, as [`sse_pack::resolve`] finds them.
+pub fn resolve_on_floor(
+    stack: &[PackManifest],
+    kernel_version: &str,
+) -> Result<sse_pack::ResolvedStack, Vec<sse_pack::StackIssue>> {
+    sse_pack::resolve_over(stack, kernel_version, floor())
+}
+
 /// The settings stack for loaded packs: the floor's blocks, then the loaded
 /// packs, bottom first. A floor block is left out where a loaded copy of the
 /// same built-in pack (the same id) carries that key: the copy replaces it.

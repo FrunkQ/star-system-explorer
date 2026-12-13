@@ -5,8 +5,19 @@
 // Explorers link, and must also be the file the plan named; one that is not stops there and says which. The fetched
 // packs go below the pack that needs them, bottom first, and the whole stack then goes through the existing preview
 // before Add. Suggest, never refuse: what is missing is said, and nothing here blocks the pack itself.
+import table from "../../../crates/sse-pack/pack-contents.json" with { type: "json" };
 import { explorersUrl, fetchExplorers, type ExplorersListing } from "./open-file.ts";
 import type { PackDoc } from "./physics.ts";
+
+/**
+ * The built-in packs beneath every stack: the settings door's declared floor (each key table row's `floor`, a folder
+ * under `packs/`, whose pack id is `sse.<folder>`). A requirement on one is met without loading it, as the kernel's
+ * `resolve_on_floor` meets it, so the history of spaceflight can require the Solar System (`sse.base-sol`) and nobody
+ * is sent to Explorers for a pack the app already carries. The kernel still checks the version range.
+ */
+export const FLOOR_PACKS: ReadonlySet<string> = new Set(
+  table.keys.flatMap((k) => (typeof k.floor === "string" ? [`sse.${k.floor.split("/")[0]}`] : [])),
+);
 
 export const EXPLORERS_ORIGIN = "https://explorers.starsystemx.com";
 
@@ -32,9 +43,9 @@ export interface NeedsPlan {
   cut: boolean;
 }
 
-/** The needs (and, separately, the suggestions) a pack names that nothing in the stack meets by id. */
+/** The needs (and, separately, the suggestions) a pack names that nothing in the stack, nor the floor beneath it, meets by id. */
 export function unmetNeeds(pack: PackDoc, stack: readonly PackDoc[]): { needs: Need[]; suggests: Need[] } {
-  const have = new Set(stack.map((p) => p.id));
+  const have = new Set([...stack.map((p) => p.id), ...FLOOR_PACKS]);
   const list = (v: unknown): Need[] =>
     (Array.isArray(v) ? v : []).filter((r): r is Need => !!r && typeof (r as Need).id === "string" && typeof (r as Need).range === "string" && !have.has((r as Need).id));
   return { needs: list(pack.requires), suggests: list(pack.suggests) };

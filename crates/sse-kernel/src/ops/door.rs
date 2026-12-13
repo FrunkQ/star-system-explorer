@@ -54,7 +54,7 @@ impl Kernel {
                     .map_err(|e| err("bad_pack", format!("pack {i}: {e}")))?,
             );
         }
-        Ok(match sse_pack::resolve(&ms, KERNEL_VERSION) {
+        Ok(match sse_physics::resolve_on_floor(&ms, KERNEL_VERSION) {
             Err(issues) => Response::StackRejected {
                 report: sse_pack::report(&issues),
                 issues: issues.iter().map(|i| i.to_string()).collect(),
